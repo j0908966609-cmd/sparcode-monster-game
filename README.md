@@ -11,6 +11,11 @@ git clone https://github.com/j0908966609-cmd/sparcode-monster-game.git
 ## 執行
 雙擊 `開始遊戲.cmd`，或用 Godot 開啟 `project.godot` 後按 F5。
 
+## 操作
+- 開局按 1/2/3 選角色，WASD 移動，空白鍵放技能
+- 站在背上：E 箭塔、Q 砲塔、F 升級主堡、H 商人屋、J 弓手屋、K 兵營
+- 站在商人屋旁按 1/2/3 交易；結束後按 R 重來
+
 ## 兩人協作規則
 1. 開始改之前：`git pull`
 2. 改完：`git add -A`、`git commit -m "改了什麼"`、`git push`
