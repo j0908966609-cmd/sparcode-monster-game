@@ -2,8 +2,8 @@ extends Node2D
 # shortcut: 全部用色塊畫在一個腳本裡, 確認好玩後再拆成場景和美術
 
 const BACK := Rect2(-220, -150, 440, 300)  # 巨獸的背 (上去以後的尺寸)
-const FAR_LEGS := [Vector2(-262, 168), Vector2(246, 168)]  # 腿的位置 (相對巨獸, 上龍背的尺寸)
-const NEAR_LEGS := [Vector2(-184, 250), Vector2(172, 250)]
+const FAR_LEGS := [Vector2(-266, 140), Vector2(254, 150)]  # 腿的位置 (相對巨獸, 上龜背的尺寸)
+const NEAR_LEGS := [Vector2(-196, 226), Vector2(170, 230)]
 const SMALL := 0.5  # 野外看到的巨獸和建築縮小倍率
 const CELL := 60.0  # 建地一格
 const STAIRS := Vector2(0, 120)
@@ -29,7 +29,8 @@ const HEROES := {
 	"術士": {"weapon": "落雷", "hp": 80.0, "speed": 200.0, "skill": "冰封", "cd": 18.0, "note": "血薄，技能凍住全部怪 4 秒"},
 }
 # 地形: 走路速度倍率; 岩石擋路, 熔岩扣血
-const TERRAIN := {"湖": 0.55, "沼澤": 0.5, "冰面": 1.4, "熔岩": 1.0, "岩石": 1.0}
+const TERRAIN := {"湖": 0.55, "沼澤": 0.5, "冰面": 1.4, "熔岩": 1.0, "岩石": 1.0, "高台": 1.0}
+const SOLID := ["岩石", "高台"]  # 擋路的凸起地形
 const BIOMES := [
 	{"name": "草原", "patch": "沼澤", "bonus": "木"},
 	{"name": "荒漠", "patch": "岩石", "bonus": "石"},
@@ -37,6 +38,7 @@ const BIOMES := [
 	{"name": "焦土", "patch": "熔岩", "bonus": "礦"},
 ]
 const PATCH_R := 96.0
+const CLIFF_R := 130.0
 const LAKE_R := 150.0
 const RIVER_HALF := 92.0
 const WADE := 0.55  # 涉水的速度倍率
@@ -82,8 +84,21 @@ uniform int count;
 uniform vec4 lights[64];
 uniform vec3 colors[64];
 uniform vec2 view;
+uniform float depth_blur = 1.0;
 void fragment() {
 	vec3 base = texture(screen_tex, SCREEN_UV).rgb;
+	// 畫面上下緣柔焦, 做出景深
+	float soft = smoothstep(0.27, 0.5, abs(UV.y - 0.5)) * depth_blur;
+	if (soft > 0.0) {
+		vec3 sum = base;
+		for (int k = 0; k < 8; k++) {
+			float a = float(k) * 0.7854;
+			sum += texture(screen_tex, SCREEN_UV + vec2(cos(a), sin(a)) * SCREEN_PIXEL_SIZE * 3.5 * soft).rgb;
+		}
+		base = mix(base, sum / 9.0, soft);
+	}
+	base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 1.12);  // 飽和
+	base = (base - 0.5) * 1.08 + 0.5;  // 對比
 	vec2 p = UV * view;
 	vec3 light = ambient;
 	vec3 glow = vec3(0.0);
@@ -96,7 +111,7 @@ void fragment() {
 		}
 	}
 	vec2 q = UV - 0.5;
-	float vignette = 1.0 - dot(q, q) * 0.6;
+	float vignette = 1.0 - dot(q, q) * 0.85;
 	COLOR = vec4(base * min(light, vec3(1.25)) * vignette + glow, 1.0);
 }
 """
@@ -150,10 +165,10 @@ func _ready() -> void:
 		tex[id + "_walk"] = Art.person(id, 1)
 	tex["monster"] = Art.monster(0)
 	tex["monster2"] = Art.monster(1)
-	tex["beast"] = Art.beast()
+	tex["beast"] = Art.turtle()  # 換回龍: Art.beast() 和 Art.leg()
 	tex["湖"] = Art.lake(LAKE_R)
 	tex["river"] = Art.river()
-	tex["leg"] = Art.leg()
+	tex["leg"] = Art.turtle_leg()
 	tex["keep"] = Art.keep()
 	tex["arrow_tower"] = Art.arrow_tower()
 	tex["cannon"] = Art.cannon()
@@ -173,9 +188,11 @@ func _ready() -> void:
 	tex["gem"] = Art.gem()
 	tex["axe"] = Art.axe()
 	for kind in TERRAIN:
-		if kind == "湖":
-			continue
-		tex[kind] = Art.patch(kind, ROCK_R if kind == "岩石" else PATCH_R)
+		if kind != "湖" and not kind in SOLID:
+			tex[kind] = Art.patch(kind, PATCH_R)
+	tex["岩石"] = Art.cliff(ROCK_R, Color("a8a4b0"), Color("77737f"), 20, 3)
+	for i in Art.BIOMES.size():
+		tex["高台%d" % i] = Art.cliff(CLIFF_R, Color(Art.BIOMES[i][0]).lightened(0.08), Color(["8a6844", "a8743c", "6c7c94", "6a4840"][i]), 34, 9 + i)
 	for i in Art.BIOMES.size():
 		grounds.append(Art.ground(i))
 	add_child(camera)
@@ -278,6 +295,10 @@ func new_map(center: Vector2) -> void:
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var pos := center + Vector2(randf_range(-600, length + 600), side * randf_range(420, 800))
 		patches.append({"pos": pos, "kind": kind, "r": ROCK_R if kind == "岩石" else PATCH_R})
+	for i in 7:  # 路兩旁的高台
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var along := lerpf(-500, length + 500, (i + randf() * 0.7) / 7)
+		patches.append({"pos": center + Vector2(along, side * randf_range(560, 760)), "kind": "高台", "r": CLIFF_R})
 	var side0 := 1.0 if randf() < 0.5 else -1.0
 	for i in 4:
 		var side := side0 if i % 2 == 0 else -side0
@@ -304,7 +325,7 @@ func new_map(center: Vector2) -> void:
 
 func out_of_rocks(pos: Vector2, margin := 0.0) -> Vector2:
 	for p in patches:
-		if p.kind == "岩石" and pos.distance_to(p.pos) < p.r + margin:
+		if p.kind in SOLID and pos.distance_to(p.pos) < p.r + margin:
 			pos = p.pos + (pos - p.pos).normalized() * (p.r + margin)
 	return pos
 
@@ -316,7 +337,7 @@ func terrain_at(pos: Vector2) -> String:
 		if absf(pos.x - river_x(x, pos.y)) < RIVER_HALF:
 			return "湖"
 	for p in patches:
-		if p.kind != "岩石" and pos.distance_to(p.pos) < p.r:
+		if not p.kind in SOLID and pos.distance_to(p.pos) < p.r:
 			return p.kind
 	return ""
 
@@ -768,7 +789,7 @@ func update_hud() -> void:
 	elif night:
 		keys = "守住主堡！靠近巨獸會把身上資源入庫"
 	else:
-		keys = "靠近巨獸按 E 上龍背建造" + ("（現在可以）" if near_beast() else "")
+		keys = "靠近巨獸按 E 上龜背建造" + ("（現在可以）" if near_beast() else "")
 	hint.text = keys
 
 	var popup := ""
@@ -821,7 +842,7 @@ func update_light() -> void:
 			add.call(beast + t.pos * SMALL, 110, Color(1.0, 0.66, 0.3), dark * 0.7)
 		for h in houses:
 			add.call(beast + h.pos * SMALL, 100, Color(1.0, 0.72, 0.4), dark * 0.7)
-		add.call(beast + Vector2(458, -176) * SMALL, 60, Color(1.0, 0.8, 0.2), dark)  # 巨獸的眼睛
+		add.call(beast + Vector2(436, 42) * SMALL, 50, Color(1.0, 0.8, 0.2), dark)  # 巨獸的眼睛
 		for g in gems:
 			add.call(g, 46, Color(0.3, 1.0, 0.9), dark * 0.6)
 		for m in monsters:
@@ -843,6 +864,7 @@ func update_light() -> void:
 	post.set_shader_parameter("lights", spots)
 	post.set_shader_parameter("colors", colors)
 	post.set_shader_parameter("view", view)
+	post.set_shader_parameter("depth_blur", 0.0 if aboard else 1.0)
 
 func draw_water(now: float) -> void:
 	var tall := float(Art.RIVER_H * Art.PX)
@@ -886,13 +908,16 @@ func bar(at: Vector2, width: float, ratio: float, color: Color) -> void:
 	draw_rect(Rect2(corner, Vector2(snappedf(width * clampf(ratio, 0, 1), Art.PX), 8)), color)
 
 # 以腳底為準畫 (樹和石頭比人高很多)
-func stand(id: String, base: Vector2) -> void:
+func stand(id: String, base: Vector2, alpha := 1.0) -> void:
 	var size: Vector2 = tex[id].get_size()
-	draw_texture(tex[id], (base - Vector2(size.x / 2, size.y - 20)).snapped(Vector2.ONE * Art.PX))
+	if alpha > 0 and (id.begins_with("木") or id.begins_with("石") or id.begins_with("礦")):
+		shadow(base + Vector2(0, 10), size.x * 0.55)
+	draw_texture(tex[id], (base - Vector2(size.x / 2, size.y - 20)).snapped(Vector2.ONE * Art.PX), Color(1, 1, 1, alpha))
 
 func draw_node(n: Dictionary) -> void:
 	var jolt := Vector2(sin(n.shake * 90.0) * 6.0, 0)
-	stand("%s%d" % [n.kind, n.look], n.pos + jolt)
+	var behind: bool = n.kind == "木" and absf(player.x - n.pos.x) < 56 and player.y < n.pos.y - 6 and player.y > n.pos.y - 170
+	stand("%s%d" % [n.kind, n.look], n.pos + jolt, 0.45 if behind else 1.0)
 	if n.hits < NODES[n.kind].hits:
 		bar(n.pos + Vector2(0, 28), 48, float(n.hits) / NODES[n.kind].hits, Color("f4ecd8"))
 	if n.shake > 0:  # 木屑和碎石
@@ -937,17 +962,70 @@ func draw_ground_things(back: bool, now: float) -> void:
 	for n in nodes:
 		if (n.pos.y < beast.y + 140) == back and absf(n.pos.x - player.x) < 900:
 			things.append([n.pos.y, n])
+	for p in patches:
+		if p.kind in SOLID and (p.pos.y < beast.y + 140) == back and p.pos.distance_to(player) < 1200:
+			things.append([p.pos.y - (p.r * 0.2), p])
 	if down <= 0 and not over_beast(player) and (player.y < beast.y) == back:
 		things.append([player.y, null])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for thing in things:
 		if thing[1] == null:
 			draw_hero(now)
+		elif thing[1].kind in SOLID:
+			var p: Dictionary = thing[1]
+			var id := "岩石" if p.kind == "岩石" else "高台%d" % ((day - 1) % Art.BIOMES.size())
+			var size: Vector2 = tex[id].get_size()
+			shadow(p.pos + Vector2(14, size.y / 2 - 18), size.x * 0.8)
+			draw_texture(tex[id], (p.pos - size / 2).snapped(Vector2.ONE * Art.PX))
 		else:
 			draw_node(thing[1])
 
+# 物體接地處的柔和暗影
 func shadow(at: Vector2, width: float) -> void:
-	draw_rect(Rect2((at - Vector2(width / 2, 0)).snapped(Vector2.ONE * Art.PX), Vector2(width, 8)), Color(0, 0, 0, 0.3))
+	draw_set_transform(at + Vector2(0, 2), 0, Vector2(1, 0.36))
+	draw_circle(Vector2.ZERO, width * 0.68, Color(0, 0, 0, 0.14))
+	draw_circle(Vector2.ZERO, width * 0.46, Color(0, 0, 0, 0.2))
+	draw_set_transform(Vector2.ZERO)
+
+# 依光的方向把圖形壓扁斜放在地上: 白天太陽在左上, 夜晚背向主堡火光
+func cast(id: String, base: Vector2) -> void:
+	var dark := darkness()
+	var toward := Vector2(0.83, 0.55)
+	var length := 0.62
+	var alpha := 0.27
+	if dark > 0.5:
+		var away := base - beast
+		if away.length() > 520 or away.length() < 40:
+			return
+		toward = away.normalized()
+		length = 0.4 + away.length() / 520.0
+		alpha = 0.4 * (1.0 - away.length() / 520.0)
+	var side := Vector2(1, 0) if dark <= 0.5 else toward.orthogonal() * (1.0 if toward.orthogonal().x >= 0 else -1.0)
+	var size: Vector2 = tex[id].get_size()
+	draw_set_transform_matrix(Transform2D(side, -toward * length, base))
+	draw_texture(tex[id], Vector2(-size.x / 2, -size.y + 6), Color(0.02, 0.03, 0.12, alpha))
+	draw_set_transform(Vector2.ZERO)
+
+func draw_shadows(now: float) -> void:
+	for n in nodes:
+		if absf(n.pos.x - player.x) < 800:
+			cast("%s%d" % [n.kind, n.look], n.pos + Vector2(0, 14))
+	for d in decor:
+		if d.id == "bush" and absf(d.pos.x - player.x) < 700:
+			cast("bush", d.pos + Vector2(0, 14))
+	for m in monsters:
+		cast("monster", m.pos + Vector2(0, 22))
+	for s_ in soldiers:
+		cast("soldier", beast + s_.pos + Vector2(0, 32))
+	if down <= 0 and not over_beast(player) and terrain_at(player) != "湖":
+		cast(hero, player + Vector2(0, 32))
+	if darkness() < 0.5:  # 飄過的雲影
+		for i in 6:
+			var at := Vector2(fposmod(i * 911.0 + now * 14.0 - player.x, 2200) - 1100, fposmod(i * 577.0 - player.y, 1500) - 750) + player
+			draw_set_transform(at, 0, Vector2(1, 0.55))
+			for r in [260.0, 205.0, 150.0]:
+				draw_circle(Vector2(sin(i * 3.0) * 40, 0), r, Color(0.02, 0.06, 0.16, 0.045))
+			draw_set_transform(Vector2.ZERO)
 
 # 龍背上的建造畫面
 func draw_aboard(now: float) -> void:
@@ -994,9 +1072,10 @@ func _draw() -> void:
 	var view := Rect2(((player - Vector2(900, 700)) / tile).floor() * tile, Vector2(tile * 6, tile * 5))
 	draw_texture_rect(grounds[(day - 1) % grounds.size()], view, true)
 	for p in patches:
-		if p.kind != "湖":
+		if p.kind != "湖" and not p.kind in SOLID:
 			draw_texture(tex[p.kind], (p.pos - Vector2.ONE * p.r).snapped(Vector2.ONE * Art.PX))
 	draw_water(now)
+	draw_shadows(now)
 	for d in decor:
 		stand(d.id, d.pos)
 	draw_ground_things(true, now)

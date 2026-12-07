@@ -180,6 +180,9 @@ func _initialize() -> void:
 	check(g.terrain_at(wet) == "湖" and g.travel(wet, Vector2(0, 10)).y < 406, "河裡走得慢")
 	g.rivers = [0.0]
 	check(g.travel(Vector2(0, 60), Vector2(0, 10)) == Vector2(0, 70), "巨獸腳下過河不受影響")
+	g.rivers = []
+	g.patches = [{"pos": Vector2(2000, 0), "kind": "高台", "r": g.CLIFF_R}]
+	check(g.travel(Vector2(1860, 0), Vector2(40, 0)).distance_to(Vector2(2000, 0)) >= g.CLIFF_R - 0.1, "高台爬不上去")
 	g.free()
 	print("failed: ", failed)
 	quit(1 if failed else 0)

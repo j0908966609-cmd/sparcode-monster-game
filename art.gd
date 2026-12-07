@@ -321,6 +321,59 @@ static func belly(img: Image, pts: Array, from_r: float, to_r: float) -> void:
 static func ledge(u: float, a: float, b: float) -> float:
 	return b * pow(maxf(0.0, 1.0 - pow(absf(u), 3.0)), 1.0 / 3.0)
 
+static func plateau(img: Image, c: Vector2, rng: RandomNumberGenerator, grain: FastNoiseLite) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	# 4. 背上的土地, 前緣看得到泥土斷面
+	var part := canvas(w, h)
+	for x in range(int(c.x) - 128, int(c.x) + 129):
+		var u := (x - c.x) / 126.0
+		var edge := ledge(u, 126.0, 87.0) + grain.get_noise_2d(x, 0) * 4.0
+		var cliff := int(12.0 * sqrt(maxf(0.0, 1.0 - u * u * u * u))) + int(grain.get_noise_2d(x * 3, 50) * 3.0)
+		for y in range(int(c.y - edge), int(c.y + edge) + 1):
+			var n := grain.get_noise_2d(x * 0.6, y * 0.6)
+			var green := "6a8a40" if n > 0.15 else ("5c7a38" if n > -0.15 else "506b33")
+			if Vector2(x - c.x, y - c.y).length() < 46 + n * 24:
+				green = "8e7e5a" if n > 0.0 else "807050"
+			if y < c.y - edge + 3:
+				green = "9ab852"  # 後緣受光
+			dot(part, x, y, green)
+		for k in cliff:
+			var soil := "86602e" if k < 3 else ("6a4830" if k < 7 else "4a3224")
+			if (x * 5 + k * 3) % 13 == 0:
+				soil = "9c7a50"
+			dot(part, x, int(c.y + edge) + k, soil)
+		dot(part, x, int(c.y + edge) - 1, "a4c25a")
+	for i in 520:
+		var off := Vector2(rng.randf_range(-112, 112), rng.randf_range(-76, 70))
+		if off.length() > 52:
+			var p := c + off
+			if part.get_pixel(int(p.x), int(p.y)).a > 0.5:
+				dot(part, int(p.x), int(p.y), "86a64a")
+				dot(part, int(p.x), int(p.y) - 1, "9cba56")
+				dot(part, int(p.x) + 2, int(p.y), "86a64a")
+				if i % 31 == 0:
+					box(part, int(p.x), int(p.y) - 3, 2, 2, "f4d86a" if i % 2 == 0 else "f4ecd8")
+	for i in 26:  # 石板路
+		var p := c + Vector2.from_angle(i * TAU / 26 + 0.1) * Vector2(40, 30)
+		oval(part, p.x, p.y + 1, 4.5, 3.0, "5a5240")
+		oval(part, p.x - 1, p.y - 1, 3.6, 2.2, "b0a484")
+	layer(img, part, Vector2i(4, 9))
+	for i in 30:  # 邊緣的岩石、灌木、垂下的藤蔓
+		var angle := i * TAU / 30 + rng.randf_range(-0.07, 0.07)
+		var dir := Vector2.from_angle(angle)
+		var reach := pow(pow(absf(dir.x) / 126.0, 3.0) + pow(absf(dir.y) / 87.0, 3.0), -1.0 / 3.0)
+		var p := c + dir * reach * 0.97
+		if i % 3 == 0 and dir.y > 0.1:
+			for k in 3:
+				var from := p + Vector2(rng.randf_range(-8, 8), 5)
+				var to := from + Vector2(rng.randf_range(-4, 4), rng.randf_range(16, 34))
+				curve(img, from, from.lerp(to, 0.5) + Vector2(rng.randf_range(-5, 5), 0), to, 1.3, 0.5, "3c6428" if k != 1 else "6a9a3a")
+		if i % 2 == 0:
+			mossy_rock(img, p.x, p.y - 2, rng.randf_range(4, 8))
+		else:
+			leaves(img, rng, p.x, p.y - 4, rng.randf_range(5, 9), ["2f5c30", "467a34", "7ca842"])
+
 static func beast() -> ImageTexture:
 	var w := BEAST_SIZE.x
 	var h := BEAST_SIZE.y
@@ -387,55 +440,7 @@ static func beast() -> ImageTexture:
 		scales(part, rng)
 		layer(img, part, Vector2i(8, 8))
 
-	# 4. 背上的土地, 前緣看得到泥土斷面
-	part = canvas(w, h)
-	for x in range(int(c.x) - 128, int(c.x) + 129):
-		var u := (x - c.x) / 126.0
-		var edge := ledge(u, 126.0, 87.0) + grain.get_noise_2d(x, 0) * 4.0
-		var cliff := int(12.0 * sqrt(maxf(0.0, 1.0 - u * u * u * u))) + int(grain.get_noise_2d(x * 3, 50) * 3.0)
-		for y in range(int(c.y - edge), int(c.y + edge) + 1):
-			var n := grain.get_noise_2d(x * 0.6, y * 0.6)
-			var green := "6a8a40" if n > 0.15 else ("5c7a38" if n > -0.15 else "506b33")
-			if Vector2(x - c.x, y - c.y).length() < 46 + n * 24:
-				green = "8e7e5a" if n > 0.0 else "807050"
-			if y < c.y - edge + 3:
-				green = "9ab852"  # 後緣受光
-			dot(part, x, y, green)
-		for k in cliff:
-			var soil := "86602e" if k < 3 else ("6a4830" if k < 7 else "4a3224")
-			if (x * 5 + k * 3) % 13 == 0:
-				soil = "9c7a50"
-			dot(part, x, int(c.y + edge) + k, soil)
-		dot(part, x, int(c.y + edge) - 1, "a4c25a")
-	for i in 520:
-		var off := Vector2(rng.randf_range(-112, 112), rng.randf_range(-76, 70))
-		if off.length() > 52:
-			var p := c + off
-			if part.get_pixel(int(p.x), int(p.y)).a > 0.5:
-				dot(part, int(p.x), int(p.y), "86a64a")
-				dot(part, int(p.x), int(p.y) - 1, "9cba56")
-				dot(part, int(p.x) + 2, int(p.y), "86a64a")
-				if i % 31 == 0:
-					box(part, int(p.x), int(p.y) - 3, 2, 2, "f4d86a" if i % 2 == 0 else "f4ecd8")
-	for i in 26:  # 石板路
-		var p := c + Vector2.from_angle(i * TAU / 26 + 0.1) * Vector2(40, 30)
-		oval(part, p.x, p.y + 1, 4.5, 3.0, "5a5240")
-		oval(part, p.x - 1, p.y - 1, 3.6, 2.2, "b0a484")
-	layer(img, part, Vector2i(4, 9))
-	for i in 30:  # 邊緣的岩石、灌木、垂下的藤蔓
-		var angle := i * TAU / 30 + rng.randf_range(-0.07, 0.07)
-		var dir := Vector2.from_angle(angle)
-		var reach := pow(pow(absf(dir.x) / 126.0, 3.0) + pow(absf(dir.y) / 87.0, 3.0), -1.0 / 3.0)
-		var p := c + dir * reach * 0.97
-		if i % 3 == 0 and dir.y > 0.1:
-			for k in 3:
-				var from := p + Vector2(rng.randf_range(-8, 8), 5)
-				var to := from + Vector2(rng.randf_range(-4, 4), rng.randf_range(16, 34))
-				curve(img, from, from.lerp(to, 0.5) + Vector2(rng.randf_range(-5, 5), 0), to, 1.3, 0.5, "3c6428" if k != 1 else "6a9a3a")
-		if i % 2 == 0:
-			mossy_rock(img, p.x, p.y - 2, rng.randf_range(4, 8))
-		else:
-			leaves(img, rng, p.x, p.y - 4, rng.randf_range(5, 9), ["2f5c30", "467a34", "7ca842"])
+	plateau(img, c, rng, grain)
 
 	# 5. 抬起的脖子
 	var neck := [c + Vector2(122, 70), c + Vector2(214, 62), c + Vector2(206, -70)]
@@ -503,6 +508,124 @@ static func leg() -> ImageTexture:
 		curve(img, Vector2(18, 44 + k * 6), Vector2(35, 50 + k * 6), Vector2(52, 44 + k * 6), 0.8, 0.8, "1c282c")
 	for k in 4:
 		horn(img, Vector2(16 + k * 14, 71), Vector2(19 + k * 14, 79), Vector2(23 + k * 14, 80), 4.2)
+	outline(img)
+	return upscale(img)
+
+# ---- 巨龜: 背上是苔殼小山 ----
+const SHELL := ["2a2318", "43372a", "5b4b34", "756240", "917c4e", "ae9862"]
+const HIDE := ["26331f", "37492b", "4b6238", "627d46", "7b9756", "99b06c"]
+
+# 殼緣的一塊龜甲
+static func scute(img: Image, x: float, y: float, wide: float, tall: float, light: int) -> void:
+	var hex := func(grow: float) -> Array:
+		return [Vector2(x - wide - grow, y - tall * 0.4), Vector2(x - wide * 0.45, y - tall - grow), Vector2(x + wide * 0.45, y - tall - grow), Vector2(x + wide + grow, y - tall * 0.4), Vector2(x + wide * 0.7, y + tall * 0.7 + grow), Vector2(x - wide * 0.7, y + tall * 0.7 + grow)]
+	poly(img, hex.call(1.8), SHELL[0])
+	poly(img, hex.call(0.0), SHELL[clampi(light, 1, 5)])
+	line(img, Vector2(x - wide * 0.5, y - tall * 0.75), Vector2(x + wide * 0.35, y - tall * 0.75), 2, SHELL[clampi(light + 1, 1, 5)])
+	for ring in [0.62, 0.3]:  # 年輪紋
+		curve(img, Vector2(x - wide * ring, y - tall * ring * 0.6), Vector2(x, y + tall * ring), Vector2(x + wide * ring, y - tall * ring * 0.6), 0.7, 0.7, SHELL[clampi(light - 1, 0, 5)])
+
+static func turtle() -> ImageTexture:
+	var w := BEAST_SIZE.x
+	var h := BEAST_SIZE.y
+	var c := BEAST_CENTER
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19
+	var grain := FastNoiseLite.new()
+	grain.seed = 12
+	grain.frequency = 0.06
+	var img := canvas(w, h)
+	# 小尾巴
+	var mask := empty_mask(w, h)
+	tube(mask, w, h, [c + Vector2(-130, 52), c + Vector2(-178, 58), c + Vector2(-196, 88)], 20, 3)
+	var part := sculpt(mask, w, h, HIDE, 14.0)
+	scales(part, rng)
+	layer(img, part)
+	# 殼的側面: 厚厚一圈
+	part = canvas(w, h)
+	var half := 154.0
+	for x in range(int(c.x - half), int(c.x + half) + 1):
+		var u := (x - c.x) / half
+		var edge := ledge(u, half, 106.0)
+		var thick := 44.0 * pow(maxf(0.0, 1.0 - pow(absf(u), 6.0)), 0.4)
+		for y in range(int(c.y - edge), int(c.y + edge + thick) + 1):
+			var t := clampf((y - c.y - edge) / maxf(thick, 1.0), 0.0, 1.0)
+			var level := 3.6 - t * 3.0 - u * 1.2 + grain.get_noise_2d(x, y) * 1.1
+			level += (((x % 2) * 2 + (y % 2) * 3) % 4) / 4.0 - 0.375
+			dot(part, x, y, SHELL[clampi(int(round(level)), 0, 5)])
+	for i in 13:  # 後緣和側緣的甲片
+		var angle := PI * 0.86 + i * PI * 1.28 / 12
+		var dir := Vector2.from_angle(angle)
+		var reach := pow(pow(absf(dir.x) / half, 3.0) + pow(absf(dir.y) / 106.0, 3.0), -1.0 / 3.0)
+		var p := c + dir * (reach - 12)
+		scute(part, p.x, p.y, 17, 13, 4 if dir.x < 0.2 else 3)
+	for i in 9:  # 前面一排大甲片
+		var u := -0.88 + i * 0.22
+		var wide := 17.0 * sqrt(1.0 - u * u * 0.7)
+		scute(part, c.x + u * half, c.y + ledge(u, half, 106.0) + 17, wide, 17, 4 if u < 0.1 else 3)
+	for i in 70:  # 殼上的青苔
+		var u := rng.randf_range(-0.9, 0.9)
+		var x := c.x + u * half
+		var y := c.y + ledge(u, half, 106.0) + rng.randf_range(0, 14)
+		oval(part, x, y, rng.randf_range(2, 6), rng.randf_range(1, 3), "5c7a38" if i % 3 else "86a64a")
+	for x in range(int(c.x - half) + 8, int(c.x + half) - 8):  # 突出的下緣
+		var u := (x - c.x) / half
+		var y := int(c.y + ledge(u, half, 106.0) + 40.0 * pow(maxf(0.0, 1.0 - pow(absf(u), 6.0)), 0.4))
+		box(part, x, y - 3, 1, 3, SHELL[4] if x < c.x else SHELL[3])
+		box(part, x, y, 1, 4, SHELL[1])
+	layer(img, part)
+	plateau(img, c, rng, grain)
+	# 短脖子和圓圓的頭, 位置低
+	var neck := [c + Vector2(120, 82), c + Vector2(166, 86), c + Vector2(190, 44)]
+	mask = empty_mask(w, h)
+	tube(mask, w, h, neck, 28, 23)
+	part = sculpt(mask, w, h, HIDE, 22.0)
+	scales(part, rng)
+	for k in 4:
+		var p := bezier(neck[0], neck[1], neck[2], 0.4 + k * 0.14)
+		curve(part, p + Vector2(-20, 4), p + Vector2(-2, 18), p + Vector2(20, 6), 0.8, 0.8, HIDE[1])
+	layer(img, part, Vector2i(-8, 10))
+	var head := c + Vector2(204, 26)
+	mask = empty_mask(w, h)
+	stamp(mask, w, h, head, 36, 30)
+	stamp(mask, w, h, head + Vector2(24, 8), 24, 20)
+	part = sculpt(mask, w, h, HIDE, 26.0)
+	scales(part, rng)
+	for spot in [Vector2(-16, -18), Vector2(0, -24), Vector2(-24, -4), Vector2(14, -22)]:
+		oval(part, head.x + spot.x, head.y + spot.y, 7, 5, HIDE[2])
+		oval(part, head.x + spot.x - 1, head.y + spot.y - 1, 4, 2.5, HIDE[4])
+	curve(part, head + Vector2(2, 17), head + Vector2(26, 26), head + Vector2(47, 12), 1.4, 1.0, HIDE[0])  # 微笑的嘴
+	dot(part, int(head.x) + 42, int(head.y) + 2, HIDE[0])
+	box(part, int(head.x) + 41, int(head.y), 2, 2, HIDE[0])
+	layer(img, part)
+	oval(img, head.x + 14, head.y - 6, 9, 9, "1a140e")  # 溫和的大眼睛
+	oval(img, head.x + 14, head.y - 5, 7, 7, "5a3a1c")
+	oval(img, head.x + 15, head.y - 5, 5, 5, "1a140e")
+	box(img, int(head.x) + 11, int(head.y) - 10, 4, 4, "ffffff")
+	box(img, int(head.x) + 17, int(head.y) - 3, 2, 2, "ffe9b0")
+	curve(img, head + Vector2(3, -13), head + Vector2(14, -20), head + Vector2(26, -11), 3.0, 2.0, HIDE[2])  # 眼皮
+	curve(img, head + Vector2(2, -17), head + Vector2(13, -25), head + Vector2(27, -15), 2.6, 1.0, "86a64a")  # 苔眉
+	leaves(img, rng, head.x - 12, head.y - 28, 8, ["2f5c30", "467a34", "7ca842"])
+	outline(img)
+	return upscale(img)
+
+static func turtle_leg() -> ImageTexture:
+	var w := 70
+	var h := 66
+	var mask := empty_mask(w, h)
+	for i in 31:
+		var t := i / 30.0
+		stamp(mask, w, h, Vector2(35, lerpf(18, 44, t)), lerpf(27, 22, t), 15)
+	stamp(mask, w, h, Vector2(37, 50), 29, 13)
+	var img := sculpt(mask, w, h, HIDE, 24.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	scales(img, rng)
+	for k in 3:
+		curve(img, Vector2(15, 30 + k * 6), Vector2(35, 36 + k * 6), Vector2(55, 30 + k * 6), 0.8, 0.8, HIDE[1])
+	for k in 3:
+		oval(img, 21 + k * 17, 58, 6, 4, "1a140e")
+		oval(img, 21 + k * 17, 57, 5, 3, "d8c8a0")
 	outline(img)
 	return upscale(img)
 
@@ -784,6 +907,61 @@ static func ground(biome: int) -> ImageTexture:
 			dot(img, x + p.x, y + p.y, colors[2])
 	return upscale(img)
 
+# 凸起的高台 / 巨岩: 上面是平台, 前面看得到垂直岩壁
+static func cliff(radius: float, top: Color, face: Color, wall: int, seed_id: int) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_id
+	var r := int(radius) / PX
+	var ry := int(r * 0.7)
+	var w := r * 2 + 12
+	var h := ry * 2 + wall + 14
+	var mid := Vector2(w / 2.0, ry + 4)
+	var flat := empty_mask(w, h)
+	for y in h:
+		for x in w:
+			var off := (Vector2(x, y) - mid) * Vector2(1.0, float(r) / ry)
+			if off.length() < r + sin(off.angle() * 5 + seed_id) * 3 + sin(off.angle() * 11) * 2:
+				flat[y * w + x] = 1
+	var img := canvas(w, h)
+	for x in w:  # 岩壁: 由平台邊緣往下垂, 一柱一柱明暗不同
+		var column := 1.0 + sin(x * 0.55 + seed_id) * 0.12 + sin(x * 0.19) * 0.14 - (x - mid.x) / w * 0.5
+		var low := -1
+		for y in h:
+			if flat[y * w + x] == 1:
+				low = y
+		if low < 0:
+			continue
+		for k in wall:
+			var shade := face * column
+			shade = shade.darkened(float(k) / wall * 0.45)
+			if (k + int(sin(x * 0.3) * 2)) % 9 == 0:
+				shade = shade.darkened(0.25)
+			shade.a = 1.0
+			if low + k < h:
+				img.set_pixel(x, low + k, shade)
+	for y in h:
+		for x in w:
+			if flat[y * w + x] == 1:
+				var tone := top
+				if y > 2 and flat[(y + 3) * w + x] == 0:
+					tone = top.lightened(0.3)  # 前緣受光
+				elif (x * 3 + y * 7) % 23 == 0:
+					tone = top.darkened(0.18)
+				img.set_pixel(x, y, tone)
+	for i in r * 3:
+		var at := mid + Vector2(rng.randf_range(-r, r) * 0.82, rng.randf_range(-ry, ry) * 0.75)
+		tint(img, int(at.x), int(at.y), 0.16)
+		tint(img, int(at.x), int(at.y) - 1, 0.16)
+		tint(img, int(at.x) + 2, int(at.y), 0.16)
+	for i in 5:
+		leaves(img, rng, mid.x + rng.randf_range(-r, r) * 0.65, mid.y + rng.randf_range(-ry, ry * 0.4) * 0.7, rng.randf_range(4, 8), ["2f5c30", "467a34", "7ca842"])
+	for i in 7:
+		var x := rng.randf_range(10, w - 10)
+		var u := (x - mid.x) / r
+		mossy_rock(img, x, mid.y + ry * sqrt(maxf(0.0, 1.0 - u * u)) + wall - 3, rng.randf_range(3, 7))
+	outline(img)
+	return upscale(img)
+
 static func patch(kind: String, radius: float) -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = kind.hash()
@@ -796,6 +974,9 @@ static func patch(kind: String, radius: float) -> ImageTexture:
 			var edge := r - off.length() - (sin(off.angle() * 7) + sin(off.angle() * 13) + 2.0)  # 邊緣不規則
 			if edge > 0:
 				dot(img, x, y, colors[2] if edge < 3 else colors[0])
+				var over := off - Vector2(0, 7)
+				if r - over.length() - (sin(over.angle() * 7) + sin(over.angle() * 13) + 2.0) <= 0:
+					dot(img, x, y, "5c3c28" if (x + y) % 7 != 0 else "7a5434")  # 北側坡壁
 	for i in r * 3:
 		var at := Vector2i(rng.randi_range(r / 4, r * 7 / 4), rng.randi_range(r / 4, r * 7 / 4))
 		if Vector2(at - Vector2i(r, r)).length() < r - 9:
