@@ -1,0 +1,12 @@
+config_version=5
+
+[application]
+
+config/name="巨獸背上（原型）"
+run/main_scene="res://main.tscn"
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=640
+window/stretch/mode="canvas_items"
