@@ -12,10 +12,8 @@ on:
     types: [completed]
   workflow_dispatch:
 
-# 同時有多個事件時只跑最新的一次
-concurrency:
-  group: dashboard
-  cancel-in-progress: true
+# 不設 concurrency 取消: 每次執行都重新抓當下的狀態, 不會互相蓋成舊資料;
+# 取消的執行會在 PR 上留下灰色的檢查, 容易被誤會成失敗
 
 permissions:
   contents: read
