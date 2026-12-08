@@ -1,0 +1,88 @@
+"""進度網頁用的小圖示（SVG）。
+
+line()：介面圖示，24 格、線寬 1.75、圓角端點（照 Sparcode 設計系統的圖示規格），顏色跟著文字。
+sprite()：遊戲裡的東西，顏色和形狀照 view/draw.gd 的畫法，放在草地色的小方塊上，
+看起來跟遊戲裡一樣。遊戲換成正式美術後，這裡也要跟著換。
+新的武器、敵人、塔還沒畫圖示時，會顯示名字的第一個字。
+"""
+
+import html
+
+LINE = {
+    # 狀態（部分取自設計系統的 Icon 元件）
+    "check-circle": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M8.2 12.3l2.6 2.6 5-5.2",
+    "alert-circle": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7.5v5.5 M12 16.4v.1",
+    "clock": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7.5V12l3 2",
+    "edit": "M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z M14 8l2.5 2.5",
+    "eye-off": "M3 3l18 18 M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6 M6.6 7.6A17 17 0 0 0 2.5 12s3.5 6 9.5 6a9 9 0 0 0 4-1",
+    # 類別
+    "game": "M7 8h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L14.5 15h-5l-1.1 1.8A3 3 0 0 1 3 15v-3a4 4 0 0 1 4-4z M8 11v3 M6.5 12.5h3 M15.5 11.5v.1 M17.5 13.5v.1",
+    "tool": "M8.5 7l-5 5 5 5 M15.5 7l5 5-5 5",
+    "plan": "M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z M14 3.5v5h5 M8.5 13h7 M8.5 16.5h5",
+    # 遊戲規則
+    "sun": "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4",
+    "moon": "M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z",
+    "flag": "M5 21V4 M5 4h12l-2.5 4.5L17 13H5",
+    "slot": "M5 20V9 M19 20V9 M5 9h14 M5 9V5.5h3V9 M10.5 9V5.5h3V9 M16 9V5.5h3V9 M3.5 20h17 M10 20v-4.5h4V20",
+    "sword": "M19.5 4.5l-10 10 M19.5 4.5H15 M19.5 4.5V9 M6 12l6 6 M9 15l-4.5 4.5",
+    # 內容量的項目
+    "hero": "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M4.5 20.5a7.5 7.5 0 0 1 15 0",
+    "passive": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 16.5v-9 M8 11l4-4 4 4",
+    "tower": "M7 20.5V10 M17 20.5V10 M6 10h12 M6 10V6h2.5v2 M10.75 10V6h2.5v4 M15.5 10V6H18v4 M4.5 20.5h15 M10 20.5V16h4v4.5",
+    "enemy": "M12 3.5a7 7 0 0 0-7 7v3.5l2 2v4h10v-4l2-2v-3.5a7 7 0 0 0-7-7z M9.2 11.5v.1 M14.8 11.5v.1 M10.5 19.5v-2.5 M13.5 19.5v-2.5",
+    "boss": "M4 18.5h16 M4.5 18.5L3.5 7.5l5 4L12 5l3.5 6.5 5-4-1 11",
+    "unlock": "M6 11h12v9.5H6z M8.5 11V8a3.5 3.5 0 0 1 6.9-.9",
+}
+
+CONTENT_ICON = {"英雄": "hero", "武器": "sword", "被動技能": "passive", "塔": "tower",
+                "敵人": "enemy", "頭目": "boss", "局外解鎖": "unlock"}
+
+
+def line(name, size=16, cls="ic"):
+    d = LINE.get(name, LINE["alert-circle"])
+    return (f'<svg class="{cls}" width="{size}" height="{size}" viewBox="0 0 24 24" aria-hidden="true">'
+            f'<path d="{d}"/></svg>')
+
+
+# ---------------- 遊戲裡的東西 ----------------
+
+EYES = '<circle cx="8.7" cy="10.4" r="1.9" fill="#8ff0ff"/><circle cx="15.3" cy="10.4" r="1.9" fill="#8ff0ff"/>'
+SHADOW = '<ellipse cx="12" cy="20" rx="8" ry="2.4" fill="rgba(0,0,0,.25)"/>'
+
+SPRITES = {
+    # 敵人：顏色照 draw.gd 的 enemy()
+    "爬行者": SHADOW + '<circle cx="12" cy="12" r="7.5" fill="#6a3c8e"/>' + EYES,
+    "重甲": SHADOW + '<rect x="3.5" y="3.5" width="17" height="17" fill="#3b2350"/>' + EYES,
+    "衝鋒者": SHADOW + '<circle cx="12" cy="12" r="8" fill="#b0405a"/>' + EYES,
+    "吐酸者": SHADOW + '<circle cx="12" cy="12" r="8" fill="#4f8a3a"/>' + EYES
+              + '<circle cx="19.5" cy="15" r="2" fill="#b6ff3a"/>',
+    # 塔：照 draw.gd 的 beast()，上面的黃點是等級
+    "箭塔": '<rect x="7" y="7" width="10" height="13" fill="#d9d2c3"/><rect x="7" y="3.5" width="2.6" height="2.6" fill="#ffd45e"/>'
+            '<path d="M12 9.5v7 M10 11.5l2-2 2 2" stroke="#5c5f6b" stroke-width="1.5" fill="none"/>',
+    "砲塔": '<rect x="7" y="7" width="10" height="13" fill="#5c5f6b"/><rect x="7" y="3.5" width="2.6" height="2.6" fill="#ffd45e"/>'
+            '<circle cx="12" cy="13" r="2.6" fill="#14101c"/>',
+    # 武器
+    "飛刀": '<path d="M5 19L15.5 8.5l3-4-4 3L4 18z" fill="#e8ecf2"/><path d="M5 19l2.5-2.5" stroke="#8a6a45" stroke-width="2.5"/>',
+    "旋斧": '<circle cx="12" cy="12" r="3.5" fill="#4aa3ff"/><circle cx="12" cy="12" r="8" stroke="rgba(255,255,255,.35)" '
+            'stroke-dasharray="2 2" fill="none"/><rect x="16" y="5" width="5" height="5" fill="#c9ced8"/>'
+            '<rect x="3" y="14" width="5" height="5" fill="#c9ced8"/>',
+    "落雷": '<path d="M13.5 2L6 13h5l-1.5 9L18 10.5h-5.5z" fill="#ffd45e"/>',
+    "火環": '<circle cx="12" cy="12" r="7.5" fill="rgba(255,190,80,.35)" stroke="#ff9a33" stroke-width="2.5"/>'
+            '<circle cx="12" cy="12" r="2.5" fill="#4aa3ff"/>',
+    "長矛": '<path d="M3.5 20.5L17 7" stroke="#c9a66b" stroke-width="2.2"/><path d="M15 5l6-2-2 6z" fill="#e8ecf2"/>',
+    # 被動技能
+    "力量": '<path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ff7a5a"/>',
+    "腳程": '<path d="M5 7l5 5-5 5 M12 7l5 5-5 5" stroke="#7dff6a" stroke-width="2.4" fill="none" '
+            'stroke-linecap="round" stroke-linejoin="round"/>',
+    "磁力": '<path d="M7 5v7a5 5 0 0 0 10 0V5" stroke="#ff5a5a" stroke-width="3.5" fill="none"/>'
+            '<path d="M7 5v3 M17 5v3" stroke="#e8ecf2" stroke-width="3.5"/>',
+}
+
+
+def sprite(name, size=32):
+    body = SPRITES.get(name)
+    if body is None:  # 還沒畫的新東西：顯示名字的第一個字
+        body = (f'<text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" '
+                f'fill="#f4ecd8">{html.escape(name[:1])}</text>')
+    return (f'<svg class="sprite" width="{size}" height="{size}" viewBox="0 0 24 24" role="img" '
+            f'aria-label="{html.escape(name)}">{body}</svg>')

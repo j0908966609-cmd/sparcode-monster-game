@@ -21,6 +21,8 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
+from icons import CONTENT_ICON, line, sprite
+
 TAIPEI = timezone(timedelta(hours=8))
 HISTORY_SHOWN = 30  # 時間線上列幾次更新
 
@@ -28,7 +30,7 @@ HISTORY_SHOWN = 30  # 時間線上列幾次更新
 MEMBERS = {"jefferysha0627": "沙子軒", "j0908966609-cmd": "蔡凱昀"}
 # 顏色取自 Sparcode 設計系統：Navy 500、Gold 700（白底上都夠清楚）
 PERSON_COLORS = ["#456581", "#8B6B28", "#41464D", "#14713F"]
-IGNORED_BRANCHES = {"main", "dashboard"}
+IGNORED_BRANCHES = {"main", "dashboard", "play"}
 
 # 內容目標，抄自 docs/立案/立案結論.md §4（那邊改了這裡也要改）
 MILESTONES = [
@@ -201,7 +203,16 @@ def collect(repo):
                         "summary": plain_summary(number, pr["title"], pr["body"]), "category": category(files)})
 
     return {"generated": datetime.now(timezone.utc).isoformat(), "repo": repo, "work": work, "history": history,
-            "total_merges": len(merged), "data_gd": git("show", "origin/main:data.gd")}
+            "total_merges": len(merged), "data_gd": git("show", "origin/main:data.gd"), "play": play_info(),
+            "main_sha": git("rev-parse", "origin/main").strip()}
+
+
+def play_info():
+    """試玩版（.github/workflows/play.yml 存在 play 分支）是用 main 的哪一版做的。"""
+    try:
+        return json.loads(git("show", "origin/play:info.json"))
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        return None
 
 
 # ---------------- 遊戲內容 (從 main 的 data.gd 讀) ----------------
@@ -280,11 +291,18 @@ def game_content(text):
         ("塔", [(n, tower_note(d)) for n, d in towers]),
         ("敵人", [(n, enemy_note(d, n)) for n, d in enemies]),
     ]
+    facts = [
+        ("sun", f"{int(const(text, 'DAY_LEN'))} 秒", "白天：巨獸往前走，英雄出去打怪、收集養分"),
+        ("moon", f"{int(const(text, 'NIGHT_LEN'))} 秒", "晚上：巨獸停下來被怪圍攻"),
+        ("flag", f"{int(const(text, 'NIGHTS_TO_WIN'))} 夜", "撐過這麼多個夜晚就贏"),
+        ("slot", f"{slot_count(text)} 格", "巨獸背上可以蓋塔的位置"),
+        ("sword", f"{int(const(text, 'WEAPON_SLOTS'))} 種", "英雄最多同時帶的武器"),
+    ]
     rules = (f"一局要撐過 {int(const(text, 'NIGHTS_TO_WIN'))} 個夜晚。白天 {int(const(text, 'DAY_LEN'))} 秒，"
              f"巨獸往前走，英雄出去打怪、收集養分；晚上 {int(const(text, 'NIGHT_LEN'))} 秒，巨獸停下來被怪圍攻。"
              f"巨獸背上有 {slot_count(text)} 個蓋塔的位置，"
              f"英雄最多同時帶 {int(const(text, 'WEAPON_SLOTS'))} 種武器。")
-    return counts, lists, rules
+    return counts, lists, rules, facts
 
 
 # ---------------- 判斷狀態 ----------------
@@ -364,7 +382,16 @@ def is_worktree(branch):
 
 def cat_tag(code):
     name, hint = CATEGORIES[code]
-    return f'<span class="cat {code}" title="{esc(hint)}">{name}</span>'
+    return f'<span class="cat {code}" title="{esc(hint)}">{line(code, 13)}{name}</span>'
+
+
+STATUS_ICON = {"ready": "check-circle", "conflict": "alert-circle", "fail": "alert-circle",
+               "nopr": "eye-off", "draft": "edit", "wait": "clock"}
+
+
+def badge(code, label):
+    icon = line(STATUS_ICON[code], 13) if code in STATUS_ICON else ""
+    return f'<span class="badge {code}">{icon}{esc(label)}</span>'
 
 
 def card(w):
@@ -372,7 +399,7 @@ def card(w):
     worktree = '<span class="soft">・在 worktree 上做</span>' if is_worktree(w["branch"]) else ""
     return f"""
 <article class="card {code}">
-  <div class="card-top"><span class="badge {code}">{label}</span>{cat_tag(w["category"])}
+  <div class="card-top">{badge(code, label)}{cat_tag(w["category"])}
     <span class="soft">{when_text(w["started"])} 開始{worktree}</span></div>
   <p class="summary">{esc(w["summary"])}</p>
   <p class="step">{esc(step)}</p>
@@ -381,7 +408,7 @@ def card(w):
 
 
 def content_section(text):
-    counts, lists, rules = game_content(text)
+    counts, lists, rules, facts = game_content(text)
     head = "".join(f"<th>{esc(name)}</th>" for name, _ in MILESTONES)
     rows = ""
     for item, have in counts.items():
@@ -395,16 +422,47 @@ def content_section(text):
             done = "done" if have >= need else ""
             cells += (f'<td><div class="bar {done}"><i style="width:{ratio * 100:.0f}%"></i></div>'
                       f'<span class="{done}">{have} / {need}</span></td>')
-        rows += f"<tr><th>{esc(item)}</th><td class='have'>{have}</td>{cells}</tr>"
+        rows += (f"<tr><th><span class='row-name'>{line(CONTENT_ICON.get(item, 'enemy'), 18)}{esc(item)}</span></th>"
+                 f"<td class='have'>{have}</td>{cells}</tr>")
+    fact_tiles = "".join(f'<li>{line(icon, 28)}<b>{esc(big)}</b><span>{esc(small)}</span></li>'
+                         for icon, big, small in facts)
     groups = ""
     for title, items in lists:
-        lis = "".join(f"<li><b>{esc(n)}</b>　{esc(d)}</li>" for n, d in items)
-        groups += f'<div class="group"><h3>{esc(title)}（{len(items)}）</h3><ul>{lis}</ul></div>'
+        lis = "".join(f"<li>{sprite(n)}<span><b>{esc(n)}</b><br>{esc(d)}</span></li>" for n, d in items)
+        groups += (f'<div class="group"><h3>{line(CONTENT_ICON.get(title, "enemy"), 18)}{esc(title)}'
+                   f'<span class="count">{len(items)}</span></h3><ul class="things">{lis}</ul></div>')
     return f"""
-<p class="rules">{esc(rules)}</p>
+<ul class="facts" aria-label="{esc(rules)}">{fact_tiles}</ul>
 <table class="goals"><thead><tr><th></th><th>現在</th>{head}</tr></thead><tbody>{rows}</tbody></table>
-<p class="soft small">目標來自立案結論的內容量表。綠色代表已經達到。</p>
+<p class="soft small">目標來自立案結論的內容量表。綠色代表已經達到。下面的小圖照遊戲裡現在的樣子畫（還是暫代的色塊）。</p>
 <div class="groups">{groups}</div>"""
+
+
+PLAY_FILE = "sparcode-play.html"  # 看進度.command / .cmd 把試玩版存在進度網頁旁邊，用這個檔名
+
+
+def play_section(data):
+    info = data.get("play")
+    if not info:
+        return ('<div class="play off">' + line("clock", 28) +
+                '<div><b>試玩版還沒做好</b><p>main 有更新後，GitHub 會自動打包，大約 5 分鐘後這裡會出現試玩按鈕。</p></div></div>')
+    m = re.match(r"Merge pull request #(\d+)", info.get("subject", ""))
+    latest = next((h for h in data["history"] if m and h["number"] == int(m.group(1))), None)
+    has = f"最後一次更新：{latest['summary']}" if latest else ""
+    stale = ('<p class="note">' + line("clock", 14) + 'main 剛有新的更新，新的試玩版正在打包，幾分鐘後換成最新。</p>'
+             if data.get("main_sha") and info.get("commit") != data["main_sha"] else "")
+    return f"""<div class="play">
+  <a class="play-btn" href="{PLAY_FILE}" target="_blank" rel="noopener">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>試玩最新版</a>
+  <div><b>main 在 {esc(info.get("built", ""))} 的版本</b>
+  <p>{esc(fold_text(has, 60))}</p>
+  <p class="soft">在瀏覽器的新分頁打開，第一次要等幾秒載入。點一下畫面再用鍵盤操作，有聲音。</p>{stale}</div>
+</div>"""
+
+
+def fold_text(text, limit):
+    text = str(text)
+    return text if len(text) <= limit else text[:limit] + "…"
 
 
 def fold(text, limit=46):
@@ -504,7 +562,7 @@ def timeline(data):
             svg.append(f'<line x1="{cx}" y1="{BRANCH_Y + 8}" x2="{cx}" y2="{H}" class="stem"/>')
             down = f"""<article class="tl-card open {code}">
   <div class="tl-top"><span class="tl-who" style="color:{person_color(item["person"])}">{esc(item["person"])}</span>
-    <span class="badge {code}">{label}</span></div>
+    {badge(code, label)}</div>
   {fold(item["summary"])}
 </article>"""
         top.append(f"<div>{up}</div>")
@@ -541,8 +599,8 @@ def render(data):
     for person in people:
         mine = [w for w in work if w["person"] == person]
         body = "".join(card(w) for w in mine) or '<p class="empty">目前沒有在做的東西</p>'
-        columns += (f'<section><h3 class="who-head" style="border-color:{person_color(person)}">'
-                    f'{esc(person)}</h3>{body}</section>')
+        columns += (f'<section><h3 class="who-head"><span class="avatar" style="background:{person_color(person)}">'
+                    f'{esc(person[:1])}</span>{esc(person)}<span class="count">{len(mine)} 件</span></h3>{body}</section>')
 
     legend = "".join(f'<span class="legend"><i style="background:{person_color(p)}"></i>{esc(p)}</span>'
                      for p in MEMBERS.values())
@@ -603,7 +661,7 @@ h3 {{ font-size:16px; line-height:24px; font-weight:600; margin-bottom:8px; }}
 .headline b {{ font-size:20px; line-height:28px; display:block; }}
 .headline p {{ margin:2px 0 0; color:var(--fg2); text-wrap:balance; }}
 .people {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:24px; }}
-.who-head {{ border-left:4px solid; padding-left:10px; font-size:18px; }}
+.who-head {{ font-size:18px; }}
 .empty {{ color:var(--fg2); background:var(--subtle); border:1px dashed var(--line); border-radius:8px; padding:14px 16px; margin:0; font-size:15px; }}
 .card {{ background:var(--bg); border:1px solid var(--line); border-left:4px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:12px; }}
 .card.ready {{ border-left-color:var(--ok-line); }} .card.draft {{ border-left-color:var(--warn-line); }}
@@ -687,7 +745,42 @@ details.fold.list[open] .short {{ display:inline; }}
 footer {{ border-top:1px solid var(--line); margin-top:64px; }}
 footer .in {{ max-width:1280px; margin:0 auto; padding:20px 32px 32px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:14px; }}
 footer img {{ height:20px; width:auto; }}
+.ic {{ fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none; }}
+.badge, .cat {{ display:inline-flex; align-items:center; gap:4px; }}
+.cat .ic {{ stroke-width:2; }}
+.avatar {{ display:inline-grid; place-items:center; width:28px; height:28px; border-radius:999px; color:#fff;
+  font-size:14px; font-weight:700; margin-right:10px; vertical-align:middle; }}
+.who-head {{ display:flex; align-items:center; border:0; padding:0; }}
+.count {{ margin-left:8px; font-size:13px; font-weight:500; color:var(--muted); font-family:var(--mono); }}
+.play {{ display:flex; gap:24px; align-items:center; flex-wrap:wrap; padding:20px 24px; border:1px solid var(--line);
+  border-radius:8px; background:var(--subtle); }}
+.play b {{ font-size:17px; }}
+.play p {{ margin:4px 0 0; }}
+.play.off {{ gap:14px; color:var(--fg2); }}
+.play.off .ic {{ color:var(--muted); }}
+.play-btn {{ display:inline-flex; align-items:center; gap:10px; height:52px; padding:0 26px; border-radius:6px;
+  background:var(--navy); color:#fff; font-size:18px; font-weight:700; text-decoration:none; white-space:nowrap; }}
+.play-btn:hover {{ background:#192F49; color:#fff; }}
+.play-btn svg {{ fill:var(--gold); }}
+.play .note {{ display:flex; align-items:center; gap:6px; color:var(--warn); font-size:14px; }}
+.facts {{ list-style:none; padding:0; margin:0 0 20px; display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  border:1px solid var(--line); border-radius:8px; }}
+.facts li {{ padding:14px 16px; display:grid; grid-template-columns:auto 1fr; column-gap:12px; align-items:center;
+  border-right:1px solid var(--line); }}
+.facts li:last-child {{ border-right:0; }}
+.facts .ic {{ grid-row:span 2; color:var(--navy); }}
+.facts b {{ font-family:Manrope,var(--sans); font-size:22px; line-height:28px; }}
+.facts span {{ font-size:13px; line-height:19px; color:var(--fg2); }}
+.row-name {{ display:inline-flex; align-items:center; gap:8px; }}
+.row-name .ic {{ color:var(--navy); }}
+.group h3 {{ display:flex; align-items:center; gap:8px; }}
+.group h3 .ic {{ color:var(--navy); }}
+ul.things {{ list-style:none; padding:0; margin:0; display:grid; gap:10px; }}
+ul.things li {{ display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:20px; }}
+.sprite {{ flex:none; background:#4f6b3a; border-radius:6px; padding:3px; box-sizing:content-box; }}
 @media (max-width:599px) {{
+  .facts li {{ border-right:0; border-bottom:1px solid var(--line); }}
+  .play-btn {{ width:100%; justify-content:center; }}
   .topnav .in, .wrap, footer .in {{ padding-left:16px; padding-right:16px; }}
   .topnav .meta, .topnav .sep {{ display:none; }}
   h2 {{ font-size:22px; line-height:30px; }}
@@ -705,14 +798,20 @@ footer img {{ height:20px; width:auto; }}
 <div class="headline {headline[0]}">{icon}<div><b>{esc(headline[1])}</b><p>{esc(headline[2])}</p></div></div>
 
 <section class="block">
-{eyebrow("01", "PEOPLE")}
+{eyebrow("01", "PLAY")}
+<h2>玩玩看現在的遊戲</h2>
+{play_section(data)}
+</section>
+
+<section class="block">
+{eyebrow("02", "PEOPLE")}
 <h2>誰正在做什麼</h2>
 <div class="people">{columns}</div>
 <p class="soft small" style="margin-top:12px">想對某件事留言：點卡片上的「看詳細・留言」，在 GitHub 頁面最下面的留言框寫。對方和對方的 Claude 都看得到。</p>
 </section>
 
 <section class="block">
-{eyebrow("02", "TIMELINE")}
+{eyebrow("03", "TIMELINE")}
 <h2>時間軸</h2>
 <div>{legend}{cats}</div>
 {timeline(data)}
@@ -720,7 +819,7 @@ footer img {{ height:20px; width:auto; }}
 </section>
 
 <section class="block">
-{eyebrow("03", "CONTENT")}
+{eyebrow("04", "CONTENT")}
 <h2>遊戲現在有什麼</h2>
 {content_section(data["data_gd"])}
 </section>

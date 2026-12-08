@@ -1,0 +1,84 @@
+# 試玩版：main 有更新時，把遊戲匯出成網頁版，包成一個 HTML 檔存到 play 分支。
+# 成員雙擊 看進度 打開進度網頁後，點「試玩最新版」就能在瀏覽器玩，不用裝 Godot。
+# repo 是私人的，所以只有成員抓得到；不會放到網路上。
+name: 試玩版
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # 寫 play 分支
+
+concurrency:
+  group: play
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.7.2
+    steps:
+      - uses: actions/checkout@v4
+
+      # 匯出範本整包 1.3 GB，只留網頁版用的那個檔案，存在快取裡，之後不用再下載
+      - name: 取用快取的 Godot 和匯出範本
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-web-${{ env.GODOT_VERSION }}
+
+      - name: 下載 Godot 和網頁版匯出範本
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -sSfL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d ~/godot && mv ~/godot/Godot_v* ~/godot/godot && rm godot.zip
+          curl -sSfL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt \
+            -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          rm templates.tpz
+
+      # 網頁版借不到電腦的中文字型，做一個只含遊戲用到的字的小字型（只在這裡用，不提交）
+      - name: 準備中文字型
+        run: |
+          pip install -q fonttools
+          curl -sSfL -o "$RUNNER_TEMP/NotoSansTC.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf"
+          python3 .github/scripts/web_font.py "$RUNNER_TEMP/NotoSansTC.ttf"
+
+      - name: 匯出網頁版
+        run: |
+          timeout 300 ~/godot/godot --headless --path . --import || true
+          mkdir -p build/web
+          timeout 300 ~/godot/godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.wasm
+
+      - name: 包成一個檔案
+        run: |
+          when="$(TZ=Asia/Taipei date '+%m/%d %H:%M')"
+          python3 .github/scripts/bundle_play.py build/web "$RUNNER_TEMP/play.html" "$when"
+          python3 - "$RUNNER_TEMP/info.json" "$when" <<'EOF'
+          import json, subprocess, sys
+          log = lambda fmt: subprocess.run(["git", "log", "-1", f"--format={fmt}"], capture_output=True, text=True).stdout.strip()
+          info = {"commit": log("%H"), "subject": log("%s"), "committed": log("%cI"), "built": sys.argv[2]}
+          json.dump(info, open(sys.argv[1], "w"), ensure_ascii=False)
+          EOF
+
+      # play 分支只放這兩個檔案、只留一個提交（每次整個換掉），不會越長越大
+      - name: 存到 play 分支
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir site && mv play.html info.json site/ && cd site
+          git init -q -b play
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add play.html info.json
+          git commit -q -m "試玩版 $(TZ=Asia/Taipei date '+%m/%d %H:%M')"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" play
