@@ -7,7 +7,7 @@ const Hero := preload("res://logic/hero.gd")
 
 
 static func scale(s: Sim) -> float:
-	return (1.0 + 0.45 * (s.day - 1)) * (1.0 + D.THREAT_HP * s.threat)
+	return (1.0 + 0.45 * (s.day - 1)) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
 
 
 static func add(s: Sim, kind: String, pos: Vector2) -> void:
@@ -16,7 +16,7 @@ static func add(s: Sim, kind: String, pos: Vector2) -> void:
 	var e := Sim.Enemy.new()
 	e.kind = kind
 	e.pos = pos
-	e.max_hp = D.ENEMIES[kind].hp * (1.0 + D.THREAT_HP * s.threat if kind == D.BOSS else scale(s))  # 頭目不隨天數變強
+	e.max_hp = D.ENEMIES[kind].hp * ((1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp if kind == D.BOSS else scale(s))  # 頭目不隨天數變強
 	e.hp = e.max_hp
 	e.cd = s.rng.randf_range(0.5, D.SPIT_EVERY)
 	s.enemies.append(e)
@@ -29,7 +29,7 @@ static func spawn(s: Sim, delta: float) -> void:
 			return
 		s.wave_cd = 7.0
 		var side := s.rng.randf() * TAU  # 每一波從一個方向湧來
-		var count := 5 + s.day * s.day * 2
+		var count := roundi((5 + s.day * s.day * 2) * D.DIFFICULTIES[s.difficulty].count)
 		for i in count:
 			var at := s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800)
 			var roll := s.rng.randf()

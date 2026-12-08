@@ -58,6 +58,8 @@ static func overlay(g: Game) -> void:
 
 	# 上方中間：白天/夜晚與倒數
 	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
+	if sim.difficulty != "普通":
+		phase += "（%s）" % sim.difficulty
 	var top := Rect2(size.x / 2 - 110, 10, 220, 52)
 	panel(c, top)
 	c.draw_string(font, Vector2(top.position.x, 34), "%s　%d 秒" % [phase, ceili(sim.clock)], HORIZONTAL_ALIGNMENT_CENTER, top.size.x, 18, Color("ffd27a") if not sim.night else Color("b9a4ff"))

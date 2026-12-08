@@ -105,6 +105,11 @@ const META := {
 	"存糧": {"note": "開局背上養分 +6", "step": 6.0, "cost": 15, "max": 5},
 	"嗅覺": {"note": "撿東西的範圍 +15", "step": 15.0, "cost": 15, "max": 5},
 }
+# 難度: 怪物血量倍率, 每波數量倍率, 獸骨倍率, 說明。困難要先在普通過關一次
+const DIFFICULTIES := {
+	"普通": {"hp": 1.0, "count": 1.0, "bones": 1.0, "note": "原本的難度"},
+	"困難": {"hp": 1.3, "count": 1.2, "bones": 1.5, "note": "怪血量 ×1.3、數量 ×1.2，獸骨 ×1.5"},  # ×1.5／×1.3 時沒強化的機器人第 2 天就輸
+}
 const BONES_PER_DAY := 10  # 每撐過一天
 const BONES_PER_KILLS := 5  # 每殺幾隻怪給 1
 const BONES_WIN := 30  # 過關額外
