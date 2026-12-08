@@ -1,0 +1,192 @@
+extends SceneTree
+# 無頭測試: godot --headless --path . -s tests/run_tests.gd
+
+const Sim := preload("res://sim.gd")
+const D := preload("res://data.gd")
+
+var failed := 0
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failed += 1
+		printerr("FAIL ", what)
+
+
+func fresh() -> Sim:
+	var s := Sim.new()
+	s.reset(1234)
+	s.crystals = []
+	return s
+
+
+func add(s: Sim, kind: String, pos: Vector2, hp := -1.0) -> Sim.Enemy:
+	s.add_enemy(kind, pos)
+	var e: Sim.Enemy = s.enemies.back()
+	if hp > 0.0:
+		e.hp = hp
+		e.max_hp = hp
+	return e
+
+
+# 白天去敲最近的晶簇, 快天黑或身上滿了就回去蓋塔, 晚上守在巨獸旁
+func bot_move(s: Sim) -> Vector2:
+	var goal: Vector2 = s.beast + Vector2(40, 120)
+	if not s.night and s.clock > 12.0 and s.carried < 20:
+		var best = null
+		for c in s.crystals:
+			if c.pos.distance_to(s.beast) < 700 and (best == null or s.hero.distance_to(c.pos) < s.hero.distance_to(best.pos)):
+				best = c
+		if best != null:
+			goal = best.pos
+	elif s.stored >= D.TOWERS["箭塔"].cost:
+		for i in D.SLOTS.size():
+			if s.tower_at(i) == null:
+				goal = s.slot_pos(i)
+				break
+		if s.slot_near_hero() >= 0:
+			s.build("箭塔" if s.towers.size() % 2 == 0 else "砲塔")
+	return s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
+
+
+func _initialize() -> void:
+	# 白天巨獸前進, 夜晚停下
+	var s := fresh()
+	var x0 := s.beast.x
+	for i in 50:
+		s.step(0.1, Vector2.ZERO)
+	check(s.beast.x > x0 + 100, "白天巨獸往前走")
+	s.clock = 0.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.night, "天黑")
+	x0 = s.beast.x
+	s.step(1.5, Vector2.ZERO)
+	check(s.beast.x == x0, "夜晚巨獸停下")
+	check(s.enemies.size() >= 5, "夜晚有一波怪")
+
+	# 晶簇與養分
+	s = fresh()
+	s.crystals = [{"pos": s.hero + Vector2(20, 0), "hp": D.CRYSTAL_HP}]
+	s.hero += Vector2(0, 400)  # 先離開巨獸, 避免直接入庫
+	s.crystals[0].pos = s.hero + Vector2(20, 0)
+	for i in 30:
+		s.step(0.1, Vector2.ZERO)
+	check(s.crystals.all(func(c: Dictionary) -> bool: return c.pos.distance_to(s.hero) > 60), "靠近晶簇會敲碎")
+	check(s.carried == D.CRYSTAL_VALUE, "撿到養分")
+	s.hero = s.beast + Vector2(0, 100)
+	s.step(0.01, Vector2.ZERO)
+	check(s.stored == D.CRYSTAL_VALUE and s.carried == 0, "回到巨獸身邊入庫")
+
+	# 蓋塔與升級
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	check(not s.build("箭塔"), "養分不夠不能蓋")
+	s.stored = 100
+	check(s.build("箭塔") and s.towers.size() == 1 and s.stored == 100 - D.TOWERS["箭塔"].cost, "蓋箭塔扣養分")
+	var before := s.stored
+	check(s.build("砲塔") and s.towers[0].lv == 2 and s.towers[0].kind == "箭塔", "同一格再按是升級")
+	check(s.stored < before, "升級扣養分")
+	s.hero = s.beast + Vector2(0, 300)
+	check(not s.build("箭塔"), "不在塔位不能蓋")
+	s.stored = 0
+
+	# 塔會打怪
+	s.weapons = {}
+	var e := add(s, "爬行者", s.slot_pos(0) + Vector2(60, 0), 1.0)
+	s.run_towers(0.1)
+	check(not s.enemies.has(e) and s.gems.size() >= 1, "塔打死怪掉經驗")
+
+	# 砲塔濺射
+	s = fresh()
+	s.hero = s.slot_pos(1)
+	s.stored = 100
+	s.build("砲塔")
+	s.weapons = {}
+	add(s, "爬行者", s.slot_pos(1) + Vector2(100, 0), 1.0)
+	add(s, "爬行者", s.slot_pos(1) + Vector2(130, 0), 1.0)
+	s.run_towers(0.1)
+	check(s.enemies.is_empty(), "砲塔炸一片")
+
+	# 武器
+	s = fresh()
+	e = add(s, "爬行者", s.hero + Vector2(100, 0), 1.0)
+	s.attack(0.01)
+	check(s.enemies.is_empty(), "飛刀打得到")
+	for w in ["旋斧", "落雷", "火環"]:
+		s = fresh()
+		s.weapons = {w: 1}
+		var reach := s.axe_reach() if w == "旋斧" else 80.0
+		add(s, "爬行者", s.hero + Vector2(reach, 0), 1.0)
+		s.attack(0.01)
+		check(s.enemies.is_empty(), w + "打得到")
+
+	# 擊退與閃白
+	s = fresh()
+	var tough := add(s, "重甲", s.hero + Vector2(40, 0), 999.0)
+	s.hurt(tough, 10.0, s.hero)
+	check(tough.flash > 0.0 and tough.kb.x > 0.0, "被打會閃白、往後退")
+
+	# 升級三選一
+	s = fresh()
+	for i in s.need():
+		s.gems.append(s.hero)
+	s.collect(0.01)
+	check(s.level == 2 and s.picks.size() == 3, "經驗滿了升級三選一")
+	var clock := s.clock
+	s.step(1.0, Vector2.ZERO)
+	check(s.clock == clock, "選升級時暫停")
+	s.picks = ["旋斧", "力量", "磁力"]
+	s.pick(0)
+	check(s.weapons.get("旋斧", 0) == 1 and s.picks.is_empty(), "選到新武器")
+
+	# 英雄倒下後復活
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 500)
+	s.carried = 10
+	s.hero_hp = 0.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.down > 0.0 and s.carried == 5, "倒下掉一半養分")
+	for i in 70:
+		s.step(0.1, Vector2.ZERO)
+	check(s.down <= 0.0 and s.hero_hp == D.HERO_HP, "倒下後復活")
+
+	# 勝負
+	s = fresh()
+	s.beast_hp = 0.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.state == "lost", "巨獸死了就輸")
+	s = fresh()
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.clock = 0.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.state == "won", "撐過最後一晚就贏")
+
+	# 不碰任何按鍵跑完一整局不會壞掉
+	s = Sim.new()
+	s.reset(99)
+	var t := 0.0
+	while s.state == "play" and t < 900.0:
+		s.step(0.05, Vector2.ZERO)
+		if not s.picks.is_empty():
+			s.pick(0)
+		s.clear_events()
+		t += 0.05
+	check(s.state != "play", "放著不動一局會結束（%s，%d 秒）" % [s.state, int(t)])
+
+	# 簡單的機器人, 看一局能撐多久 (平衡參考, 不算測試失敗)
+	for seed_value in [7, 8, 9, 10, 11, 12]:
+		s = Sim.new()
+		s.reset(seed_value)
+		t = 0.0
+		while s.state == "play" and t < 900.0:
+			s.step(0.05, bot_move(s))
+			if not s.picks.is_empty():
+				s.pick(0)
+			s.clear_events()
+			t += 0.05
+		print("bot run %d: %s at %ds, day %d, level %d, beast %d, towers %d" % [seed_value, s.state, int(t), s.day, s.level, int(s.beast_hp), s.towers.size()])
+	print("idle run: ", s.state, " at ", int(t), "s, day ", s.day, ", enemies ", s.enemies.size())
+
+	print("failed: ", failed)
+	quit(1 if failed else 0)
