@@ -1,7 +1,17 @@
 #!/bin/bash
 # 打開開發進度網頁 (Mac)：從 GitHub 抓最新的進度網頁和試玩版, 用瀏覽器打開,
 # 之後每分鐘再抓一次 (網頁自己也每分鐘重新載入)。關掉這個視窗就停止更新。
-cd "$(dirname "$0")" || exit 1
+cd "${SPARCODE_DIR:-$(dirname "$0")}" || exit 1
+
+# 永遠用 main 上最新版的「看進度」來跑：這個資料夾裡的檔案可能是舊的
+# (沒更新專案, 或正在別的分支上), 舊版可能少了新功能 (例如試玩版)。
+if [ -z "$SPARCODE_LATEST" ] && git fetch -q origin main 2>/dev/null; then
+	latest="${TMPDIR:-/tmp}/sparcode-看進度.sh"
+	if git show "origin/main:看進度.command" > "$latest" 2>/dev/null && ! cmp -s "$latest" "$0"; then
+		SPARCODE_LATEST=1 SPARCODE_DIR="$PWD" exec bash "$latest"
+	fi
+fi
+
 out="${TMPDIR:-/tmp}/sparcode-進度.html"
 play="${TMPDIR:-/tmp}/sparcode-play.html"  # 試玩版, 進度網頁上的「試玩最新版」會打開它
 played=""
