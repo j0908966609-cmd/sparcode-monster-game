@@ -1,0 +1,38 @@
+# 進度看板：有人推送、開 PR、合併、刪分支時，更新 Issues 裡的「📊 進度看板」。
+name: 進度看板
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    types: [opened, reopened, synchronize, closed, ready_for_review, converted_to_draft, edited]
+  delete:
+  workflow_run:
+    workflows: ["測試"]
+    types: [completed]
+  workflow_dispatch:
+
+# 同時有多個事件時只跑最新的一次
+concurrency:
+  group: dashboard
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  issues: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 更新看板
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/dashboard.py

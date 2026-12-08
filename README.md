@@ -28,6 +28,7 @@ godot --headless --path . -s tests/run_tests.gd
 
 ### 一起改程式
 兩人都可以改任何功能，流程見 [`docs/協作流程.md`](docs/協作流程.md)（裡面也有每個檔案放什麼）。
+誰在做什麼、有沒有衝突、合併了什麼，看 Issues 裡自動更新的「📊 進度看板」。
 
 ## 規劃文件
 
