@@ -67,6 +67,7 @@ func _ready() -> void:
 	add_child(town)
 	main_menu = Menu.new(self)
 	add_child(main_menu)
+	enter_town.call_deferred()  # 一打開就在城鎮
 
 
 func enter_town() -> void:
@@ -134,9 +135,7 @@ func choose(i: int) -> void:  # 升級三選一
 
 
 func quit_run() -> void:  # 放棄這局, 不給獸骨
-	started = false
-	main_menu.visible = true
-	main_menu.show_page("main")
+	enter_town()
 
 
 func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, where: int) -> void:
@@ -206,7 +205,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if town.visible:
 		if code == KEY_ESCAPE:
-			town.visible = false
 			main_menu.visible = true
 			main_menu.show_page("main")
 		return

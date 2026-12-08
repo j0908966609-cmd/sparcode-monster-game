@@ -1,6 +1,6 @@
 extends CanvasLayer
 # 城鎮：局外養成的獨立畫面。一張固定的全景圖, 點建築進各自的選單 (D-018 提議中)
-# 酒館 = 永久強化 (用主選單的養成頁), 城門 = 出發戰役, 其他建築先標「尚未開放」
+# 遊戲一打開就在這裡。酒館 = 永久強化, 城門 = 問要不要出城, 其他建築先標「尚未開放」
 
 const D := preload("res://data.gd")
 
@@ -42,7 +42,7 @@ func _ready() -> void:
 	bones.position = Vector2(26, 66)
 	scene.add_child(bones)
 	var tip := Label.new()
-	tip.text = "點建築進去　Esc 回主選單"
+	tip.text = "點建築進去　Esc 選單（說明、設定、離開）"
 	tip.add_theme_font_size_override("font_size", 16)
 	tip.add_theme_color_override("font_color", Color("f4ecd8"))
 	tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 20)
@@ -62,11 +62,8 @@ func _ready() -> void:
 
 
 func enter(id: String) -> void:
-	if id == "城門":
-		g.start_run()
-	elif id == "酒館":
-		g.main_menu.visible = true
-		g.main_menu.show_page("shop")
+	g.main_menu.visible = true
+	g.main_menu.show_page("gate" if id == "城門" else "shop")
 
 
 func open() -> void:

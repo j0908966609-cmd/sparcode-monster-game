@@ -1,5 +1,5 @@
 extends CanvasLayer
-# 所有選單：主選單、養成、說明、設定、暫停、升級三選一、結算。按鈕呼叫 game.gd
+# 所有選單：城鎮的 Esc 選單、城門、酒館、說明、設定、暫停、升級三選一、結算。按鈕呼叫 game.gd
 
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
@@ -31,8 +31,8 @@ func _ready() -> void:
 	middle.add_child(box)
 	box.add_child(stack)
 
-	var main := page("main", "巨獸背上")
-	button(main, "進入城鎮", g.enter_town)
+	var main := page("main", "巨獸背上")  # 城鎮裡按 Esc
+	button(main, "回到城鎮", back)
 	button(main, "說明", show_page.bind("help"))
 	button(main, "設定", show_page.bind("settings"))
 	if not OS.has_feature("web"):
@@ -45,14 +45,21 @@ func _ready() -> void:
 	button(shop, "返回", back)
 
 	var help := page("help", "說明")
-	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時點選或按 1、2、3\n從城鎮的城門出發；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
+	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時點選或按 1、2、3\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
 	button(help, "返回", back)
+
+	var gate := page("gate", "城門")
+	gate.add_child(text("要出城嗎？
+跟著巨獸上路，撐過 %d 個夜晚就贏
+巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN, 20))
+	button(gate, "出城", g.start_run)
+	button(gate, "留在城裡", back)
 
 	var pause := page("pause", "暫停")
 	button(pause, "繼續", g.resume_run)
 	button(pause, "設定", show_page.bind("settings"))
 	button(pause, "說明", show_page.bind("help"))
-	button(pause, "放棄這局，回主選單", g.quit_run)
+	button(pause, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
 	var volume_row := HBoxContainer.new()
@@ -91,10 +98,10 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
-	elif current == "shop" and g.town.visible:  # 酒館關門回城鎮
+	elif current in ["main", "gate", "shop"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
-	elif current in ["shop", "help", "settings"]:
+	elif current in ["help", "settings"]:
 		show_page("pause" if g.started else "main")
 
 
@@ -190,5 +197,4 @@ func show_result() -> void:
 	var days: int = sim.day if won else sim.day - 1
 	p.add_child(text("撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d\n\n獲得獸骨 %d，共有 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level, maxi(g.last_reward, 0), g.progress.bones], 20))
 	button(p, "回城鎮", g.enter_town)
-	button(p, "回主選單", show_page.bind("main"))
 	show_page("result")
