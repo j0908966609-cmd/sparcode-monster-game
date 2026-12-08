@@ -172,6 +172,42 @@ func _initialize() -> void:
 	s.attack(0.01)
 	check(s.enemies == [aside], "長矛刺穿一直線, 旁邊的不中")
 
+	# 滿級進化
+	var slant := Vector2.from_angle(0.45) * 200.0
+	s = fresh()
+	s.weapons = {"長矛": D.WEAPON_MAX_LV - 1}
+	add(s, "爬行者", s.hero + Vector2(100, 0), 1.0)
+	add(s, "爬行者", s.hero + slant, 1.0)
+	s.attack(0.01)
+	check(s.enemies.size() == 1, "長矛還沒滿級只刺一個方向")
+	s = fresh()
+	s.weapons = {"長矛": D.WEAPON_MAX_LV}
+	add(s, "爬行者", s.hero + Vector2(100, 0), 1.0)
+	add(s, "爬行者", s.hero + slant, 1.0)
+	s.attack(0.01)
+	check(s.enemies.is_empty(), "三叉戟朝三個方向刺")
+	s = fresh()
+	s.weapons = {"飛刀": D.WEAPON_MAX_LV}
+	for i in 5:
+		add(s, "爬行者", s.hero + Vector2(60 + i * 20, 0), 1.0)
+	s.attack(0.01)
+	check(s.enemies.is_empty() and s.weapon_cd["飛刀"] < 0.5, "千刃一次射 5 把、射得更快")
+	s = fresh()
+	s.weapons = {"落雷": D.WEAPON_MAX_LV}
+	add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
+	add(s, "爬行者", s.hero + Vector2(230, 0), 1.0)
+	s.attack(0.01)
+	check(s.enemies.size() == 1 and not s.bursts.is_empty(), "雷暴落點爆開打到旁邊的怪")
+	s = fresh()
+	s.weapons = {"火環": D.WEAPON_MAX_LV}
+	s.attack(0.01)
+	check(s.weapon_cd["火環"] < 3.0, "烈焰環爆得更快")
+	s = fresh()
+	s.weapons = {"旋斧": D.WEAPON_MAX_LV - 1}
+	var axe_before := s.axe_reach()
+	s.weapons["旋斧"] = D.WEAPON_MAX_LV
+	check(s.axe_reach() > axe_before + 20.0, "風暴斧轉得更遠")
+
 	# 擊退與閃白
 	s = fresh()
 	var tough := add(s, "重甲", s.hero + Vector2(40, 0), 999.0)
