@@ -81,7 +81,11 @@ static func beast(g: Game, now: float) -> void:
 			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 		else:
 			var color := Color("d9d2c3") if t.kind == "箭塔" else Color("5c5f6b")
-			g.draw_rect(Rect2(at - Vector2(16, 30), Vector2(32, 40)), color)
+			if t.lv >= D.TOWER_MAX_LV:  # 滿級進化: 更高、頂上加金色
+				g.draw_rect(Rect2(at - Vector2(20, 46), Vector2(40, 56)), color.darkened(0.15))
+				g.draw_rect(Rect2(at - Vector2(22, 52), Vector2(44, 10)), Color("ffd45e"))
+			else:
+				g.draw_rect(Rect2(at - Vector2(16, 30), Vector2(32, 40)), color)
 			for l in t.lv:
 				g.draw_rect(Rect2(at + Vector2(-14 + l * 10, -40), Vector2(7, 7)), Color("ffd45e"))
 	bar(g, b + Vector2(0, -120), 160, sim.beast_hp / sim.beast_max, Color("ffb347"))

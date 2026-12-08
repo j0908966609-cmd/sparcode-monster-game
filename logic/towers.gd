@@ -66,14 +66,26 @@ static func run(s: Sim, delta: float) -> void:
 			continue
 		t.cd = info.cd
 		var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1))
-		s.shots.append([from, e.pos])
+		var top := t.lv >= D.TOWER_MAX_LV  # 滿級進化
 		var at := e.pos
 		if info.splash > 0.0:
-			s.bursts.append([at, info.splash])
+			var splash: float = D.QUAKE_SPLASH if top else info.splash
+			s.shots.append([from, at])
+			s.bursts.append([at, splash])
 			s.sounds.append("boom")
-			s.quake = maxf(s.quake, 3.0)
+			s.quake = maxf(s.quake, 5.0 if top else 3.0)
 			for other in s.enemies.duplicate():
-				if at.distance_to(other.pos) < info.splash:
+				if at.distance_to(other.pos) < splash:
+					if top:  # 震地砲: 炸到的怪變慢
+						other.slow = 1.5
+						other.slow_mul = 0.5
 					Enemies.hurt(s, other, amount, from)
 		else:
-			Enemies.hurt(s, e, amount, from)
+			var targets := [e]
+			if top:  # 連弩塔: 一次射最近的 2 隻 (3 隻時機器人 4/6 局獲勝, 太簡單)
+				targets = s.enemies.filter(func(o: Sim.Enemy) -> bool: return o.pos.distance_to(from) < info.reach)
+				targets.sort_custom(func(a: Sim.Enemy, b: Sim.Enemy) -> bool: return a.pos.distance_to(from) < b.pos.distance_to(from))
+				targets = targets.slice(0, 2)
+			for o: Sim.Enemy in targets:
+				s.shots.append([from, o.pos])
+				Enemies.hurt(s, o, amount, from)

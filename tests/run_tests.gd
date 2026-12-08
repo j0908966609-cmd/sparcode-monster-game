@@ -122,6 +122,34 @@ func _initialize() -> void:
 	s.run_towers(0.1)
 	check(s.enemies.is_empty(), "砲塔炸一片")
 
+	# 塔滿級進化
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("箭塔")
+	s.weapons = {}
+	for i in 3:
+		add(s, "爬行者", s.slot_pos(0) + Vector2(80 + i * 30, 0), 1.0)
+	s.run_towers(0.1)
+	check(s.enemies.size() == 2, "箭塔一次只射一隻")
+	add(s, "爬行者", s.slot_pos(0) + Vector2(60, 0), 1.0)
+	while s.towers[0].lv < D.TOWER_MAX_LV:
+		s.build("箭塔")
+	s.towers[0].cd = 0.0
+	s.run_towers(0.1)
+	check(s.enemies.size() == 1, "連弩塔一次射 2 隻")
+	s = fresh()
+	s.hero = s.slot_pos(1)
+	s.stored = 999
+	s.build("砲塔")
+	while s.towers[0].lv < D.TOWER_MAX_LV:
+		s.build("砲塔")
+	s.weapons = {}
+	var armored := add(s, "重甲", s.slot_pos(1) + Vector2(100, 0), 999.0)
+	var edge := add(s, "爬行者", s.slot_pos(1) + Vector2(100 + D.TOWERS["砲塔"].splash + 20, 0), 1.0)
+	s.run_towers(0.1)
+	check(not s.enemies.has(edge) and armored.slow > 0.0, "震地砲炸得更大、炸到的怪變慢")
+
 	# 白天的怪在路上等, 有人靠近才醒; 晚上全部衝向巨獸
 	s = fresh()
 	s.weapons = {}

@@ -22,6 +22,13 @@ const TOWERS := {
 	"砲塔": {"cost": 18, "reach": 190.0, "power": 20.0, "cd": 1.6, "splash": 60.0},
 }
 const TOWER_MAX_LV := 3
+# 塔升到滿級會進化: 進化後的名字, 說明
+const TOWER_EVOLVED := {
+	"箭塔": ["連弩塔", "一次射 2 隻怪"],
+	"砲塔": ["震地砲", "爆炸範圍變大, 炸到的怪會變慢"],
+}
+const QUAKE_SPLASH := 100.0  # 震地砲的爆炸半徑
+
 
 const ENEMIES := {
 	"爬行者": {"hp": 12.0, "speed": 72.0, "hit": 10.0, "xp": 1, "size": 12.0, "chase": true},
