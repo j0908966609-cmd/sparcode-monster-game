@@ -21,7 +21,7 @@ static func nova_reach(s: Sim) -> float:
 static func attack(s: Sim, delta: float) -> void:
 	for w in s.weapons:
 		var lv: int = s.weapons[w]
-		s.weapon_cd[w] = s.weapon_cd.get(w, 0.0) - delta
+		s.weapon_cd[w] = s.weapon_cd.get(w, 0.0) - delta * s.haste
 		if s.weapon_cd[w] > 0.0:
 			continue
 		if w == "飛刀":

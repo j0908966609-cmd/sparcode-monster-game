@@ -335,6 +335,27 @@ func _initialize() -> void:
 	s.reset(1234)
 	check(s.hero_max == D.HERO_HP and s.stored == 0, "沒強化就是原本的數值")
 
+	# 新的被動技能
+	s = fresh()
+	s.picks = ["護甲", "急速", "回復"]
+	s.pick(0)
+	s.hero_hp = 50.0
+	s.step(0.0, Vector2.ZERO)
+	load("res://logic/hero.gd").hurt(s, 10.0)
+	check(is_equal_approx(s.hero_hp, 50.0 - 10.0 * (1.0 - 0.12)), "護甲減少受到的傷害")
+	s.picks = ["急速"]
+	s.pick(0)
+	s.weapons = {"火環": 1}
+	s.weapon_cd = {"火環": 1.0}
+	s.attack(0.5)
+	check(is_equal_approx(s.weapon_cd["火環"], 1.0 - 0.5 * 1.1), "急速讓武器冷卻變快")
+	s.picks = ["回復"]
+	s.pick(0)
+	s.hero_hp = 50.0
+	s.enemies = []
+	s.step(1.0, Vector2.ZERO)
+	check(s.hero_hp > 50.5 and s.hero_hp <= s.hero_max, "回復每秒回血")
+
 	# 鐵匠鋪解鎖武器
 	var shop := {"bones": 0, "unlocked": []}
 	check(Meta.locked(shop).size() == D.UNLOCKS.size(), "一開始新武器都鎖著")

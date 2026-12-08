@@ -46,5 +46,11 @@ static func pick(s: Sim, i: int) -> void:
 		s.hero_speed *= 1.12
 	elif p == "磁力":
 		s.magnet += 40.0
+	elif p == "護甲":
+		s.armor = minf(s.armor + 0.12, 0.6)
+	elif p == "急速":
+		s.haste *= 1.1
+	elif p == "回復":
+		s.regen += 1.0
 	s.picks = []
 	gain(s, 0)  # 經驗夠就連升
