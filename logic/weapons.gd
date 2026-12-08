@@ -57,3 +57,17 @@ static func attack(s: Sim, delta: float) -> void:
 				if s.hero.distance_to(e.pos) < nova_reach(s):
 					Enemies.hurt(s, e, (10.0 + 5.0 * lv) * s.power, s.hero)
 			s.sounds.append("boom")
+		elif w == "長矛":
+			var first := Enemies.nearest(s, s.hero, 320)
+			if first == null:
+				continue
+			s.weapon_cd[w] = 1.3
+			var dir := s.hero.direction_to(first.pos)
+			var length := 320.0 + 30.0 * lv
+			s.shots.append([s.hero, s.hero + dir * length])
+			for e in s.enemies.duplicate():
+				var off: Vector2 = e.pos - s.hero
+				var along := off.dot(dir)
+				if along > 0.0 and along < length and absf(off.cross(dir)) < 24.0:
+					Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * s.power, s.hero)
+			s.sounds.append("knife")
