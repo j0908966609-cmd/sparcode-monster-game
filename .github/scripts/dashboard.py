@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
 TITLE = "📊 進度看板"
@@ -27,7 +28,10 @@ def gh(path, method="GET", fields=None):
     cmd = ["gh", "api", "-X", method, path]
     for key, value in (fields or {}).items():
         cmd += ["-f", f"{key}={value}"]
-    out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit(f"gh api {method} {path} 失敗：{done.stderr.strip()}")
+    out = done.stdout
     return json.loads(out) if out.strip() else None
 
 
@@ -239,7 +243,7 @@ def build(repo):
 
 
 def publish(repo, body):
-    issues = gh(f"repos/{repo}/issues?state=all&labels={LABEL}&per_page=10") or []
+    issues = gh(f"repos/{repo}/issues?state=all&labels={quote(LABEL)}&per_page=10") or []
     mine = [i for i in issues if MARKER in (i.get("body") or "")]
     if mine:
         issue = mine[0]
@@ -249,10 +253,9 @@ def publish(repo, body):
         gh(f"repos/{repo}/issues/{issue['number']}", "PATCH", fields)
         print(f"updated issue #{issue['number']}")
         return
-    try:
-        gh(f"repos/{repo}/labels", "POST", {"name": LABEL, "color": "e0a84e", "description": "自動更新的進度看板"})
-    except subprocess.CalledProcessError:
-        pass  # 標籤已經存在
+    # 標籤不存在就先建立 (已存在時 GitHub 會回錯誤, 直接忽略)
+    subprocess.run(["gh", "api", "-X", "POST", f"repos/{repo}/labels", "-f", f"name={LABEL}",
+                    "-f", "color=e0a84e", "-f", "description=自動更新的進度看板"], capture_output=True)
     created = gh(f"repos/{repo}/issues", "POST", {"title": TITLE, "body": body, "labels[]": LABEL})
     print(f"created issue #{created['number']}")
 
