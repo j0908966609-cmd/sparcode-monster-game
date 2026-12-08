@@ -4,7 +4,6 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
-const Meta := preload("res://logic/meta.gd")
 
 
 static func update(g: Game) -> void:
@@ -18,6 +17,8 @@ static func update(g: Game) -> void:
 		gear.append("%s Lv%d" % [w, sim.weapons[w]])
 	text += "\n" + "  ".join(gear)
 	g.hud.text = text
+	g.hud.get_parent().visible = g.started
+	g.hint.get_parent().visible = g.started
 
 	var tips := ""
 	var slot := sim.slot_near_hero()
@@ -41,7 +42,7 @@ static func update(g: Game) -> void:
 
 	var popup := ""
 	if not g.started:
-		popup = "巨獸背上（原型）\n\n白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏" % D.NIGHTS_TO_WIN + shop(g)
+		pass  # 主選單在 view/menu.gd
 	elif not sim.picks.is_empty():
 		popup = "升級！按數字選一個"
 		for i in sim.picks.size():
@@ -57,16 +58,5 @@ static func update(g: Game) -> void:
 
 
 static func result(g: Game) -> String:
-	return "\n獲得獸骨 %d，共有 %d\n\n按 Enter 回到養成" % [maxi(g.last_reward, 0), g.progress.bones]
+	return "\n獲得獸骨 %d，共有 %d\n\n按 Enter 回主選單" % [maxi(g.last_reward, 0), g.progress.bones]
 
-
-# 開場的養成選單：買永久強化、開始戰役
-static func shop(g: Game) -> String:
-	var text := "\n\n獸骨 %d\n永久強化（按數字購買）" % g.progress.bones
-	var i := 1
-	for id in D.META:
-		var lv: int = g.progress.lv.get(id, 0)
-		var price := "已滿級" if lv >= D.META[id].max else "%d 獸骨" % Meta.cost(g.progress, id)
-		text += "\n%d  %s Lv%d/%d：%s（%s）" % [i, id, lv, D.META[id].max, D.META[id].note, price]
-		i += 1
-	return text + "\n\n按 Enter 開始戰役"

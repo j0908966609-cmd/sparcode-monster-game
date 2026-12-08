@@ -7,6 +7,7 @@ const Sfx := preload("res://sfx.gd")
 const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
 const Meta := preload("res://logic/meta.gd")
+const Menu := preload("res://view/menu.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -33,6 +34,7 @@ var face_left := false
 # 局外養成
 var progress := {"bones": 0, "lv": {}}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var main_menu: CanvasLayer
 
 
 func _ready() -> void:
@@ -58,6 +60,22 @@ func _ready() -> void:
 		speakers.append(speaker)
 	load_progress()
 	sim.reset(0, progress.lv)
+	main_menu = Menu.new(self)
+	add_child(main_menu)
+
+
+func start_run() -> void:
+	sim.reset(0, progress.lv)
+	last_reward = -1
+	clear_fx()
+	started = true
+	main_menu.visible = false
+
+
+func buy(id: String) -> void:
+	if Meta.buy(progress, id):
+		save_progress()
+		play("level", 0.0)
 
 
 func load_progress() -> void:
@@ -133,20 +151,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if not started:  # 養成選單：買強化、開始戰役
-		if code == KEY_ENTER or code == KEY_SPACE:
-			sim.reset(0, progress.lv)
-			last_reward = -1
-			clear_fx()
-			started = true
-		elif code >= KEY_1 and code < KEY_1 + D.META.size():
-			if Meta.buy(progress, D.META.keys()[code - KEY_1]):
-				save_progress()
-				play("level", 0.0)
+	if not started:  # 主選單自己處理按鈕, 這裡只管 Esc 回上一頁
+		if code == KEY_ESCAPE:
+			main_menu.show_page("main")
 		return
 	if sim.state != "play":
 		if code == KEY_ENTER or code == KEY_SPACE or code == KEY_R:
-			started = false  # 回養成選單
+			started = false  # 回主選單
+			main_menu.visible = true
+			main_menu.show_page("main")
 		return
 	var number := code - KEY_1
 	if not sim.picks.is_empty():

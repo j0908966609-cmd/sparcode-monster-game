@@ -1,0 +1,111 @@
+extends CanvasLayer
+# 主選單：開始戰役、養成、說明、離開。按鈕呼叫 game.gd 的 start_run() / buy()
+
+const D := preload("res://data.gd")
+const Meta := preload("res://logic/meta.gd")
+
+var g: Node  # game.gd
+var pages := {}
+var stack := VBoxContainer.new()
+var bones := Label.new()
+var rows := VBoxContainer.new()
+
+
+func _init(game: Node) -> void:
+	g = game
+	layer = 3
+
+
+func _ready() -> void:
+	var middle := CenterContainer.new()
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(middle)
+	var box := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.06, 0.11, 0.92)
+	style.border_color = Color("e0a84e")
+	style.set_border_width_all(2)
+	style.set_content_margin_all(24)
+	box.add_theme_stylebox_override("panel", style)
+	middle.add_child(box)
+	box.add_child(stack)
+
+	var main := page("main", "巨獸背上")
+	button(main, "開始戰役", g.start_run)
+	button(main, "養成", show_page.bind("shop"))
+	button(main, "說明", show_page.bind("help"))
+	if not OS.has_feature("web"):
+		button(main, "離開遊戲", g.get_tree().quit)
+
+	var shop := page("shop", "養成")
+	shop.add_child(bones)
+	rows.add_theme_constant_override("separation", 6)
+	shop.add_child(rows)
+	button(shop, "返回", show_page.bind("main"))
+
+	var help := page("help", "說明")
+	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時按 1、2、3 選一個\n每局結束拿獸骨，在「養成」買永久強化" % D.NIGHTS_TO_WIN, 18))
+	button(help, "返回", show_page.bind("main"))
+	show_page("main")
+
+
+func page(id: String, title: String) -> VBoxContainer:
+	var p := VBoxContainer.new()
+	p.add_theme_constant_override("separation", 12)
+	var t := text(title, 32)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_color_override("font_color", Color("e0a84e"))
+	p.add_child(t)
+	stack.add_child(p)
+	pages[id] = p
+	return p
+
+
+func text(s: String, size: int) -> Label:
+	var l := Label.new()
+	l.text = s
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color("f4ecd8"))
+	return l
+
+
+func button(parent: Control, label: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.custom_minimum_size = Vector2(280, 46)
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+
+func show_page(id: String) -> void:
+	for key in pages:
+		pages[key].visible = key == id
+	if id == "shop":
+		refresh()
+	for c in pages[id].get_children():  # 讓鍵盤 (方向鍵 + Enter) 也能操作
+		if c is Button:
+			c.grab_focus()
+			return
+
+
+# 養成頁每一列：強化名稱、等級、效果、購買按鈕
+func refresh() -> void:
+	bones.text = "獸骨 %d" % g.progress.bones
+	bones.add_theme_font_size_override("font_size", 20)
+	for c in rows.get_children():
+		c.queue_free()
+	for id in D.META:
+		var lv: int = g.progress.lv.get(id, 0)
+		var row := HBoxContainer.new()
+		var info := text("%s  Lv%d/%d  %s" % [id, lv, D.META[id].max, D.META[id].note], 18)
+		info.custom_minimum_size.x = 380
+		row.add_child(info)
+		var maxed: bool = lv >= D.META[id].max
+		var b := button(row, "已滿級" if maxed else "%d 獸骨" % Meta.cost(g.progress, id), func() -> void:
+			g.buy(id)
+			refresh())
+		b.custom_minimum_size.x = 140
+		b.disabled = maxed or g.progress.bones < Meta.cost(g.progress, id)
+		rows.add_child(row)
