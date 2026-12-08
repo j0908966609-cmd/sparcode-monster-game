@@ -1,6 +1,6 @@
 extends RefCounted
 # 局外養成：獸骨結算、買永久強化、開局套用。存檔在 game.gd
-# 進度 (progress) 長這樣: {"bones": int, "lv": {強化名稱: 等級}, "runs": 出城次數, "threat": 打倒頭目次數}
+# 進度 (progress) 長這樣: {"bones": int, "lv": {強化名稱: 等級}, "runs": 出城次數, "threat": 打倒頭目次數, "unlocked": [鐵匠鋪解鎖的武器]}
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
@@ -42,3 +42,15 @@ static func apply(s: Sim, lv: Dictionary) -> void:
 
 static func boss_next(progress: Dictionary) -> bool:  # 下一次出城有沒有頭目
 	return (progress.runs + 1) % D.BOSS_EVERY == 0
+
+
+static func locked(progress: Dictionary) -> Array:  # 還沒解鎖的武器
+	return D.UNLOCKS.keys().filter(func(w: String) -> bool: return not progress.unlocked.has(w))
+
+
+static func unlock(progress: Dictionary, w: String) -> bool:
+	if not D.UNLOCKS.has(w) or progress.unlocked.has(w) or progress.bones < D.UNLOCKS[w]:
+		return false
+	progress.bones -= D.UNLOCKS[w]
+	progress.unlocked.append(w)
+	return true

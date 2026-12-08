@@ -31,7 +31,7 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": []}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var main_menu: CanvasLayer
 var town: CanvasLayer
@@ -77,12 +77,18 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
-	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat)
+	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress))
 	last_reward = -1
 	clear_fx()
 	started = true
 	main_menu.visible = false
 	town.visible = false
+
+
+func unlock(w: String) -> void:
+	if Meta.unlock(progress, w):
+		save_progress()
+		play("build", 0.0)
 
 
 func buy(id: String) -> void:
@@ -100,6 +106,9 @@ func load_progress() -> void:
 			progress.lv = lv
 		progress.runs = int(cfg.get_value("meta", "runs", 0))
 		progress.threat = int(cfg.get_value("meta", "threat", 0))
+		var got = cfg.get_value("meta", "unlocked", [])
+		if got is Array:
+			progress.unlocked = got
 		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
 		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
 	apply_settings()
@@ -112,6 +121,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "lv", progress.lv)
 	cfg.set_value("meta", "runs", progress.runs)
 	cfg.set_value("meta", "threat", progress.threat)
+	cfg.set_value("meta", "unlocked", progress.unlocked)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.save(SAVE)

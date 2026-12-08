@@ -335,6 +335,24 @@ func _initialize() -> void:
 	s.reset(1234)
 	check(s.hero_max == D.HERO_HP and s.stored == 0, "沒強化就是原本的數值")
 
+	# 鐵匠鋪解鎖武器
+	var shop := {"bones": 0, "unlocked": []}
+	check(Meta.locked(shop).size() == D.UNLOCKS.size(), "一開始新武器都鎖著")
+	check(not Meta.unlock(shop, "毒池"), "獸骨不夠不能解鎖")
+	shop.bones = D.UNLOCKS["毒池"]
+	check(Meta.unlock(shop, "毒池") and shop.bones == 0 and not Meta.locked(shop).has("毒池"), "解鎖扣獸骨")
+	check(not Meta.unlock(shop, "飛刀"), "本來就有的武器不用解鎖")
+	s = Sim.new()
+	s.reset(1234, {}, false, 0, Meta.locked(shop))
+	var seen := {}
+	for i in 60:
+		s.weapons = {}  # 武器欄保持空的, 每次都可能抽到新武器
+		load("res://logic/levelup.gd").gain(s, s.need())
+		for p in s.picks:
+			seen[p] = true
+		s.pick(0)
+	check(not seen.has("連鎖閃電") and not seen.has("寒霜") and seen.has("毒池"), "鎖住的武器不會出現在升級選項")
+
 	# 頭目戰與威脅等級
 	check(not Meta.boss_next({"runs": 0}) and Meta.boss_next({"runs": D.BOSS_EVERY - 1}), "每幾局才有頭目")
 	s = Sim.new()
