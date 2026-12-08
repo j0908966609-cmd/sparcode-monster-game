@@ -34,6 +34,35 @@ MILESTONES = [
     ("6 月試玩版", {"英雄": 2, "武器": 8, "被動技能": 6, "塔": 4, "敵人": 8, "頭目": 1, "局外解鎖": 5}),
 ]
 
+# 規劃的階段，抄自 docs/立案/立案結論.md §8（那邊改了這裡也要改）。at = 這個階段結束的日子，用來排在時間軸上
+STAGES = [
+    {"at": "2027-01-31", "when": "1 月底", "phase": "原型", "title": "原型完成，5 人試玩",
+     "tasks": ["用素材包做出能玩的一局：倖存者戰鬥＋巨獸白天前進＋晚上在格子蓋塔", "PixelLab 實測美術", "量效能",
+               "申請 Steamworks"],
+     "check": "5 人試玩，至少 3 人主動想再玩一局。沒過就先改玩法，不往下做"},
+    {"at": "2027-02-28", "when": "2 月", "phase": "垂直切片", "title": "垂直切片",
+     "tasks": ["內容做到垂直切片的量，畫面接近成品", "主視覺圖、截圖、預告片", "月底送審商店頁（至少預留 7 個工作天）"],
+     "check": "美術混合截圖給 5 人盲測"},
+    {"at": "2027-03-15", "when": "3 月中", "phase": "商店頁", "title": "Steam 商店頁上線",
+     "tasks": ["商店頁公開，開始累積願望清單"],
+     "check": "上線兩週後願望清單 ≥ 200，沒到就換主視覺圖和預告片"},
+    {"at": "2027-04-30", "when": "3 月中–4 月", "phase": "試玩版", "title": "試玩版",
+     "tasks": ["內容做到試玩版的量", "4 月下旬報名 Next Fest（日期待核對）"],
+     "check": "報名前願望清單 ≥ 1,000"},
+    {"at": "2027-05-31", "when": "5 月", "phase": "內容量產", "title": "內容全部做完",
+     "tasks": ["補到發售的內容量", "5 月中送審試玩版"],
+     "check": "畢業前內容全部做完"},
+    {"at": "2027-06-21", "when": "6/14–6/21", "phase": "Next Fest", "title": "Steam Next Fest",
+     "tasks": ["公開試玩版", "聯絡實況主", "（Valve 的目標日期，還沒保證）"],
+     "check": "看大家玩多久、願望清單怎麼變"},
+    {"at": "2027-07-15", "when": "6 月底–7 月", "phase": "發售準備", "title": "發售準備",
+     "tasks": ["修 bug、打磨", "設定發售日、送審正式版", "避開 Steam 夏季特賣"],
+     "check": "正式版通過審核"},
+    {"at": "2027-08-31", "when": "7 月底–8 月", "phase": "發售", "title": "正式發售",
+     "tasks": ["發售後第一個月修 bug、回評論"],
+     "check": "發售一年後：實際入帳 ≥ 新台幣 50 萬算成功"},
+]
+
 # 「## 白話說明」規則出現之前的 PR，用這裡的白話說明
 OLD_SUMMARIES = {
     2: "回到立案階段：把太早做的舊原型收起來，只留市場調研，重新從規劃開始。",
@@ -348,26 +377,54 @@ def content_section(text):
 <div class="groups">{groups}</div>"""
 
 
+def fold(text, limit=46):
+    """太長的文字先顯示開頭，點一下展開。"""
+    text = str(text)
+    if len(text) <= limit:
+        return f'<p class="summary">{esc(text)}</p>'
+    return (f'<details class="fold"><summary><span class="short">{esc(text[:limit])}…</span>'
+            f'<span class="toggle">展開</span></summary><p class="summary">{esc(text)}</p></details>')
+
+
+def parse_day(text):
+    return datetime.fromisoformat(text).replace(tzinfo=TAIPEI)
+
+
 def timeline(data):
+    """main 當作整個專案的時間軸：上面是規劃的階段，下面是實際的更新，依日期由左到右。"""
     work, history = data["work"], data["history"]
-    W, MAIN_Y, BRANCH_Y, H = 260, 34, 84, 112
+    now = datetime.fromisoformat(data["generated"].replace("Z", "+00:00"))
+    W, MAIN_Y, BRANCH_Y, H = 250, 30, 74, 104
+
+    dated = [(datetime.fromisoformat(h["when"].replace("Z", "+00:00")), "merged", h) for h in history]
+    dated += [(parse_day(s["at"]), "stage", s) for s in STAGES]
+    dated.sort(key=lambda x: x[0])
+    past = [d for d in dated if d[0] <= now]
+    future = [d for d in dated if d[0] > now]
+
     cols = []
     older = data["total_merges"] - len(history)
     if older > 0:
         cols.append(("older", older))
-    cols += [("merged", h) for h in reversed(history)]
+    cols += [(kind, item) for _, kind, item in past]
     cols.append(("now", None))
     cols += [("open", w) for w in work]
-    now_x = next(i for i, c in enumerate(cols) if c[0] == "now") * W + W / 2
-    start_x = W if older > 0 else W * 0.08
+    next_stage = next((item for _, kind, item in future if kind == "stage"), None)
+    cols += [(kind, item) for _, kind, item in future]
 
-    svg = [f'<line x1="{start_x}" y1="{MAIN_Y}" x2="{now_x}" y2="{MAIN_Y}" class="main-line"/>']
-    cards = []
+    now_i = next(i for i, c in enumerate(cols) if c[0] == "now")
+    now_x = now_i * W + W / 2
+    last_x = (len(cols) - 1) * W + W / 2
+    start_x = W if older > 0 else W * 0.08
+    svg = [f'<line x1="{start_x}" y1="{MAIN_Y}" x2="{now_x}" y2="{MAIN_Y}" class="main-line"/>',
+           f'<line x1="{now_x}" y1="{MAIN_Y}" x2="{last_x + W * 0.3}" y2="{MAIN_Y}" class="main-line future"/>']
+    top, bottom = [], []
     for i, (kind, item) in enumerate(cols):
         cx = i * W + W / 2
+        up, down = "", ""
         if kind == "older":
             svg.append(f'<line x1="0" y1="{MAIN_Y}" x2="{W}" y2="{MAIN_Y}" class="main-line dashed"/>')
-            cards.append(f'<div class="col"><p class="soft center">更早還有 {item} 次更新</p></div>')
+            down = f'<p class="soft center">更早還有 {item} 次更新</p>'
         elif kind == "merged":
             color = person_color(item["person"])
             x0, x1 = cx - W * 0.42, cx + W * 0.42
@@ -377,16 +434,34 @@ def timeline(data):
             svg.append(f'<circle cx="{cx}" cy="{BRANCH_Y}" r="7" fill="{color}"/>')
             svg.append(f'<circle cx="{x1}" cy="{MAIN_Y}" r="6" class="merge-dot"/>')
             svg.append(f'<line x1="{cx}" y1="{BRANCH_Y + 7}" x2="{cx}" y2="{H}" class="stem"/>')
-            cards.append(f"""<div class="col"><article class="tl-card">
+            down = f"""<article class="tl-card">
   <div class="tl-top"><span class="tl-who" style="color:{color}">{esc(item["person"])}</span>{cat_tag(item["category"])}
     <span class="soft">{when_text(item["when"])}</span></div>
-  <p class="summary">{esc(item["summary"])}</p>
+  {fold(item["summary"])}
   <a class="more" href="{esc(item["url"])}">詳細</a>
-</article></div>""")
+</article>"""
+        elif kind == "stage":
+            passed = parse_day(item["at"]) <= now
+            state = "passed" if passed else ("next" if item is next_stage else "later")
+            label = {"passed": "已過", "next": "下一站", "later": "之後"}[state]
+            svg.append(f'<line x1="{cx}" y1="0" x2="{cx}" y2="{MAIN_Y - 10}" class="stem"/>')
+            svg.append(f'<rect x="{cx - 9}" y="{MAIN_Y - 9}" width="18" height="18" transform="rotate(45 {cx} {MAIN_Y})" '
+                       f'class="stage-mark {state}"/>')
+            tasks = "".join(f"<li>{esc(t)}</li>" for t in item["tasks"])
+            up = f"""<article class="stage-card {state}">
+  <div class="tl-top"><span class="stage-when">{esc(item["when"])}</span><span class="badge {state}">{label}</span></div>
+  <div class="stage-title">{esc(item["title"])}</div>
+  <details class="fold list"><summary><span class="short">要做的事</span><span class="toggle">展開</span></summary><ul>{tasks}</ul></details>
+  <div class="check"><b>檢查</b>{fold(item["check"], 22)}</div>
+</article>"""
         elif kind == "now":
-            svg.append(f'<circle cx="{cx}" cy="{MAIN_Y}" r="13" class="now-dot"/>')
-            cards.append('<div class="col"><p class="center"><b>現在的遊戲</b><br>'
-                         '<span class="soft">左邊是已經做好的，<br>右邊是還在做的</span></p></div>')
+            svg.append(f'<circle cx="{cx}" cy="{MAIN_Y}" r="14" class="now-dot"/>')
+            svg.append(f'<line x1="{cx}" y1="0" x2="{cx}" y2="{MAIN_Y - 14}" class="stem now"/>')
+            phase = next((s for s in STAGES if parse_day(s["at"]) > now), None)
+            where = f"目前在「{phase['phase']}」階段" if phase else ""
+            up = (f'<div class="now-card"><b>今天 {now.astimezone(TAIPEI).month}/{now.astimezone(TAIPEI).day}</b>'
+                  f'<br><span class="soft">{esc(where)}</span></div>')
+            down = '<p class="soft center">左邊是做過的事<br>右邊是接下來的事</p>' if not work else ""
         else:
             code, label, _ = status(item)
             color = {"ready": "var(--ok)", "draft": "var(--warn)", "wait": "var(--wait)"}.get(code, "var(--bad)")
@@ -394,15 +469,19 @@ def timeline(data):
                        f'style="stroke:{color}" class="branch dashed"/>')
             svg.append(f'<circle cx="{cx}" cy="{BRANCH_Y}" r="8" style="stroke:{color}" class="open-dot"/>')
             svg.append(f'<line x1="{cx}" y1="{BRANCH_Y + 8}" x2="{cx}" y2="{H}" class="stem"/>')
-            cards.append(f"""<div class="col"><article class="tl-card open {code}">
+            down = f"""<article class="tl-card open {code}">
   <div class="tl-top"><span class="tl-who" style="color:{person_color(item["person"])}">{esc(item["person"])}</span>
     <span class="badge {code}">{label}</span></div>
-  <p class="summary">{esc(item["summary"])}</p>
-</article></div>""")
+  {fold(item["summary"])}
+</article>"""
+        top.append(f"<div>{up}</div>")
+        bottom.append(f"<div>{down}</div>")
     width = len(cols) * W
-    return (f'<div class="track" id="track"><div style="width:{width}px">'
+    grid = f'style="grid-template-columns:repeat({len(cols)},{W}px)"'
+    return (f'<div class="track" id="track" data-now="{now_x}"><div style="width:{width}px">'
+            f'<div class="cols top" {grid}>{"".join(top)}</div>'
             f'<svg width="{width}" height="{H}" viewBox="0 0 {width} {H}">{"".join(svg)}</svg>'
-            f'<div class="cols" style="grid-template-columns:repeat({len(cols)},{W}px)">{"".join(cards)}</div>'
+            f'<div class="cols" {grid}>{"".join(bottom)}</div>'
             f'</div></div>')
 
 
@@ -495,7 +574,38 @@ span.done {{ color:var(--ok); font-weight:700; }}
 .group ul {{ margin:0; padding-left:18px; font-size:15px; }}
 .legend {{ display:inline-flex; align-items:center; gap:5px; margin-right:16px; font-size:13px; color:var(--sub); }}
 .legend i {{ width:22px; height:5px; display:inline-block; }}
-.track {{ overflow-x:auto; background:var(--panel); border:1px solid var(--line); padding:12px 0 8px; margin-top:8px; }}
+.cols.top {{ align-items:end; }}
+.cols.top > div {{ padding-bottom:0; }}
+.stage-card {{ border:1px solid var(--line); border-bottom:3px solid #8a7a5c; background:#fbf8f2; padding:8px 12px; font-size:14px; }}
+.stage-card.passed {{ opacity:.6; }}
+.stage-card.next {{ border-bottom-color:var(--warn); background:#fffaf0; }}
+.stage-when {{ font-weight:700; }}
+.stage-title {{ font-weight:700; font-size:15px; margin:2px 0; }}
+.stage-card ul {{ margin:4px 0 0; padding-left:18px; }}
+.check {{ margin:6px 0 0; color:var(--sub); display:flex; gap:6px; align-items:baseline; }}
+.check > b {{ white-space:nowrap; }}
+.check .summary, .check details.fold .short {{ margin:0; color:var(--sub); }}
+.badge.passed {{ background:#ece8e1; color:var(--sub); }} .badge.next {{ background:var(--warn-bg); color:var(--warn); }}
+.badge.later {{ background:#f1efe9; color:var(--sub); }}
+.stage-mark {{ fill:#fbf8f2; stroke:#8a7a5c; stroke-width:3; }}
+.stage-mark.next {{ fill:var(--warn); stroke:var(--warn); }}
+.stage-mark.passed {{ fill:#8a7a5c; }}
+.main-line.future {{ stroke:#b9ad99; stroke-dasharray:2 10; stroke-width:6; }}
+.stem.now {{ stroke:var(--main); stroke-width:3; }}
+.now-card {{ text-align:center; background:var(--main); color:#fff; padding:8px 10px; font-size:15px; }}
+.now-card .soft {{ color:#e8e1d4; }}
+details.fold summary {{ list-style:none; cursor:pointer; }}
+details.fold summary::-webkit-details-marker {{ display:none; }}
+details.fold .short {{ color:var(--ink); }}
+details.fold .toggle {{ margin-left:6px; font-size:12px; color:var(--wait); }}
+details.fold[open] .short {{ display:none; }}
+details.fold[open] .toggle::before {{ content:"收起"; }}
+details.fold[open] .toggle {{ font-size:0; }}
+details.fold[open] .toggle::before {{ font-size:12px; }}
+details.fold.list[open] .short {{ display:inline; }}
+.tl-card details.fold {{ margin:6px 0 4px; }}
+.tl-card details.fold .summary {{ margin:4px 0 0; }}
+.track {{ overflow-x:auto; background:var(--panel); border:1px solid var(--line); padding:14px 0 10px; margin-top:8px; }}
 .track svg {{ display:block; }}
 .main-line {{ stroke:var(--main); stroke-width:6; stroke-linecap:round; }}
 .main-line.dashed {{ stroke-dasharray:4 8; stroke-width:4; }}
@@ -525,10 +635,10 @@ span.done {{ color:var(--ok); font-weight:700; }}
 <h2>誰正在做什麼</h2>
 <div class="people">{columns}</div>
 
-<h2>最近更新了什麼</h2>
+<h2>時間軸</h2>
 <div>{legend}{cats}</div>
 {timeline(data)}
-<p class="soft small">由左到右越來越新，打開時會停在最右邊。黑色粗線是大家共用的版本；每一段彎線是一次更新，顏色代表誰做的；最右邊的虛線是還在做、還沒加進去的。</p>
+<p class="soft small">黑色粗線是整個專案的時間軸，打開時「今天」在中間：左邊是做過的事，右邊是接下來的計畫。<b>線的上面</b>是規劃好的階段（◆），<b>線的下面</b>是實際做的更新：每一段彎線是一次更新，顏色代表誰做的；從「今天」用虛線接出去的是還在做的。</p>
 
 <h2>遊戲現在有什麼</h2>
 {content_section(data["data_gd"])}
@@ -538,15 +648,17 @@ span.done {{ color:var(--ok); font-weight:700; }}
 (function () {{
   var t = document.getElementById("track");
   var saved = JSON.parse(sessionStorage.getItem("progress-scroll") || "null");
+  function center() {{ if (t) t.scrollLeft = Number(t.dataset.now) - t.clientWidth / 2; }}
   if (saved) {{
     window.scrollTo(0, saved.y);
-    if (t) t.scrollLeft = saved.atEnd ? t.scrollWidth : saved.x;
-  }} else if (t) {{
-    t.scrollLeft = t.scrollWidth;
+    if (saved.centered) center(); else if (t) t.scrollLeft = saved.x;
+  }} else {{
+    center();
   }}
   setInterval(function () {{
-    var atEnd = t ? t.scrollLeft + t.clientWidth >= t.scrollWidth - 5 : true;
-    sessionStorage.setItem("progress-scroll", JSON.stringify({{ y: window.scrollY, x: t ? t.scrollLeft : 0, atEnd: atEnd }}));
+    if (document.querySelector("details[open]")) return;  // 正在看展開的內容, 先不重載
+    var centered = t ? Math.abs(t.scrollLeft - (Number(t.dataset.now) - t.clientWidth / 2)) < 5 : true;
+    sessionStorage.setItem("progress-scroll", JSON.stringify({{ y: window.scrollY, x: t ? t.scrollLeft : 0, centered: centered }}));
     location.reload();
   }}, 60000);
 }})();
