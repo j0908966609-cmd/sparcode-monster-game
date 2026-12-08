@@ -14,7 +14,7 @@ var rows := VBoxContainer.new()
 
 func _init(game: Node) -> void:
 	g = game
-	layer = 3
+	layer = 4  # 蓋在城鎮上面
 
 
 func _ready() -> void:
@@ -32,21 +32,20 @@ func _ready() -> void:
 	box.add_child(stack)
 
 	var main := page("main", "巨獸背上")
-	button(main, "開始戰役", g.start_run)
-	button(main, "養成", show_page.bind("shop"))
+	button(main, "進入城鎮", g.enter_town)
 	button(main, "說明", show_page.bind("help"))
 	button(main, "設定", show_page.bind("settings"))
 	if not OS.has_feature("web"):
 		button(main, "離開遊戲", g.get_tree().quit)
 
-	var shop := page("shop", "養成")
+	var shop := page("shop", "酒館：永久強化")
 	shop.add_child(bones)
 	rows.add_theme_constant_override("separation", 6)
 	shop.add_child(rows)
 	button(shop, "返回", back)
 
 	var help := page("help", "說明")
-	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時點選或按 1、2、3\n每局結束拿獸骨，在「養成」買永久強化" % D.NIGHTS_TO_WIN, 18))
+	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時點選或按 1、2、3\n從城鎮的城門出發；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
 	button(help, "返回", back)
 
 	var pause := page("pause", "暫停")
@@ -92,6 +91,9 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
+	elif current == "shop" and g.town.visible:  # 酒館關門回城鎮
+		visible = false
+		g.town.refresh()
 	elif current in ["shop", "help", "settings"]:
 		show_page("pause" if g.started else "main")
 
@@ -187,7 +189,6 @@ func show_result() -> void:
 	p.get_child(0).text = "過關！" if won else "巨獸倒下了"
 	var days: int = sim.day if won else sim.day - 1
 	p.add_child(text("撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d\n\n獲得獸骨 %d，共有 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level, maxi(g.last_reward, 0), g.progress.bones], 20))
-	button(p, "再來一局", g.start_run)
-	button(p, "養成", show_page.bind("shop"))
+	button(p, "回城鎮", g.enter_town)
 	button(p, "回主選單", show_page.bind("main"))
 	show_page("result")
