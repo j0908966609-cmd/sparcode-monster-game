@@ -14,6 +14,22 @@
 
 ---
 
+## 0.1 第二輪補查進度存檔（暫存，完成後會併入各節）
+
+第二輪（2026-12-08）已用 17 次 WebSearch，以下為尚未併入正文的新來源（皆為搜尋摘要）：
+
+- *Monsters are Coming!*：VG Insights（經 SteamPulse 轉引）估 21.1 萬套、US$140 萬【第三方估計】— [SteamPulse](https://steampulse.org/game/2934220)；與 Raijin 11.86 萬套／US$90.6 萬不一致。開發期 2.5 年、靈感 *The Inverted World*（Edouard Gaudel）【媒體訪談】— [CGMagazine](https://www.cgmagonline.com/interviews/monsters-are-coming-play-it/)。英雄在城市自動前進時砍木、採石；英雄死了只是在城裡放墓碑再生一個新的，城市倒了才算輸；採石可以修城；途中有三個安全區（短的生存小遊戲、買建築或補血）【媒體】— [PC Gamer](https://www.pcgamer.com/games/roguelike/this-brilliantly-strategic-roguelike-challenges-you-to-build-a-whole-city-on-wheels-and-keep-it-one-step-ahead-of-an-unending-horde-of-monsters)、[playday.one](https://playday.one/2025/11/19/monsters-are-coming-rock-and-road-pc-review/)、[GameGrin preview](https://www.gamegrin.com/previews/monsters-are-coming-rock-and-road-preview)。「The Last Bastion」與「走到盡頭」公告本輪兩次搜尋都找不到（見矛盾）。
+- How To Market A Game（2026-05-19）：Vital Shell「沒有犯下想同時當 Dating Sim + Horror + Vampire Survivor + Horse Game 的錯」，只是把核心公式改進 20%；此類型對能做出優秀品質的小團隊仍可行，但已不是快速出貨就能贏的類型 — [HTMAG](https://howtomarketagame.com/2026/05/19/2026-state-of-bullet-heavens-how-vital-shell-succeeded/)
+- Thronefall：官方 2025-02 宣布破 100 萬套；約 19,000 則、96%（2025-02）— [gamesmarket.global](https://www.gamesmarket.global/indie-hit-thronefall-sells-over-one-million-copies-588b03986d04328e71544cbcb1d1b454/)、[AUTOMATON](https://automaton-media.com/articles/newsjp/thronefall-20250204-327272/)
+- Achilles: Survivor：Very Positive 1,380–1,462 則；OpenCritic 79 — [Steam](https://store.steampowered.com/app/2922410)、[OpenCritic](https://opencritic.com/game/18965/achilles-survivor/reviews?page=1)
+- Sun Down Survivors：2023-02-24、Mixed 171–176 則 — [Steam](https://store.steampowered.com/app/2308360)；Towercore: Survivors：EA、0–3 則 — [Steam](https://store.steampowered.com/app/2630210)；The Ember Guardian：81 則、約 84% — [Vaporlens](https://vaporlens.app/app/3570060/the_ember_guardian)
+- Pesticide Not Required：2024-03-18、808–819 則 Very Positive、Raijin 估 2.18 萬套／US$12.06 萬（2026-07-23）— [Raijin](https://raijin.gg/app/2479320/Pesticide_Not_Required)
+- Bore Blasters：8BitSkull、2024-03-08、751 則約 81%（2026-06-30）— [Steambase](https://steambase.io/games/bore-blasters/reviews)
+- Sons of Valhalla：2024-04-05、Mixed、67%／970 則 — [Notebookcheck](https://www.notebookcheck.net/This-Viking-strategy-game-loved-by-67-of-players-is-now-75-off-on-Steam.1340198.0.html)
+- Yet Another Zombie Survivors：1.0 於 2026-08-20；官方稱近 100 萬套（Steam+PS+Xbox）、15,000+ 則 — [cogconnected](https://cogconnected.com/2026/08/yet-another-zombie-survivors-finally-launches-its-massive-1-0-update/)、[gamespress](https://www.gamespress.com/Yet-Another-Zombie-Survivors-Launches-on-Nintendo-Switch-on-October-30)
+
+---
+
 ## 1. 可比作品有哪些？（清單、總表、取捨）
 
 ### Takeaway

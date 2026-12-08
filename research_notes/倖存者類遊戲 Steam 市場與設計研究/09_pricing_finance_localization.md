@@ -22,7 +22,7 @@
 |---|---|---|---|---|---|
 | Vampire Survivors | US$2.99（EA，2021-12）| 2022-09-21 漲至 US$4.99（刻意在 1.0 之前漲，以免漲價冷卻期卡住季節特賣）；1.0 於 2022 秋 | US$4.99（SteamDB 快照，日期不明；另見 −30% 特價 US$3.49）| EA 首發 −10%（最低紀錄 US$2.69，2021-12-17）| 【媒體】引述開發者 Poncle（2022-09）[PCGamesN](https://www.pcgamesn.com/vampire-survivors/price-increase-steam)、[Destructoid](https://www.destructoid.com/vampire-survivors-price-increase-september-21-new-missingno-patch/)；【第三方估計】SteamDB 價格紀錄 [SteamDB](https://steamdb.info/app/1794680)（搜尋摘要）|
 | Brotato | US$4.99（EA 2022-09 起）| 查不到任何漲價；媒體稱「US$5 是 Brotato 在 Steam 上的最高價」| US$4.99（Steam 頁面顯示 −40% → US$2.99，促銷至 10/6，年份摘要未標，推測 2025）| 查不到 | 【官方】Steam 商店頁 [Steam](https://store.steampowered.com/app/1942280/Brotato/)；【媒體】[ComicBook](https://comicbook.com/gaming/news/steam-games-brotato-update-coop)（搜尋摘要）|
-| Halls of Torment | US$4.99（EA；EA 起始日【記憶，未查證】2023-05）| 1.0（2024-09-24）漲至 US$6.66 | US$6.66（SteamDB，2025-09 快照）| 1.0 首週 −25%（約 US$4.99，等於舊價）| 【官方】開發者新聞稿（2024-09）[Game Developer 新聞稿](https://www.gamedeveloper.com/press-release/halls-of-torment-will-release-its-1-0-version-on-steam-this-september-24)；【媒體】[Full Cleared](https://fullcleared.com/news/halls-of-torment-exits-early-access-in-september/)；【第三方估計】[SteamDB](https://steamdb.info/app/2218750)（搜尋摘要）|
+| Halls of Torment | US$4.99（EA；EA 起始日【記憶，未查證】2023-05）| 開發者新聞稿：1.0（2024-09-24）正式價 US$／€6.66 | US$6.66（SteamDB，2025-09 快照）| 1.0 首週 −25%。SteamDB 最低紀錄是 US$3.74（−25%，2024-09-24），等於從 US$4.99 打折，而不是從 US$6.66 → 漲價與折扣的先後順序不明，見矛盾第 12 點 | 【官方】開發者新聞稿（2024-09）[Game Developer 新聞稿](https://www.gamedeveloper.com/press-release/halls-of-torment-will-release-its-1-0-version-on-steam-this-september-24)；【媒體】[Full Cleared](https://fullcleared.com/news/halls-of-torment-exits-early-access-in-september/)；【第三方估計】[SteamDB](https://steamdb.info/app/2218750)（搜尋摘要）|
 | Deep Rock Galactic: Survivor | EA 價搜尋未證實；【記憶，未查證】US$9.99（EA 2024-02-14）| 2025-01-02 漲至 US$12.99／€12.99／£11.99（仍在 EA 期間，理由：內容增加）| US$12.99（1.0，2025-09-17）| 1.0 −30%（US$9.09）至 2025-09-24 | 【媒體】引述開發者（2024-12）[GamingOnLinux](https://www.gamingonlinux.com/2024/12/deep-rock-galactic-survivor-is-getting-a-price-increase-in-january-2025)；【官方】新聞稿 [Mynewsdesk](https://www.mynewsdesk.com/uk/swipe-right/pressreleases/deep-rock-galactic-survivor-releases-into-1-dot-0-on-pc-and-xbox-today-3405039)；【媒體】[PCGamesN](https://www.pcgamesn.com/deep-rock-galactic-survivor/1-0-launch)（搜尋摘要）|
 | 20 Minutes Till Dawn | 【推論】US$2.99（SteamDB 最低紀錄 US$2.69＝−10%，2022-08-01 → 回推原價 US$2.99）| 何時漲到 US$4.99 查不到（1.0 為 2023-06-08）| US$4.99（SteamDB／DekuDeals，快照日期不明）；歷史低價 US$2.99（−40%）| EA 首發 −10% | 【第三方估計】[SteamDB](https://steamdb.info/app/1966900)、[DekuDeals](https://www.dekudeals.com/items/20-minutes-till-dawn?platform=all)；【媒體】1.0 日期 [TouchArcade](https://toucharcade.com/2023/06/06/20-minutes-till-dawn-1-0-update-release-date-iphone-android-pc-free/)（搜尋摘要）|
 | Soulstone Survivors | EA 自 2022-11；EA 價搜尋未證實（【記憶，未查證】約 US$9.99，可信度中低）| 1.0（2025-06）定價 US$14.99 | US$14.99（SteamDB，2025-10 快照）| 1.0 −35%（約 US$9.74）至 2025-06-26 | 【媒體】[Notebookcheck](https://www.notebookcheck.net/New-hack-and-slash-roguelite-RPG-hits-Steam-with-21-000-Very-Positive-reviews-massive-skill-trees-and-35-launch-discount.1038942.0.html)、[PCGamesN](https://www.pcgamesn.com/soulstone-survivors/steam-user-ratings-full-launch)；【第三方估計】[SteamDB](https://steamdb.info/sub/738150)（搜尋摘要）|
@@ -46,7 +46,7 @@
 
 ### 推論
 - 【推論】價格帶確實在上移，但更像「高製作規格的新作把上限推到 US$9.99–14.99」，不是「同等規格的 2D 像素小品也能賣 US$10」。證據：2021–2023 的 2D 小團隊作品為 US$2.99–6.99（Vampire Survivors、Brotato、20 Minutes Till Dawn、Halls of Torment、Death Must Die），US$9.99 以上的都是 3D／知名 IP／合作連線／有發行商（DRG: Survivor、The Spell Brigade、Megabonk、Soulstone Survivors、BALL x PIT）。
-- 【推論】「上市低價、內容增加後漲價」是本類型最常見的路徑：Vampire Survivors +US$2（1.0 前一個月）、Halls of Torment +US$1.67（1.0 當天，搭配 −25% 讓實付價等於舊價）、DRG: Survivor +US$3（EA 中途）、The Spell Brigade 約 +US$3（1.0）。
+- 【推論】「上市低價、內容增加後漲價」是本類型最常見的路徑：Vampire Survivors +US$2（1.0 前一個月）、Halls of Torment +US$1.67（1.0 前後，確切時點不明）、DRG: Survivor +US$3（EA 中途）、The Spell Brigade 約 +US$3（1.0）。
 - 【推論】整體市場並沒有漲價：GameDiscoverCo 的前 50 名中位數在降，2026 秋季全體付費新作中位數是 US$8.99。US$4.99–6.99 對 2D 小品仍是主流、安全的價位。
 
 ### 缺口
@@ -219,7 +219,7 @@ Valve 在 2026-03 推出自 2022-10 以來第一次大改版：開發者可在�
 ### 推論
 - 【推論】本類型成功作的 EA 多為 9–19 個月，並在 EA 期間持續加內容；兩人、每週 15–20 小時的團隊若進 EA，更新節奏會明顯慢於這些對照組，再加上「12 個月未更新」提示，被貼上棄坑標籤的風險較高。
 - 【推論】直接 1.0（小而完整）在 2025 年有 Megabonk、BALL x PIT 兩個成功先例，但兩者的體量與行銷資源都不是本專案可比。
-- 【推論】若選 EA：上市時內容量至少要讓玩家願意玩超過 2 小時（退款門檻），並且把 EA 時長控制在自己確定做得完的範圍；漲價應在 1.0 前 ≥30 天完成，或像 Halls of Torment 一樣用上市折扣抵銷。
+- 【推論】若選 EA：上市時內容量至少要讓玩家願意玩超過 2 小時（退款門檻），並且把 EA 時長控制在自己確定做得完的範圍；漲價應在 1.0 前 ≥30 天完成（否則 30 天漲價冷卻會擋掉 1.0 上市折扣），或先以舊價跑完 1.0 折扣、之後再漲。
 
 ### 缺口
 - 1.0 首週營收相對於 EA 首週的中位數比例（HTMAG／GameDiscoverCo）：查不到。
@@ -401,6 +401,8 @@ NT$2–3 萬（US$620–930）大約只夠「一張專業主視覺 capsule」加
 9. **價格趨勢方向**：類型內的熱門作上市價在上移（第 1 節），但 GameDiscoverCo 顯示 Steam 前 50 名新作的中位數在 2023–2025 下降 [GameDiscoverCo](https://newsletter.gamediscover.co/p/are-steam-game-prices-dropping-and)。兩者口徑不同，並不直接矛盾。
 10. **美台減免法的現況**：我的記憶停在「眾議院通過、參議院未完成」，無法確認 2026 年是否有進展。這一項對淨收入的影響約 3–4 個百分點。
 11. **Steam 分潤在台灣的所得性質**（海外所得或境內來源所得）：沒有查到官方解釋，是台灣端稅負最大的不確定來源。
+12. **Halls of Torment 1.0 的漲價與折扣順序**：開發者新聞稿說 1.0 正式價 US$6.66 並有 −25% 上市折扣 [Game Developer 新聞稿](https://www.gamedeveloper.com/press-release/halls-of-torment-will-release-its-1-0-version-on-steam-this-september-24)；但 SteamDB 的最低紀錄是 2024-09-24 的 US$3.74（−25%），那是 US$4.99 的 75%，不是 US$6.66 的 75%（US$4.995）[SteamDB](https://steamdb.info/app/2218750)。【推論】可能是先以舊價打折、折扣結束後才漲到 US$6.66，這也符合「漲價後 30 天不能打折」的規則；未能開頁確認。
+13. **Megabonk 的 US$7.49 特價年份**：Steam 頁面摘要只寫「促銷至 1/5」；我依 Notebookcheck「首次跌破 US$8」一文推定為 2025-12 的冬季特賣（【推論】）。
 
 ## 查不到的項目
 

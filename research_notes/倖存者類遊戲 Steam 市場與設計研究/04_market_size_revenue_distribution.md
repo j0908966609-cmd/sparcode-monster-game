@@ -11,6 +11,21 @@
 
 ---
 
+## 0.1 第二輪補查暫存（2026-12-08，第二輪搜尋第 1–17 次；尚未併入下方各節，全部為搜尋摘要）
+
+- 【官方】（經媒體轉述）Valve GDC 2026-03-10 演講（Tom Giardino、Kaci Aitchison Boyle）：2025 年有 5,863 款遊戲在 Steam 上營收超過 US$100K；2020 年約 3,000 款出頭；另一張投影片：2,395 款超過 US$500K（也是 2020 年的約兩倍）。口徑有爭議：多數報導指這是「2025 年內賺到 US$100K 以上的所有遊戲」，含舊作；Giardino 未說明納入範圍。https://www.pcgamer.com/gaming-industry/valve-says-over-5000-games-made-over-usd100k-on-steam-last-year 、https://www.gamesradar.com/platforms/pc-gaming/valve-peels-back-the-curtain-in-rare-steam-presentation-more-games-are-finding-success-than-ever-and-nearly-6-000-made-over-usd100-000-last-year/ 、https://kotaku.com/the-games-industry-reacts-to-valves-misleading-boast-about-how-more-games-are-making-money-on-steam-2000679108
+- 【官方】（經媒體轉述）Steam Year in Review 2024（2025-03 發布）：新作在發行後前 30 天營收超過 US$250K 的有 500 多款（比 2023 年多 27%）；超過 US$1M 的 200 多款（多 15%）。GamesRadar 以 SteamDB 的 18,908 款計算，US$250K 以上佔 2.6%。https://tech4gamers.com/500-steam-games-earned-250k-last-year 、https://gamesradar.com/games/steams-new-game-revenue-is-10x-higher-than-it-was-10-years-ago-but-only-around-200-made-more-than-usd1-million-in-their-first-30-days
+- 【媒體】Kotaku（2025-01，依 SteamDB）：2024 年 14,951 款新作屬於 limited，約 79%；2020 年 66%；2022 年 72%。https://kotaku.com/steam-19-000-new-games-limited-pc-valve-unplayed-80-1851738322
+- 【第三方估計】Gamalytic（2025-10 快照，約 13,000 款 2025 年新作）：65.9%（8,388 款）低於 US$1,000；約 40% 賺不回 US$100 上架費；47.4% 賣不到 100 套；9.9% 達 US$50K 以上；約 8% 超過 US$100K。https://www.pcgamer.com/games/with-over-13-000-new-games-on-steam-this-year-so-far-over-a-third-of-them-havent-even-made-enough-to-break-even-on-valves-submission-fee 、https://opencritic.com/news/22399/only-8-of-steam-games-gross-over-100-thousand-40-make-less-than-steam-listing-fees
+- 【第三方估計】Zukowski（2026-01-27）：2025 年發行 20,282 款，608 款達 1,000 則評論（過濾後 520 款），接近 3%，是歷年最高比例；他另說許多遊戲只有 500 則評論也能賺 US$150K 以上。https://howtomarketagame.com/2026/01/27/what-the-hell-happened-in-2025/ 、https://www.gamesradar.com/games/a-terrifying-20-282-games-were-released-on-steam-in-2025-and-just-608-managed-to-get-1-000-reviews-expert-finds-we-might-be-in-a-bit-of-an-indie-golden-age
+- 【第三方估計】評論倍數：GameDiscoverCo 調查（237 位開發者）平均 63、中位數 58；2020 年發行的遊戲平均 41、中位數 38；非離群區間 20–60。Gamalytic 自測中位數約 35；單款誤差：簡單模型只有 21.05% 的遊戲落在 ±10% 內、61.4% 落在 ±30% 內，最佳模型 30.77%／76.92%。steampageanalyzer：2022 年以來約 30 倍（20–40）。https://newsletter.gamediscover.co/p/how-that-game-sold-on-steam-using 、https://gamalytic.com/blog/how-to-accurately-estimate-steam-sales 、https://www.steampageanalyzer.com/blog/steam-review-to-sales-multiplier
+- 【第三方估計】Vital Shell：2026-01-07 發行；Steam Next Fest 前 4,573 個 wishlist，Next Fest 期間再得 2,187 個；HTMAG 文章當時 1,500 多則評論。https://howtomarketagame.com/2026/05/19/2026-state-of-bullet-heavens-how-vital-shell-succeeded/ 、https://www.fixgamingchannel.com/vital-shell-turns-gotw-38/
+- 【第三方估計】steampageanalyzer：1,318 款貼標遊戲中 565 款已發行（其餘是未發行頁面）。https://www.steampageanalyzer.com/niches/bullet-heaven
+- 【第三方估計】SteamPulse 對 Megabonk：有公開國別的評論者中美國 52.4%、英國 6.7%、加拿大 5.7%（中國未出現在摘要）。https://steampulse.org/game/3405340
+- SteamDB 逐年發行數（媒體轉述）：2022 年約 12,560；2023 年 14,111–14,535；2024 年 18,558–19,078；2025 年 19,008（12 月快照）。https://www.gamingonlinux.com/2025/01/valve-saw-a-record-breaking-nearly-19-000-games-released-on-steam-in-2024
+
+---
+
 ## 1. 供給：每年有多少款 bullet heaven 上架？「2026 年 329 款、+406%」是否屬實？官方標籤何時出現？
 
 ### 重點
