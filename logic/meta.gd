@@ -1,6 +1,6 @@
 extends RefCounted
 # 局外養成：獸骨結算、買永久強化、開局套用。存檔在 game.gd
-# 進度 (progress) 長這樣: {"bones": int, "lv": {強化名稱: 等級}}
+# 進度 (progress) 長這樣: {"bones": int, "lv": {強化名稱: 等級}, "runs": 出城次數, "threat": 打倒頭目次數}
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
@@ -11,6 +11,8 @@ static func reward(s: Sim) -> int:
 	var bones := days * D.BONES_PER_DAY + s.kills / D.BONES_PER_KILLS
 	if s.state == "won":
 		bones += D.BONES_WIN
+	if s.boss_killed:
+		bones += D.BONES_BOSS
 	return bones
 
 
@@ -36,3 +38,7 @@ static func apply(s: Sim, lv: Dictionary) -> void:
 	s.beast_hp = s.beast_max
 	s.stored += int(bonus.call("存糧"))
 	s.magnet += bonus.call("嗅覺")
+
+
+static func boss_next(progress: Dictionary) -> bool:  # 下一次出城有沒有頭目
+	return (progress.runs + 1) % D.BOSS_EVERY == 0

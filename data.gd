@@ -35,11 +35,20 @@ const ENEMIES := {
 	"重甲": {"hp": 70.0, "speed": 40.0, "hit": 22.0, "xp": 4, "size": 20.0, "chase": true},
 	"衝鋒者": {"hp": 20.0, "speed": 115.0, "hit": 14.0, "xp": 2, "size": 13.0, "chase": false},
 	"吐酸者": {"hp": 18.0, "speed": 52.0, "hit": 8.0, "xp": 2, "size": 13.0, "chase": true},
+	"角獸王": {"hp": 1500.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
+	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 }
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
 const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
+# 頭目戰: 每 BOSS_EVERY 局一次, 最後一晚出現, 沒打倒天不會亮
+const BOSS := "角獸王"
+const BOSS_MINION := "角獸"
+const BOSS_EVERY := 3
+const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率
+const THREAT_HP := 0.2  # 威脅等級 (打倒頭目的次數) 每 1 級, 怪物血量 +20%
+const BONES_BOSS := 40
 const SPIT_RANGE := 190.0
 const SPIT_EVERY := 2.4
 

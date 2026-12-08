@@ -335,6 +335,47 @@ func _initialize() -> void:
 	s.reset(1234)
 	check(s.hero_max == D.HERO_HP and s.stored == 0, "沒強化就是原本的數值")
 
+	# 頭目戰與威脅等級
+	check(not Meta.boss_next({"runs": 0}) and Meta.boss_next({"runs": D.BOSS_EVERY - 1}), "每幾局才有頭目")
+	s = Sim.new()
+	s.reset(1234, {}, true)
+	s.day = D.NIGHTS_TO_WIN
+	s.clock = 0.0
+	s.step(0.01, Vector2.ZERO)
+	var king := s.boss()
+	check(king != null, "頭目局最後一晚頭目出現")
+	s.clock = 0.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.state == "play", "頭目還活著天不會亮")
+	s.hurt(king, 99999.0)
+	check(s.boss_killed and s.boss() == null, "打倒頭目")
+	s.clock = 0.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.state == "won" and Meta.reward(s) >= D.BONES_BOSS + D.BONES_WIN, "打倒頭目後過關、多給獸骨")
+	s = Sim.new()
+	s.reset(1234)
+	s.night = true
+	s.clock = 0.0
+	s.day = D.NIGHTS_TO_WIN
+	s.step(0.01, Vector2.ZERO)
+	check(s.boss() == null, "不是頭目局就沒有頭目")
+	var weak := Sim.new()
+	weak.reset(1234)
+	var strong := Sim.new()
+	strong.reset(1234, {}, false, 2)
+	weak.add_enemy("爬行者", Vector2.ZERO)
+	strong.add_enemy("爬行者", Vector2.ZERO)
+	check(is_equal_approx(strong.enemies[0].max_hp, weak.enemies[0].max_hp * (1.0 + 2 * D.THREAT_HP)), "威脅等級讓怪變硬")
+	var minions := 0
+	strong.night = true
+	for i in 20:
+		strong.wave_cd = 0.0
+		strong.spawn_cd = 0.0
+		load("res://logic/enemies.gd").spawn(strong, 0.01)
+	for m in strong.enemies:
+		minions += int(m.kind == D.BOSS_MINION)
+	check(minions > 0, "打倒過頭目後夜裡會混進角獸")
+
 	# 不碰任何按鍵跑完一整局不會壞掉
 	s = Sim.new()
 	s.reset(99)
@@ -359,6 +400,19 @@ func _initialize() -> void:
 			s.clear_events()
 			t += 0.05
 		print("bot run %d: %s at %ds, day %d, level %d, beast %d, towers %d" % [seed_value, s.state, int(t), s.day, s.level, int(s.beast_hp), s.towers.size()])
+	# 頭目局與威脅等級 2 的機器人 (平衡參考)
+	for setup in [[true, 0], [false, 2]]:
+		for seed_value in [7, 8, 9]:
+			s = Sim.new()
+			s.reset(seed_value, {}, setup[0], setup[1])
+			t = 0.0
+			while s.state == "play" and t < 900.0:
+				s.step(0.05, bot_move(s))
+				if not s.picks.is_empty():
+					s.pick(0)
+				s.clear_events()
+				t += 0.05
+			print("bot boss=%s threat=%d run %d: %s at %ds, day %d, boss killed %s" % [setup[0], setup[1], seed_value, s.state, int(t), s.day, s.boss_killed])
 	print("idle run: ", s.state, " at ", int(t), "s, day ", s.day, ", enemies ", s.enemies.size())
 
 	print("failed: ", failed)

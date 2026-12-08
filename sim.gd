@@ -57,6 +57,9 @@ var carried := 0
 var magnet := 0.0
 var power := 1.0  # 傷害倍率
 var kills := 0
+var boss_run := false  # 這局有頭目
+var threat := 0  # 威脅等級: 打倒頭目的次數, 越高怪越強
+var boss_killed := false
 
 var level := 1
 var xp := 0
@@ -83,7 +86,7 @@ var quake := 0.0
 var hero_hit := 0.0
 
 
-func reset(seed_value := 0, upgrades := {}) -> void:  # upgrades: 局外強化等級
+func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0) -> void:  # upgrades: 局外強化等級
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
@@ -107,6 +110,9 @@ func reset(seed_value := 0, upgrades := {}) -> void:  # upgrades: 局外強化�
 	magnet = D.MAGNET
 	power = 1.0
 	kills = 0
+	boss_run = boss
+	threat = threat_level
+	boss_killed = false
 	level = 1
 	xp = 0
 	picks = []
@@ -160,10 +166,23 @@ func dusk() -> void:
 	night = true
 	clock = D.NIGHT_LEN
 	wave_cd = 1.0
+	if boss_run and day >= D.NIGHTS_TO_WIN:
+		Enemies.add(self, D.BOSS, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
+		sounds.append("dusk")
+
+
+func boss() -> Enemy:
+	for e in enemies:
+		if e.kind == D.BOSS:
+			return e
+	return null
 
 
 func dawn() -> void:
 	if day >= D.NIGHTS_TO_WIN:
+		if boss() != null:  # 頭目還活著, 天不會亮
+			clock = 5.0
+			return
 		state = "won"
 		return
 	night = false

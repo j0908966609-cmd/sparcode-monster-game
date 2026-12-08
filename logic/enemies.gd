@@ -7,16 +7,16 @@ const Hero := preload("res://logic/hero.gd")
 
 
 static func scale(s: Sim) -> float:
-	return 1.0 + 0.45 * (s.day - 1)
+	return (1.0 + 0.45 * (s.day - 1)) * (1.0 + D.THREAT_HP * s.threat)
 
 
 static func add(s: Sim, kind: String, pos: Vector2) -> void:
-	if s.enemies.size() >= D.ENEMY_CAP:
+	if s.enemies.size() >= D.ENEMY_CAP and kind != D.BOSS:
 		return
 	var e := Sim.Enemy.new()
 	e.kind = kind
 	e.pos = pos
-	e.max_hp = D.ENEMIES[kind].hp * scale(s)
+	e.max_hp = D.ENEMIES[kind].hp * (1.0 + D.THREAT_HP * s.threat if kind == D.BOSS else scale(s))  # 頭目不隨天數變強
 	e.hp = e.max_hp
 	e.cd = s.rng.randf_range(0.5, D.SPIT_EVERY)
 	s.enemies.append(e)
@@ -40,6 +40,8 @@ static func spawn(s: Sim, delta: float) -> void:
 				kind = "衝鋒者"
 			elif roll < 0.5 and s.day >= 2:
 				kind = "吐酸者"
+			if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
+				kind = D.BOSS_MINION
 			add(s, kind, at)
 	else:
 		s.spawn_cd -= delta
@@ -108,11 +110,15 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if s.hits.size() < 80:
 		s.hits.append([e.pos, amount])
 	s.sounds.append("hit")
-	if from != null and from != e.pos:
+	if from != null and from != e.pos and e.kind != D.BOSS:  # 頭目不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
 		s.kills += 1
+		if e.kind == D.BOSS:
+			s.boss_killed = true
+			s.bursts.append([e.pos, 160.0])
+			s.quake = 12.0
 		for i in D.ENEMIES[e.kind].xp:
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
