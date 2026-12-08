@@ -182,7 +182,10 @@ func show_levelup() -> void:
 	var sim = g.sim
 	for i in sim.picks.size():
 		var id: String = sim.picks[i]
-		var note: String = D.PASSIVES[id] if D.PASSIVES.has(id) else "%s（Lv%d）" % [D.WEAPONS[id], sim.weapons.get(id, 0) + 1]
+		var next: int = sim.weapons.get(id, 0) + 1
+		var note: String = D.PASSIVES[id] if D.PASSIVES.has(id) else "%s（Lv%d）" % [D.WEAPONS[id], next]
+		if next >= D.WEAPON_MAX_LV and D.EVOLVED.has(id):
+			note = "進化成%s！%s" % D.EVOLVED[id]
 		var b := button(p, "%d  %s：%s" % [i + 1, id, note], g.choose.bind(i))
 		b.custom_minimum_size.x = 460
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

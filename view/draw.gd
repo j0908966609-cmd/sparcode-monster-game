@@ -119,7 +119,8 @@ static func hero(g: Game, now: float) -> void:
 		var n: int = sim.weapons["旋斧"]
 		for i in n:
 			var at := p + Vector2.from_angle(now * 6.0 + TAU * i / n) * sim.axe_reach()
-			g.draw_rect(Rect2(at - Vector2(8, 8), Vector2(16, 16)), Color("c9ced8"))
+			var big := n >= D.WEAPON_MAX_LV  # 進化成風暴斧
+			g.draw_rect(Rect2(at - Vector2(12, 12) if big else at - Vector2(8, 8), Vector2(24, 24) if big else Vector2(16, 16)), Color("ff8a5c") if big else Color("c9ced8"))
 
 
 static func fx(g: Game) -> void:

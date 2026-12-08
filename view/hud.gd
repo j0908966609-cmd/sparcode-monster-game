@@ -49,7 +49,7 @@ static func overlay(g: Game) -> void:
 	c.draw_string(font, Vector2(22, 128), "身上養分 %d　背上養分 %d" % [sim.carried, sim.stored], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
 	var gear := PackedStringArray()
 	for w in sim.weapons:
-		gear.append("%s %d" % [w, sim.weapons[w]])
+		gear.append(D.EVOLVED[w][0] + "★" if sim.weapons[w] >= D.WEAPON_MAX_LV and D.EVOLVED.has(w) else "%s %d" % [w, sim.weapons[w]])
 	c.draw_string(font, Vector2(22, 150), "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("e0a84e"))
 
 	# 上方中間：白天/夜晚與倒數
