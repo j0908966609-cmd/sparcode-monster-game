@@ -11,6 +11,7 @@ var stack := VBoxContainer.new()
 var bones := Label.new()
 var rows := VBoxContainer.new()
 var gate_note: Label
+var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 
 
 func _init(game: Node) -> void:
@@ -54,6 +55,8 @@ func _ready() -> void:
 	var gate := page("gate", "城門")
 	gate_note = text("", 20)
 	gate.add_child(gate_note)
+	hero_row.add_theme_constant_override("separation", 8)
+	gate.add_child(hero_row)
 	button(gate, "出城", g.start_run)
 	button(gate, "留在城裡", back)
 
@@ -145,6 +148,7 @@ func show_page(id: String) -> void:
 		refresh()
 	if id == "gate":
 		gate_note.text = gate_text()
+		fill_heroes()
 	if id == "smith":
 		fill_smith()
 	for c in pages[id].get_children():  # 讓鍵盤 (方向鍵 + Enter) 也能操作
@@ -214,7 +218,7 @@ func show_result() -> void:
 
 
 func gate_text() -> String:
-	var t := "要出城嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN
+	var t := "英雄：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note] + "要出城嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN
 	if Meta.boss_next(g.progress):
 		t += "\n\n⚠ 這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % D.BOSS
 	else:
@@ -241,3 +245,21 @@ func fill_smith() -> void:
 		b.disabled = owned or g.progress.bones < D.UNLOCKS[w]
 		p.add_child(row)
 	button(p, "返回", back)
+
+
+# 城門的選英雄：選中的打勾，沒解鎖的顯示價格
+func fill_heroes() -> void:
+	for c in hero_row.get_children():
+		hero_row.remove_child(c)
+		c.queue_free()
+	for h in D.HEROES:
+		var label: String = "✔ " + h if g.progress.hero == h else h
+		if not Meta.has_hero(g.progress, h):
+			label = "%s（解鎖 %d 獸骨）" % [h, D.HEROES[h].cost]
+		var b := button(hero_row, label, func() -> void:
+			g.choose_hero(h)
+			gate_note.text = gate_text()
+			fill_heroes())
+		b.custom_minimum_size.x = 200
+		b.tooltip_text = D.HEROES[h].note
+		b.disabled = not Meta.has_hero(g.progress, h) and g.progress.bones < D.HEROES[h].cost
