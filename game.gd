@@ -15,8 +15,6 @@ var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
 var hint := Label.new()
-var menu := Label.new()
-var menu_box := PanelContainer.new()
 var shade := ColorRect.new()
 
 # 畫面效果 (有自己的存活時間)
@@ -55,7 +53,6 @@ func _ready() -> void:
 	hud.draw.connect(func() -> void: Hud.overlay(self))
 	layer.add_child(hud)
 	frame(layer, PanelContainer.new(), hint, 15, Control.PRESET_BOTTOM_LEFT)
-	frame(layer, menu_box, menu, 20, Control.PRESET_CENTER)
 	sounds = Sfx.all()
 	for i in 12:
 		var speaker := AudioStreamPlayer.new()
@@ -120,6 +117,11 @@ func resume_run() -> void:
 	main_menu.visible = false
 
 
+func choose(i: int) -> void:  # 升級三選一
+	sim.pick(i)
+	main_menu.visible = false
+
+
 func quit_run() -> void:  # 放棄這局, 不給獸骨
 	started = false
 	main_menu.visible = true
@@ -136,13 +138,6 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", Color("f4ecd8"))
 	panel.add_child(label)
-	if where == Control.PRESET_CENTER:
-		var middle := CenterContainer.new()
-		middle.set_anchors_preset(Control.PRESET_FULL_RECT)
-		middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		middle.add_child(panel)
-		layer.add_child(middle)
-		return
 	layer.add_child(panel)
 	panel.set_anchors_and_offsets_preset(where, Control.PRESET_MODE_MINSIZE, 10)
 	if where == Control.PRESET_BOTTOM_LEFT:
@@ -161,6 +156,13 @@ func _process(delta: float) -> void:
 		last_reward = Meta.reward(sim)
 		progress.bones += last_reward
 		save_progress()
+	if started and sim.state != "play":  # 一局結束, 進結算畫面
+		started = false
+		main_menu.visible = true
+		main_menu.show_result()
+	elif started and not main_menu.visible and not sim.picks.is_empty():
+		main_menu.visible = true
+		main_menu.show_levelup()
 	take_events()
 	age_fx(delta)
 	if sim.night != was_night:
@@ -184,22 +186,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc
-		if code == KEY_ESCAPE:
+	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc 和升級的數字鍵
+		if main_menu.current == "levelup":
+			if code >= KEY_1 and code < KEY_1 + sim.picks.size():
+				choose(code - KEY_1)
+		elif code == KEY_ESCAPE:
 			main_menu.back()
 		return
-	if sim.state != "play":
-		if code == KEY_ENTER or code == KEY_SPACE or code == KEY_R:
-			started = false  # 回主選單
-			main_menu.visible = true
-			main_menu.show_page("main")
-		return
-	if code == KEY_ESCAPE and sim.picks.is_empty():
+	if code == KEY_ESCAPE:
 		pause_run()
-		return
-	var number := code - KEY_1
-	if not sim.picks.is_empty():
-		sim.pick(number)
 		return
 	if code == KEY_1:
 		sim.build("箭塔")
