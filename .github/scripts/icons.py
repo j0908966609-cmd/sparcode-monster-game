@@ -10,6 +10,7 @@ import html
 
 LINE = {
     # 狀態（部分取自設計系統的 Icon 元件）
+    "circle": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z",
     "check-circle": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M8.2 12.3l2.6 2.6 5-5.2",
     "alert-circle": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7.5v5.5 M12 16.4v.1",
     "clock": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7.5V12l3 2",
@@ -34,8 +35,8 @@ LINE = {
     "unlock": "M6 11h12v9.5H6z M8.5 11V8a3.5 3.5 0 0 1 6.9-.9",
 }
 
-CONTENT_ICON = {"英雄": "hero", "武器": "sword", "被動技能": "passive", "塔": "tower",
-                "敵人": "enemy", "頭目": "boss", "局外解鎖": "unlock"}
+CONTENT_ICON = {"英雄": "hero", "局外解鎖": "unlock", "武器": "sword", "被動技能": "passive", "塔": "tower",
+                "敵人": "enemy", "頭目": "boss"}
 
 
 def line(name, size=16, cls="ic"):
@@ -56,6 +57,10 @@ SPRITES = {
     "衝鋒者": SHADOW + '<circle cx="12" cy="12" r="8" fill="#b0405a"/>' + EYES,
     "吐酸者": SHADOW + '<circle cx="12" cy="12" r="8" fill="#4f8a3a"/>' + EYES
               + '<circle cx="19.5" cy="15" r="2" fill="#b6ff3a"/>',
+    "角獸": SHADOW + '<path d="M7.5 8L5 2.5 9.5 6.5z M16.5 8L19 2.5 14.5 6.5z" fill="#f1e3c4"/>'
+            '<circle cx="12" cy="12.5" r="7.5" fill="#a8553a"/>' + EYES,
+    "角獸王": SHADOW + '<path d="M6 8L2.5 1 9 5.5z M18 8l3.5-7L15 5.5z" fill="#f1e3c4"/>'
+              '<circle cx="12" cy="12.5" r="9" fill="#8a2b2b"/>' + EYES,
     # 塔：照 draw.gd 的 beast()，上面的黃點是等級
     "箭塔": '<rect x="7" y="7" width="10" height="13" fill="#d9d2c3"/><rect x="7" y="3.5" width="2.6" height="2.6" fill="#ffd45e"/>'
             '<path d="M12 9.5v7 M10 11.5l2-2 2 2" stroke="#5c5f6b" stroke-width="1.5" fill="none"/>',
@@ -70,12 +75,25 @@ SPRITES = {
     "火環": '<circle cx="12" cy="12" r="7.5" fill="rgba(255,190,80,.35)" stroke="#ff9a33" stroke-width="2.5"/>'
             '<circle cx="12" cy="12" r="2.5" fill="#4aa3ff"/>',
     "長矛": '<path d="M3.5 20.5L17 7" stroke="#c9a66b" stroke-width="2.2"/><path d="M15 5l6-2-2 6z" fill="#e8ecf2"/>',
+    "連鎖閃電": '<path d="M4 6l6 5-3 2 7 6 M14 19l2-5 4 1" stroke="#9fe3ff" stroke-width="2" fill="none" stroke-linejoin="round"/>'
+                '<circle cx="4" cy="6" r="2" fill="#6a3c8e"/><circle cx="20" cy="15" r="2" fill="#6a3c8e"/>',
+    "毒池": '<ellipse cx="12" cy="14" rx="9" ry="6" fill="rgba(115,230,64,.35)" stroke="#8cff4d" stroke-width="1.5"/>'
+            '<circle cx="9" cy="13" r="1.4" fill="#8cff4d"/><circle cx="14.5" cy="15.5" r="1" fill="#8cff4d"/>',
+    "寒霜": '<path d="M12 3v18 M4.2 7.5l15.6 9 M4.2 16.5l15.6-9" stroke="#9fe3ff" stroke-width="2" stroke-linecap="round"/>',
     # 被動技能
     "力量": '<path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ff7a5a"/>',
     "腳程": '<path d="M5 7l5 5-5 5 M12 7l5 5-5 5" stroke="#7dff6a" stroke-width="2.4" fill="none" '
             'stroke-linecap="round" stroke-linejoin="round"/>',
     "磁力": '<path d="M7 5v7a5 5 0 0 0 10 0V5" stroke="#ff5a5a" stroke-width="3.5" fill="none"/>'
             '<path d="M7 5v3 M17 5v3" stroke="#e8ecf2" stroke-width="3.5"/>',
+    # 局外解鎖（一局外的永久強化）
+    "堅韌": '<path d="M12 20s-7-4.3-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.7 12 20 12 20z" fill="#7dff6a"/>',
+    "利爪": '<path d="M6 19c1-6 3-10 7-13 M10 20c1-5 3-8 6-10 M14 20.5c1-3 2.5-5 4.5-6" stroke="#f1e3c4" stroke-width="2.2" '
+            'fill="none" stroke-linecap="round"/>',
+    "厚甲": '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" fill="#a2825a" stroke="#ffd45e" stroke-width="1.2"/>',
+    "存糧": '<path d="M12 4l5 8-5 8-5-8z" fill="#59f28c"/><path d="M12 4l5 8h-10z" fill="#8cffb0"/>',
+    "嗅覺": '<circle cx="12" cy="12" r="3" fill="#6ee7ff"/><circle cx="12" cy="12" r="7" stroke="#6ee7ff" '
+            'stroke-dasharray="2 2.5" fill="none"/>',
 }
 
 
