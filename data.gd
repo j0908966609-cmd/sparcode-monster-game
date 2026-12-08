@@ -14,6 +14,11 @@ const SLOT_REACH := 34.0
 
 const HERO_HP := 100.0
 const HERO_SPEED := 210.0
+# 英雄: 血量, 速度, 起始武器, 解鎖價格 (0 = 一開始就有)
+const HEROES := {
+	"獵人": {"hp": HERO_HP, "speed": HERO_SPEED, "weapon": "飛刀", "cost": 0, "note": "均衡，起始武器飛刀"},
+	"鬥士": {"hp": 150.0, "speed": 180.0, "weapon": "旋斧", "cost": 100, "note": "血多但比較慢，起始武器旋斧"},
+}
 const HERO_DOWN := 6.0
 const MAGNET := 70.0
 

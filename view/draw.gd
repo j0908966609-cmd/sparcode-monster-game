@@ -123,7 +123,7 @@ static func hero(g: Game, now: float) -> void:
 	g.draw_set_transform(p + Vector2(0, 16), 0, Vector2(1, 0.35))
 	g.draw_circle(Vector2.ZERO, 16, Color(0, 0, 0, 0.3))
 	g.draw_set_transform(Vector2.ZERO)
-	var color := Color("4aa3ff") if sim.hero_hit <= 0.15 else Color("ff5a5a")
+	var color: Color = {"獵人": Color("4aa3ff"), "鬥士": Color("e0a84e")}[sim.hero_kind] if sim.hero_hit <= 0.15 else Color("ff5a5a")  # 佔位: 之後換英雄美術
 	g.draw_circle(p, 15, color)
 	g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4), 4, Color.WHITE)
 	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / sim.hero_max, Color("7dff6a"))

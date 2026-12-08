@@ -400,6 +400,18 @@ func _initialize() -> void:
 	s.step(1.0, Vector2.ZERO)
 	check(s.hero_hp > 50.5 and s.hero_hp <= s.hero_max, "回復每秒回血")
 
+	# 英雄
+	s = Sim.new()
+	s.reset(1234, {}, false, 0, [], "鬥士")
+	check(s.hero_max == D.HEROES["鬥士"].hp and s.hero_speed == D.HEROES["鬥士"].speed and s.weapons.has("旋斧") and not s.weapons.has("飛刀"), "鬥士的血量、速度、起始武器")
+	s.reset(1234)
+	check(s.hero_kind == "獵人" and s.weapons.has("飛刀"), "預設是獵人")
+	var roster := {"bones": 0, "heroes": []}
+	check(Meta.has_hero(roster, "獵人") and not Meta.has_hero(roster, "鬥士"), "鬥士一開始要解鎖")
+	check(not Meta.unlock_hero(roster, "鬥士"), "獸骨不夠不能解鎖英雄")
+	roster.bones = D.HEROES["鬥士"].cost
+	check(Meta.unlock_hero(roster, "鬥士") and roster.bones == 0 and Meta.has_hero(roster, "鬥士"), "解鎖鬥士")
+
 	# 鐵匠鋪解鎖武器
 	var shop := {"bones": 0, "unlocked": []}
 	check(Meta.locked(shop).size() == D.UNLOCKS.size(), "一開始新武器都鎖著")

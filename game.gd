@@ -31,7 +31,7 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": []}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人"}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var main_menu: CanvasLayer
 var town: CanvasLayer
@@ -77,12 +77,19 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
-	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress))
+	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero)
 	last_reward = -1
 	clear_fx()
 	started = true
 	main_menu.visible = false
 	town.visible = false
+
+
+func choose_hero(h: String) -> void:  # 城門選英雄, 沒解鎖就先花獸骨解鎖
+	if not Meta.has_hero(progress, h) and not Meta.unlock_hero(progress, h):
+		return
+	progress.hero = h
+	save_progress()
 
 
 func unlock(w: String) -> void:
@@ -109,6 +116,11 @@ func load_progress() -> void:
 		var got = cfg.get_value("meta", "unlocked", [])
 		if got is Array:
 			progress.unlocked = got
+		var heroes = cfg.get_value("meta", "heroes", [])
+		if heroes is Array:
+			progress.heroes = heroes
+		var pick = str(cfg.get_value("meta", "hero", "獵人"))
+		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
 		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
 	apply_settings()
@@ -122,6 +134,8 @@ func save_progress() -> void:
 	cfg.set_value("meta", "runs", progress.runs)
 	cfg.set_value("meta", "threat", progress.threat)
 	cfg.set_value("meta", "unlocked", progress.unlocked)
+	cfg.set_value("meta", "heroes", progress.heroes)
+	cfg.set_value("meta", "hero", progress.hero)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.save(SAVE)
