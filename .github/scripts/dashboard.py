@@ -51,16 +51,6 @@ def local_time(iso):
     return t.strftime("%m/%d %H:%M")
 
 
-def ago(iso):
-    t = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    minutes = int((datetime.now(timezone.utc) - t).total_seconds() // 60)
-    if minutes < 60:
-        return f"{max(minutes, 0)} 分鐘前"
-    if minutes < 60 * 24:
-        return f"{minutes // 60} 小時前"
-    return f"{minutes // (60 * 24)} 天前"
-
-
 def cell(text, limit=60):
     """表格裡的文字：去掉換行和直線符號，太長就截斷。"""
     text = " ".join(str(text).split()).replace("|", "／")
@@ -221,14 +211,14 @@ def build(repo):
                 "|---|---|---|---|---|---|---|---|---|"]
         for a in active:
             behind = f"{a['behind']} 個合併" if a["behind"] else "最新"
-            out.append(f"| {a['line']} | {a['who']} | {a['status']} | {a['conflict']} | {a['checks']} | {behind} | {a['changes']} | {a['files']} | {ago(a['updated'])} |")
+            out.append(f"| {a['line']} | {a['who']} | {a['status']} | {a['conflict']} | {a['checks']} | {behind} | {a['changes']} | {a['files']} | {local_time(a['updated'])} |")
         out.append("")
     if loose:
         out += ["**還沒開 PR 的分支**（對方看不到在做什麼，請盡快開 Draft PR）：", "",
                 "| 分支 | 誰 | 最後一個提交 | 落後 main | 改了哪些檔案 | 最後更新 |", "|---|---|---|---|---|---|"]
         for b in loose:
             behind = f"{b['behind']} 個提交" if b["behind"] else "最新"
-            out.append(f"| {b['line']} | {b['who']} | {b['message']} | {behind} | {b['files']} | {ago(b['updated'])} |")
+            out.append(f"| {b['line']} | {b['who']} | {b['message']} | {behind} | {b['files']} | {local_time(b['updated'])} |")
         out.append("")
     if any(a["conflict"].startswith("⚠️") for a in active):
         out += ["> ⚠️ 有衝突的 PR：在那個分支執行 `git fetch origin`、`git merge origin/main`，兩邊的改動都保留後再推上去。", ""]
