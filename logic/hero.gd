@@ -13,6 +13,8 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 			s.hero_hp = s.hero_max
 		return
 	s.hero += dir.limit_length(1.0) * s.hero_speed * delta
+	if s.hero_hp > 0.0:
+		s.hero_hp = minf(s.hero_max, s.hero_hp + s.regen * delta)
 	if s.hero.distance_to(s.beast) < D.BEAST_REACH and s.carried > 0:
 		s.stored += s.carried
 		s.carried = 0
@@ -24,7 +26,7 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 
 
 static func hurt(s: Sim, amount: float) -> void:
-	s.hero_hp -= amount
+	s.hero_hp -= amount * (1.0 - s.armor)
 	if s.hero_hit <= 0.0:
 		s.hero_hit = 0.25
 		s.quake = maxf(s.quake, 4.0)
