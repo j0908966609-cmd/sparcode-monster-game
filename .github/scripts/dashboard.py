@@ -577,10 +577,8 @@ def overview(data):
         task_li = "".join(f"<li>{esc(t)}</li>" for t in tasks)
         panels += f"""<div class="phase-panel" data-phase="{i}"{"" if ph is current else " hidden"}>
   <div class="pp-head"><b>{esc(ph["name"])}</b><span>{esc(ph["label"])}</span><span class="pp-when {state}">{when}</span></div>
-  <div class="pp-cols">
-    <div><h4>要做的事</h4><ul>{task_li or "<li>—</li>"}</ul></div>
-    <div><h4>檢查點</h4><p>{esc(check) or "—"}</p></div>
-  </div>
+  <div><h4>要做的事</h4><ul class="inline">{task_li or "<li>—</li>"}</ul></div>
+  <div><h4>檢查點</h4><p>{esc(check) or "—"}</p></div>
 </div>"""
 
     marks = ""
@@ -590,7 +588,7 @@ def overview(data):
                       f'<b>{esc(pt["title"])}</b></span>')
     months = ""
     m = datetime(start.year, start.month, 1, tzinfo=TAIPEI)
-    months += f'<span class="ov-month" style="left:0%">{start.month} 月 {start.day} 日 立項</span>'
+    months += f'<span class="ov-month" style="left:0%"><b class="long">{start.month} 月 {start.day} 日 立項</b><b class="short">{start.month}/{start.day}</b></span>'
     m = datetime(m.year + (m.month == 12), m.month % 12 + 1, 1, tzinfo=TAIPEI)
     while m < end:
         if m >= start:
@@ -602,15 +600,15 @@ def overview(data):
     todos = plan_todos(data.get("plan_doc", ""))
     todo_li = "".join(f'<li class="{"done" if d else ""}">{line("check-circle" if d else "circle", 16)}{esc(t)}</li>'
                       for d, t in todos)
-    todo_box = (f'<div class="todos"><h4>待辦（立案結論 §9）<span class="count">{sum(d for d, _ in todos)}/{len(todos)}</span>'
-                f'</h4><ul>{todo_li}</ul></div>' if todos else "")
-    return f"""<div class="overview">
+    todo_box = (f'<details class="todo-pop"><summary>{line("check-circle", 16)}待辦 {sum(d for d, _ in todos)}/{len(todos)}</summary>'
+                f'<div class="todos"><h4>立案結論 §9 還沒決定的事</h4><ul>{todo_li}</ul></div></details>' if todos else "")
+    return todo_box, f"""<div class="overview">
   <div class="ov-marks">{marks}</div>
   <div class="ov-bar">{segs}<div class="ov-ticks" title="每一條是一次合併的更新">{ticks}</div>
     <div class="ov-today" style="left:{today:.2f}%"><span class="{"at-start" if today < 6 else ("at-end" if today > 94 else "")}">今天 {now.month}/{now.day}</span></div></div>
   <div class="ov-months">{months}</div>
 </div>
-<div class="phase-row">{panels}{todo_box}</div>"""
+{panels}"""
 
 
 def timeline_data(data):
@@ -684,6 +682,7 @@ def render(data):
     small_logo = f'<img src="{src}" alt="" width="66" height="20">' if src else ""
     icon = {"ok": ICON_OK, "bad": ICON_BAD, "warn": ICON_WARN}[headline[0]]
     sub = f"<p>{esc(headline[2])}</p>" if headline[2] else ""
+    todo_box, ov_html = overview(data)
     tl_json = json.dumps(timeline_data(data), ensure_ascii=False).replace("</", "<\\/")
     repo = esc(data.get("repo", "j0908966609-cmd/sparcode-monster-game"))
 
@@ -711,9 +710,9 @@ def render(data):
 
 <section class="block">
 {eyebrow("01", "PROGRESS")}
-<h2>專案進度</h2>
-{overview(data)}
-<div class="tl-tools"><h3>時間軸</h3>
+<div class="pg-head"><h2>專案進度</h2>{todo_box}</div>
+{ov_html}
+<div class="tl-tools">
   <div class="zoom" role="group" aria-label="縮放"><button data-zoom="day">天</button><button data-zoom="week">週</button><button data-zoom="month">月</button></div>
   <button class="tl-today">回到今天</button></div>
 <div class="tl" id="tl"></div>
