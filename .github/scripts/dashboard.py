@@ -20,8 +20,8 @@ from datetime import datetime, timedelta, timezone
 TAIPEI = timezone(timedelta(hours=8))
 HISTORY_SHOWN = 30  # 時間線上列幾次合併
 
-# GitHub 帳號 -> 網頁上顯示的稱呼 (和 docs/立案/立案結論.md 一致)
-MEMBERS = {"jefferysha0627": "成員一", "j0908966609-cmd": "成員二"}
+# GitHub 帳號 -> 網頁上顯示的名字
+MEMBERS = {"jefferysha0627": "沙子軒", "j0908966609-cmd": "蔡凱昀"}
 
 # 檔案 -> 遊戲的哪個部分 (由上往下比對, 先符合的算; 順序也是顯示順序)
 AREAS = [
@@ -188,6 +188,22 @@ def name_of(w):
     return f"#{w['number']}" if w["kind"] == "pr" else w["branch"]
 
 
+def how_opened(branch):
+    """GitHub 只看得到分支。worktree 是在自己電腦多開一個資料夾來改某個分支,
+    看名字分辨: Claude Code 開的 worktree 分支叫 worktree-..., 自己開的請用 wt/ 開頭。"""
+    if branch.startswith(("worktree-", "worktree/", "wt/")):
+        return "worktree"
+    return "分支"
+
+
+PERSON_COLORS = ["#1d5fa8", "#b4571a", "#6b4fa0", "#2f7d3b"]
+
+
+def person_color(person):
+    names = list(MEMBERS.values())
+    return PERSON_COLORS[names.index(person) % len(PERSON_COLORS)] if person in names else "#6b645a"
+
+
 def chips(names):
     return "".join(f'<span class="chip">{esc(n)}</span>' for n in names) or '<span class="muted">沒有改檔案</span>'
 
@@ -212,6 +228,7 @@ def card(w):
   <h3>{esc(w["title"])}</h3>
   <p class="step">{esc(step)}</p>{extra}
   <dl>
+    <dt>開法</dt><dd><b>{how_opened(w["branch"])}</b>　<code>{esc(w["branch"])}</code></dd>
     <dt>動到</dt><dd>{chips(w["areas"])}</dd>
     <dt>開始</dt><dd>{when_text(w["started"])}　最後更新 {when_text(w["updated"])}</dd>
   </dl>
@@ -251,32 +268,75 @@ def render(data):
         body = "".join(card(w) for w in mine) or '<p class="empty">目前沒有在做的東西</p>'
         columns += f'<section class="person"><h2>{esc(person)}正在做</h2>{body}</section>'
 
-    # ---- 時間線 ----
-    rows = ""
-    for h in history:
-        more = ""
-        if h["body"]:
-            more = f'<details><summary>說明</summary><div class="pr-body">{esc(h["body"][:800])}</div></details>'
-        rows += f"""
-<li class="event">
-  <div class="dot"></div>
-  <div class="when">{when_text(h["when"])}</div>
-  <div class="what">
-    <div class="line1"><a href="{esc(h["url"])}">#{h["number"]}</a> <strong>{esc(h["title"])}</strong></div>
-    <div class="line2"><span class="who">{esc(h["person"])}</span>{chips(h["areas"])}</div>
-    {more}{file_details(h["files"])}
-  </div>
-</li>"""
-    pending = ""
-    for w in work:
-        code, label, _ = status(w)
-        pending += (f'<li class="event pending {code}"><div class="dot"></div><div class="when">還沒合併</div>'
-                    f'<div class="what"><div class="line1"><a href="{esc(w["url"])}">{esc(name_of(w))}</a> '
-                    f'<strong>{esc(w["title"])}</strong></div><div class="line2"><span class="who">{esc(w["person"])}</span>'
-                    f'<span class="badge {code}">{label}</span></div></div></li>')
+    # ---- 時間線 (由左到右: 舊 -> 新 -> 還沒合併) ----
+    W, MAIN_Y, BRANCH_Y, H = 250, 34, 84, 112  # 每欄寬、主線高度、分支高度、圖的高度
+    cols = []  # (種類, 資料)
     older = data["total_merges"] - len(history)
-    older_html = (f'<li class="event older"><div class="dot"></div><div class="what muted">更早還有 {older} 次合併</div></li>'
-                  if older > 0 else "")
+    if older > 0:
+        cols.append(("older", older))
+    cols += [("merged", h) for h in reversed(history)]
+    cols.append(("now", None))
+    cols += [("open", w) for w in work]
+
+    svg, cards = [], []
+    now_x = 0
+    for i, (kind, item) in enumerate(cols):
+        cx = i * W + W / 2
+        if kind == "now":
+            now_x = cx
+    for i, (kind, item) in enumerate(cols):
+        cx = i * W + W / 2
+        if kind == "older":
+            svg.append(f'<line x1="0" y1="{MAIN_Y}" x2="{cx + W / 2}" y2="{MAIN_Y}" class="main-line dashed"/>')
+            cards.append(f'<div class="col"><p class="muted older">更早還有 {item} 次合併</p></div>')
+        elif kind == "merged":
+            color = person_color(item["person"])
+            x0, x1 = cx - W * 0.42, cx + W * 0.42
+            svg.append(f'<path d="M{x0},{MAIN_Y} C{x0 + 30},{MAIN_Y} {cx - 70},{BRANCH_Y} {cx - 40},{BRANCH_Y} '
+                       f'L{cx + 40},{BRANCH_Y} C{cx + 70},{BRANCH_Y} {x1 - 30},{MAIN_Y} {x1},{MAIN_Y}" '
+                       f'stroke="{color}" class="branch"/>')
+            svg.append(f'<circle cx="{cx}" cy="{BRANCH_Y}" r="7" fill="{color}"/>')
+            svg.append(f'<circle cx="{x1}" cy="{MAIN_Y}" r="6" class="merge-dot"/>')
+            svg.append(f'<line x1="{cx}" y1="{BRANCH_Y + 7}" x2="{cx}" y2="{H}" class="stem"/>')
+            more = ""
+            if item["body"]:
+                more = f'<details><summary>說明</summary><div class="pr-body">{esc(item["body"][:800])}</div></details>'
+            cards.append(f"""<div class="col"><article class="tl-card">
+  <div class="tl-when">{when_text(item["when"])} 合併</div>
+  <div class="tl-title"><a href="{esc(item["url"])}">#{item["number"]}</a> {esc(item["title"])}</div>
+  <div class="tl-who" style="color:{color}">{esc(item["person"])}</div>
+  <div>{chips(item["areas"])}</div>{more}{file_details(item["files"])}
+</article></div>""")
+        elif kind == "now":
+            svg.append(f'<circle cx="{cx}" cy="{MAIN_Y}" r="13" class="now-dot"/>')
+            cards.append(f'<div class="col now-col"><p><b>現在的 main</b><br>'
+                         f'<span class="muted">共合併 {data["total_merges"]} 次<br>'
+                         f'右邊是還沒合併的工作</span></p></div>')
+        else:
+            code, label, _ = status(item)
+            color = {"ready": "var(--ok)", "draft": "var(--warn)", "wait": "var(--wait)"}.get(code, "var(--bad)")
+            svg.append(f'<path d="M{now_x},{MAIN_Y} C{now_x + 60},{MAIN_Y} {cx - 60},{BRANCH_Y} {cx},{BRANCH_Y}" '
+                       f'style="stroke:{color}" class="branch dashed"/>')
+            svg.append(f'<circle cx="{cx}" cy="{BRANCH_Y}" r="8" style="stroke:{color}" class="open-dot"/>')
+            svg.append(f'<line x1="{cx}" y1="{BRANCH_Y + 8}" x2="{cx}" y2="{H}" class="stem"/>')
+            cards.append(f"""<div class="col"><article class="tl-card open {code}">
+  <div class="tl-when"><span class="badge {code}">{label}</span> 還沒合併</div>
+  <div class="tl-title"><a href="{esc(item["url"])}">{esc(name_of(item))}</a> {esc(item["title"])}</div>
+  <div class="tl-who" style="color:{person_color(item["person"])}">{esc(item["person"])}</div>
+  <div class="tl-how">開法：<b>{how_opened(item["branch"])}</b></div>
+  <div>{chips(item["areas"])}</div>
+</article></div>""")
+    if not cols or cols[0][0] != "older":
+        svg.insert(0, f'<line x1="{W * 0.08}" y1="{MAIN_Y}" x2="{now_x}" y2="{MAIN_Y}" class="main-line"/>')
+    else:
+        svg.insert(1, f'<line x1="{W}" y1="{MAIN_Y}" x2="{now_x}" y2="{MAIN_Y}" class="main-line"/>')
+    width = len(cols) * W
+    legend = "".join(f'<span class="legend"><i style="background:{person_color(p)}"></i>{esc(p)}</span>'
+                     for p in MEMBERS.values())
+    timeline = (f'<div class="track" id="track"><div class="lane" style="width:{width}px">'
+                f'<svg width="{width}" height="{H}" viewBox="0 0 {width} {H}">{"".join(svg)}</svg>'
+                f'<div class="cols" style="grid-template-columns:repeat({len(cols)},{W}px)">{"".join(cards)}</div>'
+                f'</div></div>')
 
     return f"""<!DOCTYPE html>
 <html lang="zh-Hant">
@@ -325,25 +385,35 @@ details {{ margin-top:6px; font-size:14px; }}
 summary {{ cursor:pointer; color:var(--sub); }}
 .files {{ margin:4px 0 0; padding-left:20px; }}
 .pr-body {{ white-space:pre-wrap; color:var(--sub); background:#faf9f7; padding:8px 10px; margin-top:4px; }}
-.timeline-intro {{ color:var(--sub); margin:-4px 0 12px; font-size:14px; }}
-.timeline {{ list-style:none; margin:0; padding:0; position:relative; }}
-.timeline::before {{ content:""; position:absolute; left:7px; top:8px; bottom:8px; width:4px; background:var(--main); }}
-.event {{ position:relative; display:grid; grid-template-columns:110px 1fr; gap:4px 12px; padding:10px 0 10px 32px; }}
-.event .dot {{ position:absolute; left:0; top:15px; width:18px; height:18px; border-radius:50%; background:var(--panel); border:4px solid var(--main); }}
-.event .when {{ color:var(--sub); font-size:14px; padding-top:1px; }}
-.event .line2 {{ margin-top:2px; }}
-.who {{ font-size:13px; font-weight:700; margin-right:6px; }}
-.now {{ padding:6px 0 10px 32px; position:relative; font-weight:700; }}
-.now .dot {{ position:absolute; left:-3px; top:6px; width:24px; height:24px; border-radius:50%; background:var(--main); }}
-.event.pending {{ margin-left:28px; grid-template-columns:82px 1fr; }}
-.event.pending::before {{ content:""; position:absolute; left:-21px; top:23px; width:22px; border-top:3px dashed var(--sub); }}
-.event.pending .dot {{ border-style:dashed; border-color:var(--sub); }}
-.event.pending.ready .dot {{ border-color:var(--ok); }}
-.event.pending.conflict .dot, .event.pending.fail .dot, .event.pending.nopr .dot {{ border-color:var(--bad); }}
-.event.older .what {{ grid-column:1 / -1; }}
+.timeline-intro {{ color:var(--sub); margin:-4px 0 8px; font-size:14px; }}
+.legend {{ display:inline-flex; align-items:center; gap:5px; margin-right:14px; font-size:13px; color:var(--ink); }}
+.legend i {{ width:22px; height:5px; display:inline-block; }}
+.track {{ overflow-x:auto; background:var(--panel); border:1px solid var(--line); padding:12px 0 6px; margin-top:8px; }}
+.lane {{ position:relative; }}
+.lane svg {{ display:block; }}
+.main-line {{ stroke:var(--main); stroke-width:6; stroke-linecap:round; }}
+.main-line.dashed {{ stroke-dasharray:4 8; stroke-width:4; }}
+.branch {{ fill:none; stroke-width:4; }}
+.branch.dashed {{ stroke-dasharray:7 6; }}
+.merge-dot {{ fill:var(--panel); stroke:var(--main); stroke-width:4; }}
+.now-dot {{ fill:var(--main); }}
+.open-dot {{ fill:var(--panel); stroke-width:4; }}
+.stem {{ stroke:var(--line); stroke-width:2; }}
+.cols {{ display:grid; align-items:start; }}
+.col {{ padding:0 10px; }}
+.tl-card {{ border:1px solid var(--line); border-top:3px solid var(--main); background:#fdfcfa; padding:8px 10px; font-size:14px; }}
+.tl-card.open {{ border-top-style:dashed; }}
+.tl-card.open.ready {{ border-top-color:var(--ok); }} .tl-card.open.draft {{ border-top-color:var(--warn); }}
+.tl-card.open.wait {{ border-top-color:var(--wait); }}
+.tl-card.open.conflict, .tl-card.open.fail, .tl-card.open.nopr {{ border-top-color:var(--bad); }}
+.tl-when {{ color:var(--sub); font-size:13px; }}
+.tl-title {{ font-weight:700; margin:2px 0; }}
+.tl-who {{ font-weight:700; font-size:13px; }}
+.tl-how {{ font-size:13px; }}
+.now-col p {{ margin:0; text-align:center; font-size:14px; }}
+.older {{ font-size:14px; margin:0; text-align:center; }}
 .help {{ margin-top:40px; background:var(--panel); border:1px solid var(--line); padding:14px 18px; font-size:14px; }}
 .help dl {{ grid-template-columns:110px 1fr; gap:6px 12px; }}
-@media (max-width:600px) {{ .event {{ grid-template-columns:1fr; }} }}
 </style>
 </head>
 <body><div class="wrap">
@@ -354,13 +424,9 @@ summary {{ cursor:pointer; color:var(--sub); }}
 <div class="people">{columns}</div>
 
 <h2>時間線</h2>
-<p class="timeline-intro">粗線是 <b>main</b>：兩人共用、隨時能玩的版本。最上面是現在，往下是過去每一次合併進來的東西。虛線接出去的是還沒合併的工作。</p>
-<ul class="timeline">
-  <li class="now"><div class="dot"></div>現在的 main（共合併 {data["total_merges"]} 次）</li>
-  {pending}
-  {rows}
-  {older_html}
-</ul>
+<p class="timeline-intro">粗黑線是 <b>main</b>（兩人共用、隨時能玩的版本），由左到右越來越新。每一次合併畫成一段「分出去再接回來」的彎線，顏色代表誰做的。最右邊虛線接出去的是還沒合併的工作。左右捲動可以看更早的紀錄。</p>
+<div>{legend}</div>
+{timeline}
 
 <section class="help">
 <h2>名詞</h2>
@@ -371,9 +437,13 @@ summary {{ cursor:pointer; color:var(--sub); }}
 <dt>可以合併</dt><dd>做完了，GitHub 也自動測試過沒問題。</dd>
 <dt>有衝突</dt><dd>兩個人改到同一個地方，GitHub 不知道要留哪一邊，要做的人先處理。</dd>
 <dt>動到</dt><dd>這次改動碰到遊戲的哪些部分。</dd>
+<dt>分支</dt><dd>從 main 複製出來的一條支線，在上面改東西不會影響 main，改好再合併回去。</dd>
+<dt>worktree</dt><dd>在自己電腦上多開一個資料夾來改某條分支，可以同時改好幾件事、不用來回切換。GitHub 上看起來一樣是分支，所以靠名字分辨：Claude Code 開的叫 <code>worktree-…</code>，自己開的請用 <code>wt/</code> 開頭。只在自己電腦、還沒推上 GitHub 的改動，這頁看不到。</dd>
 </dl>
 </section>
-</div></body></html>
+</div>
+<script>var t=document.getElementById("track"); if(t) t.scrollLeft=t.scrollWidth;</script>
+</body></html>
 """
 
 
