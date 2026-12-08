@@ -37,6 +37,12 @@ static func attack(s: Sim, delta: float) -> void:
 			if done:
 				s.weapon_cd[w] = 0.35 if evolved(s, w) else 0.5
 				s.sounds.append("knife")
+		elif w == "連鎖閃電":
+			chain(s, w, lv)
+		elif w == "毒池":
+			poison(s, w, lv)
+		elif w == "寒霜":
+			frost(s, w, lv)
 		elif w == "旋斧":
 			s.weapon_cd[w] = 0.35
 			var reach := axe_reach(s)
@@ -85,3 +91,76 @@ static func attack(s: Sim, delta: float) -> void:
 					if along > 0.0 and along < length and absf(off.cross(dir)) < 24.0:
 						Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * s.power, s.hero)
 			s.sounds.append("knife")
+		elif w == "連鎖閃電":
+			chain(s, w, lv)
+		elif w == "毒池":
+			poison(s, w, lv)
+		elif w == "寒霜":
+			frost(s, w, lv)
+
+
+# 打最近的怪, 再跳到附近還沒打過的怪
+static func chain(s: Sim, w: String, lv: int) -> void:
+	var e := Enemies.nearest(s, s.hero, 300)
+	if e == null:
+		return
+	var big := evolved(s, w)
+	s.weapon_cd[w] = 1.6
+	var hops := 12 if big else 2 + lv
+	var jump := 200.0 if big else 140.0
+	var hit: Array = []
+	var from := s.hero
+	while e != null and hit.size() < hops:
+		hit.append(e)
+		s.shots.append([from, e.pos])
+		from = e.pos
+		Enemies.hurt(s, e, (10.0 + 3.0 * lv) * s.power)
+		var next: Sim.Enemy = null
+		for o in s.enemies:
+			if not hit.has(o) and o.pos.distance_to(from) < jump and (next == null or o.pos.distance_to(from) < next.pos.distance_to(from)):
+				next = o
+		e = next
+	s.sounds.append("zap")
+
+
+# 在附近隨機一隻怪腳下留一灘毒
+static func poison(s: Sim, w: String, lv: int) -> void:
+	var near := s.enemies.filter(func(e: Sim.Enemy) -> bool: return s.hero.distance_to(e.pos) < 360)
+	if near.is_empty():
+		return
+	var big := evolved(s, w)
+	s.weapon_cd[w] = 2.0 if big else 3.0
+	var e: Sim.Enemy = near[s.rng.randi() % near.size()]
+	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": 5.0 if big else 3.0, "dps": (6.0 + 3.0 * lv) * s.power, "tick": 0.0})
+
+
+# 毒池每 0.5 秒傷一次裡面的怪, 時間到消失
+static func tick_zones(s: Sim, delta: float) -> void:
+	for z in s.zones:
+		z.t -= delta
+		z.tick -= delta
+		if z.tick > 0.0:
+			continue
+		z.tick = 0.5
+		for e in s.enemies.duplicate():
+			if e.pos.distance_to(z.pos) < z.r:
+				Enemies.hurt(s, e, z.dps * 0.5)
+	s.zones = s.zones.filter(func(z: Dictionary) -> bool: return z.t > 0.0)
+
+
+# 寒氣: 小傷害並減速
+static func frost(s: Sim, w: String, lv: int) -> void:
+	var big := evolved(s, w)
+	var reach := 130.0 + 10.0 * lv
+	var any := false
+	for e in s.enemies.duplicate():
+		if s.hero.distance_to(e.pos) < reach:
+			any = true
+			e.slow = 4.0 if big else 2.0 + 0.4 * lv
+			e.slow_mul = 0.15 if big else 0.5
+			Enemies.hurt(s, e, (4.0 + 2.0 * lv) * s.power)
+	if not any:
+		return
+	s.weapon_cd[w] = 2.5
+	s.bursts.append([s.hero, reach, Color(0.55, 0.85, 1.0)])
+	s.sounds.append("crack")

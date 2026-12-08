@@ -18,6 +18,9 @@ static func world(g: Game) -> void:
 		g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
 		if c.hp < D.CRYSTAL_HP:
 			bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
+	for z in sim.zones:  # 毒池
+		g.draw_circle(z.pos, z.r, Color(0.45, 0.9, 0.25, 0.25 * minf(1.0, z.t)))
+		g.draw_arc(z.pos, z.r, 0, TAU, 32, Color(0.55, 1.0, 0.3, 0.6 * minf(1.0, z.t)), 2)
 	beast(g, now)
 	for o in sim.orbs:
 		g.draw_circle(o, 6, Color("8cff7a"))
@@ -88,6 +91,8 @@ static func enemy(g: Game, e: Sim.Enemy) -> void:
 	var info: Dictionary = D.ENEMIES[e.kind]
 	var size: float = info.size
 	var color: Color = {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a")}[e.kind]
+	if e.slow > 0.0:
+		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
 	if e.flash > 0.0:
 		color = Color.WHITE
 	g.draw_set_transform(e.pos + Vector2(0, size), 0, Vector2(1, 0.35))
@@ -127,9 +132,10 @@ static func fx(g: Game) -> void:
 	for s in g.fx_shots:
 		g.draw_line(s[0], s[1], Color("ffd45e"), 3)
 	for b in g.fx_bursts:
-		var grow: float = 1.0 - b[2] / 0.25
-		g.draw_circle(b[0], b[1] * (0.4 + 0.6 * grow), Color(1.0, 0.75, 0.3, 0.45 * (1.0 - grow)))  # 爆炸範圍內整片閃亮
-		g.draw_arc(b[0], b[1] * (0.4 + 0.6 * grow), 0, TAU, 40, Color(1.0, 0.6, 0.2, 1.0 - grow), 6)
+		var grow: float = 1.0 - b[3] / 0.25
+		var tint: Color = b[2]
+		g.draw_circle(b[0], b[1] * (0.4 + 0.6 * grow), Color(tint.lightened(0.3), 0.45 * (1.0 - grow)))  # 爆炸範圍內整片閃亮
+		g.draw_arc(b[0], b[1] * (0.4 + 0.6 * grow), 0, TAU, 40, Color(tint, 1.0 - grow), 6)
 	for p in g.fx_pops:
 		var spread: float = (0.35 - p[1]) / 0.35
 		for i in 8:

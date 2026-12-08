@@ -22,7 +22,7 @@ var shade := ColorRect.new()
 var fx_shots: Array = []  # [起點, 終點, 剩餘秒數]
 var fx_hits: Array = []  # [位置, 文字, 剩餘秒數]
 var fx_pops: Array = []  # [位置, 剩餘秒數]
-var fx_bursts: Array = []  # [位置, 半徑, 剩餘秒數]
+var fx_bursts: Array = []  # [位置, 半徑, 顏色, 剩餘秒數]
 
 var sounds := {}
 var speakers: Array[AudioStreamPlayer] = []
@@ -228,7 +228,7 @@ func take_events() -> void:
 	for p in sim.pops:
 		fx_pops.append([p, 0.35])
 	for b in sim.bursts:
-		fx_bursts.append([b[0], b[1], 0.25])
+		fx_bursts.append([b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), 0.25])
 	for id in sim.sounds:
 		play(id)
 	sim.clear_events()
@@ -241,7 +241,7 @@ func age_fx(delta: float) -> void:
 	fx_shots = fx_shots.filter(func(x: Array) -> bool: return x[2] > 0.0)
 	fx_hits = fx_hits.filter(func(x: Array) -> bool: return x[2] > 0.0)
 	fx_pops = fx_pops.filter(func(x: Array) -> bool: return x[1] > 0.0)
-	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[2] > 0.0)
+	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[3] > 0.0)
 
 
 func clear_fx() -> void:

@@ -56,6 +56,7 @@ static func move(s: Sim, delta: float) -> void:
 	for e in s.enemies:
 		var info: Dictionary = D.ENEMIES[e.kind]
 		e.flash = maxf(0.0, e.flash - delta)
+		e.slow = maxf(0.0, e.slow - delta)
 		if e.kb != Vector2.ZERO:
 			e.pos += e.kb * delta
 			e.kb = e.kb.move_toward(Vector2.ZERO, 1400 * delta)
@@ -83,7 +84,7 @@ static func move(s: Sim, delta: float) -> void:
 				s.bolts.append(b)
 			if dist < D.SPIT_RANGE * 0.8:
 				continue  # 保持距離
-		e.pos += e.pos.direction_to(target) * info.speed * delta
+		e.pos += e.pos.direction_to(target) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * delta
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, info.hit * delta)
 		elif target == s.beast and dist < 90:

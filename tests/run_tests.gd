@@ -172,6 +172,38 @@ func _initialize() -> void:
 	s.attack(0.01)
 	check(s.enemies == [aside], "長矛刺穿一直線, 旁邊的不中")
 
+	# 連鎖閃電、毒池、寒霜
+	s = fresh()
+	s.weapons = {"連鎖閃電": 1}
+	for i in 3:
+		add(s, "爬行者", s.hero + Vector2(100 + i * 100, 0), 1.0)
+	var far := add(s, "爬行者", s.hero + Vector2(900, 0), 1.0)
+	s.attack(0.01)
+	check(s.enemies == [far], "連鎖閃電跳到旁邊的怪, 太遠的跳不到")
+	s = fresh()
+	s.weapons = {"毒池": 1}
+	add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
+	s.attack(0.01)
+	check(s.zones.size() == 1, "毒池留在怪腳下")
+	var victim := add(s, "爬行者", s.zones[0].pos, 8.0)  # 要被毒兩次以上才會死
+	for i in 10:
+		s.step(0.1, Vector2.ZERO)
+	check(not s.enemies.has(victim), "待在毒池裡會持續受傷")
+	for i in 30:
+		s.step(0.1, Vector2.ZERO)
+	check(s.zones.size() <= 1, "毒池時間到會消失")
+	s = fresh()
+	s.night = true
+	s.weapons = {"寒霜": 1}
+	var cold := add(s, "重甲", s.hero + Vector2(100, 0), 999.0)
+	var warm := add(s, "重甲", s.hero + Vector2(100, 600), 999.0)
+	s.attack(0.01)
+	var cold_at := cold.pos
+	var warm_at := warm.pos
+	s.weapons = {}
+	s.step(0.5, Vector2.ZERO)
+	check(cold.slow > 0.0 and cold.pos.distance_to(cold_at) < warm.pos.distance_to(warm_at) * 0.7, "寒霜讓怪變慢")
+
 	# 滿級進化
 	var slant := Vector2.from_angle(0.45) * 200.0
 	s = fresh()

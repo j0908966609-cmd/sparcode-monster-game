@@ -20,6 +20,8 @@ class Enemy:
 	var kb := Vector2.ZERO
 	var cd := 0.0
 	var awake := false  # 白天的怪醒來前在原地等
+	var slow := 0.0  # 被寒霜減速的剩餘秒數
+	var slow_mul := 1.0  # 減速時的速度倍率
 
 class Tower:
 	var kind: String
@@ -69,6 +71,7 @@ var bolts: Array[Bolt] = []
 var crystals: Array[Dictionary] = []  # {pos, hp}
 var gems: Array[Vector2] = []  # 經驗
 var orbs: Array[Vector2] = []  # 養分
+var zones: Array[Dictionary] = []  # 毒池 {pos, r, t, dps, tick}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
 var shots: Array = []  # [起點, 終點]
@@ -115,6 +118,7 @@ func reset(seed_value := 0, upgrades := {}) -> void:  # upgrades: 局外強化�
 	gems = []
 	orbs = []
 	crystals = []
+	zones = []
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 	Meta.apply(self, upgrades)
 
@@ -145,6 +149,7 @@ func step(delta: float, move: Vector2) -> void:
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
 	Towers.run(self, delta)
+	Weapons.tick_zones(self, delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
 	if beast_hp <= 0.0:
