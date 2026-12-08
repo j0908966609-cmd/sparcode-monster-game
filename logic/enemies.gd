@@ -40,6 +40,12 @@ static func spawn(s: Sim, delta: float) -> void:
 				kind = "衝鋒者"
 			elif roll < 0.5 and s.day >= 2:
 				kind = "吐酸者"
+			elif roll < 0.58 and s.day >= 2:
+				kind = "分裂者"
+			elif roll < 0.65 and s.day >= 3:
+				kind = "自爆蟲"
+			elif roll < 0.70 and s.day >= 3:
+				kind = "治療者"
 			if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
 				kind = D.BOSS_MINION
 			add(s, kind, at)
@@ -55,7 +61,7 @@ static func spawn(s: Sim, delta: float) -> void:
 
 
 static func move(s: Sim, delta: float) -> void:
-	for e in s.enemies:
+	for e: Sim.Enemy in s.enemies.duplicate():  # 自爆蟲會在迴圈中消失
 		var info: Dictionary = D.ENEMIES[e.kind]
 		e.flash = maxf(0.0, e.flash - delta)
 		e.slow = maxf(0.0, e.slow - delta)
@@ -86,6 +92,17 @@ static func move(s: Sim, delta: float) -> void:
 				s.bolts.append(b)
 			if dist < D.SPIT_RANGE * 0.8:
 				continue  # 保持距離
+		if e.kind == "治療者":
+			e.cd -= delta
+			if e.cd <= 0.0:
+				e.cd = D.HEAL_EVERY
+				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6)])
+				for o in s.enemies:
+					if o.pos.distance_to(e.pos) < D.HEAL_REACH:
+						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
+		if e.kind == "自爆蟲" and dist < info.size + 30:
+			blast(s, e)
+			continue
 		e.pos += e.pos.direction_to(target) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * delta
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, info.hit * delta)
@@ -115,6 +132,9 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
 		s.kills += 1
+		if e.kind == "分裂者":
+			for side in [-1.0, 1.0]:
+				add(s, "爬行者", e.pos + Vector2(side * 14, 0))
 		if e.kind == D.BOSS:
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0])
@@ -152,3 +172,15 @@ static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: floa
 			if not hit.has(o) and o.pos.distance_to(from) < jump and (next == null or o.pos.distance_to(from) < next.pos.distance_to(from)):
 				next = o
 		e = next
+
+
+# 自爆蟲爆炸: 炸到範圍內的英雄和巨獸, 自己消失 (不算擊殺、不掉經驗)
+static func blast(s: Sim, e: Sim.Enemy) -> void:
+	s.enemies.erase(e)
+	s.bursts.append([e.pos, D.BLAST_REACH, Color(1.0, 0.35, 0.25)])
+	s.sounds.append("boom")
+	s.quake = maxf(s.quake, 5.0)
+	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
+		Hero.hurt(s, D.BLAST_HERO)
+	if e.pos.distance_to(s.beast) < D.BLAST_REACH + 90.0:
+		s.beast_hp -= D.BLAST_BEAST
