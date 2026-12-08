@@ -1,14 +1,26 @@
 @echo off
-rem 打開開發進度網頁 (Windows)：從 GitHub 抓最新的進度網頁, 用瀏覽器打開
+rem 打開開發進度網頁 (Windows)：從 GitHub 抓最新的進度網頁, 用瀏覽器打開,
+rem 之後每分鐘再抓一次 (網頁自己也每分鐘重新載入)。關掉這個視窗就停止更新。
 chcp 65001 >nul
 cd /d "%~dp0"
 set "OUT=%TEMP%\sparcode-progress.html"
-git fetch -q origin dashboard
-if errorlevel 1 goto fail
-git show origin/dashboard:index.html > "%OUT%"
+call :fetch
 if errorlevel 1 goto fail
 start "" "%OUT%"
+echo 進度網頁已打開。
+echo 這個視窗開著時，每分鐘會自動抓最新的進度；不看了就關掉這個視窗。
+:loop
+timeout /t 60 /nobreak >nul
+call :fetch
+if errorlevel 1 (echo %time:~0,5% 這次沒抓到（網路？），一分鐘後再試) else (echo %time:~0,5% 已更新)
+goto loop
+
+:fetch
+git fetch -q origin dashboard 2>nul || exit /b 1
+git show origin/dashboard:index.html > "%OUT%.tmp" 2>nul || exit /b 1
+move /y "%OUT%.tmp" "%OUT%" >nul || exit /b 1
 exit /b 0
+
 :fail
 echo 抓不到進度網頁。請確認有網路、這個資料夾是從 GitHub 下載的專案。
 pause
