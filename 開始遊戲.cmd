@@ -1,0 +1,16 @@
+@echo off
+chcp 65001 >nul
+rem Windows 用: 雙擊就開遊戲
+cd /d "%~dp0"
+set "WINGET=%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_win64.exe"
+if exist "%WINGET%" (
+  start "" "%WINGET%" --path "%~dp0."
+  exit /b
+)
+where godot >nul 2>nul
+if %errorlevel%==0 (
+  start "" godot --path "%~dp0."
+  exit /b
+)
+echo 找不到 Godot 4.7.2。請先安裝：winget install -e --id GodotEngine.GodotEngine
+pause
