@@ -10,7 +10,7 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 		s.down -= delta
 		if s.down <= 0.0:
 			s.hero = s.beast + Vector2(0, 140)
-			s.hero_hp = D.HERO_HP
+			s.hero_hp = s.hero_max
 		return
 	s.hero += dir.limit_length(1.0) * s.hero_speed * delta
 	if s.hero.distance_to(s.beast) < D.BEAST_REACH and s.carried > 0:

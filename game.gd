@@ -6,6 +6,8 @@ const Sim := preload("res://sim.gd")
 const Sfx := preload("res://sfx.gd")
 const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
+const Meta := preload("res://logic/meta.gd")
+const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
 var started := false
@@ -27,6 +29,10 @@ var speakers: Array[AudioStreamPlayer] = []
 var last_played := {}
 var was_night := false
 var face_left := false
+
+# 局外養成
+var progress := {"bones": 0, "lv": {}}
+var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 
 
 func _ready() -> void:
@@ -50,7 +56,24 @@ func _ready() -> void:
 		speaker.volume_db = -10.0
 		add_child(speaker)
 		speakers.append(speaker)
-	sim.reset()
+	load_progress()
+	sim.reset(0, progress.lv)
+
+
+func load_progress() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE) == OK:
+		progress.bones = int(cfg.get_value("meta", "bones", 0))
+		var lv = cfg.get_value("meta", "lv", {})
+		if lv is Dictionary:
+			progress.lv = lv
+
+
+func save_progress() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "bones", progress.bones)
+	cfg.set_value("meta", "lv", progress.lv)
+	cfg.save(SAVE)
 
 
 func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, where: int) -> void:
@@ -84,6 +107,10 @@ func _process(delta: float) -> void:
 		face_left = move.x < 0.0
 	if started:
 		sim.step(delta, move.normalized())
+	if sim.state != "play" and last_reward < 0:
+		last_reward = Meta.reward(sim)
+		progress.bones += last_reward
+		save_progress()
 	take_events()
 	age_fx(delta)
 	if sim.night != was_night:
@@ -106,14 +133,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if not started:
+	if not started:  # 養成選單：買強化、開始戰役
 		if code == KEY_ENTER or code == KEY_SPACE:
+			sim.reset(0, progress.lv)
+			last_reward = -1
+			clear_fx()
 			started = true
+		elif code >= KEY_1 and code < KEY_1 + D.META.size():
+			if Meta.buy(progress, D.META.keys()[code - KEY_1]):
+				save_progress()
+				play("level", 0.0)
 		return
 	if sim.state != "play":
-		if code == KEY_R:
-			sim.reset()
-			clear_fx()
+		if code == KEY_ENTER or code == KEY_SPACE or code == KEY_R:
+			started = false  # 回養成選單
 		return
 	var number := code - KEY_1
 	if not sim.picks.is_empty():

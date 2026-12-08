@@ -47,6 +47,18 @@ const PASSIVES := {"力量": "傷害 +15%", "腳程": "移動速度 +12%", "磁�
 const WEAPON_MAX_LV := 5
 const WEAPON_SLOTS := 4
 
+# 局外養成：一局結束拿獸骨, 在結算畫面買永久強化 (每級效果, 第一級價格, 最高等級)
+const META := {
+	"堅韌": {"note": "英雄血量 +15", "step": 15.0, "cost": 20, "max": 5},
+	"利爪": {"note": "傷害 +8%", "step": 0.08, "cost": 25, "max": 5},
+	"厚甲": {"note": "巨獸血量 +80", "step": 80.0, "cost": 20, "max": 5},
+	"存糧": {"note": "開局背上養分 +6", "step": 6.0, "cost": 15, "max": 5},
+	"嗅覺": {"note": "撿東西的範圍 +15", "step": 15.0, "cost": 15, "max": 5},
+}
+const BONES_PER_DAY := 10  # 每撐過一天
+const BONES_PER_KILLS := 5  # 每殺幾隻怪給 1
+const BONES_WIN := 30  # 過關額外
+
 const CRYSTAL_HP := 30.0
 const CRYSTAL_VALUE := 4  # 打碎掉幾顆養分
 const ENEMY_CAP := 300

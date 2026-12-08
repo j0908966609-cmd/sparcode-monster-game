@@ -111,6 +111,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
+		s.kills += 1
 		for i in D.ENEMIES[e.kind].xp:
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)

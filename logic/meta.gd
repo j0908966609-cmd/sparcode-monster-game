@@ -1,0 +1,38 @@
+extends RefCounted
+# 局外養成：獸骨結算、買永久強化、開局套用。存檔在 game.gd
+# 進度 (progress) 長這樣: {"bones": int, "lv": {強化名稱: 等級}}
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+
+
+static func reward(s: Sim) -> int:
+	var days := s.day if s.state == "won" else s.day - 1
+	var bones := days * D.BONES_PER_DAY + s.kills / D.BONES_PER_KILLS
+	if s.state == "won":
+		bones += D.BONES_WIN
+	return bones
+
+
+static func cost(progress: Dictionary, id: String) -> int:
+	return D.META[id].cost * (progress.lv.get(id, 0) + 1)
+
+
+static func buy(progress: Dictionary, id: String) -> bool:
+	var lv: int = progress.lv.get(id, 0)
+	if lv >= D.META[id].max or progress.bones < cost(progress, id):
+		return false
+	progress.bones -= cost(progress, id)
+	progress.lv[id] = lv + 1
+	return true
+
+
+static func apply(s: Sim, lv: Dictionary) -> void:
+	var bonus := func(id: String) -> float: return D.META[id].step * lv.get(id, 0)
+	s.hero_max += bonus.call("堅韌")
+	s.hero_hp = s.hero_max
+	s.power += bonus.call("利爪")
+	s.beast_max += bonus.call("厚甲")
+	s.beast_hp = s.beast_max
+	s.stored += int(bonus.call("存糧"))
+	s.magnet += bonus.call("嗅覺")
