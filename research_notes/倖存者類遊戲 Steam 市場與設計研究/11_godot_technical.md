@@ -270,8 +270,25 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 | 時間步長 | `step(delta)` 直接吃 `_process` 的可變 delta、用全域 `randf()` | 不可重現、不利 replay／lockstep／穩定測試 | 固定步長＋可注入種子的 `RandomNumberGenerator` |
 | 文字 | HUD 字級 13、浮字用 `ThemeDB.fallback_font` | 中文字形靠系統字型 fallback，Steam Deck／Linux 上不保證有；13 px 中文偏小 | 內嵌 CJK 字型（見第 8 節） |
 
+### 【第二輪補查】效能數字與官方文件（全為搜尋摘要）
+| 項目 | 內容 | 標籤／版本 | 來源 |
+|---|---|---|---|
+| 節點 vs 陣列＋格網＋MultiMesh | 1,000 隻 3.2 ms vs 6.9 ms；4,000 隻 12.5 ms vs 91.3 ms；一種敵人一個 MultiMeshInstance2D，每幀以計數排序重建格網，custom data 帶動畫 frame／命中閃白；計時為整個 CPU 幀、不含繪製；作者在推銷自家 add-on；**其版本無牆／tile 碰撞** | 【開發者自述】Godot 4.3 | https://forum.godotengine.org/t/thousands-of-2d-enemies-in-plain-gdscript-flat-arrays-a-counting-sort-grid-and-multimesh/146378 |
+| 模板 | 700 隻＋6 把滿級武器約 3 ms 邏輯／幀；怪非節點；有 Web demo | 【開發者自述】（版本未見） | https://forum.godotengine.org/t/survivors-kit-a-complete-survivors-like-template-for-godot-4-700-enemies-in-plain-gdscript-web-demo/146090 |
+| 塔防 | 「enemies as arrays、targeting buckets、波次預算」同類貼文（只見標題） | 【論壇】 | https://forum.godotengine.org/t/tower-defense-in-gdscript-enemies-as-arrays-targeting-buckets-and-waves-built-from-a-budget/146397 |
+| 距離關閉碰撞 | 遠離玩家的敵人停用 collision shape，約 10× 差異 | 【論壇】 | https://forum.godotengine.org/t/collision-pairs-optimizing-performance-of-bullet-hell-enemy-hell-games/35027 |
+| 查詢 physics server | CharacterBody2D 約 80 隻 → 約 400 隻 | 【論壇】 | https://redlib.hackliberty.org/r/godot/comments/1ldkg5o/now_thats_a_horde_100000_enemies_in_godot |
+| 子彈 | 論壇串：碰撞偵測是上千子彈／敵人時最大成本；pooling 500 發仍慢；**無 PhysicsServer2D 子彈基準** | 【論壇】 | https://forum.godotengine.org/t/bullet-hell-optimization/129732 |
+| Sprite2D vs RenderingServer | 64×64 格相近；共用 texture 使 draw call 20000→16 | 【論壇】 | https://forum.godotengine.org/t/2d-rendering-performance/45719 |
+| MultiMesh 官方 | 單一 draw primitive、無逐 instance culling、`visible_instance_count`、「GDScript 夠數千 instance，更大用 GDExtension」；頁面標「可能過時」 | 【官方】4.4 | https://docs.godotengine.org/en/4.4/tutorials/performance/using_multimesh.html |
+| Server 文件 | 搜尋摘要引述：Server 單例適合「在 server 內建立數萬實例並從執行緒控制」；物理模擬預設非 thread-safe；多執行緒並非全引擎支援 | 【官方】 | https://docs.godotengine.org/en/stable/tutorials/performance/thread_safe_apis.html |
+| GDScript／C#／C++ | 見第 0 節 #9；**無嚴謹基準** | 多種 | 見 #9 |
+| Renderer | Compatibility 低基底高規模成本；Forward+ 反之；2D「Compatibility 通常夠用」 | 【官方】4.7 | https://docs.godotengine.org/en/4.7/tutorials/rendering/renderers.html |
+
+【推論】本專案原型的路線（陣列＋單一繪製）與上列論壇／模板同向，但沒有獨立（非推銷）的 10k 級數據；4,000 隻 12.5 ms 的數字屬於「無牆碰撞、不含繪製」的條件，不能直接當本專案預算。
+
 ### 缺口
-- 任何「X 個實體 @ 60 fps on 硬體 Y」的數字、GDScript／C#／C++ 倍數基準、Godot 4 `_draw()` vs MultiMesh 的實測：**查不到**（未能搜尋）。必須自己量（見第 13 節實驗）。
+- 獨立的「X 個實體 @ 60 fps on 硬體 Y」基準、`_draw()` vs MultiMesh 實測、GDScript／C#／GDExtension 倍數、WorkerThreadPool 實效、shader 首次編譯卡頓（2D）資料：**查不到**。必須自己量（見第 13 節實驗）。上表「記憶」欄位在本輪中**未被任何來源推翻**，但也未被證實。
 
 ---
 
@@ -302,8 +319,18 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 - 【推論】對本專案：「GodotSteam GDExtension＋Auto-Cloud＋Godot 內建輸入＋自備圖示＋只出 Windows 版先靠 Proton 驗 Deck」是成本最低的組合；原生 Linux 版可以等 Deck 上有實際問題再做。
 - 【推論】PCK 加密對單機遊戲不值得：增加自編模板的維護成本，卻擋不住有心人，也妨礙模組。
 
+### 【第二輪補查】（搜尋摘要）
+| 主題 | 已查到 | 標籤 | 來源 |
+|---|---|---|---|
+| GodotSteam 形式 | 商店頁：GDExtension（Godot 4.4+）使用一般官方 export template，與 module 版不相容；另有 Server GDExtension；專案主站在 Codeberg | 【官方】 | https://store.godotengine.org/asset/godotsteam/godotsteam-gdextension/ ；https://github.com/GodotSteam/GodotSteam |
+| 與 Godot 版本綁定 | Codeberg 分支相容表：GodotSteam **4.20** 起對應 Godot 4.7（`callable_method_pointer.h`→`callable_mp.h` 改名使舊版不相容）；列有 4.22／4.22.1；使用者回報在 4.7 可用。**需對官方 repo 原文再確認**（資料來自第三方分支） | 【第三方】 | https://codeberg.org/siliconspecter/godotsteam |
+| Deck Verified | 見第 0 節 #11：手把全功能、字形相符、自動螢幕鍵盤、字 ≥9 px（建議 12）、1280×800 預設設定 ≥30 FPS；「後期才放大所有文字很亂」；Godot 專屬地雷本輪**查不到** | 【官方】【媒體】 | https://partner.steamgames.com/doc/steamdeck/compat ；https://blendogames.com/news/post/2026-02-19-steamdeckverification/ |
+| Auto-Cloud | Root Path 可細到單檔或整個子資料夾；各 OS 分設 root 則依平台分隔、無跨平台；支援 Steam 使用者 ID 子目錄 | 【官方】 | https://partner.steamgames.com/doc/features/cloud |
+| `user://` | 預設 editor data path 下 `app_userdata/[專案名]`；`use_custom_user_dir`／`custom_user_dir_name` 可移到標準 app data 位置；官方建議存檔用 `user://`（`res://` 匯出後唯讀） | 【官方】 | https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html |
+| 防毒／簽章 | 見第 0 節 #16；Godot 匯出可自動 signtool；內嵌 PCK 被回報較易誤報（軼事）；**簽章費用、Microsoft 誤報申訴流程：查不到（一個來源品質低未採用）** | 【論壇】 | https://itch.io/blog/744096/code-signing-your-games-mainly-godot ；https://forum.godotengine.org/t/viruses-in-my-game/126589 |
+
 ### 缺口
-- GodotSteam 目前版本／對 4.7–4.8 的支援狀況、Deck Verified 最新條文、Godot 遊戲被誤判的現況、程式碼簽章的實際成本：全部查不到（未能搜尋）。
+- Steam Input 在 Godot 的現況、Steam 成就／Rich Presence 的 GodotSteam 文件、Overlay 現況、Deck 上原生 Linux vs Proton 的 Godot 實例、當機回報工具、Godot 專屬 Deck 地雷：查不到。
 
 ---
 
@@ -322,7 +349,11 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 - 局外成長（解鎖、貨幣）與設定分檔；設定（解析度、鍵位）不進雲端，避免 Deck 與桌機互相覆蓋。
 - 雲端衝突：Steam 客戶端在本機與雲端不一致時會讓玩家選；局外成長資料可設計成「可合併」（解鎖取聯集、統計取最大值），降低選錯的損失。
 
-缺口：Godot 遊戲 Steam Cloud 衝突的實際案例、Auto-Cloud 與 Godot `user://` 的官方建議寫法：查不到。
+【第二輪補查】（搜尋摘要）
+- 載入不可信 Resource 可能執行內嵌腳本；`derkork/godot-safe-resource-loader` 可掃描 `.tres` 內嵌腳本，只載 `res://` 以外路徑，**不涵蓋 ConfigFile**。【第三方】https://github.com/derkork/godot-safe-resource-loader
+- GDQuest：ConfigFile、`str2var` 等原生文字序列化有同類風險；`str2var` 可執行任意程式碼；`store_var` 開 objects 會啟用載入程式碼；JSON／純值二進位被視為安全。**未找到官方 docs 的安全警告頁**（第 7 節表中「官方警告」為記憶）。【教學】https://gdquest.com/library/save_game_godot4 ；https://www.gdquest.com/library/cheatsheet_save_systems/
+- 與前述 ConfigFile 說法衝突：論壇有人認為 ConfigFile 與 `var_to_str` 相近而有風險，也有人未見實際攻擊範例（https://forum.godotengine.org/t/does-this-configfile-scanner-prevent-arbitrary-code-execution/142353 ）；【推論】存檔一律用 JSON。
+- Auto-Cloud 與 `user://` 的對接見第 6 節補查；Godot 遊戲 Steam Cloud 衝突實例：查不到。
 
 ---
 
@@ -345,7 +376,13 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 - 繁中、簡中、日文各備一份對應語系字型（或一份泛 CJK＋語言設定），**全部內嵌**，不要依賴系統 fallback。
 - 字級種類控制在 3–4 種以內以限制 atlas 記憶體；傷害數字用數字 sprite，不走字型。
 
-缺口：Godot 4.5–4.8 的在地化工具更新（CSV 複數／context、編輯器預覽）、CJK atlas 的實測記憶體數字：查不到。
+【第二輪補查】（僅論壇層級）
+- Godot 4.6.2 使用者：Noto Sans 不含日文字形，需另設 fallback 字型並開 MSDF 才顯示。【論壇】https://forum.godotengine.org/t/font-issue-need-to-recreate-system-fallback-in-particular-japanese/139297
+- 另有案例：已加日文 fallback 字型仍亂碼；舊串稱 DynamicFont fallback 陣列可依文字系統放多個字型。【論壇】https://forum.godotengine.org/t/internationalization-and-fonts/92107 ；https://forum.godotengine.org/t/how-to-add-japanese-and-hindi-characters-to-label-button-text/9505
+- Linux 上 fontconfig 會先依字元／語言過濾再查 fallback，可能改變 CJK 字型選擇（印證「不要依賴系統 fallback」）。【論壇】https://discussion.fedoraproject.org/t/cjk-font-preference-configuration/96397
+- 單一 Noto CJK 涵蓋中日韓，但部分字在各語言寫法不同（Blender issue，間接印證 Han unification）。【論壇】https://projects.blender.org/blender/blender/issues/102140
+
+缺口：Godot 4.5–4.8 的在地化工具更新（CSV 複數／context）、CJK atlas 實測記憶體、Noto CJK／Source Han 的授權原文與檔案大小、CSV vs PO 的官方文件：本輪搜尋未取得（第 8 節表格維持【記憶，未查證】）。
 
 ---
 
@@ -356,6 +393,13 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 - W4 Consoles 曾以 beta program 形式推出，Chasing Carrots 是參與者之一【官方】 https://www.w4games.com/blog/w4-games-news-2/w4-consoles-gears-up-for-launch-with-w4-consoles-beta-program-25
 - Brotato（Godot 3）主機版由 **Seaven Studio** 移植並發行（Switch、PS4／PS5、Xbox One／Series）【官方】【媒體】 https://www.seaven-studio.com/announcing-brotato-on-nintendo-switch/ ；https://store.playstation.com/en-us/concept/10007282
 - 手機：Brotato 與 HoT 都交給 **Erabit Studios**【媒體】 https://en.wikipedia.org/wiki/Brotato ；https://en.wikipedia.org/wiki/Halls_of_Torment
+
+### 【第二輪補查】W4 Consoles 捐贈（本節最重要的新事實；搜尋摘要）
+- **2026-12-04**：Godot Foundation 宣布 W4 Games 把商業主機移植技術 W4 Consoles（含原始碼、工具、基礎設施）捐給 Foundation；官方稱目前為過渡期，**2027 年內推出**，僅限持有主機廠商授權的開發者。【官方】https://godotengine.org/article/godot-foundation-receives-donation-of-console-porting-technology-from-w4-games
+- 價格：此前 W4 Consoles 為 Starter／Pro／Enterprise 年約，**US$800／年起**（可月付）；Switch 1 與 Switch 2 視為不同平台、需各自授權（All Platforms 方案含 Switch 2）。捐贈後 Foundation 版免費。【媒體／W4】https://automaton-media.com/en/news/open-source-game-engine-godot-to-make-console-porting-tools-free-of-charge-eliminating-fees-of-at-least-800-per-year/ ；https://www.w4games.com/w4consoles
+- 範圍：報導不一——有稱先支援 PS5／Xbox Series、Switch 1／2 之後再加；有稱 Switch 仍在開發。有日文報導稱 Foundation 計畫以 MIT 授權釋出（部分元件另有授權）。W4 續任推薦的企業服務夥伴（付費支援／客製）；2027 發布前需要者可走 W4 專業服務合約。【媒體】https://www.gamingonlinux.com/2026/12/w4-games-donated-console-porting-tech-to-the-godot-engine-foundation-so-its-now-free/ ；https://www.gamedeveloper.com/programming/godot-foundation-can-now-do-console-porting-without-going-through-w4 ；https://80.lv/articles/godot-makes-console-porting-tools-free-for-developers/
+- devkit 費用：Godot 官方文件稱保密。【官方】https://docs.godotengine.org/en/4.5/tutorials/platform/consoles.html
+- 【推論】對 2027 上市的專案，主機路線在 2027 年會從「年費 ≥US$800＋授權」變成「免費中介軟體＋仍須各平台開發者授權與認證」；主機版仍須自己（或移植商）處理認證與效能。第三方移植商價格／分潤：查不到。
 
 ### 【記憶，未查證】
 - （信心高）Godot 因主機 SDK 的 NDA 無法以開源形式提供主機匯出；官方文件有一頁列出第三方移植商／中介軟體。
@@ -383,7 +427,11 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 
 - 【推論】建議：1.0 不做線上合作；但**現在就把模擬改成固定步長＋種子化 RNG＋輸入與模擬分離**，這同時改善測試可重現性，並保留日後做 lockstep 或本地合作的可能。
 
-缺口：Godot 4 群怪遊戲做線上合作的實例與其同步作法：查不到。
+【第二輪補查】（論壇層級，搜尋摘要）
+- SteamMultiplayerPeer 不支援 server relay，客戶端間資料需經 host 轉；MultiplayerSynchronizer 預設只從 authority 單向同步；預設所有節點 authority 為 host；客戶端自行生成的敵人只存在於其本機，生成應經 host；host-authoritative＋客戶端插值是論壇常見建議，專用伺服器增加開發複雜度；有 devlog 建議每隻敵人配 host 產生的 ID。【論壇】https://forum.godotengine.org/t/deciding-on-multiplayer-architecture-for-steam/140817 ；https://m4riols.github.io/article6.html ；https://itch.io/devlog/336932/devlog-10-networking-synchronization-for-enemies.amp ；官方 https://docs.godotengine.org/en/4.7/tutorials/networking/high_level_multiplayer.html
+- 敵人數／頻寬基準：查不到。
+
+缺口：Godot 4 群怪遊戲做線上合作的已上架實例與其同步作法：查不到。
 
 ---
 
@@ -408,6 +456,13 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 | 如何拆 | `sim/`（純邏輯，不碰任何節點或繪圖 API，可 headless 測試）、`render/`（讀 sim 狀態繪製）、`data/`（武器／敵人表改成 Resource 或 JSON）、`ui/`（Control 場景）。sim 與 render 分離也是日後把 sim 換成 GDExtension 的前提 |
 | 測試 | 保留現有 `-s test.gd` 的輕量作法或換 GUT；加入「固定種子跑 N 步後狀態雜湊」的回歸測試，以及 headless 效能測試（N 隻怪跑 600 步的毫秒數）進 CI |
 | 幫助 AI agent 的作法 | 全面靜態型別＋警告當錯誤；小檔案、單一職責；sim 無副作用；提供一行指令的測試與匯出腳本；在 repo 放 agent 指引檔，寫明 Godot 版本（4.7.2）與「不要用 Godot 3 API」；CI 自動跑測試＋匯出 |
+
+【第二輪補查】（搜尋摘要）
+- gdUnit4：有官方 GitHub Action（`MikeSchulze/gdUnit4-action`，需釘 Godot 版本）與 CI FAQ；runner 預設拒絕 headless（模擬輸入事件在 headless 無效），有旗標可略過檢查，僅在測試不依賴輸入時合理（該旗標細節來自第三方頁面）。【官方 repo】https://github.com/MikeSchulze/gdUnit4-action ；https://mikeschulze.github.io/gdUnit4/faq/ci
+- GUT：`--headless -s addons/gut/gut_cmdln.gd -gexit`；`-gjunit_xml_file` 輸出 JUnit XML；失敗回傳 exit code 1；有「本機過、CI 掛」案例（issue #491）。GUT 9 對應 Godot 4。【官方 repo／第三方指南】https://github.com/bitwes/Gut/issues/491 ；https://helpmetest.com/blog/godot-ci-cd-testing/
+- CI 要先 `godot --headless --path . --import`，快取 `.godot/`。【第三方指南】同上
+- `abarichello/godot-ci`、gdtoolkit、`.uid` 檔等第 11 節記憶項：本輪**未能驗證**。
+- 【推論】本專案現有 `-s test.gd` headless 腳本與 GUT 的 CLI 模式相容；因 sim 層不需輸入事件，headless 限制對純邏輯測試影響小。
 
 缺口：以資料導向架構上市的 Godot 4 群怪遊戲案例、AI agent 在 Godot repo 的實證最佳實務：查不到。
 
@@ -461,6 +516,11 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 6. **Brotato 銷量**：EA 期間 100 萬 vs 2025 年累計 1,000 萬——期間不同，且後者來源品質低。
 7. **Godot 4.7.2 發布日**：官方頁 2026-08-18；部分媒體寫 08-21／08-22（應為報導日）。
 8. **Godot 4.8 進度**：官方已有 RC 1（11-27）與 RC 2；另有第三方網站仍稱 beta 4（資訊過時）。
+10. **（第二輪）主機成本**：第 9 節舊稿以「W4 年費」為前提；2026-12-04 起 W4 Consoles 捐給 Godot Foundation、2027 年免費，各媒體對先支援哪些平台說法不一（PS5／Xbox 先、Switch 後 vs Switch 仍開發中）。https://godotengine.org/article/godot-foundation-receives-donation-of-console-porting-technology-from-w4-games
+11. **（第二輪）4.7 日期**：第一輪摘要未含日期；本輪 digitalproduction 為 2026-06-23 報導、與 Phoronix／80.lv 一致，但官方 release page 日期未直接看到。
+12. **（第二輪）效能數字皆為推銷者自測**（forum 146378、146090），且條件（無牆碰撞、不含繪製、版本不同）各異，不可互相比較。
+13. **（第二輪）ConfigFile 安全性**：GDQuest 視為有風險，論壇意見不一；官方文件頁本輪未取得。
+14. **（第二輪）GodotSteam 4.7 相容**：只來自第三方 Codeberg 分支相容表。
 9. **HoT 主機版由誰做**：維基列 Chasing Carrots 為開發與發行；W4 稱使用其 W4 Consoles 技術——兩者相容（自行移植、使用 W4 的匯出方案），但 W4 是否另有提供移植服務未知。
 
 ## （b）查不到的項目
@@ -476,6 +536,8 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 - 存檔與雲端衝突的實例；在地化工具的新版變更；CJK 字型 atlas 記憶體數字。（未能搜尋）
 - W4 Consoles 與各移植商的價格／條款；「Stray Fawn 移植 Dome Keeper」線索。（未能搜尋）
 - Godot 4 群怪遊戲的線上合作實例。（未能搜尋）
+
+**第二輪後仍查不到**：Vital Shell／Cozy Space Survivors 的引擎與敵人數；HoT 演講原文與 C++ 範圍；Gervraud 原話；獨立 10k 級基準；GDScript／C#／GDExtension 倍數；Deck 上 Compatibility vs Forward+；2D shader 首次編譯卡頓；CJK atlas 記憶體與 Noto／Source Han 授權；Godot 官方 CSV／PO 文件；第三方移植商價格；Godot 群怪線上合作實例；簽章費用。（第 22–27 次搜尋被額度拒絕，原本要查：4.4 2D batching、Servers 文件、typed GDScript、shader baker、i18n 文件、Noto 授權。）
 
 ### 優先查證清單（若有後續搜尋額度，建議依序補）
 1. Godot 4 彈幕天堂實例與同屏敵人數；MultiMesh／RenderingServer／`_draw()` 的第三方基準。
@@ -494,4 +556,6 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 5. **上架組合**：GodotSteam（GDExtension）＋Steam Auto-Cloud＋JSON 版本化存檔＋Windows 單一版本先靠 Proton 驗 Deck；不做 PCK 加密。（依據多為記憶，需查證後定案）
 6. **不要在 1.0 做線上合作**；本地合作＋Remote Play Together 是 Brotato 已驗證的低成本路線（PC 於上市一年多後才以免費更新加入）。
 7. **主機／手機**：兩個標竿都把手機交給 Erabit、主機交給移植商或用 W4 Consoles；現階段只需避免把自己鎖死（手把全操作、乾淨的資源載入、節制地使用原生擴充）。
+9. **（第二輪新增）** 主機：2027 年 Godot Foundation 版 W4 Consoles 免費，開發期不必付 W4 年費，等 2027 公布細節再決定；GodotSteam 要鎖定與 Godot 版本相符的 GDExtension 版（4.7 需 ≥4.20，待對官方確認），升級引擎＝同時升級 GodotSteam；Deck 的字級下限 9 px／建議 12 px 與「全手把」是 UI 設計的硬約束；Auto-Cloud 的 root 不要依 OS 分設；存檔只用 JSON；防毒誤報靠簽章＋Steam 發行（軼事）。
+10. **（第二輪新增）** 目前能引用的「千隻級」證據只有推銷者自測（4,000 隻 12.5 ms，4.3，無牆碰撞、不含繪製）；本專案有地形／河流／岩石查詢與光照 shader，預算必須自己量。
 8. **本筆記的可信度不均**：第 1–3 節可直接引用（註明為搜尋摘要）；第 4–12 節在補查之前只能當「待驗證的工作假設」。

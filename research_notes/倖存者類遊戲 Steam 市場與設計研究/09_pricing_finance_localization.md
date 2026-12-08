@@ -1,7 +1,120 @@
 # 09 定價、折扣、DLC、EA→1.0、淨收入、損益兩平、在地化、外包（Steam premium PC；台灣開發者；資料基準日 2026-12-08）
 
+## 0. 決策摘要（給報告撰寫者）
+
+> 基準日 2026-12-08。第二輪補查成功 20 次 WebSearch（第 21–25 次被共用額度擋下），全部只看過搜尋摘要（「（搜尋摘要）」）、未開原頁。稅務僅供資訊，**非專業意見**，標「需會計師」者務必確認。詳細出處見第 1–3 節與第 11 節。
+
+### (a) 關鍵發現
+1. 【官方/媒體，2026-11】《美台加速雙重課稅減免法》(H.R.33)：眾院 2025-01-15 以 423:1 通過，送參院財委會；美國商會 2026-11-17 仍在呼籲參院年內通過，**截至最新來源（2026-11）未立法、未生效**，故無可引用的新扣繳率。[USChamber](https://www.uschamber.com/taxes/u-s-chamber-others-urge-senate-passage-of-u-s-taiwan-double-tax-relief)、[FAPA](https://fapa.org/2026-0623-taiwan-urges-u-s-passage-of-double-tax-relief-legislation-senate-committee-advances-blue-skies-for-taiwan-act/)、[財政部](https://www.mof.gov.tw/eng/singlehtml/f48d641f159a4866b1d31c0916fbcc71?cntId=7a7ba994862b4a92af5f515827f4d420)
+2. 【媒體，2026-06】台灣國發會官員稱參院通過「應該不是問題」，差最後一步送總統簽名；2026-06 之後進展查不到。[工商時報](https://www.ctee.com.tw/news/20260617700108-430104)
+3. 【官方】Steamworks Tax FAQ：美國來源收益預扣 0%–30%，依稅務訪談結果；要用租稅協定優惠須填 W-8BEN 並提供外國或美國 TIN；後台可看實際扣繳率。無台灣專屬條文。[Steamworks](https://partner.steamgames.com/doc/finance/taxfaq)
+4. 【推論】台美目前無生效的所得稅協定（法案未過）→ 預設按 30% 扣繳美國來源分潤；需會計師與 Steam 後台確認。台灣開發者第一手報告：查不到；PTT 討論互相矛盾、不可靠（有人提「改填中國適用 10%」，不應仿效）。[PTT](https://www.ptt.cc/bbs/Foreign_Inv/M.1743827649.A.FE2.html)
+5. 【官方/媒體】台灣個人海外所得：全戶全年 ≥NT$100 萬才計入基本所得額；基本所得額免稅額 NT$750 萬（2024、2025 年度相同）。Steam 分潤算海外所得或營利所得：查不到（需會計師）。[財政部 eTax](https://www.etax.nat.gov.tw/etwmain/tax-info/understanding/tax-saving-manual/national/individual-income-tax/6xKrvGR)、[UDN](https://udn.com/news/story/7243/9367169)
+6. 【第三方】KPMG 稅務通報：境內創作者對境外平台提供勞務、觀眾在境外者可適用營業稅零稅率（按境外觀眾比例）；**未涵蓋 Steam 遊戲銷售**，僅能類比（需會計師）。[KPMG](https://assets.kpmg.com/content/dam/kpmg/tw/pdf/2025/09/e-tax-alert-issue-206.pdf)
+7. 【官方】Steam Direct 費 US$100，非退款但產品調整後毛營收達 US$1,000 後退還；付款於次月 30 日前、以 EFT、前月銷售超過 US$100 才付，未達則滾入下月。[appfee](https://partner.steamgames.com/doc/gettingstarted/appfee)、[付款 FAQ](https://partner.steamgames.com/doc/finance/payments_salesreporting/faq)
+8. 【第三方估計，2024 調查，單位數非金額】GameDiscoverCo 開發者調查：退款率平均 10.8%、中位 9.5%；直上 1.0 中位 8%、EA 中位 12.4%；售價 <US$5 為 8%、≥US$30 為 11.9%。[GameDiscoverCo](https://newsletter.gamediscover.co/p/steam-refunds-how-many-should-you)
+9. 【媒體，2026-07】極短遊戲個案退款率約 21%（開發者 Zoroarts），業界常態被視為 <10%；Summer of '58 自述 10.7%（單位）。短局遊戲風險屬個案，非統計。[Game*Spark](https://www.gamespark.jp/article/2026/07/07/168917.html)、[GamesRadar](https://gamesradar.com/games/dev-tells-valve-to-fix-steams-exploitable-2-hour-refund-policy-as-over-55-000-players-refund-his-short-game-and-even-brag-about-it-in-reviews)
+10. 【官方描述＋第三方】Valve 先扣稅、退款、拒付再抽成；常見說法開發者拿毛額約 55%–60%（不含美國預扣、區域降價）；某例以退款 9%、稅後 82.5% 再抽 30% 得 57.75%，屬作者假設。[GameDiscoverCo](https://newsletter.gamediscover.co/p/game-refunds-and-the-hidden-costs)、[Fungies](https://fungies.io/steam-revenue-share-explained/)
+11. 【第三方估計】熱門 Steam 遊戲擁有者國別中位：美國 20.8%、中國 8.4%；≥10 萬玩家者美 21.5%、中 11.5%；中國被低估（香港 IP）。非營收佔比、非倖存者類專屬。[Game World Observer](https://gameworldobserver.com/2024/08/07/steam-top-countries-us-china-russia-hit-games)、[GameDiscoverCo](https://gamedevreports.substack.com/p/gamediscoverco-in-which-countries)
+12. 【推論】重算瀑布（見下表）：每 US$1 毛營收入帳 US$0.49／0.54／0.58（低／基準／高，扣美國預扣、未扣台灣所得稅）；若預扣降到 10%：0.52／0.56／0.60。
+13. 【媒體/第三方，第 1 節】倖存者類價格：2021–23 的 2D 小作 US$2.99–6.99 起步；2024–26 熱門作 US$9.99–14.99 但多為 3D／合作／發行商；2026-09/10 新作付費中位 US$8.99。無名團隊定 ≥US$10 的成敗數據：查不到。
+14. 【官方，2026-03】Valve 新區域定價工具（35 幣別＋4 區域群組，三種換算法，不自動改價）；US$4.99 在中國約 ¥22（62%）、台灣 NT$102–117（63–73%）。[PCGamesN](https://www.pcgamesn.com/steam/regional-pricing-tools-2026)
+15. 【官方/第三方，2026】折扣 10%–95%、上市折扣 ≤40%、折扣後 30 天冷卻、漲價後 30 天不能打折、上市／漲價冷卻中不能參加季節特賣。[Steamworks](https://partner.steamgames.com/doc/marketing/discounts)
+16. 【第三方，2026】EA→1.0：僅約 20–21% 的 EA 畢業遊戲在 1.0 賺得比 EA 首發多；1.0 當月營收中位數約為 EA 首發月的 40%；仍有第二次願望清單通知與重新定價機會。二手轉述，未開原文。[GamesMarket](https://www.gamesmarket.global/the-1-0-illusion-why-relying-on-a-post-early-access-revenue-spike-is-a-losing-bet/)、[SteamPageAnalyzer](https://www.steampageanalyzer.com/blog/steam-early-access-graduation)、[GameDiscoverCo](https://newsletter.gamediscover.co/p/your-early-access-launch-it-kinda)
+17. 【第三方估計，2023-07～2025-07 樣本】首年營收約為首週的 2.46 倍（2021 調查為 3.05 倍）；首年末為首月 1.67 倍、第二年末 2 倍 → 長尾弱、首週約佔首年 40%，折扣是主因。[GameDiscoverCo](https://gamedevreports.substack.com/p/gamediscoverco-games-long-tail-revenue)
+18. 【媒體，2026-09/10】Steam 語言調查（單月波動大）：2026-09 英文 34.20%、簡中 31.39%、俄文 9.05%（俄媒轉述）；2026-10 英文 39.04%、簡中下滑約 9.4 個百分點；2026-11 語言分布「穩定」但無數字；2026-02 曾出現簡中 54.6% 的抽樣異常。[iXBT](https://ixbt.games/en/news/2026/10/02/valve-nazvala-samye-populiarnye-videokarty-steam-v-sentiabre-2026-goda-i-podtverdila-vaznost-russkoi-lokalizacii.html)、[TheFPSReview](https://www.thefpsreview.com/?p=157952)
+19. 【官方】Steam 商店頁在地化與遊戲內語言是獨立的；Valve 建議先把商店頁翻成考慮加入的語言，並看各區願望清單、流量、銷售決定。[Steamworks](https://partner.steamgames.com/doc/store/localization)
+20. 【第三方】在地化費率：簡中 US$0.11–0.13／字，繁中與日文 US$0.13–0.15／字（Allcorrect 價目）；小案 1,300 字 CJK 收 US$390（管理費超過一半）；商店頁 500–1,000 字約 US$100–300／語言、中型遊戲全文約 US$3,000–5,000／語言（Steam Page Analyzer）。[Allcorrect](https://allcorrectgames.com/localization-pricing/)、[SteamPageAnalyzer](https://www.steampageanalyzer.com/blog/steam-localization-languages)
+21. 【官方（媒體轉述），2026-01】Steam AI 揭露問卷改寫：重點為玩家會接觸的內容（預先生成＋即時生成），純開發效率工具不在範圍；即時生成須說明防護並提供玩家檢舉。AI 美術屬預先生成需揭露。[PC Gamer](https://www.pcgamer.com/software/ai/steam-updates-ai-disclosure-form-to-specify-that-its-focused-on-ai-generated-content-that-is-consumed-by-players-not-efficiency-tools-used-behind-the-scenes/)、[GameSpot](https://www.gamespot.com/articles/game-developers-will-need-to-disclose-ai-use-on-steam/1100-6520235/)
+22. 【第三方估計，2026-06】Game Oracle（Ross Burton）：揭露 AI 的遊戲評論數少約 53%（控制變數後，以評論數代理銷量），好評中位 84.6% 對 88.3%；相關非因果。另一份 5.3 萬款研究稱用 AI 的遊戲並未更容易失敗。個案：Party Animals 因 AI 影片比賽被灌 800+ 負評（2026-05）；Shrine's Legacy 被誤指用 AI。[TechPowerUp](https://www.techpowerup.com/350230/games-made-with-gen-ai-suffer-up-to-53-worse-sales-on-steam)、[GamesRadar](https://www.gamesradar.com/games/steam-study-of-over-53-000-games-finds-60-90-percent-of-the-growth-in-monthly-releases-on-valves-store-is-from-games-using-ai-and-almost-none-of-them-make-money/)、[PC Gamer](https://www.pcgamer.com/gaming-industry/steam-week-in-review-a-touch-of-ai-is-all-it-takes-to-trigger-backlash-as-a-promising-new-indie-falls-afoul-of-slop-skeptics/)
+23. 【第三方，非報價】Steam capsule 委託：Fiverr 類 US$200–400／組、複雜案 US$800–1,000；itch.io 畫師起價 US$100／張；論壇有人說 US$50–100（非正式）。音樂、像素素材包、音效庫、預告片剪輯：查不到。[Fiverr 例](https://www.fiverr.com/alexnicee/create-concept-art-and-steam-capsule-art)
+24. 【推論】預算幣別：若為 US$20,000–30,000，損益兩平套數約為 NT$ 預算的 30 倍（基準 US$4.99 約 1.5–1.9 萬套）。
+25. 【記憶，未查證】DLC 附購率、DLC 價格（僅 Brotato US$3.99 有證）、跨開發者組合包成效、2025–26 作曲報價：本輪因額度用盡未補。
+
+### (b) 表格
+**倖存者類價格（上市 → 現價，第 1 節）**
+
+| 遊戲 | 上市 | 近期／現價（日期） |
+|---|---|---|
+| Vampire Survivors | US$2.99（2021-12） | 4.99（2022-09 起） |
+| Brotato | 4.99（2022-09） | 4.99 |
+| Halls of Torment | 4.99 | 6.66（1.0，2024-09） |
+| 20 Minutes Till Dawn | 約 2.99【推論】 | 4.99 |
+| Death Must Die | 6.99（EA） | 6.99（2025-07，仍 EA） |
+| Soulstone Survivors | 【記憶】約 9.99 | 14.99（1.0，2025-06） |
+| DRG: Survivor | 【記憶】9.99 | 12.99（2025-01 起） |
+| Megabonk | 9.99（2025-09，非 EA） | 9.99；冬特 −25%（2025-12） |
+| BALL x PIT | 14.99（2025-10） | 14.99 |
+| The Spell Brigade | 9.99（EA 2024-09） | 1.0（2026-04）報導 12.99，未確認 |
+
+**折扣規則與 2027 檔期（第 3 節；日期為第三方轉引 Steamworks 行事曆）**
+
+| 項目 | 內容 |
+|---|---|
+| 折扣範圍／上市折扣／冷卻 | 10–95%（舊報導 90%）／≤40%／30 天；漲價後 30 天不能打折 |
+| 冬特 2026／春特 2027 | 2026-12-17～2027-01-04／2027-03-18～03-25 |
+| Next Fest／夏特 2027／秋特 2027 | 2027-06-14～21／2027-06-24～07-08／TBD |
+| 本類型折扣階梯 | 首發 −10～15%；1.0 −25～35%；第 2–3 年 −30～40% |
+
+**區域價（第 2 節；Valve 2026-03 建議價為第三方工具轉載，非 Valve 原表）**
+
+| 美價 | CNY | TWD | JPY | KRW | BRL |
+|---|---|---|---|---|---|
+| US$4.99 | ¥22 | NT$102–117 | ¥580–655 | ₩5,450–5,600 | R$16.99–19.49 |
+| US$6.99 | 查不到 | 查不到 | 查不到 | 查不到 | 查不到 |
+| US$9.99 | 約 ¥42（回推） | 約 NT$188（回推） | 查不到 | 查不到 | 查不到 |
+
+**毛營收 → 銀行（每 US$1 毛營收；【推論】模型，輸入出處在右）**
+
+| 輸入 | 低 | 基準 | 高 | 依據 |
+|---|---|---|---|---|
+| 退款（單位） | 12% | 9% | 8% | 發現 8：EA 12.4%、中位 9.5%、<US$5 為 8% |
+| VAT／銷售稅 | 12% | 9% | 6% | 僅作者假設（發現 10 的例子約 9%）；實測查不到 |
+| Steam 抽成 | 30% | 30% | 30% | 官方；US$1,000 萬以上降階與本專案無關 |
+| 美國佔比×扣繳 | 30%×30% | 20%×30% | 12%×30% | 發現 11（擁有者佔比 20–21%）；扣繳 30% 為無協定預設 |
+| 電匯換匯 | 1.5% | 0.7% | 0.3% | 【記憶，未查證】，台灣銀行實際費用查不到 |
+| **入帳／毛營收** | **48.6%** | **54.1%** | **58.2%** | 公式見第 7 節 |
+| 預扣降至 10% | 51.8% | 56.4% | 59.6% | 假設法案生效；稅率本身本輪未查證 |
+| 無美國預扣（對照） | 53.4% | 57.6% | 60.4% | — |
+
+**損益兩平套數（低／基準／高；售價係數 0.45／0.60／0.75 為【推論】；每套淨入帳 US$4.99＝1.09／1.62／2.18、6.99＝1.53／2.27／3.05、9.99＝2.18／3.24／4.36）**
+
+| 目標 | US$4.99 | US$6.99 | US$9.99 |
+|---|---|---|---|
+| 現金 US$700（約 NT$2.3 萬） | 641／432／321 | 458／308／229 | 320／216／161 |
+| 現金 US$930（約 NT$3 萬） | 852／574／427 | 608／410／305 | 426／287／213 |
+| 淨入帳 NT$100 萬 | 28,458／19,174／14,259 | 20,315／13,687／10,178 | 14,213／9,577／7,122 |
+
+未計 Steam Direct US$100（毛營收 US$1,000 後退還）與台灣所得稅；假設不同價位銷量相同，實際並非如此。
+
+**在地化優先序（證據：發現 18–20；仍缺國別營收與投報率）**
+
+| 順位 | 語言 | 理由 | 成本（自做／外包） |
+|---|---|---|---|
+| 1 | 英文＋簡中＋繁中（團隊自做） | 英＋簡中合計約 65–73%（2026-09/10 單月）；簡中需用語在地化 | 0／簡中約 US$0.11–0.13/字 |
+| 2 | 日、韓商店頁 | 第三方建議的第一梯隊；日文繁中 US$0.13–0.15/字 | 商店頁約 US$100–300/語言 |
+| 3 | 俄、巴西葡、西、土 | 俄文約 9%；其餘佔比本輪查不到 | 同上，先翻商店頁 |
+| 4 | 德、法、波 | 第三梯隊（Steam Page Analyzer） | 全文每語言 US$3,000–5,000，超出預算 |
+
+**外包基準（發現 23；皆為詢價級別、非成交價）**
+
+| 項目 | 本輪查到 | 備註 |
+|---|---|---|
+| capsule | US$200–400／組；複雜 US$800–1,000；起價 US$100 | 佔預算 22%–100% |
+| 音樂／像素素材包／音效庫／預告片 | 查不到 | 僅有第 10 節記憶值 |
+
+### (c) 最重要仍未查證的 5 件事
+1. 美台減免法生效後的實際權利金扣繳率與起算日，及 Valve 對台灣個人／公司目前實際扣繳率（以後台為準）；**需會計師**。
+2. Steam 分潤在台灣的所得性質（海外／營利／權利金）、是否要登記行號或公司、營業稅零稅率可否適用；**需會計師**。
+3. VAT 佔比、台灣銀行電匯費、倖存者類實際國別營收（含中國）等瀑布輸入的實測值。
+4. 無名團隊定價 ≥US$10 的成敗、DLC 附購率、折扣期銷量佔比、EA 對 1.0 的小團隊個案。
+5. 2025–26 的作曲、像素素材、音效、預告片報價，以及機翻簡中／日文造成評論受損的案例（Silksong 僅為記憶）。
+
+---
+
 > **研究狀態聲明（請報告撰寫者務必先讀）**
-> - 本筆記只完成了 **22 次成功的 WebSearch**（第 23 次起系統回覆「本回合搜尋額度已用完（上限 200 次，所有代理共用）」）。WebFetch 試了 1 次（partner.steamgames.com）被網路政策擋下，之後未再嘗試。
+> - **第二輪（2026-12-08）**：另完成 20 次成功 WebSearch（第 21–25 次被額度擋下），補查稅務、退款、Direct 費、EA、長尾、語言、在地化費率、capsule、AI 政策，結果見第 0 節與新增的第 11 節。第 6–8 節中的百分比已被第 0 節的重算取代（本輪輸入）；原表保留供比對。第 4、5、10 節其餘【記憶，未查證】項目多數仍未查證。
+> - 第一輪：本筆記只完成了 **22 次成功的 WebSearch**（第 23 次起系統回覆「本回合搜尋額度已用完（上限 200 次，所有代理共用）」）。WebFetch 試了 1 次（partner.steamgames.com）被網路政策擋下，之後未再嘗試。
 > - 因此：**第 1–3 節（類型價格、區域定價、折扣規則／特賣日期）有搜尋佐證**；**第 4–10 節（DLC 附購率、EA 證據、淨收入瀑布／美台稅務、台灣稅務、在地化、外包、AI 揭露）幾乎全部來不及搜尋**，只能列出【記憶，未查證】的內容與「查不到」。這些章節在採用前必須重新查證。
 > - 所有「有來源」的數字都只看過搜尋摘要、沒有開過原頁，一律標「（搜尋摘要）」。
 > - 稅務內容僅供資訊參考，**不是專業稅務意見**；凡涉及美國扣繳、台灣所得稅／營業稅，必須由會計師確認。
@@ -388,8 +501,42 @@ NT$2–3 萬（US$620–930）大約只夠「一張專業主視覺 capsule」加
 
 ---
 
+## 11. 第二輪補查結果（2026-12-08，全部為搜尋摘要）
+
+### 11.1 美國扣繳與稅務
+- 【媒體/官方】H.R.33：眾院 2025-01-15 通過（423:1）後交參院財委會；對應參院案多稱 S.199（來源間編號略有不一致，FAPA 另提的 S.4259 是別的法案）。一份 2026-09 的指南稱仍在參院財委會、2026-04 的指南稱尚未成為法律；美國商會 2026-11-17 呼籲參院年內通過。[USChamber](https://www.uschamber.com/taxes/u-s-chamber-others-urge-senate-passage-of-u-s-taiwan-double-tax-relief)、[taxesforexpats](https://www.taxesforexpats.com/country-guides/taiwan/us-taiwan-tax-treaty.html)、[RSM](https://rsmus.com/insights/tax-alerts/2025/house-passes-us-taiwan-double-tax-relief-act.html)、[LegiScan](https://legiscan.com/US/bill/HB33/2025)
+- 【媒體】台灣財政部 2025 年稱法案仍在參院排審；2026-02 美台對等貿易協定被視為增加動能。台灣官員 2026-06 稱「差最後一步送總統簽名」。[工商時報](https://wantrich.chinatimes.com/news/20251016900259-420501)、[工商時報 2026-06](https://www.ctee.com.tw/news/20260617700108-430104)
+- 法案內容（10% 等）本輪未取得原文 → 仍為【記憶，未查證】。
+- 【官方】Steamworks Tax FAQ：預扣 0–30%；享協定須 W-8BEN＋TIN。W-8BEN 與 W-8BEN-E 對台灣個人／公司差異本輪查不到。IRS 說明：未提供 W-8BEN 可能被按 30% 或備用預扣。[Steamworks](https://partner.steamgames.com/doc/finance/taxfaq)、[IRS](https://www.irs.gov/node/41571)
+- 【論壇/自述】PTT Foreign_Inv 有討論台美協定未生效與「填中國」之說，內容互相矛盾，不採用。
+- 【官方/媒體】台灣海外所得 NT$100 萬、基本所得額免稅額 NT$750 萬（2024、2025 年度）；海外所得不會自動出現在國稅局清單、需自行申報；漏報可依稅捐稽徵法第 48 條之 1 自動補報。[eTax](https://www.etax.nat.gov.tw/etwmain/tax-info/understanding/tax-saving-manual/national/individual-income-tax/6xKrvGR)
+- 【第三方】KPMG 通報 206：境內創作者對境外平台提供勞務，按境外觀眾比例適用零稅率；境內平台為 5%（核定課稅 1%）；財政部曾就虛擬遊戲商品發布營業稅函釋，內容未取得。僅為類比，非 Steam 解釋。以上均**非專業稅務意見**。
+
+### 11.2 瀑布輸入
+- Steam Direct 與付款：見第 0 節發現 7。【官方】
+- 退款：GameDiscoverCo 2024 調查 150+ 開發者，平均 10.8%／中位 9.5%；直上 1.0 中位 8%（平均 10.3%）；EA 中位 12.4%（平均 12%）；<US$5 為 8%；評論 90–94%、95%+ 好評者退款 7.2%／7.4%；以單位計。短局個案 21%（2026，開發者自述）。
+- 抽成階梯：搜尋摘要稱 30%→25%（US$1,000 萬）→20%（US$5,000 萬），來源間對門檻有分歧，且以單一產品累計；與本專案無關。
+- 毛額保留比例的經驗法則 55–60%：出處為二手整理，未見 Valve 官方數字。
+
+### 11.3 EA 與長尾
+- 【第三方】GameDiscoverCo/HTMAG 論述轉述：EA 上市當作真正上市；EA 中遊戲平均好評 69%，一般上市 72%，1.0 為 75%（Zukowski 數字，經二手轉述）。1.0 仍有價值（第二次通知、New & Trending、重新定價、EA 評論延續）。反面：GameDiscoverCo 稱 95% 的 EA 遊戲在 1.0 後有小幅評論與銷售提升，另有個案 EA 單位數 50% 在 1.0 後一週賣出。[HTMAG](https://howtomarketagame.com/2023/08/21/estimating-early-access-success/)、[Game World Observer](https://gameworldobserver.com/2023/02/21/early-access-vs-full-launch-why-devs-should-treat-them-equally)、[Game Developer](https://www.gamedeveloper.com/game-platforms/nightmare-reaper-doing-a-1-0-steam-release-the-right-way)
+- 【第三方估計】長尾：第 0 節發現 17；另有「首月營收常只佔終身營收約 25% 或更少」的 GameDiscoverCo 說法（口徑為終身）。[GameDiscoverCo](https://newsletter.gamediscover.co/p/what-long-tail-should-you-expect)
+- 兩篇數據（2.46 倍與 20–21%）彼此口徑不同（全體遊戲對 EA 畢業遊戲），不可直接合併。
+
+### 11.4 在地化與外包補充
+- 【第三方】Steam Page Analyzer：簡中約佔 Steam 24–34%；僅 32% 的中國玩家能接受純英文；建議先做簡中、日、韓，次為巴葡、俄、西、土，再次德、法、繁中、波；可先上簡中商店頁加一行「遊戲內目前為英文」再量測。這是商業部落格，投報數字未獨立驗證。
+- 【官方】Steam 完整商店頁／客戶端／API 在地化支援 30 種語言；其他語言可只標遊戲支援。
+- 繁中在 Steam 調查的佔比：本輪查不到數字（記憶約 1–1.5%）。
+
+### 11.5 AI
+- 條文層級：2024-01 起要求揭露、2026-01 改寫（見第 0 節發現 21）；Valve 的 Tom Giardino 在 Steam Indie Connect 稱不想當工具守門人；Epic 的 Tim Sweeney 主張 Steam 應取消 AI 標籤（時間依來源為 11 月，年份未確認）。2026-01 之後 Valve 是否再修訂：查不到。
+- 反彈與風險：第 0 節發現 22；另有 Vapor World（過場動畫替換成 AI）與發行商抱怨 AI 低品質作品塞滿審核佇列（2026-11）。AI 美術對小型獨立遊戲銷量的因果影響：查不到。
+
+---
+
 ## 矛盾與不確定
 
+0. **第二輪新增**：(i) H.R.33 的參院對應案編號 S.199 與 FAPA 提及的 S.4259 不一致，後者為另一法案；(ii) 簡中佔比 2026-02 的 54.6% 被稱為抽樣異常，2026-09 的 31.39% 與 2026-10 的跌幅（約 9.4 個百分點）都出自單月摘要，波動極大，不可當穩定值；(iii) 「Chinese 29–34% vs 熱門遊戲擁有者中國 8–11%」口徑不同（調查語言設定 vs 擁有者地理，且中國被低估）；(iv) GameDiscoverCo「首年為首週 2.46 倍」與「首週佔首年 22%–38%」的第三方換算並不一致，已採 2.46 倍；(v) 第一輪記憶中的「Clair Obscur 被撤獎」等反彈案例本輪未查證，已不納入摘要。
 1. **最高折扣是 95% 還是 90%**：官方文件摘錄寫 95% [Steamworks](https://partner.steamgames.com/doc/marketing/discounts)（搜尋摘要）；2022 年媒體報導為 90% [NME](https://www.nme.com/news/steam-game-discounts-to-be-capped-at-90-per-cent-3165118)。應以官方現行文件為準；對本專案無實質影響。
 2. **折扣冷卻 30 天還是 28 天**：2026 指南與官方摘錄為 30 天 [Steam Page Analyzer](https://www.steampageanalyzer.com/blog/steam-discount-rules-2026)；2022 年報導為 28 天 [PC Gamer](https://www.pcgamer.com/uk/valve-targets-dodgy-discounts-in-new-rules-for-steam-game-sales)。指南稱 28 天是 2023-01 之前的舊規則，但我沒查到 Valve 公告改動日期的原頁。
 3. **上市折扣與季節特賣**：一份指南說黑色星期五不豁免折扣冷卻、冬特才豁免；另一份說上市折扣可豁免季節活動冷卻，官方頁面摘錄並不支持後者 [Steamworks 季節特賣](https://partner.steamgames.com/doc/marketing/discounts/seasonalsales)。保守做法：上市日離季節特賣 ≥30 天。
@@ -406,7 +553,9 @@ NT$2–3 萬（US$620–930）大約只夠「一張專業主視覺 capsule」加
 
 ## 查不到的項目
 
-**因搜尋額度用盡而完全未能查證（最重要，建議補查）**
+**第二輪後仍未查到（2026-12-08）**：法案內容與生效日、Valve 對台灣的實際扣繳率、W-8BEN vs W-8BEN-E 差異、台灣對 Steam 分潤的所得性質與行號需求、VAT 佔比、台灣銀行電匯費、倖存者類國別營收、DLC 附購率與價格（Vampire Survivors 等）、折扣期銷量佔比、音樂／素材包／音效／預告片報價、機翻簡中／日文的評論受損案例、Valve EA 規則原文、繁中語言佔比。第二輪已補：退款率、Direct 費與付款、EA 對 1.0 論述、長尾倍數、語言調查（2026-09/10）、在地化費率、capsule 價格、AI 揭露與反彈。
+
+**（以下為第一輪清單，其中已補者見上段）因搜尋額度用盡而完全未能查證**
 - 美台《加速雙重課稅減免法》／美台租稅協議截至 2026-12 的立法與生效狀態、適用的權利金扣繳率與起算日。
 - Valve 對台灣個人（W-8BEN）與公司（W-8BEN-E）的實際扣繳作法；Steam 付款門檻、時程、電匯費用的現行條文；Steam Direct 費用現行條款。
 - 台灣財政部／國稅局對境外平台分潤的所得性質、營業稅零稅率、稅籍登記門檻的現行規定。
@@ -429,7 +578,7 @@ NT$2–3 萬（US$620–930）大約只夠「一張專業主視覺 capsule」加
 2. **區域價**：直接用 Valve 2026-03 的「多變數」建議價，手動確認 CNY（US$4.99 約 ¥22）與 TWD（約 NT$102–117）。
 3. **折扣排程**：首發 −10%～−15%；上市日離季節特賣 ≥30 天；漲價要在目標特賣前 ≥30 天；第 1 年季節特賣 −20%～−25%，第 2 年起 −30%～−40%。以 2027 年來看，避開 3/18–25、6/24–7/8 前 30 天內上市。
 4. **EA 或 1.0**：以這個團隊的工時，傾向「小而完整的 1.0」或「短 EA（6–9 個月、路線圖只承諾做得到的事）」。長 EA 需要的更新頻率超出產能。這一點缺少 HTMAG／GameDiscoverCo 數據支持，建議補查後再定案。
-5. **收入預期**：每 US$1 毛營收約入帳 US$0.52（0.47–0.58）；每套 US$4.99 的遊戲平均約入帳 US$1.6（NT$50）。回收 US$700–1,000 現金成本約需 450–640 套；淨賺 NT$100 萬約需 2 萬套（US$4.99）或 1.4 萬套（US$6.99）。
+5. **收入預期（第二輪更新）**：每 US$1 毛營收約入帳 US$0.54（0.49–0.58，第 0 節表）；美台減免法截至 2026-11 未生效，不可把 10% 預扣當基準。以下為第一輪舊數字，僅供對照：每 US$1 毛營收約入帳 US$0.52（0.47–0.58）；每套 US$4.99 的遊戲平均約入帳 US$1.6（NT$50）。回收 US$700–1,000 現金成本約需 450–640 套；淨賺 NT$100 萬約需 2 萬套（US$4.99）或 1.4 萬套（US$6.99）。
 6. **稅務待辦**：開賣前找會計師確認三件事：(1) Steam 分潤的所得性質與是否適用海外所得 NT$100 萬／NT$750 萬門檻；(2) 是否需要稅籍登記、能否適用零稅率；(3) 美台減免法是否已生效、W-8BEN 該怎麼填。
 7. **在地化**：遊戲本體做英文、簡中、繁中；其餘語言先只翻商店頁；遊戲內文字量壓到最低。簡中要做用語在地化，不只是字元轉換。
 8. **預算**：NT$2–3 萬優先給 capsule 主視覺，其餘用素材包與免費音效；若使用 AI 生成美術，必須在 Steam 揭露並接受部分玩家反感的風險。
