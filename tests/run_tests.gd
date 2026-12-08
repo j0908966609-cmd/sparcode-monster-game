@@ -121,19 +121,6 @@ func _initialize() -> void:
 	s.run_towers(0.1)
 	check(s.enemies.is_empty(), "砲塔炸一片")
 
-	# 砲塔升級後爆炸範圍變大
-	for lv in [1, 3]:
-		s = fresh()
-		s.hero = s.slot_pos(1)
-		s.stored = 100
-		for i in lv:
-			s.build("砲塔")
-		s.weapons = {}
-		add(s, "爬行者", s.slot_pos(1) + Vector2(100, 0), 1.0)
-		add(s, "爬行者", s.slot_pos(1) + Vector2(100, 110), 1.0)
-		s.run_towers(0.1)
-		check(s.enemies.size() == (1 if lv == 1 else 0), "砲塔 %d 級的爆炸範圍" % lv)
-
 	# 白天的怪在路上等, 有人靠近才醒; 晚上全部衝向巨獸
 	s = fresh()
 	s.weapons = {}

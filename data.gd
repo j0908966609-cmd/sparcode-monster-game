@@ -19,9 +19,8 @@ const MAGNET := 70.0
 
 const TOWERS := {
 	"箭塔": {"cost": 10, "reach": 230.0, "power": 8.0, "cd": 0.55, "splash": 0.0},
-	"砲塔": {"cost": 18, "reach": 190.0, "power": 20.0, "cd": 1.6, "splash": 90.0},
+	"砲塔": {"cost": 18, "reach": 190.0, "power": 20.0, "cd": 1.6, "splash": 60.0},
 }
-const SPLASH_PER_LV := 0.2  # 砲塔每升一級, 爆炸範圍 +20%
 const TOWER_MAX_LV := 3
 
 const ENEMIES := {

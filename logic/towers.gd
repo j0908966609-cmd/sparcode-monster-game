@@ -54,10 +54,6 @@ static func build(s: Sim, kind: String) -> bool:
 	return true
 
 
-static func splash(t: Sim.Tower) -> float:
-	return D.TOWERS[t.kind].splash * (1.0 + D.SPLASH_PER_LV * (t.lv - 1))
-
-
 static func run(s: Sim, delta: float) -> void:
 	for t in s.towers:
 		var info: Dictionary = D.TOWERS[t.kind]
@@ -73,12 +69,11 @@ static func run(s: Sim, delta: float) -> void:
 		s.shots.append([from, e.pos])
 		var at := e.pos
 		if info.splash > 0.0:
-			var r := splash(t)
-			s.bursts.append([at, r])
+			s.bursts.append([at, info.splash])
 			s.sounds.append("boom")
 			s.quake = maxf(s.quake, 3.0)
 			for other in s.enemies.duplicate():
-				if at.distance_to(other.pos) < r:
+				if at.distance_to(other.pos) < info.splash:
 					Enemies.hurt(s, other, amount, from)
 		else:
 			Enemies.hurt(s, e, amount, from)
