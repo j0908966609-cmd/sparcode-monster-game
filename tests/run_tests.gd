@@ -163,6 +163,13 @@ func _initialize() -> void:
 		add(s, "爬行者", s.hero + Vector2(reach, 0), 1.0)
 		s.attack(0.01)
 		check(s.enemies.is_empty(), w + "打得到")
+	s = fresh()
+	s.weapons = {"長矛": 1}
+	add(s, "爬行者", s.hero + Vector2(100, 0), 1.0)
+	add(s, "爬行者", s.hero + Vector2(300, 10), 1.0)
+	var aside := add(s, "爬行者", s.hero + Vector2(0, 120), 1.0)
+	s.attack(0.01)
+	check(s.enemies == [aside], "長矛刺穿一直線, 旁邊的不中")
 
 	# 擊退與閃白
 	s = fresh()
