@@ -1,6 +1,6 @@
 extends CanvasLayer
 # 城鎮：局外養成的獨立畫面。一張固定的全景圖, 點建築進各自的選單 (D-018 提議中)
-# 遊戲一打開就在這裡。酒館 = 永久強化, 城門 = 問要不要出城, 其他建築先標「尚未開放」
+# 遊戲一打開就在這裡。酒館 = 永久強化, 鐵匠鋪 = 解鎖武器, 城門 = 問要不要出城, 收容所先標「尚未開放」
 
 const D := preload("res://data.gd")
 
@@ -8,7 +8,7 @@ const D := preload("res://data.gd")
 const BUILDINGS := [
 	["城門", 0.14, Color("6b5a48"), ""],
 	["酒館", 0.38, Color("8a5a3a"), ""],
-	["鐵匠鋪", 0.62, Color("5a5f6b"), "尚未開放：之後在這裡解鎖新武器與新塔"],
+	["鐵匠鋪", 0.62, Color("5a5f6b"), ""],
 	["收容所", 0.86, Color("5e6b4a"), "尚未開放：野外救回的人會住在這裡"],
 ]
 const SIZE := Vector2(190, 150)
@@ -63,7 +63,7 @@ func _ready() -> void:
 
 func enter(id: String) -> void:
 	g.main_menu.visible = true
-	g.main_menu.show_page("gate" if id == "城門" else "shop")
+	g.main_menu.show_page({"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith"}[id])
 
 
 func open() -> void:

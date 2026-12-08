@@ -49,6 +49,8 @@ func _ready() -> void:
 	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時點選或按 1、2、3\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
 	button(help, "返回", back)
 
+	page("smith", "鐵匠鋪：解鎖武器")  # 內容在 show_smith() 每次重建
+
 	var gate := page("gate", "城門")
 	gate_note = text("", 20)
 	gate.add_child(gate_note)
@@ -98,7 +100,7 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
-	elif current in ["main", "gate", "shop"]:  # 回到城鎮畫面
+	elif current in ["main", "gate", "shop", "smith"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
 	elif current in ["help", "settings"]:
@@ -143,6 +145,8 @@ func show_page(id: String) -> void:
 		refresh()
 	if id == "gate":
 		gate_note.text = gate_text()
+	if id == "smith":
+		fill_smith()
 	for c in pages[id].get_children():  # 讓鍵盤 (方向鍵 + Enter) 也能操作
 		if c is Button:
 			c.grab_focus()
@@ -218,3 +222,22 @@ func gate_text() -> String:
 	if g.progress.threat > 0:
 		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
 	return t
+
+
+# 鐵匠鋪：每種要解鎖的武器一列
+func fill_smith() -> void:
+	var p := clear("smith")
+	p.add_child(text("獸骨 %d　解鎖後，升級時才會出現這種武器" % g.progress.bones, 18))
+	for w in D.UNLOCKS:
+		var row := HBoxContainer.new()
+		var info := text("%s：%s" % [w, D.WEAPONS[w]], 18)
+		info.custom_minimum_size.x = 440
+		row.add_child(info)
+		var owned: bool = g.progress.unlocked.has(w)
+		var b := button(row, "已解鎖" if owned else "%d 獸骨" % D.UNLOCKS[w], func() -> void:
+			g.unlock(w)
+			fill_smith())
+		b.custom_minimum_size.x = 140
+		b.disabled = owned or g.progress.bones < D.UNLOCKS[w]
+		p.add_child(row)
+	button(p, "返回", back)
