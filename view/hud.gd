@@ -19,8 +19,10 @@ static func update(g: Game) -> void:
 			tips = "塔位：1 箭塔（%d）  2 砲塔（%d）" % [D.TOWERS["箭塔"].cost, D.TOWERS["砲塔"].cost]
 		elif t.lv < D.TOWER_MAX_LV:
 			tips = "%s Lv%d：按 1 或 2 升級（%d）" % [t.kind, t.lv, sim.upgrade_cost(t)]
+			if t.lv + 1 >= D.TOWER_MAX_LV:
+				tips = "%s Lv%d：按 1 或 2 進化成%s（%d）：%s" % [t.kind, t.lv, D.TOWER_EVOLVED[t.kind][0], sim.upgrade_cost(t), D.TOWER_EVOLVED[t.kind][1]]
 		else:
-			tips = "%s 已經滿級" % t.kind
+			tips = "%s：%s" % D.TOWER_EVOLVED[t.kind]
 	elif sim.down > 0.0:
 		tips = "倒下了，%d 秒後在巨獸旁復活" % ceili(sim.down)
 	elif sim.night:
