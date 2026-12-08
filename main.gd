@@ -1,14 +1,12 @@
 extends Node2D
 # shortcut: 全部用色塊畫在一個腳本裡, 確認好玩後再拆成場景和美術
 
-const BACK := Rect2(-220, -150, 440, 300)  # 巨獸的背 (上去以後的尺寸)
-const FAR_LEGS := [Vector2(-266, 140), Vector2(254, 150)]  # 腿的位置 (相對巨獸, 上龜背的尺寸)
-const NEAR_LEGS := [Vector2(-196, 226), Vector2(170, 230)]
+const BACK := Rect2(-286, -66, 572, 132)  # 甲板 (上去以後的尺寸)
 const SMALL := 0.5  # 野外看到的巨獸和建築縮小倍率
-const CELL := 60.0  # 建地一格
-const STAIRS := Vector2(0, 120)
+const CELL := 44.0  # 建地一格, 甲板 13 x 3 格
+const STAIRS := Vector2(0, 44)
 const FIELD_ZOOM := 1.5  # 鏡頭倍率: 像素放大
-const BOARD_ZOOM := 2.0
+const BOARD_ZOOM := 1.5
 const DAY_LEN := 45.0
 const NIGHT_LEN := 40.0
 const TOWERS := {
@@ -22,6 +20,27 @@ const NODES := {  # 資源: 離路徑多遠, 一路上幾個, 要揮幾下, 基�
 }
 const FORT_MAX_LV := 5
 const Art := preload("res://art.gd")
+# 主角圖 assets/soldier.png (側面朝右); 每格 [x, y, 寬, 高]
+const FRAMES := {
+	"idle_up": [[31,52,68,107], [122,55,71,104], [215,55,71,103], [310,52,65,107]],
+	"idle_down": [[416,50,65,107], [497,51,60,106], [572,50,60,107], [642,51,60,106], [714,52,58,105]],
+	"idle_side": [[805,51,64,106], [884,53,55,104], [950,53,54,104], [1013,53,55,104], [1076,53,57,104]],
+	"walk_up": [[33,249,63,108], [107,248,57,106], [173,249,58,108], [242,250,55,107], [311,248,64,109]],
+	"walk_down": [[421,243,58,108], [487,243,52,105], [543,246,52,102], [598,242,49,108], [655,241,50,108], [712,239,60,110]],
+	"walk_side": [[804,241,61,109], [878,240,49,110], [941,241,50,109], [1007,243,50,107], [1068,241,60,109]],
+	"attack_up": [[27,448,66,107], [104,439,65,114], [168,437,69,118], [246,442,68,112], [310,442,67,110]],
+	"attack_down": [[410,443,94,110], [492,448,74,106], [567,442,77,112], [640,444,65,110], [711,448,61,106]],
+	"attack_side": [[1174,444,82,109], [1255,447,55,107], [1324,447,69,106], [1442,454,83,100]],
+	"die": [[807,856,56,97], [876,864,63,87], [941,896,65,46], [1013,904,60,39]],
+}
+const HERO_SCALE := 0.69
+# 堡壘圖 assets/fortress.png
+const FORT_K := 0.55  # 原圖 1 像素 = 幾個遊戲單位 (等比例, 不拉伸)
+const FORT_MID := Vector2(678, 465)  # 原圖裡甲板的中心
+const DECK_HERO := 0.5  # 甲板上的人物、建築、主堡縮小倍率
+const DECK_BUILD := 0.7
+const DECK_KEEP := 0.62
+const WHEELS := [Vector2(212, 800), Vector2(510, 800), Vector2(910, 800), Vector2(1130, 800)]
 # 角色: 起始武器, 生命, 速度, 技能 (空白鍵)
 const HEROES := {
 	"獵人": {"weapon": "弓", "hp": 100.0, "speed": 220.0, "skill": "箭雨", "cd": 12.0, "note": "跑得快，技能射附近所有怪"},
@@ -156,19 +175,21 @@ var soldiers: Array = []
 var tex := {}
 var grounds: Array = []
 var face_left := false
+var facing := "side"  # up / down / side
 var moving := false
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for id in ["soldier", "fortress"]:
+		# shortcut: 直接讀 PNG, 剛 clone 不用先匯入; 匯出成執行檔前改用 preload
+		tex[id + "_png"] = ImageTexture.create_from_image(Image.load_from_file("res://assets/%s.png" % id))
 	for id in ["獵人", "蠻兵", "術士", "soldier", "merchant"]:
 		tex[id] = Art.person(id, 0)
 		tex[id + "_walk"] = Art.person(id, 1)
 	tex["monster"] = Art.monster(0)
 	tex["monster2"] = Art.monster(1)
-	tex["beast"] = Art.turtle()  # 換回龍: Art.beast() 和 Art.leg()
 	tex["湖"] = Art.lake(LAKE_R)
 	tex["river"] = Art.river()
-	tex["leg"] = Art.turtle_leg()
 	tex["keep"] = Art.keep()
 	tex["arrow_tower"] = Art.arrow_tower()
 	tex["cannon"] = Art.cannon()
@@ -182,9 +203,6 @@ func _ready() -> void:
 	tex["flowers"] = Art.flowers()
 	tex["tuft"] = Art.tuft()
 	tex["pickaxe"] = Art.pickaxe()
-	tex["stairs"] = Art.stairs()
-	for id in ["beast", "leg", "keep", "arrow_tower", "cannon"] + HOUSES.keys():
-		tex["小" + id] = Art.small(tex[id])
 	tex["gem"] = Art.gem()
 	tex["axe"] = Art.axe()
 	for kind in TERRAIN:
@@ -354,9 +372,12 @@ func _process(delta: float) -> void:
 	moving = move != Vector2.ZERO
 	if move.x != 0:
 		face_left = move.x < 0
+		facing = "side"
+	elif move.y != 0:
+		facing = "up" if move.y < 0 else "down"
 	step(delta, move.normalized())
 	camera.zoom = Vector2.ONE * (BOARD_ZOOM if aboard else FIELD_ZOOM)
-	camera.position = beast + Vector2(-50, 0) if aboard else (player + (beast + Vector2(60, -40) - player).limit_length(150) * 0.6).round()
+	camera.position = beast + Vector2(52, 36) if aboard else (player + (beast + Vector2(60, -40) - player).limit_length(150) * 0.6).round()
 	update_light()
 	update_hud()
 	queue_redraw()
@@ -395,13 +416,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # 野外那隻小巨獸佔的範圍 (相對巨獸中心)
 func footprint() -> Rect2:
-	return Rect2(BACK.position * SMALL, BACK.size * SMALL)
+	return Rect2(-150, -50, 300, 150)  # 含側板和輪子
 
 func over_beast(pos: Vector2) -> bool:
 	return footprint().has_point(pos - beast)
 
 func near_beast() -> bool:
-	return Rect2(-170, -130, 340, 340).has_point(player - beast)  # 含側面和腳邊
+	return Rect2(-230, -110, 470, 310).has_point(player - beast)  # 含側面和腳邊
 
 # 白天靠近巨獸可以爬上去, 身上資源順便入庫
 func board() -> void:
@@ -416,7 +437,7 @@ func leave() -> void:
 	player = beast + Vector2(0, 180)
 
 func cell_of(pos: Vector2) -> Vector2:
-	return Vector2(clampf(roundf(pos.x / CELL), -3, 3), clampf(roundf(pos.y / CELL), -2, 2)) * CELL
+	return Vector2(clampf(roundf(pos.x / CELL), -6, 6), clampf(roundf(pos.y / CELL), -1, 1)) * CELL
 
 # 主堡周圍、樓梯、已經蓋東西的格子不能蓋
 func cell_free(cell: Vector2) -> bool:
@@ -428,8 +449,8 @@ func step(delta: float, move: Vector2) -> void:
 	if ended != "" or selecting or not picks.is_empty():
 		return
 	if aboard:  # 建造中, 外面時間暫停
-		board_pos = (board_pos + move * 190 * delta).clamp(BACK.position + Vector2.ONE * 16, BACK.end - Vector2.ONE * 16)
-		if board_pos.distance_to(STAIRS) < 22:
+		board_pos = (board_pos + move * 190 * delta).clamp(BACK.position + Vector2.ONE * 8, BACK.end - Vector2.ONE * 8)
+		if board_pos.distance_to(STAIRS) < 18:
 			leave()
 		return
 	burst = maxf(0.0, burst - delta)
@@ -763,7 +784,7 @@ func update_hud() -> void:
 		text += "  %s Lv%d" % [w, weapons[w]]
 	text += "\n空白鍵 %s %s" % [HEROES[hero].skill, "可以用" if skill_cd <= 0 else "%d 秒" % ceili(skill_cd)]
 	if not night and not aboard:
-		text += "\n巨獸前進中，站在樹石旁不動就會採集"
+		text += "\n堡壘前進中，站在樹石旁不動就會採集"
 	if not night and clock < 10:
 		text += "\n黑潮快來了，回巨獸旁邊！"
 	if down > 0:
@@ -787,9 +808,9 @@ func update_hud() -> void:
 		if near_merchant():
 			keys += "\n商人：Z 木6換石3  X 石6換礦3  C 礦3治療兼修堡"
 	elif night:
-		keys = "守住主堡！靠近巨獸會把身上資源入庫"
+		keys = "守住主堡！靠近堡壘會把身上資源入庫"
 	else:
-		keys = "靠近巨獸按 E 上龜背建造" + ("（現在可以）" if near_beast() else "")
+		keys = "靠近堡壘按 E 上甲板建造" + ("（現在可以）" if near_beast() else "")
 	hint.text = keys
 
 	var popup := ""
@@ -842,7 +863,8 @@ func update_light() -> void:
 			add.call(beast + t.pos * SMALL, 110, Color(1.0, 0.66, 0.3), dark * 0.7)
 		for h in houses:
 			add.call(beast + h.pos * SMALL, 100, Color(1.0, 0.72, 0.4), dark * 0.7)
-		add.call(beast + Vector2(436, 42) * SMALL, 50, Color(1.0, 0.8, 0.2), dark)  # 巨獸的眼睛
+		for lantern in [Vector2(376, -41), Vector2(380, 60)]:  # 車頭燈籠
+			add.call(beast + lantern * SMALL, 60, Color(1.0, 0.8, 0.35), dark)
 		for g in gems:
 			add.call(g, 46, Color(0.3, 1.0, 0.9), dark * 0.6)
 		for m in monsters:
@@ -926,14 +948,34 @@ func draw_node(n: Dictionary) -> void:
 			var away: Vector2 = Vector2.from_angle(-PI * (i + 0.5) / 7) * (0.2 - n.shake) * 260
 			draw_rect(Rect2((n.pos + away + Vector2(0, -16)).snapped(Vector2.ONE * Art.PX), Vector2.ONE * 6), chip)
 
+# 畫士兵, feet = 腳底位置; depth > 0 代表下半身泡在水裡
+func draw_soldier(anim: String, index: int, feet: Vector2, flip := false, depth := 0.0, size := 1.0) -> void:
+	var f: Array = FRAMES[anim][index]
+	var src := Rect2(f[0], f[1], f[2], f[3] - depth / HERO_SCALE)
+	# 側面攻擊格含劍, 對齊身體而不是整格中心
+	var middle: float = 38.0 if anim == "attack_side" else f[2] / 2.0
+	draw_set_transform(feet.snapped(Vector2.ONE * Art.PX), 0, Vector2(-1 if flip else 1, 1) * HERO_SCALE * size)
+	draw_texture_rect_region(tex["soldier_png"], Rect2(Vector2(-middle, -f[3]), src.size), src)
+	draw_set_transform(Vector2.ZERO)
+
+# [動畫名, 第幾格, 是否左右翻轉]
+func hero_pose(now: float) -> Array:
+	if not moving and not aboard and target_node == null:
+		for m in monsters:
+			if player.distance_to(m.pos) < 170:
+				var to: Vector2 = m.pos - player
+				var swing_anim := "attack_side" if absf(to.x) >= absf(to.y) else ("attack_up" if to.y < 0 else "attack_down")
+				return [swing_anim, int(now * 10) % FRAMES[swing_anim].size(), swing_anim == "attack_side" and to.x < 0]
+	var anim := ("walk_" if moving else "idle_") + facing
+	return [anim, int(now * (10 if moving else 4)) % FRAMES[anim].size(), facing == "side" and face_left]
+
 func draw_hero(now: float) -> void:
-	if down > 0:
+	if down > 0:  # 倒地, 停在最後一格
+		draw_soldier("die", mini(int((10.0 - down) * 6), 3), player + Vector2(0, 34), face_left)
 		return
-	var frame := hero + "_walk" if moving and int(now * 8) % 2 == 0 else hero
+	var pose := hero_pose(now)
 	if not over_beast(player) and terrain_at(player) == "湖":
-		var size: Vector2 = tex[frame].get_size()
-		var corner := (player - size / 2 + Vector2(0, 18)).snapped(Vector2.ONE * Art.PX)
-		draw_texture_rect_region(tex[frame], Rect2(corner, Vector2(size.x, size.y - 24)), Rect2(0, 0, size.x, size.y - 24))
+		draw_soldier(pose[0], pose[1], player + Vector2(0, 52), pose[2], 24)
 		for i in 2:
 			var grow := fposmod(now * 1.4 + i * 0.5, 1.0)
 			draw_set_transform(player + Vector2(0, 30), 0, Vector2(1, 0.4))
@@ -941,7 +983,7 @@ func draw_hero(now: float) -> void:
 			draw_set_transform(Vector2.ZERO)
 	else:
 		shadow(player + Vector2(0, 30), 36)
-		put(frame, player, face_left)
+		draw_soldier(pose[0], pose[1], player + Vector2(0, 34), pose[2])
 	if target_node != null:  # 揮工具
 		var side := 1.0 if target_node.pos.x >= player.x else -1.0
 		var angle := lerpf(-1.9, 0.7, 1.0 - clampf(swing / SWING, 0, 1))
@@ -965,7 +1007,7 @@ func draw_ground_things(back: bool, now: float) -> void:
 	for p in patches:
 		if p.kind in SOLID and (p.pos.y < beast.y + 140) == back and p.pos.distance_to(player) < 1200:
 			things.append([p.pos.y - (p.r * 0.2), p])
-	if down <= 0 and not over_beast(player) and (player.y < beast.y) == back:
+	if not over_beast(player) and (player.y < beast.y) == back:
 		things.append([player.y, null])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for thing in things:
@@ -1028,40 +1070,62 @@ func draw_shadows(now: float) -> void:
 			draw_set_transform(Vector2.ZERO)
 
 # 龍背上的建造畫面
+func draw_scaled(t: Texture2D, at: Vector2, size: float) -> void:
+	var wide := t.get_size() * size
+	draw_texture_rect(t, Rect2((at - wide / 2).round(), wide), false)
+
+func draw_fort(size: float, roll: float) -> void:
+	var png: Texture2D = tex["fortress_png"]
+	draw_set_transform(beast, 0, Vector2.ONE * size)
+	draw_texture_rect_region(png, Rect2((Vector2(30, 266) - FORT_MID) * FORT_K, Vector2(1486, 624) * FORT_K), Rect2(30, 266, 1486, 624))
+	for w in WHEELS:  # 只轉輪輻, 外圈鐵箍是圓的不用動
+		var at: Vector2 = (w - FORT_MID) * FORT_K
+		var points := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		for i in 24:
+			var a := TAU * i / 24
+			points.append(at + Vector2.from_angle(a + roll) * 54 * FORT_K)
+			uvs.append((w + Vector2.from_angle(a) * 54) / png.get_size())
+		draw_colored_polygon(points, Color.WHITE, uvs, png)
+	draw_set_transform(Vector2.ZERO)
+
 func draw_aboard(now: float) -> void:
 	var tile := 192.0 * Art.PX
 	var view := Rect2(((beast - Vector2(900, 700)) / tile).floor() * tile, Vector2(tile * 6, tile * 5))
 	draw_texture_rect(grounds[(day - 1) % grounds.size()], view, true, Color(0.55, 0.62, 0.7))  # 低處的大地
-	for leg in FAR_LEGS:
-		put("leg", beast + leg)
-	draw_texture(tex["beast"], (beast - Art.BEAST_CENTER * Art.PX).snapped(Vector2.ONE * Art.PX))
-	for leg in NEAR_LEGS:
-		put("leg", beast + leg)
-	for x in range(-3, 4):  # 建地格線
-		for y in range(-2, 3):
+	draw_fort(1.0, 0.0)
+	for x in range(-6, 7):  # 建地格線
+		for y in range(-1, 2):
 			var cell := Vector2(x, y) * CELL
 			if cell_free(cell):
-				draw_rect(Rect2(beast + cell - Vector2.ONE * (CELL / 2 - 4), Vector2.ONE * (CELL - 8)), Color(1, 0.96, 0.8, 0.16), false, 2)
+				draw_rect(Rect2(beast + cell - Vector2.ONE * (CELL / 2 - 3), Vector2.ONE * (CELL - 6)), Color(1, 0.96, 0.8, 0.16), false, 2)
 	var here := cell_of(board_pos)
 	draw_rect(Rect2(beast + here - Vector2.ONE * CELL / 2, Vector2.ONE * CELL), Color(0.55, 1.0, 0.45, 0.8) if cell_free(here) else Color(1.0, 0.45, 0.35, 0.6), false, 4)
-	put("stairs", beast + STAIRS)
 	var keep: Texture2D = tex["keep"]
-	var keep_size := keep.get_size() * (1.0 + 0.1 * (fort_lv - 1))
-	var things: Array = [[0.0, "keep", Vector2.ZERO], [board_pos.y, hero + "_walk" if moving and int(now * 8) % 2 == 0 else hero, board_pos]]
+	var keep_size := keep.get_size() * DECK_KEEP * (1.0 + 0.08 * (fort_lv - 1))
+	var things: Array = [[0.0, "keep", Vector2.ZERO], [board_pos.y, "hero", board_pos]]
 	for t in turrets:
 		things.append([t.pos.y, "arrow_tower" if t.kind == "箭塔" else "cannon", t.pos])
 	for h in houses:
 		things.append([h.pos.y, h.kind, h.pos])
 		if h.kind == "商人屋":
-			things.append([h.pos.y + 1, "merchant", h.pos + Vector2(30, 10)])
+			things.append([h.pos.y + 1, "merchant", h.pos + Vector2(20, 8)])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for thing in things:
 		var at: Vector2 = beast + thing[2]
-		shadow(at + Vector2(0, 24 if thing[1] != "keep" else keep_size.y / 2 - 6), 40 if thing[1] != "keep" else keep_size.x)
 		if thing[1] == "keep":
-			draw_texture_rect(keep, Rect2(at - keep_size / 2, keep_size), false)
+			shadow(at + Vector2(0, 20), keep_size.x)
+			draw_texture_rect(keep, Rect2(at + Vector2(-keep_size.x / 2, 22 - keep_size.y), keep_size), false)
+		elif thing[1] == "hero":
+			shadow(at + Vector2(0, 14), 18)
+			var pose := hero_pose(now)
+			draw_soldier(pose[0], pose[1], at + Vector2(0, 15), pose[2], 0.0, DECK_HERO)
 		else:
-			put(thing[1], at, thing[2] == board_pos and face_left)
+			shadow(at + Vector2(0, 14), 28)
+			if thing[1] == "merchant":
+				draw_scaled(tex["merchant"], at, DECK_HERO)
+			else:
+				draw_scaled(tex[thing[1]], at + Vector2(0, -4), DECK_BUILD)
 
 func _draw() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
@@ -1079,26 +1143,18 @@ func _draw() -> void:
 	for d in decor:
 		stand(d.id, d.pos)
 	draw_ground_things(true, now)
-	var stride := sin(now * 2.4) * 6.0 if not night else 0.0
-	draw_set_transform(beast + Vector2(12, 140), 0, Vector2(1, 0.3))  # 大地上的影子
-	draw_circle(Vector2.ZERO, 200, Color(0, 0, 0, 0.22))
-	draw_circle(Vector2.ZERO, 155, Color(0, 0, 0, 0.2))
+	draw_set_transform(beast + Vector2(20, 105), 0, Vector2(1, 0.2))  # 大地上的影子
+	draw_circle(Vector2.ZERO, 215, Color(0, 0, 0, 0.3))
 	draw_set_transform(Vector2.ZERO)
-	for i in 2:
-		var step_far := stride * (1.0 if i == 0 else -1.0)
-		put("小leg", beast + FAR_LEGS[i] * SMALL + Vector2(step_far, -maxf(0.0, step_far)))
-	draw_texture(tex["小beast"], (beast - Art.BEAST_CENTER * Art.PX * SMALL).snapped(Vector2.ONE * Art.PX))
-	for i in 2:
-		var step_near := stride * (-1.0 if i == 0 else 1.0)
-		put("小leg", beast + NEAR_LEGS[i] * SMALL + Vector2(step_near, -maxf(0.0, step_near)))
-	var things: Array = [[0.0, "小keep", Vector2.ZERO]]
+	draw_fort(SMALL, beast.x / 23.0)  # 輪子跟著前進距離轉
+	var things: Array = [[0.0, "keep", Vector2.ZERO]]
 	for t in turrets:
-		things.append([t.pos.y, "小arrow_tower" if t.kind == "箭塔" else "小cannon", t.pos * SMALL])
+		things.append([t.pos.y, "arrow_tower" if t.kind == "箭塔" else "cannon", t.pos * SMALL])
 	for h in houses:
-		things.append([h.pos.y, "小" + h.kind, h.pos * SMALL])
+		things.append([h.pos.y, h.kind, h.pos * SMALL])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for thing in things:
-		put(thing[1], beast + thing[2])
+		draw_scaled(tex[thing[1]], beast + thing[2] + Vector2(0, -4), SMALL * (DECK_KEEP if thing[1] == "keep" else DECK_BUILD))
 	bar(beast + Vector2(0, -44), 60, fort / fort_max(), Color("ffb347"))
 	for s_ in soldiers:
 		shadow(beast + s_.pos + Vector2(0, 30), 36)

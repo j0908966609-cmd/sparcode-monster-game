@@ -701,94 +701,149 @@ static func river() -> ImageTexture:
 	return upscale(water(mask, RIVER_W, h).get_region(Rect2i(0, RIVER_H, RIVER_W, RIVER_H)))
 
 # ---- 建築和資源 ----
-static func roof(img: Image, x: int, y: int, w: int, h: int, c: String, shade: String) -> void:
-	poly(img, [Vector2(x, y + h), Vector2(x + w / 2.0, y), Vector2(x + w, y + h)], c)
-	for row in range(y + 5, y + h, 4):
-		for col in range(x, x + w, 3):
-			if img.get_pixel(clampi(col, 0, img.get_width() - 1), row).is_equal_approx(Color(c)):
-				dot(img, col, row, shade)
+# 建築跟堡壘圖同一套: 1 像素 = 1 遊戲單位, 木板 + 鐵件 + 紅布 + 粗黑框
+static func fine(img: Image) -> ImageTexture:
+	var out := finish(img).get_image()
+	out.resize(img.get_width(), img.get_height(), Image.INTERPOLATE_NEAREST)
+	outline(out)
+	return ImageTexture.create_from_image(out)
 
-static func bricks(img: Image, x: int, y: int, w: int, h: int, c: String, gap: String) -> void:
-	box(img, x, y, w, h, c)
+static func planks(img: Image, x: int, y: int, w: int, h: int) -> void:
+	box(img, x, y, w, h, "a8643c")
 	for row in range(0, h, 5):
-		box(img, x, y + row, w, 1, gap)
-		for col in range((row / 5 % 2) * 4, w, 8):
-			box(img, x + col, y + row, 1, mini(5, h - row), gap)
+		box(img, x, y + row, w, 1, "6e3a24")
+		if row + 1 < h:
+			box(img, x, y + row + 1, w, 1, "c47e4a")
+		for col in range(3 + (row * 7) % 13, w, 15):
+			box(img, x + col, y + row, 1, mini(5, h - row), "6e3a24")
+
+static func iron(img: Image, x: int, y: int, w: int, h: int) -> void:
+	box(img, x, y, w, h, "66626c")
+	box(img, x, y, w, 2, "9a96a0")
+	box(img, x, y + h - 2, w, 2, "403c46")
+	for at in range(y + 3, y + h - 2, 7):
+		box(img, x + w / 2 - 1, at, 2, 2, "c8c4ce")
+
+static func tiles(img: Image, x: int, y: int, w: int, h: int, c := "9c3034", dark := "6e1e26", light := "c04a44") -> void:
+	for row in h:  # 梯形屋頂, 一排排瓦片
+		var inset := int((h - 1 - row) * w * 0.32 / h)
+		box(img, x + inset, y + row, w - inset * 2, 1, c)
+		if row % 5 == 4:
+			box(img, x + inset, y + row, w - inset * 2, 1, dark)
+		elif row % 5 == 0:
+			for col in range(x + inset + (row % 2) * 3, x + w - inset - 3, 6):
+				box(img, col, y + row, 3, 2, light)
+	box(img, x, y + h, w, 3, "8a5a34")
+
+static func banner(img: Image, x: int, y: int) -> void:
+	box(img, x - 1, y, 12, 2, "e0b04a")
+	box(img, x, y + 2, 10, 13, "a8282e")
+	box(img, x, y + 15, 3, 3, "a8282e")
+	box(img, x + 7, y + 15, 3, 3, "a8282e")
+	oval(img, x + 5, y + 8, 3, 4, "e0b04a")
+	oval(img, x + 5, y + 7, 1.5, 3, "a8282e")
+
+static func lamp(img: Image, x: int, y: int) -> void:
+	box(img, x, y, 8, 2, "403c46")
+	box(img, x + 1, y + 2, 6, 7, "ffd45e")
+	box(img, x + 3, y + 3, 2, 4, "fff3c0")
+	box(img, x, y + 9, 8, 2, "403c46")
 
 static func keep() -> ImageTexture:
-	var img := canvas(56, 60)
-	bricks(img, 14, 22, 28, 34, "b9bccb", "8a8ea4")  # 主樓
-	bricks(img, 3, 30, 12, 26, "a4a8ba", "787c94")  # 側塔
-	bricks(img, 41, 30, 12, 26, "a4a8ba", "787c94")
-	roof(img, 1, 18, 16, 13, "a8434a", "7d2438")
-	roof(img, 39, 18, 16, 13, "a8434a", "7d2438")
-	roof(img, 11, 6, 34, 18, "3f6fb6", "2c4f86")
-	line(img, Vector2(28, 0), Vector2(28, 8), 1, "e4d8b4")
-	poly(img, [Vector2(29, 0), Vector2(38, 2), Vector2(29, 5)], "ffd45e")
-	oval(img, 28, 30, 4, 4, "ffd45e")
-	for x in [7, 45, 19, 34]:
-		box(img, x, 38, 4, 6, "ffd45e")
-		box(img, x + 1, 38, 1, 6, "8a5a34")
-	oval(img, 28, 48, 6, 6, "5a3a24")
-	box(img, 22, 48, 13, 8, "5a3a24")
-	box(img, 28, 44, 1, 12, "3a2418")
-	return finish(img)
+	var img := canvas(96, 100)
+	planks(img, 8, 56, 80, 38)  # 一樓
+	planks(img, 26, 30, 44, 22)  # 二樓
+	tiles(img, 2, 44, 92, 14)
+	tiles(img, 18, 12, 60, 18)
+	for x in [6, 84]:
+		iron(img, x, 56, 7, 40)
+	for x in [24, 66]:
+		iron(img, x, 32, 6, 14)
+	iron(img, 4, 94, 88, 5)
+	box(img, 47, 1, 2, 12, "e0b04a")
+	box(img, 49, 2, 12, 7, "a8282e")
+	for x in [36, 54]:
+		lamp(img, x, 33)
+	oval(img, 48, 74, 11, 9, "3a2014")  # 拱門
+	box(img, 37, 74, 23, 20, "3a2014")
+	for x in range(40, 59, 6):
+		box(img, x, 70, 4, 24, "7a4428")
+	box(img, 39, 79, 19, 2, "66626c")
+	banner(img, 19, 62)
+	banner(img, 67, 62)
+	return fine(img)
 
 static func arrow_tower() -> ImageTexture:
-	var img := canvas(32, 44)
-	line(img, Vector2(8, 42), Vector2(12, 18), 4, "8a5a34")
-	line(img, Vector2(24, 42), Vector2(20, 18), 4, "8a5a34")
-	line(img, Vector2(10, 36), Vector2(21, 24), 2, "6b4226")
-	line(img, Vector2(22, 36), Vector2(11, 24), 2, "6b4226")
-	box(img, 5, 15, 22, 7, "a8743e")
-	box(img, 8, 10, 3, 6, "6b4226")
-	box(img, 21, 10, 3, 6, "6b4226")
-	roof(img, 3, 0, 26, 11, "d9702c", "a84e18")
-	line(img, Vector2(13, 12), Vector2(19, 17), 1, "e4e8f4")
-	return finish(img)
+	var img := canvas(40, 66)
+	line(img, Vector2(9, 62), Vector2(12, 34), 4, "8a4e2e")
+	line(img, Vector2(30, 62), Vector2(27, 34), 4, "8a4e2e")
+	line(img, Vector2(10, 56), Vector2(28, 40), 2, "6e3a24")
+	line(img, Vector2(29, 56), Vector2(11, 40), 2, "6e3a24")
+	for x in [6, 27]:
+		iron(img, x, 58, 7, 7)
+	planks(img, 4, 28, 32, 10)  # 平台
+	for x in [3, 17, 31]:
+		iron(img, x, 25, 6, 13)
+	box(img, 8, 18, 3, 9, "6e3a24")
+	box(img, 29, 18, 3, 9, "6e3a24")
+	line(img, Vector2(14, 20), Vector2(26, 26), 1, "e4e8f4")
+	tiles(img, 2, 4, 36, 12)
+	box(img, 19, 1, 2, 4, "e0b04a")
+	return fine(img)
 
 static func cannon() -> ImageTexture:
-	var img := canvas(40, 32)
-	bricks(img, 5, 20, 30, 10, "8a8ea4", "5c6078")
-	line(img, Vector2(14, 19), Vector2(33, 7), 9, "3a3d52")
-	oval(img, 14, 19, 8, 7, "45475c")
-	oval(img, 33, 7, 5, 5, "2c2e40")
-	oval(img, 33, 7, 2, 2, "120c18")
-	line(img, Vector2(20, 12), Vector2(24, 18), 2, "e0a84e")
-	oval(img, 14, 20, 3, 3, "e0a84e")
-	return finish(img)
+	var img := canvas(52, 40)
+	planks(img, 6, 22, 36, 10)
+	line(img, Vector2(15, 22), Vector2(42, 9), 11, "55525e")
+	line(img, Vector2(17, 18), Vector2(40, 7), 2, "8e8a98")
+	oval(img, 15, 22, 8, 8, "55525e")
+	for at in [Vector2(23, 18), Vector2(35, 12)]:
+		line(img, at + Vector2(-3, -6), at + Vector2(3, 6), 3, "e0b04a")
+	oval(img, 43, 9, 5, 6, "3a3842")
+	oval(img, 44, 9, 2, 3, "120c18")
+	for x in [13, 35]:  # 木輪
+		oval(img, x, 31, 7, 7, "66626c")
+		oval(img, x, 31, 5, 5, "8a4e2e")
+		line(img, Vector2(x - 5, 31), Vector2(x + 5, 31), 1, "c47e4a")
+		line(img, Vector2(x, 26), Vector2(x, 36), 1, "c47e4a")
+		oval(img, x, 31, 2, 2, "e0b04a")
+	return fine(img)
 
 static func house(kind: String) -> ImageTexture:
-	var img := canvas(44, 40)
+	var img := canvas(52, 52)
 	if kind == "商人屋":
-		box(img, 6, 16, 32, 22, "a8743e")
+		for x in [5, 43]:
+			box(img, x, 14, 4, 34, "6e3a24")
+		planks(img, 6, 32, 40, 16)  # 櫃台
 		for i in 8:
-			box(img, 3 + i * 5, 8, 5, 10, "d94a4a" if i % 2 == 0 else "f4ecd8")  # 條紋棚
-		box(img, 8, 28, 28, 5, "6b4226")
+			box(img, 2 + i * 6, 6, 6, 12, "a8282e" if i % 2 == 0 else "e8dcc0")
+			oval(img, 5 + i * 6, 18, 3, 2, "a8282e" if i % 2 == 0 else "e8dcc0")
 		for i in 5:
-			oval(img, 11 + i * 6, 27, 2, 2, "ffd45e" if i % 2 == 0 else "7ef2e0")
-		oval(img, 22, 21, 4, 4, "e8b48c")
+			oval(img, 11 + i * 7.5, 29, 3, 3, "e0b04a" if i % 2 == 0 else "7ab648")
+		iron(img, 4, 45, 44, 4)
 	elif kind == "弓手屋":
-		box(img, 8, 18, 28, 20, "9c7b56")
-		for y in range(21, 38, 4):
-			box(img, 8, y, 28, 1, "6a5048")
-		roof(img, 2, 2, 40, 18, "3f8a4e", "2a5f3c")
-		box(img, 18, 27, 9, 11, "4a2e1c")
-		box(img, 11, 24, 5, 5, "ffd45e")
-		oval(img, 32, 29, 5, 5, "f4ecd8")  # 靶
-		oval(img, 32, 29, 3, 3, "c8434a")
-		dot(img, 32, 29, "ffd45e")
+		planks(img, 8, 24, 36, 24)
+		tiles(img, 2, 6, 48, 16, "3e6a3a", "284826", "5c8c4a")
+		for x in [6, 41]:
+			iron(img, x, 25, 5, 24)
+		box(img, 14, 32, 11, 16, "3a2014")
+		oval(img, 33, 35, 6, 6, "e8dcc0")  # 靶
+		oval(img, 33, 35, 4, 4, "a8282e")
+		oval(img, 33, 35, 1.5, 1.5, "e0b04a")
 	else:
-		bricks(img, 5, 16, 34, 22, "b9bccb", "8a8ea4")
-		for i in 5:
-			box(img, 4 + i * 8, 11, 5, 6, "a4a8ba")
-		box(img, 17, 25, 11, 13, "4a2e1c")
-		for x in [8, 33]:
-			line(img, Vector2(x, 2), Vector2(x, 14), 1, "e4d8b4")
-			poly(img, [Vector2(x + 1, 2), Vector2(x + 9, 4), Vector2(x + 1, 8)], "c8434a")
-		line(img, Vector2(18, 18), Vector2(27, 23), 2, "ffd45e")  # 交叉劍徽
-		line(img, Vector2(27, 18), Vector2(18, 23), 2, "ffd45e")
-	return finish(img)
+		planks(img, 5, 24, 42, 24)
+		tiles(img, 1, 8, 50, 14)
+		for x in [3, 44]:
+			iron(img, x, 22, 5, 27)
+		box(img, 20, 31, 13, 17, "3a2014")
+		banner(img, 8, 27)
+		for x in [36, 40]:  # 兵器架
+			line(img, Vector2(x, 29), Vector2(x, 46), 2, "c47e4a")
+			box(img, x - 1, 26, 3, 5, "c8c4ce")
+		box(img, 34, 38, 9, 2, "6e3a24")
+		box(img, 25, 2, 2, 8, "e0b04a")
+		box(img, 27, 2, 9, 5, "a8282e")
+	return fine(img)
 
 # 一團葉子: 暗底 + 中色 + 左上亮點
 static func leaves(img: Image, rng: RandomNumberGenerator, cx: float, cy: float, r: float, tones: Array) -> void:

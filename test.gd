@@ -10,8 +10,8 @@ func check(ok: bool, what: String) -> void:
 
 # 走到下一個空格再蓋
 func to_free(g) -> void:
-	for x in range(-3, 4):
-		for y in range(-2, 3):
+	for x in range(-6, 7):
+		for y in range(-1, 2):
 			if g.cell_free(Vector2(x, y) * g.CELL):
 				g.board_pos = Vector2(x, y) * g.CELL
 				return
@@ -152,7 +152,7 @@ func _initialize() -> void:
 	g.board_pos = g.houses[0].pos
 	g.trade(0)
 	check(g.stock["石"] == stone + 3, "和商人交易")
-	g.board_pos = Vector2(180, 120)
+	g.board_pos = Vector2(264, 44)
 	g.trade(0)
 	check(g.stock["石"] == stone + 3, "離商人太遠不能交易")
 	g.night = true
