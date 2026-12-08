@@ -8,6 +8,7 @@ const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
 const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
+const Town := preload("res://view/town.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -33,6 +34,7 @@ var face_left := false
 var progress := {"bones": 0, "lv": {}}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var main_menu: CanvasLayer
+var town: CanvasLayer
 var settings := {"volume": 80, "fullscreen": false}
 
 
@@ -61,8 +63,16 @@ func _ready() -> void:
 		speakers.append(speaker)
 	load_progress()
 	sim.reset(0, progress.lv)
+	town = Town.new(self)
+	add_child(town)
 	main_menu = Menu.new(self)
 	add_child(main_menu)
+
+
+func enter_town() -> void:
+	started = false
+	main_menu.visible = false
+	town.open()
 
 
 func start_run() -> void:
@@ -71,6 +81,7 @@ func start_run() -> void:
 	clear_fx()
 	started = true
 	main_menu.visible = false
+	town.visible = false
 
 
 func buy(id: String) -> void:
@@ -192,6 +203,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				choose(code - KEY_1)
 		elif code == KEY_ESCAPE:
 			main_menu.back()
+		return
+	if town.visible:
+		if code == KEY_ESCAPE:
+			town.visible = false
+			main_menu.visible = true
+			main_menu.show_page("main")
 		return
 	if code == KEY_ESCAPE:
 		pause_run()
