@@ -37,9 +37,12 @@ const HERO_SCALE := 0.69
 # 堡壘圖 assets/fortress.png
 const FORT_K := 0.55  # 原圖 1 像素 = 幾個遊戲單位 (等比例, 不拉伸)
 const FORT_MID := Vector2(678, 465)  # 原圖裡甲板的中心
-const DECK_HERO := 0.5  # 甲板上的人物、建築、主堡縮小倍率
-const DECK_BUILD := 0.7
-const DECK_KEEP := 0.62
+const DECK_HERO := 0.5  # 甲板上的人物、建築縮小倍率
+const DECK_BUILD := 1.0 / 1.5  # 建築圖是照甲板鏡頭 1.5 倍存的
+const BUILDING_PNG := {"arrow_tower": "arrow_tower", "cannon": "cannon", "商人屋": "house_merchant", "弓手屋": "house_archer", "兵營": "house_barracks"}
+# 主堡圖 assets/placeholder/ph_city.png, 先只用中世紀的: Lv1 木寨, Lv2 木樓, Lv3 起石堡 (越高級越大)
+const KEEPS := [[0,0,139,136], [141,0,153,150], [296,0,167,161], [296,0,167,161], [296,0,167,161]]
+const KEEP_GROW := [1.0, 1.0, 1.0, 1.12, 1.25]
 const WHEELS := [Vector2(212, 800), Vector2(510, 800), Vector2(910, 800), Vector2(1130, 800)]
 const Sfx := preload("res://sfx.gd")
 # 角色: 起始武器, 生命, 速度, 技能 (空白鍵)
@@ -186,11 +189,17 @@ var sounds := {}
 var speakers: Array = []
 var last_played := {}
 
+# shortcut: 直接讀 PNG, 剛 clone 不用先匯入; 匯出成執行檔前改用 preload
+func png(file: String) -> ImageTexture:
+	var path := "res://assets/%s.png" % file
+	if not FileAccess.file_exists(path):  # 測試圖 (AGENTS.md 素材規則)
+		path = "res://assets/placeholder/ph_%s.png" % file
+	return ImageTexture.create_from_image(Image.load_from_file(path))
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for id in ["soldier", "fortress"]:
-		# shortcut: 直接讀 PNG, 剛 clone 不用先匯入; 匯出成執行檔前改用 preload
-		tex[id + "_png"] = ImageTexture.create_from_image(Image.load_from_file("res://assets/%s.png" % id))
+	for id in ["soldier", "fortress", "city"]:
+		tex[id + "_png"] = png(id)
 	for id in ["獵人", "蠻兵", "術士", "soldier", "merchant"]:
 		tex[id] = Art.person(id, 0)
 		tex[id + "_walk"] = Art.person(id, 1)
@@ -198,11 +207,11 @@ func _ready() -> void:
 	tex["monster2"] = Art.monster(1)
 	tex["湖"] = Art.lake(LAKE_R)
 	tex["river"] = Art.river()
-	tex["keep"] = Art.keep()
-	tex["arrow_tower"] = Art.arrow_tower()
-	tex["cannon"] = Art.cannon()
-	for id in HOUSES:
-		tex[id] = Art.house(id)
+	for id in BUILDING_PNG:
+		tex[id] = png(BUILDING_PNG[id])
+	tex["field_keep"] = png("field_keep")  # 下車後看到的簡化版
+	for id in BUILDING_PNG:
+		tex["field_" + id] = png("field_" + BUILDING_PNG[id])
 	for look in 2:
 		tex["木%d" % look] = Art.tree(look)
 		tex["石%d" % look] = Art.rock(look, false)
@@ -218,7 +227,7 @@ func _ready() -> void:
 			tex[kind] = Art.patch(kind, PATCH_R)
 	tex["岩石"] = Art.cliff(ROCK_R, Color("a8a4b0"), Color("77737f"), 20, 3)
 	for i in Art.BIOMES.size():
-		tex["高台%d" % i] = Art.cliff(CLIFF_R, Color(Art.BIOMES[i][0]).lightened(0.08), Color(["8a6844", "a8743c", "6c7c94", "6a4840"][i]), 34, 9 + i)
+		tex["高台%d" % i] = png("plateau%d" % i)
 	for i in Art.BIOMES.size():
 		grounds.append(Art.ground(i))
 	add_child(camera)
@@ -1145,6 +1154,21 @@ func draw_scaled(t: Texture2D, at: Vector2, size: float) -> void:
 	var wide := t.get_size() * size
 	draw_texture_rect(t, Rect2((at - wide / 2).round(), wide), false)
 
+# 主堡大小, 圖檔是照甲板鏡頭 1.5 倍存的
+func keep_size() -> Vector2:
+	var f: Array = KEEPS[fort_lv - 1]
+	return Vector2(f[2], f[3]) / BOARD_ZOOM * KEEP_GROW[fort_lv - 1]
+
+func draw_keep(feet: Vector2) -> void:
+	var f: Array = KEEPS[fort_lv - 1]
+	var wide := keep_size()
+	draw_texture_rect_region(tex["city_png"], Rect2((feet - Vector2(wide.x / 2, wide.y)).round(), wide), Rect2(f[0], f[1], f[2], f[3]))
+
+# feet = 建築底部中央
+func draw_building(id: String, feet: Vector2) -> void:  # 圖檔寬高是畫面像素
+	var wide: Vector2 = tex[id].get_size() * DECK_BUILD
+	draw_texture_rect(tex[id], Rect2((feet - Vector2(wide.x / 2, wide.y)).round(), wide), false)
+
 func draw_fort(size: float, roll: float) -> void:
 	var png: Texture2D = tex["fortress_png"]
 	draw_set_transform(beast, 0, Vector2.ONE * size)
@@ -1172,21 +1196,19 @@ func draw_aboard(now: float) -> void:
 				draw_rect(Rect2(beast + cell - Vector2.ONE * (CELL / 2 - 3), Vector2.ONE * (CELL - 6)), Color(1, 0.96, 0.8, 0.16), false, 2)
 	var here := cell_of(board_pos)
 	draw_rect(Rect2(beast + here - Vector2.ONE * CELL / 2, Vector2.ONE * CELL), Color(0.55, 1.0, 0.45, 0.8) if cell_free(here) else Color(1.0, 0.45, 0.35, 0.6), false, 4)
-	var keep: Texture2D = tex["keep"]
-	var keep_size := keep.get_size() * DECK_KEEP * (1.0 + 0.08 * (fort_lv - 1))
 	var things: Array = [[0.0, "keep", Vector2.ZERO], [board_pos.y, "hero", board_pos]]
 	for t in turrets:
 		things.append([t.pos.y, "arrow_tower" if t.kind == "箭塔" else "cannon", t.pos])
 	for h in houses:
 		things.append([h.pos.y, h.kind, h.pos])
 		if h.kind == "商人屋":
-			things.append([h.pos.y + 1, "merchant", h.pos + Vector2(20, 8)])
+			things.append([h.pos.y + 1, "merchant", h.pos + Vector2(30, 6)])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for thing in things:
 		var at: Vector2 = beast + thing[2]
 		if thing[1] == "keep":
-			shadow(at + Vector2(0, 20), keep_size.x)
-			draw_texture_rect(keep, Rect2(at + Vector2(-keep_size.x / 2, 22 - keep_size.y), keep_size), false)
+			shadow(at + Vector2(0, 22), keep_size().x)
+			draw_keep(at + Vector2(0, 26))
 		elif thing[1] == "hero":
 			shadow(at + Vector2(0, 14), 18)
 			var pose := hero_pose(now)
@@ -1196,7 +1218,7 @@ func draw_aboard(now: float) -> void:
 			if thing[1] == "merchant":
 				draw_scaled(tex["merchant"], at, DECK_HERO)
 			else:
-				draw_scaled(tex[thing[1]], at + Vector2(0, -4), DECK_BUILD)
+				draw_building(thing[1], at + Vector2(0, 18))
 
 func _draw() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
@@ -1225,8 +1247,9 @@ func _draw() -> void:
 		things.append([h.pos.y, h.kind, h.pos * SMALL])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for thing in things:
-		draw_scaled(tex[thing[1]], beast + thing[2] + Vector2(0, -4), SMALL * (DECK_KEEP if thing[1] == "keep" else DECK_BUILD))
-	bar(beast + Vector2(0, -44), 60, fort / fort_max(), Color("ffb347"))
+		var low := 18.0 if thing[1] == "keep" else 10.0
+		draw_building("field_" + thing[1], beast + thing[2] + Vector2(0, low))
+	bar(beast + Vector2(0, -60), 60, fort / fort_max(), Color("ffb347"))
 	for s_ in soldiers:
 		shadow(beast + s_.pos + Vector2(0, 30), 36)
 		put("soldier" if int(now * 6) % 2 == 0 else "soldier_walk", beast + s_.pos)
