@@ -80,12 +80,19 @@ static func run(s: Sim, delta: float) -> void:
 						other.slow = 1.5
 						other.slow_mul = 0.5
 					Enemies.hurt(s, other, amount, from)
+		elif t.kind == "雷塔":
+			Enemies.chain(s, e, from, 6 if top else 3, 150.0, amount)
+			s.sounds.append("zap")
 		else:
 			var targets := [e]
-			if top:  # 連弩塔: 一次射最近的 2 隻 (3 隻時機器人 4/6 局獲勝, 太簡單)
+			var many := 3 if t.kind == "冰霜塔" else 2  # 永凍塔 3 隻; 連弩塔 2 隻 (3 隻時機器人 4/6 局獲勝, 太簡單)
+			if top:
 				targets = s.enemies.filter(func(o: Sim.Enemy) -> bool: return o.pos.distance_to(from) < info.reach)
 				targets.sort_custom(func(a: Sim.Enemy, b: Sim.Enemy) -> bool: return a.pos.distance_to(from) < b.pos.distance_to(from))
-				targets = targets.slice(0, 2)
+				targets = targets.slice(0, many)
 			for o: Sim.Enemy in targets:
 				s.shots.append([from, o.pos])
-				Enemies.hurt(s, o, amount, from)
+				if t.kind == "冰霜塔":
+					o.slow = 1.5
+					o.slow_mul = 0.2 if top else 0.5
+				Enemies.hurt(s, o, amount, null if t.kind == "冰霜塔" else from)

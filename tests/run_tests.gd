@@ -122,6 +122,25 @@ func _initialize() -> void:
 	s.run_towers(0.1)
 	check(s.enemies.is_empty(), "砲塔炸一片")
 
+	# 冰霜塔、雷塔
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("冰霜塔")
+	s.weapons = {}
+	var chilled := add(s, "重甲", s.slot_pos(0) + Vector2(80, 0), 999.0)
+	s.run_towers(0.1)
+	check(chilled.slow > 0.0 and chilled.hp < 999.0, "冰霜塔打到的怪變慢")
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("雷塔")
+	s.weapons = {}
+	for i in 3:
+		add(s, "爬行者", s.slot_pos(0) + Vector2(80 + i * 100, 0), 1.0)
+	s.run_towers(0.1)
+	check(s.enemies.is_empty(), "雷塔電流跳到旁邊的怪")
+
 	# 塔滿級進化
 	s = fresh()
 	s.hero = s.slot_pos(0)
