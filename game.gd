@@ -13,7 +13,7 @@ const SAVE := "user://meta.cfg"
 var sim := Sim.new()
 var started := false
 var camera := Camera2D.new()
-var hud := Label.new()
+var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
 var hint := Label.new()
 var menu := Label.new()
 var menu_box := PanelContainer.new()
@@ -49,7 +49,10 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
-	frame(layer, PanelContainer.new(), hud, 15, Control.PRESET_TOP_LEFT)
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.draw.connect(func() -> void: Hud.overlay(self))
+	layer.add_child(hud)
 	frame(layer, PanelContainer.new(), hint, 15, Control.PRESET_BOTTOM_LEFT)
 	frame(layer, menu_box, menu, 20, Control.PRESET_CENTER)
 	sounds = Sfx.all()
@@ -143,6 +146,7 @@ func _process(delta: float) -> void:
 		dark = 0.55 * (1.0 - sim.clock / 8.0)  # 黃昏
 	shade.color.a = dark
 	Hud.update(self)
+	hud.queue_redraw()
 	queue_redraw()
 
 
