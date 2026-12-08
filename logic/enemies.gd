@@ -45,12 +45,11 @@ static func spawn(s: Sim, delta: float) -> void:
 		s.spawn_cd -= delta
 		if s.spawn_cd > 0.0:
 			return
-		s.spawn_cd = maxf(0.8, 2.6 - s.day * 0.3)
-		# 白天零星的怪, 離巨獸越遠越多
-		var far := clampf(s.hero.distance_to(s.beast) / 600.0, 0.0, 1.5)
-		for i in 1 + int(far * 1.5):
-			var at := s.hero + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(450, 600)
-			add(s, "吐酸者" if s.rng.randf() < 0.2 and s.day >= 2 else "爬行者", at)
+		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4)
+		# 白天零星的怪, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
+		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - 900)
+		var at := Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH))
+		add(s, "吐酸者" if s.rng.randf() < 0.2 and s.day >= 2 else "爬行者", at)
 
 
 static func move(s: Sim, delta: float) -> void:
@@ -60,9 +59,18 @@ static func move(s: Sim, delta: float) -> void:
 		if e.kb != Vector2.ZERO:
 			e.pos += e.kb * delta
 			e.kb = e.kb.move_toward(Vector2.ZERO, 1400 * delta)
+		if not s.night and not e.awake:
+			if e.pos.distance_to(s.hero) < D.DAY_AGGRO or e.pos.distance_to(s.beast) < D.DAY_AGGRO:
+				e.awake = true
+			else:
+				continue  # 白天的怪在路上等, 有人靠近才醒; 晚上全部衝向巨獸
 		if not s.night and s.down > 0.0:
-			continue  # 白天的怪只追英雄; 英雄倒下時原地等
-		var chase: bool = info.chase and s.down <= 0.0 and (e.pos.distance_to(s.hero) < D.CHASE_RANGE or not s.night)
+			continue  # 英雄倒下時白天的怪原地等
+		var chase: bool
+		if s.night:
+			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < D.CHASE_RANGE
+		else:
+			chase = e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
 		if e.kind == "吐酸者" and chase:

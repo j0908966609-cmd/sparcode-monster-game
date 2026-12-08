@@ -121,6 +121,36 @@ func _initialize() -> void:
 	s.run_towers(0.1)
 	check(s.enemies.is_empty(), "砲塔炸一片")
 
+	# 白天的怪在路上等, 有人靠近才醒; 晚上全部衝向巨獸
+	s = fresh()
+	s.weapons = {}
+	s.spawn_cd = 999.0
+	e = add(s, "爬行者", s.beast + Vector2(1500, 0))
+	var at := e.pos
+	s.step(0.5, Vector2.ZERO)
+	check(e.pos == at and not e.awake, "白天沒人靠近的怪不動")
+	s.hero = e.pos + Vector2(0, D.DAY_AGGRO - 20)
+	s.step(0.5, Vector2.ZERO)
+	check(e.awake and e.pos.distance_to(s.hero) < D.DAY_AGGRO - 20, "白天英雄靠近, 怪醒來追英雄")
+	s = fresh()
+	s.weapons = {}
+	s.spawn_cd = 999.0
+	e = add(s, "爬行者", s.beast + Vector2(D.DAY_AGGRO - 20, 0))
+	var gap := e.pos.distance_to(s.beast)
+	s.step(0.5, Vector2.ZERO)
+	check(e.awake and e.pos.distance_to(s.beast) < gap, "白天巨獸靠近, 怪醒來打巨獸")
+	s = fresh()
+	s.weapons = {}
+	e = add(s, "爬行者", s.beast + Vector2(1500, 0))
+	gap = e.pos.distance_to(s.beast)
+	s.clock = 0.0
+	s.step(0.5, Vector2.ZERO)
+	check(s.night and e.pos.distance_to(s.beast) < gap, "晚上路上的怪衝向巨獸")
+	s = fresh()
+	s.spawn_cd = 0.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.enemies.size() == 1 and s.enemies[0].pos.x > s.beast.x + D.DAY_SPAWN_AHEAD.x - 10, "白天的怪生在巨獸前方的路上")
+
 	# 武器
 	s = fresh()
 	e = add(s, "爬行者", s.hero + Vector2(100, 0), 1.0)

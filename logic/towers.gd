@@ -71,6 +71,7 @@ static func run(s: Sim, delta: float) -> void:
 		if info.splash > 0.0:
 			s.bursts.append([at, info.splash])
 			s.sounds.append("boom")
+			s.quake = maxf(s.quake, 3.0)
 			for other in s.enemies.duplicate():
 				if at.distance_to(other.pos) < info.splash:
 					Enemies.hurt(s, other, amount, from)
