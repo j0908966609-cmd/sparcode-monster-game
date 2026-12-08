@@ -19,6 +19,8 @@ static func gain(s: Sim, amount: int) -> void:
 	for p in D.PASSIVES:
 		pool.append(p)
 	for w in D.WEAPONS:
+		if s.locked.has(w):
+			continue
 		var owned: bool = s.weapons.has(w)
 		if (owned and s.weapons[w] < D.WEAPON_MAX_LV) or (not owned and s.weapons.size() < D.WEAPON_SLOTS):
 			pool.append(w)
