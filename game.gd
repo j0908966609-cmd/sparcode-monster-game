@@ -31,7 +31,7 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人"}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通"}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var main_menu: CanvasLayer
 var town: CanvasLayer
@@ -77,12 +77,18 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
-	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero)
+	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
 	last_reward = -1
 	clear_fx()
 	started = true
 	main_menu.visible = false
 	town.visible = false
+
+
+func choose_difficulty(d: String) -> void:
+	if Meta.has_difficulty(progress, d):
+		progress.difficulty = d
+		save_progress()
 
 
 func choose_hero(h: String) -> void:  # 城門選英雄, 沒解鎖就先花獸骨解鎖
@@ -120,6 +126,9 @@ func load_progress() -> void:
 		if heroes is Array:
 			progress.heroes = heroes
 		var pick = str(cfg.get_value("meta", "hero", "獵人"))
+		progress.wins = int(cfg.get_value("meta", "wins", 0))
+		var level = str(cfg.get_value("meta", "difficulty", "普通"))
+		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
 		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
@@ -136,6 +145,8 @@ func save_progress() -> void:
 	cfg.set_value("meta", "unlocked", progress.unlocked)
 	cfg.set_value("meta", "heroes", progress.heroes)
 	cfg.set_value("meta", "hero", progress.hero)
+	cfg.set_value("meta", "wins", progress.wins)
+	cfg.set_value("meta", "difficulty", progress.difficulty)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.save(SAVE)
@@ -194,6 +205,8 @@ func _process(delta: float) -> void:
 		last_reward = Meta.reward(sim)
 		progress.bones += last_reward
 		progress.runs += 1
+		if sim.state == "won":
+			progress.wins += 1
 		if sim.boss_killed:
 			progress.threat += 1
 		save_progress()

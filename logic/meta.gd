@@ -1,6 +1,6 @@
 extends RefCounted
 # 局外養成：獸骨結算、買永久強化、開局套用。存檔在 game.gd
-# 進度 (progress) 長這樣: {"bones": int, "lv": {強化名稱: 等級}, "runs": 出城次數, "threat": 打倒頭目次數, "unlocked": [鐵匠鋪解鎖的武器], "heroes": [解鎖的英雄], "hero": 選的英雄}
+# 進度 (progress) 長這樣: {"bones": int, "lv": {強化名稱: 等級}, "runs": 出城次數, "threat": 打倒頭目次數, "unlocked": [鐵匠鋪解鎖的武器], "heroes": [解鎖的英雄], "hero": 選的英雄, "wins": 過關次數, "difficulty": 選的難度}
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
@@ -13,7 +13,7 @@ static func reward(s: Sim) -> int:
 		bones += D.BONES_WIN
 	if s.boss_killed:
 		bones += D.BONES_BOSS
-	return bones
+	return roundi(bones * D.DIFFICULTIES[s.difficulty].bones)
 
 
 static func cost(progress: Dictionary, id: String) -> int:
@@ -66,3 +66,7 @@ static func unlock_hero(progress: Dictionary, h: String) -> bool:
 	progress.bones -= D.HEROES[h].cost
 	progress.heroes.append(h)
 	return true
+
+
+static func has_difficulty(progress: Dictionary, d: String) -> bool:  # 困難要先過關一次
+	return d == "普通" or progress.wins > 0

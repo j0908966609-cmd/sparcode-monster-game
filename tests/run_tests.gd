@@ -412,6 +412,27 @@ func _initialize() -> void:
 	roster.bones = D.HEROES["鬥士"].cost
 	check(Meta.unlock_hero(roster, "鬥士") and roster.bones == 0 and Meta.has_hero(roster, "鬥士"), "解鎖鬥士")
 
+	# 難度
+	var easy := Sim.new()
+	easy.reset(1234)
+	var hard := Sim.new()
+	hard.reset(1234, {}, false, 0, [], "獵人", "困難")
+	easy.add_enemy("爬行者", Vector2.ZERO)
+	hard.add_enemy("爬行者", Vector2.ZERO)
+	check(is_equal_approx(hard.enemies[0].max_hp, easy.enemies[0].max_hp * D.DIFFICULTIES["困難"].hp), "困難的怪比較硬")
+	for sim_ in [easy, hard]:
+		sim_.enemies.clear()
+		sim_.night = true
+		sim_.wave_cd = 0.0
+		load("res://logic/enemies.gd").spawn(sim_, 0.01)
+	check(hard.enemies.size() > easy.enemies.size(), "困難每波的怪比較多")
+	easy.day = 3
+	hard.day = 3
+	easy.state = "lost"
+	hard.state = "lost"
+	check(Meta.reward(hard) > Meta.reward(easy), "困難拿比較多獸骨")
+	check(Meta.has_difficulty({"wins": 0}, "普通") and not Meta.has_difficulty({"wins": 0}, "困難") and Meta.has_difficulty({"wins": 1}, "困難"), "困難要先過關一次")
+
 	# 鐵匠鋪解鎖武器
 	var shop := {"bones": 0, "unlocked": []}
 	check(Meta.locked(shop).size() == D.UNLOCKS.size(), "一開始新武器都鎖著")
@@ -496,7 +517,7 @@ func _initialize() -> void:
 			t += 0.05
 		print("bot run %d: %s at %ds, day %d, level %d, beast %d, towers %d" % [seed_value, s.state, int(t), s.day, s.level, int(s.beast_hp), s.towers.size()])
 	# 頭目局與威脅等級 2 的機器人 (平衡參考)
-	for setup in [[true, 0], [false, 2]]:
+	for setup in [[true, 0], [false, 2]]:  # [頭目局, 威脅等級]
 		for seed_value in [7, 8, 9]:
 			s = Sim.new()
 			s.reset(seed_value, {}, setup[0], setup[1])
@@ -508,6 +529,17 @@ func _initialize() -> void:
 				s.clear_events()
 				t += 0.05
 			print("bot boss=%s threat=%d run %d: %s at %ds, day %d, boss killed %s" % [setup[0], setup[1], seed_value, s.state, int(t), s.day, s.boss_killed])
+	for seed_value in [7, 8, 9]:  # 困難難度的機器人
+		s = Sim.new()
+		s.reset(seed_value, {}, false, 0, [], "獵人", "困難")
+		t = 0.0
+		while s.state == "play" and t < 900.0:
+			s.step(0.05, bot_move(s))
+			if not s.picks.is_empty():
+				s.pick(0)
+			s.clear_events()
+			t += 0.05
+		print("bot hard run %d: %s at %ds, day %d" % [seed_value, s.state, int(t), s.day])
 	print("idle run: ", s.state, " at ", int(t), "s, day ", s.day, ", enemies ", s.enemies.size())
 
 	print("failed: ", failed)

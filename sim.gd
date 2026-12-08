@@ -64,6 +64,7 @@ var boss_run := false  # 這局有頭目
 var threat := 0  # 威脅等級: 打倒頭目的次數, 越高怪越強
 var boss_killed := false
 var hero_kind := "獵人"
+var difficulty := "普通"
 var locked: Array = []  # 還沒在鐵匠鋪解鎖的武器, 不會出現在升級選項
 
 var level := 1
@@ -91,13 +92,14 @@ var quake := 0.0
 var hero_hit := 0.0
 
 
-func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人") -> void:  # upgrades: 局外強化等級
+func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
 		rng.randomize()
 	state = "play"
 	hero_kind = hero_name
+	difficulty = difficulty_name
 	night = false
 	day = 1
 	clock = D.DAY_LEN
