@@ -41,6 +41,7 @@ const DECK_HERO := 0.5  # 甲板上的人物、建築、主堡縮小倍率
 const DECK_BUILD := 0.7
 const DECK_KEEP := 0.62
 const WHEELS := [Vector2(212, 800), Vector2(510, 800), Vector2(910, 800), Vector2(1130, 800)]
+const Sfx := preload("res://sfx.gd")
 # 角色: 起始武器, 生命, 速度, 技能 (空白鍵)
 const HEROES := {
 	"獵人": {"weapon": "弓", "hp": 100.0, "speed": 220.0, "skill": "箭雨", "cd": 12.0, "note": "跑得快，技能射附近所有怪"},
@@ -177,6 +178,13 @@ var grounds: Array = []
 var face_left := false
 var facing := "side"  # up / down / side
 var moving := false
+# 打擊感
+var pops: Array = []  # 怪死掉炸開的碎片
+var quake := 0.0  # 畫面震動強度
+var hit_flash := 0.0  # 玩家被打的紅閃
+var sounds := {}
+var speakers: Array = []
+var last_played := {}
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -231,8 +239,32 @@ func _ready() -> void:
 	frame(layer, PanelContainer.new(), hud, 13, Control.PRESET_TOP_LEFT)
 	frame(layer, PanelContainer.new(), hint, 13, Control.PRESET_BOTTOM_LEFT)
 	frame(layer, menu_box, menu, 18, Control.PRESET_CENTER)
+	sounds = Sfx.all()
+	for i in 12:
+		var speaker := AudioStreamPlayer.new()
+		speaker.volume_db = -10.0
+		add_child(speaker)
+		speakers.append(speaker)
 	reset()
 	selecting = true
+
+# 同一種聲音太密就跳過, 避免一群怪同時被打時爆音
+func play(id: String, gap := 0.05) -> void:
+	if speakers.is_empty():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - last_played.get(id, -1.0) < gap:
+		return
+	last_played[id] = now
+	for speaker in speakers:
+		if not speaker.playing:
+			speaker.stream = sounds[id]
+			speaker.pitch_scale = randf_range(0.9, 1.1)
+			speaker.play()
+			return
+
+func shake(amount: float) -> void:
+	quake = maxf(quake, amount)
 
 func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, where: int) -> void:
 	var box := StyleBoxFlat.new()
@@ -266,6 +298,9 @@ func reset() -> void:
 	swing = 0.0
 	target_node = null
 	floats = []
+	pops = []
+	quake = 0.0
+	hit_flash = 0.0
 	player = Vector2(0, 100)
 	aboard = false
 	down = 0.0
@@ -378,6 +413,8 @@ func _process(delta: float) -> void:
 	step(delta, move.normalized())
 	camera.zoom = Vector2.ONE * (BOARD_ZOOM if aboard else FIELD_ZOOM)
 	camera.position = beast + Vector2(52, 36) if aboard else (player + (beast + Vector2(60, -40) - player).limit_length(150) * 0.6).round()
+	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * quake if not aboard else Vector2.ZERO
+	quake = move_toward(quake, 0.0, 30.0 * delta)
 	update_light()
 	update_hud()
 	queue_redraw()
@@ -457,6 +494,16 @@ func step(delta: float, move: Vector2) -> void:
 	for f in floats:
 		f.t -= delta
 	floats = floats.filter(func(f): return f.t > 0)
+	for p in pops:
+		p.t -= delta
+	pops = pops.filter(func(p): return p.t > 0)
+	hit_flash = maxf(0.0, hit_flash - delta)
+	for m in monsters:
+		m.flash = maxf(0.0, m.get("flash", 0.0) - delta)
+		var kb: Vector2 = m.get("kb", Vector2.ZERO)
+		if kb != Vector2.ZERO:  # 被打退
+			m.pos = travel(m.pos, kb * delta)
+			m.kb = kb.move_toward(Vector2.ZERO, 1400 * delta)
 	for n in nodes:
 		n.shake = maxf(0.0, n.shake - delta)
 	if not night:  # 白天巨獸慢慢往前走
@@ -502,6 +549,10 @@ func step(delta: float, move: Vector2) -> void:
 		m.pos = travel(m.pos, m.pos.direction_to(target) * (60.0 + day * 3) * delta)
 		if chase and m.pos.distance_to(player) < 22:
 			hp -= 15 * delta
+			if hit_flash <= 0:
+				hit_flash = 0.25
+				shake(4.0)
+				play("hurt", 0.25)
 		elif m.pos.distance_to(beast) < 52:
 			fort -= 8 * delta
 		if terrain_at(m.pos) == "熔岩" and not over_beast(m.pos):
@@ -527,7 +578,7 @@ func step(delta: float, move: Vector2) -> void:
 
 func spawn_wave() -> void:
 	var side := randf() * TAU  # 每一波從一個方向湧來
-	for i in 3 + day * 2 + wave:
+	for i in 5 + day * 3 + wave * 2:
 		var from := beast + Vector2.from_angle(side + randf_range(-0.7, 0.7)) * randf_range(620, 760)
 		monsters.append({"pos": from, "hp": 15.0 + day * 5})
 
@@ -566,14 +617,28 @@ func shoot(from: Vector2, reach: float, power: float, splash := 0.0) -> bool:
 	var at: Vector2 = best.pos
 	for m in monsters.duplicate():
 		if is_same(m, best) or at.distance_to(m.pos) < splash:
-			hurt(m, power)
+			hurt(m, power, from)
+	if splash > 0:
+		play("boom", 0.15)
 	return true
 
-func hurt(m: Dictionary, power: float) -> void:
+# from: 攻擊從哪裡來, 怪會往反方向退; 不給就不擊退
+func hurt(m: Dictionary, power: float, from = null) -> void:
 	m.hp -= power
+	if power >= 1.0:  # 士兵和熔岩每格的小傷害不閃不跳字
+		m.flash = 0.1
+		if floats.size() < 80:
+				floats.append({"pos": m.pos + Vector2(randf_range(-14, 14), 30), "text": str(roundi(power)), "t": 0.5, "life": 0.5, "size": 16, "color": Color("ffffff")})
+		play("hit")
+	if from != null and from != m.pos:
+		m.kb = (m.pos - from).normalized() * minf(120.0 + power * 12.0, 420.0)
 	if m.hp <= 0:
 		gems.append(m.pos)
 		monsters.erase(m)
+		pops.append({"pos": m.pos, "t": 0.35})
+		play("kill", 0.06)
+		if m.pos.distance_to(player) < 320:
+			shake(1.5)
 
 func axe_reach() -> float:
 	return 55.0 + weapons.get("旋斧", 0) * 10
@@ -590,7 +655,7 @@ func attack(delta: float) -> void:
 		elif w == "旋斧":
 			for m in monsters.duplicate():
 				if player.distance_to(m.pos) < axe_reach():
-					hurt(m, damage * (0.4 + lv * 0.2))
+					hurt(m, damage * (0.4 + lv * 0.2), player)
 			cds[w] = 0.5
 		else:
 			var near := monsters.filter(func(m): return player.distance_to(m.pos) < 400)
@@ -600,6 +665,8 @@ func attack(delta: float) -> void:
 				hurt(m, damage * 2)
 			if not near.is_empty():
 				cds[w] = 2.0
+				shake(3.0)
+				play("zap")
 
 func collect(delta: float) -> void:
 	var left: Array = []
@@ -609,13 +676,14 @@ func collect(delta: float) -> void:
 			g = g.move_toward(player, 400 * delta)
 		if player.distance_to(g) < 16:
 			got += 1
+			play("gem", 0.03)
 		else:
 			left.append(g)
 	gems = left
 	gain(got)
 
 func need() -> int:
-	return 3 + level * 2
+	return 5 + level * 3  # 怪變多, 經驗需求跟著拉高
 
 func gain(amount: int) -> void:
 	xp += amount
@@ -628,6 +696,7 @@ func gain(amount: int) -> void:
 				pool.append(w)
 		pool.shuffle()
 		picks = pool.slice(0, 3)
+		play("level", 0.0)
 
 func pick(i: int) -> void:
 	var p: String = picks[i]
@@ -649,16 +718,18 @@ func use_skill() -> void:
 		return
 	skill_cd = HEROES[hero].cd
 	burst = 0.35
+	shake(8.0)
+	play("boom", 0.0)
 	if hero == "獵人":
 		for m in monsters.duplicate():
 			if player.distance_to(m.pos) < 300:
 				shots.append([player, m.pos])
-				hurt(m, damage * 2)
+				hurt(m, damage * 2, player)
 	elif hero == "蠻兵":
 		for m in monsters.duplicate():
 			if player.distance_to(m.pos) < 160:
 				m.pos = out_of_rocks(m.pos + player.direction_to(m.pos) * 120)
-				hurt(m, damage * 3)
+				hurt(m, damage * 3, player)
 	else:
 		frozen = 4.0
 
@@ -918,11 +989,11 @@ func draw_motes(now: float) -> void:
 		draw_rect(Rect2((player + at).snapped(Vector2.ONE * Art.PX), Vector2.ONE * (4 if i % 3 == 0 else 2)), color)
 
 # 置中畫一張像素圖, 位置對齊像素格
-func put(id: String, at: Vector2, flip := false) -> void:
+func put(id: String, at: Vector2, flip := false, tint := Color.WHITE) -> void:
 	var t: Texture2D = tex[id]
 	var size := t.get_size()
 	var corner := (at - size / 2).snapped(Vector2.ONE * Art.PX)
-	draw_texture_rect(t, Rect2(corner, Vector2(-size.x if flip else size.x, size.y)), false)
+	draw_texture_rect(t, Rect2(corner, Vector2(-size.x if flip else size.x, size.y)), false, tint)
 
 func bar(at: Vector2, width: float, ratio: float, color: Color) -> void:
 	var corner := (at - Vector2(width / 2, 0)).snapped(Vector2.ONE * Art.PX)
@@ -949,13 +1020,13 @@ func draw_node(n: Dictionary) -> void:
 			draw_rect(Rect2((n.pos + away + Vector2(0, -16)).snapped(Vector2.ONE * Art.PX), Vector2.ONE * 6), chip)
 
 # 畫士兵, feet = 腳底位置; depth > 0 代表下半身泡在水裡
-func draw_soldier(anim: String, index: int, feet: Vector2, flip := false, depth := 0.0, size := 1.0) -> void:
+func draw_soldier(anim: String, index: int, feet: Vector2, flip := false, depth := 0.0, size := 1.0, tint := Color.WHITE) -> void:
 	var f: Array = FRAMES[anim][index]
 	var src := Rect2(f[0], f[1], f[2], f[3] - depth / HERO_SCALE)
 	# 側面攻擊格含劍, 對齊身體而不是整格中心
 	var middle: float = 38.0 if anim == "attack_side" else f[2] / 2.0
 	draw_set_transform(feet.snapped(Vector2.ONE * Art.PX), 0, Vector2(-1 if flip else 1, 1) * HERO_SCALE * size)
-	draw_texture_rect_region(tex["soldier_png"], Rect2(Vector2(-middle, -f[3]), src.size), src)
+	draw_texture_rect_region(tex["soldier_png"], Rect2(Vector2(-middle, -f[3]), src.size), src, tint)
 	draw_set_transform(Vector2.ZERO)
 
 # [動畫名, 第幾格, 是否左右翻轉]
@@ -983,7 +1054,7 @@ func draw_hero(now: float) -> void:
 			draw_set_transform(Vector2.ZERO)
 	else:
 		shadow(player + Vector2(0, 30), 36)
-		draw_soldier(pose[0], pose[1], player + Vector2(0, 34), pose[2])
+		draw_soldier(pose[0], pose[1], player + Vector2(0, 34), pose[2], 0.0, 1.0, Color(3.0, 0.6, 0.6) if hit_flash > 0.15 else Color.WHITE)
 	if target_node != null:  # 揮工具
 		var side := 1.0 if target_node.pos.x >= player.x else -1.0
 		var angle := lerpf(-1.9, 0.7, 1.0 - clampf(swing / SWING, 0, 1))
@@ -1163,17 +1234,29 @@ func _draw() -> void:
 		put("gem", g + Vector2(0, sin(now * 5 + g.x) * 3))
 	for m in monsters:
 		shadow(m.pos + Vector2(0, 18), 36)
-		put("monster" if int(now * 5 + m.pos.x / 50) % 2 == 0 else "monster2", m.pos, m.pos.x > beast.x)
+		put("monster" if int(now * 5 + m.pos.x / 50) % 2 == 0 else "monster2", m.pos, m.pos.x > beast.x, Color(8, 8, 8) if m.get("flash", 0.0) > 0 else Color.WHITE)
 		if frozen > 0:
 			draw_rect(Rect2((m.pos - Vector2.ONE * 24).snapped(Vector2.ONE * Art.PX), Vector2.ONE * 48), Color(0.5, 0.85, 1.0, 0.4))
 	for s in shots:
 		draw_line(s[0], s[1], Color("ffd45e"), 4)
 		draw_rect(Rect2(s[1] - Vector2.ONE * 8, Vector2.ONE * 16), Color("fff3c0"))
+	for p in pops:  # 碎片往外飛
+		var spread: float = (0.35 - p.t) / 0.35
+		for i in 8:
+			var at: Vector2 = p.pos + Vector2.from_angle(i * TAU / 8 + p.pos.x) * (8 + spread * 46) + Vector2(0, spread * spread * 30)
+			var size: float = 10.0 * (1.0 - spread) + 2
+			draw_rect(Rect2((at - Vector2.ONE * size / 2).snapped(Vector2.ONE * Art.PX), Vector2.ONE * size), Color("6a3c8e") if i % 2 == 0 else Color("8ff0ff"))
 	if over_beast(player):
 		draw_hero(now)
 	draw_ground_things(false, now)
 	for f in floats:
-		draw_string(ThemeDB.fallback_font, f.pos + Vector2(-30, -60 - (1.2 - f.t) * 40), f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff3c0"))
+		var life: float = f.get("life", 1.2)
+		var size: int = f.get("size", 22)
+		var color: Color = f.get("color", Color("fff3c0"))
+		color.a = clampf(f.t / life * 2.0, 0.0, 1.0)
+		var at: Vector2 = f.pos + Vector2(-size, -60 - (life - f.t) / life * 40)
+		draw_string_outline(ThemeDB.fallback_font, at, f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0.07, 0.05, 0.1, color.a))
+		draw_string(ThemeDB.fallback_font, at, f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 	if night:
 		# 黑潮: 巨獸周圍的地面翻起黑浪
 		for i in 420:

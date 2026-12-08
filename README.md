@@ -23,8 +23,15 @@ git clone https://github.com/j0908966609-cmd/sparcode-monster-game.git
 ```
 安裝後打開 Godot 確認版本是 4.7.x；若 winget 裝到更新的版本，改從 Godot 官網的舊版下載頁安裝 4.7.2（兩人必須同版本，見決策紀錄 D-005）。
 
+## 第一次安裝（Mac 終端機）
+```
+brew install --cask godot
+xcode-select --install
+git clone https://github.com/j0908966609-cmd/sparcode-monster-game.git
+```
 ## 執行
-雙擊 `開始遊戲.cmd`，或用 Godot 開啟 `project.godot` 後按 F5。
+Windows 雙擊 `開始遊戲.cmd`，Mac 雙擊 `開始遊戲.command`。
+也可以用 Godot 開啟 `project.godot` 後按 F5（Mac 是 ⌘B）。
 
 ## 操作
 - 開局按 1/2/3 選角色，WASD 移動，空白鍵放技能

@@ -74,7 +74,7 @@ func _initialize() -> void:
 	check(g.monsters.is_empty(), "白天沒有怪")
 	g.clock = 0.0
 	g.step(0.01, Vector2.ZERO)
-	check(g.night and g.wave == 1 and g.monsters.size() == 6, "入夜第一波")
+	check(g.night and g.wave == 1 and g.monsters.size() == 10, "入夜第一波")
 	x = g.beast.x
 	g.wave_cd = 0.0
 	g.step(0.01, Vector2.ZERO)
@@ -95,7 +95,18 @@ func _initialize() -> void:
 	g.monsters = [{"pos": g.player + Vector2(100, 0), "hp": 1.0}]
 	g.attack(0.01)
 	check(g.monsters.is_empty() and g.gems.size() == 1, "打死掉經驗")
-	g.gems = [g.player, g.player, g.player, g.player, g.player]
+	check(g.pops.size() == 1, "打死有碎片")
+	var tough := {"pos": g.player + Vector2(40, 0), "hp": 999.0}
+	g.monsters = [tough]
+	g.hurt(tough, 10, g.player)
+	check(tough.flash > 0 and tough.kb.x > 0, "被打會閃白、往後退")
+	var spot0: Vector2 = tough.pos
+	g.step(0.1, Vector2.ZERO)
+	check(tough.pos.x > spot0.x - 1, "擊退蓋過追玩家")
+	g.monsters = []
+	g.gems = []
+	for i in g.need():
+		g.gems.append(g.player)
 	g.collect(0.01)
 	check(g.level == 2 and g.picks.size() == 3, "撿滿經驗升級三選一")
 	var before: float = g.clock
