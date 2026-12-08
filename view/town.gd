@@ -74,7 +74,7 @@ func open() -> void:
 
 
 func refresh() -> void:
-	bones.text = "獸骨 %d" % g.progress.bones
+	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "")
 	scene.queue_redraw()
 
 

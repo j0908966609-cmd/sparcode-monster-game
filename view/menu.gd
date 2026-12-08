@@ -10,6 +10,7 @@ var current := "main"
 var stack := VBoxContainer.new()
 var bones := Label.new()
 var rows := VBoxContainer.new()
+var gate_note: Label
 
 
 func _init(game: Node) -> void:
@@ -49,9 +50,8 @@ func _ready() -> void:
 	button(help, "返回", back)
 
 	var gate := page("gate", "城門")
-	gate.add_child(text("要出城嗎？
-跟著巨獸上路，撐過 %d 個夜晚就贏
-巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN, 20))
+	gate_note = text("", 20)
+	gate.add_child(gate_note)
 	button(gate, "出城", g.start_run)
 	button(gate, "留在城裡", back)
 
@@ -141,6 +141,8 @@ func show_page(id: String) -> void:
 		pages[key].visible = key == id
 	if id == "shop":
 		refresh()
+	if id == "gate":
+		gate_note.text = gate_text()
 	for c in pages[id].get_children():  # 讓鍵盤 (方向鍵 + Enter) 也能操作
 		if c is Button:
 			c.grab_focus()
@@ -198,6 +200,21 @@ func show_result() -> void:
 	var won: bool = sim.state == "won"
 	p.get_child(0).text = "過關！" if won else "巨獸倒下了"
 	var days: int = sim.day if won else sim.day - 1
-	p.add_child(text("撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d\n\n獲得獸骨 %d，共有 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level, maxi(g.last_reward, 0), g.progress.bones], 20))
+	var lines := "撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level]
+	if sim.boss_killed:
+		lines += "\n\n打倒頭目%s！威脅等級升到 %d
+之後夜裡會混進%s，怪物也會更強" % [D.BOSS, g.progress.threat, D.BOSS_MINION]
+	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d" % [maxi(g.last_reward, 0), g.progress.bones], 20))
 	button(p, "回城鎮", g.enter_town)
 	show_page("result")
+
+
+func gate_text() -> String:
+	var t := "要出城嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN
+	if Meta.boss_next(g.progress):
+		t += "\n\n⚠ 這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % D.BOSS
+	else:
+		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
+	if g.progress.threat > 0:
+		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
+	return t

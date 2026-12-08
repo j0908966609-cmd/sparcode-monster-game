@@ -94,7 +94,7 @@ static func beast(g: Game, now: float) -> void:
 static func enemy(g: Game, e: Sim.Enemy) -> void:
 	var info: Dictionary = D.ENEMIES[e.kind]
 	var size: float = info.size
-	var color: Color = {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a")}[e.kind]
+	var color: Color = {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a")}[e.kind]
 	if e.slow > 0.0:
 		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
 	if e.flash > 0.0:
@@ -102,6 +102,9 @@ static func enemy(g: Game, e: Sim.Enemy) -> void:
 	g.draw_set_transform(e.pos + Vector2(0, size), 0, Vector2(1, 0.35))
 	g.draw_circle(Vector2.ZERO, size, Color(0, 0, 0, 0.25))
 	g.draw_set_transform(Vector2.ZERO)
+	if e.kind == D.BOSS or e.kind == D.BOSS_MINION:  # 頭上的角
+		for side in [-1.0, 1.0]:
+			g.draw_colored_polygon(PackedVector2Array([e.pos + Vector2(side * size * 0.3, -size * 0.7), e.pos + Vector2(side * size * 0.9, -size * 1.5), e.pos + Vector2(side * size * 0.75, -size * 0.45)]), Color("f1e3c4"))
 	if e.kind == "重甲":
 		g.draw_rect(Rect2(e.pos - Vector2(size, size), Vector2(size, size) * 2), color)
 	else:

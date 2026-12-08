@@ -25,6 +25,8 @@ static func update(g: Game) -> void:
 			tips = "%s：%s" % D.TOWER_EVOLVED[t.kind]
 	elif sim.down > 0.0:
 		tips = "倒下了，%d 秒後在巨獸旁復活" % ceili(sim.down)
+	elif sim.night and sim.boss() != null:
+		tips = "頭目%s來了！打倒牠天才會亮" % D.BOSS
 	elif sim.night:
 		tips = "黑潮來了！守住巨獸。走到巨獸背上的塔位可以蓋塔"
 	elif sim.clock < 10.0:
@@ -63,6 +65,16 @@ static func overlay(g: Game) -> void:
 	c.draw_rect(Rect2(top.position.x + 12, 44, top.size.x - 24, 6), Color("14101c"))
 	c.draw_rect(Rect2(top.position.x + 12, 44, (top.size.x - 24) * clampf(sim.clock / total, 0.0, 1.0), 6), Color("b9a4ff") if sim.night else Color("ffd27a"))
 
+	# 上方：頭目血條
+	var boss := sim.boss()
+	if boss != null:
+		var bar_box := Rect2(size.x / 2 - 260, 70, 520, 40)
+		panel(c, bar_box)
+		c.draw_string(font, bar_box.position + Vector2(12, 26), D.BOSS, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ff8a8a"))
+		var fill := Rect2(bar_box.position + Vector2(90, 13), Vector2(bar_box.size.x - 104, 14))
+		c.draw_rect(fill, Color("14101c"))
+		c.draw_rect(Rect2(fill.position, Vector2(fill.size.x * clampf(boss.hp / boss.max_hp, 0.0, 1.0), fill.size.y)), Color("d94a4a"))
+
 	# 右下：小地圖, 以巨獸為中心
 	var map := Rect2(size.x - 230, size.y - 150, 220, 140)
 	panel(c, map)
@@ -73,7 +85,8 @@ static func overlay(g: Game) -> void:
 	for cr in sim.crystals:
 		c.draw_rect(Rect2(to_map.call(cr.pos) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("5dffa0"))
 	for e in sim.enemies:
-		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(1, 1), Vector2(2, 2)), Color("ff5a5a"))
+		var dot := 4.0 if e.kind == D.BOSS else 1.0
+		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ff5a5a"))
 	c.draw_circle(to_map.call(sim.beast), 6, Color("ffb347"))
 	c.draw_circle(to_map.call(sim.hero), 3.5, Color("7dff6a"))
 

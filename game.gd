@@ -31,7 +31,7 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var main_menu: CanvasLayer
 var town: CanvasLayer
@@ -77,7 +77,7 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
-	sim.reset(0, progress.lv)
+	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat)
 	last_reward = -1
 	clear_fx()
 	started = true
@@ -98,6 +98,8 @@ func load_progress() -> void:
 		var lv = cfg.get_value("meta", "lv", {})
 		if lv is Dictionary:
 			progress.lv = lv
+		progress.runs = int(cfg.get_value("meta", "runs", 0))
+		progress.threat = int(cfg.get_value("meta", "threat", 0))
 		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
 		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
 	apply_settings()
@@ -108,6 +110,8 @@ func save_progress() -> void:
 	cfg.load(SAVE)  # 保留檔案裡其他段落
 	cfg.set_value("meta", "bones", progress.bones)
 	cfg.set_value("meta", "lv", progress.lv)
+	cfg.set_value("meta", "runs", progress.runs)
+	cfg.set_value("meta", "threat", progress.threat)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.save(SAVE)
@@ -165,6 +169,9 @@ func _process(delta: float) -> void:
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.reward(sim)
 		progress.bones += last_reward
+		progress.runs += 1
+		if sim.boss_killed:
+			progress.threat += 1
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
 		started = false
