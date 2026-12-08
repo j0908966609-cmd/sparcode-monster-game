@@ -1,7 +1,8 @@
 """產生「開發進度」網頁 (一個自己就能打開的 HTML 檔)。
 
 GitHub 上由 .github/workflows/dashboard.yml 在有人推送、開 PR、合併時執行，
-把網頁存到 dashboard 分支。成員雙擊 看進度.command / 看進度.cmd 打開。
+把網頁存到 dashboard 分支。成員雙擊 看進度.command / 看進度.cmd 打開，
+視窗開著時每分鐘再抓一次，網頁也每分鐘重新載入。
 只用 Python 標準函式庫和 GitHub Actions 內建的 gh 指令。
 
 本機試跑：
@@ -417,7 +418,7 @@ summary {{ cursor:pointer; color:var(--sub); }}
 </style>
 </head>
 <body><div class="wrap">
-<header><h1>巨獸背上｜開發進度</h1><span class="meta">資料時間 {when_text(data["generated"])}（台灣時間）・重新雙擊「看進度」就會更新</span></header>
+<header><h1>巨獸背上｜開發進度</h1><span class="meta">資料時間 {when_text(data["generated"])}（台灣時間）・「看進度」的視窗開著時，這頁每分鐘自動更新</span></header>
 
 <div class="headline {headline[0]}"><b>{esc(headline[1])}</b><p>{esc(headline[2])}</p>{warn_html}</div>
 
@@ -442,7 +443,26 @@ summary {{ cursor:pointer; color:var(--sub); }}
 </dl>
 </section>
 </div>
-<script>var t=document.getElementById("track"); if(t) t.scrollLeft=t.scrollWidth;</script>
+<script>
+// 每分鐘重新載入 (看進度 的視窗會在背景把這個檔案換成最新版)。
+// 重新載入後回到原本捲到的位置; 有展開的「說明」「檔案」時先不重載, 免得被收起來。
+(function () {{
+  var t = document.getElementById("track");
+  var saved = JSON.parse(sessionStorage.getItem("progress-scroll") || "null");
+  if (saved) {{
+    window.scrollTo(0, saved.y);
+    if (t) t.scrollLeft = saved.atEnd ? t.scrollWidth : saved.x;
+  }} else if (t) {{
+    t.scrollLeft = t.scrollWidth;
+  }}
+  setInterval(function () {{
+    if (document.querySelector("details[open]")) return;
+    var atEnd = t ? t.scrollLeft + t.clientWidth >= t.scrollWidth - 5 : true;
+    sessionStorage.setItem("progress-scroll", JSON.stringify({{ y: window.scrollY, x: t ? t.scrollLeft : 0, atEnd: atEnd }}));
+    location.reload();
+  }}, 60000);
+}})();
+</script>
 </body></html>
 """
 
