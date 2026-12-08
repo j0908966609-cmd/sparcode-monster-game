@@ -4,6 +4,11 @@ Godot 4.7.2 的 2D roguelite 塔防原型。
 
 故事背景「黑潮紀元」：黑潮每晚吞沒大地，倖存的人住在巨獸背上不斷遷徙。
 
+## 製作企劃書（開工前先讀）
+- [`docs/製作企劃書.md`](docs/製作企劃書.md)：製作流程、分工、協作方式、機制、美術與音效規格。接下來兩週要做的事在第 12 節。
+- [`docs/決策紀錄.md`](docs/決策紀錄.md)：已確認與提議中的決策。
+- [`AGENTS.md`](AGENTS.md)：AI Agent 的工作規則（Claude Code 會透過 `CLAUDE.md` 自動讀取）。
+
 ## 研發參考文件（做設計、定價、行銷決策前先查）
 - 主報告：[`reports/倖存者類遊戲 Steam 市場與設計研究.md`](reports/倖存者類遊戲%20Steam%20市場與設計研究.md)（2026-12-08）。開頭有結論摘要與「要決定什麼 → 看哪些編號」對照表；引用時用報告裡的固定編號（F-…、R-…、U-…、V-…）。
 - 原始研究筆記：`research_notes/倖存者類遊戲 Steam 市場與設計研究/`（12 份，每份開頭有決策摘要）。
@@ -16,6 +21,8 @@ winget install -e --id GodotEngine.GodotEngine
 winget install -e --id Git.Git
 git clone https://github.com/j0908966609-cmd/sparcode-monster-game.git
 ```
+安裝後打開 Godot 確認版本是 4.7.x；若 winget 裝到更新的版本，改從 Godot 官網的舊版下載頁安裝 4.7.2（兩人必須同版本，見決策紀錄 D-005）。
+
 ## 執行
 雙擊 `開始遊戲.cmd`，或用 Godot 開啟 `project.godot` 後按 F5。
 
@@ -27,6 +34,4 @@ git clone https://github.com/j0908966609-cmd/sparcode-monster-game.git
 - 結束後按 R 重來
 
 ## 兩人協作規則
-1. 開始改之前：`git pull`
-2. 改完：`git add -A`、`git commit -m "改了什麼"`、`git push`
-3. 兩人不要同時改同一個檔案（目前遊戲邏輯都在 `main.gd`），先講好。
+改用企劃書第 9 節的流程：每個任務開分支（`a/…` 或 `b/…`）、開 Pull Request，由另一位成員執行遊戲後合併，不直接推到 `main`。G1 之前 `main.gd` 只由企劃書 8.2 指定的人修改。
