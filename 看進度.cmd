@@ -4,6 +4,9 @@ rem 之後每分鐘再抓一次 (網頁自己也每分鐘重新載入)。關掉�
 chcp 65001 >nul
 cd /d "%~dp0"
 set "OUT=%TEMP%\sparcode-progress.html"
+rem 試玩版, 進度網頁上的「試玩最新版」會打開它
+set "PLAY=%TEMP%\sparcode-play.html"
+set "PLAYED="
 call :fetch
 if errorlevel 1 goto fail
 start "" "%OUT%"
@@ -19,6 +22,13 @@ goto loop
 git fetch -q origin dashboard 2>nul || exit /b 1
 git show origin/dashboard:index.html > "%OUT%.tmp" 2>nul || exit /b 1
 move /y "%OUT%.tmp" "%OUT%" >nul || exit /b 1
+rem 試玩版只有在 main 更新後才會變, 有變才重新存 (檔案比較大)
+git fetch -q origin play 2>nul || exit /b 0
+set "SHA="
+for /f %%i in ('git rev-parse origin/play 2^>nul') do set "SHA=%%i"
+if "%SHA%"=="%PLAYED%" if exist "%PLAY%" exit /b 0
+git show origin/play:play.html > "%PLAY%.tmp" 2>nul || exit /b 0
+move /y "%PLAY%.tmp" "%PLAY%" >nul && set "PLAYED=%SHA%"
 exit /b 0
 
 :fail

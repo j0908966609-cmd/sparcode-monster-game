@@ -1,13 +1,23 @@
 #!/bin/bash
-# 打開開發進度網頁 (Mac)：從 GitHub 抓最新的進度網頁, 用瀏覽器打開,
+# 打開開發進度網頁 (Mac)：從 GitHub 抓最新的進度網頁和試玩版, 用瀏覽器打開,
 # 之後每分鐘再抓一次 (網頁自己也每分鐘重新載入)。關掉這個視窗就停止更新。
 cd "$(dirname "$0")" || exit 1
 out="${TMPDIR:-/tmp}/sparcode-進度.html"
+play="${TMPDIR:-/tmp}/sparcode-play.html"  # 試玩版, 進度網頁上的「試玩最新版」會打開它
+played=""
 
 fetch_page() {
 	git fetch -q origin dashboard 2>/dev/null &&
 		git show origin/dashboard:index.html > "$out.tmp" 2>/dev/null &&
-		mv "$out.tmp" "$out"
+		mv "$out.tmp" "$out" || return 1
+	# 試玩版只有在 main 更新後才會變, 有變才重新存 (檔案比較大)
+	if git fetch -q origin play 2>/dev/null; then
+		sha="$(git rev-parse origin/play)"
+		if [ "$sha" != "$played" ] || [ ! -f "$play" ]; then
+			git show origin/play:play.html > "$play.tmp" 2>/dev/null && mv "$play.tmp" "$play" && played="$sha"
+		fi
+	fi
+	return 0
 }
 
 if ! fetch_page; then
