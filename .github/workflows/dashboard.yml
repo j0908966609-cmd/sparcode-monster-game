@@ -1,0 +1,46 @@
+# 開發進度網頁：有人推送、開 PR、合併、刪分支、測試跑完時重新產生，
+# 存到 dashboard 分支。成員雙擊 看進度.command（Mac）/ 看進度.cmd（Windows）打開。
+# repo 是私人的，所以只有成員抓得到。
+name: 進度網頁
+
+on:
+  push:
+    branches-ignore: [dashboard]
+  pull_request:
+    types: [opened, reopened, synchronize, closed, ready_for_review, converted_to_draft, edited]
+  delete:
+  workflow_run:
+    workflows: ["測試"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # 寫 dashboard 分支
+  pull-requests: read
+  checks: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 產生網頁
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/dashboard.py --out "$RUNNER_TEMP/index.html"
+
+      # dashboard 分支只放一個檔案、只留一個提交（每次整個換掉），不會越長越大
+      - name: 存到 dashboard 分支
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir site && mv index.html site/ && cd site
+          git init -q -b dashboard
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -q -m "進度網頁 $(TZ=Asia/Taipei date '+%m/%d %H:%M')"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dashboard
