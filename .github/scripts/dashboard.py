@@ -20,8 +20,8 @@ from datetime import datetime, timedelta, timezone
 TAIPEI = timezone(timedelta(hours=8))
 HISTORY_SHOWN = 30  # 時間線上列幾次合併
 
-# GitHub 帳號 -> 網頁上顯示的稱呼 (和 docs/立案/立案結論.md 一致)
-MEMBERS = {"jefferysha0627": "成員一", "j0908966609-cmd": "成員二"}
+# GitHub 帳號 -> 網頁上顯示的名字
+MEMBERS = {"jefferysha0627": "沙子軒", "j0908966609-cmd": "蔡凱昀"}
 
 # 檔案 -> 遊戲的哪個部分 (由上往下比對, 先符合的算; 順序也是顯示順序)
 AREAS = [
