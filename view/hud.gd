@@ -1,5 +1,5 @@
 extends RefCounted
-# 畫面上的資訊：左上血條、上方計時、右下小地圖、左下提示、中間選單
+# 畫面上的資訊：左上血條、上方計時、右下小地圖、左下提示（選單在 view/menu.gd）
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
@@ -30,26 +30,6 @@ static func update(g: Game) -> void:
 	else:
 		tips = "WASD 移動，武器自動攻擊。靠近發光的晶簇會敲碎它，養分帶回巨獸身邊會自動存進去"
 	g.hint.text = tips
-
-	var popup := ""
-	if not g.started:
-		pass  # 主選單在 view/menu.gd
-	elif not sim.picks.is_empty():
-		popup = "升級！按數字選一個"
-		for i in sim.picks.size():
-			var p: String = sim.picks[i]
-			var note: String = D.PASSIVES[p] if D.PASSIVES.has(p) else "%s（Lv%d）" % [D.WEAPONS[p], sim.weapons.get(p, 0) + 1]
-			popup += "\n%d  %s：%s" % [i + 1, p, note]
-	elif sim.state == "won":
-		popup = "撐過 %d 個夜晚，過關！" % D.NIGHTS_TO_WIN + result(g)
-	elif sim.state == "lost":
-		popup = "巨獸倒下了，撐到第 %d 天" % sim.day + result(g)
-	g.menu.text = popup
-	g.menu_box.visible = popup != ""
-
-
-static func result(g: Game) -> String:
-	return "\n獲得獸骨 %d，共有 %d\n\n按 Enter 回主選單" % [maxi(g.last_reward, 0), g.progress.bones]
 
 
 

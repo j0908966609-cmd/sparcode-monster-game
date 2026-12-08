@@ -1,5 +1,5 @@
 extends CanvasLayer
-# 主選單（開始戰役、養成、說明、設定、離開）與暫停選單。按鈕呼叫 game.gd
+# 所有選單：主選單、養成、說明、設定、暫停、升級三選一、結算。按鈕呼叫 game.gd
 
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
@@ -46,7 +46,7 @@ func _ready() -> void:
 	button(shop, "返回", back)
 
 	var help := page("help", "說明")
-	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時按 1、2、3 選一個\n每局結束拿獸骨，在「養成」買永久強化" % D.NIGHTS_TO_WIN, 18))
+	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時點選或按 1、2、3\n每局結束拿獸骨，在「養成」買永久強化" % D.NIGHTS_TO_WIN, 18))
 	button(help, "返回", back)
 
 	var pause := page("pause", "暫停")
@@ -82,6 +82,9 @@ func _ready() -> void:
 			g.save_progress())
 		settings.add_child(full)
 	button(settings, "返回", back)
+
+	page("levelup", "升級！選一個")  # 內容在 show_levelup() 每次重建
+	page("result", "")  # 內容在 show_result() 每次重建
 	show_page("main")
 
 
@@ -89,7 +92,7 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
-	elif current != "main":
+	elif current in ["shop", "help", "settings"]:
 		show_page("pause" if g.started else "main")
 
 
@@ -154,3 +157,37 @@ func refresh() -> void:
 		b.custom_minimum_size.x = 140
 		b.disabled = maxed or g.progress.bones < Meta.cost(g.progress, id)
 		rows.add_child(row)
+
+
+# 清掉一頁除了標題以外的內容
+func clear(id: String) -> VBoxContainer:
+	var p: VBoxContainer = pages[id]
+	for c in p.get_children().slice(1):
+		p.remove_child(c)
+		c.queue_free()
+	return p
+
+
+func show_levelup() -> void:
+	var p := clear("levelup")
+	var sim = g.sim
+	for i in sim.picks.size():
+		var id: String = sim.picks[i]
+		var note: String = D.PASSIVES[id] if D.PASSIVES.has(id) else "%s（Lv%d）" % [D.WEAPONS[id], sim.weapons.get(id, 0) + 1]
+		var b := button(p, "%d  %s：%s" % [i + 1, id, note], g.choose.bind(i))
+		b.custom_minimum_size.x = 460
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	show_page("levelup")
+
+
+func show_result() -> void:
+	var p := clear("result")
+	var sim = g.sim
+	var won: bool = sim.state == "won"
+	p.get_child(0).text = "過關！" if won else "巨獸倒下了"
+	var days: int = sim.day if won else sim.day - 1
+	p.add_child(text("撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d\n\n獲得獸骨 %d，共有 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level, maxi(g.last_reward, 0), g.progress.bones], 20))
+	button(p, "再來一局", g.start_run)
+	button(p, "養成", show_page.bind("shop"))
+	button(p, "回主選單", show_page.bind("main"))
+	show_page("result")
