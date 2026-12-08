@@ -19,8 +19,9 @@ const MAGNET := 70.0
 
 const TOWERS := {
 	"箭塔": {"cost": 10, "reach": 230.0, "power": 8.0, "cd": 0.55, "splash": 0.0},
-	"砲塔": {"cost": 18, "reach": 190.0, "power": 20.0, "cd": 1.6, "splash": 60.0},
+	"砲塔": {"cost": 18, "reach": 190.0, "power": 20.0, "cd": 1.6, "splash": 90.0},
 }
+const SPLASH_PER_LV := 0.2  # 砲塔每升一級, 爆炸範圍 +20%
 const TOWER_MAX_LV := 3
 
 const ENEMIES := {
@@ -30,6 +31,9 @@ const ENEMIES := {
 	"吐酸者": {"hp": 18.0, "speed": 52.0, "hit": 8.0, "xp": 2, "size": 13.0, "chase": true},
 }
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
+const DAY_AGGRO := 220.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
+const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
+const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
 const SPIT_RANGE := 190.0
 const SPIT_EVERY := 2.4
 

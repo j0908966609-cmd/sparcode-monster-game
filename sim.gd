@@ -18,6 +18,7 @@ class Enemy:
 	var flash := 0.0
 	var kb := Vector2.ZERO
 	var cd := 0.0
+	var awake := false  # 白天的怪醒來前在原地等
 
 class Tower:
 	var kind: String
