@@ -1,0 +1,48 @@
+extends RefCounted
+# 局內升級：經驗、三選一、被動效果
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+
+
+static func need(s: Sim) -> int:
+	return 5 + s.level * 6
+
+
+static func gain(s: Sim, amount: int) -> void:
+	s.xp += amount
+	if not s.picks.is_empty() or s.xp < need(s):
+		return
+	s.xp -= need(s)
+	s.level += 1
+	var pool: Array[String] = []
+	for p in D.PASSIVES:
+		pool.append(p)
+	for w in D.WEAPONS:
+		var owned: bool = s.weapons.has(w)
+		if (owned and s.weapons[w] < D.WEAPON_MAX_LV) or (not owned and s.weapons.size() < D.WEAPON_SLOTS):
+			pool.append(w)
+	# 洗牌 (用自己的亂數, 測試才能重現)
+	for i in range(pool.size() - 1, 0, -1):
+		var j := s.rng.randi() % (i + 1)
+		var tmp := pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	s.picks = pool.slice(0, 3)
+	s.sounds.append("level")
+
+
+static func pick(s: Sim, i: int) -> void:
+	if i < 0 or i >= s.picks.size():
+		return
+	var p := s.picks[i]
+	if D.WEAPONS.has(p):
+		s.weapons[p] = s.weapons.get(p, 0) + 1
+	elif p == "力量":
+		s.power += 0.15
+	elif p == "腳程":
+		s.hero_speed *= 1.12
+	elif p == "磁力":
+		s.magnet += 40.0
+	s.picks = []
+	gain(s, 0)  # 經驗夠就連升

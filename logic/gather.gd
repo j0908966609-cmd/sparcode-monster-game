@@ -1,0 +1,64 @@
+extends RefCounted
+# 採集：晶簇生成、敲碎、撿經驗和養分
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Levelup := preload("res://logic/levelup.gd")
+
+
+static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
+	var x := from_x
+	while x < to_x:
+		x += s.rng.randf_range(90, 180)
+		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
+		var y := s.beast.y + side * s.rng.randf_range(160, 520)  # 離路越遠越多
+		s.crystals.append({"pos": Vector2(x, y), "hp": D.CRYSTAL_HP})
+
+
+# 前方持續長出養分晶簇
+static func grow_ahead(s: Sim) -> void:
+	var ahead := s.beast.x + 1400
+	if s.crystals.is_empty() or s.crystals.back().pos.x < ahead - 300:
+		spawn_crystals(s, ahead - 300, ahead)
+
+
+# 靠近晶簇就會敲 (邊走邊敲, 不用站定); 敲碎掉養分
+static func gather(s: Sim, delta: float) -> void:
+	for c in s.crystals.duplicate():
+		if s.hero.distance_to(c.pos) < 46:
+			c.hp -= 30.0 * delta
+			if c.hp <= 0.0:
+				s.crystals.erase(c)
+				for i in D.CRYSTAL_VALUE:
+					s.orbs.append(c.pos + Vector2(s.rng.randf_range(-20, 20), s.rng.randf_range(-20, 20)))
+				s.sounds.append("crack")
+	# 被甩在後面太遠的晶簇清掉
+	s.crystals = s.crystals.filter(func(c: Dictionary) -> bool: return c.pos.x > s.beast.x - 1500)
+
+
+static func collect(s: Sim, delta: float) -> void:
+	var got_xp := 0
+	var keep: Array[Vector2] = []
+	for g in s.gems:
+		var p := g
+		if s.hero.distance_to(p) < s.magnet:
+			p = p.move_toward(s.hero, 420 * delta)
+		if s.hero.distance_to(p) < 16:
+			got_xp += 1
+		else:
+			keep.append(p)
+	s.gems = keep
+	var keep_orbs: Array[Vector2] = []
+	for o in s.orbs:
+		var p := o
+		if s.hero.distance_to(p) < s.magnet:
+			p = p.move_toward(s.hero, 420 * delta)
+		if s.hero.distance_to(p) < 16:
+			s.carried += 1
+			s.sounds.append("orb")
+		else:
+			keep_orbs.append(p)
+	s.orbs = keep_orbs
+	if got_xp > 0:
+		s.sounds.append("gem")
+		Levelup.gain(s, got_xp)
