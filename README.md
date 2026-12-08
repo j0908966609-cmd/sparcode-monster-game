@@ -24,6 +24,11 @@ godot --headless --path . -s tests/run_tests.gd
 ```
 （Mac 把 `godot` 換成 `/Applications/Godot.app/Contents/MacOS/Godot`；Windows 換成 Godot 的 console 執行檔路徑）
 
+每個 PR 在 GitHub 上也會自動跑一次（`.github/workflows/test.yml`），紅燈不要合併。
+
+### 一起改程式
+兩人都可以改任何功能，流程見 [`docs/協作流程.md`](docs/協作流程.md)（裡面也有每個檔案放什麼）。
+
 ## 規劃文件
 
 - **規劃依據：** [`docs/立案/立案結論.md`](docs/立案/立案結論.md)（一頁企劃、玩法、內容量、美術、分工、預算、時程）

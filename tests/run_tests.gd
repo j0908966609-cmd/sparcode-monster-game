@@ -49,7 +49,21 @@ func bot_move(s: Sim) -> Vector2:
 	return s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 
 
+# 每個 .gd 都要能編譯 (測試沒用到的畫面程式打錯字也會被抓到)
+func check_scripts(dir: String) -> void:
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			var path := dir.path_join(f)
+			var script: GDScript = load(path)
+			check(script != null and script.can_instantiate(), "能編譯 " + path)
+	for sub in DirAccess.get_directories_at(dir):
+		if not sub.begins_with("."):
+			check_scripts(dir.path_join(sub))
+
+
 func _initialize() -> void:
+	check_scripts("res://")
+
 	# 白天巨獸前進, 夜晚停下
 	var s := fresh()
 	var x0 := s.beast.x

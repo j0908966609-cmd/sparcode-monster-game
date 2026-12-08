@@ -1,0 +1,148 @@
+extends RefCounted
+# 繪圖 (全部是暫代的色塊, 素材包到位後再換成圖)
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Game := preload("res://game.gd")
+
+
+static func world(g: Game) -> void:
+	var sim := g.sim
+	var now := Time.get_ticks_msec() / 1000.0
+	ground(g)
+	for c in sim.crystals:
+		var p: Vector2 = c.pos
+		if p.distance_to(g.camera.position) > 1100:
+			continue
+		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
+		g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
+		if c.hp < D.CRYSTAL_HP:
+			bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
+	beast(g, now)
+	for o in sim.orbs:
+		g.draw_circle(o, 6, Color("8cff7a"))
+	for gem in sim.gems:
+		g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
+	for e in sim.enemies:
+		enemy(g, e)
+	for b in sim.bolts:
+		g.draw_circle(b.pos, 7, Color("b6ff3a"))
+	hero(g, now)
+	fx(g)
+
+
+static func ground(g: Game) -> void:
+	var sim := g.sim
+	var view := Rect2(g.camera.position - Vector2(1000, 700), Vector2(2000, 1400))
+	g.draw_rect(view, Color("4f6b3a"))
+	var step := 120.0
+	var start := (view.position / step).floor() * step
+	var y := start.y
+	while y < view.end.y:
+		var x := start.x
+		while x < view.end.x:
+			var wobble := Vector2(sin(x * 0.013 + y) * 30, cos(y * 0.017 + x) * 30)
+			g.draw_rect(Rect2(Vector2(x, y) + wobble, Vector2(10, 4)), Color("5d7c44"))
+			x += step
+		y += step
+	# 巨獸走過的路
+	g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))
+
+
+static func beast(g: Game, now: float) -> void:
+	var sim := g.sim
+	var b := sim.beast
+	var walking := not sim.night and sim.state == "play"
+	var stride := sin(now * 3.0) * 8.0 if walking else 0.0
+	g.draw_set_transform(b + Vector2(0, 70), 0, Vector2(1, 0.3))
+	g.draw_circle(Vector2.ZERO, 170, Color(0, 0, 0, 0.25))
+	g.draw_set_transform(Vector2.ZERO)
+	var leg := Color("6b4a2f")
+	for i in 4:
+		var x := -110.0 + i * 70.0
+		var lift := stride * (1.0 if i % 2 == 0 else -1.0)
+		g.draw_rect(Rect2(b + Vector2(x - 14 + lift, 30 - maxf(0.0, lift)), Vector2(28, 50)), leg)
+	g.draw_set_transform(b, 0, Vector2(1, 0.62))
+	g.draw_circle(Vector2.ZERO, 150, Color("8a6a45"))
+	g.draw_circle(Vector2(0, -10), 128, Color("a2825a"))
+	g.draw_set_transform(Vector2.ZERO)
+	var head := b + Vector2(175, -10 + sin(now * 1.5) * 4.0)
+	g.draw_circle(head, 42, Color("8a6a45"))
+	g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
+	g.draw_rect(Rect2(b + Vector2(-210, -8), Vector2(60, 18)), Color("8a6a45"))
+	for i in D.SLOTS.size():
+		var at := sim.slot_pos(i)
+		var t: Sim.Tower = sim.tower_at(i)
+		if t == null:
+			var near := sim.slot_near_hero() == i
+			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
+		else:
+			var color := Color("d9d2c3") if t.kind == "箭塔" else Color("5c5f6b")
+			g.draw_rect(Rect2(at - Vector2(16, 30), Vector2(32, 40)), color)
+			for l in t.lv:
+				g.draw_rect(Rect2(at + Vector2(-14 + l * 10, -40), Vector2(7, 7)), Color("ffd45e"))
+	bar(g, b + Vector2(0, -120), 160, sim.beast_hp / D.BEAST_HP, Color("ffb347"))
+
+
+static func enemy(g: Game, e: Sim.Enemy) -> void:
+	var info: Dictionary = D.ENEMIES[e.kind]
+	var size: float = info.size
+	var color: Color = {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a")}[e.kind]
+	if e.flash > 0.0:
+		color = Color.WHITE
+	g.draw_set_transform(e.pos + Vector2(0, size), 0, Vector2(1, 0.35))
+	g.draw_circle(Vector2.ZERO, size, Color(0, 0, 0, 0.25))
+	g.draw_set_transform(Vector2.ZERO)
+	if e.kind == "重甲":
+		g.draw_rect(Rect2(e.pos - Vector2(size, size), Vector2(size, size) * 2), color)
+	else:
+		g.draw_circle(e.pos, size, color)
+	g.draw_circle(e.pos + Vector2(-size * 0.35, -size * 0.2), maxf(2.0, size * 0.18), Color("8ff0ff"))
+	g.draw_circle(e.pos + Vector2(size * 0.35, -size * 0.2), maxf(2.0, size * 0.18), Color("8ff0ff"))
+	if e.hp < e.max_hp and e.kind == "重甲":
+		bar(g, e.pos + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
+
+
+static func hero(g: Game, now: float) -> void:
+	var sim := g.sim
+	if sim.down > 0.0:
+		return
+	var p := sim.hero
+	g.draw_set_transform(p + Vector2(0, 16), 0, Vector2(1, 0.35))
+	g.draw_circle(Vector2.ZERO, 16, Color(0, 0, 0, 0.3))
+	g.draw_set_transform(Vector2.ZERO)
+	var color := Color("4aa3ff") if sim.hero_hit <= 0.15 else Color("ff5a5a")
+	g.draw_circle(p, 15, color)
+	g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4), 4, Color.WHITE)
+	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / D.HERO_HP, Color("7dff6a"))
+	if sim.weapons.has("旋斧"):
+		var n: int = sim.weapons["旋斧"]
+		for i in n:
+			var at := p + Vector2.from_angle(now * 6.0 + TAU * i / n) * sim.axe_reach()
+			g.draw_rect(Rect2(at - Vector2(8, 8), Vector2(16, 16)), Color("c9ced8"))
+
+
+static func fx(g: Game) -> void:
+	for s in g.fx_shots:
+		g.draw_line(s[0], s[1], Color("ffd45e"), 3)
+	for b in g.fx_bursts:
+		var grow: float = 1.0 - b[2] / 0.25
+		g.draw_arc(b[0], b[1] * (0.4 + 0.6 * grow), 0, TAU, 40, Color(1.0, 0.6, 0.2, 1.0 - grow), 6)
+	for p in g.fx_pops:
+		var spread: float = (0.35 - p[1]) / 0.35
+		for i in 8:
+			var at: Vector2 = p[0] + Vector2.from_angle(i * TAU / 8 + p[0].x) * (8 + spread * 46) + Vector2(0, spread * spread * 30)
+			var size: float = 10.0 * (1.0 - spread) + 2.0
+			g.draw_rect(Rect2(at - Vector2.ONE * size / 2, Vector2.ONE * size), Color("6a3c8e") if i % 2 == 0 else Color("8ff0ff"))
+	var font := ThemeDB.fallback_font
+	for h in g.fx_hits:
+		var alpha: float = clampf(h[2] / 0.5 * 2.0, 0.0, 1.0)
+		var at: Vector2 = h[0] + Vector2(-8, -(0.5 - h[2]) * 60)
+		g.draw_string_outline(font, at, h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.07, 0.05, 0.1, alpha))
+		g.draw_string(font, at, h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, alpha))
+
+
+static func bar(g: Game, at: Vector2, width: float, ratio: float, color: Color) -> void:
+	var corner := at - Vector2(width / 2, 0)
+	g.draw_rect(Rect2(corner - Vector2(2, 2), Vector2(width + 4, 10)), Color("14101c"))
+	g.draw_rect(Rect2(corner, Vector2(width * clampf(ratio, 0.0, 1.0), 6)), color)

@@ -1,0 +1,31 @@
+extends RefCounted
+# 英雄：移動、存養分、受傷、倒下與復活
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+
+
+static func move(s: Sim, delta: float, dir: Vector2) -> void:
+	if s.down > 0.0:
+		s.down -= delta
+		if s.down <= 0.0:
+			s.hero = s.beast + Vector2(0, 140)
+			s.hero_hp = D.HERO_HP
+		return
+	s.hero += dir.limit_length(1.0) * s.hero_speed * delta
+	if s.hero.distance_to(s.beast) < D.BEAST_REACH and s.carried > 0:
+		s.stored += s.carried
+		s.carried = 0
+		s.sounds.append("store")
+	if s.hero_hp <= 0.0:
+		s.down = D.HERO_DOWN
+		s.carried = s.carried / 2  # 倒下掉一半
+		s.sounds.append("down")
+
+
+static func hurt(s: Sim, amount: float) -> void:
+	s.hero_hp -= amount
+	if s.hero_hit <= 0.0:
+		s.hero_hit = 0.25
+		s.quake = maxf(s.quake, 4.0)
+		s.sounds.append("hurt")
