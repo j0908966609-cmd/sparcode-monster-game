@@ -1,5 +1,5 @@
 extends RefCounted
-# 畫面上的文字：左上狀態、左下提示、中間選單
+# 畫面上的資訊：左上血條、上方計時、右下小地圖、左下提示、中間選單
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
@@ -8,16 +8,7 @@ const Game := preload("res://game.gd")
 
 static func update(g: Game) -> void:
 	var sim := g.sim
-	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
-	var text := "%s  剩 %d 秒\n巨獸 %d/%d   背上養分 %d\n英雄 %d/%d   身上養分 %d\n等級 %d（%d/%d）" % [
-		phase, ceili(sim.clock), ceili(maxf(sim.beast_hp, 0.0)), sim.beast_max, sim.stored,
-		ceili(maxf(sim.hero_hp, 0.0)), sim.hero_max, sim.carried, sim.level, sim.xp, sim.need()]
-	var gear := PackedStringArray()
-	for w in sim.weapons:
-		gear.append("%s Lv%d" % [w, sim.weapons[w]])
-	text += "\n" + "  ".join(gear)
-	g.hud.text = text
-	g.hud.get_parent().visible = g.started
+	g.hud.visible = g.started
 	g.hint.get_parent().visible = g.started
 
 	var tips := ""
@@ -60,3 +51,60 @@ static func update(g: Game) -> void:
 static func result(g: Game) -> String:
 	return "\n獲得獸骨 %d，共有 %d\n\n按 Enter 回主選單" % [maxi(g.last_reward, 0), g.progress.bones]
 
+
+
+# ---- 戰鬥時常駐的資訊 ----
+
+static func overlay(g: Game) -> void:
+	var c := g.hud
+	var sim := g.sim
+	var font := ThemeDB.fallback_font
+	var size := c.size
+
+	# 左上：英雄、巨獸、經驗
+	panel(c, Rect2(10, 10, 300, 150))
+	meter(c, font, Vector2(22, 22), "英雄", sim.hero_hp, sim.hero_max, Color("7dff6a"))
+	meter(c, font, Vector2(22, 52), "巨獸", sim.beast_hp, sim.beast_max, Color("ffb347"))
+	meter(c, font, Vector2(22, 82), "Lv%d" % sim.level, sim.xp, sim.need(), Color("6ab8ff"))
+	c.draw_string(font, Vector2(22, 128), "身上養分 %d　背上養分 %d" % [sim.carried, sim.stored], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
+	var gear := PackedStringArray()
+	for w in sim.weapons:
+		gear.append("%s %d" % [w, sim.weapons[w]])
+	c.draw_string(font, Vector2(22, 150), "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("e0a84e"))
+
+	# 上方中間：白天/夜晚與倒數
+	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
+	var top := Rect2(size.x / 2 - 110, 10, 220, 52)
+	panel(c, top)
+	c.draw_string(font, Vector2(top.position.x, 34), "%s　%d 秒" % [phase, ceili(sim.clock)], HORIZONTAL_ALIGNMENT_CENTER, top.size.x, 18, Color("ffd27a") if not sim.night else Color("b9a4ff"))
+	var total := D.NIGHT_LEN if sim.night else D.DAY_LEN
+	c.draw_rect(Rect2(top.position.x + 12, 44, top.size.x - 24, 6), Color("14101c"))
+	c.draw_rect(Rect2(top.position.x + 12, 44, (top.size.x - 24) * clampf(sim.clock / total, 0.0, 1.0), 6), Color("b9a4ff") if sim.night else Color("ffd27a"))
+
+	# 右下：小地圖, 以巨獸為中心
+	var map := Rect2(size.x - 230, size.y - 150, 220, 140)
+	panel(c, map)
+	var span := Vector2(2400, 1520)  # 小地圖涵蓋的世界範圍
+	var to_map := func(p: Vector2) -> Vector2:
+		var v: Vector2 = (p - sim.beast) / span * map.size + map.get_center()
+		return v.clamp(map.position + Vector2(3, 3), map.end - Vector2(3, 3))
+	for cr in sim.crystals:
+		c.draw_rect(Rect2(to_map.call(cr.pos) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("5dffa0"))
+	for e in sim.enemies:
+		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(1, 1), Vector2(2, 2)), Color("ff5a5a"))
+	c.draw_circle(to_map.call(sim.beast), 6, Color("ffb347"))
+	c.draw_circle(to_map.call(sim.hero), 3.5, Color("7dff6a"))
+
+
+static func panel(c: Control, r: Rect2) -> void:
+	c.draw_rect(r, Color(0.08, 0.06, 0.11, 0.85))
+	c.draw_rect(r, Color("e0a84e"), false, 2.0)
+
+
+# 名稱 + 條 + 數字
+static func meter(c: Control, font: Font, at: Vector2, label: String, value: float, top: float, color: Color) -> void:
+	c.draw_string(font, at + Vector2(0, 15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
+	var r := Rect2(at + Vector2(48, 3), Vector2(176, 14))
+	c.draw_rect(r, Color("14101c"))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(value / maxf(top, 1.0), 0.0, 1.0), r.size.y)), color)
+	c.draw_string(font, at + Vector2(232, 15), "%d/%d" % [ceili(maxf(value, 0.0)), int(top)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f4ecd8"))
