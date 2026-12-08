@@ -39,6 +39,9 @@ const ENEMIES := {
 	"重甲": {"hp": 70.0, "speed": 40.0, "hit": 22.0, "xp": 4, "size": 20.0, "chase": true},
 	"衝鋒者": {"hp": 20.0, "speed": 115.0, "hit": 14.0, "xp": 2, "size": 13.0, "chase": false},
 	"吐酸者": {"hp": 18.0, "speed": 52.0, "hit": 8.0, "xp": 2, "size": 13.0, "chase": true},
+	"分裂者": {"hp": 30.0, "speed": 60.0, "hit": 10.0, "xp": 2, "size": 16.0, "chase": true},  # 死掉裂成兩隻爬行者
+	"自爆蟲": {"hp": 10.0, "speed": 95.0, "hit": 0.0, "xp": 2, "size": 11.0, "chase": true},  # 衝到身邊爆炸
+	"治療者": {"hp": 25.0, "speed": 48.0, "hit": 6.0, "xp": 3, "size": 14.0, "chase": false},  # 幫附近的怪回血
 	"角獸王": {"hp": 1500.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 }
@@ -53,6 +56,12 @@ const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率
 const THREAT_HP := 0.2  # 威脅等級 (打倒頭目的次數) 每 1 級, 怪物血量 +20%
 const BONES_BOSS := 40
+const BLAST_REACH := 80.0  # 自爆蟲的爆炸半徑
+const BLAST_HERO := 25.0  # 炸到英雄的傷害
+const BLAST_BEAST := 40.0  # 炸到巨獸的傷害
+const HEAL_EVERY := 3.0  # 治療者幾秒補一次
+const HEAL_REACH := 120.0
+const HEAL_RATIO := 0.15  # 每次補最大血量的比例
 const SPIT_RANGE := 190.0
 const SPIT_EVERY := 2.4
 

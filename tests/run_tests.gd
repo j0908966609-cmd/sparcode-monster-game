@@ -287,6 +287,31 @@ func _initialize() -> void:
 	s.weapons["旋斧"] = D.WEAPON_MAX_LV
 	check(s.axe_reach() > axe_before + 20.0, "風暴斧轉得更遠")
 
+	# 分裂者、自爆蟲、治療者
+	s = fresh()
+	s.weapons = {}
+	var splitter := add(s, "分裂者", s.hero + Vector2(300, 0), 1.0)
+	s.hurt(splitter, 5.0)
+	check(s.enemies.size() == 2 and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者"), "分裂者死掉裂成兩隻")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0  # 不要生新的一波
+	add(s, "自爆蟲", s.hero + Vector2(30, 0))
+	var hp_before := s.hero_hp
+	s.step(0.05, Vector2.ZERO)
+	check(s.enemies.is_empty() and s.hero_hp <= hp_before - D.BLAST_HERO * 0.99 and s.kills == 0, "自爆蟲衝到身邊爆炸")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	var healer := add(s, "治療者", s.beast + Vector2(400, 0))
+	var patient := add(s, "重甲", s.beast + Vector2(430, 0))
+	patient.hp = patient.max_hp * 0.5
+	healer.cd = 0.0
+	s.step(0.05, Vector2.ZERO)
+	check(patient.hp > patient.max_hp * 0.5, "治療者幫旁邊的怪回血")
+
 	# 擊退與閃白
 	s = fresh()
 	var tough := add(s, "重甲", s.hero + Vector2(40, 0), 999.0)
