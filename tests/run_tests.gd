@@ -134,8 +134,15 @@ func _initialize() -> void:
 	check(e.awake and e.pos.distance_to(s.hero) < D.DAY_AGGRO - 20, "白天英雄靠近, 怪醒來追英雄")
 	s = fresh()
 	s.weapons = {}
-	e = add(s, "爬行者", s.beast + Vector2(1500, 0))
+	s.spawn_cd = 999.0
+	e = add(s, "爬行者", s.beast + Vector2(D.DAY_AGGRO - 20, 0))
 	var gap := e.pos.distance_to(s.beast)
+	s.step(0.5, Vector2.ZERO)
+	check(e.awake and e.pos.distance_to(s.beast) < gap, "白天巨獸靠近, 怪醒來打巨獸")
+	s = fresh()
+	s.weapons = {}
+	e = add(s, "爬行者", s.beast + Vector2(1500, 0))
+	gap = e.pos.distance_to(s.beast)
 	s.clock = 0.0
 	s.step(0.5, Vector2.ZERO)
 	check(s.night and e.pos.distance_to(s.beast) < gap, "晚上路上的怪衝向巨獸")
