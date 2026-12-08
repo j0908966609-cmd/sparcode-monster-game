@@ -54,7 +54,7 @@
 |---|---|---|
 | R-01 | 保留「活的巨獸當移動基地」，把四個系統壓成「戰鬥＋巨獸成長」兩個；拿掉暫停建造的格子與站著不動的採集 | 中 |
 | R-03 | 現在就寫下財務預期與停損條件：以首年毛收入 US$1,000–3,000 為基準情境 | 高 |
-| R-04 | 範圍上限以約 800–1,100 人時倒推，做小而完整的一局 12–15 分鐘遊戲 | 中 |
+| R-04 | 範圍上限以約 825–1,100 人時倒推，做小而完整的一局 12–15 分鐘遊戲 | 中 |
 | R-06 | 第一個可玩版本採用預設參數表（3 選 1、武器 4 欄、同屏 100–300 隻等） | 中 |
 | R-10、R-13 | 預設走「2027 年春上商店頁 → 年中公開試玩 → 10 月 Next Fest → 之後發售」；4 月 25 日前依檢查點決定是否改走 6 月 Next Fest | 中 |
 | R-17 | 首發 US$4.99–5.99；內容增加後再漲 US$1–2 | 中 |
@@ -145,7 +145,7 @@
 |---|---|---|---|
 | 2025 年新發售款數 | 20,282 款；其中 608 款（約 3%）達到 1,000 則評論 | 2026-01-27 | 【第三方估計】[HTMAG](https://howtomarketagame.com/2026/01/27/what-the-hell-happened-in-2025/) |
 | 2024 年新發售款數 | 18,908 款 | 2025-03 | 【官方，媒體轉述】[GamesRadar](https://gamesradar.com/games/steams-new-game-revenue-is-10x-higher-than-it-was-10-years-ago-but-only-around-200-made-more-than-usd1-million-in-their-first-30-days) |
-| 被標為「limited」（幾乎沒人買）的新作比例 | 66%（2020）→ 72%（2022）→ 79%（2024） | 2025 年報導 | 【媒體】[Kotaku](https://kotaku.com/steam-19-000-new-games-limited-pc-valve-unplayed-80-1851738322) |
+| 被標為「limited」的新作比例（Kotaku 形容為幾乎沒人玩） | 66%（2020）→ 72%（2022）→ 79%（2024） | 2025 年報導 | 【媒體】[Kotaku](https://kotaku.com/steam-19-000-new-games-limited-pc-valve-unplayed-80-1851738322) |
 | 單月發售量 | 3,765 款 | 2026-10 | 【第三方估計】SteamDB 數字，經 [Make Tech Easier](https://maketecheasier.com/valve-cancels-february-next-fest/) 轉述 |
 | 同時在線從未超過 10 人的新作比例 | 83%（樣本為 11,127 款遊戲、試玩版與 DLC；統計期間請看原文） | 2026-11 | 【媒體】[Inven Global](https://www.invenglobal.com/articles/29499/83-of-new-steam-releases-failed-to-exceed-10-ccu-highlighting-discoverability-crisis) |
 
@@ -432,7 +432,7 @@ Brotato EA 前約 40,000 個願望清單（來自試玩版、Going Rogue 活動�
 - 限制：「沒有找到」某類負評不等於不存在；負評主題來自評測與第三方彙整，不是我讀過的評論原文。「Ludogram 將停止內容更新」的說法只有單一來源，未證實。
 
 **F-HYB-03　Wanderburg 證明「會動的城堡」有買氣，但它是進攻型（玩家駕駛城堡撞敵人），而且輪式城堡的外觀已被它和 MAC 占用。**
-EA 2026-09-08，首發 35% 折扣，目標 2027 年第 2 季 1.0；同時在線峰值 8,834–10,550；好評率 78–80%（英文 1,329 則、全語言約 3,400–3,600 則）。【第三方估計／媒體】[Raijin](https://raijin.gg/app/3624140/Wanderburg)、[GamingOnLinux](https://www.gamingonlinux.com/2026/09/castles-on-wheels-and-legs-built-for-destruction-wanderburg-is-explosive-fun/)。矛盾：銷量估計從 3.6 萬（2026-09-13 的舊快照）到 19.8 萬不等。它上市才 3 個月，後續走勢未知（U-21）。
+EA 2026-09-08，首發 35% 折扣，目標 2027 年第 2 季 1.0；同時在線峰值 8,834–10,550；好評率 78–80%（英文 1,329 則、全語言約 3,400–3,600 則）。【第三方估計／媒體】[Raijin](https://raijin.gg/app/3624140/Wanderburg)、[GamingOnLinux](https://www.gamingonlinux.com/2026/09/castles-on-wheels-and-legs-built-for-destruction-wanderburg-is-explosive-fun/)。矛盾：銷量估計從 3.6 萬（2026-09-13 的舊快照）到 19.8 萬不等。它上市才 3 個月，後續走勢未知（U-20）。
 
 **F-HYB-04　「巨獸背上」的題材已有城市建造遊戲，但沒有查到「巨獸＋動作／倖存者」的作品。**
 - The Wandering Village：Kickstarter 約 US$15 萬；EA 兩天賣 5 萬、EA 期間超過 20 萬。【官方／媒體】
@@ -534,11 +534,11 @@ Sineus Arena Survivors（2026-06-22，約 74%，758–1,119 則；未完成、�
 【推論】以 US$6.99、首月每個願望清單 0.22 套計，首月打平的成本上限約 US$0.8，以一年 0.7 套計約 US$2。US$300 大約只能買到 150–300 個願望清單。另外 Steam 的 UTM 追蹤只歸因到約 24% 的實際效果，所以小額測試的數字會低估。
 
 **F-VIS-11　發行商：沒有證據顯示發行商能改善低價小遊戲的結果；發行商看的是每日自然新增願望清單。**
-條款見總表。2026 年沒有查到倖存者類小作品的簽約案例。MAC 與 Dome Keeper 都是 Raw Fury 發行；Vital Shell、Megabonk、Thronefall、Gnomes 都是自行發行。行動版與主機版另有專門的移植發行商（Erabit、Seaven Studio），那是成功之後的事。
+條款見總表。2026 年沒有查到倖存者類小作品的簽約案例。MAC 與 Dome Keeper 都是 Raw Fury 發行；Vital Shell、Megabonk、Thronefall 都是自行發行。行動版與主機版另有專門的移植發行商（Erabit、Seaven Studio），那是成功之後的事。
 
 **F-VIS-12　發售機制：新品榜（New & Trending）只在 1.0 發售時計算、每個國家各自排名，每週約 5–10% 的新作能上榜。**
 - 【第三方估計】[GameDiscoverCo](https://newsletter.gamediscover.co/p/how-does-steams-new-and-trending)
-- 主視覺圖規則：基本 capsule 只能放遊戲名稱或標誌，不能放評價、獎項、折扣字樣。【官方】[Steamworks](https://partner.steamgames.com/doc/store/assets/rules)
+- 主視覺圖規則：基本 capsule 上只能放遊戲名稱或標誌。【官方】[Steamworks](https://partner.steamgames.com/doc/store/assets/rules)
 - 發售日與季節特賣至少相隔 30 天，才能參加該次特賣（F-PRC-02）。HTMAG 2026-02-18 主張在熱鬧的活動期間發售反而有利，證據不一致。
 
 **F-VIS-13　2026 年的 Steam 規則變動，會影響時程。**
@@ -704,6 +704,8 @@ Fiverr 上的刊登價：一組 US$200–400，複雜的 US$800–1,000，單張
 | Pathfinder: Gallowspire Survivors | 有 IP | 褒貶不一，559 則 | 玩家說「不夠 Pathfinder」 |
 | Temtem: Swarm | 有 IP，EA 賣 10 萬 | 1.0 後約 77%，2026-11 月均同時在線 33 人 | 無官方說法 |
 | Wall World 2 | 前作 2 個月 20 萬套 | 估 4.6 萬套、73% | 太刷、拿掉了前作的無限牆 |
+
+原因排序與證據強度（細節在 F-FAIL-02 到 F-FAIL-07）：原因一，強（三份開發者自述）；原因二，強（多個自報的願望清單與銷量數字）；原因三，中（一份自述加分析者說法）；原因四，中（一個有數字的個案加多款作品的效能抱怨）；原因五，中（兩個來源）；原因六，弱到中（只有相關性）；原因七，中（多個個案，但都沒有官方說明）。
 
 **F-FAIL-02　原因一（證據最強）：核心不好玩、做不完、拖太久。**
 Star Survivors、Archetype、Dipso Facto 三份自述都指向這一點。【論壇/自述】[Star Survivors](https://dandoesathing.itch.io/star-survivors/devlog/612575/postmortem)、[Archetype](https://serfofcinder.itch.io/archetype-portal-to-hell/devlog/866477/a-retrospective)、[Dipso Facto](https://kcpm.itch.io/dipso-facto/devlog/671186/postmortem-dipso-facto)。成功方的對照：DRG: Survivor 的原型一週做出來；Halls of Torment 的團隊刻意縮小範圍、提高發布頻率來降低風險（[Pieuvre](https://www.pieuvre.ca/?p=62650)，【媒體】）；Vital Shell 把範圍定在約一年。限制：沒有上市就放棄的專案通常不寫 postmortem，所以這類案例的數量一定被低估。
@@ -1056,3 +1058,260 @@ GodotSteam GDExtension 4.20 以上；成就；Auto-Cloud 搭配帶版本號的 J
 | V-13 | 找 5 位以上不認識的玩家試玩垂直切片，觀察前 10 分鐘 | 六成以上不經提醒就開第二局 | 5–8 人時 |
 | V-14 | 依 U-01 的清單打開原始頁面核對數字，把差異記在附錄 E 之後 | 七項都核對完 | 3–4 人時 |
 
+---
+
+## 附錄 A：各作品個案檔
+
+所有數字都是搜尋摘要層級。【官方】銷量常含多平台；【第三方估計】只看數量級。評論數後面的括號是快照日期。
+
+### A-1　Vampire Survivors
+
+| 欄位 | 內容 |
+|---|---|
+| 團隊與發行 | poncle（Luca Galante，起初一人）；自行發行。EA 前開發約 1 年，成本據稱約 £1,100（Wikipedia 摘要） |
+| 引擎 | Phaser → Unity（2023-08-17）→ 2026 年有換成自研引擎的報導 |
+| 日期 | itch.io 2021-03-31；Steam EA 2021-12-17；1.0 於 2022-10-20（EA 約 10 個月） |
+| 價格 | US$2.99（首發 −10%）→ US$4.99（2022-09-21） |
+| 評論 | 266,638 則、98.3%（2026-12-01，[Steambase](https://steambase.io/games/vampire-survivors/steam-charts)） |
+| 銷量 | 【官方】2–3 個月內破 100 萬套；跨平台 2,700 萬名玩家，含免費行動版（2026-04，[The Game Business](https://www.thegamebusiness.com/p/the-vampire-survivors-developer-is)）。【第三方估計】Steam 650–1,180 萬套、US$2,000–3,940 萬（2026-11 至 12，多個資料站） |
+| 同時在線峰值 | 77,061（2022-02-20） |
+| EA 首發內容 | 7 角色、22 武器、12 個 PowerUp、1 關；開發者自估完成度約 60% |
+| DLC 與更新 | Moonspell（2022-12-15，現價 US$0.99）、Foscari（2023-04-13）、Emergency Meeting（2023-12-18）、Operation Guns（2024-05-09）、Ode to Castlevania（2024-10-31，US$3.99）、Legacy of the Bloodmoon（2026-08-28，US$0.99，[Gematsu](https://gematsu.com/2026/08/vampire-survivors-dlc-legacy-of-the-bloodmoon-launches-august-28)）；免費更新 Ante Chamber（2025-10-28，含 4 人線上合作） |
+| 衍生 | Vampire Crawlers（2026-04-21，US$9.99，卡牌構築，不是 bullet heaven） |
+| 開發者自己的解釋 | 運氣、不知道為什麼成功；把起飛歸因於 2022-01-06 SplatterCatGaming 的影片（[Vice](https://www.vice.com/en/article/how-vampire-survivors-went-from-obscurity-to-27000-people-playing-at-once)） |
+
+### A-2　Brotato
+
+| 欄位 | 內容 |
+|---|---|
+| 團隊與發行 | Blobfish（Thomas Gervraud，一人）；Steam 自行發行；行動版 Erabit，主機版 Seaven Studio；2025-09 起由 Evil Empire 接手開發 |
+| 引擎 | Godot 3.5 → 3.5.3，GDScript |
+| 日期 | 試玩版 2022-05-02；EA 2022-09-27；1.0 於 2023-06-23（另一份筆記寫 06-28）（EA 約 9 個月） |
+| 價格 | US$4.99，沒有變過；折扣快照 −40% 到 −50% |
+| 評論 | 約 123,000 則、96%（2026-11，[Steambase](https://steambase.io/games/brotato/reviews)） |
+| 銷量 | 【官方】EA 半年破 100 萬（2023-03）；Steam 破 200 萬（2023-06）；全平台「1,000 萬以上玩家」（2025-09，[1.0 新聞稿頁](https://www.gamespress.com/Brotato-10-Release)）。【第三方估計】Gamalytic 約 800 萬（500–1,100 萬）；Raijin 約 300 萬 |
+| 同時在線峰值 | 38,905（2024-11-03） |
+| 發售前 | EA 前約 40,000 個願望清單，來自試玩版、Going Rogue 活動與 6 月 Next Fest |
+| DLC 與更新 | Abyssal Terrors（2024-10-25，US$3.99；整體褒貶不一、英文極度好評）；Primal Dread（2026-11-02，US$3.99）；免費本機合作（2024-10） |
+| 開發者自己的解釋 | 查不到。官方只說明設計意圖是「倖存者式怪潮＋自走棋式商店」 |
+
+### A-3　Halls of Torment
+
+| 欄位 | 內容 |
+|---|---|
+| 團隊與發行 | Chasing Carrots（德國，約 5 人；從 Unity 轉到 Godot，第一款商業 Godot 專案）；自行發行；行動版 Erabit（2024-10-10）；PS5 與 Xbox 版 2025-10-28（透過 W4 Consoles） |
+| 引擎 | Godot 4.0（EA）→ 4.2（2023-12）→ 4.3（1.0） |
+| 日期 | 免費試玩版 Prelude 2023-03-09；EA 2023-05-24；1.0 於 2024-09-24（EA 約 16 個月） |
+| 價格 | US$4.99 → US$6.66（1.0，首發 −25%） |
+| 評論 | 約 30,000–32,000 則、95–96%（2026-10 至 11，[Steambase](https://steambase.io/apps/2218750)） |
+| 銷量 | 【官方】首週 7 萬以上；約 2 個月 45.5 萬；2024-08 為 90.5 萬；2024-10 Steam 破 100 萬（[GamingOnLinux](https://www.gamingonlinux.com/2024/10/halls-of-torment-hits-1-million-sales-more-free-updates-planned/)）。【第三方估計】82.6–128 萬套、US$470–527 萬 |
+| 同時在線峰值 | 26,061（2023-07-11，Asmongold 直播之後） |
+| 內容 | EA：3 關以上、7 名以上角色、12 個以上頭目 → 1.0：6 關、11 角色、25 blessings |
+| DLC | Supporter Pack US$3.99（2025-02-05）；The Boglands US$3.99（2025-10-28，褒貶不一） |
+| 負評主題 | 30 分鐘單局偏長、刷、後期局外成長平淡、卡頓 |
+| 開發者自己的解釋 | 刻意縮小範圍、提高發布頻率來降低風險（[Pieuvre](https://www.pieuvre.ca/?p=62650)） |
+
+### A-4　Deep Rock Galactic: Survivor
+
+| 欄位 | 內容 |
+|---|---|
+| 團隊與發行 | Funday Games；發行為 Ghost Ship Publishing（IP 持有者的發行品牌）。原型團隊是主創加 4 名全職、1 名兼職音效，原型一週完成 |
+| 引擎 | Unity（Entities／Burst） |
+| 日期 | 約 2023-03 公布；試玩版 2023-09；Next Fest 2023-10-09 到 10-16；EA 2024-02-14；1.0 於 2025-09-17（EA 約 19 個月） |
+| 價格 | US$9.99 → US$12.99（2025-01-02，仍在 EA）；1.0 時 −30% |
+| 評論 | 英文 23,838 則、極度好評；全語言 46,452 則（日期不明，[Steambase](https://steambase.io/apps/2321470)） |
+| 銷量 | 【官方】首週 50 萬、約一個月 100 萬（[Game Developer](https://gamedeveloper.com/business/deep-rock-galactic-survivor-grows-to-sell-1-million-early-access-copies)）；2026-10-27 超過 200 萬。【第三方估計】120–240 萬套 |
+| 同時在線 | 峰值約 56,943，高於原作；2026-06 約 1,233，長尾不大 |
+| EA 首發內容 | 4 職業、40 武器、20 種敵人、3 個 biome |
+| DLC | After Hours US$4.99；Heavy Duty €9.99（2026-04-30，褒貶不一）；Knockout US$9.99（2026-11-17） |
+| 開發者自己的解釋 | 創新盡量壓低；HTMAG 的分析是「替熱門類型做衍生作」（F-WHY-01 的連結） |
+
+### A-5　2025–2026 年的新作
+
+| 作品 | 團隊、引擎、發行 | 日期與價格 | 評論（快照） | 銷量 | 鉤子與曝光 | 來源 |
+|---|---|---|---|---|---|---|
+| Megabonk | vedinad，一人，Unity，自行發行；2024-08 開工 | 2025-09-18，沒有 EA；US$9.99，首發兩週 −15% | 約 1.9–2.3 萬則、92–94%（2025-10）；Metacritic 88 | 【官方，媒體轉述】兩週 100 萬；【第三方估計】VGI 約 130 萬；峰值在線 117,336（2025-10-05） | 3D 第三人稱；2025-08 約 65,000 個願望清單；2025-02 Next Fest 試玩；實況主與 YouTuber | [Game World Observer](https://gameworldobserver.com/2025/10/03/megabonk-is-a-new-indie-hit-on-steam-the-games-sales-have-surpassed-one-million-copies)、[Wikipedia](https://en.wikipedia.org/wiki/Megabonk) |
+| BALL x PIT | Kenny Sun 與小團隊，Unity，Devolver Digital | 2025-10-15，沒有 EA；US$14.99 | 約 26,600 則、約 95% | 【官方】24 小時 10 萬、5 天 30 萬、2025-12 破 100 萬、2026-08 達 200 萬 | 打磚塊＋局外建城；2025-06 Next Fest 遊玩數第 12 名；之後 3 次免費更新。有些榜單不把它算倖存者類 | [Gematsu](https://www.gematsu.com/2025/12/ball-x-pit-sales-top-one-million-three-free-content-updates-set-for-2026)、[Game File](https://www.gamefile.news/p/ball-x-pit-x-interview) |
+| The Spell Brigade | Bolt Blaster Games，約 6 人，Unity，自行發行 | EA 2024-09-16 US$9.99；1.0 於 2026-04-29，報導為 US$12.99 | 13,000 則以上、極度好評（另有 5,030 則 86% 的快照） | 「100 萬」是套數還是玩家數，各來源不一 | 1–4 人線上合作；EA 期間 13 次大更新 | [80 Level](https://80.lv/articles/developing-the-spell-brigade-online-co-op-action-game-about-wizards)、[GameDaily](https://gamedaily.com/games/the-spell-brigade-launches-ps5-steam-million-players) |
+| Vital Shell | MarvinWizard，一人兼職，Godot（單一來源） | 2026-01-07（Kotaku 寫 01-08），沒有 EA；US$4.79 → US$5.99 | 約 1,768 則、96%（2026-09-27） | 【第三方估計】US$190,000–237,000、4.4–5 萬套 | PS1 風機甲；發售時 17,826 個願望清單；細節見 F-MKT-08 | F-MKT-08 的連結 |
+| Monsters are Coming! Rock & Road | Ludogram，Raw Fury | 2025-11-20；US$8.99；首日進 Game Pass | 見 F-HYB-01 | 見 F-HYB-01 | 「Tower-Survivor」 | F-HYB-01 的連結 |
+| R.I.P. – Reincarnation Insurance Program | WarmCore Studio，2P Games | EA 2026-01-25；1.0 於 2026-09-15；US$12.99–14.99（說法不一） | 3,614 則（2026-12） | 【官方】超過 25 萬 | 刷寶 | [Steam 公告](https://steamcommunity.com/app/3985950/allnews/) |
+| Yet Another Zombie Survivors | Awesome Games Studio（開發兼發行） | EA 2023-07-13；1.0 於 2026-08-20；US$14.99 | 6,277 則、94% | 【官方】三個平台合計約 100 萬 | 1.0 新增樞紐、故事、任務 | [Steam 公告](https://steamcommunity.com/games/2163330/announcements/detail/699898886413618286) |
+| Soulstone Survivors | 開發商名稱筆記未列 | EA 2022-11；1.0 於 2025-06-17（EA 約 31 個月）；US$14.99 | 2.1 萬則以上、91% | 【官方】EA 期間破 100 萬 | 大型技能樹 | [Games Press](https://www.gamespress.com/Soulstone-Survivors-the-God-Making-Action-Roguelike-Launches-for-PC-Pl) |
+| Jotunnslayer: Hordes of Hel | 查不到 | 1.0 於 2025-09-03（EA 約 8 個月） | 約 7,385 則、極度好評 | EA 期間 20 萬 | 同時上 PS5 與 Xbox；OpenCritic 79 | [PCGamesN](https://www.pcgamesn.com/jotunnslayer-hordes-of-hel/1-0-release) |
+| Pathogenic | Aberrant Labs，Slug Disco | 2026-07-16；US$9.99 | 2,904 則、95% | 查不到 | 查不到 | [steampageanalyzer](https://www.steampageanalyzer.com/niches/bullet-heaven) |
+| Tower of Babel: Survivors of Chaos | NANOO | 2026-05-26（日期有矛盾）；US$9.99 或 12.99 | 約 78%；英文 1,170 則、全語言 5,377 則 | 查不到 | 刷寶；玩家抱怨隨機性 | [Steam](https://store.steampowered.com/app/2665680/Tower_of_Babel_Survivors_of_Chaos) |
+| Warhammer Survivors | Auroch Digital | 2026-11-10 | 約 920 則、72% | 查不到 | Warhammer IP | [DLCompare](https://www.dlcompare.com/gaming-news/warhammer-survivors-reviews-what-critics-and-players-say-90023) |
+| Temtem: Swarm | 開發商名稱筆記未列 | 1.0 於 2026-04-02 | 約 77% | EA 期間 10 萬；2026-11 月均在線 33 人 | Temtem IP、合作 | [SteamDB](https://steamdb.info/app/2510960/charts/) |
+
+## 附錄 B：對照作品完整表
+
+主文 F-HYB 已列的作品只補充主文沒有的資料。
+
+### B-1　倖存者 × 塔防／建造／守據點
+
+| 作品 | 發售與價格 | 評價（快照） | 銷量訊號 | 問題或備註 | 來源 |
+|---|---|---|---|---|---|
+| Monsters are Coming! Rock & Road | 見 F-HYB-01 | 另一個未註明日期的快照：全語言 2,569 則、英文 1,225 則 | 見 F-HYB-01 | 2025-06 在 The MIX 公布；2025-08 Gamescom 釋出試玩版；Xbox Series 版 2026-08-06；靈感來自小說《The Inverted World》 | F-HYB-01 的連結、[CGMagazine](https://www.cgmagonline.com/review/monsters-are-coming-rock-road/) |
+| Achilles: Survivor | 價格查不到 | 1,378–1,602 則、81–83% | 【第三方估計】Raijin 3.71 萬套／US$22.07 萬（2026-07-28）；另一站 8.9 萬套 | 局內蓋防禦建築；玩法細節查不到 | [Raijin](https://raijin.gg/app/2922410/Achilles_Survivor)、[Steam](https://store.steampowered.com/app/2922410) |
+| Sineus Arena Survivors | 2026-06-22；約 C$12.99 | 758–1,119 則、約 74% | 查不到 | 像未完成、重複、效能差、被說像 Megabonk；3D 加塔防加 1–4 人合作 | [GG.deals](https://gg.deals/game/sineus-arena/)、[VaporLens](https://vaporlens.app/app/4227400/sineus_arena_survivors) |
+| Desperate Place | 2025-04-22；約 US$7 | 褒貶不一，249 則 | 查不到 | 塔的效力與資源管理失衡 | [GamePressure](https://www.gamepressure.com/games/desperate-place/z06d51)、[Steam](https://store.steampowered.com/app/3058140) |
+| They Are Coming | EA 2023-10-30；US$2.99 | 91%，322 則（另一快照 637 則） | 查不到 | 橫向射擊加塔防加基地 | [Steam](https://store.steampowered.com/app/2630080) |
+| Sun Down Survivors | 2023-02-24 | 約 51%，194 則 | 查不到 | 倖存者加基地加農場 | [Steam](https://store.steampowered.com/app/2308360) |
+| Sons of Valhalla | 2024-04-05 | 67%，970 則 | 查不到 | 英雄加基地 | [Notebookcheck](https://www.notebookcheck.net/This-Viking-strategy-game-loved-by-67-of-players-is-now-75-off-on-Steam.1340198.0.html) |
+| Outpost: Infinity Siege | 查不到 | 43.5%，4,179 則 | 查不到 | 第一人稱射擊加塔防加移動基地 | [PCGamesN](https://www.pcgamesn.com/outpost-infinity-siege/player-count-mixed-reviews) |
+| Emberward | EA；US$14.99 | 約 97%，約 3,095 則 | 峰值在線 1,367（2024-07-27） | 沒有英雄的迷宮式塔防 | [SteamDB](https://steamdb.info/app/2459550/charts) |
+| Heretic's Fork | 查不到 | 極度好評，3,092 則 | 【第三方估計】約 26.7 萬套（各站估計差到 4 倍） | 卡牌建塔，沒有英雄 | [VaporLens](https://vaporlens.app/app/2181610/heretics_fork/stats/details) |
+| Pesticide Not Required | 查不到 | 808–819 則 | 【第三方估計】2.18 萬套／US$12.06 萬 | 倖存者加農場 | [Raijin](https://raijin.gg/app/2479320/Pesticide_Not_Required) |
+| Bore Blasters | 查不到 | 751 則、約 81% | 查不到 | 採礦射擊 | [Steambase](https://steambase.io/games/bore-blasters/reviews) |
+| Towercore: Survivors、Swarmhold、Lone Tower、Pixel Survivors: Defense | EA 或未發售 | 0–3 則；Pixel Survivors: Defense 的試玩版 21 則 | 查不到 | 幾乎沒有評論 | [Towercore](https://store.steampowered.com/app/2630210)、[Swarmhold](https://store.steampowered.com/app/3965480)、[Pixel Survivors: Defense](https://store.steampowered.com/app/4074880/) |
+
+### B-2　相鄰類型：日夜防禦、roguelike 塔防、採礦防守、移動基地、巨獸聚落
+
+| 作品 | 團隊與發行 | 發售與價格 | 評價（快照） | 銷量訊號 | 備註 | 來源 |
+|---|---|---|---|---|---|---|
+| Thronefall | Grizzly Games（2 人），Unity，自行發行 | EA 2023-08-02 US$6.99；1.0 於 2024-10-11 US$12.99 | 約 96%，23,271 則（2026-07） | 見主文；另有 VaporLens 模型估 205 萬套 | 短、可預測；解鎖要刷 | [GameDiscoverCo](https://newsletter.gamediscover.co/p/deep-dive-how-thronefall-went-minimal)、[Steambase](https://steambase.io/games/thronefall/reviews) |
+| Dome Keeper | Bippinbits，Godot，Raw Fury | 2022-09-27；約 US$18 | 92%，約 2.2 萬則（2026-07） | 【官方】100 萬玩家（2024-09）；【第三方估計】50–62.5 萬套（另有到 114 萬的估計） | 首發 20 種語言 | [HTMAG](https://howtomarketagame.com/2022/10/17/how-dome-keeper-achieved-a-million-dollar-launch/) |
+| Gnomes | Dystopian（2 人，約 10 個月；人數與工期為二手說法） | 2025-04；US$9.99 | 約 95%，約 1,700–1,800 則 | 【論壇/自述】毛收入 US$367,484 | 發售時 14,510 個願望清單 | [HTMAG](https://howtomarketagame.com/2025/08/13/gnomes-tower-defense-with-10-month-dev-time-hits-367484/) |
+| Sir, We Have an Orc Problem | 2 人，約 4 個月 | 2026-07 報導；價格查不到 | 查不到 | 24 小時 US$361,657；發售時 15 萬願望清單 | 放置加塔防 | [HTMAG](https://howtomarketagame.com/2026/08/18/the-week-of-the-golden-age/) |
+| Wall World／Wall World 2 | Alawar | 2023-04-05，約 US$5／2025-11-11 | 91%／73%（1,889 則） | 2 個月 20 萬套／【第三方估計】4.56 萬套 | 續作被批太刷、拿掉無限牆 | [Raijin](https://raijin.gg/app/3467710/Wall_World_2)、[GamesRadar](https://gamesradar.com/games/roguelike/the-usd5-roguelike-banger-that-turned-terraria-into-a-sci-fi-tower-defense-game-is-getting-a-bigger-deeper-sequel) |
+| The King is Watching | Hypnohead，tinyBuild | 2025-07 | 查不到 | 超過 60 萬套；中國占 39% | | [GameDiscoverCo](https://newsletter.gamediscover.co/p/how-the-king-is-watching-sold-200k) |
+| 9 Kings | Sad Socket，Hooded Horse | EA 2025-05-23 | 極度好評，約 2 萬則 | 超過 80 萬套 | 平衡、深度、當機 | [GamesMarkt](https://www.gamesmarket.global/9-kings-sells-over-800-000-copies/) |
+| Nordhold | StunForge | 2025-03；US$19.99 | 87–89% | 【官方】13 萬以上；【第三方估計】Raijin 7 萬 | | [Raijin](https://raijin.gg/app/3028310/Nordhold) |
+| Tower Dominion | Parallel 45 | 2025-05；US$17.49 | 86% | SteamSpy 5–10 萬 | | [SteamDB](https://steamdb.info/app/3226530) |
+| Dream Engines: Nomad Cities | Suncrash | EA 2021-07 | 大多好評，約 550 則 | 查不到 | 自動化複雜、重複 | [Steam](https://store.steampowered.com/app/1076750) |
+| Lumencraft | 查不到（Godot） | 查不到 | 大多好評，1,280 則 | 查不到 | | [Steambase](https://steambase.io/games/lumencraft/reviews) |
+| Wanderburg | 見 F-HYB-03 | | | | 1.0 目標 2027 年第 2 季 | F-HYB-03 的連結 |
+| The Wandering Village | Stray Fawn | EA 2022-09-14；1.0 於 2025-07-17；US$29.99 | 約 7,600 則、極度好評 | EA 兩天 5 萬、EA 期間超過 20 萬 | Kickstarter 約 US$15 萬（另有標題寫超過 250%） | [80 Level](https://80.lv/articles/the-wandering-village-developer-branches-out-into-game-publishing) |
+| Beyond These Stars | Balancing Monkey，Hooded Horse | 2026-10-16；US$29.99 | 71%，117 則（早期） | 發售前 25 萬願望清單 | 太空鯨背上的城市 | [Games Press](https://www.gamespress.com/space-whale-city-builder-beyond-these-stars-out-now) |
+| The Crab Is Walking | Hypnohead，tinyBuild | 2026-09-14／15 公布；2027 年測試 | 無 | 無 | 巨蟹背上的 roguelite 城建加自動戰鬥 | [Gematsu](https://www.gematsu.com/2026/09/tinybuild-and-hypnohead-announce-roguelite-city-builder-the-crab-is-walking-for-pc) |
+
+
+## 附錄 C：失敗案例與「小成功」案例
+
+### C-1　失敗、取消或不如預期
+
+| 案例 | 團隊與時間 | 價格 | 願望清單 | 結果 | 自述或可見的原因 | 來源 |
+|---|---|---|---|---|---|---|
+| Star Survivors | 約 9 個月（2022-12 起） | 未發售 | — | 2023-09-27 取消 | 核心不好玩、做太慢、數百款競品先上市 | 【論壇/自述】[postmortem](https://dandoesathing.itch.io/star-survivors/devlog/612575/postmortem) |
+| Archetype | 約 17 個月（原訂一個月一個原型） | 查不到 | 343 | 收入據稱 US$134（未確認） | 範圍失控（2D 改 3D） | 【論壇/自述】[retrospective](https://serfofcinder.itch.io/archetype-portal-to-hell/devlog/866477/a-retrospective) |
+| Dipso Facto | 原型 6 個月 | 未發售 | — | 主動停止 | 自行停損 | 【論壇/自述】[postmortem](https://kcpm.itch.io/dipso-facto/devlog/671186/postmortem-dipso-facto) |
+| PUTRID SHOT ULTRA | 一人，首作 | 查不到 | 620 | 3 週 285 套；一年約 840 套 | 願望清單太少 | 【論壇/自述】[postmortem](https://abhisundu.github.io/posts/psupostmortem/) |
+| 兄弟檔的雙搖桿射擊（名稱查不到） | 2 人，首作 | 查不到 | 550 | 一週 40 套、淨收入 US$166 | 被當成仿作、沒有聲量 | 【論壇/自述】Reddit r/gamedev（2024-09），鏡像 axebps-redlib.hf.space/r/gamedev/comments/1f8ynlu |
+| Alien Shepherd（類型未確認） | 首作 | 查不到 | 80 | 11 套、US$46 | 沒有觀眾 | 【論壇/自述】[devlog](https://volnt.itch.io/alien-shepherd/devlog/351914/release-postmortem) |
+| Grind Survivors | 有發行商 Assemble | 查不到 | 6.5 萬 → 10 萬以上 | 自述全平台近 10 萬套；好評率 89% → 約 70% | 發售後品質 | 【論壇/自述】[LinkedIn](https://ua.linkedin.com/in/vlada-pyanik)、[Raijin](https://raijin.gg/app/3816930/Grind_Survivors) |
+| Pathfinder: Gallowspire Survivors | 工作室，有 IP | 查不到 | 查不到 | 褒貶不一，559 則 | 玩家說不夠 Pathfinder | [Steam](https://store.steampowered.com/app/2388460) |
+| Renfield | 工作室或發行商作品 | US$4.99 | 查不到 | 約 840 則；峰值在線 339 | 無官方說法 | [SteamDB](https://steamdb.info/app/2354600/charts) |
+| Whisker Squadron: Survivor | Kickstarter US$57,693；EA 18 個月 | 查不到 | 查不到 | 【第三方估計】1.29 萬套、US$15.5 萬 | 無官方說法 | [Raijin](https://raijin.gg/app/2140100/Whisker_Squadron_Survivor) |
+| Temtem: Swarm | 有 IP | 查不到 | 查不到 | EA 10 萬；1.0 後約 77%；2026-11 月均在線 33 人 | 無官方說法 | [SteamDB](https://steamdb.info/app/2510960/charts/) |
+| Warhammer Survivors | 有 IP | 查不到 | 查不到 | 約 920 則、72%（2026-11） | 無官方說法 | F-WHY-01 的連結 |
+| Sea of Survivors | Gnomes 的同一組開發者 | 查不到 | 查不到 | 412 則、81% | 相對於 Gnomes 的失敗，不是絕對失敗 | [HTMAG](https://howtomarketagame.com/2025/08/13/gnomes-tower-defense-with-10-month-dev-time-hits-367484/) |
+| Wall World 2 | 續作 | 查不到 | 查不到 | 【第三方估計】4.56 萬套、73% | 太刷、拿掉無限牆 | 附錄 B-2 |
+
+### C-2　「小成功」
+
+| 案例 | 團隊與時間 | 價格 | 願望清單 | 結果 | 來源 |
+|---|---|---|---|---|---|
+| Cozy Space Survivors | 一人，約 650 小時，Godot | US$2.99 | 1,696 | 首月 1,608 套；首年稅前 US$14,604 | F-MKT-08 |
+| Vital Shell | 一人兼職，約 15 個月 | US$4.79 → 5.99 | 240（頭兩週）→ 17,826（發售日） | 約 1,768 則、96%；估 US$190,000–237,000 | F-MKT-08 |
+| Void Scrappers | 一人 | US$3.99 | 查不到 | 567–620 則；估約 US$43,000 | [Defold 部落格](https://defold.com/2023/03/13/Releasing-Void-Scrappers-on-Nintendo-Switch/) |
+| Picayune Dreams | 查不到 | US$4.99 | 查不到 | 約 4,054 則 | [SteamDB](https://steamdb.info/app/2088840) |
+| Army of Ruin | 查不到 | 查不到 | 查不到 | 2,765 則 | [Steambase](https://steambase.io/apps/1918040) |
+| Time Wasters | 查不到 | 查不到 | 查不到 | 2,599 則 | [Steambase](https://steambase.io/games/time-wasters/reviews) |
+| Nomad Survival | 查不到 | 查不到 | 查不到 | 約 2,168 則 | [SteamDB](https://steamdb.info/app/1929870/charts) |
+| Bounty of One | 查不到 | 查不到 | 查不到 | 2,996 則 | [SteamDB](https://steamdb.info/app/1968730) |
+| Karate Survivor | 查不到 | 查不到 | 查不到 | 2,873 則 | [Game Developer](https://gamedeveloper.com/press-release/1980s-action-movies-meets-melee-roguelike-martial-arts-in-karate-survivor-available-today-on-pc) |
+| Gnomes（塔防，對照用） | 2 人，約 10 個月 | US$9.99 | 14,510 | 毛收入 US$367,484 | 附錄 B-2 |
+
+評論數為 2026 年下半年的快照，日期不一。這幾款的收入多數查不到。
+
+## 附錄 D：2027 年日曆
+
+標「官」的是 Steamworks 行事曆或 Valve 公告（經媒體或搜尋摘要轉述）；標「估」的是推測。使用前請對照 [Steamworks 活動頁](https://partner.steamgames.com/doc/marketing/upcoming_events) 與 [PC Gamer 的整理](https://www.pcgamer.com/games/steam-reveals-all-the-sale-dates-and-themed-events-for-the-first-half-of-2027/)。
+
+| 日期 | 事件 | 類別 | 與本專案的關係 |
+|---|---|---|---|
+| 2026-12-03／04 到 12-10／11 | Bullet Heaven Festival 4.0（社群主辦） | 媒體 | 已錯過；追蹤 5.0 |
+| 2026-12-17 到 2027-01-04 | 冬季特賣 | 官 | 無 |
+| 2027 年初 | Valve 公布 Next Fest 改版細節；每日／週末／週中特惠退役 | 官 | 影響 R-10、R-13 |
+| 2027-01-14 到 01-18 | Desktop Companion Fest | 官 | 不符合 |
+| 2027-01-21 到 01-24 | Taipei Game Show | 媒體 | 徵件已過 |
+| 2027-01-25 到 02-01 | Shop Keeper Fest | 官 | 不符合 |
+| 2027-02-04 到 02-08 | Sheep Fest | 官 | 不符合 |
+| 2027-02-08 到 02-15 | Couch Co-Op Fest | 官 | 不符合 |
+| 2027-02-22 到 03-01 | Next Fest 2 月場：**已取消** | 官 | |
+| 2027-03-08 到 03-15 | Rhythm Fest | 官 | 不符合 |
+| 2027-03-18 到 03-25 | 春季特賣 | 官 | 商店頁上線避開這一週 |
+| 2027-03-29 到 04-05 | Dinos vs. Robots Fest | 官 | 題材若沾得上邊可查報名條件【推論】 |
+| 2027-04-12 到 04-19 | Racing Fest | 官 | 不符合 |
+| 2027-04-22 到 04-26 | Witch Fest | 官 | 不符合 |
+| **2027-04-25 23:59（太平洋時間）** | **Next Fest 6 月場報名截止** | 官（單一來源） | R-10 的檢查點 |
+| 2027-04-26 到 05-03 | Fighting Fest | 官 | 不符合 |
+| 2027-05-10 到 05-17 | RTS Fest | 官 | 與塔防相近但不同類 |
+| 2027-05-31 到 06-03 | Mountaineering Fest | 官 | 不符合 |
+| **2027-06-14 到 06-21** | **Next Fest 6 月場** | 官 | 發售日必須在 06-21 之後 |
+| 2027-06-24 到 07-08 | 夏季特賣 | 官 | 不要在這段期間發售或首次公開試玩版 |
+| 2027 下半年 | 主題節慶清單 | 未公布 | 看有沒有 Bullet Fest 或 Tower Defense Fest |
+| 2027-10（估） | Next Fest 10 月場 | Valve 稱計畫中，日期未公布 | R-10 預設場次 |
+| 2027 秋、冬 | 秋季特賣、冬季特賣 | 未公布 | 發售日與特賣相隔 30 天以上 |
+| 2027-12（估） | Bullet Heaven Festival 5.0 | 未公布 | 向 Human Qube Games 或 Erabit 確認報名方式 |
+
+2026 年的參考：Valve Tower Defense Fest 在 03-09 到 03-16；Valve Bullet Fest 在 06-08 到 06-15；Bullet Heaven Festival 4.0 的報名截止在 2026-09（約活動前兩個半月）。
+
+## 附錄 E：來源互相矛盾的地方
+
+| 編號 | 主題 | 說法 A | 說法 B（及其他） | 本報告的處理 |
+|---|---|---|---|---|
+| E-01 | MAC 銷量 | Raijin 11.86 萬套（2026-07-22） | Raijin 另一快照 17.7 萬；VGI 21.1 萬；GameMetrics 23.4 萬 | 寫成 12–23 萬的區間，沒有官方數字 |
+| E-02 | MAC 評論數與好評率 | 英文 81–82%、1,031–1,394 則 | 全語言約 77%、1,614–1,775 則；另一快照 2,569 則 | 視為不同日期與語言範圍 |
+| E-03 | Wanderburg 銷量 | Raijin 3.6 萬（2026-09-13，過期） | Raijin 11.6 萬；Markan 7.2–19.8 萬；開發商稱 3 天 15 萬以上 | 不做判斷，列入 U-20 |
+| E-04 | Wanderburg 峰值在線 | 8,834 | 10,550 | 寫成區間 |
+| E-05 | Thronefall 銷量 | 官方 100 萬以上（含其他平台） | GameDiscoverCo EA 頭兩個月 31.5 萬；Raijin Steam 56 萬；VaporLens 205 萬 | Steam 單平台數字未知 |
+| E-06 | 類型收入中位數 | US$1,100（951 款） | US$1,200–1,500；US$6,400（只算有評論的付費作品） | 並列，並說明口徑 |
+| E-07 | Steam 2026 年新作收入中位數 | US$1,728 | 約 US$290 | 並列 |
+| E-08 | Bullet Heaven 標籤款數 | 1,318 款（已發售 565） | 其他站 951–1,537；同一站另有「107 款樣本」的口徑 | 年度款數只用同一來源 |
+| E-09 | 願望清單轉換是否下降 | HTMAG：首月 0.22，較過去減半 | GameDiscoverCo：沒有下降（樣本為超過 25,000 個願望清單的遊戲） | 規劃用較保守的 HTMAG 數字 |
+| E-10 | Popular Upcoming 門檻 | 舊說 7,000 | 抽樣中位數 13,270；單一來源約 100,000 | 不列入計畫目標 |
+| E-11 | 發售時願望清單分級 | 少於 6,000／6,000／30,000／150,000 | 5,000／8,000／50,000／90,000；另有 30,000–50,000 與 100,000 以上的版本 | 不採用任何一組 |
+| E-12 | Next Fest 收穫中位數 | 問卷 806（2026-02） | 「真實中位數」約 200；約 125（2026-10，無出處） | 用進場少於 1,000 → +322 這組 |
+| E-13 | Next Fest 的預測因子 | 進場基數（相關 0.825） | 動能略勝基數（0.61 對 0.47）；另有分析說成長率略呈負相關 | 以「先累積再進場」為建議 |
+| E-14 | 試玩玩家轉願望清單 | 19.3–24.5% | 5–10%；廠商說 15–37.5% | V-06 門檻取 10% |
+| E-15 | 發售後是否保留試玩版 | 2021 年：永久保留 | 2026-02：一個月內看不出差異 | 不下結論 |
+| E-16 | Brotato 銷量 | 官方 Steam 200 萬（2023-06）、全平台 1,000 萬玩家（2025-09） | Raijin 約 300 萬；Gamalytic 約 800 萬 | 並列 |
+| E-17 | Brotato 1.0 日期 | 2023-06-23 | 2023-06-28 | 以 06-23 為主，並註明 |
+| E-18 | DRG: Survivor 銷量 | 官方 200 萬以上（是否只算 Steam 不明） | 第三方 120–240 萬 | 並列 |
+| E-19 | Halls of Torment 1.0 內容與價格 | 兩份新聞稿的內容數字不同 | SteamDB 最低價 US$3.74 顯示折扣可能先套在舊價上 | 用 6 關、11 角色與 US$6.66 |
+| E-20 | Halls of Torment 的範圍策略 | 刻意做小 | 另有說法稱下一款會做大 | 只引用前者 |
+| E-21 | Megabonk | 兩週 100 萬（開發者） | VGI 約 130 萬；另有站台估 410 萬；峰值在線 102,407 與 117,336（不同日期） | 用官方與 VGI |
+| E-22 | The Spell Brigade | 「賣出 100 萬套」 | 「100 萬名玩家」；評論數 13,000 以上對 5,030 則 | 標註不確定 |
+| E-23 | Vital Shell | 估計收入 US$190,000 | US$237,000；發售日 01-07 對 01-08 | 寫成區間 |
+| E-24 | Dome Keeper | 官方「100 萬玩家」 | 第三方 50–114 萬套 | 並列 |
+| E-25 | Nordhold | 官方 13 萬以上 | Raijin 7 萬 | 並列 |
+| E-26 | 折扣上限與冷卻 | 95%、30 天 | 舊報導 90%、28 天 | 以 Steamworks 現行頁面為準（V-14） |
+| E-27 | 在特賣或活動期間發售 | HTMAG 2026-02-18：有利 | Toki Tori 2+ 的個案顯示不利 | 建議相隔 30 天 |
+| E-28 | 2027 年 2 月 Next Fest | 舊指南仍寫舉行 | 多家媒體報導 2026-11-30 已取消 | 以取消為準 |
+| E-29 | Bullet Heaven 官方標籤日期 | 2026-05-18 | 05-19 或 05-20 | 寫 2026-05 |
+| E-30 | Steam 簡體中文占比 | 2026-09 為 31.39% | 單月波動大，2026-10 英文升到 39.04% | 視為約三成 |
+| E-31 | AI 揭露與銷量 | 評論數少約 53% | 這是相關性，不是因果；樣本只到 2025-10 | 當成風險而非定論 |
+| E-32 | 第三方收入口徑 | games-stats 給「淨收入」 | Raijin 與 steampageanalyzer 給「毛收入」 | 不跨站比較 |
+| E-33 | BALL x PIT 是否算倖存者類 | 多數報導歸入 | 有些榜單歸為打磚塊 roguelite | 引用時加註 |
+| E-34 | Halls of Torment EA 長度 | 約 16 個月 | 另一份筆記寫 17 個月 | 寫約 16 個月 |
+
+## 附錄 F：原始筆記索引
+
+筆記位置：`research_notes/倖存者類遊戲 Steam 市場與設計研究/`。每份筆記開頭都有「決策摘要」，其中第二輪、第三輪補查的內容優先於較早的段落。筆記裡標【記憶，未查證】的段落不可當成事實引用。
+
+| 檔案 | 內容 |
+|---|---|
+| `01_vampire_survivors_brotato.md` | Vampire Survivors 與 Brotato 的個案檔：日期、價格、銷量、DLC、成功因素的證據分級 |
+| `02_halls_of_torment_drg_survivor.md` | Halls of Torment 與 Deep Rock Galactic: Survivor 的個案檔 |
+| `03_new_hits_2025_2026.md` | 2025–2026 年新作（Megabonk、BALL x PIT、The Spell Brigade、Vital Shell 等）、官方標籤與節慶事件 |
+| `04_market_size_revenue_distribution.md` | 供給量、Steam 全站與類型的收入與評論分布、評論換銷量倍數、首年收入情境表 |
+| `05_design_anatomy_parameters.md` | 各遊戲設計參數對照、核心與差異化、設計負評主題、預設參數建議 |
+| `06_hybrid_survivors_td_building.md` | 倖存者 × 塔防／建造混合作品的對照表與 MAC 深入分析 |
+| `07_adjacent_base_defense_mobile_base.md` | 日夜防禦、roguelike 塔防、採礦防守、移動基地、巨獸聚落類作品 |
+| `08_steam_discoverability_marketing.md` | 願望清單基準、Next Fest、試玩版、節慶、創作者、廣告、發行商、發售機制、2027 日曆 |
+| `09_pricing_finance_localization.md` | 價格、區域定價、折扣、DLC、EA 與 1.0、入帳比例模型、損益兩平、在地化、外包、AI 揭露 |
+| `10_failures_postmortems.md` | 失敗與小成功案例、原因排序、事前驗屍 |
+| `11_godot_technical.md` | Godot 版本現況、Brotato 與 Halls of Torment 的技術做法、效能數據、Steam 與 Steam Deck 整合、原型程式的風險與實驗清單 |
+| `12_closest_comparables_deep_dive.md` | MAC、Wanderburg、The Crab Is Walking 三款最接近作品的深入比較 |
