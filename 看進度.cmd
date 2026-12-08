@@ -3,6 +3,18 @@ rem 打開開發進度網頁 (Windows)：從 GitHub 抓最新的進度網頁, �
 rem 之後每分鐘再抓一次 (網頁自己也每分鐘重新載入)。關掉這個視窗就停止更新。
 chcp 65001 >nul
 cd /d "%~dp0"
+if defined SPARCODE_DIR cd /d "%SPARCODE_DIR%"
+rem 永遠用 main 上最新版的「看進度」來跑：這個資料夾裡的檔案可能是舊的
+rem (沒更新專案, 或正在別的分支上), 舊版可能少了新功能 (例如試玩版)。
+if defined SPARCODE_LATEST goto start
+git fetch -q origin main 2>nul || goto start
+git cat-file --filters "origin/main:看進度.cmd" > "%TEMP%\sparcode-launcher.cmd" 2>nul || goto start
+fc /b "%TEMP%\sparcode-launcher.cmd" "%~f0" >nul && goto start
+set "SPARCODE_LATEST=1"
+set "SPARCODE_DIR=%CD%"
+"%TEMP%\sparcode-launcher.cmd"
+exit /b
+:start
 set "OUT=%TEMP%\sparcode-progress.html"
 rem 試玩版, 進度網頁上的「試玩最新版」會打開它
 set "PLAY=%TEMP%\sparcode-play.html"
