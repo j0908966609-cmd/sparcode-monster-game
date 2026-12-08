@@ -35,6 +35,7 @@ var face_left := false
 var progress := {"bones": 0, "lv": {}}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var main_menu: CanvasLayer
+var settings := {"volume": 80, "fullscreen": false}
 
 
 func _ready() -> void:
@@ -88,13 +89,41 @@ func load_progress() -> void:
 		var lv = cfg.get_value("meta", "lv", {})
 		if lv is Dictionary:
 			progress.lv = lv
+		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
+		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
+	apply_settings()
 
 
 func save_progress() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(SAVE)  # 保留檔案裡其他段落
 	cfg.set_value("meta", "bones", progress.bones)
 	cfg.set_value("meta", "lv", progress.lv)
+	cfg.set_value("settings", "volume", settings.volume)
+	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.save(SAVE)
+
+
+func apply_settings() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(settings.volume / 100.0))
+	AudioServer.set_bus_mute(0, settings.volume == 0)
+	if not OS.has_feature("web"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func pause_run() -> void:
+	main_menu.visible = true
+	main_menu.show_page("pause")
+
+
+func resume_run() -> void:
+	main_menu.visible = false
+
+
+func quit_run() -> void:  # 放棄這局, 不給獸骨
+	started = false
+	main_menu.visible = true
+	main_menu.show_page("main")
 
 
 func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, where: int) -> void:
@@ -126,7 +155,7 @@ func _process(delta: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 	if move.x != 0.0:
 		face_left = move.x < 0.0
-	if started:
+	if started and not main_menu.visible:
 		sim.step(delta, move.normalized())
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.reward(sim)
@@ -155,15 +184,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if not started:  # 主選單自己處理按鈕, 這裡只管 Esc 回上一頁
+	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc
 		if code == KEY_ESCAPE:
-			main_menu.show_page("main")
+			main_menu.back()
 		return
 	if sim.state != "play":
 		if code == KEY_ENTER or code == KEY_SPACE or code == KEY_R:
 			started = false  # 回主選單
 			main_menu.visible = true
 			main_menu.show_page("main")
+		return
+	if code == KEY_ESCAPE and sim.picks.is_empty():
+		pause_run()
 		return
 	var number := code - KEY_1
 	if not sim.picks.is_empty():

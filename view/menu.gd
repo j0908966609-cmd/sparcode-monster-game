@@ -1,11 +1,12 @@
 extends CanvasLayer
-# 主選單：開始戰役、養成、說明、離開。按鈕呼叫 game.gd 的 start_run() / buy()
+# 主選單（開始戰役、養成、說明、設定、離開）與暫停選單。按鈕呼叫 game.gd
 
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 
 var g: Node  # game.gd
 var pages := {}
+var current := "main"
 var stack := VBoxContainer.new()
 var bones := Label.new()
 var rows := VBoxContainer.new()
@@ -34,6 +35,7 @@ func _ready() -> void:
 	button(main, "開始戰役", g.start_run)
 	button(main, "養成", show_page.bind("shop"))
 	button(main, "說明", show_page.bind("help"))
+	button(main, "設定", show_page.bind("settings"))
 	if not OS.has_feature("web"):
 		button(main, "離開遊戲", g.get_tree().quit)
 
@@ -41,12 +43,54 @@ func _ready() -> void:
 	shop.add_child(bones)
 	rows.add_theme_constant_override("separation", 6)
 	shop.add_child(rows)
-	button(shop, "返回", show_page.bind("main"))
+	button(shop, "返回", back)
 
 	var help := page("help", "說明")
 	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 蓋箭塔、2 蓋砲塔，再按一次升級\n升級時按 1、2、3 選一個\n每局結束拿獸骨，在「養成」買永久強化" % D.NIGHTS_TO_WIN, 18))
-	button(help, "返回", show_page.bind("main"))
+	button(help, "返回", back)
+
+	var pause := page("pause", "暫停")
+	button(pause, "繼續", g.resume_run)
+	button(pause, "設定", show_page.bind("settings"))
+	button(pause, "說明", show_page.bind("help"))
+	button(pause, "放棄這局，回主選單", g.quit_run)
+
+	var settings := page("settings", "設定")
+	var volume_row := HBoxContainer.new()
+	volume_row.add_child(text("音量", 20))
+	var volume := HSlider.new()
+	volume.min_value = 0
+	volume.max_value = 100
+	volume.step = 5
+	volume.value = g.settings.volume
+	volume.custom_minimum_size = Vector2(240, 30)
+	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	volume.value_changed.connect(func(v: float) -> void:
+		g.settings.volume = int(v)
+		g.apply_settings()
+		g.save_progress())
+	volume_row.add_child(volume)
+	settings.add_child(volume_row)
+	if not OS.has_feature("web"):
+		var full := CheckButton.new()
+		full.text = "全螢幕"
+		full.add_theme_font_size_override("font_size", 20)
+		full.button_pressed = g.settings.fullscreen
+		full.toggled.connect(func(on: bool) -> void:
+			g.settings.fullscreen = on
+			g.apply_settings()
+			g.save_progress())
+		settings.add_child(full)
+	button(settings, "返回", back)
 	show_page("main")
+
+
+# Esc 或「返回」：子頁回主選單／暫停選單；暫停選單回到遊戲
+func back() -> void:
+	if current == "pause":
+		g.resume_run()
+	elif current != "main":
+		show_page("pause" if g.started else "main")
 
 
 func page(id: String, title: String) -> VBoxContainer:
@@ -80,6 +124,7 @@ func button(parent: Control, label: String, action: Callable) -> Button:
 
 
 func show_page(id: String) -> void:
+	current = id
 	for key in pages:
 		pages[key].visible = key == id
 	if id == "shop":
