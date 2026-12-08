@@ -3,6 +3,7 @@ extends SceneTree
 
 const Sim := preload("res://sim.gd")
 const D := preload("res://data.gd")
+const Meta := preload("res://logic/meta.gd")
 
 var failed := 0
 
@@ -199,7 +200,7 @@ func _initialize() -> void:
 	check(s.down > 0.0 and s.carried == 5, "倒下掉一半養分")
 	for i in 70:
 		s.step(0.1, Vector2.ZERO)
-	check(s.down <= 0.0 and s.hero_hp == D.HERO_HP, "倒下後復活")
+	check(s.down <= 0.0 and s.hero_hp == s.hero_max, "倒下後復活")
 
 	# 勝負
 	s = fresh()
@@ -212,6 +213,31 @@ func _initialize() -> void:
 	s.clock = 0.0
 	s.step(0.01, Vector2.ZERO)
 	check(s.state == "won", "撐過最後一晚就贏")
+
+	# 局外養成
+	s = fresh()
+	add(s, "爬行者", s.hero + Vector2(30, 0), 1.0)
+	s.hurt(s.enemies[0], 5.0)
+	check(s.kills == 1, "殺怪會記數")
+	s.day = 3
+	s.kills = 12
+	s.state = "lost"
+	check(Meta.reward(s) == 2 * D.BONES_PER_DAY + 12 / D.BONES_PER_KILLS, "輸了照撐過的天數和殺怪數給獸骨")
+	s.state = "won"
+	check(Meta.reward(s) == 3 * D.BONES_PER_DAY + 12 / D.BONES_PER_KILLS + D.BONES_WIN, "過關多給獸骨")
+	var progress := {"bones": D.META["堅韌"].cost, "lv": {}}
+	check(Meta.buy(progress, "堅韌") and progress.bones == 0 and progress.lv["堅韌"] == 1, "買強化扣獸骨、升一級")
+	check(not Meta.buy(progress, "堅韌"), "獸骨不夠買不了")
+	progress = {"bones": 99999, "lv": {"厚甲": D.META["厚甲"].max}}
+	check(not Meta.buy(progress, "厚甲") and progress.bones == 99999, "滿級買不了")
+	s = Sim.new()
+	s.reset(1234, {"堅韌": 2, "利爪": 1, "厚甲": 1, "存糧": 3, "嗅覺": 1})
+	check(s.hero_max == D.HERO_HP + 30.0 and s.hero_hp == s.hero_max, "堅韌加英雄血量")
+	check(is_equal_approx(s.power, 1.08), "利爪加傷害")
+	check(s.beast_max == D.BEAST_HP + 80.0 and s.beast_hp == s.beast_max, "厚甲加巨獸血量")
+	check(s.stored == 18 and s.magnet == D.MAGNET + 15.0, "存糧和嗅覺")
+	s.reset(1234)
+	check(s.hero_max == D.HERO_HP and s.stored == 0, "沒強化就是原本的數值")
 
 	# 不碰任何按鍵跑完一整局不會壞掉
 	s = Sim.new()

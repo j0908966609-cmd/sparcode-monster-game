@@ -9,6 +9,7 @@ const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
+const Meta := preload("res://logic/meta.gd")
 
 class Enemy:
 	var kind: String
@@ -42,15 +43,18 @@ var spawn_cd := 0.0
 
 var beast := Vector2.ZERO
 var beast_hp := 0.0
+var beast_max := 0.0
 var stored := 0  # 巨獸身上的養分
 
 var hero := Vector2.ZERO
 var hero_hp := 0.0
+var hero_max := 0.0
 var hero_speed := 0.0
 var down := 0.0
 var carried := 0
 var magnet := 0.0
 var power := 1.0  # 傷害倍率
+var kills := 0
 
 var level := 1
 var xp := 0
@@ -76,7 +80,7 @@ var quake := 0.0
 var hero_hit := 0.0
 
 
-func reset(seed_value := 0) -> void:
+func reset(seed_value := 0, upgrades := {}) -> void:  # upgrades: 局外強化等級
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
@@ -88,15 +92,18 @@ func reset(seed_value := 0) -> void:
 	wave_cd = 0.0
 	spawn_cd = 2.0
 	beast = Vector2.ZERO
-	beast_hp = D.BEAST_HP
+	beast_max = D.BEAST_HP
+	beast_hp = beast_max
 	stored = 0
 	hero = Vector2(0, 140)
-	hero_hp = D.HERO_HP
+	hero_max = D.HERO_HP
+	hero_hp = hero_max
 	hero_speed = D.HERO_SPEED
 	down = 0.0
 	carried = 0
 	magnet = D.MAGNET
 	power = 1.0
+	kills = 0
 	level = 1
 	xp = 0
 	picks = []
@@ -109,6 +116,7 @@ func reset(seed_value := 0) -> void:
 	orbs = []
 	crystals = []
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
+	Meta.apply(self, upgrades)
 
 
 func paused() -> bool:

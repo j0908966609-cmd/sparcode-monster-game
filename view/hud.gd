@@ -4,14 +4,15 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
+const Meta := preload("res://logic/meta.gd")
 
 
 static func update(g: Game) -> void:
 	var sim := g.sim
 	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
 	var text := "%s  剩 %d 秒\n巨獸 %d/%d   背上養分 %d\n英雄 %d/%d   身上養分 %d\n等級 %d（%d/%d）" % [
-		phase, ceili(sim.clock), ceili(maxf(sim.beast_hp, 0.0)), D.BEAST_HP, sim.stored,
-		ceili(maxf(sim.hero_hp, 0.0)), D.HERO_HP, sim.carried, sim.level, sim.xp, sim.need()]
+		phase, ceili(sim.clock), ceili(maxf(sim.beast_hp, 0.0)), sim.beast_max, sim.stored,
+		ceili(maxf(sim.hero_hp, 0.0)), sim.hero_max, sim.carried, sim.level, sim.xp, sim.need()]
 	var gear := PackedStringArray()
 	for w in sim.weapons:
 		gear.append("%s Lv%d" % [w, sim.weapons[w]])
@@ -48,8 +49,20 @@ static func update(g: Game) -> void:
 			var note: String = D.PASSIVES[p] if D.PASSIVES.has(p) else "%s（Lv%d）" % [D.WEAPONS[p], sim.weapons.get(p, 0) + 1]
 			popup += "\n%d  %s：%s" % [i + 1, p, note]
 	elif sim.state == "won":
-		popup = "撐過 %d 個夜晚，過關！\n\n按 R 再玩一局" % D.NIGHTS_TO_WIN
+		popup = "撐過 %d 個夜晚，過關！" % D.NIGHTS_TO_WIN + shop(g)
 	elif sim.state == "lost":
-		popup = "巨獸倒下了，撐到第 %d 天\n\n按 R 再玩一局" % sim.day
+		popup = "巨獸倒下了，撐到第 %d 天" % sim.day + shop(g)
 	g.menu.text = popup
 	g.menu_box.visible = popup != ""
+
+
+# 結算畫面的局外強化選單
+static func shop(g: Game) -> String:
+	var text := "\n獲得獸骨 %d，共有 %d\n\n永久強化（按數字購買）" % [maxi(g.last_reward, 0), g.progress.bones]
+	var i := 1
+	for id in D.META:
+		var lv: int = g.progress.lv.get(id, 0)
+		var price := "已滿級" if lv >= D.META[id].max else "%d 獸骨" % Meta.cost(g.progress, id)
+		text += "\n%d  %s Lv%d/%d：%s（%s）" % [i, id, lv, D.META[id].max, D.META[id].note, price]
+		i += 1
+	return text + "\n\n按 R 再玩一局"

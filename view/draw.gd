@@ -81,7 +81,7 @@ static func beast(g: Game, now: float) -> void:
 			g.draw_rect(Rect2(at - Vector2(16, 30), Vector2(32, 40)), color)
 			for l in t.lv:
 				g.draw_rect(Rect2(at + Vector2(-14 + l * 10, -40), Vector2(7, 7)), Color("ffd45e"))
-	bar(g, b + Vector2(0, -120), 160, sim.beast_hp / D.BEAST_HP, Color("ffb347"))
+	bar(g, b + Vector2(0, -120), 160, sim.beast_hp / sim.beast_max, Color("ffb347"))
 
 
 static func enemy(g: Game, e: Sim.Enemy) -> void:
@@ -114,7 +114,7 @@ static func hero(g: Game, now: float) -> void:
 	var color := Color("4aa3ff") if sim.hero_hit <= 0.15 else Color("ff5a5a")
 	g.draw_circle(p, 15, color)
 	g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4), 4, Color.WHITE)
-	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / D.HERO_HP, Color("7dff6a"))
+	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / sim.hero_max, Color("7dff6a"))
 	if sim.weapons.has("旋斧"):
 		var n: int = sim.weapons["旋斧"]
 		for i in n:
