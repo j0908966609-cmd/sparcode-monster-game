@@ -133,19 +133,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if not started:
+	if not started:  # 養成選單：買強化、開始戰役
 		if code == KEY_ENTER or code == KEY_SPACE:
-			started = true
-		return
-	if sim.state != "play":
-		if code == KEY_R:
 			sim.reset(0, progress.lv)
 			last_reward = -1
 			clear_fx()
+			started = true
 		elif code >= KEY_1 and code < KEY_1 + D.META.size():
 			if Meta.buy(progress, D.META.keys()[code - KEY_1]):
 				save_progress()
 				play("level", 0.0)
+		return
+	if sim.state != "play":
+		if code == KEY_ENTER or code == KEY_SPACE or code == KEY_R:
+			started = false  # 回養成選單
 		return
 	var number := code - KEY_1
 	if not sim.picks.is_empty():

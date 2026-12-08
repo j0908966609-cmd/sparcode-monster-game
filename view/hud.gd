@@ -41,7 +41,7 @@ static func update(g: Game) -> void:
 
 	var popup := ""
 	if not g.started:
-		popup = "巨獸背上（原型）\n\n白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏\n\n按 Enter 開始" % D.NIGHTS_TO_WIN
+		popup = "巨獸背上（原型）\n\n白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏" % D.NIGHTS_TO_WIN + shop(g)
 	elif not sim.picks.is_empty():
 		popup = "升級！按數字選一個"
 		for i in sim.picks.size():
@@ -49,20 +49,24 @@ static func update(g: Game) -> void:
 			var note: String = D.PASSIVES[p] if D.PASSIVES.has(p) else "%s（Lv%d）" % [D.WEAPONS[p], sim.weapons.get(p, 0) + 1]
 			popup += "\n%d  %s：%s" % [i + 1, p, note]
 	elif sim.state == "won":
-		popup = "撐過 %d 個夜晚，過關！" % D.NIGHTS_TO_WIN + shop(g)
+		popup = "撐過 %d 個夜晚，過關！" % D.NIGHTS_TO_WIN + result(g)
 	elif sim.state == "lost":
-		popup = "巨獸倒下了，撐到第 %d 天" % sim.day + shop(g)
+		popup = "巨獸倒下了，撐到第 %d 天" % sim.day + result(g)
 	g.menu.text = popup
 	g.menu_box.visible = popup != ""
 
 
-# 結算畫面的局外強化選單
+static func result(g: Game) -> String:
+	return "\n獲得獸骨 %d，共有 %d\n\n按 Enter 回到養成" % [maxi(g.last_reward, 0), g.progress.bones]
+
+
+# 開場的養成選單：買永久強化、開始戰役
 static func shop(g: Game) -> String:
-	var text := "\n獲得獸骨 %d，共有 %d\n\n永久強化（按數字購買）" % [maxi(g.last_reward, 0), g.progress.bones]
+	var text := "\n\n獸骨 %d\n永久強化（按數字購買）" % g.progress.bones
 	var i := 1
 	for id in D.META:
 		var lv: int = g.progress.lv.get(id, 0)
 		var price := "已滿級" if lv >= D.META[id].max else "%d 獸骨" % Meta.cost(g.progress, id)
 		text += "\n%d  %s Lv%d/%d：%s（%s）" % [i, id, lv, D.META[id].max, D.META[id].note, price]
 		i += 1
-	return text + "\n\n按 R 再玩一局"
+	return text + "\n\n按 Enter 開始戰役"
