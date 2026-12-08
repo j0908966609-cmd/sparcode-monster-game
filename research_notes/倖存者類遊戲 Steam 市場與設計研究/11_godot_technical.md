@@ -1,12 +1,70 @@
 # 11｜用 Godot 製作並上架倖存者類／彈幕天堂遊戲的技術教訓（研究筆記）
 
+## 0. 決策摘要（給報告撰寫者）
+（2026-12-08；第二輪補查：額外成功 21 次 WebSearch，累計 40 次；第 22–27 次嘗試被「共用額度用盡」拒絕，未重試。全部只看到搜尋摘要、未開原頁，故數字皆為「（搜尋摘要）」。）
+
+### (a) 關鍵發現（編號；標籤；版本／日期；來源）
+1. Godot 4.7 於 **2026-06-23** 發布，主打 HDR 輸出（2D／3D）；4.7.2 為現行維護版（2026-08-18）。【官方／媒體】https://godotengine.org/releases/4.7/ ；https://digitalproduction.com/2026/06/23/godot-4-7-turns-up-hdr/ ；https://godotengine.org/download/archive/4.7.2-stable/
+2. Godot 4.8 已 feature freeze（dev 7）、進入 RC 2；摘要中**沒有**新的 2D 渲染或 GDScript 執行期效能功能，GDScript 只見「語法高亮效能」；2D 變動多在編輯器。【官方】https://godotengine.org/article/release-candidate-godot-4-8-rc-2/ ；https://godotengine.org/article/dev-snapshot-godot-4-8-dev-6/
+3. **官方文件**（4.4 版 MultiMesh 教學）：MultiMesh 是單一 draw primitive、無逐 instance culling、用 `visible_instance_count` 預配上限；文件稱數千 instance 用 GDScript 即可、更大量建議 GDExtension；頁面標示「可能過時」。【官方】https://docs.godotengine.org/en/4.4/tutorials/performance/using_multimesh.html
+4. **唯一找到的「陣列＋格網＋MultiMesh」數字**（Godot 4.3，作者自測、為推銷自家 add-on，只計 CPU 幀時間、不含繪製）：1,000 隻 3.2 ms（陣列）vs 6.9 ms（每怪一節點）；4,000 隻 12.5 ms vs 91.3 ms。無 10,000 隻數據。【開發者自述／推銷】https://forum.godotengine.org/t/thousands-of-2d-enemies-in-plain-gdscript-flat-arrays-a-counting-sort-grid-and-multimesh/146378
+5. 另一付費模板 Survivors Kit 自稱 700 隻怪＋6 把滿級武器約 3 ms 遊戲邏輯／幀（純 GDScript、怪非節點；Web demo）。【開發者自述／推銷】https://forum.godotengine.org/t/survivors-kit-a-complete-survivors-like-template-for-godot-4-700-enemies-in-plain-gdscript-web-demo/146090
+6. 物理是常見元兇：有開發者把遠離玩家的敵人 collision shape 關閉，獲約 10 倍差異；另一人由 CharacterBody2D 約 80 隻提升到約 400 隻（改直接查 physics server 的 area overlap）。【論壇】https://forum.godotengine.org/t/collision-pairs-optimizing-performance-of-bullet-hell-enemy-hell-games/35027 ；https://redlib.hackliberty.org/r/godot/comments/1ldkg5o/now_thats_a_horde_100000_enemies_in_godot
+7. 渲染端：論壇測試稱 64×64 格時 Sprite2D 與 RenderingServer 結果相近（換 API 本身收益不大）；另一人把 healthbar 與角色共用 texture，draw call 由 20000 降到 16——**draw call／batch 數比 API 選擇重要**。【論壇】https://forum.godotengine.org/t/2d-rendering-performance/45719
+8. 有社群 GDExtension／C++ 子彈外掛（PerfBullets 用 MultiMeshInstance2D 渲染＋C++ 邏輯；BlastBullets2D），皆自稱可上千子彈，無獨立驗證。【論壇／自述】https://godotengine.org/asset-library/asset/2053 ；https://awesome.ecosyste.ms/projects/github.com%2Fnikoladevelops%2Fgodot-blast-bullets-2d
+9. GDScript／C#／C++ 倍數：**查無嚴謹基準**。官方文件稱多數情況語言選擇不顯著、GDExtension 為效能最佳選項；舊論壇估 C# 約 GDScript 的 ~4×（早期、非控制）；Jenova（非 GDExtension）廠商自測在 4.5 beta1 約 20×／14.5×；有人稱 godot-rust 每次引擎 API 呼叫 FFI 比 C# 慢約 8×（軼事）。【官方／論壇／廠商】https://docs.godotengine.org/en/4.5/getting_started/step_by_step/scripting_languages.html ；https://forum.godotengine.org/t/state-of-gdscript-vs-c-performance-in-godot-4-0/5875 ；https://jenova-framework.github.io/docs/pages/Misc/Benchmark ；https://forum.godotengine.org/t/performance-implications-of-using-native-code-instead-of-gdscript/120365
+10. Renderer（官方 4.7 文件）：Compatibility「基底成本低、隨規模成本高」，Forward+ 基底成本最高、規模成本低；2D「Compatibility 通常夠用」。Steam Deck 實測比較**查不到**。【官方】https://docs.godotengine.org/en/4.7/tutorials/rendering/renderers.html
+11. **Steam Deck Verified（Valve）**：全部功能須可用手把操作、字形須與目前輸入相符、需文字輸入時自動叫出螢幕鍵盤；文字最小 **9px**、建議 **12px**；效能門檻「預設設定下 1280×800 至少 30 FPS」（搜尋摘要）。【官方】https://partner.steamgames.com/doc/steamdeck/compat
+12. **GodotSteam**：有 GDExtension 版（4.4+）可用官方模板匯出，與 module 版不相容；**Godot 4.7 需要 GodotSteam 4.20 以上**（因 4.7 把 `callable_method_pointer.h` 改名 `callable_mp.h`，舊版會編譯失敗；此條出自 Codeberg 分支的相容表，非官方 repo 頁）。【官方商店頁／第三方分支】https://store.godotengine.org/asset/godotsteam/godotsteam-gdextension/ ；https://codeberg.org/siliconspecter/godotsteam
+13. Steam Auto-Cloud：以 Root Path＋檔名樣式設定、免寫程式；若為各 OS 分設 root，檔案會**依平台分隔、無法跨平台同步**；可用 Steam 使用者 ID 子目錄。Godot `user://` 預設在 editor data path 下 `app_userdata/[專案名]`，`use_custom_user_dir`＋`custom_user_dir_name` 可改到標準 app data 位置。【官方】https://partner.steamgames.com/doc/features/cloud ；https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html
+14. 存檔安全：載入不可信 Resource 可執行嵌入腳本；GDQuest 稱 ConfigFile／`str2var` 等 Godot 原生文字序列化有相同疑慮，JSON 與二進位（不開 objects）較安全。無官方文件頁被找到。【媒體／教學】https://gdquest.com/library/save_game_godot4 ；https://www.gdquest.com/library/cheatsheet_save_systems/ ；https://github.com/derkork/godot-safe-resource-loader
+15. **主機路線重大變動**：2026-12-04 W4 Games 把 **W4 Consoles 捐給 Godot Foundation**，Foundation 將於 **2027 年**起免費提供（須持有各主機廠商開發者授權）；先支援 PS5／Xbox Series，Switch 1／2 之後；先前 W4 年費 **US$800 起**；W4 續任推薦的企業服務夥伴。devkit 費用 Godot 文件稱保密。【官方／媒體】https://godotengine.org/article/godot-foundation-receives-donation-of-console-porting-technology-from-w4-games ；https://automaton-media.com/en/news/open-source-game-engine-godot-to-make-console-porting-tools-free-of-charge-eliminating-fees-of-at-least-800-per-year/ ；https://www.gamingonlinux.com/2026/12/w4-games-donated-console-porting-tech-to-the-godot-engine-foundation-so-its-now-free/
+16. Windows 防毒誤判：論壇與 itch 貼文稱誤報常見、嵌入式 PCK 被回報較易觸發；程式碼簽章可緩解；多位開發者稱經 Steam 發行不受影響（軼事）。Godot 匯出 Windows 時可自動呼叫 signtool。【論壇】https://itch.io/blog/744096/code-signing-your-games-mainly-godot ；https://forum.godotengine.org/t/antivirus-detecting-my-game-as-malware/132446
+17. 線上合作：SteamMultiplayerPeer **不支援 server relay**（客戶端互傳要經 host 轉）；MultiplayerSynchronizer 為單向（authority→其他）；客戶端生成的敵人只存在於自己那端，生成應經 host。無水平量級（敵人數／頻寬）的來源。【論壇】https://forum.godotengine.org/t/deciding-on-multiplayer-architecture-for-steam/140817 ；https://m4riols.github.io/article6.html
+18. 測試／CI：gdUnit4 有官方 GitHub Action 與 CI FAQ，但其 runner 預設**拒絕 headless**（模擬輸入在 headless 下無效）；GUT 以 `--headless -s addons/gut/gut_cmdln.gd -gexit` 執行並可輸出 JUnit XML；CI 需先 `godot --headless --path . --import`，可快取 `.godot/`。【官方 repo／第三方指南】https://github.com/MikeSchulze/gdUnit4-action ；https://mikeschulze.github.io/gdUnit4/faq/ci ；https://github.com/bitwes/Gut/issues/491
+19. CJK 字型：Godot 4.6.2 使用者回報 Noto Sans 不含日文字形時需另設 fallback 字型並開 MSDF；另有 fallback 設了仍亂碼的案例。CJK atlas 記憶體、Noto CJK 授權／檔案大小本輪**查不到**（仍為記憶）。【論壇】https://forum.godotengine.org/t/font-issue-need-to-recreate-system-fallback-in-particular-japanese/139297 ；https://forum.godotengine.org/t/internationalization-and-fonts/92107
+20. HoT：GodotFest 2025 演講內容仍無法取得；「C++＋執行緒」說法仍只有第 3 節的單一摘要來源。Vital Shell 是否 Godot：**查不到**。Brotato 的 Gervraud 對效能／敵人上限的原話：**查不到**。
+21. W4 訪談（Automaton）提到 Godot 開發者最大且最一致的技術挑戰是把效能做到流暢——泛論、非本類型專屬。【媒體】https://automaton-media.com/en/interviews/godot-engines-key-figures-answer-a-developers-questions-about-everything-from-console-porting-and-user-support-to-ai-and-the-engines-future/
+
+### (b) 效能技術表
+| 技術 | 何時用 | 證據／基準 | 來源 |
+|---|---|---|---|
+| 每怪一節點（Sprite＋Body＋Area） | 同屏 ≤ 數百、要用編輯器工作流 | 4.3 自測：1,000 隻 6.9 ms、4,000 隻 91.3 ms（僅 CPU、自測） | #4 forum 146378 |
+| 資料陣列＋計數排序格網（自寫） | 千隻級、無牆碰撞或自行處理 | 4,000 隻 12.5 ms（4.3，自測）；700 隻＋6 武器 ≈3 ms | forum 146378 / 146090 |
+| MultiMeshInstance2D（每敵種一個，custom data 帶 frame／閃白） | 千隻以上的繪製 | 官方文件僅質性描述；無獨立 fps 基準 | 官方 4.4 doc；forum 146378 |
+| `_draw()` 立即模式 | 原型、數百～低千隻 | 無數據；論壇稱 draw call 數主導（20000→16） | forum 45719；【推論】 |
+| 關閉遠處碰撞／改查 physics server | 仍需物理碰撞時 | 約 10×；80→400 隻（軼事） | forum 35027；reddit thread |
+| Pooling | 節點制、Android 低階 | 低階 Android：與玩家重疊的敵人占 54% 成本，>120 隻 48→32 fps（第 5 節） | dev.to 文（第 5 節） |
+| WorkerThreadPool／GDExtension／C# | GDScript 迴圈已量測不夠 | 無可信倍數（見 #9） | 見 #9；【推論】實驗 E4/E5 |
+| Compatibility vs Forward+ | 2D 預設 Compatibility，量測後再定 | 官方定性；無 Deck 實測 | 官方 4.7 doc |
+
+### (c) 已上架／知名 Godot 群怪遊戲
+| 遊戲 | Godot 版本 | 敵人處理 | 已知天花板 | 移植 |
+|---|---|---|---|---|
+| Brotato | 3.5→3.5.3（模組指南）；另摘要提 3.6.1 | 【推論】節點制；社群需另寫 spatial grid／material pooling 模組 | 官方上限查不到；Switch OLED 有「效能差」軼事 | Seaven Studio（主機）、Erabit（手機） |
+| Halls of Torment | 4.0（EA）→4.2→4.3（1.0） | 仍有節點（條件式關 `_process`）；熱點下放 C++＋執行緒（單一摘要） | 1.0 公告承認後期仍會 lag | W4 Consoles（PS5／Xbox，2025-10-28）；Erabit（手機）；EA 即有原生 Linux |
+| Vital Shell、Cozy Space Survivors 等 | 查不到 | 查不到 | 查不到 | 查不到 |
+詳見第 2、3 節。
+
+### (d) 本專案技術風險與實驗（【推論】）
+風險優先序：R1 未定義同屏規模（先做 E1–E3）；R2 Dictionary 實體＋O(n²)（SoA＋格網）；R3 單檔阻礙兩人＋agent 並行；R4 光照 shader 64 盞上限與 Deck 成本；R5 CJK 字型／字級（Deck 9／12 px 規則）；R6 僅鍵盤（Deck 要全手把）；R7 可變 delta＋全域 RNG；R8 GodotSteam 與 Godot 版本綁定（4.7 需 GodotSteam ≥4.20）；R9 Auto-Cloud 跨平台 root 設定；R10 存檔無版本欄位；R11 防毒誤判（簽章＋Steam 發行）；R12 GDExtension 增加建置鏈。
+實驗：E1 `_draw()` vs E2 MultiMesh（1k/2k/5k/10k，Compatibility vs Forward+，Deck 1280×800）；E3 模擬 Dictionary vs SoA＋格網；E4 WorkerThreadPool；E5 GDExtension／C# 只在 E3/E4 不達標時；E6 光照；E7 傷害數字；E8 CJK；E9 匯出／防毒／Deck／Auto-Cloud；E10 最壞情況。細節見第 13 節。
+
+### (e) 仍未查證的 5 件事
+1. HoT 的 C++ 是 module 還是 GDExtension、實際同屏敵人數（演講錄影無法取得）。
+2. 任何獨立的 10k 級 MultiMesh／`_draw()` fps 基準，以及 GDScript／C#／GDExtension 倍數。
+3. Steam Deck 上 Compatibility vs Forward+ 的 2D 實測，與 Deck 上原生 Linux vs Proton。
+4. Godot 4.4–4.7 各版 2D batching／shader baker／在地化變更的官方原文（第 1 節記憶表）。
+5. CJK 字型記憶體與 Noto／Source Han 授權、大小；Godot 4 群怪遊戲的線上合作實例。
+
 - 撰寫日：2026-12-08。對象：兩人兼職團隊＋ AI coding agent，Godot 4.7.2、GDScript 原型（單一 `main.gd` 約 1,185 行，實體為 Array of Dictionary、`step()` 更新、`_draw()` 立即模式繪製、全螢幕光照 shader、`test.gd` headless 測試）。
 - 平台範圍：Steam（Windows 優先；Steam Deck／Linux 希望支援；主機與手機暫不做）。
 
-## 0. 重要聲明：本筆記的證據品質（請報告撰寫者先讀）
+## 0b. 重要聲明：本筆記的證據品質（請報告撰寫者先讀）
 
-1. **搜尋額度中途用盡。** 本研究只成功執行了 19 次 WebSearch，之後工具回報「this turn's web search budget is used up（200 次／turn，所有 agent 共用）」。WebFetch 試了 1 次（media.ccc.de）即被網路政策擋下，依規定不再嘗試。
-2. 因此：**第 1–3 節（Godot 版本、Brotato、Halls of Torment）有搜尋來源；第 4–12 節（效能技術、Steam 整合、存檔、在地化、主機移植、連線、架構）幾乎完全來不及搜尋**，內容來自模型訓練記憶，一律標 **【記憶，未查證】** 並附「信心：高／中／低」與「建議查證處」連結（這些連結本次**沒有開啟過**，只是指路，不可當成已驗證來源引用）。
+0. **第二輪更新（2026-12-08）**：補查 21 次成功搜尋（累計 40 次），之後額度再度被共用上限拒絕（第 22–27 次嘗試皆未執行）。第 5–11 節下方新增「【第二輪補查】」小節，內含有來源的新資料；原有【記憶，未查證】表格**保留未動**，其中與新來源矛盾處已在「矛盾與不確定」記錄。
+1. **（第一輪）搜尋額度中途用盡。** 第一輪只成功執行了 19 次 WebSearch，之後工具回報「this turn's web search budget is used up（200 次／turn，所有 agent 共用）」。WebFetch 試了 1 次（media.ccc.de）即被網路政策擋下，依規定不再嘗試。
+2. 因此：**第 1–3 節有第一輪搜尋來源；第 4–12 節在第二輪之後仍有大部分內容來自模型訓練記憶**，一律標 **【記憶，未查證】** 並附「信心：高／中／低」與「建議查證處」連結（這些連結**沒有開啟過**，只是指路，不可當成已驗證來源引用）。
 3. 有來源的條目也**全部只看到搜尋摘要、沒開過原頁**；數字一律加註「（搜尋摘要）」。
 4. 標籤：【官方】【開發者自述】【第三方基準測試】【媒體】【論壇】【推論】【記憶，未查證】。
 5. 若要把第 4–12 節寫進正式報告當事實，需要再補一輪搜尋（見文末「查不到的項目」與「優先查證清單」）。
@@ -43,8 +101,13 @@ Godot 4.7.2 確實存在，且是截至 2026-12-08 的**最新穩定版**（2026
 - 【推論】4.7.2 是穩定版且已是該線第 2 個維護版；4.8 穩定版很可能在 2026-12 至 2027 年初發布。對 2027 年上市的專案，合理策略是「開發期跟到 4.8.x 的第 1–2 個維護版，上市前 2–3 個月鎖版」。
 - 【推論】4.7.2 修的「高輪詢率滑鼠輸入效能」正是動作遊戲常見的卡頓來源，支持「不要停在 x.y.0，要跟維護版」。
 
+### 【第二輪補查】
+- 4.7 發布日 **2026-06-23**，主打 HDR 輸出（2D 與 3D；Windows、macOS、iOS、visionOS、Linux 僅 Wayland）、AreaLight3D、Asset Store 改版（搜尋摘要）；2D 渲染效能面沒有看到新項目。【官方／媒體】https://godotengine.org/releases/4.7/ ；https://digitalproduction.com/2026/06/23/godot-4-7-turns-up-hdr/ ；https://phoronix.com/news/godot-4.7-released ；https://alternativeto.net/news/2026/6/godot-4-7-adds-arealight3d-asset-store-overhaul-gabe-support-and-hdr-output/
+- 4.8：dev 7 起 feature freeze；摘要列出的項目為 2D 編輯器 Information／Frame Time 面板（GH-122848）、CollisionShape2D 觸控（GH-125993）、RigidBody2D/3D 位置速度 helper、GDScript 語法高亮效能（GH-123320）、Windows 輸入效能修正；**沒有**看到 2D 執行期渲染或 GDScript VM 效能的新功能；完整亮點在 beta 1 文章（未取得）。【官方】https://godotengine.org/article/dev-snapshot-godot-4-8-dev-6/ ；https://godotengine.org/article/release-candidate-godot-4-8-rc-2/
+- 第 1 節記憶表中 4.4–4.6 的 2D batching／shader baker 等：本輪未能補查（額度用盡），仍為記憶。
+
 ### 缺口
-- 4.7 穩定版確切日期與完整功能、4.8 新功能清單、與 2D 群怪相關的 open issue：查不到（額度用盡）。
+- 與 2D 群怪相關的 open issue、4.8 完整功能清單：查不到。
 
 ---
 
@@ -150,8 +213,13 @@ Brotato 是 **Godot 3.5（後續 3.5.3，另有摘要提到更新至 3.6.1）＋
 | Until Then | Godot | 低 |
 | Unrailed 2 | 查不到（原始線索未證實） | — |
 
+### 【第二輪補查】
+- 「Vital Shell 是否 Godot」：搜尋無任何相關結果，**查不到**；Cozy Space Survivors 未搜到。
+- 論壇上出現的 Godot 4 群怪作品（均為論壇／itch 貼文，非已上架 Steam 的驗證）：《Survivors Kit》模板（700 隻，非節點）、《Garlictos》（Android、Godot 4、單人）、《WOMBO》（deckbuilding horde survivor，論壇串）、「800-unit swarm engine on Intel HD 520」（論壇串，只見標題）。【論壇】https://forum.godotengine.org/t/garlictos-a-wave-survival-roguelike-for-android-made-solo-in-godot-4/144003 ；https://forum.godotengine.org/t/wombo-a-deckbuilding-horde-survivor-with-roguelike-elements/115623 ；https://forum.godotengine.org/t/800-unit-autonomous-swarm-engine-in-godot-4-on-a-10-year-old-laptop-intel-hd-520/146287
+- 一位開發者稱 Godot「畫不動、更新不動」大量獨立節點，因此繞過物理引擎、把實體存成向量陣列手動更新並批次繪製（與本原型同路線）。【論壇】https://forum.godotengine.org/t/technical-discussion-tips-on-designing-a-bullet-hell/127972 ；另有 devlog 稱每顆子彈節點有大額開銷：https://worldeater-dev.itch.io/bittersweet-birthday/devlog/210789/howto-drawing-a-metric-ton-of-bullets-in-godot
+
 ### 缺口
-- 「Godot 4 製作的彈幕天堂／群怪遊戲及其達成的同屏敵人數」：**查不到**（未能搜尋）。這是對本專案最有價值卻最空白的一項。
+- 「已上架 Steam 的 Godot 4 彈幕天堂遊戲及其同屏敵人數」：仍**查不到**；除 HoT 外沒有找到有開發者數字的已上架案例。
 
 ---
 

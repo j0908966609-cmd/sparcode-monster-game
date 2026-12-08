@@ -1,5 +1,86 @@
 # 05 設計解剖與參數參考：survivors-like / bullet heaven（核心 vs 差異化）
 
+## 0. 決策摘要（給報告撰寫者）
+
+查證日期 2026-12-08；全部來自 WebSearch 摘要（未開原頁），WebFetch 不可用。標籤：【官方】【媒體】【玩家 wiki】【第三方估計】【論壇/自述】【推論】【記憶，未查證】。細節與完整 URL 見 §1、§9、§10。
+
+### (a) 關鍵發現
+1. Vampire Survivors（VS）EA 首發（2021-12）：7 角色、22 武器、12 PowerUp、1 關、23 成就，開發者自估完成度 60%；1.0（2022-10-20）加最終 Boss、結局、Greatest Jubilee 等。【媒體】https://www.pcgamer.com/vampire-survivors-will-get-9-more-characters-5-new-stages-and-16-new-weapons-before-release ｜ https://gamespot.com/articles/vampire-survivors-1-0-patch-notes-new-stage-and-modes/1100-6508498/
+2. VS 價格 EA $2.99，2022-09-21 漲到 $4.99。【媒體】https://godisageek.com/2022/09/vampire-survivors-is-getting-a-small-price-increase/
+3. Halls of Torment（HoT）EA 2023-05-24 商店頁：3+ 關、7+ 角色、11+ 技能、12+ Boss、30+ 怪；1.0（2024-09-24，EA 17 個月）：6 關、11 角色、25 blessings；價格 $4.99（1.0 後有 $6.66 之說，矛盾）。【官方（商店頁列表，搜尋摘要）／媒體】https://www.gamedeveloper.com/press-release/halls-of-torment-will-release-its-1-0-version-on-steam-this-september-24
+4. HoT 團隊是德國 5 人工作室，從 Unity 轉 Godot，刻意縮小範圍、提高發行頻率以降低風險。【媒體】https://www.pieuvre.ca/?p=62650 ｜ https://godotengine.org/showcase/halls-of-torment/
+5. Brotato：EA 2022-09 → 1.0 2023-06-28（約 10 個月）；20 波、波長 20–90 秒、波間商店；升級 4 選 1；6 武器槽；同場敵人上限 100；升級一局約 20 次（XP＝(Level+3)²，20 次共 4,310 XP）；Steam $4.99。【玩家 wiki／媒體】https://brotato.wiki.spellsandguns.com/Waves ｜ https://wiki.biligame.com/brotato/Enemies ｜ https://bloxodes.com/wiki/brotato/upgrades ｜ https://www.dekudeals.com/items/brotato?platform=all
+6. Brotato 開發者官方設計意圖：「倖存者式怪潮＋自走棋式商店」；1.0 時 40+ 角色。【官方】https://www.gamespress.com/Brotato-10-Release
+7. Deep Rock Galactic: Survivor（DRG:S）EA 2024-02-14 → 1.0 2025-09-17；單局 15–25 分；每 biome 5 個 hazard 等級、3 個 biome；武器 6／12／18 級 overclock；1.0 後定價 $12.99；團隊 5 名全職，CCO：「創新盡量壓低」。【媒體】https://steampulse.pages.dev/reviews/deep-rock-galactic-survivor ｜ https://www.pcgamesn.com/deep-rock-galactic-survivor/1-0-launch ｜ https://gamesradar.com/games/fps/deep-rock-galactic-roguelike-dev-says-innovation-for-innovations-sake-is-too-expensive-to-survive-were-a-studio-of-50-people-with-bills-to-pay
+8. Megabonk（2025-09-18，單人約 1 年，無 EA）：起始 2 武器槽、上限 4，Tome 上限 4，額外槽位靠任務＋局外商店購買；關卡有時限（約 10 分鐘內找傳送門打 Boss）；兩週賣 100 萬；價格 $9.99（另有 $5.49、$8–10 之說）。【媒體／玩家 wiki】https://bloxodes.com/wiki/megabonk/weapons ｜ https://www.pcgamer.com/games/roguelike/megabonk-review ｜ https://www.gamesradar.com/games/roguelike/out-of-nowhere-roguelike-hit-megabonk-has-sold-1-million-copies-in-2-weeks-solo-creator-says-ill-be-eating-spaghetti-with-extra-sauce-tonight
+9. BALL x PIT（無 EA，2025-10-15，$14.99）：升級 3 選 1；球 4＋被動 4；物品最高 3 級；Fusion 合併兩顆滿級球並空出一格；Evolution 需兩顆 3 級球＋Fusion Reactor；PC Gamer 80，估約 20 小時內容。【媒體】https://deltiasgaming.com/?p=381498 ｜ https://www.dekudeals.com/items/ball-x-pit ｜ https://www.pcgamer.com/games/roguelike/ball-x-pit-review
+10. Vital Shell（單人，2026-01-07）：單局約 20 分鐘到關底 Boss；商店頁當時列前 2 關有 11 把可升級武器；唯一常見批評是內容少與 20 分鐘過長；Steam 壓倒性好評。【官方／媒體】https://store.steampowered.com/app/3741860/Vital_Shell ｜ https://www.fixgamingchannel.com/vital-shell-turns-gotw-38/ ｜ https://gamebrain.co/game/vital-shell
+11. 升級選項數在所有查到的遊戲都是 3–4：VS 3（Luck 觸發第 4）、Brotato 4、HoT 4、HoloCure 4、BALL x PIT 3。【玩家 wiki／媒體】https://vampire-survivors.fandom.com/wiki/Level_up ｜ https://holocure.wiki.gg/wiki/Skill ｜ https://primagames.com/gaming/halls-of-torment-what-is-agony-mode
+12. Reroll／Banish／Skip 都是「局外購買、有上限」：HoloCure Reroll 每買一次 +1、上限 10／局；Eliminate 每次升級限 1 次；VS 新版各最多 10；Megabonk 有限次數的 Refresh／Skip／banish。【玩家 wiki／媒體】https://holocure.wiki.gg/wiki/Skill ｜ https://gamepur.com/?p=354223 ｜ https://gamerblurb.com/articles/megabonk-difficulty-and-duration-guide
+13. 武器「質變里程碑」普遍存在，且最高級別很低：BALL x PIT 3 級；HoloCure 7 級→Collab（空出一格）；VS 多為 8 級→進化；20MTD 20 級進化 3 選 1；DRG:S 6／12／18。【玩家 wiki／媒體】https://holocure.wiki.gg/wiki/Collab ｜ https://www.bluestacks.com/blog/game-guides/vampire-survivors/vps-items-guide-en.html ｜ https://20-minutes-till-dawn.fandom.com/wiki/Weapon_Evolutions ｜ https://deeprockgalactic.wiki.gg/wiki/Survivor:Overclocks
+14. 單局長度群聚在 15–25 分鐘：VS 15／20／30、HoloCure 20、20MTD 20（可減半）、DRG:S 15–25、Vital Shell 20、Brotato 戰鬥約 17.5 分（推算）。【媒體／玩家 wiki／推論】https://www.wikiwand.com/en/articles/Vampire_Survivors ｜ https://brotato.wiki.spellsandguns.com/Waves
+15. Luca Galante 只確認「博弈背景影響寶箱開啟演出」，並對 IGN 說不知道為何成功；原記憶「整體老虎機設計」未獲證實。【媒體】https://pcgamer.com/vampire-survivors-saved-its-creator-from-working-on-mobile-gambling-games ｜ https://www.pcgamesn.com/vampire-survivors/creator-roguelike-successful
+16. 最接近本專案的混種 Monsters are Coming! Rock & Road：路線上 3 個安全區（採集小遊戲／買建築／休息）；評價 6–9.5，Steam Very Positive（928 則英文）；批評是「重複」，未見評論抱怨建造打斷戰鬥。單局分鐘數查不到。【媒體】https://www.thesixthaxis.com/2025/11/20/monsters-are-coming-rock-and-road-review/ ｜ https://opencritic.com/game/19705/-/reviews
+17. 非戰鬥階段證據薄弱：Dome Keeper 為「挖礦／防守兩個截然不同階段」，Thronefall 為白天建造／夜晚守波；兩者的時限秒數本輪都查不到（原記憶「Thronefall 白天不限時」未證實）。【媒體】https://www.gamedeveloper.com/business/how-dome-keeper-focuses-on-systems-that-feed-into-one-another ｜ https://www.thesixthaxis.com/2023/08/03/thronefall-review/
+18. 內容量是新作最常見的負評：Vital Shell（少數地圖、機體）、Soulstone EA（30 小時全解鎖、「此價偏少」）、BALL x PIT（約 20 小時）、Rock & Road（重複）。【媒體／論壇】https://gamebrain.co/game/vital-shell ｜ https://web.phenixxgaming.com/2023/09/13/soulstone-survivors-pc-early-access-review ｜ https://www.pcgamer.com/games/roguelike/ball-x-pit-review
+19. 後期可讀性／效能是反覆出現的問題：VS 後期特效淹沒畫面，開發者加了特效可視度選項；Soulstone 有 FPS 掉落與為效能修改的機制。【論壇/自述】https://steamcommunity.com/app/1794680/discussions/0/3787002282763280888 ｜ https://steamcommunity.com/app/2066020/discussions/1/809101253321824919/
+20. 供給與成功率：Steam 上 Bullet Heaven 標籤遊戲 2025 年 103 款、2026 年到 9/27 已 329 款（部分來自標籤改版）；進入 1,000 評論者約 13.1%；「不再是快速出貨的類型，需極高品質與鮮明鉤子」。【第三方估計】https://www.steampageanalyzer.com/niches/bullet-heaven ｜ https://howtomarketagame.com/2026/05/19/2026-state-of-bullet-heavens-how-vital-shell-succeeded/
+21. 價格帶（有來源的）：$2.99→4.99（VS）、$4.99（Brotato、HoT、Lone Survivors）、$9.99（Megabonk）、$12.99（DRG:S 1.0）、$14.99（BALL x PIT、Soulstone 列價）。價格與預期時數的對應：查不到系統性資料。【媒體】見上各條 ｜ https://www.notebookcheck.net/New-hack-and-slash-roguelite-RPG-hits-Steam-with-21-000-Very-Positive-reviews-massive-skill-trees-and-35-launch-discount.1038942.0.html
+22. HLTB 風格時數：Brotato 主線 6／主線＋支線 23／全完成 67.5 小時（Switch 2 頁）；HoT 各站矛盾（12 vs 23 小時主線）；Spell Brigade 玩家自報中位約 10 小時。【第三方估計】https://www.dekudeals.com/items/brotato?platform=all ｜ https://www.gamersunchained.com/game/playstation/halls-of-torment ｜ https://gamebrain.co/game/the-spell-brigade
+
+### (b) 各遊戲參數對照（✗＝查不到；〔記〕＝【記憶，未查證】）
+| 遊戲 | 單局長度與結構 | 升級選項 | Reroll／Banish／Skip | 武器槽／被動槽 | 最高級／進化 | 同場敵數 | 局外成長 | EA 首發→1.0 內容量 |
+|---|---|---|---|---|---|---|---|---|
+| Vampire Survivors | 15／20／30 分軟時限＋Reaper | 3（Luck 第 4） | 舊版 2／1／1 階；新版各 ≤10 | 6／6（來源不一，未證實）；被動可因場景拾取超過 | 武器多 8（少數 9）→進化 | 存活 ≥300 停止週期生成（原頁未確認）；寶石 >400 合併 | PowerUps | 7 角色／22 武器／1 關→1.0 加 5 關左右（計畫，未證實最終數） |
+| Brotato | 20 波（20–90 秒）＋商店，戰鬥約 17.5 分 | 4 | 升級與商店可付費重抽；商店可鎖定 | 6／無上限〔記〕 | Tier I–IV 合成〔記〕 | 100 | 無永久數值〔記〕，Danger 0–5 | ✗→1.0：40+ 角色 |
+| Halls of Torment | 約 30 分＋Boss | 4（評論稱 3 或 4） | ✗ | 技能槽 ✗／裝備 7–8 | trait III／VI 開放技能升級 | ✗ | Blessings〔記〕，Agony IV 或 V | 3+關 7+角色 12+Boss→6 關 11 角色 |
+| DRG: Survivor | 15–25 分；5 關／sector，菁英收尾，30 秒撤離 | 數個（〔記〕3） | ✗ | 起始 1，5 級選第 2；上限 ✗ | 18 級；6／12／18 overclock | ✗ | 有；5 hazard×3 biome | ✗→1.0 加 6 類 Gear |
+| HoloCure | Boss 於 20:00＋Endless | 4 | Reroll ≤10；Eliminate 每次 1；Hold | 6／6（版本差異） | 7 級→Collab→Super Collab | ✗ | 商店 | ✗ |
+| 20 Minutes Till Dawn | 20 分（可減半） | ✗ | ✗ | 1 把槍 | 20 級進化 3 選 1；25 樹 100 升級 | ✗ | Runes | ✗ |
+| Megabonk | 分關計時（約 10 分找傳送門）＋Boss；Tier 3 可選終局 | ✗ | 有限次 Refresh／Skip／banish | 武器 2→4／Tome 4 | ✗ | ✗ | 有（Silver Coins 購槽） | 無 EA；20 角色 |
+| BALL x PIT | 分關＋大型 Boss；單局分鐘 ✗ | 3 | ✗ | 球 4／被動 4 | 3 級→Fusion／Evolution | ✗ | 基地建設〔記〕 | 無 EA；後續各更新 +8–11 球 |
+| Vital Shell | 約 20 分到關底 Boss | ✗ | ✗ | 寶石插槽；細節 ✗ | ✗ | ✗ | ✗ | 無 EA；前 2 關 11 武器（商店頁） |
+| Soulstone / Death Must Die / Spell Brigade | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | Soulstone 1.0：22 角色；DMD EA：3 角色 6 God→6 角色 8 God；Spell Brigade：EA 2024-09，賣 100 萬 |
+
+### (c) CORE 與 DIFFERENTIATOR（證據）
+CORE（有資料的遊戲都具備；【推論】建立在 §9 與 §2 的跨遊戲比對上）：
+- 頻繁的隨機 3–4 選 1 升級：上表所有有數據者皆為 3–4；HoT「約每 30 秒一次」。
+- 有終點且長度可預期的單局，多在 15–25 分；Brotato 以波次代替計時。
+- 質變里程碑，且門檻很低（3／7／8／20 級）：見發現 13。
+- 局外有東西可解鎖（貨幣或成就）；Brotato 是「只有解鎖」〔記〕，其餘多有永久數值。
+- 可讀性與效能預算（上限、合併、特效可視度選項）：發現 19、§1.2。
+DIFFERENTIATOR（有成功案例，非必要）：
+- 操作：20MTD 手動瞄準；BALL x PIT 手動發球；Megabonk 3D 與跳躍；Vital Shell 加閃避。
+- 單局骨架：Brotato 波次＋商店；DRG:S 任務＋採礦＋撤離；Megabonk 找傳送門；Rock & Road 路線＋安全區。
+- 槽位玩法：BALL x PIT 與 HoloCure 的「合成空出一格」；Brotato 角色改槽數（1／6／12／0）。
+- 美術／風格鉤子：Vital Shell PSX 機甲（How To Market A Game 指為成功主因之一）。
+- 反例：永久數值（Brotato 無）、自動攻擊（20MTD 手動）、30 分鐘（多數 15–25）、即時暫停升級（Brotato 延後〔記〕）皆非必要。
+找不到「拿掉某核心元素仍成功」的反例，也找不到系統性的負評統計。
+
+### (d) 建議的預設參數範圍【推論】（依據 §7 並依第二輪證據修訂）
+| 參數 | 範圍 | 變動說明 |
+|---|---|---|
+| 單局長度 | 12–20 分（原型約 14 分合理） | 加入 Vital Shell 20 分過長的抱怨；DRG:S 15–25 |
+| 升級選項 | 3，可解鎖到 4 | 發現 11 |
+| Reroll／Banish／Skip | 初始 0–1，局外解鎖到各 ≤10 | 發現 12 |
+| 武器槽／被動槽 | 4／4–6；以局外解鎖延伸（Megabonk 2→4） | 原型 3 武器低於所有樣本 |
+| 武器最高級 | 3–8；滿級後必須有質變 | 發現 13；原型 5 級在範圍內但缺質變 |
+| 每局升級次數 | 計時制 40–80；波次＋商店制約 20 | Brotato 約 20；HoT 80–85 |
+| 同場敵人／掉落物 | 常態 100–300，設上限並合併 | Brotato 100；VS 300／400 |
+| 難度階梯 | 5–6 階（Danger 0–5、5 hazard） | 已有來源 |
+| 非戰鬥階段 | 玩家可控長度或固定安全點，避免與升級暫停疊加 | Rock & Road 安全區；缺直接證據 |
+| Demo 內容量 | 2–3 角色、8–12 武器、1 關、1–2 Boss | 弱證據（無 demo 資料） |
+| EA 首發內容量 | 約 VS 的 7 角色／22 武器／1 關，或 HoT 的 7 角色／3 關 | 兩個有來源的先例 |
+| 1.0 內容量 | 約 HoT 6 關 11 角色，或 Brotato 40+ 角色 | 兩個有來源的先例；價格應隨之上調（VS $2.99→4.99，HoT 4.99→6.66 之說） |
+| 價格 | 小團隊 2D：$4.99 上下；混種且內容較多：$9.99–14.99 | 先例見發現 21，無內容量對價資料 |
+
+### (e) 仍未驗證的 5 件最重要的事
+1. 混種（survivors-like＋建造／塔防）中，限時白天或建造階段的最佳長度與玩家反應：Rock & Road 單局長度、Thronefall／Dome Keeper 時限皆查不到。
+2. 各價格帶玩家期待的內容量與時數（無系統性資料；HLTB 只有零星第三方數字）。
+3. Megabonk、BALL x PIT、Vital Shell、Soulstone、Death Must Die、The Spell Brigade 的升級選項數、單局分鐘數、槽位最高級等原頁參數。
+4. 開發者談話的直接引語（Galante、Gervraud、Funday 設計理念）與 GDC／學術類分析：只找到轉述。
+5. 兩人兼職（約 15–20 人時／週）要做出上表任一 EA 內容量需要多久：本檔沒有產能資料，屬【推論】缺口。
+
 研究日期：2026-12-08。對象讀者：兩人兼職團隊與之後查閱本筆記的 AI agent。
 只談機制；不建議沿用任何既有遊戲的名稱、角色、美術、音樂、關卡。
 
