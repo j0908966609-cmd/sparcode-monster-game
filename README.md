@@ -10,8 +10,15 @@ winget install -e --id GodotEngine.GodotEngine
 winget install -e --id Git.Git
 git clone https://github.com/j0908966609-cmd/sparcode-monster-game.git
 ```
+## 第一次安裝（Mac 終端機）
+```
+brew install --cask godot
+xcode-select --install
+git clone https://github.com/j0908966609-cmd/sparcode-monster-game.git
+```
 ## 執行
-雙擊 `開始遊戲.cmd`，或用 Godot 開啟 `project.godot` 後按 F5。
+Windows 雙擊 `開始遊戲.cmd`，Mac 雙擊 `開始遊戲.command`。
+也可以用 Godot 開啟 `project.godot` 後按 F5（Mac 是 ⌘B）。
 
 ## 操作
 - 開局按 1/2/3 選角色，WASD 移動，空白鍵放技能
