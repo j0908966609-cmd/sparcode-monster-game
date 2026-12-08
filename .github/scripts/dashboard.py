@@ -456,7 +456,7 @@ def play_section(data):
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>試玩最新版</a>
   <div><b>main 在 {esc(info.get("built", ""))} 的版本</b>
   <p>{esc(fold_text(has, 60))}</p>
-  <p class="soft">在瀏覽器的新分頁打開，第一次要等幾秒載入。點一下畫面再用鍵盤操作，有聲音。</p>{stale}</div>
+  <p class="soft">在瀏覽器的新分頁打開，第一次要等幾秒載入。點一下畫面再用鍵盤操作，有聲音。打不開（找不到檔案）時，把「看進度」的視窗關掉，再雙擊「看進度」重開一次。</p>{stale}</div>
 </div>"""
 
 
