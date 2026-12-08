@@ -108,11 +108,14 @@
 
 ### 有來源的發現
 - 【第三方估計】Coming Soon 頁上線後前兩週的願望清單，可當作頁面健康度的第一個讀數：Silver 級 79–441、Bronze 級 23–68（原研究 2021-12；搜尋摘要）。https://howtomarketagame.com/benchmarks/
-- 【記憶，未查證】Valve 自 2022-09-01 起規定：膠囊圖只能放遊戲美術、遊戲名稱與正式副標；不得放評論分數、獎項名稱或標誌、折扣文案、宣傳其他產品的文字；重大更新文字只能用限時的 Artwork Override。最後確認早於 2025。https://partner.steamgames.com/doc/store/assets/rules
-- 【記憶，未查證】2024 年 Valve 把商店圖像素材的解析度要求加倍。確切尺寸與生效日查不到。https://partner.steamgames.com/doc/store/assets
+- 【官方】（補查 2026-12，搜尋摘要；官方頁未標 2025–2026 修訂）膠囊圖規則自 2022-09-01 生效：基礎膠囊只放遊戲名稱／標誌（須清晰可讀），Library 膠囊可加副標，其他文字僅限重大更新、季節活動、DLC 等且透過 Artwork Override；須 PG-13 級美術；Override 不可複製其他產品素材。https://partner.steamgames.com/doc/store/assets/rules ；https://partner.steamgames.com/doc/store/assets/standard
+- 【官方】（搜尋摘要）尺寸：Header Capsule 920x430、Small Capsule 462x174（必填）、Library Capsule 600x900、Library Hero 3840x1240 PNG、app icon 184x184；Steam 自 2024-08 起接受較大尺寸，舊尺寸不再接受，**以現行模板為準**。https://partner.steamgames.com/doc/store/assets
+- 【媒體】（搜尋摘要）Valve 2026-11-03/04 更新上架檢查清單：須透過 Steam 啟動最新 build 並遊玩至少 5 分鐘才能送審；商店截圖至少 5 張須標為 gameplay；另查 Cloud 存檔、成就、redistributables；審核由 3–5 天拉長至最多 12 天。來源：https://windowsreport.com/steam-introduces-new-game-release-checklist-as-reviews-take-up-to-12-days/ ；https://beebom.com/valve-introduces-new-steam-rules-to-fix-game-approval-delays-for-developers/ ；官方流程頁 https://partner.steamgames.com/doc/store/review_process
+- 【第三方估計】商店頁造訪→願望清單轉換：中位約 8–12%（Coming Soon 頁 8–15%，<5% 為差）；膠囊點擊率（CTR）2–4% 為平均、2% 差、7%+ 優；Valve 不公布，樣本自選，真實中位數應更低（Steam Page Analyzer；單一商業部落格；2026-03 工具頁）。https://www.steampageanalyzer.com/blog/steam-store-page-conversion-benchmarks 。DEV Community 稱「Q2 2026 轉換率 >3% 會被重新推薦」：**無 Valve 來源，視為未證實**。
+- 【第三方估計】HTMAG 2026 年版：Coming Soon 頁上線前兩週願望清單 0–20 弱、21–200 差、201–1,000 好、1,000+ 強；建議頁面至少提早 6 個月（最好 1 年）上線（搜尋摘要）。每週有機願望清單（2022 年研究，**早於 2025**）：Bronze 0–40、Silver 15–120、Gold 100–700、Diamond 300–3,000。來源：https://howtomarketagame.com/2026/06/25/archive-how-many-wishlists-should-i-have-when-i-launch-my-game/ ；https://howtomarketagame.com/benchmarks/ 。注意：與 §1 表中「Bronze 23–68…」的 2021 版不同，兩組都在 HTMAG 站上，口徑不同（見 §14）。
 - 【記憶，未查證】付 Steam Direct 費用後要等 30 天才能首次發行；商店頁須以 Coming Soon 公開至少兩週才能上市。最後確認早於 2025。https://partner.steamgames.com/doc/gettingstarted/appfee
-- 【記憶，未查證】Steam Direct 費用為每款 US$100，調整後總營收達 US$1,000 後可回收。最後確認早於 2025；且 Valve 已預告流程調整（§1-E）。https://partner.steamgames.com/doc/gettingstarted/appfee
-- 【記憶，未查證】委託專業膠囊圖畫師的行情約在「數百到一千多美元」；這是印象，沒有 2026 年報價來源，誤差大。出處查不到。
+- 【媒體】Steam Direct 費用 US$100（可回收），2026 搜尋未見調整；Valve 在 2026-11 的審核流程變更見上（搜尋摘要）。https://partner.steamgames.com/doc/gettingstarted/appfee 的現行內容未開啟，回收門檻（US$1,000）仍屬【記憶，未查證】。
+- 【論壇/自述】膠囊圖行情（Fiverr 掛牌價，無日期，非調查）：單張約 US$50–100（論壇建議）、US$100 起（個人畫師）；整套含分層 PSD 約 US$200–400，風格化套組約 US$400–600（工期約 3 週），Pro 級 US$800–1,000（約 6 週）；注意報價是單張還是全套尺寸。2026 市場調查：**查不到**。來源：https://www.fiverr.com/gongor32/create-steam-capsule-art ；https://fiverr.com/fredlord320/create-concept-art-and-steam-capsule-art
 - 【記憶，未查證】標籤順序越前面權重越高，影響「More Like This」與推薦的對象。https://partner.steamgames.com/doc/store/tags
 
 ### 推論
@@ -120,9 +123,9 @@
 - 【推論】膠囊圖若外包，可能吃掉總預算的三分之一以上。這是本專案預算中最需要先決定的一筆。
 
 ### 缺口
-- 曝光 → 造訪 → 願望清單的轉換基準：查不到。
-- 2026 年膠囊圖畫師報價：查不到。
-- Steam 是否已有正式的「Bullet Heaven」或「Survivors-like」標籤：查不到。搜尋摘要只說 Bullet Fest 報名時要選 bullet hell 或 bullet heaven，「未確認有專屬標籤」。https://rogueliker.com/bullet-heaven-fest-steam-tags/ 開發者可在 Steamworks 的標籤精靈直接確認。
+- 曝光→造訪的 Valve 官方基準：查不到（只有單一商業部落格的 CTR 數字）。
+- 2026 年膠囊圖畫師正式調查：查不到（只有 Fiverr 掛牌價）。
+- Steam 是否已有正式的「Bullet Heaven」或「Survivors-like」標籤：查不到（2026 年報導稱社群請願提案 bullet heaven 標籤、約 8,000 人參與，且有來源稱當時「仍無專屬標籤」，https://finalboss.io/steams-bullet-heaven-festival-3-0-is-massive ；Valve 實際回應各來源說法不一）。搜尋摘要只說 Bullet Fest 報名時要選 bullet hell 或 bullet heaven，「未確認有專屬標籤」。https://rogueliker.com/bullet-heaven-fest-steam-tags/ 開發者可在 Steamworks 的標籤精靈直接確認。
 - 混種遊戲的標籤策略實證：查不到。
 
 ---
@@ -140,10 +143,20 @@
 - 【第三方估計】Masa Kei 分析 2026-06 Next Fest：許多願望清單來自沒玩過 demo 的人（搜尋摘要）。https://note.com/masa_kei/n/n369bc7982143?hl=en
 - 【第三方估計】HTMAG 2026-02-02 有一篇〈Should you keep your demo up post launch?〉；**只看到標題，結論查不到**。https://howtomarketagame.com/2026/02/02/should-you-keep-your-demo-up-post-launch/
 - 【官方】Next Fest 的 demo 若要給媒體預覽，須在活動開始前 10 天（或更早）公開（搜尋摘要）。https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest
-- 【記憶，未查證】2024-07 Valve 的 demo 更新：demo 可選擇擁有獨立商店頁；有獨立頁的 demo 可有自己的使用者評論；demo 可出現在免費類榜單；demo 上線時可通知已加願望清單或追蹤的玩家。現況未確認，最後確認早於 2025。https://partner.steamgames.com/doc/store/application/demos
-- 【記憶，未查證】Steam 首頁有「Trending Free」分頁，demo 可上榜。現況未確認。
+- 【官方】＋【媒體】（補查 2026-12，搜尋摘要）2024-07 Valve「Great Steam Demo Update」：demo 預設只是主遊戲頁的按鈕，可在 Steamworks「edit store」為 demo 啟用**獨立商店頁**（可有自己的描述、截圖、預告片）；demo 評論需手動開啟，**沒有獨立頁就不會顯示 demo 評論**；demo 像正式遊戲一樣可進 New & Trending 與 New on Steam；demo 首次可玩時會通知主遊戲的願望清單玩家（email／手機），**每個 App ID 有兩週冷卻**；上架 demo 後須手動重新發佈主遊戲商店頁，「Download Demo」按鈕才會出現。搜尋結果未見 2025–2026 的新變動（資料日期 2024-07；2026-12 搜尋未見修訂）。來源：https://partner.steamgames.com/doc/store/application/demos ；https://gamedeveloper.com/marketing/valve-reworks-steam-demos-to-create-more-powerful-and-flexible-marketing-tool- ；https://www.neowin.net/news/valve-makes-major-changes-to-steam-game-demos-offering-store-pages-reviews-and-more/ 。
+- 【媒體】Demo 湧入 New & Trending 後，部分開發者擔心小作品被擠壓（2024-07，搜尋摘要）。https://gamesradar.com/games/as-steams-new-and-trending-chart-gets-flooded-with-demos-some-devs-worry-that-valves-rework-could-be-bad-news-for-indie-games
+- 「Trending Free」榜單現況：**查不到**（只確認 demo 可進 New & Trending／New on Steam）。
+- 【第三方估計】Demo 遊玩時間基準（HTMAG 2022-10-26，約 130 款自願問卷，**早於 2025**；搜尋摘要）：中位數 14 分鐘、平均 19.75、第 30 百分位 10、第 70 百分位 22；依營收級距 Bronze/Silver/Gold/Diamond 的中位數為 7／18／38／65 分鐘（因果雙向）；Next Fest 機器人會拉低中位數。Steamworks 銷售／啟用報表有「Median time played」。20 分鐘 roguelike demo 可算完整（次級來源）。來源：https://howtomarketagame.com/2022/10/26/what-is-a-good-median-play-time-for-a-demo-benchmark/
+- 【第三方估計】上市後是否保留 demo：HTMAG 2026-02-02 的分析結論是「保留與否在上市後一個月內對 Steam 能見度沒有明顯差異」；好的 demo 值得留，維護成本高就可以下架。與同站 2021-05-10〈Keep your free Steam demo up forever〉的立場相反（矛盾，見 §14）。來源：https://howtomarketagame.com/2026/02/02/should-you-keep-your-demo-up-post-launch/ ；https://howtomarketagame.com/2021/05/10/keep-your-free-steam-demo-up-forever/ （搜尋摘要；單一作者樣本）
+- 【論壇/自述】一份分析稱 713 名試玩 demo 的玩家中 175 人加了願望清單，即 24.5%（搜尋摘要，日期與出處對應未確認；與 §3 的 24.5% 應為同一數字）。來源：https://howtomarketagame.com/2026/06/30/nobody-plays-demos-and-that-is-ok/ （未確認）
+- 【論壇/自述】多位開發者與 Unity 行銷人員建議**不要在 Next Fest 才首次公開 demo**，而是更早公開累積動能（搜尋摘要，日期不明）。https://unity.com/blog/steam-next-fest-developer-tips-unity
 
-**Survivors-like 的 demo／免費版先行案例（全部【記憶，未查證】，出處查不到）**
+**Megabonk（補查 2026-12，搜尋摘要）**
+- 【媒體】Megabonk 在 2025-02 Next Fest 有 demo，「有聲量但不是該屆最成功」；2025-08 約有 65,000 願望清單；2025-09-18 上市，15% 上市折扣；兩週內賣破 100 萬套；同時在線峰值約 88,500（SteamDB 轉述）至 102,000 以上（Notebookcheck），來源不一；評論約 91.8% 好評、17,000+ 則；報導把動能歸因於實況主與上市前社群。來源：https://www.pcgamesn.com/megabonk/new-action-roguelike-out-now ；https://www.pcgamer.com/games/roguelike/vampire-survivors-like-megabonk-makes-megabucks-selling-a-million-copies-in-2-weeks-and-currently-has-more-daily-players-than-borderlands-4-on-steam-ill-be-eating-spaghetti-with-extra-sauce-tonight ；https://www.notebookcheck.net/Vampire-Survivors-esque-indie-reverse-bullet-hell-game-Megabonk-sells-1-million-copies-in-just-two-weeks.1132354.0.html ；https://www.gamespark.jp/article/2025/09/27/157736.html （日本配信者也熱衷）
+- 【推論】Megabonk 是極端離群值（65,000 願望清單、3D 新鮮感），不能當本專案基準。
+- Brotato、Halls of Torment、Deep Rock Galactic: Survivor、Vital Shell 的 demo／願望清單具體數據：**查不到**（針對性搜尋無結果）。
+
+**Survivors-like 的 demo／免費版先行案例（以下仍為【記憶，未查證】，出處查不到；Megabonk 見上）**
 
 | 遊戲 | 記憶中的事實 |
 |---|---|
@@ -158,10 +171,10 @@
 - 【推論】這個類型的代表作幾乎都先有免費可玩版本，再進 Early Access。這與「demo 對 survivors-like 有效」一致，但都是倖存者偏差下的成功案例，不能證明 demo 對一般作品有同樣效果。
 
 ### 缺口
-- Demo 中位遊玩時間的基準、什麼算「好」：查不到。
-- Demo 獨立頁與 demo 評論在 2026 年的現況：查不到。
-- 上市後是否保留 demo 的資料結論：查不到（只知有 HTMAG 2026-02-02 一文）。
-- Megabonk、2026 年新作的 demo 數據：查不到。
+- Demo 遊玩時間基準只有 2022 年版（早於 2025）；2025–2026 更新版：查不到。
+- Demo 獨立頁與 demo 評論 2025–2026 是否又改：搜尋未見變動，但也沒有 2026 官方確認。
+- Trending Free 榜單機制：查不到。
+- Brotato／Halls of Torment／DRG Survivor／Vital Shell 的 demo 數據：查不到。
 
 ---
 
@@ -253,14 +266,17 @@
 - 【媒體】轉述官方：bullet hell 指要閃躲大量子彈，通常是 2D 或俯視；reverse bullet hell、bullet heaven、survivor-like 指玩家是子彈來源、用投射物掃蕩成群敵人。一般射擊遊戲不符資格；平台動作與 Metroidvania 通常不符，除非畫面上大量子彈是玩法的一部分；多數第一人稱遊戲不適合（2026；搜尋摘要）。https://rogueliker.com/bullet-heaven-fest-steam-tags/
 - 【媒體】報名時 Steam 要開發者選擇自己是 bullet hell 還是 bullet heaven（2026；搜尋摘要）。https://screenrant.com/steam-category-update-bullet-heaven-hell/
 - 【媒體】一篇新聞稿標題為「Steam Launches a New Festival Following a Community-Led Push」；只看到標題，它出現在 Bullet Fest 的搜尋結果中，我推測指的是 Bullet Fest（2026；搜尋摘要）。https://www.gamespress.com/Steam-Launches-a-New-Festival-Following-a-Community-Led-Push
-- 【記憶，未查證】在官方 Bullet Fest 之前，類型開發者自辦過「Bullet Heaven Festival」（約 2023 年底起），並推動 Steam 增設 bullet heaven 分類。主辦者、2025–2026 是否續辦、報名條件：查不到。
+- 【媒體】（補查，搜尋摘要）社群「Bullet Heaven Festival」：2023 年由 Ravenage Games 與 Erabit 起辦；3.0 於 2025-12-04 至 12-11（450+ 開發者）；**4.0 於 2026-12-04 至 12-11（北京時間；Inven 寫 12-03 至 12-10），由 Human Qube Games 與 Erabit 共同主辦，Sidekick Publishing、Awesome Games Studio、Gamersky 參與，530+ 開發者，折扣最高 80%**；4.0 的報名窗口在 2026-09 已關閉。投稿方式查不到（Erabit 舊貼文有「加入資料庫」表單）。來源：https://www.gcores.com/articles/223114 ；https://www.invenglobal.com/articles/29303/mega-squad-survivors-sets-february-3rd-2027-release-date-and-joins-steam-bullet-heaven-festival-40 ；https://finalboss.io/steams-bullet-heaven-festival-3-0-is-massive ；https://www.gamingonlinux.com/2024/12/steam-bullet-heaven-festival-20-is-live-to-show-off-the-explosive-growth-of-the-genre 。社群請願（Awesome Games Studio 等）促成 Valve 官方 Bullet Fest（https://www.gamesunit.de/artikel/steam-launches-a-new-festival-following-a-community-led-push-224925.html ）。2027 年 5.0 是否舉辦與日期：**查不到**（若維持年底節奏，【推論】約 2027-12，須追蹤 Erabit／Human Qube）。
+- 【官方】Valve Bullet Fest 2026 官方頁：https://partner.steamgames.com/doc/marketing/upcoming_events/themed_sales/bullet_2026 （日期 2026-06-08 至 06-15，涵蓋 Bullet Hell 到 Survivor-like）。
 - 一個第三方行事曆把 Bullet Fest 寫成「Bullet Heaven Fest」，名稱以 Steamworks 公告為準。https://www.gamer.org/all-2026-steam-fest-dates-you-should-watch-out-for/
 
 **C. 第三方與亞洲活動（全部【記憶，未查證】，日期、費用、報名條件一律查不到）**
 
-- 歐美線上活動（通常附 Steam 活動頁）：Wholesome Direct、Tiny Teams（Yogscast Games）、Indie Assemble、各類 Godot 作品展示。是否收 survivors-like、2027 年是否舉辦：查不到。
-- 亞洲：Taipei Game Show 的 Indie House 與 Indie Game Award（約每年 1 月底至 2 月初）、G-EIGHT（台北，約 12 月）、BitSummit（京都，約 7 月）、INDIE Live Expo（日本線上節目）、WePlay（上海，約 11 月）、Tokyo Game Show 的 Selected Indie 80。
-- Steam 上的台灣區域特賣：查不到。
+- 歐美線上活動（Wholesome Direct、Tiny Teams、Indie Assemble 等）：【記憶，未查證】，2027 年是否舉辦、是否收 survivors-like：查不到。
+- 【媒體】（補查，搜尋摘要）Taipei Game Show 2027：**2027-01-21 至 01-24**，南港展覽館 1 館；參展報名 2026-07-01 起，含 INDIE HOUSE；Indie House 2027 的截止日**查不到**，另有一則稱 INDIE HOUSE 候補登記於 10 月 21 日開放（年份未明、推測為 2027 週期）；Indie Game Award 2027 投稿至 2026-08-19 截止（已過）；2027 入圍名單已公布。**對本專案：2027-01 的展會與徵件窗口多半已過，且遊戲尚無 demo；可評估 2028-01 場。** 來源：https://www.invenglobal.com/articles/23340/taipei-game-show-2027-confirmed-for-next-january-global-exhibitor-recruitment-begins ；https://www.gamespress.com/Taipei-Game-Show-2027-Opens-Exhibitor-Registration-and-Indie-Game-Awar ；https://games.gg/news/2027-年值得申請的獨立遊戲展會與支援專案/
+- 【媒體】BitSummit 2026 於較早日期舉辦（主題 PUNCH）；2027 年日期與徵件：**查不到**。https://www.videogameschronicle.com/news/japans-bitsummit-confirms-earlier-2026-dates-and-punch-theme/
+- 【媒體】2026-09 台北市電腦公會執行數產署「智慧內容創新應用發展計畫」，帶六組台灣團隊赴 Tokyo Game Show 2026（Selected Indie）。https://www.invenglobal.com/articles/26096/six-taiwanese-indie-games-to-showcase-at-tokyo-game-show-2026 ；https://uanalyze.com.tw/articles/5801655426
+- G-EIGHT、INDIE Live Expo、WePlay 等：【記憶，未查證】，日期與條件查不到。Steam 台灣區域特賣：查不到。
 
 ### 推論
 - 【推論】Tower Defense Fest 與 Bullet Fest 都不在 2027 上半年清單裡。若它們每年或每一年半辦一次，最早可能出現在 2027 下半年或 2028 年，但這完全沒有官方依據。上市日不應為了等某個主題節慶而延後。
@@ -278,11 +294,16 @@
 ### 重點
 本節沒有任何 2025–2026 來源。以下全部是記憶，頻道規模只給量級。
 
-### 有來源的發現
-- 【記憶，未查證】常做 survivors-like／roguelite demo 的英語頻道（規模為 2024–2025 印象）：SplatterCatGaming（近百萬訂閱級，獨立遊戲試玩）、Wanderbots、Retromation、Olexa、DexTag（大量 bullet heaven 內容）、Idle Cub、Sifd、Aliensrock、Northernlion、ImCade、DangerouslyFunny。Tower defense 向：Real Civil Engineer。出處查不到。
-- 【記憶，未查證】Vampire Survivors 的爆紅起點常被歸因於 2022-01 的 YouTuber 影片與之後的實況擴散。出處查不到。
-- 【記憶，未查證】【論壇/自述】開發者自述中，一支數十萬訂閱級獨立遊戲頻道的影片常帶來「數百到數千」願望清單，變異極大。沒有 2025–2026 的系統性基準。
-- 【記憶，未查證】金鑰發放平台有 Keymailer、Lurkit；Woovit 是否仍營運我不確定。現況與費用：查不到。
+### 有來源的發現（補查 2026-12，搜尋摘要）
+- 【論壇/自述】單支影片的願望清單：Positech 部落格一位開發者估計一支 YouTube 影片約帶來 513 張（總計約 8,000 張的觀察區間）；HTMAG 上一位開發者稱 267 萬訂閱頻道的一支影片約 7,000 張，「不錯但不是一夕致富」，且需要「很多實況主多次遊玩」才足以影響演算法。歸因困難（同日還有其他曝光）。來源：https://www.positech.co.uk/cliffsblog/?p=6099 ；https://howtomarketagame.com/?p=3248 。結論：【推論】單支影片約數百到數千，大頻道在高端，樣本是個案。
+- 【論壇/自述】Polden Publishing 的 LinkedIn 貼文粗估：創作者流量約占獨立遊戲願望清單來源 10%、Steam 自身約 25%（無方法論）。https://wnhub.io/news/stores-and-publishing/item-51014
+- 【第三方估計】HTMAG 2025-09-16〈10 reasons you shouldn't hold back on contacting content creators〉（只看到標題層級）。https://howtomarketagame.com/2025/09/16/10-reasons-why-you-shouldnt-hold-back-on-contacting-content-creators/
+- 【論壇/自述】金鑰平台：Keymailer、Lurkit、Woovit、Steam Curator Connect。一則 2026-01 Trustpilot 評論稱 Keymailer 限制獨立遊戲每月 10 把金鑰（單一用戶）；有來源稱 Keymailer 2025 年底改組、發行端轉到 Partnier（單一來源）；某競品稱「冷郵件幾乎零回覆、opt-in 平台涵蓋率 73%」（**廠商自家宣稱，不可採信**）。建議：手動蒐集創作者聯絡、挑真正玩同類遊戲的人、用頻道上的聯絡表單查證以防詐騙信（Simon Carless 經 games.gg 轉述；Game Developer）。來源：https://fi.trustpilot.com/review/keymailer.co ；https://keymailer.co/agency ；https://www.gamedeveloper.com/game-platforms/avoiding-ineffective-or-scam-discovery-interactions-with-influencers ；https://www.steampageanalyzer.com/blog/how-to-get-streamers-to-play-your-game
+- 【論壇/自述】一位 survivors-like 開發者在 itch.io devlog 記錄了「首次實況主報導」與先建大量實況主／YouTuber 聯絡清單的做法（無數字）。https://thenevel.itch.io/bloodmoon-survivors/devlog/970340/first-streamer-coverage-and-tuning-my-promotional-material
+- 【媒體】Megabonk 的爆發被報導歸因於實況主與社群，日本配信者也大量播放（2025-09，見 §3）。https://www.gamespark.jp/article/2025/09/27/157736.html
+- **2025–2026 實際做 survivors-like／bullet heaven demo 的頻道名單：查不到**（搜尋只回傳網站，唯一出現的頻道是 I Dream of Indie Games，僅一支 2026 獨立射擊遊戲清單影片）。下列仍為【記憶，未查證】的 2024–2025 印象：SplatterCatGaming、Wanderbots、Retromation、Olexa、DexTag、Idle Cub、Sifd、Aliensrock、Northernlion、ImCade、DangerouslyFunny；tower defense：Real Civil Engineer。
+- 【記憶，未查證】Vampire Survivors 的爆紅起點常被歸因於 2022-01 的 YouTuber 影片。出處查不到。
+- Bilibili、日本、韓國創作者對此類型的貢獻：針對性搜尋（中文）**無結果**。
 
 ### 推論
 - 【推論】對零預算團隊，創作者外聯的唯一成本是時間。免費公開 demo 讓創作者不必索取金鑰，這是 demo 早於 Next Fest 上線的主要理由之一。
@@ -299,7 +320,8 @@
 ## 7. 短影音（TikTok／YouTube Shorts／Reels／抖音／Bilibili）
 
 ### 有來源的發現
-- 2025–2026 年短影音轉 Steam 願望清單的資料、成功與失敗案例：**全部查不到**（搜尋額度用盡前沒排到這個主題）。
+- 【論壇/自述】（補查 2026-12，搜尋摘要）案例皆為單一遊戲自述，無系統性 2025–2026 調查：一支 TikTok 讓願望清單由 400 增至 20,000（Game Developer 案例，年份未確認）；另有「4.5M 觀看的影片約 10,000 願望清單、715k 觀看的影片 13,000」——**觀看數與願望清單不成比例**；一位開發者稱 TikTok 觀看與每日願望清單相關，最佳影片是高觀看時長與互動者；另一案例稱最大的持續增長來自 Steam 自身推廣而非 TikTok。來源：https://www.gamedeveloper.com/game-platforms/from-400-to-20-000-wishlists-with-1-video-how-tiktok-can-make-your-game-go-viral ；https://www.gamedeveloper.com/game-platforms/this-game-used-tiktok-to-get-120m-views-60k-steam-wishlists- ；https://howtomarketagame.com/2022/02/07/seven-great-tips-for-marketing-your-indie-game-on-tiktok/ 。一篇 2025–26 義大利碩士論文（行銷組合模型）摘要暗示 TikTok 的願望清單效果弱於其他渠道（摘要被截斷，**未證實**）：https://www.politesi.polimi.it/retrieve/e7ee8e77-bf46-40b6-9c28-656e83db1cd9/kaleev%20thesis%20final.pdf 。
+- 明確的「高觀看、低轉換」失敗案例（2025–2026）：**查不到**。Douyin／Bilibili／Reels／Shorts 數據：**查不到**。
 - 【記憶，未查證】Megabonk 的開發者 vedinad 在上市前已有影片受眾。受眾規模與對銷量的貢獻：查不到。
 - 【記憶，未查證】Zukowski 過去的立場是：短影音對「一眼看得出賣點」的遊戲有效，對多數遊戲則是觀看數高而願望清單少。出處查不到，最後印象早於 2025。
 
@@ -314,7 +336,8 @@
 ## 8. Reddit、X、Bluesky、Discord、Imgur、itch.io／網頁版 demo
 
 ### 有來源的發現
-- 2025–2026 年各社群平台對願望清單貢獻的資料：**查不到**。
+- 【論壇/自述】（補查 2026-12，搜尋摘要）itch.io／網頁 demo 案例（皆非 survivors-like）：Gamblers Table 先上 itch.io，約三週達 10,000 願望清單，開發者把網頁版視為主因、流量多來自 itch popular 標籤；Nimrods 的 WebGL demo 約 123,000 瀏覽／81,800 次遊玩，上市時仍保留；Mushroom Musume 網頁版 140 萬瀏覽／約 919,000 次遊玩，免費版未明顯傷害 Steam 付費版；Die in the Dungeon 的 itch 版在有 Steam 頁前就被實況主玩。反例：DEV Community 一篇意見稿稱瀏覽器 demo 並非免費行銷、有崩潰問題會傷轉換（無數據）。來源：https://greenpixels.itch.io/gamblers-table/devlog/945763/wishlists-0-to-10000-in-just-three-weeks- ；https://howtomarketagame.com/2025/05/22/more-games-that-made-the-itch-io-to-steam-transition/ ；https://dev.to/gamineai/your-itchio-browser-demo-is-not-free-marketing-stop-shipping-unscoped-html5-skus-in-2026-5cbg
+- survivors-like 專屬的網頁版→願望清單數據、Reddit 自然貼文、Discord 的 2025–2026 效果：**查不到**。
 - 【記憶，未查證】Vampire Survivors（itch.io 免費網頁版，2021-03）、20 Minutes Till Dawn、Brotato 都先有免費版本再上 Steam。它們在漏斗中的實際占比：查不到。
 - 【記憶，未查證】Steam 的 UTM 追蹤只計入已登入瀏覽器的訪客，會低估站外來源。https://partner.steamgames.com/doc/marketing/utm_analytics
 
@@ -330,8 +353,11 @@
 ## 9. 付費廣告
 
 ### 有來源的發現
-- 2024–2026 年各平台「每張願望清單成本」的基準：**查不到**。
-- 【記憶，未查證】【論壇/自述】過去的開發者自述與 Zukowski 的說法中，Reddit 廣告是願望清單成本最低的平台，常見約 US$0.5–2 一張；Meta 較貴；TikTok 與 X 普遍不佳。這是 2023–2024 的印象，誤差大，出處查不到。
+- 【論壇/自述】（補查 2026-12，搜尋摘要）Reddit：Danchi Days 花 US$7,000，每張 US$1.79–1.94（開發者認為 Reddit 帶來的總量約為 UTM 可歸因量的 1.2–1.3 倍）；另一案約 US$925、每張約 US$1.5；一份 Reddit 廣告事後檢討：初期約 US$1.70，與 Reddit 廣告團隊通話並調整定向後降到略高於 US$1；This Grand Life 2（2024-05）花 US$4,365 換約 4,000 張，平均 US$1.1（各廣告組 US$0.8–2.5）。CTR 對相關遊戲子版約 1.5–2%（>0.8%）。來源：https://buttondown.com/melodicambient/archive/danchi-days-3600-wishlists-through-reddit-ads-was ；https://gameworldobserver.com/2024/05/31/paid-ads-steam-wishlists-this-grand-life-2-case-study ；https://ernesernesto.github.io/writes/howispend1000onredditads ；https://redlib.ssps.io/r/gamedev/comments/1ilr9w5/reddit_ads_postmortem_what_i_learned_after_2
+- 【第三方估計】（行銷部落格，非原始資料）2026 指南：付費社群約 US$0.5–2／張，優化良好 US$1–3，超過 US$3 應停（日期 2026）。https://findclout.com/blog/cost-per-wishlist-benchmarks ；https://www.steampageanalyzer.com/blog/video-game-advertising-costs 。有來源直言「給出 TikTok 乾淨 CPW 數字的文章是在編造」，**Meta／TikTok／X／YouTube 的可靠每張成本：查不到**。
+- 【論壇/自述】歸因落差：2026 一案中 Steam UTM 只歸因 24% 實際由廣告帶來的願望清單（另一案 UTM 顯示 £3.30、實際 £1.71）；因此廣告儀表板數字可大幅高估成本。
+- 【第三方估計】HTMAG 的專門付費廣告文章：**查不到**；GameDiscoverCo 同上：查不到。
+- 【推論】本專案：US$1–2/張，US$300 約換 150–300 張；與 §12 一致，只適合 US$50–100 的診斷測試。
 
 ### 推論（以 §1 有來源的數字試算）
 - 【推論】假設定價 US$6.99，開發者每套實收約為標價的一半（扣 Steam 抽成、稅、退款、區域定價與折扣；這個「一半」是我的假設）。套用 HTMAG 2023–2025 的中位數：
@@ -348,13 +374,24 @@
 ## 10. 發行商與台灣補助
 
 ### 有來源的發現
-- 2025–2026 年獨立發行合約條款、各發行商現況、簽約前要求的願望清單或 demo 數據、發行商是否改善小型低價遊戲成績的證據：**全部查不到**。
-- 【記憶，未查證】Raw Fury 曾公開自家發行合約範本與相關文件。https://rawfury.com/developer-resources/
-- 【記憶，未查證】常見條款：發行商先回收投入成本，之後分潤多在發行商 30–50% 之間；純行銷型合作比例較低。最後印象早於 2025，出處查不到。
-- 【記憶，未查證】與這個類型有關的發行商：Ghost Ship Publishing（Deep Rock Galactic: Survivor）、Erabit（20 Minutes Till Dawn、Brotato 的行動版）、2 Left Thumbs（多款小型 bullet heaven）、poncle presents（Vampire Survivors 團隊的發行品牌）、Devolver（Ball x Pit）、Raw Fury（Monsters are Coming! Rock & Road）。各家 2026 年是否仍在簽新作：查不到。
-- 【記憶，未查證】Neon Doctrine 是台灣相關的發行商，過去有開發者公開指控延遲付款；現況查不到，接洽前務必查證。
-- Gamirror、IndieArk、Gamersky Games、Spiral Up Games、Hooded Horse、tinyBuild、Yogscast Games 與這個類型的關聯及現況：查不到。
-- 台灣補助：依要求只列已查證者，而本次**沒有任何一項查證成功**。待查線索【記憶，未查證】：文化部、文策院（TAICCA）、數位發展部數位產業署的遊戲相關計畫；Taipei Game Show 的 Indie Game Award；巴哈姆特 ACG 創作大賽。主管機關、金額、資格、2027 年是否開放：查不到。
+**發行條款（補查 2026-12，搜尋摘要）**
+- 【第三方估計】Voyer Law 分析 100+ 份發行合約（2017–2025）：2025 樣本平均預付款約 US$674.8K（樣本偏向有預付款的中大型案，**不代表小品**）；有預付款合約平均期限 6.84 年、無預付款 4.18 年；僅 48.4% 的預付款合約要求先回收才付第一筆分潤；較早的 ~30 份合約分析中，開發者通常拿 ≥53%（預付款小時約 55%）；回收後 50/50 被律師建議應爭取更高。來源：https://gamedevreports.substack.com/p/voyer-law-publishing-agreements-in ；https://www.gamedeveloper.com/business/what-makes-for-a-good-game-publishing-contract-2 ；https://pcgamer.com/what-a-good-and-bad-indie-game-publishing-deal-looks-like
+- 【媒體】Raw Fury 公開條款例：（資金＋15%）以 100% 回收率回收，之後 50% 淨收入分成；2020 年有評論稱 80/20 回收率漸多。https://pcgamer.com/what-a-good-and-bad-indie-game-publishing-deal-looks-like 。
+- 【論壇/自述】發行商最看重每日有機願望清單；一則評論稱「約 20 張／天算一般好、10 張／天偏低」（非標準）；Zukowski 的 Next Fest 問卷（年份未明）平均 3,752、中位 957。https://newsletter.gamediscover.co/p/what-makes-for-a-good-game-publishing
+- 發行商是否改善小型低價遊戲成績的證據：**查不到**。簽約前的 demo 指標要求：**查不到**（只有願望清單口耳說法）。
+**發行商現況（搜尋摘要，單次搜尋，未逐家驗證）**
+- 【媒體】2 Left Thumbs：一人微型發行商，2026 年仍在發行（Dice A Million 2026-02-25、Besmirch 2026-05-11，皆 roguelite 類）。https://lepslair.com/publishers/2-left-thumbs
+- 【媒體】Ghost Ship Publishing：簽下 ACORN: Seed of Resistance（roguelike 策略，2027 年預定，2026-09 公布）；首作為 Deep Rock Galactic: Survivor。https://www.gematsu.com/2026/09/roguelike-rpg-auto-battler-acorn-seed-of-resistance-announced-for-pc
+- 【媒體】Hooded Horse：2026 年簽 Rogue Carrier（2026-07-09 公布）、Fogpiercer（Early Access 2026）等 roguelite；非 survivors-like。https://rogueliker.com/hooded-horse-roguelikes-and-strategy/
+- 【媒體】Raw Fury：2026 年有 Last Man Sitting（競技場 roguelite 射擊）等。https://twistedvoxel.com/raw-fury-expands-publishing-lineup-with-new-partnerships-and-2026-release-plans/
+- 【媒體】Erabit（新加坡）：與 Human Qube 共同主辦 Bullet Heaven Festival 4.0（見 §5），顯示仍活躍於此類型；是否收新作投稿：查不到。
+- Devolver、tinyBuild、Yogscast、poncle presents、Gamirror、IndieArk、Gamersky、Spiral Up、Neon Doctrine 的 2026 現況：**查不到**（Neon Doctrine 延遲付款傳聞仍為【記憶，未查證】，接洽前自行查證）。
+- 與 survivors-like 簽約的 2026 實例：搜尋「未見」。
+**台灣補助（補查，搜尋摘要）**
+- 【媒體】數位產業署「獨立遊戲開發獎勵暨產品化加值計畫」：2025-03-25 確認「喊卡」（約新台幣 1,400 萬元經費受影響），不再補助研發，保留行銷推廣部分並帶業者參展；2020 起累計補助 56 家、18 件作品上市。https://finance.technews.tw/2025/03/26/indie-game-incentive-program-cut/ ；https://technews.tw/?p=1362167
+- 【媒體】2026-11 文策院（TAICCA）與烏杉資本成立「金松資本有限合夥」，為文策院首檔專注獨立數位遊戲的基金，屬**投資而非補助**，鎖定早期團隊；數產署補助對象可轉介文策院申請國發基金。https://www.setn.com/news/1936585 ；https://www.cna.com.tw/postwrite/chi/449435
+- 【媒體】數產署經台北市電腦公會帶台灣團隊赴 TGS 2026（見 §5）。
+- 2027 年可申請的具體補助、金額、截止日：**查不到**；games.gg 有一篇「2027 年值得申請的獨立遊戲展會與支援專案」（未能讀取內容）https://games.gg/news/2027-年值得申請的獨立遊戲展會與支援專案/
 
 ### 推論
 - 【推論】發行商通常在看到願望清單或 demo 數據後才談。本專案在 demo 上線並有數據之前，找歐美發行商的成功率低，時間應該先花在 demo。
@@ -374,7 +411,13 @@
   - Bills Must Be Paid：兩人、約七個月；首 24 小時 US$163,842；首 20 天 330,000 套。
   - How Many Dudes?：七人、約一年；自 2026-07-30 上市後 242,000 套。
   - 來源：https://howtomarketagame.com/2026/08/18/the-week-of-the-golden-age/ ；https://howtomarketagame.com/2026/08/20/part-2-the-week-of-the-golden-age/ ；https://howtomarketagame.com/2026/08/21/part-3-the-week-of-the-golden-age-how-many-dudes/
-- 【記憶，未查證】使用者評論滿 10 則才會顯示評論分數；用金鑰啟用的評論不計入分數。最後確認早於 2025。https://partner.steamgames.com/doc/store/reviews
+- 【第三方估計】（補查，搜尋摘要）New & Trending：GameDiscoverCo 稱它是**逐國旗標、僅限 1.0 正式發行**、上市後不久決定，每週約 5–10% 的新品會被納入（Simon Carless 估計相近）；銷售加速與評價都影響；Valve 官方文件稱「商店頁流量不是能見度因素」、「沒有單一演算法」。來源：https://newsletter.gamediscover.co/p/how-does-steams-new-and-trending ；https://wnhub.io/news/stores-and-publishing/item-41503 ；https://partner.steamgames.com/doc/marketing/visibility
+- 「10 則評論」門檻：**無 Valve 來源**（只有一篇 DEV Community 自述）；Game Developer 稱 Valve 表示只有低於「Mixed」評價才會受懲罰。https://dev.to/linou518/steams-algorithm-isnt-magic-a-complete-breakdown-for-indie-games-in-2026-4hh4 。【記憶，未查證】：評論滿 10 則才顯示分數（官方頁 https://partner.steamgames.com/doc/store/reviews 未開啟）。
+- 【媒體】HTMAG 2026-02-18〈The counterintuitive advantage of launching during Steam's busiest event〉：標題顯示在大型特賣期間上市有優勢；內容**未讀到**。https://howtomarketagame.com/2026/02/18/the-counterintuitive-advantage-of-launching-during-steams-busiest-event/ （與 §11 推論「避開特賣」衝突，須開原文）
+- 【官方】＋【媒體】（補查）**Daily／Weekend／Midweek Deal 已退役**：Valve 2026-09-29 的 Steamworks 公告稱，預計 2027 年初全面停用 Discounts & Events 區的人工排程，改為個人化／演算法呈現（Valve 測試稱每日展示遊戲數約多十倍）；排程已暫停，已預訂的檔期照跑；Daily Deal 官方頁稱邀請已停發。Weeklong Deal 每週一 10AM PT 起 7 天，策展檔位通常每曆年一次、間隔至少三個月；資格門檻查不到（第三方稱需月營收數萬美元，非 Valve）。對本專案：**Daily Deal 不是選項**。來源：https://partner.steamgames.com/doc/marketing/discounts/dailydeal ；https://mixed-news.com/en/valve-retiring-steam-weekend-midweek-daily-deals-early-2027/ ；https://stevivor.com/news/valve-will-retire-steam-s-hand-picked-daily-and-weekend-deals-for-personalised/ ；https://partner.steamgames.com/doc/marketing/discounts
+- 【媒體】Valve 2026-11 變更上架流程（5 分鐘遊玩、審核最長 12 天），見 §2；上市日要往前預留。
+- 【媒體】Megabonk（2025-09）以 15% 上市折扣上市（§3）。上市折扣常規與 30 天冷卻：仍為【記憶，未查證】。
+- 【媒體】市場基數（2026-11，Alinea／HTMAG 摘要）：2026-11 共 11,127 款遊戲／demo／DLC 上線，83% 的新作同時在線從未超過 10；Q1 2026 一份小站分析稱平均營收約 US$120,000、中位數約 US$290（方法未記載）；前 1% 拿走約 84.5% 營收。來源：https://www.invenglobal.com/articles/29499/83-of-new-steam-releases-failed-to-exceed-10-ccu-highlighting-discoverability-crisis ；https://games-stats.com/blog/Steam_in_Q12026/ ；https://www.videogameschronicle.com/news/83-of-steam-games-released-last-month-failed-to-hit-10-concurrent-players-analysis-finds/
 - 【記憶，未查證】Steam 在遊戲上市時、以及折扣達 20% 以上時，寄信通知已加願望清單的玩家。最後確認早於 2025。https://partner.steamgames.com/doc/marketing/wishlist
 - 【記憶，未查證】兩次折扣之間有 30 天冷卻期（2023 年起）；上市折扣不受此限但結束後同樣要等。常見上市折扣為 10–15%。最後確認早於 2025。https://partner.steamgames.com/doc/marketing/discounts
 - 【記憶，未查證】每款遊戲有數次 Update Visibility Round，可在重大更新時使用。次數與曝光量上限我不確定。https://partner.steamgames.com/doc/marketing/visibility/update_rounds

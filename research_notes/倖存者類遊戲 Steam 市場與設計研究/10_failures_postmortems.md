@@ -1,5 +1,68 @@
 # 10｜失敗案例、事後檢討與「中間層」結果（survivors-like / bullet heaven，Steam 付費 PC）
 
+## 0. 決策摘要（給報告撰寫者）
+
+資料日 2026-12-08；三輪共約 57 次搜尋，**全部為搜尋摘要，未開原頁**；細節與衝突見下文各節與文末「更新版收尾」。
+
+**(a) 關鍵發現**
+1. 【第三方估計】Bullet Heaven 標籤：2024 年 69 款、2025 年 103 款、2026 年至 9/27 已 329 款，另有 753 款待發行；中位數 75 則評論，約 65% 未達 100 則（2026-09-27）。steampageanalyzer.com/niches/bullet-heaven
+2. 【媒體/分析】HTMAG 2026-05-19：Bullet Heaven 對高品質小團隊仍可行，但「不再是 quick-win」。howtomarketagame.com/2026/05/19/2026-state-of-bullet-heavens-how-vital-shell-succeeded/
+3. 【第三方估計】Steam 全體基準：2019 世代獨立遊戲終身營收中位數 US$1,136（2022-11）；2026 年付費新作毛營收中位數 US$1,728（至 2026-09-01）。gameworldobserver.com/2022/11/29/median-indie-game-earnings-steam-barely-over-1000；gameworldobserver.com/2026/09/01/the-median-revenue-of-games-on-steam-has-been-declining-for-12-consecutive-years
+4. 【媒體】Zukowski：上市首月需約 250 則評論，否則「大概起不來」（日期查不到）。gamesradar.com（250 reviews 一文，見下文連結）
+5. 【論壇/自述】兄弟檔首作 twin-stick：Fest 後 550 願望清單 → 一週 40 套、淨收入 US$166，被當成 VS 複製品（2024-09）。reddit 鏡像 axebps-redlib.hf.space/r/gamedev/comments/1f8ynlu
+6. 【論壇/自述】PUTRID SHOT ULTRA（相鄰類型）：620 願望清單 → 3 週 285 套、一年約 840 套（2022–2023）。abhisundu.github.io/posts/psupostmortem/
+7. 【論壇/自述】Star Survivors 於 2023-09-27 終止：核心玩法「不好玩」、競品數百款先上市。dandoesathing.itch.io/star-survivors/devlog/612575/postmortem
+8. 【論壇/自述】Dipso Facto：6 個月 bullet heaven 原型後主動止損。kcpm.itch.io/dipso-facto/devlog/671186/postmortem-dipso-facto
+9. 【論壇/自述，LinkedIn】Grind Survivors（發行商＋65K 願望清單）：好評率 89% → 約 70%（上市約 3 個月）。ua.linkedin.com/in/vlada-pyanik
+10. 【第三方估計】授權 IP 沒有保險效果：Pathfinder Gallowspire Mixed 559 則；Renfield 約 840 則、峰值 339 人。store.steampowered.com/app/2388460；steamdb.info/app/2354600/charts
+11. 【論壇/自述】最貼近本團隊的正面案例：Cozy Space Survivors（solo、Godot、約 650 小時、US$2.99、1,696 願望清單、一年 US$14,604 稅前、自留約 40%，2024-05 與約 2025-05）。simonschreibt.de/?p=10395
+12. 【媒體】Vital Shell（solo、兼職、首作、框限約一年；2026-01-07 上市 US$4.79；>1,500 則壓倒性好評）。notebookcheck.net（Steam launch 一文）；howtomarketagame.com/2026/05/19/…
+13. 【論壇/自述，經 HTMAG】Gnomes（塔防，2 人、約 10 個月，上市 14,510 願望清單，毛營收 US$367,484，2025-08-13）；同開發者的 VS-like Sea of Survivors 僅 412 則。howtomarketagame.com/2025/08/13/gnomes-tower-defense-with-10-month-dev-time-hits-367484/
+14. 【玩家評論，聚合】Monsters are Coming! Rock & Road（「Tower Survivor」，移動城市）：約 1,600–1,900 則、Mostly Positive、ITAD 峰值 3,434；銷量查不到。isthereanydeal.com/game/monsters-are-coming-rock-and-road/info/
+15. 【第三方估計】AI 美術：揭露使用者評論數約少 53%（控制變數後，相關性，2025 年約 9,879 款，報導於 2026-06）。pcgamer.com/software/ai/data-analyst-finds-ai-stigma-on-steam-…
+16. 【玩家評論，聚合】多款 survivors-like 有「敵人密集掉幀」評論（DRG: Survivor、Reap and Rush、Rogue: Genesia）；未量化。vaporlens.app/app/2321470/deep_rock_galactic_survivor
+17. 【媒體】爆紅不是中間層：20 Minutes Till Dawn 4 天 220,523 套（2022-06）、Rogue: Genesia 1.0 後峰值近 6,000 人。howtomarketagame.com/2022/06/14/20-minutes-till-dawn/；gamepressure.com（Rogue Genesia 一文）
+18. 【第三方估計】願望清單轉換中位數可能約 0.15（首週）；Next Fest 願望清單中位數：賽前 <1,000 者 322。newsletter.gamediscover.co/p/the-state-of-steam-wishlist-conversions；alineaanalytics.substack.com
+19. 【推論】本團隊約 825–1,100 人時（至 2027 年底）≈ Cozy Space Survivors 的 1.3–1.7 倍，不足以打磨四個系統。
+20. 【記憶，未查證】Steam 上架費 US$100。
+
+**(b) 案例表（簡）**
+
+| 失敗/不如預期 | 團隊・時間 | 價格 | 願望清單 | 結果 | 自述原因 |
+|---|---|---|---|---|---|
+| PUTRID SHOT ULTRA | solo 首作 | 查不到 | 620 | 首月約 300、年約 840 套 | 願望清單低 |
+| 兄弟檔 twin-stick（名稱查不到） | 2 人首作 | 查不到 | 550 | 一週 40 套/US$166 | 被當複製品、聲量 |
+| Alien Shepherd（類型未確認） | 首作 | 查不到 | 80 | 11 套/US$46 | 無受眾 |
+| Star Survivors | 查不到・約 9 個月（2022-12 起） | — | — | 終止（2023-09） | 核心不好玩、太慢 |
+| Dipso Facto | 6 個月 | — | — | 止損 | 主動決定 |
+| Grind Survivors | 發行商支援 | 查不到 | 65K→>100K | 近 100K 套（全平台自述），評價 89→~70% | 上市後品質 |
+| Pathfinder / Renfield | 工作室/發行商 | 查不到/US$4.99 | 查不到 | 559/約 840 則 | 無官方說法 |
+
+| 中間層成功 | 團隊・時間 | 價格 | 願望清單 | 結果 |
+|---|---|---|---|---|
+| Cozy Space Survivors | solo・650 小時 | US$2.99 | 1,696 | 首月 1,608 套；年 US$14,604 |
+| Vital Shell | solo 兼職・約 1 年 | US$4.79 | 240→17,826（上市日） | >1,500 則好評（2026-05） |
+| Void Scrappers | solo | US$3.99 | 查不到 | 567–620 則；估約 US$43K |
+| Picayune Dreams | 查不到 | US$4.99 | 查不到 | 約 4,054 則 |
+| Army of Ruin / Time Wasters / Nomad Survival / Bounty of One | 查不到 | 多為 US$4–8 | 查不到 | 約 2,765 / 2,599 / 2,168 / 2,996 則 |
+| Gnomes（塔防） | 2 人・10 個月 | 查不到 | 14,510 | 毛營收約 US$367K |
+
+**(c) 失敗原因排序（證據強度）**
+1. 核心不好玩／做不完／拖太久：Star Survivors、Archetype（約 17 個月）、Dipso Facto。
+2. 無聲量上市、願望清單太少：PUTRID SHOT、兄弟檔、Alien Shepherd；Next Fest 中位 322。
+3. 被視為複製品、賣點不清：兄弟檔、HTMAG「玩家能辨識換皮」；三款主力占 >75% 市占（2025-05）。
+4. 品質門檻上升、上市後評價/效能守不住：HTMAG 2026-05；Grind Survivors；掉幀抱怨。
+5. 價格天花板 US$5 與到手僅約四成：Vogel、Cozy Space Survivors。
+6. AI 美術反彈（相關性證據，-53% 評論）。
+7. 證據不足（查不到）：capsule、demo 時機、上市撞期、meta 太農、EA 放棄。
+
+**(d) 最重要的 5 項未驗證**
+1. survivors-like × 塔防/建造混合體的失敗率（只有 Gnomes、Rock & Road、Heretic's Fork 的正面或中性資料）。
+2. 本類型的真實中位營收／評論分布（75 則可能高估）。
+3. Vital Shell 與 Gnomes 的實際工時與兼職成分。
+4. 兼職團隊的完成率與工期偏差統計。
+5. 被放棄的 survivors-like EA 與 Reddit 第一手失敗自述的數量級。
+
 資料截止日：2026-12-08（檢索日）。對象：兩人兼職團隊（合計 15–20 人時/週、總預算 NT$20,000–30,000 ≈ US$620–930、Godot 4、預計 2027 上市）。
 
 ## 研究狀態與限制（請先讀）
@@ -325,3 +388,59 @@ A7 Renfield（約 840 則）、A8 Whisker Squadron: Survivor（約 480–549 則
 
 **發行商／較大預算（新；非本類型旁證）**
 - Luna Abyss（bullet hell FPS，**非 survivors-like**；Kwalee Labs）：2026-05 上市後不到一個月，九人團隊全數被裁；SteamDB 同時在線高峰 317；Metacritic 81 — [PC Gamer](https://pcgamer.com/games/fps/the-team-behind-bullet-hell-fps-luna-abyss-just-got-laid-off-less-than-a-month-after-the-games-release/)、[Game Informer 2026-06-16](https://gameinformer.com/2026/06/16/weeks-after-launching-luna-abyss-its-entire-development-team-at-kwalee-labs-has-been)
+
+---
+
+## 第三輪補查（2026-12-08；本輪第 1–30 次搜尋，預算已用盡；全部為搜尋摘要，未開原頁）
+
+**第一手失敗／止損自述**
+- 【論壇/自述，2023-09-27】Star Survivors（原名 Monday Night Missilemania，DanDoesAThing）事後檢討：專案已終止；作者把失敗部分歸因於時機——開工在 Vampire Survivors 之後，開發太慢，「數百款競品」先上市；更根本的是 2022-12 原型期之後「核心玩法一直不好玩」，無法前進；部分系統後來被重用於 twin-stick shooter 框架。無銷售數字（未上市）。— [itch devlog](https://dandoesathing.itch.io/star-survivors/devlog/612575/postmortem)
+- 【論壇/自述，2024-09-04，已記於上節】兄弟檔 twin-stick 首作：550 願望清單 → 一週 40 套、淨收入 US$166，被當成 VS 複製品。
+- 【媒體】Arco 開發者（Franek）自述銷售不如預期、離回本很遠，並稱下次應「做暢銷類型、在類型內謹慎創新」（類型為戰術 RPG，非本類型；日期查不到）；Bramble Royale（Slothwerks）首週 621 套、毛營收約 US$7,100（類型非 survivors-like）— [GamesRadar](https://gamesradar.com/games/strategy/dev-of-slept-on-tactical-rpg-says-it-sold-badly-despite-glowing-reviews-my-next-project-will-be-more-focused-on-does-this-sell)、[Slothwerks](https://slothwerks.substack.com/p/bramble-royale-steam-launch-retro)
+- 【論壇/自述】非本類型旁證：Extraneum 一年後檢討，上市前 10,000 願望清單，約 2,400 套、扣抽成/稅/退款後約 US$12,000（日期查不到）— [itch](https://davidjalbert.itch.io/extraneum/devlog/1090186/extraneum-post-mortem-one-year-later)
+- 仍查不到：被放棄且玩家反彈的 survivors-like EA 實例（只有 Iron Mandate 主動結束 EA、Soulstone 長 EA）；本輪對 Reddit 的 4 次針對性搜尋只命中上述 r/gamedev 兩篇鏡像。
+
+**中間層／成功案例補充**
+- 【媒體/自述，2026】Vital Shell：solo（Marvin Wizard），首作，兼職、保有全職工作；他選擇「可框限在約一年」的專案；2026-01-07 上市（Kotaku 稱 01-08），上市價 US$4.79、1-21 後升 US$5.99；上市 48 小時同時在線高峰 333；>1,500 則壓倒性好評 — [Notebookcheck](https://www.notebookcheck.net/Steam-launch-New-action-roguelike-RPG-lands-on-Steam-with-98-positive-reviews-and-launch-discount.1199950.0.html)、[Kotaku](https://kotaku.com/vampire-survivors-armored-core-vital-shell-mechs-2000658252)、[PC Gamer](https://pcgamer.com/a-solo-indie-developers-journey-from-youtube-tutorials-to-steams-front-page-at-one-point-i-just-physically-collapsed)、[Fix Gaming 訪談 2026-02-10](https://www.fixgamingchannel.com/vital-shell-developer-interview/)。**這是目前最貼近本團隊條件（兼職、首作、約一年、低價）的正面案例；PC Gamer 標題含「at one point I just physically collapsed」，代價面值得讀原文。**
+- 【官方/第三方】Nomad Survival（The Fox Knocks，自發行）：約 2,100–2,168 則評論、84% 好評；某追蹤站估 165,370 套（評論/銷量比異常，視為上緣猜測）；價格 US$3.99 vs US$5 衝突 — [vaporlens](https://vaporlens.app/app/1929870/nomad_survival/stats/details)、[SteamDB](https://steamdb.info/app/1929870/charts)
+- 【官方/第三方】Army of Ruin（Milkstone，自發行）：SteamBase 2,765 則 Very Positive；團隊人數、銷量查不到 — [SteamBase](https://steambase.io/apps/1918040)
+- 【官方/第三方】Time Wasters（Proton Studio）：2025-04 為 2,482 則（2,209 正面），2026-06 為 2,599 則；類型描述不一致（有來源稱是 bullet heaven，有來源稱是廢棄物管理），團隊人數查不到 — [Steambase](https://steambase.io/games/time-wasters/reviews)、[wasdland](https://www.wasdland.com/game/time-wasters-1290330/)
+- Disfigure：查不到。Picayune Dreams 團隊：查不到。
+- **混合型（塔防/建造）**：Gnomes（Dystopian，兩人、約 10 個月開發；2025-04-04 上市）上市時 14,510 願望清單，毛營收 US$367,484（HTMAG 2025-08-13）；俄文標題稱開發成本約 US$700（未核對）；demo 在創作者試玩前對願望清單幫助小；作者聯絡超過 1,000 位內容創作者；【媒體】GamesRadar 稱同開發者的 VS-like Sea of Survivors「從未找到同樣動能」，Steam 412 則 Very Positive（81%）。**是塔防，非 survivors-like，但兩人、10 個月、塔防勝過同組的 VS-like，是本專案混合策略的重要對照。** — [HTMAG](https://howtomarketagame.com/2025/08/13/gnomes-tower-defense-with-10-month-dev-time-hits-367484/)、[GamesRadar](https://www.gamesradar.com/games/strategy/2-devs-spent-10-months-making-a-roguelike-tower-defense-game-and-its-soaked-up-over-usd360-000-on-steam-as-players-construct-impossibly-dense-labyrinths-for-the-gnome-gods)、[Steam Sea of Survivors](https://store.steampowered.com/app/2347940)
+- Monsters are Coming! Rock & Road（Ludogram）：1,586–1,887 則（另一快照英文 1,225/全語言 2,569）、Mostly Positive 約 77–79%；Metascore 79；ITAD 同時在線高峰 3,434；銷量查不到 — [ITAD](https://isthereanydeal.com/game/monsters-are-coming-rock-and-road/info/)、[Fanatical](https://www.fanatical.com/en/game/monsters-are-coming-rock-and-road)
+- Heretic's Fork：2,596–4,136 則、約 85–86%；Raijin 估 70.8K 套／US$565.8K，games-stats 估約 US$600K，VaporLens 估 267K 套／US$2.67M（差 4 倍）；商店頁類型為策略/卡牌，不能確認算 bullet heaven — [Raijin](https://raijin.gg/app/2181610/Heretics_Fork)
+
+**失敗原因的證據（第 5 項）**
+- AI 美術：【第三方估計】Ross Burton（Game Oracle）分析約 9,879 款（2025-01 至 10 月）：控制發行商、開發者經驗與類型後，揭露使用 AI 的遊戲評論數約少 53%；首月平均評論 4 vs 7；好評中位數 84.6% vs 88.3%。僅為相關性，作者自稱低品質遊戲不受影響；小團隊資源較少為混淆因素。AI 揭露比例：2024 10.9%、2025 19.9%、2026-07 30.8%。另有誤判案例（Shrine's Legacy 被誤指用 AI）。**對本團隊含意：零美術預算誘惑用 AI，但這是目前唯一的量化負面證據。** — [PC Gamer 2026-06](https://www.pcgamer.com/software/ai/data-analyst-finds-ai-stigma-on-steam-can-reduce-the-number-of-reviews-a-game-gets-by-around-53-percent-and-the-reviews-it-does-get-are-more-negative/)、[TechPowerUp 2026-06-23](https://www.techpowerup.com/350230/games-made-with-gen-ai-suffer-up-to-53-worse-sales-on-steam)
+- 效能：【玩家評論，聚合】VaporLens 的評論摘要顯示 Deep Rock Galactic: Survivor、Reap and Rush、Rogue: Genesia（後期）、Malignant Survivors、RICE、Trials Survivors（越玩越卡，疑似記憶體洩漏）都有「敵人密集時掉幀」的抱怨；僅證明抱怨存在，未量化對評價或銷售的影響 — [vaporlens DRG:S](https://vaporlens.app/app/2321470/deep_rock_galactic_survivor)、[Reap and Rush](https://vaporlens.app/app/3116700/reap_and_rush)
+- Demo／Next Fest 時機：【第三方估計】各分析互相矛盾（有說 demo 提早數月上線的遊戲願望清單中位數約 2.5 倍；也有說要靠近上市）；demo→願望清單中位轉換約 19.3%；Next Fest 願望清單中位數：賽前 <1,000 者 322、1,000–9,999 者 1,006、10,000–99,999 者 5,215；願望清單效益一週內回落、上市離 Fest 超過 6 個月轉換下降（某分析）；保留 demo 的遊戲評分均值 89.83 vs 84.22（疑為品質篩選）。無 survivors-like 專屬數據。— [Alinea](https://alineaanalytics.substack.com/p/wishlist-to-buyer-conversions-for)、[HTMAG 2026-06-30](https://howtomarketagame.com/2026/06/30/nobody-plays-demos-and-that-is-ok/)
+- 願望清單→銷量：【第三方估計】GameDiscoverCo 稱目前中位數可能接近 0.15（1 萬願望清單 → 首週約 1,500 套）；日期與原文未核對 — [GameDiscoverCo](https://newsletter.gamediscover.co/p/the-state-of-steam-wishlist-conversions)
+- 供給：【第三方估計】GameDiscoverCo：OG 之後三年約 600 款 Survivors-like 上 Steam（搜尋摘要）— [GameDiscoverCo](https://newsletter.gamediscover.co/p/charting-the-rise-of-vampire-survivors)
+- 基準率：Zukowski 2019 世代中位終身營收 US$1,136；建議首作降低預期、瞄準第 80 百分位約 US$34,000（二手轉述，僅一來源，未核對）、並多做幾款（已記於上節）。另一個過濾掉低價遊戲的分析中位數約 US$4,000，另一篇約 US$17,000（母體定義不同）。— [HTMAG 2022-11-28](https://howtomarketagame.com/2022/11/28/the-median-indie-game-does-not-earn-a-whole-lot/)、[GWO](https://gameworldobserver.com/2022/11/29/median-indie-game-earnings-steam-barely-over-1000)
+- 「首款遊戲的營收中位數」「兼職團隊計畫工期 vs 實際」：仍**查不到**統計；只有個案（Archetype 約 17 個月、Vital Shell 刻意框限一年）。
+
+## 更新版收尾（第三輪後；與上文 (a)(b)(c) 衝突時以此為準）
+
+**矛盾與不確定（新增）**
+1. Gnomes 營收：GamesRadar「超過 US$360K」vs HTMAG US$367,484（毛額），另有俄文標題稱「超過 US$250K」（較早日期）；上市銷量 10,000 套/4 天（新聞稿）。口徑差異未解。
+2. Sea of Survivors：GamesRadar 稱「未找到動能」，Steam 卻是 412 則 Very Positive——「失敗」只是相對 Gnomes，不是絕對失敗，不可列為失敗案例。
+3. Nomad Survival 價格（US$3.99 vs US$5）與估計銷量（165K/約 2,100 則）異常。
+4. Vital Shell 上市日 01-07（Notebookcheck/Steam）vs 01-08（Kotaku）。
+5. Time Wasters 的類型描述不一致。
+6. AI 美術 53%：相關性，非因果。
+7. Demo 時機：各分析互相矛盾。
+8. Monsters are Coming 價格 8.99€ vs £6.65 vs 其他；評論數 1,586–1,887。
+
+**仍查不到**：survivors-like 的第一手 Reddit 失敗事後檢討（僅兄弟檔一篇）；被放棄的 survivors-like EA；混合型失敗案例（survivors-like × 塔防）；Gnomes 以外的混合型團隊自述；Vital Shell 完整工時與營收；Army of Ruin/Time Wasters/Disfigure/Picayune Dreams 的團隊與營收；兼職團隊完成率；首款遊戲營收中位數；Steam 類型專屬 demo 時機。
+
+**對本專案的含意（推論，更新）**
+- 【推論】最貼近的正面對照有兩個：Vital Shell（兼職 solo、約一年、US$4.79–5.99、單一核心）與 Gnomes（兩人、10 個月、塔防，毛營收約 US$367K）。共同點：範圍小、一個清楚賣點、上市後口碑好。Gnomes 也顯示「塔防端」可能比「VS-like 端」更有空間，但這只有一個案例，不能證明混合型有效。
+- 【推論】AI 美術量化負面證據（-53% 評論，相關性）→ 不要把「用 AI 生美術」當作預算解法；改用程式化／極簡美術風格。
+- 【推論】效能抱怨在本類型是常見評論主題 → Godot 4 下的敵人數量與建築數量壓力測試應排在內容製作之前。
+
+**Pre-mortem（更新版，依證據強度排序）**
+1. 核心不好玩或做不完：Star Survivors（核心手感不佳→終止）、Archetype（約 17 個月）、Dipso Facto（6 個月後止損）。本團隊每年約 780–1,040 人時，四個系統同時做是最大風險。
+2. 賣點一句話講不清、被當成換皮：兄弟檔（550 願望清單 → 40 套，被貼 VS 複製品標籤）、HTMAG（Vital Shell 專注）。Gnomes 的反例顯示清楚的單一賣點可行。
+3. 上市時沒有受眾：PUTRID SHOT ULTRA、兄弟檔、Alien Shepherd；Next Fest 中位願望清單（賽前 <1,000 者僅 322）說明小團隊的自然上限；Gnomes 靠聯絡 >1,000 位創作者。
+4. 手感／效能／評價守不住：Grind Survivors 89% → 約 70%；多款 survivors-like 有掉幀抱怨。
+5. 落在基準率（中位終身毛營收約 US$1–2K；Bullet Heaven 標籤中位 75 則）而團隊沒有事先定義「這樣也值得」。

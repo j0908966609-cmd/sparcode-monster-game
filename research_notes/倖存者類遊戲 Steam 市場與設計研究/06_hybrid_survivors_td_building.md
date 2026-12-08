@@ -2,11 +2,63 @@
 
 資料截止：2026-12-08。撰寫對象：整合報告撰寫者、兩位開發者、AI 代理。
 
+## 0. 決策摘要（給報告撰寫者）
+
+資料日期 2026-12-08；數字多為搜尋摘要、快照日期常未知；第三方估計誤差大。詳細來源與限制見第 2、3.5 節。
+
+**(a) 關鍵發現**
+1. 最接近原型的是 Monsters are Coming!（Ludogram／Raw Fury，PC 2025-11-20，US$8.99）：官方稱「Tower-Survivor」。【官方】2025-06 — [Game Developer](https://www.gamedeveloper.com/press-release/raw-fury-announces-tower-survivor-monsters-are-coming-rock-road-and-rpg-hack-and-slash-regions-of-ruin-runegate)
+2. 該作第三方估計約 11.86 萬套／US$90.6 萬（Raijin，2026-07-22）；VG Insights 估 21.1 萬套／US$140 萬；兩者不一致，無官方數字。【第三方估計】— [Raijin](https://raijin.gg/app/2934220/Monsters_are_Coming)、[SteamPulse](https://steampulse.org/game/2934220)
+3. 該作 Steam：全語言約 77%（1,614–1,775 則，2026-01 快照）；較新無日期快照全語言 2,569 則、英文 1,225 則 Very Positive。最高同時在線約 3,470–3,544（2025-11-23）。【第三方／商店頁】— [Steambase](https://steambase.io/apps/2934220)
+4. 該作負評集中在重複、開局內容少、解鎖要刷、難度曲線、後期效能，不是混合概念本身；塔防玩家指出沒有 kill box。【媒體／玩家評論】2025-11～2026-04 — [FullCleared](https://fullcleared.com/reviews/monsters-are-coming-rock-road-review/)、[Vaporlens](https://vaporlens.app/app/2934220/monsters_are_coming_rock_road/stats/analysis)
+5. 該作正評稱讚塔防融入倖存者的組合與美術。【媒體】— [PC Gamer](https://www.pcgamer.com/games/roguelike/this-brilliantly-strategic-roguelike-challenges-you-to-build-a-whole-city-on-wheels-and-keep-it-one-step-ahead-of-an-unending-horde-of-monsters)
+6. 開發者：成長從英雄移到城市；同時管英雄與城市是最大難題。【官方】2026-05-13 — [Steam 新聞](https://store.steampowered.com/news/app/2934220/view/698764742929416235)
+7. 採集方式（媒體預覽）：英雄武器打怪同時撿木頭；經驗寶石升級；路上有三個安全區。【媒體】— [GameGrin](https://www.gamegrin.com/previews/monsters-are-coming-rock-and-road-preview)。建造是否暫停、採集是否站定：兩輪都查不到。
+8. 「Ludogram 宣布不再更新」第三輪無法重現（見 7 節矛盾 10）；已確認的是 2026-04 與 09 的兩個付費 DLC、2026-06 Endless Road、2026-08-06 Xbox／Game Pass。【官方】— [Xbox Wire](https://news.xbox.com/en-us/2026/08/06/monsters-are-coming-console-launch-update/)
+9. Demo 與 Gamescom 2025 綁定而非 Next Fest；Next Fest 願望清單數據查不到。【媒體】— [GamesRadar](https://www.gamesradar.com/games/survival/ever-moving-tower-defense-rogue-lite-monsters-are-coming-rock-and-road-gets-a-new-release-window-and-demo)
+10. DRG: Survivor（採礦為核心動作）EA 2024-02-14、US$9.99，首週 50 萬、約一個月 100 萬套、最高同時在線近 57k；批評為刷、平衡、無盡模式效能。【官方／媒體】2024-02～03 — [GameSpot](https://gamespot.com/articles/deep-rock-galactic-spin-off-sells-half-a-million-copies-in-its-first-week/1100-6521307/)
+11. BALL x PIT（基地在局外）Overwhelmingly Positive，全語言約 23,600 則；多數評論稱城鎮上癮，AOL 稱城建「extremely clunky」。【媒體／商店頁】日期未知 — [AOL](https://www.aol.com/articles/ball-x-pit-review-003153390.html)
+12. Thronefall（晝夜建造、2 人團隊）約 96%／23,271 則（2026-07）；官方稱破 100 萬套（2025-02）；GameDiscoverCo 標題 300k（EA 期間）；批評：短、解鎖要刷。【官方／第三方】— [gamesmarket.global](https://www.gamesmarket.global/indie-hit-thronefall-sells-over-one-million-copies-588b03986d04328e71544cbcb1d1b454/)、[GameDiscoverCo](https://newsletter.gamediscover.co/p/deep-dive-how-thronefall-went-minimal)
+13. Achilles: Survivor（局內蓋防禦）Very Positive 約 1,400–1,600 則；Raijin 估 3.71 萬套／US$22.07 萬（2026-07-28）。【第三方估計】— [Raijin](https://raijin.gg/app/2922410/Achilles_Survivor)
+14. 2026 新混合型 Sineus Arena Survivors（自發行，2026-06-22）Mostly Positive 758–1,119 則、約 74%；批評未完成、重複、效能。【商店頁／彙整】— [GG.deals](https://gg.deals/game/sineus-arena/)、[Vaporlens](https://vaporlens.app/app/4227400/sineus_arena_survivors)
+15. Desperate Place（bullet heaven × 塔防，2025-04-22）Mixed 249 則；塔與資源平衡被批評。Sun Down Survivors（2023）Mixed 約 51%／194 則。Outpost: Infinity Siege Mixed 43.5%／4,179 則。【商店頁／媒體】— [GamePressure](https://www.gamepressure.com/games/desperate-place/z06d51)、[nodal.gg](https://nodal.gg/game/sun-down-survivors-2308360)、[PCGamesN](https://www.pcgamesn.com/outpost-infinity-siege/player-count-mixed-reviews)
+16. 失敗／無聲案例：Towercore: Survivors 0–3 則；Lone Tower、Swarmhold（快照）0 則；Pixel Survivors: Defense demo 僅 21 則。【商店頁】— [Steam](https://store.steampowered.com/app/2630210)、[Datahumble](https://datahumble.com/lone-tower-4238180)
+17. 低價小作可有高評價：They Are Coming（US$2.99、EA 2023）91%／322 則；Emberward 約 97%／3,095 則、峰值 1,367。【商店頁】— [Steam](https://store.steampowered.com/app/2630080)、[SteamDB](https://steamdb.info/app/2459550/charts)
+18. HTMAG（2026-05-19）：Vital Shell 成功在沒有疊加多個類型，只把核心公式改進約 20%；類型對高品質小團隊仍可行，但不再是快速出貨就贏。【數據型分析／片段】— [HTMAG](https://howtomarketagame.com/2026/05/19/2026-state-of-bullet-heavens-how-vital-shell-succeeded/)
+19. 題材：tinyBuild／Hypnohead 2026-09 公布 The Crab Is Walking（巨蟹背上建城的 roguelite 王國建造，2027 playtest）；The Wandering Village 已存在。動作／倖存者類的「巨獸背上」本輪未找到。【媒體】— [Gematsu](https://www.gematsu.com/2026/09/tinybuild-and-hypnohead-announce-roguelite-city-builder-the-crab-is-walking-for-pc)
+20. Steam Tower Defense Fest 2026：2026-03-09～03-16；同年 Next Fest 2026-02-23～03-02。2027 日期查不到。【媒體】— [dlcompare](https://www.dlcompare.com/gaming-news/steam-tower-defense-fest-kicks-off-with-major-deals-running-until-march-16-72721)
+21. 純倖存者對照：Yet Another Zombie Survivors 官方稱近 100 萬套（2026-08，三平台）、US$14.99。【官方】— [cogconnected](https://cogconnected.com/2026/08/yet-another-zombie-survivors-finally-launches-its-massive-1-0-update/)
+22. 【推論】混合型沒有統一的好或壞：把玩法收斂成單一動作者（DRG、Thronefall）表現最好；「倖存者 + 塔防 + 守據點」的新作多為 Mostly Positive 以下。
+23. 【推論】判斷：修改（modify），信心中低。需求存在但最近競品僅中小型成功，且負評指向內容量，兩人兼職團隊最缺的正是這個。
+
+**(b) 主要比較表（壓縮）**
+
+| 遊戲 | 團隊／發行 | 日期 | 價格 | 評論數與好評率 | 銷售估計（標示） | 主要抱怨 |
+|---|---|---|---|---|---|---|
+| Monsters are Coming! | Ludogram／Raw Fury | 2025-11-20 | US$8.99 | 全語言 2,569（英文 1,225），77–81% | 11.86 萬（Raijin 第三方，2026-07） | 重複、內容少、解鎖刷、難度 |
+| DRG: Survivor | Funday／Ghost Ship | EA 2024-02 | US$9.99 | 英文 23,837 VP | 100 萬+（官方 2024-03） | 刷、平衡、效能 |
+| Thronefall | GrizzlyGames（2 人） | EA 2023-08 | US$7（EA） | 23,271，約 96%（2026-07） | 100 萬+（官方 2025-02） | 短、解鎖刷 |
+| Achilles: Survivor | Dark Point | 2025 | 查不到 | 約 1,400–1,600，81–83% | 3.71 萬（Raijin，2026-07） | 查不到 |
+| Sineus Arena Survivors | Sineus Games | 2026-06-22 | 約 C$12.99 | 758–1,119，約 74% | 查不到 | 未完成、重複、效能 |
+| Desperate Place | 查不到 | 2025-04-22 | 約 US$7 | 249，Mixed | 查不到 | 塔與資源平衡 |
+| Sun Down Survivors | 查不到 | 2023-02-24 | 查不到 | 194，約 51% | 查不到 | 查不到 |
+| Outpost: Infinity Siege | 見 1 節 | 查不到 | 查不到 | 4,179，43.5% | 查不到 | 查不到 |
+| They Are Coming | OnHit | EA 2023-10 | US$2.99 | 322，91% | 查不到 | 查不到 |
+| Towercore: Survivors | 查不到 | EA | 查不到 | 0–3 | 查不到 | 無評論 |
+
+**(c) 最重要的 5 項仍未驗證**
+1. Monsters are Coming! 建造是否暫停、採集是否需站定、單局長度（兩輪搜尋皆查不到；試玩一小時即可確認）。
+2. 該作官方銷量、願望清單與 Next Fest 表現，以及團隊人數、引擎。
+3. 「Ludogram 停止內容更新」是否屬實（目前單一來源、未重現）。
+4. 2026 新混合型（Sineus 以外）的實際銷量與負評原文；是否有更多 2026 年作品。
+5. The Crab Is Walking 的實際玩法與發售時間，以及 GameDiscoverCo 對混合型／Tower Defense 標籤需求的數據。
+
 ---
 
 ## 0. 先讀這段：本筆記的證據狀態（重要限制）
 
-- **搜尋額度在研究中途用盡。** 本輪所有研究員共用 200 次 WebSearch 上限；我只成功執行 16 次搜尋（15 次集中在最接近的可比作品 *Monsters are Coming! Rock & Road*，1 次是類型總覽），之後 6 次查詢全部被系統拒絕。WebFetch 依規定只試 2 次（news.xbox.com、kekbur.net），兩者皆因網路政策無法解析，之後不再嘗試。
+- **第三輪更新（2026-12-08）：** 本輪另用 32 次 WebSearch，新增 3.5 節（新可比作品、DRG／BALL x PIT 評價、HTMAG、題材檢查）；下文「全部【記憶，未查證】」的說法僅適用於第 3 節各款中未被 3.5 節取代者。
+- **（第一、二輪情況）搜尋額度在研究中途用盡。** 本輪所有研究員共用 200 次 WebSearch 上限；我只成功執行 16 次搜尋（15 次集中在最接近的可比作品 *Monsters are Coming! Rock & Road*，1 次是類型總覽），之後 6 次查詢全部被系統拒絕。WebFetch 依規定只試 2 次（news.xbox.com、kekbur.net），兩者皆因網路政策無法解析，之後不再嘗試。
 - **結果：只有 *Monsters are Coming!* 一款達到「有來源」的深度。** 其餘所有可比作品（Thronefall、Deep Rock Galactic: Survivor 的採礦、BALL x PIT、Achilles: Survivor、Atomicrops 等）在本筆記中**一律是【記憶，未查證】**，只能當作「待查線索」，不能當作事實引用。凡是沒有 URL 的句子都屬此類。
 - 所有數字都只在搜尋摘要中看到（無法開啟原頁），一律標「（搜尋摘要）」。同一數字在不同快照間不一致之處，全部並列於第 7 節。
 - 第 8 節附「補查查詢清單」，額度恢復後照單執行即可補齊缺口。
@@ -232,6 +284,49 @@
 
 ---
 
+## 3.5 第三輪補查（2026-12-08，本輪 32 次搜尋）：新增可比作品與評價數據
+
+說明：以下數字皆只見於搜尋摘要（「（搜尋摘要）」），快照日期多半未知，已逐項註明。「混合度」= 是否同時有 英雄自動戰鬥 + 建造/塔 + 守基地。
+
+### 3.5.1 比較表（含失敗案例）
+
+| 作品 | 團隊／發行 | 發售／價格 | 評價（日期） | 銷售訊號 | 主要負評／問題 | 混合度 | 來源 |
+|---|---|---|---|---|---|---|---|
+| Deep Rock Galactic: Survivor | Funday Games／Ghost Ship | EA 2024-02-14；US$9.99 | 英文 Very Positive 23,837 則；近期 Mostly Positive 2,875 則（日期未知）；OpenCritic 85 | 【官方／媒體】首週 50 萬、約一個月 100 萬套；最高同時在線近 57k | 刷（grind）、後期平衡與難度尖峰、無盡模式效能；僅單人 | 採礦=核心動作，非塔防 | [GameSpot](https://gamespot.com/articles/deep-rock-galactic-spin-off-sells-half-a-million-copies-in-its-first-week/1100-6521307/)、[Game World Observer](https://gameworldobserver.com/2024/02/22/deep-rock-galactic-survivor-sales-500k-copies-first-week)、[Game8/Twinfinite/Vaporlens 經搜尋彙整](https://vaporlens.app/app/2321470/deep_rock_galactic_survivor) |
+| BALL x PIT | 見第1節 | 2025-10 | 全語言 23,592／英文 14,768，Overwhelmingly Positive（日期未知） | 官方銷量查不到 | 基地部分：AOL 評為「extremely clunky」（升級要彈球撞建築、重排城鎮）；PC Gamer 說對佈局幾乎無壓力；GameGrin/Push Square/Nintendo Life 稱城鎮同樣上癮 | 基地在局外 | [Steam](https://store.steampowered.com/app/2062430/BALL_x_PIT/)、[AOL](https://www.aol.com/articles/ball-x-pit-review-003153390.html)、[GameGrin](https://www.gamegrin.com/reviews/ball-x-pit-review) |
+| Thronefall | GrizzlyGames／自發行 | EA 2023-08，US$7 | 23,271 則、約 96%（Steambase，2026-07） | 【第三方】GameDiscoverCo 標題「300k sales」（EA 期間）；官方 2025-02 稱破 100 萬（見 0.1）；VaporLens 模型估 205 萬（差異大） | 短（約 5 小時／核心幾小時）、解鎖要刷、修飾詞重玩價值有爭議 | 晝夜建造守，非倖存者 | [GameDiscoverCo](https://newsletter.gamediscover.co/p/deep-dive-how-thronefall-went-minimal)、[Steambase](https://steambase.io/games/thronefall/reviews)、[Vaporlens](https://vaporlens.app/app/2239150/thronefall/stats/details) |
+| Achilles: Survivor | Dark Point Games | 1.0 後；價格查不到 | Very Positive，1,378–1,602 則、81–83%（日期不一） | 【第三方】Raijin 約 3.71 萬套、毛收入約 US$22.07 萬（2026-07-28，信心「中」）；官方查不到 | 建築玩法細節查不到 | 局內蓋防禦建築（商店頁：build deadly defenses） | [Raijin](https://raijin.gg/app/2922410/Achilles_Survivor)、[Steam](https://store.steampowered.com/app/2922410) |
+| Sineus Arena Survivors | Sineus Games（自發行） | 2026-06-22；約 C$12.99（GG.deals） | Mostly Positive，758–1,119 則；GG.deals 854 則 74% | 查不到 | 像未完成、重複、效能（GPU 佔用高、崩潰）、被稱 Megabonk 複製品（Vaporlens 彙整，樣本小）；配音獲好評 | 3D 倖存者 + 塔防 + 守據點 + 1–4 人合作 | [GG.deals](https://gg.deals/game/sineus-arena/)、[Vaporlens](https://vaporlens.app/app/4227400/sineus_arena_survivors) |
+| Desperate Place（原名 Defence Hell: Desperate Place） | 查不到 | 2025-04-22；約 US$7.14 | Mixed 249 則（Steam）；另一快照 Mostly Positive 261 則 | 查不到 | 塔的效力與資源管理平衡不佳 | bullet heaven × 塔防 | [GamePressure](https://www.gamepressure.com/games/desperate-place/z06d51)、[Steam](https://store.steampowered.com/app/3058140) |
+| They Are Coming | OnHit Developments | EA 2023-10-30；US$2.99 | Very Positive，91%／322 則（另一快照 637 則） | 查不到 | 未取得 | roguelike × 塔防 × 基地建造 × 橫向射擊 | [Steam](https://store.steampowered.com/app/2630080)、[Steambase](https://steambase.io/games/2630080/info) |
+| Sun Down Survivors | 查不到 | 2023-02-24 | Mixed，51%／194 則（另一快照 171–176 則） | 查不到 | 未取得 | 倖存者 + 基地建造 + 農場 | [nodal.gg](https://nodal.gg/game/sun-down-survivors-2308360)、[Steam](https://store.steampowered.com/app/2308360) |
+| Sons of Valhalla | 見 0.1 | 2024-04-05 | Mixed 67%／970 則 | 查不到 | 見 0.1 | 英雄 + 基地 | [Notebookcheck](https://www.notebookcheck.net/This-Viking-strategy-game-loved-by-67-of-players-is-now-75-off-on-Steam.1340198.0.html) |
+| Outpost: Infinity Siege（鄰近類型） | 見第1節 | 查不到 | Mixed，43.51%／4,179 則（SteamDB，經 PCGamesN） | 「許多玩家」但評價低 | 系統雜（記憶印象），本輪只確認評價 | FPS × 塔防 × 移動基地 | [PCGamesN](https://www.pcgamesn.com/outpost-infinity-siege/player-count-mixed-reviews) |
+| Emberward（無英雄） | 查不到 | EA；US$14.99／€19.99 | 約 97%／約 3,095 則（SteamDB） | 最高同時在線 1,367（2024-07-27） | 未取得 | 迷宮式塔防 roguelite | [SteamDB](https://steamdb.info/app/2459550/charts) |
+| Heretic's Fork（無英雄、為卡牌） | 查不到 | 查不到 | Very Positive 3,092 則 | 【第三方】Vaporlens 模型約 26.7 萬套 | 未取得 | 卡牌建塔 | [Vaporlens](https://vaporlens.app/app/2181610/heretics_fork/stats/details) |
+| Towercore: Survivors（失敗候選） | 查不到 | EA | 0–3 則 | 查不到 | 無資料 | 倖存者 + 塔 | [Steam](https://store.steampowered.com/app/2630210)（見 0.1） |
+| Pixel Survivors: Defense | 查不到 | 發售日各語言頁互相矛盾（2026-06-09／07-09／Q2） | 正式版查不到；Demo Positive 21 則 | 查不到 | — | 塔防 × 倖存者 roguelite | [Steam demo](https://store.steampowered.com/app/4074880/) |
+| Swarmhold | Peng-O-Labs（開發兼發行） | 標示 2026，未見上市 | 0 則（快照） | 查不到 | — | 基地防守 roguelite，塔可升級成 bullet heaven，1–4 人合作 | [DekuDeals](https://www.dekudeals.com/items/swarmhold)、[Steam](https://store.steampowered.com/app/3965480) |
+| Lone Tower | Genetix Studio／Not Famous | Coming soon（快照） | 0 則、26 followers | 查不到 | — | 單塔防守 | [Datahumble](https://datahumble.com/lone-tower-4238180) |
+| Tower Survivors: Fortress | 單人開發，使用 AI 美術 | 查不到 | 查不到 | 查不到 | — | 塔防 auto battler（無英雄操作） | [Steam](https://store.steampowered.com/app/5197160/) |
+
+不屬於混合型（只當對照）：Scarlet Tower（Pyxeralia，2024-03-25，Very Positive 1,809 則，有晝夜但是純倖存者玩法；差評：像 Vampire Survivors、bug、難度不平衡）— [Vaporlens](https://vaporlens.app/app/2181720/scarlet_tower)；Survivors of the Dawn（EA，Mostly Positive 683–758 則，是 bullet heaven，非建造）— [wasdland](https://www.wasdland.com/game/survivors-of-the-dawn-2285630)；Yet Another Zombie Survivors（Awesome Games Studio，1.0 US$14.99，全語言 12,374 則 Very Positive，OpenCritic 80，無建造）— [Steam](https://store.steampowered.com/app/2163330)；Nomad Survival（Vaporlens 模型約 16.5 萬套、約 US$82.5 萬、Very Positive 約 2,168 則 84%，2026-05；是否為混合型未確認）— [Vaporlens](https://vaporlens.app/app/1929870/nomad_survival/stats/details)。Lone Tower 之外，Boneraiser Minions、Sea of Survivors、Bore Blasters（見 0.1）本輪未再查。
+
+### 3.5.2 本輪新發現（已查證）
+- **題材撞車警訊：** *The Crab Is Walking*（Hypnohead，*The King is Watching* 的開發者；tinyBuild 發行）2026-09 公布：在巨大螃蟹背上建城的 roguelite 王國建造 + auto-battler；Gematsu 稱 2027 開始 playtest；無發售日。平台說法不一（Gematsu 僅 PC；GamingTrend 稱含主機）。它不是倖存者類，但「巨獸背上的城」這個視覺概念已被有發行商的團隊公布，且時間點與本專案 2027 發行重疊【媒體】— [Gematsu](https://www.gematsu.com/2026/09/tinybuild-and-hypnohead-announce-roguelite-city-builder-the-crab-is-walking-for-pc)、[GamingOnLinux](https://www.gamingonlinux.com/2026/09/build-a-city-on-top-of-a-giant-creature-in-the-crab-is-walking/)。另外 *The Wandering Village*（Stray Fawn，Onbu 背上的聚落，城市建造）已存在 — [Steam](https://store.steampowered.com/app/1121640/)。本輪沒有找到「巨獸背上 × 動作／倖存者」的作品（搜尋 1 次，不代表不存在）。
+- **Monsters are Coming! 機制補充（媒體）：** 試玩預覽稱英雄的旋轉鋸刃會同時打怪並撿木頭；經驗來自擊殺掉落的經驗寶石並升級；路上有三個安全區（短生存小遊戲拿材料、買建築或補血）；核心目標是保護 Town Hall，英雄可犧牲；終點在 Steam 英文頁叫 The Arch、遊戲內叫 The Ark — [GameGrin preview](https://www.gamegrin.com/previews/monsters-are-coming-rock-and-road-preview)、[OpenCritic 彙整](https://opencritic.com/game/19705/monsters-are-coming-rock-and-road)。「建造時是否暫停」「採集是否需停下」「單局長度」本輪兩次定向搜尋仍查不到。
+- **Monsters are Coming! 評論數更新（日期未知）：** Steam 英文 Very Positive 1,225 則、全語言 2,569 則；Datahumble 稱 2.3K 則、80.51%（日期未知）— [Datahumble](https://datahumble.com/monsters-are-coming-rock-road-2934220)。這比 0.1 的 1,775 則（2026-01）多很多，與「上市後評論持續累積」一致。用英文 1,225／全語言 2,569 反推非英文約 1,344 則，但好評率無法反推，先前「非英文約 58%」的推論作廢（那是用較舊快照）。
+- **Demo 並非 Next Fest 主導：** 該作 demo 與 Gamescom 2025 綁在一起釋出，不是 Next Fest；Next Fest 的願望清單數據查不到 — [GamesRadar（Presented by Raw Fury）](https://www.gamesradar.com/games/survival/ever-moving-tower-defense-rogue-lite-monsters-are-coming-rock-and-road-gets-a-new-release-window-and-demo)。
+- **塔防曝光檔期：** Steam Tower Defense Fest 2026 為 2026-03-09 至 03-16（多家媒體一致），同年 Next Fest 為 2026-02-23 至 03-02 — [dlcompare](https://www.dlcompare.com/gaming-news/steam-tower-defense-fest-kicks-off-with-major-deals-running-until-march-16-72721)、[gamehaunt](https://gamehaunt.com/steam-tower-defense-festival-kicks-off-and-runs-through-march-16)。2027 年日期本輪未查。
+- **分析師觀點（How To Market A Game，2026-05-19）：** 作者認為 Vital Shell 成功在「沒有疊加多個類型」，只把已證實的核心公式改進約 20%，並有辨識度高的視覺與紮實執行；此類型對高品質小團隊仍可行，但不再是快速出貨就贏；玩家不會追新作，上市前沒有話題，銷量來自口碑（搜尋摘要，我只看到片段，未讀全文）。同一搜尋也提到 Vampire Crawlers 是成功轉類型案例，但那是「搬進另一個類型」而非疊加（我的推論）— [HTMAG](https://howtomarketagame.com/2026/05/19/2026-state-of-bullet-heavens-how-vital-shell-succeeded/)。GameDiscoverCo 對倖存者×塔防混合型沒有找到任何資料。
+
+### 3.5.3 推論【推論】
+- 有數據的混合型裡，**把成長收斂成單一動作的作品（DRG Survivor 採礦、Thronefall 晝夜建造）銷量最大**；真正「倖存者 + 塔防 + 守據點」的新作多落在 Mostly Positive 或更低（Sineus 74%、Desperate Place Mixed、Sun Down Mixed、Outpost 43%）。樣本小且品質變數太多，只能說「疊加不保證加分」。
+- 小而成功的混合型（They Are Coming 91%、Achilles 約 3.7 萬套估計、Emberward 97%）都定價低或題材窄，銷量在數萬以內；符合 NT$2–3 萬預算團隊的「合理上限」是數千到數萬套，而不是 Monsters are Coming! 的十餘萬套。
+- 「Thronefall 官方 100 萬」與「GameDiscoverCo 300k」不矛盾，前者晚於後者（EA 期間 vs. 2025-02），但兩者與 VaporLens 205 萬的差距顯示第三方模型誤差極大。
+
+---
+
 ## 4. 混合型整體表現是高於還是低於純倖存者類？分析師怎麼說？
 
 ### Takeaway
@@ -318,6 +413,12 @@
 7. **靈感來源的出處**：*The Inverted World* 的說法在摘要中歸於「另一則訪談」，沒有指明是 Kekbur 還是 CGMagazine。
 8. **「small team」**：一次搜尋摘要說 Ludogram 自稱小團隊，下一次針對原文的搜尋卻無法確認這個用詞。團隊規模視為未知。
 9. **中文負評的身分**：摘要稱其為「鑑賞家評論」，但連結是一般使用者的評論頁。內容可參考，身分不確定。
+10. **（第三輪新增）「Ludogram 宣布走到盡頭、不再更新」未能重現。** 第三輪用專門查詢（2026-12-08）找不到此公告：搜尋回傳的是 2026-08-06 Xbox Wire 稱遊戲持續成長，以及 Raw Fury 的 Endless Road 公告；一則 itch.io 留言稱「已公開說這是最後一次更新」但未指明哪款遊戲。第二輪筆記（2.8）把此事列為【官方】，現降級為「單一搜尋摘要來源、第三輪未能驗證」，報告撰寫者不要把「停止更新」當成事實。另有 Xbox Wire 2026-04 稱計畫全年持續更新，與「結束」說法時間上不衝突但方向不同。
+11. **Monsters are Coming! 評論數**：第二輪最新可定日期為 1,775 則（2026-01），第三輪見到全語言 2,569／英文 1,225、Datahumble 2.3K（80.51%），皆無日期。三者可能只是不同時間快照。
+12. **Thronefall 銷量**：GameDiscoverCo 標題 300k（EA 期間）、官方 2025-02 破 100 萬（見 0.1）、VaporLens 模型 205 萬；三者時間與方法不同。
+13. **Pixel Survivors: Defense 發售日**：不同語言頁分別顯示 2026-06-09、2026-07-09、Q2 2026，無法判定。
+14. **The Crab Is Walking 平台**：Gematsu 僅列 PC，GamingTrend 稱含 PS5／Xbox／Switch。
+15. **Sun Down Survivors 評論數**：171–176 則（第二輪）對 194 則（第三輪），快照日期不同。
 
 ---
 
@@ -331,8 +432,16 @@
 - Reddit 與 YouTube 的玩家討論。
 
 **關於其他可比作品**
-- 第 1 節總表中所有標 ✘ 的作品的全部數據與評論主題。
-- 2026 年上市的同類新作清單與表現。
+- 第 1 節總表中仍標 ✘ 的作品（Atomicrops、Lumencraft、Cult of the Lamb、Endless Dungeon、The Riftbreaker、Dream Engines、Dome Keeper／Wall World）：第三輪未再查，仍是【記憶，未查證】。
+- 第三輪新作的團隊人數、Desperate Place／Sineus 的銷量、They Are Coming 與 Pixel Survivors 的負評主題：查不到。
+- Boneraiser Minions、Sea of Survivors、Bore Blasters 的混合度與負評：未查（預算用於其他項目）。
+- 2026 年已上市混合型的完整清單：只見 Sineus、Pixel Survivors（日期不明）、Swarmhold（未上市快照）；是否還有更多：查不到。
+- 玩家評論頁原文（Steam 負評分布）：WebSearch 只能取得彙整站摘要（Vaporlens 等），非原文。
+
+**第三輪新增「查不到」**
+- Monsters are Coming! 建造是否暫停、採集是否需停下、單局長度、官方願望清單、Next Fest 屆別、Ludogram 團隊人數與引擎（搜尋只回傳 20～30 人的無日期工作室簡介，無法確認與本作有關）。
+- GameDiscoverCo 對倖存者×塔防混合型的分析；Tower Defense 標籤在 2024–2026 的需求趨勢（只確認 2026-03-09～16 的活動檔期）。
+- DRG Survivor 採礦的專題評價（只有整體「刷」與平衡的批評）。
 
 **關於類型與市場**
 - How To Market A Game、GameDiscoverCo 對混合型、塔防需求、「X + Vampire Survivors」的評論。
@@ -388,6 +497,13 @@
 
 - 會讓我傾向「保留並加碼」：補查顯示 Thronefall、Achilles: Survivor 這類小團隊混合型普遍達到數千則評論；或分析師資料顯示混合型的中位數表現高於純倖存者類；或試玩者主動說「蓋塔是我想再玩一局的原因」。
 - 會讓我傾向「換掉」：補查顯示 2026 年已有多款同概念作品且多數評論不到 200 則；或 *Monsters are Coming!* 的非英文負評集中在「英雄與城市兩頭顧很累」這類結構性問題；或試玩時多數人忽略塔、只靠英雄通關（或反過來）；或兩人估算後發現兩套內容的製作量超過 2027 年前可投入的總工時。
+
+**第三輪更新（2026-12-08，【推論】）**
+
+- 判斷維持「修改（modify）」，信心中低。新證據：(1) 有數據的新混合型多落在 Mostly Positive／Mixed（Sineus 74%、Desperate Place、Sun Down、Outpost 43%），負評主題是未完成、重複、效能、平衡；(2) HTMAG 認為成功的倖存者類作品靠「單一核心 + 約 20% 改進」而非疊加類型；(3) 成功的相近案例（Thronefall、DRG Survivor）把玩法收斂成單一動作。
+- **新增風險：** tinyBuild 的 *The Crab Is Walking*（2026-09 公布，巨蟹背上建城，2027 playtest）使「巨獸背上」不再是無人佔用的區隔；它是城市建造／auto-battler 而非倖存者類，所以仍可差異化為「第一人稱操作英雄的動作倖存者」，但商店頁截圖與一句話定位要避免被當成同類。
+- 小型成功混合型的量級為數千到數萬套（Achilles 估 3.7 萬、They Are Coming 低價），可作為預算合理期望的上限參考。
+- **會改變判斷的證據：** 若 Monsters are Coming! 的建造確實暫停且玩家不抱怨節奏，則保留「登甲板暫停」；若 The Crab Is Walking 的玩法接近動作倖存者，則應考慮換題材；若試玩顯示塔被忽略，則轉為單一成長主軸。
 
 **對整合報告撰寫者的提醒**
 

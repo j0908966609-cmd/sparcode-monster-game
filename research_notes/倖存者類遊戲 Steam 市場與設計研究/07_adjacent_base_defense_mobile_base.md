@@ -1,6 +1,61 @@
 # 07 相鄰類型比較：日夜循環基地防禦／roguelike 塔防／採礦防禦／移動基地與巨獸聚落
 
-> **狀態：未完成查證。本檔全部內容為模型記憶，沒有任何一筆經過本次搜尋或開頁驗證。**
+## 0. 決策摘要（給報告撰寫者）
+
+資料截至 2026-12-08。標籤：【官方】【第三方估計】【媒體】【玩家評論】【推論】【記憶，未查證】。「（搜尋摘要）」＝只見搜尋摘要、未開原頁。第三方估計誤差可達 2 倍以上，互相矛盾處見下。
+
+### (a) 關鍵發現
+1. Thronefall（Grizzly Games，2 人，Unity）：EA 2023-08-02、售價 6.99 美元；1.0＝2024-10-11、現價 12.99 美元（SteamDB 史低 5.24）。官方稱自 EA 起累計逾 100 萬套（2025-02，含 Switch 等平台）【官方】 https://www.gamesmarket.global/indie-hit-thronefall-sells-over-one-million-copies-588b03986d04328e71544cbcb1d1b454/ ；EA 日前願望清單逾 20 萬【官方，新聞稿，搜尋摘要】 https://www.gamespress.com/-Indie-super-hit-Thronefall-is-leaving-early-access
+2. Thronefall 成因（開發者自述）：2022-06 Next Fest 試玩版 + YouTuber 帶動興趣高峰；定位「溫和、有深度但不花時間」；Jonas 先前做過近百款小遊戲；最耗時的是打磨與尋路【論壇/自述，經 GameDiscoverCo／Pragmatic Engineer 摘要】 https://newsletter.gamediscover.co/p/deep-dive-how-thronefall-went-minimal ／ https://newsletter.pragmaticengineer.com/p/thronefall 。總開發時間：查不到。
+3. Thronefall 好評約 96%（22,384 正／887 負，2026-07）；負評主題＝短（主線數小時、全任務約 4 小時）與部分地圖敵波可預測【第三方資料／媒體】 https://steambase.io/games/thronefall/reviews ／ https://gamebrain.co/game/thronefall 。
+4. 矛盾：Thronefall Steam 銷量 GameDiscoverCo 估 EA 兩個月約 31.5 萬（2023 秋）；Raijin 估 Steam 累計 56 萬、約 440 萬美元（2026-07）；官方 100 萬含 Switch 等【第三方估計 vs 官方】 https://raijin.gg/app/2239150/Thronefall 。Thronefall IP 於 2025-12-18 被 Mythwright 收購【官方】 https://www.gamespress.com/Strategy-Darling-THRONEFALL-Acquired-By-Mythwright
+5. Dome Keeper（Bippinbits，德國 Dresden，2 人夫妻檔 + 外包；Godot；Raw Fury）：2022-09-27 發售，無 EA；Raw Fury 稱數小時回本、約一天毛收入 100 萬美元；之後官方「100 萬玩家」（2024-09）【官方】 https://howtomarketagame.com/2022/10/17/how-dome-keeper-achieved-a-million-dollar-launch/ ／ https://www.gamingonlinux.com/2024/09/dome-keeper-hits-1-million-players-multiplayer-and-modding-support-to-come 。開發者稱發行合約讓他們得以全職（2022）【論壇/自述，搜尋摘要】。
+6. Dome Keeper 第三方估計差距大：Raijin 約 49.9 萬套／540 萬美元（2026-07-22）、SteamPulse 62.5 萬／710 萬、Steam Page Analyzer 57–114 萬；好評 92%、21,804 則（Raijin，2026-07）【第三方估計】 https://raijin.gg/app/1637320/Dome_Keeper ／ https://www.steampageanalyzer.com/games/1637320 。2026-04-13 免費多人更新 + DLC【官方】。
+7. 「日夜 + 英雄 + 塔」小團隊需求已被驗證，但規模落差極大：Thronefall／Dome Keeper 在 50 萬–100 萬級；2 人團隊的 Gnomes（Dystopian，10 個月，9.99 美元，2025-04）上市時 14,510 願望清單、毛收入約 36.7 萬美元、約 95% 好評、約 1,700–1,800 則【媒體／資料分析】 https://howtomarketagame.com/2025/08/13/gnomes-tower-defense-with-10-month-dev-time-hits-367484/ ／ https://notebookcheck.net/gnome-strategy-game-95-positive-drops-under-3-for-first-time-on-steam.1438159.0.html （搜尋摘要）。
+8. 另一 2 人團隊樣本：Sir, We Have an Orc Problem（Mumpitz Games，2 人，約 4 個月）首 24 小時毛收入約 36.2 萬美元、Steam 暢銷第 15【媒體】 https://www.gamesradar.com/games/strategy/two-devs-made-a-game-in-4-months-now-its-made-usd360-000-in-24-hours-as-steams-15th-best-selling-game-still-a-bit-unbelievable/ 。（搜尋摘要未寫年份。）
+9. 最接近「移動堡壘 + 倖存者類」的案例＝Wanderburg（Randwerk 德國／Sidekick Publishing）：EA 2026-09-08、14.99 美元（首發 35% 折扣至 09-23）、同時在線峰值 8,834【媒體】 https://www.gamesmarket.global/wanderburg/ ；Raijin 估 3.63 萬套／32.6 萬美元（2026-09-13，上市約 5 天）、願望清單估 24.5 萬、好評 79%（1,685 則）【第三方估計】 https://raijin.gg/app/3624140/Wanderburg 。約 3 個月後的數字：查不到。
+10. Wanderburg 負評主題：重複、後期弱、卡頓／掉幀（聚合站摘要）【玩家評論摘要】 https://vaporlens.app/app/3624140/wanderburg 。對本專案＝「輪式堡壘」造型已有 2026 的直接鄰居，且新、仍在 EA（預計 6–12 個月）。
+11. 巨獸聚落題材：The Wandering Village（Stray Fawn）Kickstarter 約 15 萬美元；EA 兩天 5 萬套、EA 以來逾 20 萬套（發行業務公告時）；1.0＝2025-07-17、29.99 美元；Steam 約 7,600 則 Very Positive、Metascore 75【官方／媒體】 https://80.lv/articles/the-wandering-village-developer-branches-out-into-game-publishing ／ https://steamdb.info/app/1121640 。負評＝後期重複、管理繁瑣、未充分發揮核心題材【玩家評論／媒體】。
+12. 太空鯨城市建造 Beyond These Stars（Balancing Monkey／Hooded Horse）2026-10-16 推出、29.99 美元、上市前 25 萬願望清單；早期 117 則好評 71%（搜尋摘要）【官方／第三方】 https://www.gamespress.com/space-whale-city-builder-beyond-these-stars-out-now 。巨獸題材 2026 年仍有發行商級新作，鄰居增加。
+13. Wall World（Alawar，公司）：2 個月 20 萬套（Alawar 高層自述）、Raijin 估 30.3 萬／180 萬美元、約 5 美元【論壇/自述／第三方估計】 https://www.steampageanalyzer.com/games/4218360 ；續作 Wall World 2（2025-11-11）Raijin 估僅 4.56 萬套／32.8 萬美元、73%（1,889 則），主要負評＝刷、拿掉「無限牆」【第三方估計／玩家評論】 https://raijin.gg/app/3467710/Wall_World_2 ／ https://gamebrain.co/game/wall-world-2 。
+14. 移動基地機制：被讚為鉤子（Wall World、Wanderburg、Wandering Village 的題材）；被批為摩擦的證據只有 Dream Engines（約 550 則 Mostly Positive，抱怨＝複雜的自動化與重複；「換地圖要重排城市」的說法僅見評論摘要，未直接驗證）【玩家評論摘要】 https://vaporlens.app/app/1076750/dream_engines_nomad_cities 。直接證明「追堡壘／上下甲板」是賣點或負擔的資料：查不到。
+15. 2025 roguelike 王國／塔防小品：The King is Watching（Hypnohead／tinyBuild，15 歐元級）4 天 10 萬、2026-07 逾 60 萬、中國佔 39%【官方】；9 Kings（Sad Socket／Hooded Horse）逾 80 萬套、Steam 全語言約 2 萬則 Very Positive，抱怨＝無盡模式平衡、策略深度、當機（搜尋摘要）；1.0 預計 2026-11-12【官方／媒體】 https://www.gamesmarket.global/9-kings-sells-over-800-000-copies/ ／ https://www.gamespark.jp/article/2026/11/10/174679.html 。
+16. 中階：Nordhold（19.99 美元，87–89%，官方「逾 13 萬」、Raijin 估 7 萬）；Tower Dominion（17.49 美元，86%，SteamSpy 5–10 萬擁有者）；Monsters are Coming! Rock & Road（2025-11-20，80–81%，估 12–21 萬套）【官方／第三方估計，互相矛盾】（見下方第二輪資料）。
+17. 價格訊號：GameDiscoverCo 2025-10 新品前十價格 0.99–9.99 美元，甜蜜帶 4.99–7.99（含 roguelike 塔防 Cluckmech Oasis 9.99）；本研究中 2 人團隊成功例的售價 6.99（Thronefall EA）／9.99（Gnomes）／14.99（Wanderburg）／約 5（Wall World）【第三方分析】 https://newsletter.gamediscover.co/p/what-were-steams-most-unexpected （搜尋摘要）。
+18. 市場規模：Tower Defense 標籤 2024 年 535 款、2025 年 548 款、2026 至 09-27 已 652 款；付費作中位定價 5.99 美元、評價中位數 <10 則；經驗法則：1,000 則評價≈15 萬美元毛收入、100 則＝真實動能【第三方資料】 https://www.steampageanalyzer.com/niches/tower-defense 。Tower Defense／Base Building／Bullet Heaven 的中位數營收：查不到。
+19. 類型觀點：How To Market A Game 稱純塔防需搭配更深一層（基地建造、4X 等）才站得住（搜尋摘要，出處頁未直接確認）【資料分析】 https://howtomarketagame.com/2025/08/13/gnomes-tower-defense-with-10-month-dev-time-hits-367484/ 。
+20. Steam Tower Defense Fest 2026-03-09 至 03-16；Thronefall 折 60%、Dome Keeper 折 45%；官方成效數據：查不到【官方行事曆／媒體】 https://www.gamingonlinux.com/2026/01/valve-reveal-all-the-steam-events-scheduled-for-2026 ／ https://strategyandwargaming.com/2026/03/10/7-amazing-deals-from-the-steam-tower-defense-fest-2026 。
+21. 列車／移動基地防禦新作多在待發售：Railhold（Q4 2026）、Path to Catakombs（2026-11-09）、Railsiege（2027 Q1）、Train Towers（試玩版，1 則評價）；無已發售且有量的樣本（搜尋摘要）【官方商店頁】 https://store.steampowered.com/app/4601120/Endless_Rails/ 。
+22. Kingdom 系列：2019-05 Raw Fury 收購時稱系列累計逾 400 萬套；Two Crowns Steam 約 3.1 萬則 Very Positive（第三方）【媒體／第三方】 https://www.kingdomthegame.com/news/2019/5/27/raw-fury-acquires-the-kingdom-series ／ https://steamdata.ai/game/701160 。2026 年數字：查不到。
+23. 小成績者：Lumencraft（2Dynamic，改造 Godot，Mostly Positive、1,280 則、76/100，2026-07；EA 首 7 天 2 萬）；Airborne Empire（EA 2025-01-13，24.99–29.99 美元，Very Positive，約 635–870 則）；Drill Core（19.99 美元，約 85%、約 2,000–2,400 則，銷量查不到）【第三方／媒體】。
+24. 【推論】「白天準備／夜晚防守」「英雄 + 塔」有明確需求；「會移動的基地」作為單獨賣點的證據弱——成功案例（Thronefall、Dome Keeper、Gnomes）都沒有移動基地；有移動基地的 Wanderburg 在上市初期有量，但評價 79% 且仍在 EA，尚不足以證明。
+
+### (b) 總比較表（精簡）
+| 遊戲 | 團隊／發行 | EA／1.0 | 價格(US$) | 評價（時點） | 銷量／營收 | 主要抱怨 |
+|---|---|---|---|---|---|---|
+| Thronefall | 2 人／自發行 | 2023-08-02／2024-10-11 | 6.99→12.99 | 約 96%，約 2.3 萬（2026-07） | 官方 100 萬+（含 Switch）；估 Steam 56 萬 | 短、可預測 |
+| Dome Keeper | 2 人+外包／Raw Fury | 無 EA／2022-09-27 | 約 18 | 92%，約 2.2 萬（2026-07） | 官方 100 萬玩家；估 50–62 萬套 | 重複、內容量 |
+| Gnomes | 2 人（Dystopian）／自發行？ | 2025-04 | 9.99 | 約 95%，約 1,700–1,800 | 毛收入約 36.7 萬 | 查不到 |
+| Orc Problem | 2 人（Mumpitz） | 2025（推定） | 查不到 | 查不到 | 首日約 36 萬 | 查不到 |
+| Wanderburg | Randwerk／Sidekick | EA 2026-09-08 | 14.99 | 79%，1,685（2026-09） | 估 3.6 萬（5 天）；峰值 CCU 8,834 | 重複、卡頓 |
+| Wall World／2 | Alawar | 2023-04-05／2025-11-11 | 約 5／查不到 | 91%／73%（1,889） | 20 萬／估 4.6 萬 | 刷、無限牆被移除 |
+| Wandering Village | Stray Fawn（人數查不到） | 2022-09-14／2025-07-17 | 29.99 | 約 7,600 則 Very Positive | EA 逾 20 萬 | 後期重複、繁瑣 |
+| King is Watching | Hypnohead／tinyBuild | 2025-07 | 約 15 歐 | 查不到 | 逾 60 萬 | 查不到 |
+| 9 Kings | Sad Socket／Hooded Horse | EA 2025-05-23／1.0 2026-11-12 預定 | 查不到 | Very Positive 約 2 萬 | 逾 80 萬 | 平衡、深度、當機 |
+| Nordhold／Tower Dominion | StunForge／Parallel 45 | 2025-03／2025-05 | 19.99／17.49 | 87–89%／86% | 官方 13 萬+／SteamSpy 5–10 萬 | 查不到 |
+| Dream Engines | Suncrash | EA 2021-07 | 查不到 | Mostly Positive 約 550 | 查不到 | 自動化複雜、重複 |
+| Beyond These Stars | Balancing Monkey／Hooded Horse | 2026-10-16 | 29.99 | 71%，117（早期） | 查不到；25 萬願望清單 | 查不到 |
+
+### (c) 最重要的 5 項尚未查證
+1. Thronefall／Dome Keeper 的總開發時間與預算、願望清單到首週銷量的實際轉換（只有 Thronefall 20 萬 EA 前願望清單）。
+2. Wanderburg 上市 3 個月後的實際銷量、留存與評價走向，以及評價「卡頓／重複」是否被修正。
+3. 「移動基地」對留存／評價的因果：沒有任何直接的玩家評論統計。
+4. Tower Defense／Base Building 標籤 vs Bullet Heaven／Action Roguelike 的中位數營收（Gamalytic、HTMAG 一手數字查不到）。
+5. 無發行商、無既有觀眾的 2 人團隊在此類型的失敗率；本筆記幾乎只含成功／中等案例（倖存者偏差）。
+
+> **【第三輪更新 2026-12-08】** 本輪再用 29 次 WebSearch（累計約 59 次，皆成功），結果整併在第 0 節與下方「第三輪查證」區塊。第 1–8 節仍是第一輪記憶稿（標【記憶，未查證】），若與第 0 節或「第二／三輪」區塊衝突，以後者為準。
+>
+> **（以下為第一輪狀態說明，已部分過時）狀態：未完成查證。本檔第 1–8 節內容為模型記憶，沒有任何一筆經過本次搜尋或開頁驗證。**
 >
 > - 本次 WebSearch 的第一批 8 個查詢全部被拒：「this turn's web search budget is used up (limit: 200 WebSearch calls per turn, shared by every agent in it)」。也就是共用的搜尋額度在我開始前就用完了，**成功的搜尋次數 = 0**。
 > - WebFetch 依規定只試 2 次，都失敗（`godotengine.org`、`en.wikipedia.org` 皆為 `getaddrinfo ENOTFOUND`，即不在本環境允許的網域內）。之後未再嘗試，也沒有用其他方式繞過。
@@ -36,6 +91,35 @@
 - Beyond These Stars（Balancing Monkey Games／Hooded Horse，太空鯨背上的城市建造）：2026-10-16 推出；Steam 71% 好評、僅 117 則（搜尋摘要）【第三方資料】 https://www.gamesradar.com/games/city-builder/beyond-these-stars-is-the-weirdest-city-builder-ive-ever-seen-thanks-to-a-giant-space-whale-that-can-go-rogue-if-it-gets-too-hungry 。
 - 列車／移動基地防禦 roguelite 的待發售名單（2026 Q4–2027 Q1，全為 Steam 商店頁、尚無評價）：Railhold、Path to Catakombs、Tawger Defense、Railsiege、Endless Rails、Railwarden https://store.steampowered.com/app/4601120/Endless_Rails/ 。
 - Kingdom 系列銷量：查不到（搜尋結果全是別的 Kingdom）。Raw Fury 於 2019-05 自 noio 收購系列 https://www.kingdomthegame.com/news/2019/5/27/raw-fury-acquires-the-kingdom-series 。
+
+## ※ 第三輪查證（2026-12-08，29 次 WebSearch，皆為搜尋摘要層級）
+
+已確認事實／官方與媒體：
+- Thronefall：EA 2023-08-02、6.99 美元，預期 EA 6–12 個月，實際約 14 個月；1.0＝2024-10-11 並上 Switch；新聞稿稱 EA 期「近 100 萬套」；EA 前願望清單逾 20 萬，公布後約四週 12 萬 https://www.gamespress.com/Thronefall-the-minimalist-kingdom-defence-game-from-Islanders-develope ／ https://www.gamespress.com/-Indie-super-hit-Thronefall-is-leaving-early-access ／ https://www.gamespark.jp/article/2024/10/12/145965.html 。與 GameDiscoverCo「EA 兩個月約 31.5 萬套（Steam 估計）」並不矛盾（時點不同），但與 Raijin 2026-07 的 56 萬（Steam）相比，官方「近 100 萬／逾 100 萬」可能含 Switch／手機或 Raijin 低估【推論】。
+- Thronefall 開發者自述（Pragmatic Engineer 訪談、Game Developer 2023-07 訪談，搜尋摘要）：2 人、Unity／C#、無正式 code review；打磨最花時間；尋路是主要技術難題；Jonas 先前做過近百款小遊戲 https://newsletter.pragmaticengineer.com/p/thronefall ／ https://gamedeveloper.com/design/mastering-minimalism-and-layering-complexity-with-strategy-game-thronefall 。總開發時間：查不到。
+- Dome Keeper：Godot；René Habermann 負責程式／設計／導演，Anne Hecker 像素美術；Dresden；2022-04 Raw Fury 公布合作 來源 https://gamedeveloper.com/press-release/raw-fury-bippinbits-announce-dome-keeper ／ https://www.gamedeveloper.com/road-to-igf-2023/how-dome-keeper-focuses-on-systems-that-feed-into-one-another 。早期 GameSensor 估首月約 10 萬套 https://gamesensor.info/news/dome_keeper 。
+- Wanderburg：Randwerk（德國）／Sidekick Publishing；宣布 2026-04，EA 2026-09-08；14.99 美元（另有 5.99 美元支持者包）；預計 EA 6–12 個月；峰值同時在線 8,834 https://www.gamespress.com/Roguelike-WANDERBURG-Coming-to-Early-Access-This-Summer ／ https://www.gamesmarket.global/wanderburg/ ／ https://www.windowsmode.com/wanderburg-for-windows/ 。媒體：PC Gamer「像 Vampire Survivors 加上開著城堡跑」、GamingOnLinux 讚賞 https://www.pcgamer.com/games/roguelike/if-youve-ever-wondered-what-it-would-be-like-if-vampire-survivors-was-about-driving-around-a-medieval-castle-on-wheels-then-surprisingly-ive-got-the-perfect-roguelike-for-you/ 。試玩版先前約 231–262 則 Very Positive。
+- Gnomes（Dystopian：Tommy McKay、Patrick Bell；約 10 個月；9.99 美元；2025-04 上市；上市時 14,510 願望清單；毛收入約 367,484 美元；Overwhelmingly Positive 約 1,705 則）https://howtomarketagame.com/2025/08/13/gnomes-tower-defense-with-10-month-dev-time-hits-367484/ ／ https://store.steampowered.com/app/3133060 。2026-10 一度 70% 折扣至 2.99 美元 https://notebookcheck.net/gnome-strategy-game-95-positive-drops-under-3-for-first-time-on-steam.1438159.0.html 。
+- Sir, We Have an Orc Problem（Mumpitz Games，2 人，約 4 個月，首日約 361,657 美元，Next Fest 試玩版助攻）https://www.gamesradar.com/games/strategy/two-devs-made-a-game-in-4-months-now-its-made-usd360-000-in-24-hours-as-steams-15th-best-selling-game-still-a-bit-unbelievable/ 。
+- Airborne Empire：EA 2025-01-13；新聞稿價 24.99 美元（Game8 寫 29.99，矛盾）；計畫 EA 一年以上；Steam 快照 Very Positive 635 則（近期 Mixed，15 則）https://www.gamespress.com/Airborne-Empire-Available-Now-in-Steam-Early-Access-for-PC ／ https://store.steampowered.com/app/2438680/Airborne_Empire 。是否已 1.0（有快照寫 2026-04-17）：未確認。
+- Beyond These Stars：2026-10-16，29.99 美元，Game Pass 同步；上市前 25 萬願望清單 https://www.gamespress.com/space-whale-city-builder-beyond-these-stars-out-now 。
+- Lumencraft：Steambase 1,280 則、76/100 Mostly Positive（2026-07）；EA 首 7 天 2 萬（玩家或套數未註明）；改造版 Godot https://steambase.io/games/lumencraft/reviews ／ https://www.gamingonlinux.com/articles/20889/ 。1.0 是否上線：未確認。
+- 9 Kings：Steam 頁 Very Positive、全語言約 2 萬則；第三方聚合頁另有 5,252 則（4,871 正）快照，口徑不同、不可比 https://store.steampowered.com/app/2784470 。
+- Drill Core：Very Positive 約 2,044 則（另有 2,372／85% 的快照）https://store.steampowered.com/app/2821800 ／ https://www.gamepressure.com/games/drill-core/z669fa 。
+- 類型：2025-10 GameDiscoverCo 稱新品前十價格帶 0.99–9.99、甜蜜帶 4.99–7.99 https://newsletter.gamediscover.co/p/what-were-steams-most-unexpected 。
+
+第三方估計（誤差大）：
+- Raijin（2026-07-22/23）：Dome Keeper 約 49.9 萬套／540 萬美元、92%、21,804 則；Wall World 2 約 4.56 萬套／32.8 萬美元、73%／1,889 則、願望清單估 8.8 萬；Wall World 約 30.3 萬套／180 萬美元。SteamPulse：Dome Keeper 62.5 萬／710 萬。Steam Page Analyzer：Dome Keeper 57–114 萬（以評價數倍率推算）。Wanderburg（Raijin，2026-09-13）3.63 萬套／32.6 萬美元、願望清單估 24.5 萬、79%／1,685 則。
+- 矛盾：Wanderburg 評價數快照不一（939 則／729 正；1,347；1,685），為不同時點與口徑【僅記錄，未解決】。Dome Keeper 的 Raijin 500 萬美元級 vs 另一處「收入 5.4M–20.5M 依方法」跨度極大。
+
+玩家評論／媒體層級的負評主題：
+- Thronefall：短、敵波可預測、重玩靠 50+ 小時全任務（單則評論自述）。
+- Wandering Village：後期重複、工人管理缺乏總覽、拿不出核心機制潛力；未見「太簡單」的抱怨。
+- Dream Engines：自動化複雜、重複、許多評論建議等更新或折扣；「搬遷即重建」缺直接證據。
+- Wall World 2：刷素材（GameBrain 563 則中 79 則負評提及 grinding）、拿掉「無限牆」與任務結構。
+- Wanderburg：約 20 分鐘後覺得重複、後期弱、卡頓（聚合站摘要，可能為自動生成）。
+
+查過但沒找到：Wall World 2 評論中直接談「移動」的內容；Wanderburg 官方銷量；Thronefall 總開發時間；Tower Defense Fest 官方成果；Gamalytic 的各標籤中位數；列車防禦類已發售有量的作品。
 
 ---
 
@@ -352,7 +436,28 @@ Thronefall 與 Dome Keeper 的共同點是範圍極小、循環只有一個、�
 
 ---
 
-## (a) 矛盾與不確定
+## (a0) 第三輪新增：矛盾、查不到、對本專案含意（以此為準；其後 (a)(b)(c) 為第一輪記憶稿）
+
+### 矛盾與不確定（已查證層級）
+- Thronefall 銷量：官方 100 萬+（含多平台）vs Raijin Steam 56 萬 vs GameDiscoverCo 早期 31.5 萬（2023 秋）。Steam-only 的實際值未知。
+- Dome Keeper：官方是「100 萬玩家」（players，非 units；GamesMarkt 標題寫 units）；第三方 50–114 萬套，範圍太寬。
+- Nordhold：官方逾 13 萬 vs Raijin 7 萬；Monsters are Coming!：Raijin 11.9 萬 vs SteamPulse 至多 21.1 萬。
+- Airborne Empire 價格 24.99 vs 29.99；Wanderburg 評價數多個快照；Wanderburg 5 天估算尚不能外推。
+- 「Gnomes 2 人 10 個月」的來源是 HTMAG／GamesRadar（二手），未見官方說法。
+- Sir, We Have an Orc Problem 上市年份搜尋摘要未寫（推定 2025）。
+- 全部評價％與數量皆為不同時點快照，勿混用。
+
+### 查不到的項目
+Thronefall／Dome Keeper 總開發時間與預算；Thronefall 與 Dome Keeper 的 postmortem 原話之完整出處頁；Wanderburg 官方銷量及上市 3 個月後數字；Kingdom 系列 2020 年後銷量；Drill Core、Gnomes（官方）、Airborne Empire 銷量；Tower Defense／Base Building／Bullet Heaven 的標籤中位數營收；Tower Defense Fest 官方成效；已發售且有量的列車／商隊防禦作品；Dream Engines「搬遷重建」的直接評論；Wall World 2 評論中關於「移動」的評價；失敗案例的系統性清單（本輪只見 Wall World 2 4.6 萬套、Lumencraft、Sons of Valhalla 這類中低成績，且均有發行商或公司）。
+
+### 對本專案的含意（推論）
+- 最有希望：(1) 極簡日夜防禦或單循環塔防，定價 7–15 美元。證據：Thronefall、Gnomes（2 人 10 個月、毛收入約 36.7 萬）、Orc Problem（2 人 4 個月）。規模標竿：2 人團隊的「好結果」約為毛收入數十萬美元（上市前 1.5 萬願望清單 → 約 37 萬）；頂端（Thronefall、Dome Keeper）達百萬套，但都有特殊曝光（開發者頻道、Raw Fury 發行）。
+- 次之：採礦／採集 ↔ 回防單循環（Dome Keeper、Wall World）。Wall World 續作衰退（估 4.6 萬套、73%）顯示「同系列加內容」不保證延續。
+- 不確定：移動堡壘作為識別。Wanderburg（EA 2026-09、14.99、約 8.8k 峰值 CCU、79%）是目前最近的對照；它的外觀（輪式城堡）與本專案現行造型直接撞，建議把巨獸版本當成差異化，並追蹤其 EA 走向與 3 個月後數字。巨獸題材已有 The Wandering Village（逾 20 萬）與 2026 的 Beyond These Stars。
+- 較沒希望：英雄深度戰鬥 + 大型基地經營並重、RTS 式基地防禦、29.99 美元級城市建造（需 10 人以上團隊與多年 EA）。
+- 規模標竿（皆非保證）：願望清單 1.5 萬→約 36 萬美元（Gnomes）；Thronefall EA 前 20 萬願望清單；1,000 則評價≈15 萬美元毛收入的經驗法則（Steam Page Analyzer）。兩人兼職、預算約 US$620–930 且無既有觀眾，較合理的預期應落在遠低於上述樣本的區間——但本筆記沒有該區間的數據（見第 0 節 (c)-5）。【推論】
+
+## (a) 矛盾與不確定（第一輪記憶稿）
 
 - 本次沒有取得任何外部來源，所以沒有「來源互相矛盾」可記錄。以下是我記憶內部不一致或特別沒把握的地方：
   - Thronefall 與 Dome Keeper 是否達到「百萬套」：兩者我都有這個模糊印象，但說不出來源、日期與確切措辭。有可能是把其中一款的消息記到另一款上。

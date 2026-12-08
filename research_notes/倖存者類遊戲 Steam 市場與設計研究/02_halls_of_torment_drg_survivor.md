@@ -2,7 +2,93 @@
 
 資料截止：2026-12-08。撰寫者：研究子代理。
 
-## 0. 研究方法與重大限制（請先讀）
+## 0. 決策摘要（給報告撰寫者）
+
+說明：第二回合補查共用 32 次 WebSearch（上限 38），WebFetch 未使用。以下所有數字都只看過搜尋摘要，未開原頁，一律視為「（搜尋摘要）」，引用前請複核。標籤：【官方】【第三方估計】【媒體】【論壇/自述】【玩家評論】【推論】。
+
+### (a) 關鍵發現
+
+1. DRG:S EA 於 2024-02-14 以 US$9.99 上市，官方稱該價會維持 6–12 個月；實際到 1.0（2025-09-17）共約 19 個月。【官方】2024-02-14。https://worthplaying.com/article/2024/2/14/news/140819-deep-rock-galactic-survivor-available-on-steam-early-access-reveals-development-roadmap-trailer
+2. DRG:S 首週 50 萬套、約一個月 100 萬套（2024-02/03）。【官方】https://www.mynewsdesk.com/uk/swipe-right/news/deep-rock-galactic-survivor-reaches-500000-units-sold-one-week-after-early-access-release-479844 ；https://gamedeveloper.com/business/deep-rock-galactic-survivor-grows-to-sell-1-million-early-access-copies
+3. DRG:S 歷史最高同上約 56,943（2024-02，SteamDB 經 Game World Observer 引用），超過原作；Ghost Ship 執行長回應「That was not supposed to happen!」。【媒體】https://gameworldobserver.com/2024/02/19/deep-rock-galactic-survivor-56k-concurrent-players-vs-original-game ；https://80.lv/articles/auto-shooter-deep-rock-galactic-survivor-beats-the-original-game-in-concurrent-players 。其他站數字不同（Tracker.gg 56,685；Steambase 50,266，2024-02-19）。
+4. DRG:S 官方 2026-10-27 新聞稿稱自 EA 以來賣出超過 200 萬套；GamingOnLinux 2026-03 報導寫 200 萬「僅 Steam」，兩處範圍描述不一致。【官方】https://www.gamingonlinux.com/2026/10/deep-rock-galactic-survivor-knockout-expansion-arrives-november-17/
+5. DRG:S 1.0 定價 US$12.99（較 EA 高 30%，【推論】12.99/9.99），上市週 −30%＝US$9.09。【媒體】2025-09。https://www.pcgamesn.com/deep-rock-galactic-survivor/1-0-launch
+6. DRG:S 長尾很小：Steambase 2026-06 快照同上 1,233、當月峰值 2,520，售價 $9.09（−30%）。【第三方估計】https://steambase.io/apps/2321470
+7. DRG:S Steam 評論：英文 23,838 則 Very Positive（日期不明）；全語言 46,452（Discord 商店頁，日期不明）；PC Gamer 90 分；OpenCritic Top Critic 平均 85。【官方商店頁／媒體】https://store.steampowered.com/app/2452430/ ；https://discord.com/game/deep-rock-galactic-survivor-1207400888952688681 ；https://opencritic.com/game/19313/-
+8. DRG:S 願望清單：官方數字查不到；Raijin 估計 421,613（2026-07-22），同站另兩頁寫 428,705 與 735.9K，互相矛盾。【第三方估計】https://raijin.gg/app/2321470/Deep_Rock_Galactic_Survivor
+9. DRG:S 團隊：Funday Games 的 Rohde 加 4 名全職與 1 名兼職音效，一週做出第一版原型；點子來自 2022 年 Gamescom 與 Ghost Ship 執行長的對話。【媒體】https://www.nme.com/features/deep-rock-galactic-survivor-finds-joy-in-breaking-the-rules-of-vampire-survivors-3461649
+10. Ghost Ship Publishing 是 Ghost Ship Games 於 2023-02 宣布的發行品牌，首批三款為 DRG:S、SpellRogue、DarkSwarm；Ghost Ship 屬 Coffee Stain Group。分潤與授權條件查不到。【媒體】https://www.nme.com/news/ghost-ship-publishing-unveils-first-three-games-it-will-be-supporting-3406481
+11. DRG:S 引擎是 Unity（Wikipedia 資訊框；SteamDB 偵測到 Unity Burst、Entities、IL2CPP）；Unity 官方部落格談手機版最佳化用 flow field 與 KD-tree。【媒體／第三方數據】https://en.wikipedia.com/wiki/Deep_Rock_Galactic:_Survivor ；https://steamdb.info/app/2321470/ufs ；https://unity.com/blog/optimizing-deep-rock-galactic-survivor-for-mobile
+12. DRG:S 試玩版隨 2023-10-09 至 10-16 Steam Next Fest 推出（角色 Scout、Crystalline Caverns），另有 2023-09 試玩版報導；Destructoid 稱是最多人玩的 Next Fest 試玩之一（定性，無數字）。公布日約 2023-03。【媒體】https://www.gamingonlinux.com/2023/09/check-out-the-awesome-demo-of-deep-rock-galactic-survivor/ ；https://gamesunit.de/artikel/steam-next-fest-deep-rock-galactic-survivor-and-spellrogue-playable-now-190756.html ；https://www.gematsu.com/2023/03/survivor-like-auto-shooter-deep-rock-galactic-survivor-announced-for-pc
+13. DRG:S EA 上市內容：4 職業、40 武器、20 種敵人、3 生態區（Steam 商店頁，搜尋摘要）。1.0 加六類裝備、護送任務、Twitch 整合。【官方商店頁／媒體】https://store.steampowered.com/app/2321470 ；https://twistedvoxel.com/deep-rock-galactic-survivor-1-0-launches-with-escort-duty-gear-system-and-twitch-integration/
+14. IP 證據：How To Market A Game（2024-04-08）以「同一發行商、同時公布的三款遊戲，差別只有類型與 Deep Rock IP」作對照；數字我沒看到。【第三方分析】https://howtomarketagame.com/2024/04/08/how-creating-a-spinoff-for-a-hot-genre-lead-to-success-for-deep-rock-galactic-survivor/
+15. DRG:S 第三方銷量估計差一倍：gamerevenuedata 約 240 萬套／淨收入約 US$1,400 萬（Boxleiter）；Raijin 約 120 萬套（Steam）／毛收入約 US$970 萬。Gamalytic、VG Insights 查不到。【第三方估計】https://gamerevenuedata.pages.dev/games/deep-rock-galactic-survivor ；https://raijin.gg/app/2321470/Deep_Rock_Galactic_Survivor
+16. DRG:S 付費內容持續：After Hours Pack US$4.99（1.0 同期）、Heavy Duty 擴充 2026-04-30（€9.99；Steam 評論 Mixed、180 則，日期不明）、Knockout 擴充 2026-11-17（Xbox 商店列 US$9.99）。【官方商店頁／媒體】https://steamdb.info/app/3818560/subs ；https://www.dekudeals.com/items/deep-rock-galactic-survivor-heavy-duty-expansion ；https://www.gamingonlinux.com/2026/10/deep-rock-galactic-survivor-knockout-expansion-arrives-november-17/
+17. HoT 1.0 新聞稿（2024-08）稱總銷量 905K、好評 96%；GamesRadar 寫 900,000 玩家；2024-10 官方宣布 Steam 100 萬。【官方】https://gamingonlinux.com/2024/08/with-over-900000-players-trying-it-during-early-access-halls-of-torment-launches-september-24 ；https://www.gamingonlinux.com/2024/10/halls-of-torment-hits-1-million-sales-more-free-updates-planned/
+18. HoT 第三方估計：Raijin 約 82.6 萬套／毛收入約 US$470 萬；SteamData.AI 約 128 萬套／毛收入約 US$527 萬。官方 100 萬落在兩者之間。【第三方估計】https://raijin.gg/app/2218750/Halls_of_Torment ；https://steamdata.ai/game/2218750
+19. HoT 內容：Godot showcase 寫 EA 為 3+ 關卡、7+ 角色、12+ 首領；1.0 新聞稿有兩個版本，一版 6 關卡、11 角色、25 blessings，另一版 30 artifacts、35+ 首領、70+ 怪物、500 任務、1000+ traits。【官方】https://godotengine.org/showcase/halls-of-torment/ ；https://www.gamedeveloper.com/press-release/halls-of-torment-will-release-its-1-0-version-on-steam-this-september-24 ；https://gamespress.com/Halls-of-Torment-Releases-Today-on-Steam
+20. HoT Prelude（免費獨立試玩版）上架日 2023-03-09，早於 EA 兩個多月；存檔可轉入。【第三方數據／官方】https://www.dekudeals.com/items/halls-of-torment-prelude ；https://steamdb.info/patchnotes/10729692
+21. HoT 的 Godot 版本、C++ 熱點、多執行緒、客製引擎：仍查不到開發者原話；只確認是首個 Godot 商業專案，且 GodotFest 2025 演講涵蓋效能剖析與客製編輯器。【官方】https://media.ccc.de/v/godotfest2025-a-peek-under-the-hood-technical-learnings-from-halls-of-torment
+22. HoT 本體負評主題（來源品質低，為彙整摘要）：單局 30 分鐘偏長、重複與 grind、後期 meta 成長平淡、卡頓與當機掉進度。【玩家評論】https://vaporlens.app/app/2218750/halls_of_torment ；https://www.thexboxhub.com/halls-of-torment-review/
+23. HoT 2025-11 W4 訪談摘要稱：成功後團隊選擇維持現有規模而非追求更大；與先前筆記「下一款會更大」互相矛盾，見末節。【官方】https://www.w4games.com/blog/w4-games-news-1/interview-with-chasing-carrots-developer-of-halls-of-torment-120
+24. 2026-12 GamingOnLinux 報導 W4 Games 把主機移植技術捐給 Godot Foundation、主機匯出免費（仍需主機廠授權）；對本專案日後上主機有利，內容我只見標題與摘要。【媒體】https://www.gamingonlinux.com/2026/12/w4-games-donated-console-porting-tech-to-the-godot-engine-foundation-so-its-now-free/
+
+### (b) 事實表
+
+| 項目 | Halls of Torment | DRG: Survivor |
+|---|---|---|
+| 公布／試玩 | Prelude 免費試玩 2023-03-09（DekuDeals）；Next Fest 是否參加：查不到 | 公布約 2023-03；試玩 2023-09；Next Fest 2023-10-09~16 |
+| EA 上市 | 2023-05-24 | 2024-02-14 |
+| 1.0 | 2024-09-24 | 2025-09-17（Steam、Xbox、Game Pass） |
+| 價格史 | EA $4.99 → 1.0 $6.66（首週 −25%）；折扣多為 25% | EA $9.99 → 1.0 $12.99（首週 −30%）；最低 $6.99（−30%，2024-12-19，SteamDB 摘要） |
+| 評論（日期） | 英文約 2.1 萬／全語言約 3.0–3.2 萬，95–96%（2026-10/11） | 英文 23,838 Very Positive；全語言 46,452（日期不明） |
+| 官方銷量 | 週 1：7 萬+；約 2 個月：45.5 萬；2024-08：905K；2024-10：100 萬 | 週 1：50 萬；約 1 個月：100 萬；2026-10：200 萬+ |
+| 第三方估計 | 82.6–128 萬套；毛收入 $470–527 萬（Raijin／SteamData.AI） | 120–240 萬套；$970 萬毛收入–$1,400 萬淨收入（Raijin／gamerevenuedata） |
+| 最高同上 | 26,061（2023-07-11） | 約 56,943（2024-02） |
+| 團隊 | 摘要稱 5 人／照片約 7 人；自行發行 | 原型期 Rohde＋4 全職＋1 兼職音效；Funday 開發、Ghost Ship Publishing 發行 |
+| EA 前開發時間 | 查不到（工作室 14 年做過 4 款） | 約 2022 下半年原型到 2024-02（約 1.5 年，【推論】） |
+| 發行 | 自行發行；行動版 Erabit | Ghost Ship Publishing（IP 持有者的品牌） |
+| DLC | Supporter Pack $3.99（2025-02-05）；The Boglands $3.99（2025-10-28，Mixed） | Supporter Pack（價格查不到）；After Hours $4.99；Heavy Duty €9.99（2026-04-30）；Knockout $9.99（2026-11-17，Xbox 列價） |
+| 引擎 | Godot（版本查不到） | Unity（含 Entities/Burst） |
+| 內容量 EA→1.0 | 3+ 關／7+ 角色／12+ 首領 → 6 關／11 角色／25 blessings／35+ 首領／500 任務（兩份新聞稿不一致） | 4 職業／40 武器／20 敵人／3 生態區 → 加裝備、護送、新生態區；1.0 總數查不到 |
+| 其他平台 | 行動 2024-10-10；PS5/Xbox 2025-10-28 | Xbox 2025-09-17；PS5 2026-10-07；Switch 1/2 2026-10-09（Gematsu 寫同為 10-07，矛盾） |
+
+### (c) 成功因素 × 證據等級
+
+HoT：
+
+| 因素 | 找到的證據 | 證據等級 | 事後歸因部分 |
+|---|---|---|---|
+| 設計 | 好評 96%→95% 穩定三年；首週 29% 玩家玩超過 10 小時；負評集中在 grind／長度 | 中 | 「Diablo 風格是關鍵」無直接證據 |
+| 價格 | $4.99 上市、事件時不到 €4；媒體把低價列為原因 | 弱 | 無對照組 |
+| 時機 | 與 Diablo IV 的關係只有記憶，無來源 | 無 | 全屬事後歸因 |
+| 實況主／社群 | Asmongold 直播（2023-07 上旬）、同上 2023-07-11 達 26,061、兩個月 45.5 萬套 | 強（有日期與曲線） | 反事實銷量不可知；開發者原話查不到 |
+| IP | 無 IP | — | — |
+| 發行商 | 自行發行 | — | — |
+| 試玩版 | Prelude 2023-03-09、1,398 則評論 | 弱（無願望清單或轉換數字） | 對首週貢獻未知 |
+
+DRG:S：
+
+| 因素 | 找到的證據 | 證據等級 | 事後歸因部分 |
+|---|---|---|---|
+| IP | 首週 50 萬、同上超過原作；同發行商三款同時公布的對照（HTMAG，數字未見）；開發者歸功「社群」 | 中 | 貢獻比例無法量化；官方願望清單查不到 |
+| 發行商 | 發行商即 IP 持有者；Next Fest 雙試玩（DRG:S、SpellRogue）；1.0 與 Rogue Core 同日宣傳 | 中弱 | 導流量無數據 |
+| 設計 | 評論與媒體稱挖掘「改變遊戲」；負評談 grind、早期平衡 | 弱中 | 「挖礦差異化」是敘事，未有轉換數據 |
+| 價格 | EA $9.99、1.0 $12.99；無對照 | 弱 | 無 |
+| 時機 | 2022 底 Vampire Survivors 熱潮、2024-02-14 上市；How To Market A Game 標題即主張「熱門類型的衍生作」 | 弱 | 時機僅為標題層級論點 |
+| 實況主 | 查不到 | 無 | — |
+
+### (d) 最重要的五項仍未查證
+
+1. DRG:S 上市願望清單數、Next Fest 試玩數字、Steam 評論好評率（%）與日期。
+2. Funday 與 Ghost Ship Publishing 的分潤與授權條件、Funday 實際總人數（「50 人」引述的所指不明）。
+3. HoT 的 Godot 版本與開發者對 C++／多執行緒／客製引擎的原話（需看 GodotFest 影片或 W4 訪談全文）。
+4. HoT 開發者對 Asmongold 效應與成功原因的直接說法；上市願望清單與 Next Fest 參與。
+5. DRG:S 1.0 後實際銷量成長與 1.0 內容總數；Gamalytic／VG Insights／GameDiscoverCo 的數字（兩案皆未查到）。
+
+---
+
+## 0.5 研究方法與重大限制（第一回合，請先讀；第二回合更新見上方第 0 節與第 D 節）
 
 - **本檔只完成了預定查證量的一部分。** 本回合的 WebSearch 額度（所有代理共用 200 次）在我第 20 次成功查詢後用完，後續 5 次查詢全部被拒；WebFetch 依規定試了 2 次（en.wikipedia.org、www.w4games.com），都被網路政策擋下（ENOTFOUND）。因此：
   - Halls of Torment（下稱 HoT）的商業史主幹（日期、價格、官方銷量里程碑、評論數、實況主事件、DLC、移植）**已有來源**；Godot 技術細節與內容量**大多沒查到**。
@@ -242,7 +328,7 @@ EA 2024-02-14 → 一週 50 萬套 → 約一個月 100 萬套 → 1.0 於 2025-
 
 | 項目 | 數值 | 日期 | 標籤 | 來源 |
 |---|---|---|---|---|
-| EA 上市價 | **查不到**；【記憶，未查證】US$9.99 | 2024-02-14 | — | — |
+| EA 上市價 | US$9.99（第二回合已查到，見第 0 節 1） | 2024-02-14 | 【官方】（搜尋摘要） | https://worthplaying.com/article/2024/2/14/news/140819-deep-rock-galactic-survivor-available-on-steam-early-access-reveals-development-roadmap-trailer |
 | 1.0 定價 | US$12.99（£9.89） | 2025-09-24 折扣結束後 | 【媒體】（搜尋摘要） | https://consolepcgaming.com/deep-rock-galactic-survivor-1-0-lands-with-loot-escort-missions-and-bigger-progression |
 | 1.0 上市折扣 | −30%，折後 US$9.09（£6.92），至 2025-09-24 | 2025-09-17 至 09-24 | 【媒體】（搜尋摘要） | 同上 |
 | Xbox 商店價 | US$12.99 起 | 快照日期不明 | 【官方商店頁】（搜尋摘要） | https://www.xbox.com/en-us/games/store/-/9PHGQPRBBSXK |
@@ -295,7 +381,7 @@ EA 2024-02-14 → 一週 50 萬套 → 約一個月 100 萬套 → 1.0 於 2025-
 
 - 設計差異（挖礦與地形破壞、任務制關卡與空投艙撤離、職業、overclock）：本次搜尋只證實了 1.0 加入裝備與護送任務，其餘**查不到來源**，屬【記憶，未查證】。
 - 玩家評論的稱讚與抱怨主題：查不到。
-- 引擎：查不到。【記憶，未查證】Unity（使用 DOTS／ECS 處理大量敵人）。
+- 引擎：Unity，SteamDB 偵測到 Entities（DOTS）、Burst、IL2CPP（第二回合已查到，見第 0 節 11）。
 
 ## B9. 開發者自己的解釋
 
@@ -337,7 +423,47 @@ EA 2024-02-14 → 一週 50 萬套 → 約一個月 100 萬套 → 1.0 於 2025-
 
 ---
 
+# D. 第二回合補查（2026-12-08；32 次搜尋，皆為搜尋摘要）
+
+以下取代第一回合中標【記憶，未查證】的對應項目；第一回合原文保留不刪。
+
+## D1. DRG:S 已由記憶轉為有來源
+- EA 價 US$9.99、官方稱維持 6–12 個月：https://worthplaying.com/article/2024/2/14/news/140819-deep-rock-galactic-survivor-available-on-steam-early-access-reveals-development-roadmap-trailer 【官方，搜尋摘要】。實際 EA 約 19 個月；沒有找到官方延長 EA 或玩家對此反應的來源（搜尋明確查無）。
+- 引擎 Unity（記憶得到證實）；職業 Scout、Engineer、Driller、Gunner（記憶得到證實）；EA 上市 3 生態區（記憶「三個」得到證實）。來源見第 0 節 11、13。
+- 「丹麥工作室」得到證實：Funday 前名 Funday Factory，做過 Subway Surfers，來源見 NME 報導。記憶中的「Ghost Ship Publishing 為 2023 年成立、DRG:S 是首款」大致得到證實：2023-02 宣布，首批三款為 DRG:S、SpellRogue、DarkSwarm。
+- 試玩版與 Next Fest：記憶「2023-10 Next Fest」得到證實（2023-10-09~16）；試玩另有 2023-09 的先行報導。
+- 上市最高同上：記憶「約 3.5 萬」**錯誤**，報導為約 5.7 萬（56,943）。
+- 在原作與 Ghost Ship 的關係上，Ghost Ship Games 屬 Coffee Stain Group（媒體，搜尋摘要）。
+
+## D2. DRG:S 玩法與評價
+- 稱讚：挖掘開路被評論稱為「massive gamechanger」；PC Gamer 評分 90。https://www.pcgamer.com/games/roguelike/deep-rock-galactic-survivor-review 【媒體】
+- 抱怨：grind 與重複、平衡與難度起伏、早期 Engineer 與 Driller 偏弱（Twinfinite EA 評論）、無盡模式效能；一則 Steam 討論串說「與同類相比平淡」（單一玩家說法）。https://vaporlens.app/app/2321470/deep_rock_galactic_survivor ；https://twinfinite.net/reviews/deep-rock-galactic-survivor-review/ 【玩家評論／媒體】
+- 注意：GamesRadar 關於「計時器與共享進度」的 Steam 評論報導講的是 Rogue Core，不是 Survivor。
+- 開發者自述：GamesRadar 標題稱開發者原本擔心 roguelike 衍生作賣不動，但 DRG 社群非常活躍；PC Gamer 標題稱向玩家「對矮人內容的貪婪胃口」致意。內文未開，【媒體，僅標題】。https://www.gamesradar.com/games/roguelike/deep-rock-galactic-survivors-devs-were-scared-the-roguelike-spin-might-not-sell-but-thankfully-they-have-one-of-the-most-active-communities-on-the-planet
+- How To Market A Game 一則搜尋摘要稱「看到願望清單暴增後延後上市、拉長行銷期」；另一次標準搜尋沒有找到任何延期證據（Gamesradar 等稱 2024-02-14 日期於約兩週前公布）。**未證實，不可引用為事實。**
+
+## D3. HoT 已更新
+- Prelude 2023-03-09（DekuDeals）；一則 itch.io 論壇貼文提到試玩版先只上 Steam、Next Fest 結束後才上 itch.io，但貼文日期與作者不明，無法確認是否指 HoT，**不採用**。
+- 內容量：見第 0 節 19。記憶中的「11 角色、6 關卡、約 500 任務、35 以上首領」大致得到證實（兩份新聞稿版本互有出入）；「25 種能力」在一版寫作 25 blessings（名稱不同）；「74 件獨特物品」未證實（出現的是 30 artifacts）；「60 種怪物」與一版的「70+ monsters」不符。
+- 銷量：2024-08 的新聞稿寫 905K。
+- Godot：前次筆記沒查到的版本與 C++ 技術細節這次仍然沒有開發者原文。Godot 論壇有一篇通用的 Godot 4.3 基準（扁平陣列＋格網＋MultiMesh，1,000 敵人約 3.2 ms，對照每敵人一個節點約 6.9 ms）：https://forum.godotengine.org/t/thousands-of-2d-enemies-in-plain-gdscript-flat-arrays-a-counting-sort-grid-and-multimesh/146378 。這只是論壇作法，**不是 HoT 的作法**。
+- 主機移植：W4 訪談標籤含 Switch／PS5／Xbox，但實際由誰移植、是否用 W4 Consoles 查不到。
+- 折扣節奏、Asmongold 效應的開發者說法：查不到。
+
+---
+
 # 矛盾與不確定
+
+0. **（第二回合新增）**
+   - DRG:S 銷量估計：Raijin 約 120 萬套（Steam）對 gamerevenuedata 約 240 萬套；官方 2026-10 為 200 萬+，且範圍（僅 Steam 或含主機）說法不一致。
+   - DRG:S 願望清單：Raijin 不同頁面給 421,613、428,705、735.9K。
+   - DRG:S 最高同上：56,943（SteamDB 經 GWO）、56,685（Tracker.gg）、50,266（Steambase）。
+   - DRG:S 1.0 上市週「17k players」（Icy Veins）與同上 56 千是不同量，未說明指標，不可混用。
+   - DRG:S 主機日期：Gematsu 寫 PS5、Switch 2、Switch 同為 2026-10-07；新聞稿寫 PS5 為 10-07、Switch 1/2 為 10-09。
+   - Funday 規模：NME 寫原型期 5 人加兼職，GamesRadar 引 Rohde「50 人的工作室」，所指不明。
+   - HoT 1.0 新聞稿兩份版本的內容數字不一致（見第 0 節 19）。
+   - HoT 團隊規模與 W4 訪談：第一回合筆記稱「下一款會更大」；第二回合摘要稱成功後選擇維持現有規模，兩處都是搜尋摘要，未開原頁，請讀全文。
+   - HoT 評論總數：30,523 與 19,959 等不同快照並存，日期不明。
 
 1. **HoT 歷史最高同上**：Steambase 與 gamesmarket 寫 26,061；Activeplayer 寫 26,005；Indie Game Culture 寫直播後「超過 21k」（可能是較早的時點）。一個名為 Raijin 的站寫 1,956，應是資料錯誤。
 2. **HoT 歷史最低價 $3.74 的日期**：搜尋摘要稱是 2024-09-24 的 1.0 折扣，但 $6.66 打 75 折是 $4.99，不是 $3.74。我推論 $3.74 是 EA 期間 $4.99 打 75 折，未能開 SteamDB 頁確認。
@@ -352,6 +478,8 @@ EA 2024-02-14 → 一週 50 萬套 → 約一個月 100 萬套 → 1.0 於 2025-
 11. **t3n 中 Lawitzki 的「explodiert」**：摘要的前後文不清楚，不確定是在講銷量還是在講換引擎之後的開發。
 
 # 查不到的項目
+
+**（第二回合後仍查不到，2026-12-08；已用 32 次搜尋）**：DRG:S 願望清單官方數字與 Next Fest 數據；DRG:S Steam 好評率與日期；Gamalytic／VG Insights／GameDiscoverCo 對兩款的數字；Funday／Ghost Ship 交易條件與 Funday 總人數；DRG:S 1.0 內容總數與 1.0 後官方銷量；DRG:S 對 EA 延長的反應；HoT 的 Godot 版本、C++／執行緒、客製引擎原話；HoT 上市願望清單、Next Fest、折扣節奏、Asmongold 效應的開發者說法、EA 前開發時間、主機移植負責方；DRG:S Supporter Pack 價格。以下為第一回合清單，其中已解決者見第 D 節。
 
 共通原因：搜尋額度用完，以下多數是「還沒查」，不是「查了確定沒有」。
 
@@ -388,6 +516,14 @@ EA 2024-02-14 → 一週 50 萬套 → 約一個月 100 萬套 → 1.0 於 2025-
 # 對本專案的含意（推論）
 
 以下全部是【推論】，而且建立在不完整的資料上。
+
+**第二回合新增（推論）**：
+- A. 兩款的價格在 EA 後都上調（HoT +33%、DRG:S +30%），並以首週折扣讓上調不傷害早期觀望者；兩款共通的做法是 EA 低價、1.0 漲價加首週折扣。
+- B. DRG:S 的長尾很小（2026-06 同上約 1,200），收入集中在上市月與之後的折扣／平台擴張（Xbox、主機、DLC）；兼職團隊不應假設上市後長尾會自己撐起收入。
+- C. DRG:S 付費內容走「擴充包 €/$9.99」且評價 Mixed（Heavy Duty），與 HoT 的 Boglands 同樣出現 Mixed；兩案都顯示付費 DLC 評價比本體差。
+- D. DRG:S 的同上超過原作屬於 IP 現象，不可作為本專案的參考值；兩款共同可學的是試玩版先行（HoT Prelude 比 EA 早兩個多月，DRG:S 先做 Next Fest）。
+- E. Godot 主機移植成本可能下降（2026-12 W4 捐贈報導，細節待複核），對未來主機版有利，但本專案原本就不做主機。
+- F. 兩案的 grind 與重複是主要負評，對本專案的「資源採集＋塔防」混合層要小心增加重複感。
 
 1. **不要用 DRG:S 的上市速度當參考值。** 有來源的對照只有一組：無 IP、自行發行、有 14 年資歷的專業工作室，首週是 7 萬套；有 IP 的是 50 萬套。兩人兼職團隊的合理參考點在 HoT 首週之下，而不是之間。
 2. **HoT 的爆發來自上市後第 7 週的外部事件，不能排進計畫。** 能準備的只有承接條件：事件發生時已有 5,700 多則、96% 好評，價格低於 4 歐元，遊戲能讓實況主一次播 13 小時。對本專案的意思是先把上市版的口碑與可長時間觀看的程度做好，而不是把預算押在上市日曝光。

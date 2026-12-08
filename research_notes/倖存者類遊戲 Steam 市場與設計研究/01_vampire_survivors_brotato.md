@@ -1,8 +1,84 @@
 # 01 個案檔：Vampire Survivors（poncle）與 Brotato（Blobfish）
 
+## 0. 決策摘要（給報告撰寫者）
+
+資料截至 2026-12-08。第二輪補查共用 33 次 WebSearch（第一輪 23 次）；**全部數字只看過搜尋摘要，未開原頁**，故皆視同「（搜尋摘要）」。標籤：【官方】【第三方估計】【媒體】【論壇/自述】【推論】。
+
+### (a) 關鍵發現
+1. VS 爆紅觸發點：Galante 認為是 SplatterCatGaming 於 2022-01-06 發布的 30 分鐘影片（頻道 71.2 萬訂閱）；CCU 1 月 5 日 14 → 1 月 6 日 1,143；2021-12 全月 CCU 從未超過 20。【媒體】Vice（Galante 自述歸因）。資料日 2022-01。https://www.vice.com/en/article/how-vampire-survivors-went-from-obscurity-to-27000-people-playing-at-once
+2. VS 歷史 CCU 峰值 77,061（2022-02-20）。【第三方估計】SteamDB 摘要。https://steamdb.info/app/1794680/graphs ／ https://tracker.gg/population/steam/1794680
+3. 同一份摘要只證實 SplatterCatGaming；Northernlion 等其他人**查不到**；GameDiscoverCo 的 VS 專文被付費牆擋住（2024-11-15 的 Survivors-like 趨勢文）。https://newsletter.gamediscover.co/p/charting-the-rise-of-vampire-survivors
+4. Galante 稱成功是運氣、「no idea」為何成功。【媒體】https://www.pcgamesn.com/vampire-survivors/creator-roguelike-successful ／ https://gamesradar.com/games/roguelike/vampire-survivors-creator-admits-his-success-was-lucky-amid-a-wave-of-cheap-mobile-knock-offs-for-everyone-else-they-have-to-stand-out-among-the-hundreds
+5. VS 的 BAFTA 2023 Best Game＋Game Design 已證實（2023-03-30，擊敗 God of War Ragnarök、Elden Ring）。【媒體】https://pcgamer.com/vampire-survivors-beats-out-elden-ring-and-god-of-war-to-score-best-game-win-at-baftas
+6. VS EA 首發內容：7 角色、22 武器、12 道具、1 關卡（poncle 稱完成度約 60%）；1.0 前目標 24 角色、48 武器、5 一般關卡＋5 特殊關卡；最終 1.0 精確數字查不到。【媒體】（搜尋摘要）https://www.pcgamer.com/vampire-survivors-will-get-9-more-characters-5-new-stages-and-16-new-weapons-before-release
+7. VS 最新 DLC「Legacy of the Bloodmoon」2026-08-28、US$0.99、10 角色、16 武器、1 大關卡；同日 Moonspell 降到 US$0.99（只有 GameBrief 一家說「price rebalance」）。【媒體】https://gematsu.com/2026/08/vampire-survivors-dlc-legacy-of-the-bloodmoon-launches-august-28 ／ https://www.gamebrief.net/blog/vampire-survivors-legacy-of-the-bloodmoon-launch-2026
+8. VS 2025-10-28 免費 v1.14「Ante Chamber」：Balatro 聯動（4 角色、4 武器）＋最多 4 人線上合作＋擴充 Ode to Castlevania。【媒體】https://www.pcgamer.com/games/roguelike/the-vampire-survivors-online-co-op-update-just-arrived-with-a-bonus-balatro-collab-expansion ／ https://www.gematsu.com/2025/10/vampire-survivors-version-1-14-update-now-available-alongside-free-balatro-collaboration-dlc
+9. 「Emerald Diorama」（2025-04 免費 DLC）本輪搜尋**未見**，維持【記憶，未查證】。
+10. VS 本體 Steam 定價仍 US$4.99（2026-03 快照；GameBrief 稱自 2022-10 起未變）；折扣常見約 25%（US$3.74，日期不明），Summer Sale 2026 追蹤站記 2.50 € 的 Steam 最佳價（約 -13%，數字存疑）。【第三方估計】https://gocdkeys.com/vampire-survivors-prices ／ https://www.dekudeals.com/items/vampire-survivors?platform=all
+11. Vampire Crawlers：2026-04-21 上市（PC/PS5/Switch/Xbox），US$9.99；一週破 100 萬（用詞「copies」vs「players」不一）；Steam 好評 96%、>18,000 則評論（日期約 2026 下半年，摘要未標）；手機版 2026-10-12。【媒體】https://www.techpowerup.com/348289/vampire-crawlers-turboturn-deck-builder-gets-official-launch-date-and-usd-9-99-price ／ https://nintendoeverything.com/vampire-crawlers-sales-surpass-1-million-in-one-week/ ／ https://www.rpgsite.net/news/21522-vampire-crawlers-mobile-release-date-iphone-ipad-android-ios
+12. 「poncle presents」發行品牌已證實：首款 Doonutsaur（Kill the Brickman，US$5），第二款 Berserk or Die（Nao Games，US$4）；Galante 於 2024-09 決定成立（單一來源）；定位為 label/fund，不取 IP。【媒體】https://www.pcgamer.com/games/action/that-evening-i-told-the-company-this-is-the-first-game-were-publishing-how-vibes-fun-and-aggressively-mashing-a-keyboard-landed-the-vampire-survivors-dev-its-first-publishing-client/ ／ https://spilled.gg/vampire-survivors-creator-launches-publishing-label-help-indie-games-avoid-abandonment
+13. Brotato 新 DLC「Primal Dread」：PC 2026-11-02、US$3.99（與 Abyssal Terrors 同價）、10 角色、17 武器、20 波新敵、數十道具；同日免費 Update 1.2；主機與手機「2027 初」。【媒體】https://www.gematsu.com/2026/10/brotato-dlc-primal-dead-launches-november-2-for-pc-in-early-2027-for-consoles-and-mobile ／ https://www.pocketgamer.com/brotato/primal-dread-dlc/
+14. Brotato 手機：Erabit Studios 取得獨家手機移植與發行權（2022-12 簽約，單一來源摘要）；Premium 版 US$4.99，2023-03-28 TouchArcade 報導上市。【媒體】https://toucharcade.com/2023/03/28/top-down-roguelite-shooter-brotato-is-out-now-on-ios-and-android-as-a-premium-release/
+15. Brotato 主機：Seaven Studio 出現在 Switch eShop 發行欄（「Seaven Studio / Blobfish」），其自介為主機移植專門；PS／Xbox 版是誰做的**查不到**。【媒體】https://nichegamer.com/brotato-getting-xbox-and-playstation-ports ／ https://www.dekudeals.com/items/brotato?platform=switch
+16. Brotato 1.0（1.0.0.3）距 EA 10 個月，新增 5 菁英、6 角色、7 武器、6 道具、12 挑戰；至 2026-03（Patch 1.1.6）粉絲站列 59 角色、66 武器、68 道具（粉絲站，未核對官方）。EA 首發數量查不到。【論壇/自述】https://brotato.wiki.spellsandguns.com/Patch_1.0.0.3 ／ https://rogueranker.com/brotato-tier-list/
+17. Brotato 銷量：The Atlantic（2023-03）稱 EA 半年破 100 萬（「據發行商」），Steam 27,000+ 評論 97% 好評；1.0 新聞稿（2023-06-23）Steam 200 萬；2025-09 Evil Empire 新聞稿「10 million+ players」（PC＋主機＋手機，是**玩家**非套數）。Xbox Game Pass 單平台下載破 100 萬（2024-02）。【官方】【媒體】https://www.inkl.com/news/why-are-a-million-people-playing-brotato ／ https://www.gamespress.com/Brotato-10-Release ／ https://www.gamespress.com/Evil-Empire-Set-to-Bring-Spud-Packing-Punches-to-10-Million-Strong-Bro ／ https://purexbox.com/news/2024/02/xbox-game-pass-indie-brotato-proves-popular-on-microsofts-subscription-service
+18. Brotato 願望清單：試玩版＋Going Rogue＋6 月 Next Fest 累積約 40,000（EA 前）；新聞稿稱 EA 後持續受實況主歡迎但**未點名任何人**。【官方】https://www.gamespress.com/Brotato-10-Release
+19. Gervraud 對 Godot、效能、為何成功的原話：**查不到**（Xbox Wire 法文專訪 2024-02-09 摘要只見他談 Game Pass「極佳機會」）。第二手文章稱 Brotato 證明 Godot 可撐大量敵人。【媒體】https://news.xbox.com/fr-fr/2024/02/09/entretien-exclusif-avec-thomas-gervraud-brotato-le-jeu-qui-a-de-la-patate/ ／ https://respawn.outlookindia.com/gaming/gaming-guides/godot-for-indie-developers-why-its-gaining-ground-in-2026
+20. Brotato 中國：有簡體中文；Steam 中國區商店頁「9 月 10 日」開放（年份與價格摘要未給）；中國玩家占比仍只有 Gamalytic 41.6% 的第三方估計；CNY 定價、Bilibili 報導**查不到**。https://www.gcores.com/articles/219545 ／ https://gamalytic.com/game/1942280
+21. Brotato 折扣：SteamDB 快照 2026-11-14 US$2.49（-50%，追蹤自 2026-07-02 的最低）；2024-06-28 低價 US$3.49；2024-11 澳洲 -40%。本體標價仍 US$4.99。【第三方估計】https://steamdb.com/en/tools/steam-price-history/brotato ／ https://club.steam250.com/app/1942280 ／ https://ozbargain.com.au/node/873896
+22. Brotato Abyssal Terrors（US$3.99，2024-10-25）Steam 整體評價為 Mixed，但英文評論 Very Positive（約 907–964 則，快照不同）；媒體提及抱怨是「只是更多 Brotato」。【媒體】https://store.steampowered.com/app/2868390 ／ https://www.pcgamesn.com/brotato/coop-update-dlc
+23. Brotato 同時在線峰值 38,905（2024-11-03，SteamDB 摘要），高於先前追蹤站的 30,360，故以此為準。【第三方估計】https://steamdb.info/app/1942280/charts
+24. VS 負評主題（聚合站 vaporlens，方法不明）：重複性高、效能問題、難度曲線；只作線索。https://vaporlens.app/app/1794680
+
+### (b) 事實表
+| 項目 | Vampire Survivors | Brotato |
+|---|---|---|
+| 首發／EA／1.0 | itch.io 2021-03-31；Steam EA 2021-12-17；1.0 2022-10-20 | 試玩 2022-05-02；EA 2022-09-27；1.0 2023-06-23（1.0.0.3） |
+| 標價 | EA US$2.99（首日 -10%）→ 2022-09-21 US$4.99；至今 US$4.99 | US$4.99 不變；1.0 首發 -20%；2026-11 -50% 快照 |
+| Steam 評論 | 266,638／98.3%（2026-12-01，Steambase）；英文約 129K／98% | 約 123,000／96%（2026-11 下旬，追蹤站）；舊快照 111,591（2026-03） |
+| 官方銷量 | 2–3 個月內 >100 萬套（Sapio 2026-04 回顧）；2,700 萬玩家（2026-04，跨平台含免費手機） | EA 半年 >100 萬（2023-03 媒體）；Steam >200 萬（2023-06）；10M+ 玩家（2025-09，全平台） |
+| 第三方估計（僅 Steam） | 650–1,180 萬套；營收 US$2,000–3,940 萬（Gamalytic／gamestats.ai／Coilr／Raijin，2026-11～12） | Gamalytic 800 萬（500–1,100 萬）；玩家 840 萬（2026）；中國 41.6% |
+| 團隊 | Galante 一人起家；2026 多個 5–15 人小隊；Sam McGarry 技術、Matteo Sapio 策略 | Thomas Gervraud 單人（里昂）；2025-09 起 Evil Empire 接手後續開發 |
+| EA 前開發時間／成本 | 約 1 年；約 £1,100（Wikipedia 摘要） | 試玩約 3 個月（二手站） |
+| 發行 | Steam 自行；poncle presents 為後來之事 | Steam 自行（【記憶，未查證】）；手機 Erabit；Switch 欄 Seaven Studio |
+| DLC | Moonspell 2022-12-15（現 $0.99，原 $1.99）；Foscari 2023-04-13（原 $1.99，現價查不到）；Emergency Meeting 2023-12-18（Epic $2.49，暫列）；Operation Guns 2024-05-09（Epic $2.49，暫列）；Ode to Castlevania 2024-10-31 US$3.99；Bloodmoon 2026-08-28 US$0.99；免費：Ante Chamber 2025-10-28 | Abyssal Terrors 2024-10-25 US$3.99；Primal Dread 2026-11-02 US$3.99；免費：本機 4 人合作（2024-10）、New Dawn（2025-10-28）、Update 1.2（2026-11-02） |
+| 引擎 | Phaser →（2023-08-17 PC）Unity →（2026 報導）自製引擎並授權 | Godot（GDScript）；版本號查不到 |
+| 內容量 | EA：7 角色／22 武器／1 關卡；1.0 前目標 24／48／10 關；現況查不到 | EA：查不到；1.0.0.3 增 6 角色等；2026-03：59 角色／66 武器／68 道具（粉絲站） |
+| 衍生作 | Vampire Crawlers 2026-04-21，US$9.99，一週 100 萬 | 無（Blobfish 自 2025-09 起專注新作） |
+
+### (c) 成功因素 × 證據等級
+**Vampire Survivors**
+| 因素 | 找到的證據 | 等級 |
+|---|---|---|
+| 設計 | 98.3% 好評、BAFTA 2023；但同設計在 itch.io 近 9 個月無人問津 | 品質：強；作為「成因」：必要非充分 |
+| 價格 | US$2.99 低價；僅媒體敘述，無彈性數據；漲價後仍成長 | 事後歸因 |
+| 時機 | 2022 年初 Steam 無同類；類型以其命名 | 中（先行者可證，反事實不可證） |
+| 實況／YouTuber | SplatterCatGaming 2022-01-06 影片 → CCU 14→1,143（隔日）；Galante 自述歸因 | 最強的觸發證據（單一影片、單一人自述）；其餘人名查不到 |
+| IP | 上市無 IP；聯動始於 2023-12 | 反證：非成因 |
+| 發行商 | 自行發行 | 反證：非成因 |
+**Brotato**
+| 因素 | 找到的證據 | 等級 |
+|---|---|---|
+| 設計 | 96% 好評；Atlantic 稱隨機升級使每局不同；開發者「混合類型打小眾」（二手） | 品質：強 |
+| 價格 | US$4.99 不變；媒體稱低價；無數據 | 事後歸因 |
+| 時機 | 2022-09 EA，趕在 VS 熱潮中；PlayStation Country 稱趕上 VS 帶起的浪潮 | 中（媒體推論） |
+| 實況／社群 | 新聞稿稱受實況主歡迎，無名單；Game Pass 下載 >100 萬 | 弱～無 |
+| 試玩／活動 | 40,000 願望清單來自試玩＋Steam 活動（官方） | 中：有數字，但解釋不了 100 萬 |
+| 中國／在地化 | 簡體中文＋Steam 中國區上架；41.6%（第三方估計） | 中偏弱：僅第三方估計，無開發者陳述 |
+| IP／發行商 | 無 IP；EA 期自行發行 | 反證：非成因 |
+
+### (d) 最重要仍未查證的 5 件事
+1. VS 官方累計「售出套數」與評論數時間序列（1 個月、1 年）；GameDiscoverCo 專文內容（付費牆）。
+2. Brotato 上市後爆發的原因：首週／首月銷量、實況主名單、Gervraud 原話（Godot 版本與選擇理由）。
+3. Brotato 中國區 CNY 定價、中國銷量占比的非估計來源、Bilibili 角色。
+4. 兩款 EA 首發／1.0 的精確內容量（VS 1.0 最終數字；Brotato EA 首發數字）。
+5. 各 DLC 的 Steam 好評率、營收與附加率（VS 全部、Brotato Primal Dread）。
+
+---
+
 研究日：2026-12-08。對象讀者：台灣兩人兼職團隊（Godot 4、Steam 買斷制、預算約 NT$20,000–30,000、預計 2027 上市）。
 
-## 0. 研究限制（先讀這段）
+## 0b. 研究限制（先讀這段；第二輪補查結果見文末「第二輪補查紀錄」，其中已證實的項目取代下文對應的【記憶，未查證】）
 
 - **搜尋額度在第 23 次查詢後用盡**（本回合所有代理共用 200 次 WebSearch 上限，已被用完）。原訂 30–60 次查詢只完成約四成，下列主題**沒有機會查證**：Vampire Survivors 的 BAFTA、2025–2026 更新與 DLC、爆紅期間個別 YouTuber 影片日期、兩款遊戲的負評主題、Brotato 的 Godot 相關開發者發言、Brotato: Primal Dread、Erabit、兩款的中國區定價與折扣節奏、內容量精確數字。
 - WebFetch 試了 1 次（en.wikipedia.org）被網路政策拒絕，依指示不再嘗試。**本檔所有「已查證」數字都只看過搜尋摘要，沒有開過原頁**，一律標「（搜尋摘要）」。
@@ -223,8 +299,8 @@ EA 期長度：2021-12-17 → 2022-10-20，約 10 個月【推論，由上表日
 | EA 2021-12-17、US$2.99 | 成立（SteamDB、PC Gamer）。當天有 -10% 首發折扣（US$2.69） |
 | 1.0 於 2022-10-20、漲到 US$4.99 | 日期成立；**漲價不是在 1.0 當天，而是 2022-09-21**，早約一個月 |
 | 獨立開發者 Luca Galante | 成立（創作者）；「一人」只適用 EA 首發前後，之後的人數查不到 |
-| BAFTA Best Game 2023 | 本次未查證【記憶，未查證】 |
-| 發行品牌「poncle presents」（2025） | 自設發行品牌一事成立（PC Gamer、GamesRadar）；名稱與年份未在摘要中出現【記憶，未查證】 |
+| BAFTA Best Game 2023 | **第二輪已證實**：2023-03-30，Best Game＋Game Design（PC Gamer；Epic 新聞） |
+| 發行品牌「poncle presents」（2025） | **第二輪修正**：名稱成立；單一來源稱 2024-09 決定成立（非 2025）；首款 Doonutsaur、次款 Berserk or Die |
 | 衍生作 Vampire Crawlers（2026） | 成立；2026-04 下旬上市，一週破百萬（https://www.destructoid.com/vampire-crawlers-million-copies-week-hit-every-genre-possible/ ）。媒體對「百萬套」或「百萬玩家」用詞不一 |
 
 ---
@@ -407,7 +483,7 @@ EA 期長度：2021-12-17 → 2022-10-20，約 10 個月【推論，由上表日
 | 1.0 於 2023-06-23 | 成立（官方新聞稿） |
 | 獨立開發者 Thomas Gervraud | 成立 |
 | DLC Abyssal Terrors ＋合作更新 2024-10 | 成立，2024-10-25；合作僅限本機 |
-| 手機發行商 Erabit | 本次搜尋結果沒有任何一筆提到 Erabit，**未證實** |
+| 手機發行商 Erabit | **第二輪已證實（單一來源）**：Erabit Studios 取得獨家手機移植／發行權（2022-12），Premium 版 US$4.99，2023-03-28 TouchArcade 報導 |
 | Godot 3.x | 引擎為 Godot 成立；版本號未證實 |
 
 ---
@@ -434,7 +510,34 @@ EA 期長度：2021-12-17 → 2022-10-20，約 10 個月【推論，由上表日
 
 ---
 
+# 第二輪補查紀錄（2026-12-08，第 24–33 次搜尋；此段取代上文對應的【記憶，未查證】）
+
+### 已確認／有來源（皆搜尋摘要）
+- VS 2022-12 手機版為驚喜免費上線（Game Awards 2022 前後，內含 PC／Xbox 全內容）【媒體】https://www.engadget.com/vampire-survivors-ios-android-mobile-free-005055880.html ；PS4／PS5 2024-08-29【媒體】https://www.siliconera.com/vampire-survivors-ps4-and-ps5-release-date-set/ ；Apple Arcade 版（Vampire Survivors+）存在但日期查不到；手機版破 100 萬下載（日期未讀）https://80.lv/articles/mobile-version-of-vampire-survivors-surpassed-1-million-downloads
+- VS 1.0（2022-10-20）新增新關卡、新模式、Twitch 整合、Inverse Mode、11 種語言【媒體】https://gamespot.com/articles/vampire-survivors-1-0-patch-notes-new-stage-and-modes/1100-6508498/
+- VS 的 DLC 名稱累計：Bloodmoon 被不同來源稱為第八個擴充或第九個 DLC（見矛盾）；poncle 曾宣布 Survivaton 擴充並「永久降低」Moonspell 價格（確切金額未給）https://www.gamespress.com/Poncle-Reveals-New-Vampire-Survivors-Content-Expansion-Pack-Survivaton
+- VS 2026-11-10 的 Warhammer 類作品（授權引擎）見標題 https://tech-insider.org/warhammer-survivors-november-10-release-date-mobile-2026/ ；內容未讀，僅作線索【論壇/自述】。
+- Brotato 的 Evil Empire 首個更新 2025-10-27／28（PC）；主機與手機「2026 起逐步同步」【官方】https://www.gamespress.com/Evil-Empire-Rolls-Out-First-Content-Update-for-Blobfishs-Brotato---Liv
+- Brotato PlayStation 台灣商店頁（NT$）支援繁中與簡中，Abyssal Terrors 標價 NT$150、特價 NT$120【媒體】https://store.playstation.com/en-tw/product/EP4425-PPSA17624_00-0875566639075585 （對台灣團隊：台灣區定價可參考）。
+- Brotato 的主機版：Red Art Games 另出 PS5 實體豪華版【媒體】https://gematsu.com/2024/01/brotato-coming-to-ps5-xbox-series-ps4-and-xbox-one-on-january-30
+
+### 負評與沒做好之處（更新）
+- VS：聚合站摘要的常見抱怨為重複性、效能（高 VRAM 玩家也有延遲）、早期難度曲線慢；多平台 DLC 需分別購買。Metacritic 使用者 8.3（219 則）、媒體 Metascore 86（23 則）。https://vaporlens.app/app/1794680 ／ https://legacy.prod.metacritic.com/game/pc/vampire-survivors/user-reviews
+- Brotato：Abyssal Terrors 整體 Mixed（英文 Very Positive）；社群有人主張角色多、價位低，平衡「根本做不到」；媒體稱其「只是更多 Brotato」。https://store.steampowered.com/app/2868390 ／ https://www.pcgamesn.com/brotato/coop-update-dlc
+
+### 本輪沒找到（避免重複搜）
+SplatterCatGaming 以外的名單；GameDiscoverCo／How To Market A Game 的 VS 或 Brotato 專文內容；Gervraud 談 Godot 與成功原因的任何原話；Brotato CNY 定價；任何一款的 DLC 附加率或營收；Brotato EA 首發內容量；Emerald Diorama。
+
 # 矛盾與不確定
+
+R2-1. **VS CCU 峰值 20,000 vs 1,143 vs 27,000**：Vice 文章撰寫時 27,000、stopgame.ru 稱曾 38,000、歷史最高 77,061；是不同日期，非矛盾，但引用時要附日期。
+R2-2. **Bloodmoon 排序**：Press Engine 稱第八個擴充、GameBrief 稱第九個 DLC；是否把免費包算入未釐清。
+R2-3. **Moonspell 降價 US$0.99**：僅 GameBrief 明說；Epic 頁面顯示 Emergency Meeting 與 Operation Guns US$2.49（低於先前表列 US$2.99，日期不明），Steam 現價未驗證。
+R2-4. **VS 低價紀錄**：gocdkeys 稱 Summer Sale 2026 Steam 最佳 2.50 €（約 -13%），Dekudeals 快照 -25%（US$3.74，日期不明）；兩者無法同時當作最深折扣。
+R2-5. **Brotato 銷量時序**：Wikipedia 把「EA 期間 >100 萬」與「2022-09」寫在一起；The Atlantic（2023-03）為 EA 半年破百萬；1.0 新聞稿 2023-06 為 Steam 200 萬；2025-09「10M+」是玩家數。**勿**把 10M 當 Steam 套數。
+R2-6. **Brotato CCU 峰值**：30,360（舊追蹤站）vs 38,905（SteamDB，2024-11-03）。
+R2-7. **Brotato 程式設計師姓名**：Wikipedia 系列與 Wikimili 不一致（後者列 Justin Holiday）；Gervraud 自己的 press 頁稱獨立做遊戲，不採信 Wikimili 的另一人名。
+R2-8. **Brotato 手機版是「Erabit 發行」還是 Blobfish 自行**：目前僅一個摘要來源（含「2022-12 簽約」），需原頁驗證。
 
 1. **VS 的 itch.io 日期**：Steam 商店頁寫 2021-03-31（官方）；KnowYourMeme 寫 itch.io EA 是 2021-12-17（疑似與 Steam 日期混淆）。採官方說法，但未開頁確認。
 2. **Galante 開發時的就業狀態**：Wikipedia 說 2020 年開始時「失業中」；PC Gamer 系報導說他當時有一份「穩定但無創作滿足」的正職，2022-02 才辭職。可能是不同時期，未能釐清。
@@ -498,3 +601,9 @@ EA 期長度：2021-12-17 → 2022-10-20，約 10 個月【推論，由上表日
 10. **這兩款吃到的時機紅利已經沒有了，但類型還沒死。** VS 是先行者，Brotato 是第一波跟進者；2027 年進場兩者都不是。另一方面，媒體報導 3D 倖存者類的 Megabonk 在 2025 年兩週賣破百萬（【媒體】https://www.pcgamer.com/games/roguelike/vampire-survivors-like-megabonk-makes-megabucks-selling-a-million-copies-in-2-weeks-and-currently-has-more-daily-players-than-borderlands-4-on-steam-ill-be-eating-spaghetti-with-extra-sauce-tonight ），顯示帶著一眼可辨的差異點仍有機會。本檔沒有涵蓋 2024–2026 的新進者數據，應以其他筆記的近期案例來估計合理的銷量區間。
 
 **使用本檔的注意事項**：凡標 【記憶，未查證】 的內容不得直接寫進最終報告當事實；凡只有二手彙整站為來源的數字（3 個月、4 萬願望清單的轉述、2022-04 的 250 萬套），引用時要保留來源等級。
+
+## 第二輪補充（對本專案的含意，皆【推論】）
+- Brotato 的 DLC 價格（US$3.99，兩次相同）與 VS 的 Ode to Castlevania（US$3.99）、Bloodmoon（US$0.99）顯示 DLC 定價沒有固定公式；VS 甚至把舊 DLC 降到 US$0.99，代表 DLC 營收不一定是主要目標。
+- VS 的唯一強觸發證據是單一 YouTuber 影片，且在 itch.io 階段毫無聲量；對 2027 年的小團隊，應把「是否有 2–3 位中小型創作者願意在上市週實玩」當作最大可控變數，並預留實況用 key 與試玩版；但這是推論，兩款遊戲都沒有「如何觸及創作者」的證據。
+- 簡體／繁體中文與台灣區定價：Brotato 在 PS 台灣商店有 NT$ 定價，且兩款都以約 US$5 為主體價；中國區價格與占比證據仍不足，勿當成確定的銷量來源。
+- 補充查不到項目已列於「第二輪補查紀錄」的最後一節。

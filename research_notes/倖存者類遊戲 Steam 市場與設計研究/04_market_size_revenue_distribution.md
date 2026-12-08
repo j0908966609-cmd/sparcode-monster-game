@@ -1,5 +1,78 @@
 # 04 市場規模、飽和度與營收分布（survivors-like / bullet heaven，Steam 買斷制，截至 2026-12-08，展望 2027）
 
+## 0. 決策摘要（給報告撰寫者）
+
+說明：以下全部來自搜尋結果摘要（無法開啟原始頁面，WebFetch 被擋），第三輪共用 29 次搜尋。營收數字多由評論數反推，誤差大。資料日已標；未標日者為查詢日 2026-12-08。
+
+### (a) 關鍵發現
+1. 【官方】Valve GDC 2026-03-10：2025 年有 5,863 款遊戲在 Steam 營收超過 US$100K，2,395 款超過 US$500K（約為 2020 年的兩倍）。口徑含舊作，不是新作比例，Kotaku 批評其誤導。https://www.pcgamer.com/gaming-industry/valve-says-over-5000-games-made-over-usd100k-on-steam-last-year 、https://kotaku.com/the-games-industry-reacts-to-valves-misleading-boast-about-how-more-games-are-making-money-on-steam-2000679108
+2. 【官方，媒體轉述】Year in Review 2024（2025-03）：新作發行後 30 天內營收 >US$250K 的 500+ 款（+27%），>US$1M 的 200+ 款（+15%）；以 SteamDB 的 18,908 款計，US$250K 以上約 2.6%。https://gamesradar.com/games/steams-new-game-revenue-is-10x-higher-than-it-was-10-years-ago-but-only-around-200-made-more-than-usd1-million-in-their-first-30-days 。Year in Review 2025 的同類數字：查不到。
+3. 【第三方估計】Gamalytic（2025-10，約 13,000 款 2025 新作）：65.9% 營收 <US$1K、約 40% 賺不回 US$100 上架費、約 8% >US$100K。https://www.pcgamer.com/games/with-over-13-000-new-games-on-steam-this-year-so-far-over-a-third-of-them-havent-even-made-enough-to-break-even-on-valves-submission-fee
+4. 【第三方估計】Steam 新作毛收入中位數：2026 年付費新作 US$1,728（Steam Revenue Report，約 2026-09-01，各年 cohort 連降 12 年）；Gamalytic 估 2025 年約 US$249、2024 年 US$222（搜尋摘要）；games-stats 2026-01-01 至 04-22 發行約 US$290。https://gameworldobserver.com/2026/09/01/the-median-revenue-of-games-on-steam-has-been-declining-for-12-consecutive-years 、https://games-stats.com/blog/Steam_in_Q12026/
+5. 【第三方估計】集中度：前 1% 遊戲拿走約 84.5% 估計營收（2026）；games-stats 2026 Q1 樣本 3 款遊戲佔近 43% 營收。https://www.gamesradar.com/games/behold-the-whole-history-of-steams-economy-in-one-picture-the-top-1-percent-of-games-earn-84-5-percent-of-estimated-revenue-and-most-games-barely-make-anything/
+6. 【第三方估計】Steam 發行量：2024 約 18.5–19.7K、2025 約 19.1–23.1K（來源不一）；Zukowski（2026-01-27）：2025 年 20,282 款，608 款（約 3%）達 1,000 則評論，為歷年最高比例。https://howtomarketagame.com/2026/01/27/what-the-hell-happened-in-2025/
+7. 【媒體】「limited」遊戲佔比：2020 年 66%、2022 年 72%、2024 年 79%（14,951 款，SteamDB，Kotaku 2025-01）；2025 年查不到。https://kotaku.com/steam-19-000-new-games-limited-pc-valve-unplayed-80-1851738322
+8. 【第三方估計】評論→銷量倍數：GameDiscoverCo 調查（237 款）平均 63、中位 58；2020 年發行平均 41、中位 38；Birkett 2018 年平均約 82、中位 77；Gamalytic 自測中位約 35，且單款誤差大（簡單模型僅 21% 的遊戲落在 ±10%、61% 落在 ±30%）；steampageanalyzer：2022 年起約 30（20–40）。便宜遊戲每則評論對應較多銷量，但查不到 US$3–10 的專屬數值。https://newsletter.gamediscover.co/p/how-that-game-sold-on-steam-using 、https://gamalytic.com/blog/how-to-accurately-estimate-steam-sales 、https://www.steampageanalyzer.com/blog/steam-review-to-sales-multiplier
+9. 【第三方估計】類型供給（steampageanalyzer，2026-09-27 擷取，依 2026-05 新官方標籤）：2024 年 69、2025 年 103、2026 年前 9 個月 329（對 2025 同期 65，+406%，來源自承含貼標效應）。2022、2023 年無標籤數字。https://www.steampageanalyzer.com/niches/bullet-heaven
+10. 【第三方估計】2022 年舊定義供給：一則搜尋摘要稱 How To Market A Game 計得 2022 年 Action Roguelike + Bullet Hell 標籤共 174 款、2022 年全站 76 款達 1,000 則評論；摘要未標明出自哪一篇文章，歸屬不確定（見 0.2）。https://howtomarketagame.com/2023/07/18/was-2022-a-bad-year-for-indies/
+11. 【第三方估計】類型累計營收中位數四個說法：US$1.1K（Steam Revenue Calculator，951 款）、約 US$1.2–1.5K（games-stats，1,473–1,536 款）、US$6.4K（PureGameStats，1,223 款）、cohort 中位 75 則評論（steampageanalyzer，107 款，2024-01 至 2025-06 發行）。差異原因見 0.2 方法表。約 10–11% 超過 US$100K，約 2% 超過 US$1M（games-stats）。https://games-stats.com/steam/?tag=bullet-heaven 、https://www.puregamestats.com/genres
+12. 【第三方估計】類型 1,000 則評論達成率 13.1%（偏高，含事後貼標）對 Steam 整體 4.2%；評論數中位 75 對 11。https://www.steampageanalyzer.com/niches
+13. 【官方】Valve 於 2026-05 新增 Bullet Heaven 官方標籤；2026-06-08 至 06-15 舉辦 Steam Bullet Fest 主題特賣（Valve Steamworks 頁面，Technobezz 報導約 2,759 款參與折扣）。這是特賣不是含 demo 的節慶。https://partner.steamgames.com/doc/marketing/upcoming_events/themed_sales/bullet_2026 、https://www.technobezz.com/news/steam-bullet-fest-2026-offers-deep-discounts-on-over-2700-games-through-june-15
+14. 【第三方估計】Vital Shell（US$5.99，2026-01-07）：Steam 頁面約 1,985 則評論（97%）；估計營收 US$190K（games-stats）或約 49.5K 套、US$237K（Raijin，中等信心）。How To Market A Game：發行前行銷數據偏弱，成功靠發行後品質。https://raijin.gg/app/3741860/Vital_Shell 、https://howtomarketagame.com/2026/05/19/2026-state-of-bullet-heavens-how-vital-shell-succeeded/
+15. 【官方/媒體】類型頭部：Deep Rock Galactic: Survivor（US$9.99，EA，2024-02-14）首週 50 萬套、約一個月 100 萬套（開發商/發行商）；Megabonk（US$9.99）兩週 100 萬套（開發者 2025-10-02）、VGI 估約 130 萬；Ball x Pit 2025-12 破 100 萬、2026-08 破 200 萬（Devolver）。https://gameworldobserver.com/2024/02/22/deep-rock-galactic-survivor-sales-500k-copies-first-week 、https://www.gamingonlinux.com/2025/10/megabonk-is-a-mega-success-selling-1-million-in-2-weeks-after-being-repeatedly-told-to-delay-it 、https://www.pushsquare.com/news/2026/08/devolvers-brilliant-roguelite-dopamine-factory-ball-x-pit-is-a-smash-hit-at-2-million-sales
+16. 【第三方估計】需求面：Alinea 估 roguelike 類 Steam 毛收入 2025 年約 US$4 億、2026-05-14 時已近 US$5 億；Steam 2026 上半年毛收入 US$111 億創紀錄，但新作佔比 29%（2024 H1）→27%（2025 H1）→21%（2026 H1）。https://tech4gamers.com/roguelikes-steam-500m-2026/ 、https://alineaanalytics.substack.com/p/steam-is-having-another-record-year
+17. 【第三方估計】供給壓力：SteamDB 計 Roguelike 標籤新作 2024 年 1,601 款、2025 年 1,562 款（至 11/4）（Alinea 轉述）；另一 Substack 稱 roguelike/lite 由 2021 年 432 款增至 2025 年 1,926 款（定義不同，互相不吻合）。https://recognizingpatterns.substack.com/p/the-roguelite-cull-hasnt-happened
+18. 【第三方估計】買家地區：查不到任何代表作的國別銷售分布。旁證：GameDiscoverCo 對 2021 年起 >10 萬玩家遊戲，美國 21.53%、中國 11.45%；Megabonk 有公開國別的評論者中美國 52.4%（SteamPulse，模型性質）；Steam 玩家 Steam Deck 約佔硬體調查 0.83%（2026，PCGamesN）。https://www.pcgamesn.com/steam/linux-users-hardware-survey
+19. 【第三方估計】分組：價格帶、團隊類型、demo、混種的營收分布均查不到。僅知：類型付費定價中位 US$5.99；暢銷新作定價中位由 US$19.50（2023-02）降至 US$15.64（2025-10）；How To Market A Game 2026-06-30：只有約四分之一的 Next Fest demo 玩家會加願望清單。https://howtomarketagame.com/2026/06/30/nobody-plays-demos-and-that-is-ok/
+20. 【第三方估計/分析師】2027：沒有任何量化預測。How To Market A Game 2026-05-19：類型對能交出 excellent quality 的小團隊仍可行，但不再是 quick-win-rapid-release；2025-11-12 另一篇稱前三名遊戲在 2025-05 前佔類型 75% 以上、仍有空間分流（搜尋摘要）。https://howtomarketagame.com/2025/11/12/the-cycle-of-a-hit-genre/
+
+### (b) 分布表（緊湊版）
+類型供給（Bullet Heaven 標籤，steampageanalyzer 2026-09-27）：2022 查不到｜2023 查不到｜2024 69｜2025 103｜2026（至 9/27）329｜標籤下總數 1,318（其他站 951–1,537）。
+
+類型分布（累計毛收入，非首年）：
+| 來源／方法 | n | 中位 | >US$100K | >US$1M | 備註 |
+|---|---|---|---|---|---|
+| Steam Revenue Calculator（Boxleiter） | 951 | US$1.1K | 11% | 查不到 | 含大量新上架 |
+| games-stats（評論反推，淨額？） | 1,473–1,536 | US$1.2–1.5K | 11% | 約 2% | 快照日不明 |
+| PureGameStats（毛額） | 1,223 | US$6.4K | 9.6% | 查不到 | 僅含有評論的付費遊戲，最可能解釋 6 倍差距 |
+| steampageanalyzer（評論數） | 107 | 75 則（約 US$8–15K，【推論】） | 13.1% 達 1,000 則 | 查不到 | 2024-01 至 2025-06 發行，存活者偏誤 |
+【推論】P75 約 US$13–27K、P90 約 US$100–120K、P99 約 US$1M（對數常態內插，沿用第 2 節）。
+
+Steam 全站：中位 US$1,728（2026 付費新作）／US$249（2025，Gamalytic）／US$290（2026 Q1）；2025 年新作 <US$1K 65.9%、>US$100K 約 8%；近半不到 10 則評論（SteamDB 2025-12）；1,000 則評論 3–4.2%；前 1% 佔 84.5% 營收。
+
+首年毛收入情境（US$4.99–7.99、無名兩人團隊、2027；全為【推論】）：
+| 分位 | 首年毛收入 | 約當評論數（每則 US$100–200） |
+|---|---|---|
+| P0–P50 | 0–約 1,500 | 0–約 10–15 |
+| P50 | 約 1,000–3,000 | 約 10–30 |
+| P75 | 約 10,000–25,000 | 約 100–200 |
+| P90 | 約 80,000–150,000 | 約 700–1,300 |
+| P99 | 約 1,000,000 以上 | 約 8,000 以上 |
+依據：上表各來源；第三輪把每則評論係數由 US$90–150 微調為 US$100–200（倍數 30–60 × 實收單價 US$3.5–5，【推論】），對情境表影響不大。
+
+### (c) 最重要的 5 項仍未驗證
+1. How To Market A Game 2026-05-19 全文的逐年發行數、達 1,000 則評論的款數、median（只讀到摘要）。
+2. 2022、2023 年的類型發行數（只有一則歸屬不明的 2022 舊定義 174 款）與首年（非累計）的類型分布。
+3. 買家國別（特別是中國比例）與 Steam Deck 在此類型的比例：無任何分遊戲數字。
+4. 低價（US$3–10）遊戲的專屬評論倍數，及價格帶／團隊類型／demo／混種的營收差異。
+5. 任何 2027 年量化預測，以及 Valve Year in Review 2025 的新作營收門檻。
+
+---
+
+## 0.2 第三輪補查（2026-12-08，第 18–29 次搜尋；全部為搜尋摘要）
+
+**四種類型中位數為何不同（方法）**【推論，依各站說明】：(1) Steam Revenue Calculator 與 games-stats 都用評論數反推，且樣本含所有貼標遊戲，包含大量剛上架幾週的作品，所以偏低；(2) PureGameStats 只計有評論的付費遊戲，等於剔除一批零評論作品，中位數必然較高（其全站中位 US$1.4K 也是同口徑）；(3) steampageanalyzer 取 2024-01 至 2025-06 的 107 款已累積 15–33 個月、且須被事後貼標，存活者偏誤最重。沒有任何一個是首年分布。
+
+**倍數與誤差**：除第 8 點外，steampageanalyzer 的 Boxleiter 說明頁指常見範圍 20–60 倍（https://www.steampageanalyzer.com/blog/boxleiter-method-explained ）。GameDiscoverCo 2022 年起平均約 30 倍的說法來自二手部落格，非 GameDiscoverCo 原文。【推論】對 US$5.99 遊戲：30–60 倍 × 實收約 US$3.5–5 ≈ 每則評論 US$100–300，與 games-stats 對 Vital Shell 的隱含值（US$107–117）及 steampageanalyzer 的 US$150 一致。
+
+**Vital Shell 數字**：（搜尋摘要）How To Market A Game 稱 Steam 頁面公開時 240 個願望清單、日增約 9；發行日當天 17,826 個（摘要稱屬頂級表現）；此與先前筆記「Next Fest 前 4,573、Next Fest 期間再增 2,187」的說法需對照原文才能整合。Raijin：願望清單 2026-05 為 76,346、2026-07 為 51,871、2026-10 約 54,000。https://raijin.gg/app/3741860/Vital_Shell 、https://usevania.com/game/Vital_Shell
+
+**代表作銷量**：Brotato 說法不一：開發者新聞稿稱 Steam 超過 200 萬套（無日期）、Raijin 估約 300 萬套與 US$12.6M（中等信心）、某 Wikipedia 鏡像稱 2025 年超過 1,000 萬套（未證實，且含非 Steam 平台的可能）。https://www.gamespress.com/Brotato-10-Release 、https://raijin.gg/app/1942280/Brotato 。Halls of Torment 銷量：查不到（SteamDB 評論 3,416、定價 US$14.99，為搜尋摘要）。Megabonk：SteamPulse 頁面稱最多 410 萬套、營收 US$29.7M，與開發者 100 萬/VGI 130 萬（2025-10）差距大，日期與方法不明。https://steampulse.org/game/3405340
+
+**中國與買家**：Alinea 報導 2026 上半年 Steam 營收成長部分來自中國玩家與舊作目錄（Tom's Hardware 標題）；GameDiscoverCo 2025-06 的當月最佳新作中國玩家佔 58%（單款）；Asia Game Buzz：中國 Steam 受眾 4,240 萬對海外 8,960 萬（2025 年底）；一款六人團隊作品自述約 90% 銷量來自中國（US$59K 毛收入，單一案例）。這些都不是 survivors-like 資料。https://newsletter.gamediscover.co/p/steams-top-new-games-for-june-2025 、https://gamedevreports.substack.com/p/weekly-gaming-reports-recap-june-9c2 、https://www.tomshardware.com/video-games/pc-gaming/steam-sales-reportedly-topped-usd11-billion-during-h1-2026-due-to-shifting-trends-staggering-growth-driven-by-influx-of-chinese-players-and-booming-legacy-catalogues 。steampageanalyzer 評論數可能只反映英文，Brotato 英文評論 29,299 對全語言 103,803（Steam 頁面快照，約 28%），顯示英文評論只佔一小部分（搜尋摘要）。https://store.steampowered.com/app/1942280/Brotato
+
+**其他背景**：首款遊戲收入：Game Dev Reports（經 levvvel 轉述）稱團隊首款遊戲平均毛收入 US$120K、第二款 US$168K、第三款 US$209K（平均數，存活者偏誤，樣本不明）。https://levvvel.com/statistics/indie-gaming/ 。Zukowski 另稱許多遊戲只有 500 則評論也賺到 US$150K 以上（2026-01-27）。價格：PEAK 開發者稱 US$4–6 對買家感覺差不多，US$10 才是門檻（單一案例）；Newzoo 稱 US$30 以下且營收 >US$5M 的遊戲 2024 年 17 款、2025 年 26 款。https://www.techspot.com/community/topics/why-7-99-has-become-the-sweet-spot-for-indie-games-on-steam.296079/ 、https://www.tweaktown.com/news/110473/30-and-below-is-the-sweet-spot-for-pc-game-prices-analyst-firm-newzoo-finds/index.html
+
 ## 0. 研究限制（請先讀這一段）
 
 - **搜尋額度提前用盡**：本輪 WebSearch 是所有 agent 共用的額度（每輪 200 次）。我完成第 20 次查詢後額度歸零，原本規劃的 40–70 次只做了 20 次。之後沒有再用任何方式繞過。
@@ -392,7 +465,17 @@
 13. **Vital Shell 評論數**：1,622（Steam 頁面某次快照）對 1,768（steampageanalyzer）。應是不同時間點。
 14. **類型中位數是否優於 Steam 整體**：同來源比較顯示較好（4.6 倍、6.8 倍），但兩者都受補貼標籤偏誤影響；games-stats 沒有可比的全站數字。結論是「頭部比例確定較高，中位數優勢不確定」。
 
+15. **（第三輪新增）Brotato 銷量**：200 萬以上（開發者新聞稿）、約 300 萬（Raijin 估）、1,000 萬（Wikipedia 鏡像，未證實）。
+16. **（第三輪新增）Megabonk 銷量**：100 萬（開發者，2025-10-02）、約 130 萬（VGI）、最多 410 萬（SteamPulse，日期不明）。
+17. **（第三輪新增）Vital Shell**：營收 US$190K（games-stats）對 US$237K（Raijin）；評論數 1,114（Raijin）／1,622／1,768／1,985（不同日期）；願望清單敘述與先前筆記的 4,573 對不上。
+18. **（第三輪新增）Roguelike 供給**：SteamDB 計 2024–2025 年各約 1,600 款，對另一 Substack 稱 2025 年 1,926 款；標籤定義不同。
+19. **（第三輪新增）Valve 口徑**：5,863 款 >US$100K 含舊作，不能與 Gamalytic 的 8%（2025 新作）直接比較。
+20. **（第三輪新增）「Steam Bullet Fest」**：先前筆記推測為含 demo 的節慶，實為 Valve 主題特賣（2026-06-08 至 06-15）；先前「官方主題節」的需求訊號推論需降級為「官方曝光活動」。
+21. **（第三輪新增）Memory 項目查證結果**：Boxleiter 倍數（Birkett 2018 約 82/77、GameDiscoverCo 63/58 與 41/38）已有來源；「2024 年 limited 約八成」已有來源（79%）；「Megabonk 兩週 100 萬、DRG Survivor 首月 100 萬」已有來源；follower/wishlist 轉換、台灣預扣稅率、實收五到六成仍為【記憶，未查證】。
+
 ## 查不到的項目
+
+（第三輪更新：以下第 6 項的 Year in Review 2024 與 limited 佔比已查到，見 0.2 與摘要；第 7 項的倍數已部分查到；其餘仍為查不到。第三輪另確認以下仍查不到：2022/2023 標籤制供給、國別分布、價格帶／團隊／demo／混種分組、2027 預測、Halls of Torment 銷量、Year in Review 2025 新作門檻。）
 
 以下項目多數是因為搜尋額度在第 20 次查詢後用盡而沒有查，不是查過確認不存在。補查時建議的來源一併列出。
 
