@@ -106,20 +106,7 @@ static func chain(s: Sim, w: String, lv: int) -> void:
 		return
 	var big := evolved(s, w)
 	s.weapon_cd[w] = 1.6
-	var hops := 12 if big else 2 + lv
-	var jump := 200.0 if big else 140.0
-	var hit: Array = []
-	var from := s.hero
-	while e != null and hit.size() < hops:
-		hit.append(e)
-		s.shots.append([from, e.pos])
-		from = e.pos
-		Enemies.hurt(s, e, (10.0 + 3.0 * lv) * s.power)
-		var next: Sim.Enemy = null
-		for o in s.enemies:
-			if not hit.has(o) and o.pos.distance_to(from) < jump and (next == null or o.pos.distance_to(from) < next.pos.distance_to(from)):
-				next = o
-		e = next
+	Enemies.chain(s, e, s.hero, 12 if big else 2 + lv, 200.0 if big else 140.0, (10.0 + 3.0 * lv) * s.power)
 	s.sounds.append("zap")
 
 

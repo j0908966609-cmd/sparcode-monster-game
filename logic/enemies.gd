@@ -136,3 +136,19 @@ static func nearest(s: Sim, from: Vector2, reach: float) -> Sim.Enemy:
 			best = e
 			best_d = d
 	return best
+
+
+# 從 first 開始打, 再跳到 jump 距離內最近、還沒打過的怪, 共 hops 隻。連鎖閃電和雷塔共用
+static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: float, amount: float) -> void:
+	var e := first
+	var hit: Array = []
+	while e != null and hit.size() < hops:
+		hit.append(e)
+		s.shots.append([from, e.pos])
+		from = e.pos
+		hurt(s, e, amount)
+		var next: Sim.Enemy = null
+		for o in s.enemies:
+			if not hit.has(o) and o.pos.distance_to(from) < jump and (next == null or o.pos.distance_to(from) < next.pos.distance_to(from)):
+				next = o
+		e = next

@@ -232,6 +232,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		sim.build("箭塔")
 	elif code == KEY_2:
 		sim.build("砲塔")
+	elif code == KEY_3:
+		sim.build("冰霜塔")
+	elif code == KEY_4:
+		sim.build("雷塔")
 
 
 # ---- 效果與聲音 ----
