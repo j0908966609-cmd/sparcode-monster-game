@@ -143,6 +143,32 @@ func _initialize() -> void:
 	s.run_towers(0.1)
 	check(s.enemies.is_empty(), "雷塔電流跳到旁邊的怪")
 
+	# 毒霧塔、修補塔
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("毒霧塔")
+	s.weapons = {}
+	add(s, "重甲", s.slot_pos(0) + Vector2(80, 0), 999.0)
+	s.run_towers(0.1)
+	check(s.zones.size() == 1, "毒霧塔在怪腳下留毒")
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("修補塔")
+	s.beast_hp = 100.0
+	s.run_towers(0.1)
+	check(s.beast_hp > 100.0, "修補塔幫巨獸回血")
+	s.beast_hp = s.beast_max
+	s.run_towers(5.0)
+	check(s.beast_hp == s.beast_max, "修補塔不會補超過上限")
+	s.build("修補塔")
+	s.build("修補塔")
+	s.hero_hp = 10.0
+	s.hero = s.beast
+	s.run_towers(5.0)
+	check(s.hero_hp > 10.0, "聖泉塔也幫附近的英雄回血")
+
 	# 塔滿級進化
 	s = fresh()
 	s.hero = s.slot_pos(0)

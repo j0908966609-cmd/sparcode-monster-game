@@ -80,7 +80,7 @@ static func beast(g: Game, now: float) -> void:
 			var near := sim.slot_near_hero() == i
 			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 		else:
-			var color: Color = {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff")}[t.kind]  # 佔位: 之後換塔的美術
+			var color: Color = {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}[t.kind]  # 佔位: 之後換塔的美術
 			if t.lv >= D.TOWER_MAX_LV:  # 滿級進化: 更高、頂上加金色
 				g.draw_rect(Rect2(at - Vector2(20, 46), Vector2(40, 56)), color.darkened(0.15))
 				g.draw_rect(Rect2(at - Vector2(22, 52), Vector2(44, 10)), Color("ffd45e"))
