@@ -310,7 +310,10 @@ func gate_text() -> String:
 		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
 	if g.progress.threat > 0:
 		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
-	t += "\n\n人數：%d（按 F2 切換 1～4 人）\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵，小鍵盤 1–6 或 7 8 9 0 - = 蓋塔\n手把：A B X Y LB RB 蓋塔、Start 暫停；手把先給 3P、4P，多的才給 2P\n%s\n隊友自動用和 1P 不同的英雄" % [g.players, g.pad_text()]
+	t += "\n\n人數：%d（按 F2 切換 1～4 人）" % g.players
+	if g.players == 1:  # 單人不用看多人操作, 城門頁才不會太高
+		return t
+	t += "\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵，小鍵盤 1–6 或 7 8 9 0 - = 蓋塔\n手把：A B X Y LB RB 蓋塔、Start 暫停；手把先給 3P、4P，多的才給 2P\n%s\n隊友自動用和 1P 不同的英雄" % g.pad_text()
 	return t
 
 
@@ -394,10 +397,12 @@ func fill_difficulty() -> void:
 		c.queue_free()
 	for d in D.DIFFICULTIES:
 		var open := Meta.has_difficulty(g.progress, d)
-		var label: String = ("● " + d if g.progress.difficulty == d else d) if open else d + "（過關一次後開放）"
+		var label: String = ("● " + d if g.progress.difficulty == d else d) if open else d + "（未開放）"
 		var b := button(diff_row, label, func() -> void:
 			g.choose_difficulty(d)
 			gate_note.text = gate_text()
 			fill_difficulty())
-		b.custom_minimum_size.x = 200
+		b.custom_minimum_size.x = 150
 		b.disabled = not open
+		var after: String = D.DIFFICULTIES[d].after
+		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)

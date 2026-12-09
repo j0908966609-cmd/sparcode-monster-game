@@ -37,7 +37,7 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "rescued": [], "perks": [], "citizens": 0, "jobs": {}}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
@@ -159,7 +159,7 @@ func load_progress() -> void:
 			progress.heroes = heroes
 		var pick = str(cfg.get_value("meta", "hero", "獵人"))
 		progress.wins = int(cfg.get_value("meta", "wins", 0))
-		for key in ["rescued", "perks"]:  # D-018 提議中: 救回的 NPC、收容所買的強化
+		for key in ["rescued", "perks", "cleared"]:  # 救回的 NPC、收容所買的強化 (D-018 提議中)、過關過的難度
 			var list = cfg.get_value("meta", key, [])
 			if list is Array:
 				progress[key] = list
@@ -190,6 +190,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "difficulty", progress.difficulty)
 	cfg.set_value("meta", "rescued", progress.rescued)
 	cfg.set_value("meta", "perks", progress.perks)
+	cfg.set_value("meta", "cleared", progress.cleared)
 	cfg.set_value("meta", "citizens", progress.citizens)
 	cfg.set_value("meta", "jobs", progress.jobs)
 	cfg.set_value("settings", "volume", settings.volume)
@@ -305,6 +306,8 @@ func _process(delta: float) -> void:
 		progress.citizens += sim.citizens
 		if sim.state == "won":
 			progress.wins += 1
+			if not progress.cleared.has(sim.difficulty):  # 在哪些難度過關過 (惡夢要先過困難)
+				progress.cleared.append(sim.difficulty)
 		if sim.boss_killed:
 			progress.threat += 1
 		save_progress()

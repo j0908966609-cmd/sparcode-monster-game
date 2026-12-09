@@ -588,6 +588,7 @@ func _initialize() -> void:
 	hard.state = "lost"
 	check(Meta.reward(hard) > Meta.reward(easy), "困難拿比較多獸骨")
 	check(Meta.has_difficulty({"wins": 0}, "普通") and not Meta.has_difficulty({"wins": 0}, "困難") and Meta.has_difficulty({"wins": 1}, "困難"), "困難要先過關一次")
+	check(Meta.has_difficulty({"wins": 0}, "簡單") and not Meta.has_difficulty({"wins": 3, "cleared": ["普通"]}, "惡夢") and Meta.has_difficulty({"wins": 3, "cleared": ["困難"]}, "惡夢"), "簡單一開始就能選, 惡夢要先在困難過關")
 
 	# 鐵匠鋪解鎖武器
 	var shop := {"bones": 0, "unlocked": []}
