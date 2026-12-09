@@ -12,8 +12,10 @@ const Town := preload("res://view/town.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
-var two_players := false  # 實驗: 下一局要不要 2 人
-var face_left2 := false  # 2P 面向左邊
+var players := 1  # 實驗: 下一局幾人 (1–4), 在城鎮按 F2 切換
+var mate_face := [false, false, false]  # 2P～4P 面向左邊
+# 實驗: 手把按鍵蓋塔 (第 1 支手把 = 2P, 第 2 支 = 3P, 第 3 支 = 4P)
+const PAD_BUILD := {JOY_BUTTON_A: "箭塔", JOY_BUTTON_B: "砲塔", JOY_BUTTON_X: "冰霜塔", JOY_BUTTON_Y: "雷塔", JOY_BUTTON_LEFT_SHOULDER: "毒霧塔", JOY_BUTTON_RIGHT_SHOULDER: "修補塔"}
 const P2_BUILD := {KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # 實驗: 2P 蓋塔的鍵 (小鍵盤 1–6, 或 7 8 9 0 - =)
 var started := false
 var camera := Camera2D.new()
@@ -83,8 +85,8 @@ func enter_town() -> void:
 
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
-	if two_players:
-		sim.add_p2()
+	if players > 1:
+		sim.add_mates(players - 1)
 	last_reward = -1
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	clear_fx()
@@ -228,11 +230,21 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 
 
 func _process(delta: float) -> void:
-	if not sim.p2.is_empty():  # 實驗: 2 人時 1P 用 WASD、2P 用方向鍵
-		sim.p2_move = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP))).normalized()
-		if sim.p2_move.x != 0.0:
-			face_left2 = sim.p2_move.x < 0.0
-	var solo := sim.p2.is_empty()
+	var pads := Input.get_connected_joypads()
+	for p in range(1, sim.party()):  # 實驗: 2P 用方向鍵或第 1 支手把, 3P、4P 用第 2、3 支手把
+		var v := Vector2.ZERO
+		if p == 1:
+			v = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
+		if p - 1 < pads.size():
+			var d: int = pads[p - 1]
+			var stick := Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
+			if stick.length() > 0.25:  # 搖桿死區
+				v += stick
+			v += Vector2(float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT)), float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)))
+		sim.mate_moves[p - 1] = v.limit_length(1.0)
+		if v.x != 0.0:
+			mate_face[p - 1] = v.x < 0.0
+	var solo := sim.party() == 1
 	var move := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or solo and Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or solo and Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or solo and Input.is_key_pressed(KEY_UP)))
@@ -270,16 +282,17 @@ func _process(delta: float) -> void:
 	if sim.night != was_night:
 		play("dusk" if sim.night else "dawn", 0.0)
 		was_night = sim.night
-	if sim.p2.is_empty():
+	if sim.party() == 1:
 		camera.position = sim.hero.lerp(sim.beast, 0.25).round()
 		camera.zoom = Vector2.ONE
-	else:  # 實驗: 鏡頭放在兩人中間, 拉遠到兩人都裝得下 (最遠 0.6 倍)
-		var a: Vector2 = sim.beast if sim.down > 0.0 else sim.hero
-		var b: Vector2 = sim.beast if sim.p2.down > 0.0 else sim.p2.hero
-		camera.position = a.lerp(b, 0.5).round()
-		var span := (a - b).abs() + Vector2(240, 240)
+	else:  # 實驗: 鏡頭放在所有人中間, 拉遠到大家都裝得下 (最遠 0.5 倍); 倒下的人改看巨獸
+		var box := Rect2(sim.beast if sim.down > 0.0 else sim.hero, Vector2.ZERO)
+		for m in sim.mates:
+			box = box.expand(sim.beast if m.down > 0.0 else m.hero)
+		camera.position = box.get_center().round()
+		var span := box.size + Vector2(240, 240)
 		var size := get_viewport_rect().size
-		var z := clampf(minf(size.x / span.x, size.y / span.y), 0.6, 1.0)
+		var z := clampf(minf(size.x / span.x, size.y / span.y), 0.5, 1.0)
 		camera.zoom = Vector2(z, z)
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * sim.quake
 	var dark := 0.0
@@ -295,15 +308,30 @@ func _process(delta: float) -> void:
 		hint.text = note
 
 
+# 實驗: 手把按鍵。戰鬥中 A/B/X/Y/LB/RB 在自己站的塔位蓋塔, Start 暫停; 選單交給 Godot 內建的手把操作
+func _unhandled_input(event: InputEvent) -> void:
+	var pad := event as InputEventJoypadButton
+	if pad == null or not pad.pressed or not started or main_menu.visible:
+		return
+	if pad.button_index == JOY_BUTTON_START:
+		pause_run()
+		return
+	var p := Input.get_connected_joypads().find(pad.device) + 2
+	if p >= 2 and p <= sim.party() and PAD_BUILD.has(pad.button_index):
+		sim.swap(p - 1)
+		try_build(PAD_BUILD[pad.button_index])
+		sim.swap(p - 1)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if code == KEY_F2 and not started:  # 實驗: 在城鎮按 F2 切換 2 人
-		two_players = not two_players
+	if code == KEY_F2 and not started:  # 實驗: 在城鎮按 F2 切換人數 1→2→3→4→1
+		players = players % 4 + 1
 		town.refresh()
-		play("build" if two_players else "deny", 0.0)
+		play("build" if players > 1 else "deny", 0.0)
 		if main_menu.visible and main_menu.current == "gate":
 			main_menu.show_page("gate")
 		return
@@ -327,10 +355,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if code == KEY_ESCAPE:
 		pause_run()
 		return
-	if not sim.p2.is_empty() and P2_BUILD.has(code):  # 實驗: 2P 在自己站的塔位蓋塔
-		sim.swap_p2()
+	if sim.party() > 1 and P2_BUILD.has(code):  # 實驗: 2P 在自己站的塔位蓋塔
+		sim.swap(1)
 		try_build(P2_BUILD[code])
-		sim.swap_p2()
+		sim.swap(1)
 		return
 	if code == KEY_1:
 		try_build("箭塔")

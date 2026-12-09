@@ -70,16 +70,19 @@ static func world(g: Game) -> void:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
 	hero(g, now)
-	if not g.sim.p2.is_empty():  # 實驗: 2P 借用同一個畫法
+	if g.sim.party() > 1:  # 實驗: 隊友借用同一個畫法, 頭上標 1P～4P
 		var face := g.face_left
-		g.face_left = g.face_left2
-		g.sim.swap_p2()
-		hero(g, now)
-		g.sim.swap_p2()
+		for who in range(1, g.sim.party()):
+			g.face_left = g.mate_face[who - 1]
+			g.sim.swap(who)
+			hero(g, now)
+			g.sim.swap(who)
 		g.face_left = face
-		for tag in [[g.sim.hero, g.sim.down, "1P"], [g.sim.p2.hero, g.sim.p2.down, "2P"]]:  # 頭上標 1P／2P
-			if tag[1] <= 0.0:
-				g.draw_string(ThemeDB.fallback_font, tag[0] + Vector2(-10, -38), tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		for who in g.sim.party():
+			g.sim.swap(who)
+			if g.sim.down <= 0.0:
+				g.draw_string(ThemeDB.fallback_font, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PLAYER_COLORS[who])
+			g.sim.swap(who)
 	fx(g)
 
 
@@ -126,7 +129,7 @@ static func beast(g: Game, now: float) -> void:
 		var at := sim.slot_pos(i)
 		var t: Sim.Tower = sim.tower_at(i)
 		if t == null:
-			var near := sim.slot_near_hero() == i or sim.slot_near_p2() == i
+			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)
 			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 		else:
 			var color: Color = TOWER_COLORS[t.kind]  # 佔位: 之後換塔的美術
@@ -220,6 +223,9 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	var font := ThemeDB.fallback_font
 	g.draw_string_outline(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
 	g.draw_string(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
+
+
+const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # 實驗: 1P～4P 的標示顏色
 
 
 static func hero(g: Game, now: float) -> void:

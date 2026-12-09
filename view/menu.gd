@@ -205,11 +205,10 @@ func clear(id: String) -> VBoxContainer:
 func show_levelup() -> void:
 	var p := clear("levelup")
 	var sim = g.sim
-	var for_p2: bool = sim.picks_owner == 1
-	if not sim.p2.is_empty():  # 實驗: 兩人輪流選
-		p.add_child(text("輪到 %s 選（%s）" % ["2P" if for_p2 else "1P", sim.p2.hero_kind if for_p2 else sim.hero_kind], 20))
-	if for_p2:
-		sim.swap_p2()
+	var who: int = maxi(sim.picks_owner, 0)
+	sim.swap(who)  # 實驗: 選項、等級顯示照輪到的人
+	if sim.party() > 1:
+		p.add_child(text("輪到 %dP 選（%s）" % [who + 1, sim.hero_kind], 20))
 	for i in sim.picks.size():
 		var id: String = sim.picks[i]
 		var note: String = D.SNACKS[id] if D.SNACKS.has(id) else D.PASSIVES[id] if D.PASSIVES.has(id) else D.WEAPONS[id]
@@ -228,8 +227,7 @@ func show_levelup() -> void:
 	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
 	again.custom_minimum_size.x = 520
 	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
-	if for_p2:
-		sim.swap_p2()
+	sim.swap(who)
 	show_page("levelup")
 
 
@@ -297,7 +295,7 @@ func gate_text() -> String:
 		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
 	if g.progress.threat > 0:
 		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
-	t += "\n\n【實驗】2 人：%s（按 F2 切換；1P 用 WASD，2P 用方向鍵、固定是鬥士）" % ("開" if g.two_players else "關")
+	t += "\n\n【實驗】人數：%d（按 F2 切換 1～4 人）\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵或第 1 支手把，小鍵盤 1–6、7 8 9 0 - = 或手把 A B X Y LB RB 蓋塔\n3P、4P：第 2、3 支手把\n隊友自動用和 1P 不同的英雄" % g.players
 	return t
 
 

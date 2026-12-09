@@ -8,7 +8,7 @@ const Pickups := preload("res://logic/pickups.gd")
 
 
 static func scale(s: Sim) -> float:
-	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
+	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp
 
 
 static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # force: 不受怪物上限限制 (精英)
@@ -17,7 +17,7 @@ static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # 
 	var e := Sim.Enemy.new()
 	e.kind = kind
 	e.pos = pos
-	e.max_hp = D.ENEMIES[kind].hp * ((1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp if kind == D.BOSS else scale(s))  # 頭目不隨天數變強
+	e.max_hp = D.ENEMIES[kind].hp * ((1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp if kind == D.BOSS else scale(s))  # 頭目不隨天數變強
 	e.hp = e.max_hp
 	e.cd = s.rng.randf_range(0.5, D.SPIT_EVERY)
 	s.enemies.append(e)
@@ -57,7 +57,7 @@ static func spawn(s: Sim, delta: float) -> void:
 			return
 		s.wave_cd = D.WAVE_EVERY
 		var side := s.rng.randf() * TAU  # 每一波從一個方向湧來
-		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count)
+		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count * s.party_count)
 		for i in count:
 			var at := s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800)
 			add(s, night_kind(s), at)
@@ -98,7 +98,7 @@ static func night_kind(s: Sim) -> String:
 
 # 夜晚場上的怪數下限
 static func night_min(s: Sim) -> int:
-	return roundi((D.NIGHT_MIN_BASE + D.NIGHT_MIN_GROWTH * s.day) * D.DIFFICULTIES[s.difficulty].count)
+	return roundi((D.NIGHT_MIN_BASE + D.NIGHT_MIN_GROWTH * s.day) * D.DIFFICULTIES[s.difficulty].count * s.party_count)
 
 
 # 夜晚場上的怪低於下限時, 每隔一下從隨機方向補一隻, 不讓場面空掉
