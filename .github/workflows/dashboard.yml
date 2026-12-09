@@ -14,6 +14,11 @@ on:
     types: [completed]
   workflow_dispatch:
 
+# 同時有好幾個事件時只留最新的一次：兩次一起推 dashboard 分支會互相擋掉，最新的那次本來就會用最新資料重畫
+concurrency:
+  group: dashboard
+  cancel-in-progress: true
+
 permissions:
   contents: write  # 寫 dashboard 分支
   pull-requests: read
