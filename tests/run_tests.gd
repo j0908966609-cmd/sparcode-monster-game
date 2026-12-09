@@ -1000,5 +1000,24 @@ func _initialize() -> void:
 	s.take_loot()
 	s.pick(0)
 	check(s.weapons.get("飛刀", 0) <= D.WEAPON_MAX_LV, "開箱把武器升滿後, 等著選的升級選項會重出, 不會升過上限")
+	# 只剩烤肉和養分包時不能重抽; 前幾晚怪咬巨獸比較輕
+	s = fresh()
+	s.picks = ["烤肉", "養分包"]
+	s.rerolls = 2
+	check(not s.reroll() and s.rerolls == 2, "只剩烤肉和養分包時重抽沒作用, 不扣次數")
+	var bites := []
+	for d in [1, 4]:
+		s = fresh()
+		s.weapons = {}
+		s.night = true
+		s.day = d
+		s.wave_cd = 999.0
+		s.fill_cd = 999.0
+		s.hero = s.beast + Vector2(0, 2000)
+		add(s, "爬行者", s.beast + Vector2(50, 0))
+		var beast_was := s.beast_hp
+		load("res://logic/enemies.gd").move(s, 1.0)
+		bites.append(beast_was - s.beast_hp)
+	check(is_equal_approx(bites[0], bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是後期的 %.1f 倍" % D.NIGHT_BITE_START)
 	print("failed: ", failed)
 	quit(1 if failed else 0)

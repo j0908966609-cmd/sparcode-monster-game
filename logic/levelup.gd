@@ -21,7 +21,7 @@ static func gain(s: Sim, amount: int) -> void:
 
 # 重抽三選一 (每局次數有限)。成功回傳 true
 static func reroll(s: Sim) -> bool:
-	if s.picks.is_empty() or s.rerolls <= 0:
+	if s.picks.is_empty() or s.rerolls <= 0 or s.picks.all(func(p: String) -> bool: return D.SNACKS.has(p)):  # 只剩烤肉和養分包時重抽也一樣, 不扣次數
 		return false
 	s.rerolls -= 1
 	roll(s)

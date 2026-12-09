@@ -188,7 +188,7 @@ static func move(s: Sim, delta: float) -> void:
 			Hero.hurt(s, hit * delta)
 		elif target == s.beast and dist < 90 and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
-			s.beast_hp -= hit * delta * (1.0 if s.night else D.DAY_BEAST_HIT)
+			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
 
 
 static func move_bolts(s: Sim, delta: float) -> void:

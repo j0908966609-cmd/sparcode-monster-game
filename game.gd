@@ -33,6 +33,7 @@ var face_left := false
 # 局外養成
 var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通"}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
@@ -220,6 +221,8 @@ func _process(delta: float) -> void:
 		face_left = move.x < 0.0
 	if started and not main_menu.visible:
 		sim.step(delta, move.normalized())
+	if sim.paused():
+		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.reward(sim)
 		progress.bones += last_reward
@@ -234,8 +237,12 @@ func _process(delta: float) -> void:
 		main_menu.visible = true
 		main_menu.show_result()
 	elif started and not main_menu.visible and not sim.loot.is_empty():
-		main_menu.visible = true
-		main_menu.show_loot()
+		if loot_at == 0:
+			loot_at = Time.get_ticks_msec() + 450  # 先讓開箱的光圈和震動跑一下再跳出畫面
+		elif Time.get_ticks_msec() >= loot_at:
+			loot_at = 0
+			main_menu.visible = true
+			main_menu.show_loot()
 	elif started and not main_menu.visible and not sim.picks.is_empty():
 		main_menu.visible = true
 		main_menu.show_levelup()
