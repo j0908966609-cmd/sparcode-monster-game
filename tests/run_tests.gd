@@ -916,6 +916,22 @@ func _initialize() -> void:
 	for i in 70:  # 過了 FREEZE_TIME 又會動
 		s.step(0.1, Vector2.ZERO)
 	check(e.pos != e_at, "沙漏時間過了怪又會動")
+
+	# 減速: 弱的不會蓋掉還沒結束的強減速
+	s = fresh()
+	var slowed := add(s, "爬行者", s.hero + Vector2(300, 0))
+	Enemies.apply_slow(slowed, 4.0, 0.15)
+	Enemies.apply_slow(slowed, 1.5, 0.5)
+	check(is_equal_approx(slowed.slow_mul, 0.15) and is_equal_approx(slowed.slow, 4.0), "強減速中被弱減速打到, 不會變快也不會縮短")
+	Enemies.apply_slow(slowed, 6.0, 0.15)
+	check(is_equal_approx(slowed.slow, 6.0), "一樣強的減速取比較久的")
+	Enemies.apply_slow(slowed, 2.0, 0.15)
+	check(is_equal_approx(slowed.slow, 6.0), "一樣強但比較短的不會縮短時間")
+	Enemies.apply_slow(slowed, 1.0, 0.05)
+	check(is_equal_approx(slowed.slow_mul, 0.05) and is_equal_approx(slowed.slow, 1.0), "更強的減速會換上去")
+	slowed.slow = 0.0
+	Enemies.apply_slow(slowed, 1.5, 0.5)
+	check(is_equal_approx(slowed.slow_mul, 0.5) and is_equal_approx(slowed.slow, 1.5), "減速結束後弱的減速照常生效")
 	# 掉落: 機率、上限、種類
 	s = fresh()
 	for i in 20:
