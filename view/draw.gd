@@ -11,7 +11,7 @@ const HERO_COLORS := {"獵人": Color("4aa3ff"), "鬥士": Color("e0a84e")}
 
 
 # 半徑 1 的圓 (和 draw_circle 一樣切 64 片)。怪的身體、影子、眼睛共用這一個, 用變形放大搬到位置上:
-# draw_circle 每次都要重算 64 個點, 一隻怪 4 個圓就是畫怪最花時間的地方
+# draw_circle 每次都要重算 64 個點, 一隻怪 3～4 個圓, 是畫怪最花時間的地方
 static var disc: ArrayMesh
 
 
