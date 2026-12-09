@@ -16,13 +16,15 @@ static func update(g: Game) -> void:
 	if slot >= 0:
 		var t: Sim.Tower = sim.tower_at(slot)
 		if t == null:
-			tips = "塔位：1 箭塔（%d）  2 砲塔（%d）  3 冰霜塔（%d）  4 雷塔（%d）" % [D.TOWERS["箭塔"].cost, D.TOWERS["砲塔"].cost, D.TOWERS["冰霜塔"].cost, D.TOWERS["雷塔"].cost]
+			tips = "塔位：1 箭塔（%d）  2 砲塔（%d）  3 冰霜塔（%d）  4 雷塔（%d）  5 毒霧塔（%d）  6 修補塔（%d）" % [D.TOWERS["箭塔"].cost, D.TOWERS["砲塔"].cost, D.TOWERS["冰霜塔"].cost, D.TOWERS["雷塔"].cost, D.TOWERS["毒霧塔"].cost, D.TOWERS["修補塔"].cost]
 		elif t.lv < D.TOWER_MAX_LV:
 			tips = "%s Lv%d：按 1～4 升級（%d）" % [t.kind, t.lv, sim.upgrade_cost(t)]
 			if t.lv + 1 >= D.TOWER_MAX_LV:
 				tips = "%s Lv%d：按 1～4 進化成%s（%d）：%s" % [t.kind, t.lv, D.TOWER_EVOLVED[t.kind][0], sim.upgrade_cost(t), D.TOWER_EVOLVED[t.kind][1]]
 		else:
 			tips = "%s：%s" % D.TOWER_EVOLVED[t.kind]
+	elif sim.beast_hp < sim.beast_max * 0.35:
+		tips = "巨獸快撐不住了！回牠身邊清怪，有養分就蓋塔"
 	elif sim.down > 0.0:
 		tips = "倒下了，%d 秒後在巨獸旁復活" % ceili(sim.down)
 	elif sim.night and sim.boss() != null:
@@ -46,15 +48,46 @@ static func overlay(g: Game) -> void:
 	var size := c.size
 
 	# 左上：英雄、巨獸、經驗
-	panel(c, Rect2(10, 10, 300, 150))
+	panel(c, Rect2(10, 10, 340, 190))
 	meter(c, font, Vector2(22, 22), "英雄", sim.hero_hp, sim.hero_max, Color("7dff6a"))
 	meter(c, font, Vector2(22, 52), "巨獸", sim.beast_hp, sim.beast_max, Color("ffb347"))
 	meter(c, font, Vector2(22, 82), "Lv%d" % sim.level, sim.xp, sim.need(), Color("6ab8ff"))
 	c.draw_string(font, Vector2(22, 128), "身上養分 %d　背上養分 %d" % [sim.carried, sim.stored], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
+	c.draw_string(font, Vector2(22, 188), "擊殺 %d　重抽 %d" % [sim.kills, sim.rerolls], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4ecd8"))
 	var gear := PackedStringArray()
 	for w in sim.weapons:
-		gear.append(D.EVOLVED[w][0] + "★" if sim.weapons[w] >= D.WEAPON_MAX_LV and D.EVOLVED.has(w) else "%s %d" % [w, sim.weapons[w]])
-	c.draw_string(font, Vector2(22, 150), "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("e0a84e"))
+		gear.append(D.EVOLVED[w][0] + "★" if sim.evolved.has(w) else "%s %d" % [w, sim.weapons[w]])
+	c.draw_string(font, Vector2(22, 150), "武器 %d/%d　" % [sim.weapons.size(), D.WEAPON_SLOTS] + "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("e0a84e"))
+	var skills := PackedStringArray()
+	for p in sim.passives:
+		skills.append("%s %d" % [p, sim.passives[p]])
+	c.draw_string(font, Vector2(22, 169), "被動 %d/%d　" % [sim.passives.size(), D.PASSIVE_SLOTS] + "  ".join(skills), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("9fd0ff"))
+
+	# 巨獸血量低於 35%: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的小血條)
+	if sim.state == "play" and sim.beast_hp < sim.beast_max * 0.35:
+		var pulse := 0.6 + 0.3 * sin(Time.get_ticks_msec() / 150.0)
+		for i in 5:  # 往內漸淡的幾圈, 怪滿場時也看得到
+			c.draw_rect(Rect2(Vector2.ONE * (4 + i * 8), size - Vector2.ONE * (8 + i * 16)), Color(1.0, 0.15, 0.15, pulse * (1.0 - i / 5.0)), false, 8.0)
+
+	# 最上面一整條：經驗 (這類遊戲的習慣: 一眼看得到離下次升級多遠)
+	c.draw_rect(Rect2(0, 0, size.x, 7), Color("14101c"))
+	c.draw_rect(Rect2(0, 0, size.x * clampf(float(sim.xp) / maxf(sim.need(), 1.0), 0.0, 1.0), 7), Color("6ab8ff"))
+
+	# 寶箱在畫面外時, 在畫面邊緣指出方向
+	var half := size / 2.0 - Vector2(40, 40)
+	for chest in sim.chests:
+		var off: Vector2 = chest - g.camera.position
+		if absf(off.x) < half.x and absf(off.y) < half.y:
+			continue
+		var at: Vector2 = size / 2.0 + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
+		for box: Rect2 in [Rect2(0, 0, 370, 220), Rect2(size.x / 2 - 280, 0, 560, 130), Rect2(size.x - 250, size.y - 170, 250, 170)]:
+			for i in 40:  # 會壓到左上面板、計時、小地圖的話往畫面中間退
+				if not box.has_point(at):
+					break
+				at = at.move_toward(size / 2.0, 12.0)
+		var dir := off.normalized()
+		c.draw_colored_polygon(PackedVector2Array([at + dir * 16, at + dir.orthogonal() * 9, at - dir.orthogonal() * 9]), Color("ffd45e"))
+		c.draw_string(font, at - dir * 22 + Vector2(-16, 5), "寶箱", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd45e"))
 
 	# 上方中間：白天/夜晚與倒數
 	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
@@ -77,6 +110,12 @@ static func overlay(g: Game) -> void:
 		c.draw_rect(fill, Color("14101c"))
 		c.draw_rect(Rect2(fill.position, Vector2(fill.size.x * clampf(boss.hp / boss.max_hp, 0.0, 1.0), fill.size.y)), Color("d94a4a"))
 
+	# 上方中間：夜晚事件提示 (在計時和頭目血條下面)
+	if sim.alert_t > 0.0:
+		var fade := clampf(sim.alert_t / 0.5, 0.0, 1.0)
+		c.draw_string_outline(font, Vector2(0, 160), sim.alert, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, 8, Color(0.07, 0.05, 0.1, fade))
+		c.draw_string(font, Vector2(0, 160), sim.alert, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(1.0, 0.45, 0.4, fade))
+
 	# 右下：小地圖, 以巨獸為中心
 	var map := Rect2(size.x - 230, size.y - 150, 220, 140)
 	panel(c, map)
@@ -86,9 +125,18 @@ static func overlay(g: Game) -> void:
 		return v.clamp(map.position + Vector2(3, 3), map.end - Vector2(3, 3))
 	for cr in sim.crystals:
 		c.draw_rect(Rect2(to_map.call(cr.pos) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("5dffa0"))
+	for chest in sim.chests:
+		c.draw_rect(Rect2(to_map.call(chest) - Vector2(4, 4), Vector2(8, 8)), Color("ffd45e"), false, 2.0)  # 空心框, 和實心的精英分開
+	var center := map.get_center()  # 怪最多: 不經過 to_map, 同一個算式直接寫在迴圈裡
+	var low := map.position + Vector2(3, 3)
+	var high := map.end - Vector2(3, 3)
+	var beast := sim.beast
 	for e in sim.enemies:
-		var dot := 4.0 if e.kind == D.BOSS else 1.0
-		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ff5a5a"))
+		var dot := 4.0 if e.kind == D.BOSS else 2.5 if e.elite else 1.0
+		var at: Vector2 = ((e.pos - beast) / span * map.size + center).clamp(low, high)
+		c.draw_rect(Rect2(at - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ffd45e") if e.elite else Color("ff5a5a"))
+	for item in sim.pickups:  # 地上道具
+		c.draw_circle(to_map.call(item.pos), 2.0, Color.WHITE)
 	c.draw_circle(to_map.call(sim.beast), 6, Color("ffb347"))
 	c.draw_circle(to_map.call(sim.hero), 3.5, Color("7dff6a"))
 

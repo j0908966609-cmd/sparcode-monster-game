@@ -23,7 +23,7 @@ var shade := ColorRect.new()
 var fx_shots: Array = []  # [起點, 終點, 剩餘秒數]
 var fx_hits: Array = []  # [位置, 文字, 剩餘秒數]
 var fx_pops: Array = []  # [位置, 剩餘秒數]
-var fx_bursts: Array = []  # [位置, 半徑, 顏色, 剩餘秒數]
+var fx_bursts: Array = []  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
 
 var sounds := {}
 var speakers: Array[AudioStreamPlayer] = []
@@ -34,6 +34,8 @@ var face_left := false
 # 局外養成
 var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通"}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
+var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
 var settings := {"volume": 80, "fullscreen": false}
@@ -81,6 +83,7 @@ func enter_town() -> void:
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
 	last_reward = -1
+	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	clear_fx()
 	started = true
 	main_menu.visible = false
@@ -161,6 +164,14 @@ func apply_settings() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
+func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回來才不會發現巨獸已經倒了
+	# 桌機版收到的是 APPLICATION_FOCUS_OUT, 網頁版只會收到 WM_WINDOW_FOCUS_OUT, 兩個都接
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		return
+	if main_menu != null and started and not main_menu.visible:
+		pause_run()
+
+
 func pause_run() -> void:
 	main_menu.visible = true
 	main_menu.show_page("pause")
@@ -170,13 +181,26 @@ func resume_run() -> void:
 	main_menu.visible = false
 
 
+func locked() -> bool:  # 升級或開箱畫面剛跳出來的一瞬間不收按鍵
+	return Time.get_ticks_msec() < menu_lock
+
+
 func choose(i: int) -> void:  # 升級三選一
+	if locked():
+		return
 	sim.pick(i)
+	main_menu.visible = false  # 還有下一次升級或寶箱的話, _process 會接著顯示
+
+
+func take_loot() -> void:  # 開箱畫面按「收下」
+	if locked():
+		return
+	sim.take_loot()
 	main_menu.visible = false
 
 
 func reroll() -> void:  # 升級三選一的選項重抽
-	if sim.reroll():
+	if not locked() and sim.reroll():
 		main_menu.show_levelup()
 
 
@@ -209,6 +233,8 @@ func _process(delta: float) -> void:
 		face_left = move.x < 0.0
 	if started and not main_menu.visible:
 		sim.step(delta, move)
+	if sim.paused():
+		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.reward(sim)
 		progress.bones += last_reward
@@ -222,6 +248,13 @@ func _process(delta: float) -> void:
 		started = false
 		main_menu.visible = true
 		main_menu.show_result()
+	elif started and not main_menu.visible and not sim.loot.is_empty():
+		if loot_at == 0:
+			loot_at = Time.get_ticks_msec() + 450  # 先讓開箱的光圈和震動跑一下再跳出畫面
+		elif Time.get_ticks_msec() >= loot_at:
+			loot_at = 0
+			main_menu.visible = true
+			main_menu.show_loot()
 	elif started and not main_menu.visible and not sim.picks.is_empty():
 		main_menu.visible = true
 		main_menu.show_levelup()
@@ -234,13 +267,15 @@ func _process(delta: float) -> void:
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * sim.quake
 	var dark := 0.0
 	if sim.night:
-		dark = 0.55
+		dark = 0.45
 	elif sim.clock < 8.0:
-		dark = 0.55 * (1.0 - sim.clock / 8.0)  # 黃昏
+		dark = 0.45 * (1.0 - sim.clock / 8.0)  # 黃昏
 	shade.color.a = dark
 	Hud.update(self)
 	hud.queue_redraw()
 	queue_redraw()
+	if Time.get_ticks_msec() < note_until:  # 蓋塔失敗的原因, 暫時蓋過左下的提示
+		hint.text = note
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -248,12 +283,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc 和升級的數字鍵
+	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc、升級的數字鍵和開箱的收下
 		if main_menu.current == "levelup":
 			if code >= KEY_1 and code < KEY_1 + sim.picks.size():
 				choose(code - KEY_1)
 			elif code == KEY_R:
 				reroll()
+		elif main_menu.current == "loot":
+			if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1]:
+				take_loot()
 		elif code == KEY_ESCAPE:
 			main_menu.back()
 		return
@@ -266,13 +304,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		pause_run()
 		return
 	if code == KEY_1:
-		sim.build("箭塔")
+		try_build("箭塔")
 	elif code == KEY_2:
-		sim.build("砲塔")
+		try_build("砲塔")
 	elif code == KEY_3:
-		sim.build("冰霜塔")
+		try_build("冰霜塔")
 	elif code == KEY_4:
-		sim.build("雷塔")
+		try_build("雷塔")
+	elif code == KEY_5:
+		try_build("毒霧塔")
+	elif code == KEY_6:
+		try_build("修補塔")
 
 
 # ---- 手把 (鍵盤在上面的 _unhandled_key_input) ----
@@ -315,7 +357,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif act == "reroll":
 		reroll()
 	elif act.begins_with("build:"):
-		sim.build(act.trim_prefix("build:"))
+		try_build(act.trim_prefix("build:"))
 
 
 # 目前畫面上沒有按鈕被選中時 (例如從選單回到城鎮), 選第一個能按的, 手把才有地方開始移動
@@ -343,7 +385,7 @@ func take_events() -> void:
 	for p in sim.pops:
 		fx_pops.append([p, 0.35])
 	for b in sim.bursts:
-		fx_bursts.append([b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), 0.25])
+		fx_bursts.append([b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), b[3] if b.size() > 3 else 0.25, b[3] if b.size() > 3 else 0.25])  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
 	for id in sim.sounds:
 		play(id)
 	sim.clear_events()
@@ -356,7 +398,7 @@ func age_fx(delta: float) -> void:
 	fx_shots = fx_shots.filter(func(x: Array) -> bool: return x[2] > 0.0)
 	fx_hits = fx_hits.filter(func(x: Array) -> bool: return x[2] > 0.0)
 	fx_pops = fx_pops.filter(func(x: Array) -> bool: return x[1] > 0.0)
-	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[3] > 0.0)
+	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[4] > 0.0)
 
 
 func clear_fx() -> void:
@@ -364,6 +406,37 @@ func clear_fx() -> void:
 	fx_hits = []
 	fx_pops = []
 	fx_bursts = []
+
+
+# ---- 蓋塔失敗的回饋 ----
+
+var note := ""  # 暫時顯示在左下提示列的一句話
+var note_until := 0  # 顯示到這個時間 (毫秒)
+
+
+# 按了蓋塔鍵: 蓋不成而且知道原因, 就播失敗音效並在提示列寫原因
+func try_build(kind: String) -> void:
+	var why := build_block(sim, kind)
+	if sim.build(kind) or why == "":
+		return
+	note = why
+	note_until = Time.get_ticks_msec() + 1800
+	play("deny")
+
+
+# 現在按下去為什麼蓋不成 (或升不了級)。蓋得成, 或不在塔位上, 回傳空字串
+static func build_block(s: Sim, kind: String) -> String:
+	var slot := s.slot_near_hero()
+	if slot < 0 or s.state != "play":
+		return ""
+	var t: Sim.Tower = s.tower_at(slot)
+	if t == null:
+		var short: int = D.TOWERS[kind].cost - s.stored
+		return "背上養分不夠，蓋%s還差 %d" % [kind, short] if short > 0 else ""
+	if t.lv >= D.TOWER_MAX_LV:
+		return "%s已經滿級，不能再升級" % D.TOWER_EVOLVED[t.kind][0]
+	var lack := s.upgrade_cost(t) - s.stored
+	return "背上養分不夠，升級%s還差 %d" % [t.kind, lack] if lack > 0 else ""
 
 
 # 同一種聲音太密就跳過, 避免一群怪同時被打時爆音
@@ -383,4 +456,6 @@ func play(id: String, gap := 0.05) -> void:
 
 
 func _draw() -> void:
+	if town.visible:  # 城鎮的畫面把戰場整個蓋住, 不用畫
+		return
 	Draw.world(self)

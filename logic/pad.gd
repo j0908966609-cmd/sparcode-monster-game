@@ -3,7 +3,7 @@ extends RefCounted
 # 每個函式吃的都是「某一支手把」的數值, 之後多人 (D-019 提議中) 可以一人一支分開算
 
 const DEADZONE := 0.25  # 搖桿推不到這個程度當作沒推 (舊手把放開後不會剛好回到正中間)
-const BUILD := {JOY_BUTTON_A: "箭塔", JOY_BUTTON_B: "砲塔", JOY_BUTTON_X: "冰霜塔", JOY_BUTTON_Y: "雷塔"}
+const BUILD := {JOY_BUTTON_A: "箭塔", JOY_BUTTON_B: "砲塔", JOY_BUTTON_X: "冰霜塔", JOY_BUTTON_Y: "雷塔", JOY_BUTTON_LEFT_SHOULDER: "毒霧塔", JOY_BUTTON_RIGHT_SHOULDER: "修補塔"}
 const DPAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 
 
