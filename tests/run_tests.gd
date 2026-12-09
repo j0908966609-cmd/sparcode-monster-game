@@ -1174,8 +1174,23 @@ func npc_tests() -> void:
 	s.npc_on = true
 	s.known = ["獵戶"]
 	s.step(0.1, Vector2.ZERO)
-	check(s.trapped.is_empty(), "救過的人不會再出現")
+	check(s.trapped.who == "國民", "救過獵戶之後, 路邊被困的是一般國民")
+	s.hero = s.trapped.pos
+	for i in 32:
+		s.enemies.clear()
+		s.step(0.1, Vector2.ZERO)
+	for i in 100:
+		s.enemies.clear()
+		s.hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.citizens == 1 and s.rescued.is_empty(), "救回一般國民記在國民人數, 不算 NPC")
 
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	s.day = 2
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.day == 2, "沒救出來的人隔天不見, 換一位新的")
 	s = fresh()
 	s.npc_on = true
 	s.known = ["獵戶"]
@@ -1194,6 +1209,11 @@ func npc_tests() -> void:
 	check(Meta.buy_perk(progress, "藥師") and progress.bones == 150 and progress.perks == ["藥草"], "收容所買強化扣獸骨")
 	check(not Meta.buy_perk(progress, "藥師"), "同一項強化不能買兩次")
 
+	var town := {"citizens": 2, "jobs": {}}
+	check(Meta.assign(town, "農夫", 1) and Meta.assign(town, "農夫", 1) and Meta.idle(town) == 0, "派兩位國民去種田")
+	check(not Meta.assign(town, "礦工", 1), "沒有閒著的國民不能再派")
+	check(Meta.farmed(town, 100) == 120, "兩位農夫讓獸骨 +20%")
+	check(Meta.assign(town, "農夫", -1) and Meta.idle(town) == 1 and not Meta.assign(town, "礦工", -1), "叫回國民; 沒人的工作不能再減")
 	s = fresh()
 	load("res://logic/npc.gd").apply_perks(s, ["陷阱", "藥草", "操練"])
 	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")

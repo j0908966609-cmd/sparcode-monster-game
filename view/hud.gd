@@ -77,7 +77,7 @@ static func overlay(g: Game) -> void:
 	var half := size / 2.0 - Vector2(40, 40)
 	var marks := sim.chests.map(func(at: Vector2) -> Array: return [at, "寶箱", Color("ffd45e")])
 	if not sim.trapped.is_empty():  # 實驗 (D-018)
-		marks.append([sim.trapped.pos, "獵戶", Color("7fe0ff")])
+		marks.append([sim.trapped.pos, sim.trapped.who, Color("7fe0ff")])
 	if sim.captor != null:
 		marks.append([sim.captor.pos, "藥師", Color("7fe0ff")])
 	for mark: Array in marks:

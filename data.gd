@@ -198,7 +198,6 @@ const NPCS := {
 	"藥師": {"how": "被擄人怪抓走：第 2 天出現，打倒牠就救回來", "perk": "藥草", "perk_note": "英雄每秒回 0.5 點血", "cost": 50},
 	"老兵": {"how": "撐過第 3 晚：天亮時會自己來投靠", "perk": "操練", "perk_note": "武器欄 +1（最多帶 5 把）", "cost": 120},
 }
-const TRAPPED_DAY := 1  # 獵戶第幾天出現
 const TRAPPED_AHEAD := Vector2(900, 440)  # 獵戶在巨獸前方多遠、路線上下多遠 (比晶簇遠一點)
 const FREE_TIME := 3.0  # 站在被困的人旁邊幾秒才救得出來
 const FREE_REACH := 60.0
@@ -208,3 +207,10 @@ const CAPTOR_DAY := 2
 const CAPTOR_AHEAD := Vector2(800, 300)
 const VETERAN_NIGHT := 3  # 撐過第幾晚老兵來投靠
 const PERK_REGEN := 0.5
+# 實驗 (D-020 提議中): 救回的一般國民在收容所派工
+const JOBS := {
+	"農夫": "每位讓每局獸骨 +10%",
+	"礦工": "每位讓開局巨獸背上多 8 養分",
+}
+const FARM_BONUS := 0.1
+const MINE_STORED := 8

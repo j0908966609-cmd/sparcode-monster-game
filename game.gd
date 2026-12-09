@@ -34,7 +34,7 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "rescued": [], "perks": []}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "rescued": [], "perks": [], "citizens": 0, "jobs": {}}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
@@ -91,12 +91,18 @@ func start_run() -> void:
 	sim.npc_on = true  # 實驗: 救 NPC
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
+	sim.stored += D.MINE_STORED * int(progress.jobs.get("礦工", 0))  # 實驗 (D-020): 礦工
 	last_reward = -1
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	clear_fx()
 	started = true
 	main_menu.visible = false
 	town.visible = false
+
+
+func assign_job(job: String, change: int) -> void:  # 實驗 (D-020): 收容所派工
+	if Meta.assign(progress, job, change):
+		save_progress()
 
 
 func buy_perk(n: String) -> void:  # 實驗: 收容所用獸骨買救回的人開放的強化
@@ -151,6 +157,10 @@ func load_progress() -> void:
 			var list = cfg.get_value("meta", key, [])
 			if list is Array:
 				progress[key] = list
+		progress.citizens = int(cfg.get_value("meta", "citizens", 0))  # 實驗 (D-020): 救回的國民和派工
+		var jobs = cfg.get_value("meta", "jobs", {})
+		if jobs is Dictionary:
+			progress.jobs = jobs
 		var level = str(cfg.get_value("meta", "difficulty", "普通"))
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
@@ -173,6 +183,8 @@ func save_progress() -> void:
 	cfg.set_value("meta", "difficulty", progress.difficulty)
 	cfg.set_value("meta", "rescued", progress.rescued)
 	cfg.set_value("meta", "perks", progress.perks)
+	cfg.set_value("meta", "citizens", progress.citizens)
+	cfg.set_value("meta", "jobs", progress.jobs)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.save(SAVE)
@@ -259,12 +271,13 @@ func _process(delta: float) -> void:
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
-		last_reward = Meta.reward(sim)
+		last_reward = Meta.farmed(progress, Meta.reward(sim))  # 實驗 (D-020): 農夫
 		progress.bones += last_reward
 		progress.runs += 1
 		for n in sim.rescued:  # 實驗: 這局救到的人住進收容所
 			if not progress.rescued.has(n):
 				progress.rescued.append(n)
+		progress.citizens += sim.citizens
 		if sim.state == "won":
 			progress.wins += 1
 		if sim.boss_killed:

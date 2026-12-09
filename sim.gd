@@ -94,8 +94,9 @@ var weapon_slots := 4  # 最多帶幾把武器 (收容所的「操練」+1)
 var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機器人預設沒有)
 var known: Array = []  # 之前已經救回城鎮的
 var rescued: Array = []  # 這局救到的
-var trapped := {}  # 路邊被困的獵戶 {pos, t, free}
-var trapped_done := false
+var trapped := {}  # 路邊被困的人 {pos, t, free, who, day}
+var trapped_day := 0  # 最後一次出現被困的人是第幾天
+var citizens := 0  # 這局救回的一般國民 (回城後可以派工, D-020 提議中)
 var captor: Enemy = null  # 抓著藥師的擄人怪
 var captor_done := false
 
@@ -125,7 +126,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	known = []
 	rescued = []
 	trapped = {}
-	trapped_done = false
+	trapped_day = 0
+	citizens = 0
 	captor = null
 	captor_done = false
 	weapon_slots = D.WEAPON_SLOTS

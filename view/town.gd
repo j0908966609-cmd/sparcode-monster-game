@@ -32,7 +32,13 @@ func _ready() -> void:
 	add_child(scene)
 
 	var title := Label.new()
-	title.text = "城鎮"
+	title.text = "王城"  # 實驗 (D-020 提議中): 失落的王國
+	var lore := Label.new()
+	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著巨獸出征，把國民一個個帶回來。"
+	lore.add_theme_font_size_override("font_size", 16)
+	lore.add_theme_color_override("font_color", Color("b8b0c8"))
+	lore.position = Vector2(120, 30)
+	scene.add_child(lore)
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color("e0a84e"))
 	title.position = Vector2(24, 16)
@@ -75,6 +81,8 @@ func refresh() -> void:
 	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "")
 	if not g.progress.rescued.is_empty():  # 實驗 (D-018): 救回的人
 		bones.text += "\n收容所住著：" + "、".join(PackedStringArray(g.progress.rescued))
+	if g.progress.citizens > 0:  # 實驗 (D-020)
+		bones.text += "\n國民 %d 位（農夫 %d、礦工 %d）" % [g.progress.citizens, g.progress.jobs.get("農夫", 0), g.progress.jobs.get("礦工", 0)]
 	for i in BUILDINGS.size():
 		doors[i].disabled = shut(BUILDINGS[i])
 		doors[i].tooltip_text = BUILDINGS[i][3] if doors[i].disabled else ""

@@ -81,3 +81,23 @@ static func buy_perk(progress: Dictionary, npc: String) -> bool:
 	progress.bones -= D.NPCS[npc].cost
 	progress.perks.append(perk)
 	return true
+
+
+# 實驗 (D-020): 國民派工。change = +1 派一位閒著的國民去做, -1 叫一位回來
+static func assign(progress: Dictionary, job: String, change: int) -> bool:
+	var have: int = progress.jobs.get(job, 0)
+	if change > 0 and idle(progress) <= 0 or change < 0 and have <= 0:
+		return false
+	progress.jobs[job] = have + change
+	return true
+
+
+static func idle(progress: Dictionary) -> int:
+	var busy := 0
+	for job in progress.jobs:
+		busy += int(progress.jobs[job])
+	return progress.citizens - busy
+
+
+static func farmed(progress: Dictionary, reward: int) -> int:  # 農夫讓獸骨變多
+	return roundi(reward * (1.0 + D.FARM_BONUS * progress.jobs.get("農夫", 0)))

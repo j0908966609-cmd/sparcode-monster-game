@@ -282,13 +282,15 @@ func show_result() -> void:
 之後夜裡會混進%s，怪物也會更強" % [D.BOSS, g.progress.threat, D.BOSS_MINION]
 	if not sim.rescued.is_empty():  # 實驗 (D-018)
 		lines += "\n\n救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued))
+	if sim.citizens > 0:  # 實驗 (D-020)
+		lines += "\n救回國民 %d 位，可以在收容所派工" % sim.citizens
 	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d" % [maxi(g.last_reward, 0), g.progress.bones], 20))
 	button(p, "回城鎮", g.enter_town)
 	show_page("result")
 
 
 func gate_text() -> String:
-	var t := "英雄：%s（%s）\n難度：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note] + "要出城嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN
+	var t := "英雄：%s（%s）\n難度：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note] + "國王，要派英雄出征嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n路上救回流落的國民；巨獸倒下就回到王城" % D.NIGHTS_TO_WIN
 	if Meta.boss_next(g.progress):
 		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % D.BOSS
 	else:
@@ -335,6 +337,20 @@ func fill_shelter() -> void:
 				fill_shelter())
 			b.custom_minimum_size.x = 140
 			b.disabled = owned or g.progress.bones < info.cost
+		p.add_child(row)
+	# 實驗 (D-020): 救回的國民派去工作
+	p.add_child(text("國民 %d 位（閒著 %d 位）　白天路邊被困的國民救回巨獸身邊就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 18))
+	for job in D.JOBS:
+		var row := HBoxContainer.new()
+		var label := text("%s %d 位：%s" % [job, g.progress.jobs.get(job, 0), D.JOBS[job]], 18)
+		label.custom_minimum_size.x = 520
+		row.add_child(label)
+		for change in [-1, 1]:
+			var b := button(row, "－" if change < 0 else "＋", func() -> void:
+				g.assign_job(job, change)
+				fill_shelter())
+			b.custom_minimum_size.x = 60
+			b.disabled = (Meta.idle(g.progress) <= 0) if change > 0 else g.progress.jobs.get(job, 0) <= 0
 		p.add_child(row)
 	button(p, "返回", back)
 

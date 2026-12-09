@@ -75,7 +75,7 @@ static func world(g: Game) -> void:
 	fx(g)
 
 
-# 實驗 (D-018): 路邊被困的獵戶。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
+# 實驗 (D-018): 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
 	g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
@@ -86,7 +86,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		g.draw_arc(at, 34, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
 		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
 	else:
-		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), "獵戶", HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
+		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
 
 
 static func ground(g: Game) -> void:
