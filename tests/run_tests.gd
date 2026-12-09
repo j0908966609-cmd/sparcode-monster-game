@@ -1093,6 +1093,8 @@ func _initialize() -> void:
 	check(is_equal_approx(bites[0], bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是後期的 %.1f 倍" % D.NIGHT_BITE_START)
 
 	# 實驗：同螢幕多人
+	var G = load("res://game.gd")
+	check(G.pad_owners(3) == [2, 1] and G.pad_owners(2) == [1] and G.pad_owners(4) == [2, 3, 1], "手把先給沒有鍵盤的 3P、4P, 多的才給 2P")
 	s = Sim.new()
 	s.reset(1234, {"堅韌": 2})
 	s.add_mates(1)

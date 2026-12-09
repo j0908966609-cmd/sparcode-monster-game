@@ -295,7 +295,7 @@ func gate_text() -> String:
 		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
 	if g.progress.threat > 0:
 		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
-	t += "\n\n【實驗】人數：%d（按 F2 切換 1～4 人）\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵或第 1 支手把，小鍵盤 1–6、7 8 9 0 - = 或手把 A B X Y LB RB 蓋塔\n3P、4P：第 2、3 支手把\n隊友自動用和 1P 不同的英雄" % g.players
+	t += "\n\n【實驗】人數：%d（按 F2 切換 1～4 人）\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵，小鍵盤 1–6 或 7 8 9 0 - = 蓋塔\n手把：A B X Y LB RB 蓋塔、Start 暫停；手把先給 3P、4P，多的才給 2P\n%s\n隊友自動用和 1P 不同的英雄" % [g.players, g.pad_text()]
 	return t
 
 

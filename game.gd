@@ -47,6 +47,7 @@ var settings := {"volume": 80, "fullscreen": false}
 
 func _ready() -> void:
 	add_child(camera)
+	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: town.refresh())  # 實驗: 插拔手把時更新城鎮的手把分配
 	var back := CanvasLayer.new()
 	back.layer = 1
 	add_child(back)
@@ -231,12 +232,15 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 
 func _process(delta: float) -> void:
 	var pads := Input.get_connected_joypads()
-	for p in range(1, sim.party()):  # 實驗: 2P 用方向鍵或第 1 支手把, 3P、4P 用第 2、3 支手把
+	var owners := pad_owners(sim.party())
+	for p in range(1, sim.party()):  # 實驗: 2P 用方向鍵, 手把先給沒有鍵盤的 3P、4P (見 pad_owners)
 		var v := Vector2.ZERO
 		if p == 1:
 			v = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
-		if p - 1 < pads.size():
-			var d: int = pads[p - 1]
+		for i in mini(pads.size(), owners.size()):
+			if owners[i] != p:
+				continue
+			var d: int = pads[i]
 			var stick := Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
 			if stick.length() > 0.25:  # 搖桿死區
 				v += stick
@@ -308,6 +312,32 @@ func _process(delta: float) -> void:
 		hint.text = note
 
 
+# 實驗: 第 i 支手把給第幾位玩家 (1 = 2P)。1P、2P 有鍵盤 (WASD、方向鍵), 所以手把先給 3P、4P, 多的才給 2P
+# 例: 3 人 1 支手把 → 給 3P; 2 人 1 支手把 → 給 2P (方向鍵也能用)
+static func pad_owners(party: int) -> Array:
+	var order: Array = range(2, party)
+	if party >= 2:
+		order.append(1)
+	return order
+
+
+# 現在的手把分配, 給城鎮和城門顯示; 有人沒手把就提醒
+func pad_text() -> String:
+	var n := Input.get_connected_joypads().size()
+	var owners := pad_owners(players)
+	var got := PackedStringArray()
+	for i in mini(n, owners.size()):
+		got.append("手把 %d → %dP" % [i + 1, owners[i] + 1])
+	var t := "偵測到 %d 支手把" % n + ("：" + "、".join(got) if not got.is_empty() else "")
+	var missing := PackedStringArray()
+	for p in range(2, players):
+		if not owners.slice(0, n).has(p):
+			missing.append("%dP" % (p + 1))
+	if not missing.is_empty():
+		t += "\n！%s 沒有手把，不能操控" % "、".join(missing)
+	return t
+
+
 # 實驗: 手把按鍵。戰鬥中 A/B/X/Y/LB/RB 在自己站的塔位蓋塔, Start 暫停; 選單交給 Godot 內建的手把操作
 func _unhandled_input(event: InputEvent) -> void:
 	var pad := event as InputEventJoypadButton
@@ -316,11 +346,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pad.button_index == JOY_BUTTON_START:
 		pause_run()
 		return
-	var p := Input.get_connected_joypads().find(pad.device) + 2
-	if p >= 2 and p <= sim.party() and PAD_BUILD.has(pad.button_index):
-		sim.swap(p - 1)
+	var i := Input.get_connected_joypads().find(pad.device)
+	var owners := pad_owners(sim.party())
+	if i >= 0 and i < owners.size() and PAD_BUILD.has(pad.button_index):
+		sim.swap(owners[i])
 		try_build(PAD_BUILD[pad.button_index])
-		sim.swap(p - 1)
+		sim.swap(owners[i])
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

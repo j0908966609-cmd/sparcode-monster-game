@@ -74,7 +74,7 @@ func open() -> void:
 
 
 func refresh() -> void:
-	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "") + "\n【實驗】人數：%d 人（按 F2 切換 1～4 人；2P 用方向鍵或手把，3P、4P 用手把）" % g.players
+	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "") + "\n【實驗】人數：%d 人（按 F2 切換 1～4 人；1P 用 WASD，2P 用方向鍵，手把先給 3P、4P）\n%s" % [g.players, g.pad_text()]
 	scene.queue_redraw()
 
 
