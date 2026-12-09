@@ -22,12 +22,12 @@ static func open(s: Sim) -> void:
 	if not ready.is_empty():
 		var w: String = ready[s.rng.randi() % ready.size()]
 		Weapons.evolve(s, w)
-		s.bursts.append([s.hero, 260.0, Color(1.0, 0.83, 0.37)])
+		s.bursts.append([s.hero, 320.0, Color(1.0, 0.83, 0.37), 0.7])
 		s.quake = maxf(s.quake, 10.0)
 		s.sounds.append("boom")
 		s.loot.append("%s 進化成 %s" % [w, D.EVOLVED[w][0]])
 		return
-	s.bursts.append([s.hero, 120.0, Color(1.0, 0.83, 0.37)])
+	s.bursts.append([s.hero, 160.0, Color(1.0, 0.83, 0.37), 0.5])
 	s.quake = maxf(s.quake, 4.0)
 	var count := 3 if s.rng.randf() < D.CHEST_BIG_CHANCE else 1
 	var got := 0
@@ -44,8 +44,8 @@ static func open(s: Sim) -> void:
 			Levelup.add_passive(s, id)
 			s.loot.append("%s Lv%d" % [id, s.passives[id]])
 	if got == 0:
-		s.stored += D.SNACK_FOOD
-		s.loot.append("養分 +%d" % D.SNACK_FOOD)
+		s.loot_bones += D.CHEST_BONES
+		s.loot.append("獸骨 +%d（帶回城鎮）" % D.CHEST_BONES)
 	if not s.picks.is_empty():
 		Levelup.roll(s)  # 正在等升級三選一: 寶箱可能把選項裡的東西升滿了, 重新出一次 (不算重抽次數)
 

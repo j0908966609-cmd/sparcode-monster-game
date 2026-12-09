@@ -65,8 +65,9 @@ static func overlay(g: Game) -> void:
 
 	# 巨獸血量低於 35%: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的小血條)
 	if sim.state == "play" and sim.beast_hp < sim.beast_max * 0.35:
-		var pulse := 0.25 + 0.25 * sin(Time.get_ticks_msec() / 150.0)
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.2, 0.2, pulse), false, 10.0)
+		var pulse := 0.6 + 0.3 * sin(Time.get_ticks_msec() / 150.0)
+		for i in 5:  # 往內漸淡的幾圈, 怪滿場時也看得到
+			c.draw_rect(Rect2(Vector2.ONE * (4 + i * 8), size - Vector2.ONE * (8 + i * 16)), Color(1.0, 0.15, 0.15, pulse * (1.0 - i / 5.0)), false, 8.0)
 
 	# 最上面一整條：經驗 (這類遊戲的習慣: 一眼看得到離下次升級多遠)
 	c.draw_rect(Rect2(0, 0, size.x, 7), Color("14101c"))
