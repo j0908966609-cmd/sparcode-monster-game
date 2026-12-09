@@ -4,14 +4,15 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Hero := preload("res://logic/hero.gd")
+const Pickups := preload("res://logic/pickups.gd")
 
 
 static func scale(s: Sim) -> float:
-	return (1.0 + D.HP_PER_DAY * (s.day - 1)) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
+	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
 
 
-static func add(s: Sim, kind: String, pos: Vector2) -> void:
-	if s.enemies.size() >= D.ENEMY_CAP and kind != D.BOSS:
+static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # force: 不受怪物上限限制 (精英)
+	if s.enemies.size() >= D.ENEMY_CAP and kind != D.BOSS and not force:
 		return
 	var e := Sim.Enemy.new()
 	e.kind = kind
@@ -22,8 +23,35 @@ static func add(s: Sim, kind: String, pos: Vector2) -> void:
 	s.enemies.append(e)
 
 
+# 精英: 血量 ×ELITE_HP、不會被擊退, 死掉掉寶箱和額外經驗
+static func add_elite(s: Sim, kind: String, pos: Vector2) -> void:
+	add(s, kind, pos, true)
+	var e: Sim.Enemy = s.enemies.back()
+	e.elite = true
+	e.max_hp *= D.ELITE_HP
+	e.hp = e.max_hp
+
+
+# 每個夜晚過一半時從隨機方向來一隻精英; 第 2 天起白天開始後不久在巨獸前方路上放一隻 (靠近才醒)
+static func spawn_elite(s: Sim) -> void:
+	if s.elite_done:
+		return
+	var kind := "重甲" if s.day <= 2 or s.threat <= 0 or s.rng.randf() < 0.5 else D.BOSS_MINION  # 角獸要打倒過頭目才會出現
+	if s.night:
+		if s.clock > D.NIGHT_LEN / 2.0:
+			return
+		add_elite(s, kind, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * 700)
+	else:
+		if s.day < 2 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
+			return
+		add_elite(s, kind, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100)))
+	s.elite_done = true
+
+
 static func spawn(s: Sim, delta: float) -> void:
 	if s.night:
+		night_events(s)
+		fill(s, delta)
 		s.wave_cd -= delta
 		if s.wave_cd > 0.0:
 			return
@@ -32,35 +60,83 @@ static func spawn(s: Sim, delta: float) -> void:
 		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count)
 		for i in count:
 			var at := s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800)
-			var roll := s.rng.randf()
-			var kind := "爬行者"
-			if roll < 0.12 + 0.03 * s.day:
-				kind = "重甲"
-			elif roll < 0.35:
-				kind = "衝鋒者"
-			elif roll < 0.5 and s.day >= 2:
-				kind = "吐酸者"
-			elif roll < 0.58 and s.day >= 2:
-				kind = "分裂者"
-			elif roll < 0.65 and s.day >= 3:
-				kind = "自爆蟲"
-			elif roll < 0.70 and s.day >= 3:
-				kind = "治療者"
-			if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
-				kind = D.BOSS_MINION
-			add(s, kind, at)
+			add(s, night_kind(s), at)
 	else:
 		s.spawn_cd -= delta
 		if s.spawn_cd > 0.0:
 			return
 		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4)
-		# 白天零星的怪, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
+		# 白天的怪一小群一小群, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
 		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - 900)
 		var at := Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH))
-		add(s, "吐酸者" if s.rng.randf() < 0.2 and s.day >= 2 else "爬行者", at)
+		var spitter := s.rng.randf() < 0.2 and s.day >= 2  # 每群最多 1 隻吐酸者
+		for i in D.DAY_PACK_BASE + s.day:
+			var off := Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, D.DAY_PACK_SPREAD) if i > 0 else Vector2.ZERO
+			add(s, "吐酸者" if spitter and i == 0 else "爬行者", at + off)
+
+
+# 夜晚的怪是哪一種 (每波的怪和補進來的怪共用)
+static func night_kind(s: Sim) -> String:
+	var roll := s.rng.randf()
+	var kind := "爬行者"
+	if roll < 0.12 + 0.03 * s.day:
+		kind = "重甲"
+	elif roll < 0.35:
+		kind = "衝鋒者"
+	elif roll < 0.5 and s.day >= 2:
+		kind = "吐酸者"
+	elif roll < 0.58 and s.day >= 2:
+		kind = "分裂者"
+	elif roll < 0.65 and s.day >= 3:
+		kind = "自爆蟲"
+	elif roll < 0.70 and s.day >= 3:
+		kind = "治療者"
+	if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
+		kind = D.BOSS_MINION
+	return kind
+
+
+# 夜晚場上的怪數下限
+static func night_min(s: Sim) -> int:
+	return roundi((D.NIGHT_MIN_BASE + D.NIGHT_MIN_GROWTH * s.day) * D.DIFFICULTIES[s.difficulty].count)
+
+
+# 夜晚場上的怪低於下限時, 每隔一下從隨機方向補一隻, 不讓場面空掉
+static func fill(s: Sim, delta: float) -> void:
+	s.fill_cd -= delta
+	if s.fill_cd > 0.0 or s.enemies.size() >= night_min(s):
+		return
+	s.fill_cd = D.NIGHT_FILL_EVERY
+	add(s, night_kind(s), s.beast + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(650, 800))
+
+
+# 夜晚事件, 每晚各一次: 過 1/3 時「包圍」, 第 CHARGE_FROM_DAY 天起過 2/3 時再加「衝鋒隊」
+static func night_events(s: Sim) -> void:
+	var passed := D.NIGHT_LEN - s.clock
+	if passed >= D.NIGHT_LEN / 3.0 and not s.events_done.has("包圍"):
+		s.events_done.append("包圍")
+		var count: int = D.RING_BASE + D.RING_GROWTH * s.day
+		var turn := s.rng.randf() * TAU
+		for i in count:  # 一圈爬行者同時從四面八方出現
+			add(s, "爬行者", s.beast + Vector2.from_angle(turn + TAU * i / count) * D.RING_REACH)
+		announce(s, "包圍！")
+	if s.day >= D.CHARGE_FROM_DAY and passed >= D.NIGHT_LEN * 2.0 / 3.0 and not s.events_done.has("衝鋒隊"):
+		s.events_done.append("衝鋒隊")
+		var count: int = D.CHARGE_BASE + D.CHARGE_GROWTH * s.day
+		var side := Vector2.from_angle(s.rng.randf() * TAU)
+		for i in count:  # 一排衝鋒者從同一側衝過來
+			add(s, "衝鋒者", s.beast + side * D.RING_REACH + side.orthogonal() * (i - (count - 1) / 2.0) * 36.0)
+		announce(s, "衝鋒隊！")
+
+
+static func announce(s: Sim, text: String) -> void:
+	s.alert = text
+	s.alert_t = D.ALERT_TIME
+	s.sounds.append("dusk")
 
 
 static func move(s: Sim, delta: float) -> void:
+	var biting := 0  # 這一幀已經有幾隻在咬巨獸
 	for e: Sim.Enemy in s.enemies.duplicate():  # 自爆蟲會在迴圈中消失
 		var info: Dictionary = D.ENEMIES[e.kind]
 		e.flash = maxf(0.0, e.flash - delta)
@@ -68,6 +144,9 @@ static func move(s: Sim, delta: float) -> void:
 		if e.kb != Vector2.ZERO:
 			e.pos += e.kb * delta
 			e.kb = e.kb.move_toward(Vector2.ZERO, 1400 * delta)
+		if e.freeze > 0.0:  # 被沙漏停住: 什麼都不能做
+			e.freeze -= delta
+			continue
 		if not s.night and not e.awake:
 			if e.pos.distance_to(s.hero) < D.DAY_AGGRO or e.pos.distance_to(s.beast) < D.DAY_AGGRO:
 				e.awake = true
@@ -98,16 +177,18 @@ static func move(s: Sim, delta: float) -> void:
 				e.cd = D.HEAL_EVERY
 				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6)])
 				for o in s.enemies:
-					if o.pos.distance_to(e.pos) < D.HEAL_REACH:
+					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and o.kind != D.BOSS:  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
 		if e.kind == "自爆蟲" and dist < info.size + 30:
 			blast(s, e)
 			continue
 		e.pos += e.pos.direction_to(target) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * delta
+		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
-			Hero.hurt(s, info.hit * delta)
-		elif target == s.beast and dist < 90:
-			s.beast_hp -= info.hit * delta
+			Hero.hurt(s, hit * delta)
+		elif target == s.beast and dist < 90 and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
+			biting += 1
+			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
 
 
 static func move_bolts(s: Sim, delta: float) -> void:
@@ -122,12 +203,14 @@ static func move_bolts(s: Sim, delta: float) -> void:
 
 # from: 攻擊從哪裡來, 怪會往反方向退; 不給就不退
 static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
+	if e.hp <= 0.0:
+		return  # 已經死了 (同一次攻擊打到兩次), 不要再算一次擊殺和掉落
 	e.hp -= amount
 	e.flash = 0.1
 	if s.hits.size() < 80:
 		s.hits.append([e.pos, amount])
 	s.sounds.append("hit")
-	if from != null and from != e.pos and e.kind != D.BOSS:  # 頭目不會被擊退
+	if from != null and from != e.pos and e.kind != D.BOSS and not e.elite:  # 頭目和精英不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
@@ -139,10 +222,13 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0])
 			s.quake = 12.0
-		for i in D.ENEMIES[e.kind].xp:
+		if e.elite or e.kind == D.BOSS:  # 精英和頭目死掉留下寶箱
+			s.chests.append(e.pos)
+		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
 		s.sounds.append("kill")
+		Pickups.drop(s, e.pos, D.PICKUP_FROM_KILL)
 		if e.pos.distance_to(s.hero) < 320:
 			s.quake = maxf(s.quake, 1.5)
 

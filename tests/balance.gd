@@ -15,7 +15,7 @@ const DT := 0.05
 # 跑一局，回傳這局的指標
 func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String, boss := false, threat := 0) -> Dictionary:
 	var s := Sim.new()
-	s.reset(seed_value, upgrades, boss, threat, [], hero, difficulty)
+	s.reset(seed_value, upgrades, boss, threat, D.UNLOCKS.keys() if upgrades.is_empty() else [], hero, difficulty)  # 沒強化的新手還沒在鐵匠鋪解鎖武器
 	var bot := Bot.new()
 	var t := 0.0
 	var level_times: Array[float] = []
@@ -25,18 +25,26 @@ func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String
 	var downs := 0
 	var was_down := false
 	var last_level := s.level
+	var span := {true: 0.0, false: 0.0}  # 夜晚／白天各過了幾秒、殺了幾隻
+	var slain := {true: 0, false: 0}
+	var last_kills := 0
+	var chests := 0  # 開了幾次寶箱
 	while s.state == "play" and t < 1200.0:
 		s.step(DT, bot.move(s))
+		if not s.loot.is_empty():
+			chests += 1
+			s.take_loot()
 		if not s.picks.is_empty():
 			s.pick(bot.choose(s))
 		if s.level != last_level:
 			for i in s.level - last_level:
 				level_times.append(t)
 			last_level = s.level
-		if evolve_time < 0.0:
-			for w in s.weapons:
-				if s.weapons[w] >= D.WEAPON_MAX_LV:
-					evolve_time = t
+		if evolve_time < 0.0 and not s.evolved.is_empty():
+			evolve_time = t
+		span[s.night] += DT
+		slain[s.night] += s.kills - last_kills
+		last_kills = s.kills
 		peak = maxi(peak, s.enemies.size())
 		if s.night:
 			peak_night[s.day] = maxi(peak_night.get(s.day, 0), s.enemies.size())
@@ -48,7 +56,8 @@ func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String
 	return {
 		"won": s.state == "won", "time": t, "day": s.day, "level": s.level, "levels": level_times,
 		"evolve": evolve_time, "peak": peak, "peak_night": peak_night, "downs": downs, "kills": s.kills,
-		"bones": Meta.reward(s), "towers": s.towers.size(), "weapons": s.weapons.duplicate(),
+		"bones": Meta.reward(s), "day_kpm": slain[false] / maxf(span[false], 1.0) * 60.0, "night_kpm": slain[true] / maxf(span[true], 1.0) * 60.0, "towers": s.towers.size(), "weapons": s.weapons.duplicate(),
+		"chests": chests, "evolved": s.evolved.size(),
 	}
 
 
@@ -88,7 +97,15 @@ func scenario(name: String, n: int, upgrades: Dictionary, hero := "獵人", diff
 	var times: Array = []
 	var downs: Array = []
 	var p5: Array = []
+	var chests: Array = []
+	var day_kpm: Array = []
+	var night_kpm: Array = []
+	var evolved: Array = []
 	for r in runs:
+		chests.append(r.chests)
+		day_kpm.append(r.day_kpm)
+		night_kpm.append(r.night_kpm)
+		evolved.append(r.evolved)
 		var lv: Array = r.levels
 		if not lv.is_empty():
 			first.append(lv[0])
@@ -108,10 +125,11 @@ func scenario(name: String, n: int, upgrades: Dictionary, hero := "獵人", diff
 		"first_level": median(first), "level_gap": avg(gaps), "level_ups": avg(counts),
 		"evolve_rate": float(evolve.size()) / n, "evolve_time": median(evolve),
 		"peak": avg(peaks), "peak_last_night": avg(p5), "bones": avg(bones), "time": avg(times), "downs": avg(downs),
+		"chests": avg(chests), "day_kpm": avg(day_kpm), "night_kpm": avg(night_kpm), "evolved": avg(evolved),
 	}
-	print("%-14s 勝率 %3d%%  輸在第幾晚 %-22s 時長 %4ds  首次升級 %4.1fs  升級間隔 %4.1fs  升級次數 %4.1f  進化 %3d%% (%3ds)  同屏最多 %3d（最後一晚 %3d）  獸骨 %3d  倒下 %3.1f" % [
+	print("%-14s 勝率 %3d%%  輸在第幾晚 %-22s 時長 %4ds  首次升級 %4.1fs  升級間隔 %4.1fs  升級次數 %4.1f  進化 %3d%% (%3ds)  同屏最多 %3d（最後一晚 %3d）  獸骨 %3d  倒下 %3.1f  寶箱 %3.1f  進化把數 %3.1f  每分鐘擊殺 白天 %d／夜晚 %d" % [
 		name, roundi(out.win * 100), str(lost_day), int(out.time), out.first_level, out.level_gap, out.level_ups,
-		roundi(out.evolve_rate * 100), int(out.evolve_time), int(out.peak), int(out.peak_last_night), int(out.bones), out.downs])
+		roundi(out.evolve_rate * 100), int(out.evolve_time), int(out.peak), int(out.peak_last_night), int(out.bones), out.downs, out.chests, out.evolved, int(out.day_kpm), int(out.night_kpm)])
 	return out
 
 
@@ -156,9 +174,9 @@ func _initialize() -> void:
 	var goals := [
 		["A1 第一次升級 ≤ 20 秒", rookie.first_level <= 20.0, "%.1f 秒" % rookie.first_level],
 		["A2 升級間隔 18–30 秒", mid.level_gap >= 18.0 and mid.level_gap <= 30.0 and rookie.level_gap <= 30.0, "新手 %.1f／強化2 %.1f 秒" % [rookie.level_gap, mid.level_gap]],
-		["A3 升級次數 18–30（強化2）", mid.level_ups >= 18.0 and mid.level_ups <= 30.0, "%.1f 次" % mid.level_ups],
+		["A3 升級次數 28–40（強化2）", mid.level_ups >= 28.0 and mid.level_ups <= 40.0, "%.1f 次" % mid.level_ups],
 		["A4 進化 ≥ 60%、240–420 秒（強化2）", mid.evolve_rate >= 0.6 and mid.evolve_time >= 240.0 and mid.evolve_time <= 420.0, "%d%%、%d 秒" % [roundi(mid.evolve_rate * 100), int(mid.evolve_time)]],
-		["A5 最後一晚同屏 120–280（強化5）", full.peak_last_night >= 120.0 and full.peak_last_night <= 280.0, "%d 隻" % int(full.peak_last_night)],
+		["A5 最後一晚同屏 120–300（強化5）", full.peak_last_night >= 120.0 and full.peak_last_night <= 300.0, "%d 隻" % int(full.peak_last_night)],
 		["B1 新手勝率 5–30%、輸在第 3 晚後 ≥ 70%", rookie.win >= 0.05 and rookie.win <= 0.3 and (lost == 0 or float(late) / lost >= 0.7), "%d%%、%d/%d" % [roundi(rookie.win * 100), late, lost]],
 		["B2 強化2 勝率 30–65%", mid.win >= 0.3 and mid.win <= 0.65, "%d%%" % roundi(mid.win * 100)],
 		["B3 強化5 勝率 ≥ 80%", full.win >= 0.8, "%d%%" % roundi(full.win * 100)],
