@@ -60,8 +60,10 @@ jobs:
           timeout 300 ~/godot/godot --headless --path . --export-release Web build/web/index.html
           test -s build/web/index.wasm
 
+      # zopfli：壓得比一般 gzip 小約 4%，格式一樣，瀏覽器不用多做事（fonttools 團隊維護的套件）
       - name: 包成一個檔案
         run: |
+          pip install -q zopfli
           when="$(TZ=Asia/Taipei date '+%m/%d %H:%M')"
           python3 .github/scripts/bundle_play.py build/web "$RUNNER_TEMP/play.html" "$when"
           python3 - "$RUNNER_TEMP/info.json" "$when" <<'EOF'

@@ -30,12 +30,22 @@ def script_safe(text):
     return text.replace("</script", "<\\/script")
 
 
+def compress(data):
+    # 有裝 zopfli 就用它壓：一樣是 gzip 格式（瀏覽器照樣用內建的解壓縮），但多花約一分半鐘，
+    # 換來小約 4%。沒裝（例如在自己電腦上跑）就用一般的 gzip，結果一樣能玩。
+    try:
+        import zopfli.gzip
+    except ImportError:
+        return gzip.compress(data, 9)
+    return zopfli.gzip.compress(data, numiterations=5)
+
+
 def bundle(src, label):
     page = read(os.path.join(src, "index.html"))
     files = {}
     for name in sorted(os.listdir(src)):
         if name.endswith((".wasm", ".pck")):
-            files[name] = b64(gzip.compress(read(os.path.join(src, name), "rb"), 9))
+            files[name] = b64(compress(read(os.path.join(src, name), "rb")))
     worklets = {name: b64(read(os.path.join(src, name), "rb"))
                 for name in sorted(os.listdir(src)) if name.endswith(".worklet.js")}
 
