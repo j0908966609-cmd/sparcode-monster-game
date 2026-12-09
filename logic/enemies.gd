@@ -139,6 +139,7 @@ static func announce(s: Sim, text: String) -> void:
 
 
 static func move(s: Sim, delta: float) -> void:
+	var biting := 0  # 這一幀已經有幾隻在咬巨獸
 	for e: Sim.Enemy in s.enemies.duplicate():  # 自爆蟲會在迴圈中消失
 		var info: Dictionary = D.ENEMIES[e.kind]
 		e.flash = maxf(0.0, e.flash - delta)
@@ -185,7 +186,8 @@ static func move(s: Sim, delta: float) -> void:
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, hit * delta)
-		elif target == s.beast and dist < 90:
+		elif target == s.beast and dist < 90 and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
+			biting += 1
 			s.beast_hp -= hit * delta * (1.0 if s.night else D.DAY_BEAST_HIT)
 
 

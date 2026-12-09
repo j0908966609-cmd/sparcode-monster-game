@@ -17,7 +17,7 @@ const HERO_SPEED := 210.0
 # 英雄: 血量, 速度, 起始武器, 解鎖價格 (0 = 一開始就有)
 const HEROES := {
 	"獵人": {"hp": HERO_HP, "speed": HERO_SPEED, "weapon": "飛刀", "cost": 0, "note": "均衡，起始武器飛刀"},
-	"鬥士": {"hp": 150.0, "speed": 180.0, "weapon": "旋斧", "cost": 100, "note": "血多但比較慢，起始武器旋斧"},
+	"鬥士": {"hp": 150.0, "speed": 195.0, "weapon": "旋斧", "cost": 100, "note": "血多但比較慢，起始武器旋斧"},
 }
 const HERO_DOWN := 6.0
 const MAGNET := 70.0
@@ -47,15 +47,16 @@ const ENEMIES := {
 	"分裂者": {"hp": 30.0, "speed": 60.0, "hit": 10.0, "xp": 2, "size": 16.0, "chase": true},  # 死掉裂成兩隻爬行者
 	"自爆蟲": {"hp": 10.0, "speed": 95.0, "hit": 0.0, "xp": 2, "size": 11.0, "chase": true},  # 衝到身邊爆炸
 	"治療者": {"hp": 25.0, "speed": 48.0, "hit": 6.0, "xp": 3, "size": 14.0, "chase": false},  # 幫附近的怪回血
-	"角獸王": {"hp": 1500.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
+	"角獸王": {"hp": 5000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
-const HP_DAY_MUL := 2.0  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
+const HP_DAY_MUL := 2.2  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
 const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
-const WAVE_GROWTH := 3
+const WAVE_GROWTH := 4
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
+const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const DAY_BEAST_HIT := 0.15  # 白天的怪咬巨獸的傷害倍率 (巨獸醒著在走; 一小群怪趁英雄去採集時不該很快咬死牠)
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)

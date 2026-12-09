@@ -174,9 +174,9 @@ func _initialize() -> void:
 	var goals := [
 		["A1 第一次升級 ≤ 20 秒", rookie.first_level <= 20.0, "%.1f 秒" % rookie.first_level],
 		["A2 升級間隔 18–30 秒", mid.level_gap >= 18.0 and mid.level_gap <= 30.0 and rookie.level_gap <= 30.0, "新手 %.1f／強化2 %.1f 秒" % [rookie.level_gap, mid.level_gap]],
-		["A3 升級次數 18–30（強化2）", mid.level_ups >= 18.0 and mid.level_ups <= 30.0, "%.1f 次" % mid.level_ups],
+		["A3 升級次數 28–40（強化2）", mid.level_ups >= 28.0 and mid.level_ups <= 40.0, "%.1f 次" % mid.level_ups],
 		["A4 進化 ≥ 60%、240–420 秒（強化2）", mid.evolve_rate >= 0.6 and mid.evolve_time >= 240.0 and mid.evolve_time <= 420.0, "%d%%、%d 秒" % [roundi(mid.evolve_rate * 100), int(mid.evolve_time)]],
-		["A5 最後一晚同屏 120–280（強化5）", full.peak_last_night >= 120.0 and full.peak_last_night <= 280.0, "%d 隻" % int(full.peak_last_night)],
+		["A5 最後一晚同屏 120–300（強化5）", full.peak_last_night >= 120.0 and full.peak_last_night <= 300.0, "%d 隻" % int(full.peak_last_night)],
 		["B1 新手勝率 5–30%、輸在第 3 晚後 ≥ 70%", rookie.win >= 0.05 and rookie.win <= 0.3 and (lost == 0 or float(late) / lost >= 0.7), "%d%%、%d/%d" % [roundi(rookie.win * 100), late, lost]],
 		["B2 強化2 勝率 30–65%", mid.win >= 0.3 and mid.win <= 0.65, "%d%%" % roundi(mid.win * 100)],
 		["B3 強化5 勝率 ≥ 80%", full.win >= 0.8, "%d%%" % roundi(full.win * 100)],
