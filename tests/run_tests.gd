@@ -2,11 +2,11 @@ extends SceneTree
 # 無頭測試: godot --headless --path . -s tests/run_tests.gd
 
 const Sim := preload("res://sim.gd")
+const Game := preload("res://game.gd")
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
-const Game := preload("res://game.gd")
 
 var failed := 0
 
