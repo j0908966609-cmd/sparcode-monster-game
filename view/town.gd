@@ -66,6 +66,7 @@ func _ready() -> void:
 
 
 func enter(id: String) -> void:
+	bones.visible = false  # 選單視窗會蓋到左上的資訊, 回城鎮時 refresh() 再打開
 	g.main_menu.visible = true
 	g.main_menu.show_page({"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith", "收容所": "shelter"}[id])
 
@@ -78,6 +79,7 @@ func open() -> void:
 
 
 func refresh() -> void:
+	bones.visible = true
 	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "")
 	if not g.progress.rescued.is_empty():  # 實驗 (D-018): 救回的人
 		bones.text += "\n收容所住著：" + "、".join(PackedStringArray(g.progress.rescued))

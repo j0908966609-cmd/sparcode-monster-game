@@ -9,6 +9,7 @@ const BUILD_ORDER := ["箭塔", "砲塔", "冰霜塔", "雷塔", "箭塔", "砲�
 const DODGE := 110.0
 
 var build_order: Array = BUILD_ORDER  # 蓋塔順序; tests/balance.gd 可以換一組來比較
+var rescue := false  # 實驗 (D-018): 白天去救路邊的人、打擄人怪 (預設不救, 平衡數字照舊)
 const PASSIVE_SCORE := {"力量": 45, "急速": 42, "護甲": 35, "回復": 30, "磁力": 25, "腳程": 20}
 
 
@@ -51,6 +52,11 @@ func move(s: Sim) -> Vector2:
 				biter = e
 	if biter != null and ((s.night and goal == s.beast + Vector2(40, 120)) or (not s.night and biters >= 4)):
 		goal = biter.pos
+	if rescue and not s.night:  # 實驗 (D-018): 被困的人救出來就帶回巨獸, 擄人怪就去打
+		if not s.trapped.is_empty():
+			goal = s.beast if s.trapped.free else s.trapped.pos
+		elif s.captor != null and s.captor.pos.distance_to(s.beast) < 1000:
+			goal = s.captor.pos
 	var chest = null  # 地上有寶箱而且離巨獸不遠就去撿
 	for c in s.chests:
 		if c.distance_to(s.beast) < 700 and (chest == null or s.hero.distance_to(c) < s.hero.distance_to(chest)):
