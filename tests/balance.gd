@@ -1,0 +1,176 @@
+extends SceneTree
+# 平衡模擬：讓機器人一次跑很多局，量出節奏、難度、經濟的指標，對照 docs/設計/數值與循環.md 的目標。
+# 用法: godot --headless --path . -s tests/balance.gd            (每種情境 20 局)
+#       godot --headless --path . -s tests/balance.gd -- 60      (每種情境 60 局)
+# 不是測試：不會讓 GitHub 自動測試失敗。數字是「機器人」玩的結果，機器人大約是會躲怪、會蓋塔的新手。
+
+const Sim := preload("res://sim.gd")
+const D := preload("res://data.gd")
+const Meta := preload("res://logic/meta.gd")
+const Bot := preload("res://tests/bot.gd")
+
+const DT := 0.05
+
+
+# 跑一局，回傳這局的指標
+func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String, boss := false, threat := 0) -> Dictionary:
+	var s := Sim.new()
+	s.reset(seed_value, upgrades, boss, threat, [], hero, difficulty)
+	var bot := Bot.new()
+	var t := 0.0
+	var level_times: Array[float] = []
+	var evolve_time := -1.0
+	var peak := 0
+	var peak_night := {}
+	var downs := 0
+	var was_down := false
+	var last_level := s.level
+	while s.state == "play" and t < 1200.0:
+		s.step(DT, bot.move(s))
+		if not s.picks.is_empty():
+			s.pick(bot.choose(s))
+		if s.level != last_level:
+			for i in s.level - last_level:
+				level_times.append(t)
+			last_level = s.level
+		if evolve_time < 0.0:
+			for w in s.weapons:
+				if s.weapons[w] >= D.WEAPON_MAX_LV:
+					evolve_time = t
+		peak = maxi(peak, s.enemies.size())
+		if s.night:
+			peak_night[s.day] = maxi(peak_night.get(s.day, 0), s.enemies.size())
+		if s.down > 0.0 and not was_down:
+			downs += 1
+		was_down = s.down > 0.0
+		s.clear_events()
+		t += DT
+	return {
+		"won": s.state == "won", "time": t, "day": s.day, "level": s.level, "levels": level_times,
+		"evolve": evolve_time, "peak": peak, "peak_night": peak_night, "downs": downs, "kills": s.kills,
+		"bones": Meta.reward(s), "towers": s.towers.size(), "weapons": s.weapons.duplicate(),
+	}
+
+
+func avg(a: Array) -> float:
+	if a.is_empty():
+		return 0.0
+	var sum := 0.0
+	for v in a:
+		sum += v
+	return sum / a.size()
+
+
+func median(a: Array) -> float:
+	if a.is_empty():
+		return 0.0
+	var b := a.duplicate()
+	b.sort()
+	return b[b.size() / 2]
+
+
+# 一個情境跑 n 局，印出摘要
+func scenario(name: String, n: int, upgrades: Dictionary, hero := "獵人", difficulty := "普通", boss := false, threat := 0) -> Dictionary:
+	var runs: Array = []
+	for i in n:
+		runs.append(run(1000 + i, upgrades, hero, difficulty, boss, threat))
+	var wins := runs.filter(func(r: Dictionary) -> bool: return r.won).size()
+	var lost_day := {}
+	for r in runs:
+		if not r.won:
+			lost_day[r.day] = lost_day.get(r.day, 0) + 1
+	var first: Array = []
+	var gaps: Array = []
+	var counts: Array = []
+	var evolve: Array = []
+	var peaks: Array = []
+	var bones: Array = []
+	var times: Array = []
+	var downs: Array = []
+	var p5: Array = []
+	for r in runs:
+		var lv: Array = r.levels
+		if not lv.is_empty():
+			first.append(lv[0])
+			if lv.size() > 1:
+				gaps.append((lv.back() - lv[0]) / (lv.size() - 1))
+		counts.append(lv.size())
+		if r.evolve >= 0.0:
+			evolve.append(r.evolve)
+		peaks.append(r.peak)
+		bones.append(r.bones)
+		times.append(r.time)
+		downs.append(r.downs)
+		if r.peak_night.has(D.NIGHTS_TO_WIN):
+			p5.append(r.peak_night[D.NIGHTS_TO_WIN])
+	var out := {
+		"name": name, "n": n, "win": float(wins) / n, "lost_day": lost_day,
+		"first_level": median(first), "level_gap": avg(gaps), "level_ups": avg(counts),
+		"evolve_rate": float(evolve.size()) / n, "evolve_time": median(evolve),
+		"peak": avg(peaks), "peak_last_night": avg(p5), "bones": avg(bones), "time": avg(times), "downs": avg(downs),
+	}
+	print("%-14s 勝率 %3d%%  輸在第幾晚 %-22s 時長 %4ds  首次升級 %4.1fs  升級間隔 %4.1fs  升級次數 %4.1f  進化 %3d%% (%3ds)  同屏最多 %3d（最後一晚 %3d）  獸骨 %3d  倒下 %3.1f" % [
+		name, roundi(out.win * 100), str(lost_day), int(out.time), out.first_level, out.level_gap, out.level_ups,
+		roundi(out.evolve_rate * 100), int(out.evolve_time), int(out.peak), int(out.peak_last_night), int(out.bones), out.downs])
+	return out
+
+
+# 機器人「玩了好幾局、把獸骨花在強化上」時大概的強化等級
+func meta_at(level: int) -> Dictionary:
+	var lv := {}
+	for id in D.META:
+		lv[id] = mini(level, D.META[id].max)
+	return lv
+
+
+func _initialize() -> void:
+	var n := 20
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		n = int(args[0])
+	var started := Time.get_ticks_msec()
+	var rookie := scenario("新手 普通", n, {})
+	var fighter := scenario("新手 鬥士", n, {}, "鬥士")
+	var mid := scenario("強化2 普通", n, meta_at(2))
+	var full := scenario("強化5 普通", n, meta_at(5))
+	var hard := scenario("強化5 困難", n, meta_at(5), "獵人", "困難")
+	var boss := scenario("頭目局 強化2", n, meta_at(2), "獵人", "普通", true)
+	print("耗時 %d 秒" % ((Time.get_ticks_msec() - started) / 1000))
+
+	# 對照 docs/設計/數值與循環.md 的驗收標準
+	var late := 0
+	var lost := 0
+	for d in rookie.lost_day:
+		lost += rookie.lost_day[d]
+		if d >= 3:
+			late += rookie.lost_day[d]
+	var total := 0
+	for id in D.META:
+		for lv in D.META[id].max:
+			total += D.META[id].cost * (lv + 1)
+	for w in D.UNLOCKS:
+		total += D.UNLOCKS[w]
+	for h in D.HEROES:
+		total += D.HEROES[h].cost
+	var runs_needed := total / avg([rookie.bones, mid.bones, full.bones])
+	var goals := [
+		["A1 第一次升級 ≤ 20 秒", rookie.first_level <= 20.0, "%.1f 秒" % rookie.first_level],
+		["A2 升級間隔 18–30 秒", mid.level_gap >= 18.0 and mid.level_gap <= 30.0 and rookie.level_gap <= 30.0, "新手 %.1f／強化2 %.1f 秒" % [rookie.level_gap, mid.level_gap]],
+		["A3 升級次數 18–30（強化2）", mid.level_ups >= 18.0 and mid.level_ups <= 30.0, "%.1f 次" % mid.level_ups],
+		["A4 進化 ≥ 60%、240–420 秒（強化2）", mid.evolve_rate >= 0.6 and mid.evolve_time >= 240.0 and mid.evolve_time <= 420.0, "%d%%、%d 秒" % [roundi(mid.evolve_rate * 100), int(mid.evolve_time)]],
+		["A5 最後一晚同屏 120–280（強化5）", full.peak_last_night >= 120.0 and full.peak_last_night <= 280.0, "%d 隻" % int(full.peak_last_night)],
+		["B1 新手勝率 5–30%、輸在第 3 晚後 ≥ 70%", rookie.win >= 0.05 and rookie.win <= 0.3 and (lost == 0 or float(late) / lost >= 0.7), "%d%%、%d/%d" % [roundi(rookie.win * 100), late, lost]],
+		["B2 強化2 勝率 30–65%", mid.win >= 0.3 and mid.win <= 0.65, "%d%%" % roundi(mid.win * 100)],
+		["B3 強化5 勝率 ≥ 80%", full.win >= 0.8, "%d%%" % roundi(full.win * 100)],
+		["B4 強化5 困難 勝率 25–65%", hard.win >= 0.25 and hard.win <= 0.65, "%d%%" % roundi(hard.win * 100)],
+		["B5 頭目局 強化2 勝率 15–50%", boss.win >= 0.15 and boss.win <= 0.5, "%d%%" % roundi(boss.win * 100)],
+		["B6 鬥士和獵人勝率差 ≤ 20", absf(fighter.win - rookie.win) <= 0.2, "%d%% vs %d%%" % [roundi(fighter.win * 100), roundi(rookie.win * 100)]],
+		["C1 第一局獸骨 20–90", rookie.bones >= 20.0 and rookie.bones <= 90.0, "%d" % int(rookie.bones)],
+		["C2 全部買完 15–25 局", runs_needed >= 15.0 and runs_needed <= 25.0, "約 %.1f 局（共 %d 獸骨）" % [runs_needed, total]],
+	]
+	var passed := 0
+	for g in goals:
+		print("%s  %s：%s" % ["PASS" if g[1] else "FAIL", g[0], g[2]])
+		passed += int(g[1])
+	print("達標 %d/%d" % [passed, goals.size()])
+	quit(0)
