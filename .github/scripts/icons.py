@@ -57,6 +57,16 @@ SPRITES = {
     "衝鋒者": SHADOW + '<circle cx="12" cy="12" r="8" fill="#b0405a"/>' + EYES,
     "吐酸者": SHADOW + '<circle cx="12" cy="12" r="8" fill="#4f8a3a"/>' + EYES
               + '<circle cx="19.5" cy="15" r="2" fill="#b6ff3a"/>',
+    # 分裂者：中間的裂縫表示死掉會裂成兩隻
+    "分裂者": SHADOW + '<circle cx="12" cy="12" r="8" fill="#c27ad6"/>' + EYES
+              + '<path d="M12 4.5l-1.5 4 3 3.5-3 3.5 1.5 4" stroke="#6a3c8e" stroke-width="1.4" fill="none"/>',
+    # 自爆蟲：外面的紅圈是爆炸範圍
+    "自爆蟲": SHADOW + '<circle cx="12" cy="12" r="9.5" stroke="#ff5940" stroke-width="1.5" stroke-dasharray="2.5 2" fill="none"/>'
+              '<circle cx="12" cy="12" r="6" fill="#ff6a3d"/>' + EYES,
+    # 治療者：外面的綠圈是補血範圍
+    "治療者": SHADOW + '<circle cx="12" cy="12" r="9.5" stroke="#80ff99" stroke-width="1.5" fill="none"/>'
+              '<circle cx="12" cy="12" r="7" fill="#5fd08a"/>' + EYES
+              + '<path d="M12 14v5 M9.5 16.5h5" stroke="#f4ecd8" stroke-width="1.6"/>',
     "角獸": SHADOW + '<path d="M7.5 8L5 2.5 9.5 6.5z M16.5 8L19 2.5 14.5 6.5z" fill="#f1e3c4"/>'
             '<circle cx="12" cy="12.5" r="7.5" fill="#a8553a"/>' + EYES,
     "角獸王": SHADOW + '<path d="M6 8L2.5 1 9 5.5z M18 8l3.5-7L15 5.5z" fill="#f1e3c4"/>'
@@ -66,6 +76,10 @@ SPRITES = {
             '<path d="M12 9.5v7 M10 11.5l2-2 2 2" stroke="#5c5f6b" stroke-width="1.5" fill="none"/>',
     "砲塔": '<rect x="7" y="7" width="10" height="13" fill="#5c5f6b"/><rect x="7" y="3.5" width="2.6" height="2.6" fill="#ffd45e"/>'
             '<circle cx="12" cy="13" r="2.6" fill="#14101c"/>',
+    "冰霜塔": '<rect x="7" y="7" width="10" height="13" fill="#8fd8ff"/><rect x="7" y="3.5" width="2.6" height="2.6" fill="#ffd45e"/>'
+              '<path d="M12 9.5v7 M9 11.2l6 3.6 M9 14.8l6-3.6" stroke="#2f6f9a" stroke-width="1.4" stroke-linecap="round"/>',
+    "雷塔": '<rect x="7" y="7" width="10" height="13" fill="#b98cff"/><rect x="7" y="3.5" width="2.6" height="2.6" fill="#ffd45e"/>'
+            '<path d="M13 8.5l-3.5 5.5h2.5l-1 4.5 3.5-6h-2.5z" fill="#ffd45e"/>',
     # 武器
     "飛刀": '<path d="M5 19L15.5 8.5l3-4-4 3L4 18z" fill="#e8ecf2"/><path d="M5 19l2.5-2.5" stroke="#8a6a45" stroke-width="2.5"/>',
     "旋斧": '<circle cx="12" cy="12" r="3.5" fill="#4aa3ff"/><circle cx="12" cy="12" r="8" stroke="rgba(255,255,255,.35)" '
@@ -86,6 +100,11 @@ SPRITES = {
             'stroke-linecap="round" stroke-linejoin="round"/>',
     "磁力": '<path d="M7 5v7a5 5 0 0 0 10 0V5" stroke="#ff5a5a" stroke-width="3.5" fill="none"/>'
             '<path d="M7 5v3 M17 5v3" stroke="#e8ecf2" stroke-width="3.5"/>',
+    "護甲": '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" fill="#c9ced8"/>'
+            '<path d="M12 3v18c-4-2-7-5-7-10V6z" fill="#e8ecf2"/>',
+    "急速": '<circle cx="12" cy="13" r="7.5" stroke="#ffd45e" stroke-width="2.2" fill="none"/>'
+            '<path d="M12 13V8.5 M12 13l3.5 2 M10 3h4" stroke="#ffd45e" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+    "回復": '<path d="M9.5 4.5h5v5h5v5h-5v5h-5v-5h-5v-5h5z" fill="#7dff6a"/>',
     # 局外解鎖（一局外的永久強化）
     "堅韌": '<path d="M12 20s-7-4.3-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.7 12 20 12 20z" fill="#7dff6a"/>',
     "利爪": '<path d="M6 19c1-6 3-10 7-13 M10 20c1-5 3-8 6-10 M14 20.5c1-3 2.5-5 4.5-6" stroke="#f1e3c4" stroke-width="2.2" '
