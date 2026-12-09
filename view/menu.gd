@@ -292,7 +292,7 @@ func show_result() -> void:
 	var lines := "撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level]
 	if sim.boss_killed:
 		lines += "\n\n打倒頭目%s！威脅等級升到 %d
-之後夜裡會混進%s，怪物也會更強" % [D.BOSS, g.progress.threat, D.BOSS_MINION]
+之後夜裡會混進%s，怪物也會更強" % [sim.boss_kind, g.progress.threat, D.BOSS_MINION]
 	if not sim.rescued.is_empty():  # D-018 提議中
 		lines += "\n\n救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued))
 	if sim.citizens > 0:  # D-020 提議中
@@ -305,7 +305,7 @@ func show_result() -> void:
 func gate_text() -> String:
 	var t := "英雄：%s（%s）\n難度：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note] + "國王，要派英雄出征嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n路上救回流落的國民；巨獸倒下就回到王城" % D.NIGHTS_TO_WIN
 	if Meta.boss_next(g.progress):
-		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % D.BOSS
+		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % Meta.boss_kind(g.progress)
 	else:
 		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
 	if g.progress.threat > 0:

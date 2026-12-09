@@ -111,3 +111,7 @@ static func unlock_cost(progress: Dictionary, w: String) -> int:
 # D-020 提議中: 工匠讓酒館、鐵匠鋪變便宜。沒有派工欄位的進度 (測試、舊存檔) 照原價
 static func discount(progress: Dictionary, price: int) -> int:
 	return roundi(price * (1.0 - D.CRAFT_DISCOUNT * progress.get("jobs", {}).get("工匠", 0)))
+
+
+static func boss_kind(progress: Dictionary) -> String:  # 這次頭目局遇到哪一隻: 第幾次頭目局就輪到第幾隻
+	return D.BOSSES[(int(progress.runs) / D.BOSS_EVERY) % D.BOSSES.size()]

@@ -29,7 +29,7 @@ static func update(g: Game) -> void:
 	elif sim.down > 0.0:
 		tips = "倒下了，%d 秒後在巨獸旁復活" % ceili(sim.down)
 	elif sim.night and sim.boss() != null:
-		tips = "頭目%s來了！打倒牠天才會亮" % D.BOSS
+		tips = "頭目%s來了！打倒牠天才會亮" % sim.boss().kind
 	elif sim.night:
 		tips = "黑潮來了！守住巨獸。走到巨獸背上的塔位可以蓋塔"
 	elif sim.clock < 10.0:
@@ -136,7 +136,7 @@ static func overlay(g: Game) -> void:
 	if boss != null:
 		var bar_box := Rect2(size.x / 2 - 260, 70, 520, 40)
 		panel(c, bar_box)
-		c.draw_string(font, bar_box.position + Vector2(12, 26), D.BOSS, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ff8a8a"))
+		c.draw_string(font, bar_box.position + Vector2(12, 26), boss.kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ff8a8a"))
 		var fill := Rect2(bar_box.position + Vector2(90, 13), Vector2(bar_box.size.x - 104, 14))
 		c.draw_rect(fill, Color("14101c"))
 		c.draw_rect(Rect2(fill.position, Vector2(fill.size.x * clampf(boss.hp / boss.max_hp, 0.0, 1.0), fill.size.y)), Color("d94a4a"))
@@ -167,7 +167,7 @@ static func overlay(g: Game) -> void:
 	var high := map.end - Vector2(3, 3)
 	var beast := sim.beast
 	for e in sim.enemies:
-		var dot := 4.0 if e.kind == D.BOSS else 2.5 if e.elite else 1.0
+		var dot := 4.0 if D.ENEMIES[e.kind].get("boss", false) else 2.5 if e.elite else 1.0
 		var at: Vector2 = ((e.pos - beast) / span * map.size + center).clamp(low, high)
 		c.draw_rect(Rect2(at - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ffd45e") if e.elite else Color("ff5a5a"))
 	for item in sim.pickups:  # 地上道具

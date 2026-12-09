@@ -55,7 +55,9 @@ const ENEMIES := {
 	"飛蝠": {"hp": 14.0, "speed": 125.0, "hit": 8.0, "xp": 2, "size": 11.0, "chase": true},  # 夜裡英雄離比較遠也會追, 飛起來左右晃
 	"鑽地蟲": {"hp": 35.0, "speed": 55.0, "hit": 14.0, "xp": 3, "size": 15.0, "chase": false},  # 離巨獸遠時鑽在地下: 跑很快、不會被減速和擊退
 	"攻城蟲": {"hp": 45.0, "speed": 40.0, "hit": 0.0, "xp": 4, "size": 18.0, "chase": false},  # 停在遠處丟石頭砸巨獸
-	"角獸王": {"hp": 12000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
+	"角獸王": {"hp": 12000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 頭目
+	"深淵母巢": {"hp": 12000.0, "speed": 30.0, "hit": 35.0, "xp": 30, "size": 40.0, "chase": false, "boss": true},  # 頭目: 一直生爬行者
+	"酸霧女王": {"hp": 12000.0, "speed": 40.0, "hit": 30.0, "xp": 30, "size": 34.0, "chase": false, "boss": true},  # 頭目: 向四周放一圈酸液
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 	"擄人怪": {"hp": 100.0, "speed": 45.0, "hit": 15.0, "xp": 6, "size": 22.0, "chase": false},  # D-018 提議中: 抓著藥師, 打倒就救回來; 只由 logic/npc.gd 生出來
 }
@@ -73,7 +75,12 @@ const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這�
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
 const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
 # 頭目戰: 每 BOSS_EVERY 局一次, 最後一晚出現, 沒打倒天不會亮
-const BOSS := "角獸王"
+const BOSS := "角獸王"  # 第一隻頭目 (之後輪流, 見 BOSSES)
+const BOSSES := ["角獸王", "深淵母巢", "酸霧女王"]  # 每次頭目局輪到下一隻
+const BROOD_EVERY := 5.0  # 深淵母巢幾秒生一次小怪
+const BROOD_COUNT := 4
+const RING_EVERY := 3.5  # 酸霧女王幾秒放一圈酸液
+const RING_BOLTS := 12
 const BOSS_MINION := "角獸"
 const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率

@@ -92,6 +92,7 @@ func enter_town() -> void:
 
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
+	sim.boss_kind = Meta.boss_kind(progress)
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
