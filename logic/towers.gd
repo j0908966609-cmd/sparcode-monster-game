@@ -61,6 +61,9 @@ static func run(s: Sim, delta: float) -> void:
 		if t.cd > 0.0:
 			continue
 		var from := slot_pos(s, t.slot)
+		if t.kind == "修補塔":
+			heal(s, t, info, from)
+			continue
 		var e := Enemies.nearest(s, from, info.reach)
 		if e == null:
 			continue
@@ -80,6 +83,9 @@ static func run(s: Sim, delta: float) -> void:
 						other.slow = 1.5
 						other.slow_mul = 0.5
 					Enemies.hurt(s, other, amount, from)
+		elif t.kind == "毒霧塔":  # 留一灘毒, 由 Weapons.tick_zones 結算
+			s.shots.append([from, at])
+			s.zones.append({"pos": at, "r": 90.0 if top else 55.0, "t": 5.0 if top else 3.0, "dps": amount, "tick": 0.0})
 		elif t.kind == "雷塔":
 			Enemies.chain(s, e, from, 6 if top else 3, 150.0, amount)
 			s.sounds.append("zap")
@@ -96,3 +102,16 @@ static func run(s: Sim, delta: float) -> void:
 					o.slow = 1.5
 					o.slow_mul = 0.2 if top else 0.5
 				Enemies.hurt(s, o, amount, null if t.kind == "冰霜塔" else from)
+
+
+# 修補塔: 幫巨獸回血; 滿級 (聖泉塔) 英雄在巨獸附近時也回一半
+static func heal(s: Sim, t: Sim.Tower, info: Dictionary, from: Vector2) -> void:
+	t.cd = info.cd
+	var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1))
+	var healed := s.beast_hp < s.beast_max
+	s.beast_hp = minf(s.beast_max, s.beast_hp + amount)
+	if t.lv >= D.TOWER_MAX_LV and s.hero_hp > 0.0 and s.hero.distance_to(s.beast) < 200.0 and s.hero_hp < s.hero_max:
+		s.hero_hp = minf(s.hero_max, s.hero_hp + amount * 0.5)
+		healed = true
+	if healed:
+		s.bursts.append([from, 30.0, Color(0.5, 1.0, 0.6)])

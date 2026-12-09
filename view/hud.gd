@@ -16,7 +16,7 @@ static func update(g: Game) -> void:
 	if slot >= 0:
 		var t: Sim.Tower = sim.tower_at(slot)
 		if t == null:
-			tips = "塔位：1 箭塔（%d）  2 砲塔（%d）  3 冰霜塔（%d）  4 雷塔（%d）" % [D.TOWERS["箭塔"].cost, D.TOWERS["砲塔"].cost, D.TOWERS["冰霜塔"].cost, D.TOWERS["雷塔"].cost]
+			tips = "塔位：1 箭塔（%d）  2 砲塔（%d）  3 冰霜塔（%d）  4 雷塔（%d）  5 毒霧塔（%d）  6 修補塔（%d）" % [D.TOWERS["箭塔"].cost, D.TOWERS["砲塔"].cost, D.TOWERS["冰霜塔"].cost, D.TOWERS["雷塔"].cost, D.TOWERS["毒霧塔"].cost, D.TOWERS["修補塔"].cost]
 		elif t.lv < D.TOWER_MAX_LV:
 			tips = "%s Lv%d：按 1～4 升級（%d）" % [t.kind, t.lv, sim.upgrade_cost(t)]
 			if t.lv + 1 >= D.TOWER_MAX_LV:
