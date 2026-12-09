@@ -10,7 +10,31 @@ const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "�
 const HERO_COLORS := {"獵人": Color("4aa3ff"), "鬥士": Color("e0a84e")}
 
 
+# 半徑 1 的圓 (和 draw_circle 一樣切 64 片)。怪的身體、影子、眼睛共用這一個, 用變形放大搬到位置上:
+# draw_circle 每次都要重算 64 個點, 一隻怪 4 個圓就是畫怪最花時間的地方
+static var disc: ArrayMesh
+
+
+static func make_disc() -> ArrayMesh:
+	var points := PackedVector2Array()
+	var corners := PackedInt32Array()
+	for i in 65:
+		points.append(Vector2.from_angle(i * TAU / 64))
+	points.append(Vector2.ZERO)
+	for i in 64:
+		corners.append_array([i, i + 1, 65])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = corners
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
 static func world(g: Game) -> void:
+	if disc == null:
+		disc = make_disc()
 	var sim := g.sim
 	var now := Time.get_ticks_msec() / 1000.0
 	ground(g)
@@ -118,9 +142,7 @@ static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
 	if e.flash > 0.0:
 		color = Color.WHITE
-	g.draw_set_transform(p + Vector2(0, size), 0, Vector2(1, 0.35))
-	g.draw_circle(Vector2.ZERO, size, Color(0, 0, 0, 0.25))
-	g.draw_set_transform(Vector2.ZERO)
+	g.draw_mesh(disc, null, Transform2D(0.0, Vector2(size, size * 0.35), 0.0, p + Vector2(0, size)), Color(0, 0, 0, 0.25))
 	if kind == D.BOSS or kind == D.BOSS_MINION:  # 頭上的角
 		for side in [-1.0, 1.0]:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(side * size * 0.3, -size * 0.7), p + Vector2(side * size * 0.9, -size * 1.5), p + Vector2(side * size * 0.75, -size * 0.45)]), Color("f1e3c4"))
@@ -130,12 +152,12 @@ static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 		if e.elite:  # 精英: 金色外框
 			g.draw_rect(Rect2(p - Vector2(size, size), Vector2(size, size) * 2), Color("ffd45e"), false, 4.0)
 	else:
-		g.draw_circle(p, size, color)
+		g.draw_mesh(disc, null, Transform2D(0.0, Vector2(size, size), 0.0, p), color)
 		if e.elite:
 			g.draw_arc(p, size, 0, TAU, 32, Color("ffd45e"), 4.0)
 	var eye := maxf(2.0, size * 0.18)
-	g.draw_circle(p + Vector2(-size * 0.35, -size * 0.2), eye, Color("8ff0ff"))
-	g.draw_circle(p + Vector2(size * 0.35, -size * 0.2), eye, Color("8ff0ff"))
+	g.draw_mesh(disc, null, Transform2D(0.0, Vector2(eye, eye), 0.0, p + Vector2(-size * 0.35, -size * 0.2)), Color("8ff0ff"))
+	g.draw_mesh(disc, null, Transform2D(0.0, Vector2(eye, eye), 0.0, p + Vector2(size * 0.35, -size * 0.2)), Color("8ff0ff"))
 	if e.hp < e.max_hp and (heavy or e.elite):
 		bar(g, p + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 
