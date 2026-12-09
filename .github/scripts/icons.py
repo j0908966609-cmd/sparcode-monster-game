@@ -94,6 +94,9 @@ SPRITES = {
     "存糧": '<path d="M12 4l5 8-5 8-5-8z" fill="#59f28c"/><path d="M12 4l5 8h-10z" fill="#8cffb0"/>',
     "嗅覺": '<circle cx="12" cy="12" r="3" fill="#6ee7ff"/><circle cx="12" cy="12" r="7" stroke="#6ee7ff" '
             'stroke-dasharray="2 2.5" fill="none"/>',
+    "重抽": '<path d="M18 9a6.5 6.5 0 0 0-11.5-1.5 M6 15a6.5 6.5 0 0 0 11.5 1.5" stroke="#ffd45e" stroke-width="2.4" '
+            'fill="none" stroke-linecap="round"/><path d="M5 4v4h4 M19 20v-4h-4" stroke="#ffd45e" stroke-width="2.4" '
+            'fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
 }
 
 

@@ -5,6 +5,7 @@ const Sim := preload("res://sim.gd")
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const Gather := preload("res://logic/gather.gd")
+const Levelup := preload("res://logic/levelup.gd")
 
 var failed := 0
 
@@ -504,6 +505,20 @@ func _initialize() -> void:
 		s.clear_events()
 		t += 0.05
 	check(s.state != "play", "放著不動一局會結束（%s，%d 秒）" % [s.state, int(t)])
+
+	# 升級三選一可以重抽, 次數用完就不行; 酒館的「重抽」加次數
+	s = fresh()
+	check(s.rerolls == D.REROLLS, "每局開始有 %d 次重抽" % D.REROLLS)
+	check(not s.reroll(), "沒在升級時不能重抽")
+	s.xp = s.need()
+	s.collect(0.0)
+	Levelup.gain(s, 0)
+	check(s.picks.size() == 3 and s.reroll() and s.picks.size() == 3 and s.rerolls == D.REROLLS - 1, "升級時可以重抽")
+	s.rerolls = 0
+	check(not s.reroll(), "重抽次數用完就不能重抽")
+	s = Sim.new()
+	s.reset(1234, {"重抽": 2})
+	check(s.rerolls == D.REROLLS + 2, "酒館的重抽加次數")
 
 	# 天亮時, 夜裡留在地上的經驗寶石會飛回英雄身上
 	s = fresh()

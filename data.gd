@@ -103,6 +103,8 @@ const EVOLVED := {
 const WEAPON_SLOTS := 4
 # 升到下一級需要的經驗 = XP_BASE + XP_STEP × 目前等級
 const XP_BASE := 1
+# 升級三選一時可以重抽的次數 (每局); 酒館的「重抽」再加 (研究報告 F-DSN-02: 選項太看運氣是常見負評)
+const REROLLS := 1
 const XP_STEP := 5
 
 # 局外養成：一局結束拿獸骨, 在結算畫面買永久強化 (每級效果, 第一級價格, 最高等級)
@@ -112,6 +114,7 @@ const META := {
 	"厚甲": {"note": "巨獸血量 +120", "step": 120.0, "cost": 20, "max": 5},
 	"存糧": {"note": "開局背上養分 +10", "step": 10.0, "cost": 15, "max": 5},
 	"嗅覺": {"note": "撿東西的範圍 +15", "step": 15.0, "cost": 15, "max": 5},
+	"重抽": {"note": "每局重抽升級選項的次數 +1", "step": 1.0, "cost": 30, "max": 3},
 }
 # 難度: 怪物血量倍率, 每波數量倍率, 獸骨倍率, 說明。困難要先在普通過關一次
 const DIFFICULTIES := {

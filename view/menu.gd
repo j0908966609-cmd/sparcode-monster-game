@@ -203,6 +203,9 @@ func show_levelup() -> void:
 		var b := button(p, "%d  %s：%s" % [i + 1, id, note], g.choose.bind(i))
 		b.custom_minimum_size.x = 460
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
+	again.custom_minimum_size.x = 460
+	again.disabled = sim.rerolls <= 0
 	show_page("levelup")
 
 

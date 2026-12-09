@@ -70,6 +70,7 @@ var locked: Array = []  # 還沒在鐵匠鋪解鎖的武器, 不會出現在升�
 var level := 1
 var xp := 0
 var picks: Array[String] = []  # 非空代表升級三選一中 (遊戲暫停)
+var rerolls := 0  # 這局還能重抽升級選項幾次
 var weapons := {}  # 名稱 -> 等級
 var weapon_cd := {}
 var axe_tick := 0.0
@@ -129,6 +130,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	level = 1
 	xp = 0
 	picks = []
+	rerolls = D.REROLLS
 	weapons = {D.HEROES[hero_kind].weapon: 1}
 	weapon_cd = {}
 	enemies = []
@@ -244,6 +246,10 @@ func need() -> int:
 
 func pick(i: int) -> void:
 	Levelup.pick(self, i)
+
+
+func reroll() -> bool:
+	return Levelup.reroll(self)
 
 
 func slot_pos(i: int) -> Vector2:

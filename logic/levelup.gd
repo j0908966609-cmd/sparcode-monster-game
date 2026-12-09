@@ -15,6 +15,21 @@ static func gain(s: Sim, amount: int) -> void:
 		return
 	s.xp -= need(s)
 	s.level += 1
+	roll(s)
+	s.sounds.append("level")
+
+
+# 重抽三選一 (每局次數有限)。成功回傳 true
+static func reroll(s: Sim) -> bool:
+	if s.picks.is_empty() or s.rerolls <= 0:
+		return false
+	s.rerolls -= 1
+	roll(s)
+	return true
+
+
+# 從能選的武器和被動裡隨機挑 3 個
+static func roll(s: Sim) -> void:
 	var pool: Array[String] = []
 	for p in D.PASSIVES:
 		pool.append(p)
@@ -31,7 +46,6 @@ static func gain(s: Sim, amount: int) -> void:
 		pool[i] = pool[j]
 		pool[j] = tmp
 	s.picks = pool.slice(0, 3)
-	s.sounds.append("level")
 
 
 static func pick(s: Sim, i: int) -> void:
