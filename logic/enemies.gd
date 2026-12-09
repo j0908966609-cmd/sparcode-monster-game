@@ -201,6 +201,16 @@ static func move_bolts(s: Sim, delta: float) -> void:
 	s.bolts = s.bolts.filter(func(b: Sim.Bolt) -> bool: return b.t > 0.0)
 
 
+# 減速: 所有會讓怪變慢的東西都走這裡, 比較弱的減速不會蓋掉還沒結束的強減速
+# mul 是速度倍率, 越小越慢。比現在強就換成新的; 一樣強取比較久的; 比較弱就不理它
+static func apply_slow(e: Sim.Enemy, secs: float, mul: float) -> void:
+	if e.slow <= 0.0 or mul < e.slow_mul:
+		e.slow = secs
+		e.slow_mul = mul
+	elif is_equal_approx(mul, e.slow_mul):
+		e.slow = maxf(e.slow, secs)
+
+
 # from: 攻擊從哪裡來, 怪會往反方向退; 不給就不退
 static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if e.hp <= 0.0:

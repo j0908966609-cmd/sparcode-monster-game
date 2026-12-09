@@ -60,7 +60,6 @@ static func use(s: Sim, kind: String) -> void:
 			for e in s.enemies:
 				if e.pos.distance_to(s.hero) < D.FREEZE_REACH:
 					if e.kind == D.BOSS:
-						e.slow = D.FREEZE_TIME
-						e.slow_mul = 0.5
+						Enemies.apply_slow(e, D.FREEZE_TIME, 0.5)
 					else:
 						e.freeze = D.FREEZE_TIME

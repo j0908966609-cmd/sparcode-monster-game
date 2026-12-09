@@ -153,8 +153,7 @@ static func frost(s: Sim, w: String, lv: int) -> void:
 	for e in s.enemies.duplicate():
 		if s.hero.distance_to(e.pos) < reach:
 			any = true
-			e.slow = 4.0 if big else 2.0 + 0.4 * lv
-			e.slow_mul = 0.15 if big else 0.5
+			Enemies.apply_slow(e, 4.0 if big else 2.0 + 0.4 * lv, 0.15 if big else 0.5)
 			Enemies.hurt(s, e, (4.0 + 2.0 * lv) * s.power)
 	if not any:
 		return

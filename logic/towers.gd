@@ -80,8 +80,7 @@ static func run(s: Sim, delta: float) -> void:
 			for other in s.enemies.duplicate():
 				if at.distance_to(other.pos) < splash:
 					if top:  # 震地砲: 炸到的怪變慢
-						other.slow = 1.5
-						other.slow_mul = 0.5
+						Enemies.apply_slow(other, 1.5, 0.5)
 					Enemies.hurt(s, other, amount, from)
 		elif t.kind == "毒霧塔":  # 留一灘毒, 由 Weapons.tick_zones 結算
 			s.shots.append([from, at])
@@ -99,8 +98,7 @@ static func run(s: Sim, delta: float) -> void:
 			for o: Sim.Enemy in targets:
 				s.shots.append([from, o.pos])
 				if t.kind == "冰霜塔":
-					o.slow = 1.5
-					o.slow_mul = 0.2 if top else 0.5
+					Enemies.apply_slow(o, 1.5, 0.2 if top else 0.5)
 				Enemies.hurt(s, o, amount, null if t.kind == "冰霜塔" else from)
 
 
