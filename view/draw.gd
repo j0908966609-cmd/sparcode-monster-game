@@ -40,6 +40,7 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	ground(g)
+	mud(g)
 	var crystal_img := Sprites.pick(Sprites.ITEMS, "晶簇")
 	for c in sim.crystals:
 		var p: Vector2 = c.pos
@@ -137,6 +138,17 @@ static func ground(g: Game) -> void:
 		y += step
 	# 巨獸走過的路
 	g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))
+
+
+# 黑潮沼澤: 整片地面偏暗, 泥沼畫成深色的圓 (大小就是會變慢的範圍)
+static func mud(g: Game) -> void:
+	var sim := g.sim
+	if not D.MAPS[sim.map].mud:
+		return
+	g.draw_rect(Rect2(g.camera.position - Vector2(1200, 900) / g.camera.zoom, Vector2(2400, 1800) / g.camera.zoom), Color(0.1, 0.15, 0.2, 0.3))
+	for m in sim.mud:
+		g.draw_circle(m, D.MUD_REACH, Color(0.16, 0.2, 0.14, 0.85))
+		g.draw_circle(m + Vector2(-14, -10), D.MUD_REACH * 0.5, Color(0.22, 0.28, 0.2, 0.9))
 
 
 static func beast(g: Game, now: float) -> void:

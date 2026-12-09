@@ -3,6 +3,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
+const Terrain := preload("res://logic/terrain.gd")
 
 
 static func move(s: Sim, delta: float, dir: Vector2) -> void:
@@ -12,7 +13,7 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 			s.hero = s.beast + Vector2(0, 140)
 			s.hero_hp = s.hero_max
 		return
-	s.hero += dir.limit_length(1.0) * s.hero_speed * delta
+	s.hero += dir.limit_length(1.0) * s.hero_speed * Terrain.slow_at(s, s.hero) * delta
 	if s.hero_hp > 0.0:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + s.regen * delta)
 	if s.hero.distance_to(s.beast) < D.BEAST_REACH and s.carried > 0:
