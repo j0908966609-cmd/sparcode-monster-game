@@ -90,6 +90,7 @@ var bursts: Array = []  # [位置, 半徑]
 var sounds: Array[String] = []
 var quake := 0.0
 var hero_hit := 0.0
+var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒數
 
 
 func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
@@ -137,6 +138,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	orbs = []
 	crystals = []
 	zones = []
+	vacuum = 0.0
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 	Meta.apply(self, upgrades)
 
@@ -169,6 +171,7 @@ func step(delta: float, move: Vector2) -> void:
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
+	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
 	if beast_hp <= 0.0:
 		state = "lost"
@@ -199,6 +202,7 @@ func dawn() -> void:
 		return
 	night = false
 	day += 1
+	vacuum = D.DAWN_VACUUM  # 黑潮退去, 塔在夜裡打下的經驗全部收回來
 	clock = D.DAY_LEN
 	enemies = enemies.filter(func(e: Enemy) -> bool: return e.pos.distance_to(hero) < 400)  # 黑潮退去, 只留身邊的
 	bolts = []

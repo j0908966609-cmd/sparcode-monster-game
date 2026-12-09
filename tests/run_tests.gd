@@ -4,6 +4,7 @@ extends SceneTree
 const Sim := preload("res://sim.gd")
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
+const Gather := preload("res://logic/gather.gd")
 
 var failed := 0
 
@@ -372,10 +373,10 @@ func _initialize() -> void:
 	check(not Meta.buy(progress, "厚甲") and progress.bones == 99999, "滿級買不了")
 	s = Sim.new()
 	s.reset(1234, {"堅韌": 2, "利爪": 1, "厚甲": 1, "存糧": 3, "嗅覺": 1})
-	check(s.hero_max == D.HERO_HP + 30.0 and s.hero_hp == s.hero_max, "堅韌加英雄血量")
-	check(is_equal_approx(s.power, 1.08), "利爪加傷害")
-	check(s.beast_max == D.BEAST_HP + 80.0 and s.beast_hp == s.beast_max, "厚甲加巨獸血量")
-	check(s.stored == 18 and s.magnet == D.MAGNET + 15.0, "存糧和嗅覺")
+	check(s.hero_max == D.HERO_HP + 2 * D.META["堅韌"].step and s.hero_hp == s.hero_max, "堅韌加英雄血量")
+	check(is_equal_approx(s.power, 1.0 + D.META["利爪"].step), "利爪加傷害")
+	check(s.beast_max == D.BEAST_HP + D.META["厚甲"].step and s.beast_hp == s.beast_max, "厚甲加巨獸血量")
+	check(s.stored == 3 * int(D.META["存糧"].step) and s.magnet == D.MAGNET + D.META["嗅覺"].step, "存糧和嗅覺")
 	s.reset(1234)
 	check(s.hero_max == D.HERO_HP and s.stored == 0, "沒強化就是原本的數值")
 
@@ -503,6 +504,23 @@ func _initialize() -> void:
 		s.clear_events()
 		t += 0.05
 	check(s.state != "play", "放著不動一局會結束（%s，%d 秒）" % [s.state, int(t)])
+
+	# 天亮時, 夜裡留在地上的經驗寶石會飛回英雄身上
+	s = fresh()
+	s.night = true
+	s.clock = 0.01
+	s.gems = [s.hero + Vector2(600, 0), s.hero + Vector2(-500, 300)]
+	var xp_before := s.xp + s.level * 1000
+	for i in 80:  # 4 秒
+		s.step(0.05, Vector2.ZERO)
+		if not s.picks.is_empty():
+			s.pick(0)
+	check(s.gems.is_empty() and s.xp + s.level * 1000 > xp_before, "天亮時遠處的經驗寶石會飛回英雄（剩 %d 顆）" % s.gems.size())
+	# 打碎晶簇也會掉經驗
+	s = fresh()
+	s.crystals = [{"pos": s.hero, "hp": 1.0}]
+	Gather.gather(s, 0.1)
+	check(s.gems.size() == D.CRYSTAL_XP and s.orbs.size() == D.CRYSTAL_VALUE, "打碎晶簇掉經驗和養分")
 
 	# 簡單的機器人, 看一局能撐多久 (平衡參考, 不算測試失敗)
 	for seed_value in [7, 8, 9, 10, 11, 12]:

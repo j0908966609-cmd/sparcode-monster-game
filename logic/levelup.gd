@@ -6,7 +6,7 @@ const Sim := preload("res://sim.gd")
 
 
 static func need(s: Sim) -> int:
-	return 5 + s.level * 6
+	return D.XP_BASE + s.level * D.XP_STEP
 
 
 static func gain(s: Sim, amount: int) -> void:

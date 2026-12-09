@@ -29,6 +29,8 @@ static func gather(s: Sim, delta: float) -> void:
 			c.hp -= 30.0 * delta
 			if c.hp <= 0.0:
 				s.crystals.erase(c)
+				for i in D.CRYSTAL_XP:
+					s.gems.append(c.pos + Vector2(s.rng.randf_range(-12, 12), s.rng.randf_range(-12, 12)))
 				for i in D.CRYSTAL_VALUE:
 					s.orbs.append(c.pos + Vector2(s.rng.randf_range(-20, 20), s.rng.randf_range(-20, 20)))
 				s.sounds.append("crack")
@@ -41,7 +43,9 @@ static func collect(s: Sim, delta: float) -> void:
 	var keep: Array[Vector2] = []
 	for g in s.gems:
 		var p := g
-		if s.hero.distance_to(p) < s.magnet:
+		if s.vacuum > 0.0:
+			p = p.move_toward(s.hero, 1100 * delta)
+		elif s.hero.distance_to(p) < s.magnet:
 			p = p.move_toward(s.hero, 420 * delta)
 		if s.hero.distance_to(p) < 16:
 			got_xp += 1
