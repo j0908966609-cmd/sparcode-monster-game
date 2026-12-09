@@ -707,7 +707,7 @@ func _initialize() -> void:
 	s.weapons = {"飛刀": D.WEAPON_MAX_LV}
 	s.passives = {"力量": D.PASSIVE_MAX_LV}
 	Chest.open(s)
-	check(s.stored == D.SNACK_FOOD and s.loot.size() == 1 and s.loot[0].contains("養分"), "都滿了寶箱給養分")
+	check(s.loot_bones == D.CHEST_BONES and s.loot.size() == 1 and s.loot[0].contains("獸骨") and Meta.reward(s) >= D.CHEST_BONES, "都滿了寶箱給獸骨, 結算時算進去")
 	s = fresh()
 	s.down = 3.0
 	s.chests.append(s.hero)

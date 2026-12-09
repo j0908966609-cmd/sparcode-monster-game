@@ -2,6 +2,7 @@ extends SceneTree
 # 平衡模擬：讓機器人一次跑很多局，量出節奏、難度、經濟的指標，對照 docs/設計/數值與循環.md 的目標。
 # 用法: godot --headless --path . -s tests/balance.gd            (每種情境 20 局)
 #       godot --headless --path . -s tests/balance.gd -- 60      (每種情境 60 局)
+#       godot --headless --path . -s tests/balance.gd -- 40 箭塔,砲塔,冰霜塔,雷塔,修補塔,毒霧塔   (換一組蓋塔順序)
 # 不是測試：不會讓 GitHub 自動測試失敗。數字是「機器人」玩的結果，機器人大約是會躲怪、會蓋塔的新手。
 
 const Sim := preload("res://sim.gd")
@@ -11,12 +12,16 @@ const Bot := preload("res://tests/bot.gd")
 
 const DT := 0.05
 
+var build_order: Array = []  # 第二個參數: 用逗號分開的蓋塔順序, 例如 箭塔,砲塔,冰霜塔,雷塔,修補塔,毒霧塔
+
 
 # 跑一局，回傳這局的指標
 func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String, boss := false, threat := 0) -> Dictionary:
 	var s := Sim.new()
 	s.reset(seed_value, upgrades, boss, threat, D.UNLOCKS.keys() if upgrades.is_empty() else [], hero, difficulty)  # 沒強化的新手還沒在鐵匠鋪解鎖武器
 	var bot := Bot.new()
+	if not build_order.is_empty():
+		bot.build_order = build_order
 	var t := 0.0
 	var level_times: Array[float] = []
 	var evolve_time := -1.0
@@ -146,6 +151,9 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		n = int(args[0])
+	if args.size() > 1:
+		build_order = Array(args[1].split(","))
+		print("蓋塔順序: ", build_order)
 	var started := Time.get_ticks_msec()
 	var rookie := scenario("新手 普通", n, {})
 	var fighter := scenario("新手 鬥士", n, {}, "鬥士")

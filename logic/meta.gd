@@ -8,7 +8,7 @@ const Sim := preload("res://sim.gd")
 
 static func reward(s: Sim) -> int:
 	var days := s.day if s.state == "won" else s.day - 1
-	var bones := days * D.BONES_PER_DAY + s.kills / D.BONES_PER_KILLS
+	var bones := days * D.BONES_PER_DAY + s.kills / D.BONES_PER_KILLS + s.loot_bones
 	if s.state == "won":
 		bones += D.BONES_WIN
 	if s.boss_killed:

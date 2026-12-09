@@ -7,6 +7,8 @@ const Sim := preload("res://sim.gd")
 
 const BUILD_ORDER := ["箭塔", "砲塔", "冰霜塔", "雷塔", "箭塔", "砲塔"]
 const DODGE := 110.0
+
+var build_order: Array = BUILD_ORDER  # 蓋塔順序; tests/balance.gd 可以換一組來比較
 const PASSIVE_SCORE := {"力量": 45, "急速": 42, "護甲": 35, "回復": 30, "磁力": 25, "腳程": 20}
 
 
@@ -14,7 +16,7 @@ const PASSIVE_SCORE := {"力量": 45, "急速": 42, "護甲": 35, "回復": 30, 
 func next_build(s: Sim) -> Array:
 	for i in D.SLOTS.size():
 		if s.tower_at(i) == null:
-			var kind: String = BUILD_ORDER[i % BUILD_ORDER.size()]
+			var kind: String = build_order[i % build_order.size()]
 			return [i, kind, D.TOWERS[kind].cost]
 	var best: Sim.Tower = null
 	for t in s.towers:

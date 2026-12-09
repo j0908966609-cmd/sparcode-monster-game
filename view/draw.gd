@@ -195,7 +195,7 @@ static func fx(g: Game) -> void:
 	for s in g.fx_shots:
 		g.draw_line(s[0], s[1], Color("ffd45e"), 3)
 	for b in g.fx_bursts:
-		var grow: float = 1.0 - b[3] / 0.25
+		var grow: float = 1.0 - b[4] / b[3]
 		var tint: Color = b[2]
 		g.draw_circle(b[0], b[1] * (0.4 + 0.6 * grow), Color(tint.lightened(0.3), 0.45 * (1.0 - grow)))  # 爆炸範圍內整片閃亮
 		g.draw_arc(b[0], b[1] * (0.4 + 0.6 * grow), 0, TAU, 40, Color(tint, 1.0 - grow), 6)
