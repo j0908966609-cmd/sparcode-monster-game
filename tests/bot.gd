@@ -45,6 +45,9 @@ func move(s: Sim) -> Vector2:
 			chest = c
 	if chest != null:
 		goal = chest
+	for p in s.pickups:  # 附近有道具就順路去撿
+		if s.hero.distance_to(p.pos) < 200:
+			goal = p.pos
 	var dir := s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 	var push := Vector2.ZERO
 	for e in s.enemies:

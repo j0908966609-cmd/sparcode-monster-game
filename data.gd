@@ -146,3 +146,30 @@ const CRYSTAL_VALUE := 4  # 打碎掉幾顆養分
 const CRYSTAL_XP := 1  # 打碎掉幾顆經驗
 const DAWN_VACUUM := 3.0  # 天亮時地上的經驗寶石飛向英雄的秒數
 const ENEMY_CAP := 300
+
+# 地上道具 (docs/設計/數值與循環.md §4 F3): 打碎晶簇或殺怪有機率掉, 走過去就用掉
+const PICKUP_WEIGHTS := {"烤肉": 4, "磁石": 3, "震波": 2, "沙漏": 2}  # 種類 -> 掉出來的權重
+const PICKUP_FROM_CRYSTAL := 0.10
+const PICKUP_FROM_KILL := 0.01
+const PICKUP_CAP := 6  # 地上最多幾個
+const PICKUP_REACH := 26.0  # 英雄多近算撿到
+const PICKUP_HEAL := 30.0  # 烤肉回多少血
+const SHOCK_REACH := 450.0  # 震波的範圍
+const SHOCK_POWER := 9999.0
+const SHOCK_ELITE := 150.0  # 精英和頭目只扣這麼多
+const FREEZE_REACH := 600.0  # 沙漏的範圍
+const FREEZE_TIME := 6.0
+
+# 夜晚的怪不會斷、事件、白天怪群 (§4 F4)
+const NIGHT_MIN_BASE := 10  # 夜晚場上的怪下限 = NIGHT_MIN_BASE + NIGHT_MIN_GROWTH × 第幾天
+const NIGHT_MIN_GROWTH := 8
+const NIGHT_FILL_EVERY := 0.5  # 低於下限時每幾秒補一隻
+const RING_BASE := 12  # 「包圍」的爬行者數量 = RING_BASE + RING_GROWTH × 第幾天
+const RING_GROWTH := 6
+const RING_REACH := 720.0  # 包圍圈的半徑
+const CHARGE_FROM_DAY := 3  # 「衝鋒隊」第幾天起出現
+const CHARGE_BASE := 6  # 衝鋒隊的衝鋒者數量 = CHARGE_BASE + CHARGE_GROWTH × 第幾天
+const CHARGE_GROWTH := 3
+const ALERT_TIME := 3.0  # 事件提示顯示幾秒
+const DAY_PACK_BASE := 2  # 白天一群怪的數量 = DAY_PACK_BASE + 第幾天
+const DAY_PACK_SPREAD := 40.0  # 一群怪散開的半徑

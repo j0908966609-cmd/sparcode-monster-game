@@ -199,7 +199,7 @@ func _initialize() -> void:
 	s = fresh()
 	s.spawn_cd = 0.0
 	s.step(0.01, Vector2.ZERO)
-	check(s.enemies.size() == 1 and s.enemies[0].pos.x > s.beast.x + D.DAY_SPAWN_AHEAD.x - 10, "白天的怪生在巨獸前方的路上")
+	check(not s.enemies.is_empty() and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.pos.x > s.beast.x + D.DAY_SPAWN_AHEAD.x - 10 - D.DAY_PACK_SPREAD), "白天的怪生在巨獸前方的路上")
 
 	# 武器
 	s = fresh()
@@ -305,6 +305,7 @@ func _initialize() -> void:
 	s.night = true
 	s.weapons = {}
 	s.wave_cd = 99.0  # 不要生新的一波
+	s.fill_cd = 99.0  # 也不要補怪
 	add(s, "自爆蟲", s.hero + Vector2(30, 0))
 	var hp_before := s.hero_hp
 	s.step(0.05, Vector2.ZERO)
@@ -760,6 +761,215 @@ func _initialize() -> void:
 	check(s.paused(), "收下寶箱後還要選升級")
 	s.pick(0)
 	check(not s.paused(), "兩個都處理完遊戲繼續")
+	# ---- 地上道具 (§4 F3) ----
+	var Pickups = load("res://logic/pickups.gd")
+	var Enemies = load("res://logic/enemies.gd")
+	# 烤肉: 回血, 不超過上限
+	s = fresh()
+	s.spawn_cd = 999.0
+	s.hero_hp = 50.0
+	s.pickups = [{"pos": s.hero + Vector2(10, 0), "kind": "烤肉"}]
+	s.step(0.01, Vector2.ZERO)
+	check(s.pickups.is_empty() and is_equal_approx(s.hero_hp, 50.0 + D.PICKUP_HEAL) and s.sounds.has("pickup"), "走到烤肉上會撿起來回血")
+	s.pickups = [{"pos": s.hero + Vector2(10, 0), "kind": "烤肉"}]
+	s.hero_hp = s.hero_max - 5.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.hero_hp == s.hero_max, "烤肉回血不超過上限")
+	s.pickups = [{"pos": s.hero + Vector2(D.MAGNET - 10, 0), "kind": "烤肉"}]
+	s.step(0.5, Vector2.ZERO)
+	check(s.pickups.size() == 1 and s.pickups[0].pos == s.hero + Vector2(D.MAGNET - 10, 0), "道具不受磁力吸引")
+	s.pickups = [{"pos": s.hero, "kind": "烤肉"}]
+	s.down = 3.0
+	s.step(0.01, Vector2.ZERO)
+	check(s.pickups.size() == 1, "倒下時撿不到道具")
+	s = fresh()
+	s.pickups = [{"pos": s.beast + Vector2(-1600, 0), "kind": "烤肉"}]
+	s.step(0.01, Vector2.ZERO)
+	check(s.pickups.is_empty(), "被甩在後面太遠的道具清掉")
+	# 磁石: 地上的經驗全部飛過來
+	s = fresh()
+	s.spawn_cd = 999.0
+	s.gems = [s.hero + Vector2(600, 0), s.hero + Vector2(-500, 300)]
+	s.pickups = [{"pos": s.hero, "kind": "磁石"}]
+	s.step(0.01, Vector2.ZERO)
+	check(s.vacuum > 0.0, "磁石啟動吸經驗")
+	for i in 40:
+		s.step(0.05, Vector2.ZERO)
+		if not s.picks.is_empty():
+			s.pick(0)
+	check(s.gems.is_empty(), "磁石把遠處的經驗吸回來（剩 %d 顆）" % s.gems.size())
+	# 震波: 清掉範圍內的普通怪, 精英和頭目只扣血, 範圍外的不受影響
+	s = fresh()
+	s.weapons = {}
+	s.spawn_cd = 999.0
+	add(s, "爬行者", s.hero + Vector2(200, 0))
+	add(s, "重甲", s.hero + Vector2(0, D.SHOCK_REACH - 20))
+	var outside := add(s, "爬行者", s.hero + Vector2(D.SHOCK_REACH + 50, 0))
+	var champion := add(s, "重甲", s.hero + Vector2(-200, 0), 1000.0)
+	champion.elite = true
+	var lord := add(s, D.BOSS, s.hero + Vector2(0, -300))
+	var king_hp := lord.hp
+	var kills_before := s.kills
+	Pickups.use(s, "震波")
+	check(s.kills == kills_before + 2 and s.enemies.size() == 3 and s.gems.size() >= 2, "震波清掉附近的普通怪, 照常算擊殺和掉經驗")
+	check(s.enemies.has(outside) and outside.hp == outside.max_hp, "震波打不到範圍外的怪")
+	check(s.enemies.has(champion) and is_equal_approx(champion.hp, 1000.0 - D.SHOCK_ELITE), "震波對精英只扣血")
+	check(s.enemies.has(lord) and is_equal_approx(lord.hp, king_hp - D.SHOCK_ELITE), "震波對頭目只扣血")
+	# 沙漏: 範圍內的怪停住, 頭目只變慢
+	s = fresh()
+	s.weapons = {}
+	s.spawn_cd = 999.0
+	s.night = true
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	e = add(s, "爬行者", s.hero + Vector2(300, 0))
+	outside = add(s, "爬行者", s.hero + Vector2(D.FREEZE_REACH + 100, 0))
+	lord = add(s, D.BOSS, s.hero + Vector2(-400, 0))
+	s.pickups = [{"pos": s.hero, "kind": "沙漏"}]
+	s.step(0.01, Vector2.ZERO)
+	var e_at := e.pos
+	var outside_at := outside.pos
+	var king_at := lord.pos
+	s.step(0.5, Vector2.ZERO)
+	check(e.pos == e_at and e.slow > D.FREEZE_TIME - 1.0, "沙漏讓附近的怪停住")
+	check(outside.pos != outside_at, "沙漏範圍外的怪照常移動")
+	check(lord.pos != king_at and is_equal_approx(lord.slow_mul, 0.5), "沙漏只讓頭目變慢")
+	for i in 70:  # 過了 FREEZE_TIME 又會動
+		s.step(0.1, Vector2.ZERO)
+	check(e.pos != e_at, "沙漏時間過了怪又會動")
+	# 掉落: 機率、上限、種類
+	s = fresh()
+	for i in 20:
+		Pickups.drop(s, Vector2(i, 0), 1.0)
+	check(s.pickups.size() == D.PICKUP_CAP, "地上滿了不再掉道具（%d 個）" % s.pickups.size())
+	check(s.pickups.all(func(p: Dictionary) -> bool: return D.PICKUP_WEIGHTS.has(p.kind)), "掉的道具是四種之一")
+	s = fresh()
+	Pickups.drop(s, Vector2.ZERO, 0.0)
+	check(s.pickups.is_empty(), "機率 0 不會掉道具")
+	var kinds_seen := {}
+	for i in 200:
+		kinds_seen[Pickups.roll_kind(s)] = true
+	check(kinds_seen.size() == D.PICKUP_WEIGHTS.size(), "四種道具都掉得出來")
+	s = fresh()
+	s.spawn_cd = 999.0
+	var from_kills := 0
+	for i in 2000:
+		e = add(s, "爬行者", s.hero + Vector2(500, 0), 1.0)
+		s.hurt(e, 5.0)
+		from_kills += s.pickups.size()
+		if not s.pickups.is_empty():
+			check(s.pickups[0].pos == e.pos, "殺怪掉的道具在怪死掉的地方")
+		s.pickups = []
+		s.gems = []
+	check(from_kills > 5 and from_kills < 60, "殺怪偶爾掉道具（2000 隻掉 %d 個）" % from_kills)
+	s = fresh()
+	s.spawn_cd = 999.0
+	s.hero += Vector2(0, 400)
+	var from_crystals := 0
+	for i in 300:
+		s.crystals = [{"pos": s.hero + Vector2(20, 0), "hp": 0.01}]
+		Gather.gather(s, 0.1)
+		from_crystals += s.pickups.size()
+		s.pickups = []
+		s.gems = []
+		s.orbs = []
+	check(from_crystals > 10 and from_crystals < 60, "打碎晶簇有機率掉道具（300 個掉 %d 個）" % from_crystals)
+
+	# ---- 夜晚的怪不會斷、事件、白天怪群 (§4 F4) ----
+	# 夜晚怪數低於下限會補, 到下限就不補
+	s = fresh()
+	s.weapons = {}
+	s.night = true
+	s.clock = D.NIGHT_LEN
+	s.wave_cd = 999.0
+	var floor_count: int = Enemies.night_min(s)
+	check(floor_count == D.NIGHT_MIN_BASE + D.NIGHT_MIN_GROWTH, "第 1 天夜晚的怪數下限")
+	Enemies.spawn(s, 0.01)
+	check(s.enemies.size() == 1, "夜晚怪太少會補一隻")
+	Enemies.spawn(s, 0.01)
+	check(s.enemies.size() == 1, "補怪有間隔")
+	for i in 400:  # 20 秒, 還沒到包圍事件
+		Enemies.spawn(s, 0.05)
+	check(s.enemies.size() == floor_count, "夜晚的怪補到下限就停（%d 隻）" % s.enemies.size())
+	s.difficulty = "困難"
+	check(Enemies.night_min(s) == roundi(floor_count * D.DIFFICULTIES["困難"].count), "困難的夜晚怪數下限比較高")
+	# 包圍: 夜晚過 1/3 時一圈爬行者, 每晚只一次
+	s = fresh()
+	s.weapons = {}
+	s.night = true
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.clock = D.NIGHT_LEN * 2.0 / 3.0 + 1.0
+	Enemies.spawn(s, 0.01)
+	check(s.enemies.is_empty() and s.alert_t == 0.0, "夜晚還沒過 1/3 沒有包圍")
+	s.clock = D.NIGHT_LEN * 2.0 / 3.0 - 0.1
+	Enemies.spawn(s, 0.01)
+	var ring: int = D.RING_BASE + D.RING_GROWTH
+	check(s.enemies.size() == ring and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者" and is_equal_approx(x.pos.distance_to(s.beast), D.RING_REACH)), "包圍是一圈爬行者（%d 隻）" % s.enemies.size())
+	check(s.alert == "包圍！" and s.alert_t > 0.0 and s.sounds.has("dusk"), "包圍有提示和音效")
+	var spread := Vector2.ZERO
+	for x in s.enemies:
+		spread += x.pos - s.beast
+	check(spread.length() < 1.0, "包圍平均分布在巨獸四周")
+	for i in 20:
+		Enemies.spawn(s, 0.01)
+	check(s.enemies.size() == ring, "包圍每晚只發生一次")
+	s.clock = 1.0
+	Enemies.spawn(s, 0.01)
+	check(s.enemies.size() == ring, "第 1 天沒有衝鋒隊")
+	s.step(3.5, Vector2.ZERO)
+	check(s.alert_t == 0.0, "事件提示過幾秒會消失")
+	s = fresh()
+	s.clock = 0.0
+	s.step(0.01, Vector2.ZERO)
+	s.events_done.append("包圍")
+	s.dawn()
+	s.dusk()
+	check(s.events_done.is_empty(), "下一個夜晚事件會再發生")
+	# 衝鋒隊: 第 3 天起, 夜晚過 2/3 時一排衝鋒者從同一側來
+	for d in [2, 3]:
+		s = fresh()
+		s.weapons = {}
+		s.day = d
+		s.night = true
+		s.wave_cd = 999.0
+		s.fill_cd = 999.0
+		s.events_done.append("包圍")
+		s.clock = D.NIGHT_LEN / 3.0 + 0.5
+		Enemies.spawn(s, 0.01)
+		check(s.enemies.is_empty(), "夜晚還沒過 2/3 沒有衝鋒隊")
+		s.clock = D.NIGHT_LEN / 3.0 - 0.1
+		Enemies.spawn(s, 0.01)
+		Enemies.spawn(s, 0.01)
+		if d < D.CHARGE_FROM_DAY:
+			check(s.enemies.is_empty(), "第 %d 天沒有衝鋒隊" % d)
+		else:
+			var squad: int = D.CHARGE_BASE + D.CHARGE_GROWTH * d
+			check(s.enemies.size() == squad and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "衝鋒者"), "第 %d 天有衝鋒隊（%d 隻）" % [d, s.enemies.size()])
+			var toward := s.beast.direction_to(s.enemies[0].pos)
+			check(s.enemies.all(func(x: Sim.Enemy) -> bool: return s.beast.direction_to(x.pos).dot(toward) > 0.5), "衝鋒隊從同一側來")
+			check(s.alert == "衝鋒隊！" and s.alert_t > 0.0, "衝鋒隊有提示")
+	# 白天怪群: 一次出現 DAY_PACK_BASE + 第幾天 隻, 擠在一起, 每群最多 1 隻吐酸者
+	for d in [1, 3]:
+		s = fresh()
+		s.day = d
+		s.spawn_cd = 0.0
+		Enemies.spawn(s, 0.01)
+		check(s.enemies.size() == D.DAY_PACK_BASE + d, "第 %d 天白天一群有 %d 隻" % [d, s.enemies.size()])
+		check(s.enemies.all(func(x: Sim.Enemy) -> bool: return x.pos.distance_to(s.enemies[0].pos) <= D.DAY_PACK_SPREAD + 0.01), "白天一群怪擠在一起")
+		check(s.spawn_cd == maxf(1.5, 4.0 - d * 0.4), "白天生怪的間隔照舊")
+	s = fresh()
+	s.day = 3
+	var most_spitters := 0
+	var any_spitter := false
+	for i in 60:
+		s.enemies.clear()
+		s.spawn_cd = 0.0
+		Enemies.spawn(s, 0.01)
+		var spitters := s.enemies.filter(func(x: Sim.Enemy) -> bool: return x.kind == "吐酸者").size()
+		most_spitters = maxi(most_spitters, spitters)
+		any_spitter = any_spitter or spitters > 0
+	check(any_spitter and most_spitters == 1, "白天每群最多 1 隻吐酸者")
 
 	print("failed: ", failed)
 	quit(1 if failed else 0)

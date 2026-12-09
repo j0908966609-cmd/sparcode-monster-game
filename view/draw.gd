@@ -28,6 +28,8 @@ static func world(g: Game) -> void:
 		g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
 	for at in sim.chests:
 		chest(g, at, now)
+	for p in sim.pickups:
+		pickup(g, p, now)
 	for e in sim.enemies:
 		enemy(g, e)
 	for b in sim.bolts:
@@ -131,6 +133,42 @@ static func chest(g: Game, at: Vector2, now: float) -> void:
 	g.draw_rect(Rect2(at + Vector2(-20, -18), Vector2(40, 14)), Color("ffd45e"))
 	g.draw_rect(Rect2(at + Vector2(-20, -18), Vector2(40, 32)), Color("5a3a12"), false, 2.0)
 	g.draw_rect(Rect2(at + Vector2(-4, -8), Vector2(8, 8)), Color("fff3c4"))
+# 地上道具: 各一個小圖示加名字, 上下浮動讓人注意到
+static func pickup(g: Game, item: Dictionary, now: float) -> void:
+	var base: Vector2 = item.pos
+	if base.distance_to(g.camera.position) > 1100:
+		return
+	var p := base + Vector2(0, sin(now * 4.0 + base.x) * 4.0 - 6.0)
+	var glow := 0.3 + 0.2 * sin(now * 6.0 + base.x)
+	g.draw_set_transform(base + Vector2(0, 12), 0, Vector2(1, 0.35))
+	g.draw_circle(Vector2.ZERO, 12, Color(0, 0, 0, 0.3))
+	g.draw_set_transform(Vector2.ZERO)
+	g.draw_circle(p, 18, Color(1, 1, 1, glow * 0.5))
+	match item.kind:
+		"烤肉":  # 紅色的肉加一根骨頭
+			g.draw_line(p + Vector2(4, 4), p + Vector2(14, 12), Color("f1e3c4"), 4)
+			g.draw_circle(p, 10, Color("d9483b"))
+			g.draw_circle(p + Vector2(-3, -3), 4, Color("ff8a6a"))
+		"磁石":  # 藍色的 U 形磁鐵
+			g.draw_arc(p + Vector2(0, -2), 9, PI, TAU, 12, Color("3f8cff"), 6)
+			g.draw_rect(Rect2(p + Vector2(-12, -2), Vector2(6, 8)), Color("3f8cff"))
+			g.draw_rect(Rect2(p + Vector2(6, -2), Vector2(6, 8)), Color("3f8cff"))
+			g.draw_rect(Rect2(p + Vector2(-12, 6), Vector2(6, 4)), Color.WHITE)
+			g.draw_rect(Rect2(p + Vector2(6, 6), Vector2(6, 4)), Color.WHITE)
+		"震波":  # 白黃色的星芒加一圈
+			var star := PackedVector2Array()
+			for i in 8:
+				star.append(p + Vector2.from_angle(TAU * i / 8 - PI / 2) * (12.0 if i % 2 == 0 else 5.0))
+			g.draw_colored_polygon(star, Color("fff3a0"))
+			g.draw_arc(p, 14, 0, TAU, 20, Color(1, 1, 1, 0.9), 2)
+		"沙漏":  # 紫色的兩個三角形
+			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, -12), p + Vector2(9, -12), p]), Color("b06cff"))
+			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 12), p + Vector2(9, 12), p]), Color("8a4be0"))
+			g.draw_line(p + Vector2(-11, -12), p + Vector2(11, -12), Color("f1e3c4"), 3)
+			g.draw_line(p + Vector2(-11, 12), p + Vector2(11, 12), Color("f1e3c4"), 3)
+	var font := ThemeDB.fallback_font
+	g.draw_string_outline(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
+	g.draw_string(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
 
 
 static func hero(g: Game, now: float) -> void:

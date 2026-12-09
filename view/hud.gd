@@ -82,6 +82,12 @@ static func overlay(g: Game) -> void:
 		c.draw_rect(fill, Color("14101c"))
 		c.draw_rect(Rect2(fill.position, Vector2(fill.size.x * clampf(boss.hp / boss.max_hp, 0.0, 1.0), fill.size.y)), Color("d94a4a"))
 
+	# 上方中間：夜晚事件提示 (在計時和頭目血條下面)
+	if sim.alert_t > 0.0:
+		var fade := clampf(sim.alert_t / 0.5, 0.0, 1.0)
+		c.draw_string_outline(font, Vector2(0, 160), sim.alert, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, 8, Color(0.07, 0.05, 0.1, fade))
+		c.draw_string(font, Vector2(0, 160), sim.alert, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(1.0, 0.45, 0.4, fade))
+
 	# 右下：小地圖, 以巨獸為中心
 	var map := Rect2(size.x - 230, size.y - 150, 220, 140)
 	panel(c, map)
@@ -96,6 +102,8 @@ static func overlay(g: Game) -> void:
 	for e in sim.enemies:
 		var dot := 4.0 if e.kind == D.BOSS else 2.5 if e.elite else 1.0
 		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ff5a5a"))
+	for item in sim.pickups:  # 地上道具
+		c.draw_circle(to_map.call(item.pos), 2.0, Color.WHITE)
 	c.draw_circle(to_map.call(sim.beast), 6, Color("ffb347"))
 	c.draw_circle(to_map.call(sim.hero), 3.5, Color("7dff6a"))
 
