@@ -28,3 +28,6 @@ jobs:
       - name: 跑測試
         # 腳本有語法錯誤時 Godot 會卡住, 所以加 timeout
         run: timeout 600 ./godot --headless --path . -s tests/run_tests.gd
+
+      - name: 跑不變量測試
+        run: timeout 300 ./godot --headless --path . -s tests/test_invariants.gd
