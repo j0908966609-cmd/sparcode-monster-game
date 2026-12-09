@@ -812,6 +812,12 @@ func _initialize() -> void:
 	s.pickups = [{"pos": s.beast + Vector2(-1600, 0), "kind": "烤肉"}]
 	s.step(0.01, Vector2.ZERO)
 	check(s.pickups.is_empty(), "被甩在後面太遠的道具清掉")
+	s.pickups = []
+	Pickups.drop(s, s.hero + Vector2(300, 0), 1.0)
+	Pickups.run(s, D.PICKUP_LIFE - 1.0)
+	var still_there := s.pickups.size() == 1
+	Pickups.run(s, 2.0)
+	check(still_there and s.pickups.is_empty(), "道具放在地上超過 PICKUP_LIFE 秒就消失")
 	# 磁石: 地上的經驗全部飛過來
 	s = fresh()
 	s.spawn_cd = 999.0

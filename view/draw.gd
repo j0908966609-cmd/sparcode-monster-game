@@ -138,6 +138,8 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	var base: Vector2 = item.pos
 	if base.distance_to(g.camera.position) > 1100:
 		return
+	if item.get("left", D.PICKUP_LIFE) < D.PICKUP_BLINK and fmod(now, 0.3) < 0.12:  # 快消失了: 閃
+		return
 	var p := base + Vector2(0, sin(now * 4.0 + base.x) * 4.0 - 6.0)
 	var glow := 0.3 + 0.2 * sin(now * 6.0 + base.x)
 	g.draw_set_transform(base + Vector2(0, 12), 0, Vector2(1, 0.35))
