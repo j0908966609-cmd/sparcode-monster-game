@@ -74,6 +74,11 @@ static func add_passive(s: Sim, p: String) -> void:
 		s.haste *= 1.1
 	elif p == "回復":
 		s.regen += 1.0
+	elif p == "體魄":
+		s.hero_max += 20.0
+		s.hero_hp += 20.0
+	elif p == "專注":
+		s.rerolls += 1
 
 
 static func pick(s: Sim, i: int) -> void:

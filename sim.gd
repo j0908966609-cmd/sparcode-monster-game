@@ -78,6 +78,7 @@ var locked: Array = []  # 還沒在鐵匠鋪解鎖的武器, 不會出現在升�
 var level := 1
 var xp := 0
 var picks: Array[String] = []  # 非空代表升級三選一中 (遊戲暫停)
+var loot_bones := 0  # 這局從寶箱拿到的獸骨, 結算時加進去
 var rerolls := 0  # 這局還能重抽升級選項幾次
 var weapons := {}  # 名稱 -> 等級
 var passives := {}  # 名稱 -> 等級
@@ -145,6 +146,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	xp = 0
 	picks = []
 	rerolls = D.REROLLS
+	loot_bones = 0
 	weapons = {D.HEROES[hero_kind].weapon: 1}
 	weapon_cd = {}
 	passives = {}

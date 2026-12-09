@@ -22,7 +22,7 @@ var shade := ColorRect.new()
 var fx_shots: Array = []  # [起點, 終點, 剩餘秒數]
 var fx_hits: Array = []  # [位置, 文字, 剩餘秒數]
 var fx_pops: Array = []  # [位置, 剩餘秒數]
-var fx_bursts: Array = []  # [位置, 半徑, 顏色, 剩餘秒數]
+var fx_bursts: Array = []  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
 
 var sounds := {}
 var speakers: Array[AudioStreamPlayer] = []
@@ -81,6 +81,7 @@ func enter_town() -> void:
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
 	last_reward = -1
+	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	clear_fx()
 	started = true
 	main_menu.visible = false
@@ -159,6 +160,14 @@ func apply_settings() -> void:
 	AudioServer.set_bus_mute(0, settings.volume == 0)
 	if not OS.has_feature("web"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回來才不會發現巨獸已經倒了
+	# 桌機版收到的是 APPLICATION_FOCUS_OUT, 網頁版只會收到 WM_WINDOW_FOCUS_OUT, 兩個都接
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		return
+	if main_menu != null and started and not main_menu.visible:
+		pause_run()
 
 
 func pause_run() -> void:
@@ -262,6 +271,8 @@ func _process(delta: float) -> void:
 	Hud.update(self)
 	hud.queue_redraw()
 	queue_redraw()
+	if Time.get_ticks_msec() < note_until:  # 蓋塔失敗的原因, 暫時蓋過左下的提示
+		hint.text = note
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -290,17 +301,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		pause_run()
 		return
 	if code == KEY_1:
-		sim.build("箭塔")
+		try_build("箭塔")
 	elif code == KEY_2:
-		sim.build("砲塔")
+		try_build("砲塔")
 	elif code == KEY_3:
-		sim.build("冰霜塔")
+		try_build("冰霜塔")
 	elif code == KEY_4:
-		sim.build("雷塔")
+		try_build("雷塔")
 	elif code == KEY_5:
-		sim.build("毒霧塔")
+		try_build("毒霧塔")
 	elif code == KEY_6:
-		sim.build("修補塔")
+		try_build("修補塔")
 
 
 # ---- 效果與聲音 ----
@@ -314,7 +325,7 @@ func take_events() -> void:
 	for p in sim.pops:
 		fx_pops.append([p, 0.35])
 	for b in sim.bursts:
-		fx_bursts.append([b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), 0.25])
+		fx_bursts.append([b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), b[3] if b.size() > 3 else 0.25, b[3] if b.size() > 3 else 0.25])  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
 	for id in sim.sounds:
 		play(id)
 	sim.clear_events()
@@ -327,7 +338,7 @@ func age_fx(delta: float) -> void:
 	fx_shots = fx_shots.filter(func(x: Array) -> bool: return x[2] > 0.0)
 	fx_hits = fx_hits.filter(func(x: Array) -> bool: return x[2] > 0.0)
 	fx_pops = fx_pops.filter(func(x: Array) -> bool: return x[1] > 0.0)
-	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[3] > 0.0)
+	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[4] > 0.0)
 
 
 func clear_fx() -> void:
@@ -335,6 +346,37 @@ func clear_fx() -> void:
 	fx_hits = []
 	fx_pops = []
 	fx_bursts = []
+
+
+# ---- 蓋塔失敗的回饋 ----
+
+var note := ""  # 暫時顯示在左下提示列的一句話
+var note_until := 0  # 顯示到這個時間 (毫秒)
+
+
+# 按了蓋塔鍵: 蓋不成而且知道原因, 就播失敗音效並在提示列寫原因
+func try_build(kind: String) -> void:
+	var why := build_block(sim, kind)
+	if sim.build(kind) or why == "":
+		return
+	note = why
+	note_until = Time.get_ticks_msec() + 1800
+	play("deny")
+
+
+# 現在按下去為什麼蓋不成 (或升不了級)。蓋得成, 或不在塔位上, 回傳空字串
+static func build_block(s: Sim, kind: String) -> String:
+	var slot := s.slot_near_hero()
+	if slot < 0 or s.state != "play":
+		return ""
+	var t: Sim.Tower = s.tower_at(slot)
+	if t == null:
+		var short: int = D.TOWERS[kind].cost - s.stored
+		return "背上養分不夠，蓋%s還差 %d" % [kind, short] if short > 0 else ""
+	if t.lv >= D.TOWER_MAX_LV:
+		return "%s已經滿級，不能再升級" % D.TOWER_EVOLVED[t.kind][0]
+	var lack := s.upgrade_cost(t) - s.stored
+	return "背上養分不夠，升級%s還差 %d" % [t.kind, lack] if lack > 0 else ""
 
 
 # 同一種聲音太密就跳過, 避免一群怪同時被打時爆音
@@ -354,4 +396,6 @@ func play(id: String, gap := 0.05) -> void:
 
 
 func _draw() -> void:
+	if town.visible:  # 城鎮的畫面把戰場整個蓋住, 不用畫
+		return
 	Draw.world(self)

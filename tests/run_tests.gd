@@ -2,6 +2,7 @@ extends SceneTree
 # 無頭測試: godot --headless --path . -s tests/run_tests.gd
 
 const Sim := preload("res://sim.gd")
+const Game := preload("res://game.gd")
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const Gather := preload("res://logic/gather.gd")
@@ -97,14 +98,24 @@ func _initialize() -> void:
 	# 蓋塔與升級
 	s = fresh()
 	s.hero = s.slot_pos(0)
+	s.stored = D.TOWERS["箭塔"].cost - 7
+	check(Game.build_block(s, "箭塔").contains("差 7"), "養分不夠蓋塔的提示寫差多少")
+	s.stored = 0
 	check(not s.build("箭塔"), "養分不夠不能蓋")
 	s.stored = 100
 	check(s.build("箭塔") and s.towers.size() == 1 and s.stored == 100 - D.TOWERS["箭塔"].cost, "蓋箭塔扣養分")
 	var before := s.stored
 	check(s.build("砲塔") and s.towers[0].lv == 2 and s.towers[0].kind == "箭塔", "同一格再按是升級")
 	check(s.stored < before, "升級扣養分")
+	s.stored = s.upgrade_cost(s.towers[0]) - 3
+	check(Game.build_block(s, "砲塔") == "背上養分不夠，升級箭塔還差 3", "養分不夠升級的提示寫差多少")
+	s.stored += 3
+	check(Game.build_block(s, "砲塔") == "", "養分剛好夠就不給提示")
+	s.towers[0].lv = D.TOWER_MAX_LV
+	check(Game.build_block(s, "箭塔").contains("滿級") and not s.build("箭塔"), "滿級再按會提示已經滿級")
 	s.hero = s.beast + Vector2(0, 300)
 	check(not s.build("箭塔"), "不在塔位不能蓋")
+	check(Game.build_block(s, "箭塔") == "", "不在塔位按蓋塔不給提示")
 	s.stored = 0
 
 	# 塔會打怪
@@ -246,6 +257,35 @@ func _initialize() -> void:
 	var aside := add(s, "爬行者", s.hero + Vector2(0, 120), 1.0)
 	s.attack(0.01)
 	check(s.enemies == [aside], "長矛刺穿一直線, 旁邊的不中")
+
+	# 迴旋鏢、血鐮
+	s = fresh()
+	s.weapons = {"迴旋鏢": 1}
+	var tough_one := add(s, "重甲", s.hero + Vector2(150, 0), 999.0)
+	var behind := add(s, "重甲", s.hero + Vector2(-150, 0), 999.0)
+	s.attack(0.01)
+	check(is_equal_approx(tough_one.hp, 999.0 - 18.0) and behind.hp == 999.0, "迴旋鏢來回各中一次, 背後的不中")
+	s.weapon_cd["迴旋鏢"] = 0.0
+	s.evolved["迴旋鏢"] = true
+	s.attack(0.01)
+	check(behind.hp < 999.0, "雙月刃前後都丟")
+	s = fresh()
+	s.weapons = {"血鐮": 1}
+	s.hero_hp = 50.0
+	add(s, "爬行者", s.hero + Vector2(60, 0), 1.0)
+	add(s, "爬行者", s.hero + Vector2(60, 20), 1.0)
+	var back := add(s, "爬行者", s.hero + Vector2(-60, 0), 1.0)
+	s.attack(0.01)
+	check(s.enemies == [back] and s.hero_hp == 52.0, "血鐮砍前方扇形, 每隻回一點血")
+	s = fresh()
+	s.passives = {}
+	var max_before := s.hero_max
+	var rr := s.rerolls
+	s.picks = ["體魄"]
+	s.pick(0)
+	s.picks = ["專注"]
+	s.pick(0)
+	check(s.hero_max == max_before + 20.0 and s.rerolls == rr + 1, "體魄加血量上限、專注加重抽次數")
 
 	# 連鎖閃電、毒池、寒霜
 	s = fresh()
@@ -707,7 +747,7 @@ func _initialize() -> void:
 	s.weapons = {"飛刀": D.WEAPON_MAX_LV}
 	s.passives = {"力量": D.PASSIVE_MAX_LV}
 	Chest.open(s)
-	check(s.stored == D.SNACK_FOOD and s.loot.size() == 1 and s.loot[0].contains("養分"), "都滿了寶箱給養分")
+	check(s.loot_bones == D.CHEST_BONES and s.loot.size() == 1 and s.loot[0].contains("獸骨") and Meta.reward(s) >= D.CHEST_BONES, "都滿了寶箱給獸骨, 結算時算進去")
 	s = fresh()
 	s.down = 3.0
 	s.chests.append(s.hero)
@@ -812,6 +852,12 @@ func _initialize() -> void:
 	s.pickups = [{"pos": s.beast + Vector2(-1600, 0), "kind": "烤肉"}]
 	s.step(0.01, Vector2.ZERO)
 	check(s.pickups.is_empty(), "被甩在後面太遠的道具清掉")
+	s.pickups = []
+	Pickups.drop(s, s.hero + Vector2(300, 0), 1.0)
+	Pickups.run(s, D.PICKUP_LIFE - 1.0)
+	var still_there := s.pickups.size() == 1
+	Pickups.run(s, 2.0)
+	check(still_there and s.pickups.is_empty(), "道具放在地上超過 PICKUP_LIFE 秒就消失")
 	# 磁石: 地上的經驗全部飛過來
 	s = fresh()
 	s.spawn_cd = 999.0
