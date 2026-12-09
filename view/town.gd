@@ -9,7 +9,7 @@ const BUILDINGS := [
 	["城門", 0.14, Color("6b5a48"), ""],
 	["酒館", 0.38, Color("8a5a3a"), ""],
 	["鐵匠鋪", 0.62, Color("5a5f6b"), ""],
-	["收容所", 0.86, Color("5e6b4a"), "尚未開放：野外救回的人會住在這裡"],
+	["收容所", 0.86, Color("5e6b4a"), "尚未開放：在野外救回第一個人之後開放"],
 ]
 const SIZE := Vector2(190, 150)
 
@@ -54,8 +54,6 @@ func _ready() -> void:
 		door.text = b[0]
 		door.add_theme_font_size_override("font_size", 20)
 		door.custom_minimum_size = Vector2(150, 42)
-		door.disabled = b[3] != ""
-		door.tooltip_text = b[3]
 		door.pressed.connect(enter.bind(b[0]))
 		scene.add_child(door)
 		doors.append(door)
@@ -63,7 +61,7 @@ func _ready() -> void:
 
 func enter(id: String) -> void:
 	g.main_menu.visible = true
-	g.main_menu.show_page({"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith"}[id])
+	g.main_menu.show_page({"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith", "收容所": "shelter"}[id])
 
 
 func open() -> void:
@@ -75,7 +73,19 @@ func open() -> void:
 
 func refresh() -> void:
 	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "")
+	if not g.progress.rescued.is_empty():  # 實驗 (D-018): 救回的人
+		bones.text += "\n收容所住著：" + "、".join(PackedStringArray(g.progress.rescued))
+	for i in BUILDINGS.size():
+		doors[i].disabled = shut(BUILDINGS[i])
+		doors[i].tooltip_text = BUILDINGS[i][3] if doors[i].disabled else ""
 	scene.queue_redraw()
+
+
+# 這棟建築還沒開放嗎。收容所 (實驗, D-018) 救回第一個人之後開放
+func shut(b: Array) -> bool:
+	if b[0] == "收容所":
+		return g.progress.rescued.is_empty()
+	return b[3] != ""
 
 
 func ground_y() -> float:
@@ -95,7 +105,7 @@ func paint() -> void:
 	scene.draw_rect(Rect2(0, s.y * 0.45, s.x, s.y * 0.3), Color("3a3352"))  # 遠山
 	scene.draw_rect(Rect2(0, ground_y(), s.x, s.y - ground_y()), Color("4d5e38"))  # 地面
 	for b in BUILDINGS:
-		var locked: bool = b[3] != ""
+		var locked: bool = shut(b)
 		var wall: Color = b[2].darkened(0.45) if locked else b[2]
 		var base := Vector2(s.x * b[1], ground_y())
 		var body := Rect2(base - Vector2(SIZE.x / 2, SIZE.y), SIZE)

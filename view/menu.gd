@@ -52,6 +52,7 @@ func _ready() -> void:
 	button(help, "返回", back)
 
 	page("smith", "鐵匠鋪：解鎖武器")  # 內容在 show_smith() 每次重建
+	page("shelter", "收容所：救回的人")  # 實驗 (D-018), 內容在 fill_shelter() 每次重建
 
 	var gate := page("gate", "城門")
 	gate_note = text("", 20)
@@ -109,7 +110,7 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
-	elif current in ["main", "gate", "shop", "smith"]:  # 回到城鎮畫面
+	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
 	elif current in ["help", "settings"]:
@@ -160,6 +161,8 @@ func show_page(id: String) -> void:
 		fill_difficulty()
 	if id == "smith":
 		fill_smith()
+	if id == "shelter":
+		fill_shelter()
 	if id in ["levelup", "loot"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
 		g.menu_lock = Time.get_ticks_msec() + 350
 		var held := get_viewport().gui_get_focus_owner()
@@ -277,6 +280,8 @@ func show_result() -> void:
 	if sim.boss_killed:
 		lines += "\n\n打倒頭目%s！威脅等級升到 %d
 之後夜裡會混進%s，怪物也會更強" % [D.BOSS, g.progress.threat, D.BOSS_MINION]
+	if not sim.rescued.is_empty():  # 實驗 (D-018)
+		lines += "\n\n救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued))
 	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d" % [maxi(g.last_reward, 0), g.progress.bones], 20))
 	button(p, "回城鎮", g.enter_town)
 	show_page("result")
@@ -308,6 +313,28 @@ func fill_smith() -> void:
 			fill_smith())
 		b.custom_minimum_size.x = 140
 		b.disabled = owned or g.progress.bones < D.UNLOCKS[w]
+		p.add_child(row)
+	button(p, "返回", back)
+
+
+# 實驗 (D-018) 收容所：救回的人各開放一項強化; 還沒救到的只顯示怎麼救
+func fill_shelter() -> void:
+	var p := clear("shelter")
+	p.add_child(text("獸骨 %d　在野外救回的人會住在這裡，各自教你一招" % g.progress.bones, 18))
+	for n in D.NPCS:
+		var info: Dictionary = D.NPCS[n]
+		var row := HBoxContainer.new()
+		var saved: bool = g.progress.rescued.has(n)
+		var label := text("%s　%s：%s" % [n, info.perk, info.perk_note] if saved else "？？？　%s" % info.how, 18)
+		label.custom_minimum_size.x = 520
+		row.add_child(label)
+		if saved:
+			var owned: bool = g.progress.perks.has(info.perk)
+			var b := button(row, "已學會" if owned else "%d 獸骨" % info.cost, func() -> void:
+				g.buy_perk(n)
+				fill_shelter())
+			b.custom_minimum_size.x = 140
+			b.disabled = owned or g.progress.bones < info.cost
 		p.add_child(row)
 	button(p, "返回", back)
 

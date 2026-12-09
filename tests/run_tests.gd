@@ -1129,5 +1129,57 @@ func _initialize() -> void:
 		load("res://logic/enemies.gd").move(s, 1.0)
 		bites.append(beast_was - s.beast_hp)
 	check(is_equal_approx(bites[0], bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是後期的 %.1f 倍" % D.NIGHT_BITE_START)
+	npc_tests()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
+
+
+# 實驗 (D-018): 救 NPC 三種救法與收容所
+func npc_tests() -> void:
+	var s := fresh()
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.is_empty(), "沒開 NPC 時不會出現被困的人")
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	check(not s.trapped.is_empty() and not s.trapped.free, "第 1 天路邊出現被困的獵戶")
+	s.hero = s.trapped.pos
+	for i in 32:
+		s.enemies = []
+		s.step(0.1, Vector2.ZERO)
+	check(s.trapped.free, "站旁邊 3 秒救出獵戶")
+	check(not s.rescued.has("獵戶"), "還沒帶回巨獸不算")
+	for i in 100:
+		s.enemies = []
+		s.hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("獵戶") and s.trapped.is_empty(), "獵戶跟著英雄回到巨獸身邊才算救回")
+
+	s = fresh()
+	s.npc_on = true
+	s.known = ["獵戶"]
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.is_empty(), "救過的人不會再出現")
+
+	s = fresh()
+	s.npc_on = true
+	s.known = ["獵戶"]
+	s.day = 2
+	s.step(0.1, Vector2.ZERO)
+	check(s.captor != null and s.captor.kind == D.CAPTOR, "第 2 天出現擄人怪")
+	s.hurt(s.captor, 99999.0)
+	s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("藥師") and s.captor == null, "打倒擄人怪救回藥師")
+	s.day = D.VETERAN_NIGHT + 1
+	s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("老兵"), "撐過第 3 晚老兵來投靠")
+
+	var progress := {"bones": 200, "rescued": ["藥師"], "perks": []}
+	check(not Meta.buy_perk(progress, "老兵"), "沒救回的人不能買")
+	check(Meta.buy_perk(progress, "藥師") and progress.bones == 150 and progress.perks == ["藥草"], "收容所買強化扣獸骨")
+	check(not Meta.buy_perk(progress, "藥師"), "同一項強化不能買兩次")
+
+	s = fresh()
+	load("res://logic/npc.gd").apply_perks(s, ["陷阱", "藥草", "操練"])
+	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")
+	check(s.weapon_slots == D.WEAPON_SLOTS + 1, "操練：武器欄 +1")

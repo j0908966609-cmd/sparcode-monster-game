@@ -71,3 +71,13 @@ static func unlock_hero(progress: Dictionary, h: String) -> bool:
 
 static func has_difficulty(progress: Dictionary, d: String) -> bool:  # 困難要先過關一次
 	return d == "普通" or progress.wins > 0
+
+
+# 實驗 (D-018): 收容所買救回的人開放的強化。要先救回那個人、還沒買過、獸骨夠
+static func buy_perk(progress: Dictionary, npc: String) -> bool:
+	var perk: String = D.NPCS[npc].perk
+	if not progress.rescued.has(npc) or progress.perks.has(perk) or progress.bones < D.NPCS[npc].cost:
+		return false
+	progress.bones -= D.NPCS[npc].cost
+	progress.perks.append(perk)
+	return true
