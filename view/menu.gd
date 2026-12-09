@@ -81,8 +81,10 @@ func _ready() -> void:
 	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	volume.value_changed.connect(func(v: float) -> void:
 		g.settings.volume = int(v)
-		g.apply_settings()
-		g.save_progress())
+		g.apply_settings())  # 拖動中只改音量, 不存檔 (網頁版每次存檔都要同步)
+	volume.drag_ended.connect(func(changed: bool) -> void:
+		if changed:
+			g.save_progress())
 	volume_row.add_child(volume)
 	settings.add_child(volume_row)
 	if not OS.has_feature("web"):
@@ -110,6 +112,8 @@ func back() -> void:
 		visible = false
 		g.town.refresh()
 	elif current in ["help", "settings"]:
+		if current == "settings":  # 用鍵盤調音量不會有 drag_ended, 離開設定頁時存一次
+			g.save_progress()
 		show_page("pause" if g.started else "main")
 
 
