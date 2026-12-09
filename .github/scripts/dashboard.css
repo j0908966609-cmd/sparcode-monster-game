@@ -42,6 +42,7 @@ h3 { font-size:16px; line-height:24px; font-weight:600; margin-bottom:8px; }
 .empty { color:var(--fg2); background:var(--subtle); border:1px dashed var(--line); border-radius:8px; padding:14px 16px; margin:0; font-size:15px; }
 .card { background:var(--bg); border:1px solid var(--line); border-left:4px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:12px; }
 .card.ready { border-left-color:var(--ok-line); } .card.draft { border-left-color:var(--warn-line); }
+.empty + .card.plan { margin-top:12px; } .card.plan { border-left-style:dashed; border-left-color:var(--fg2); } .badge.plan { background:var(--subtle); color:var(--fg2); border:1px dashed var(--line); line-height:18px; }
 .card.wait { border-left-color:var(--navy); } .card.conflict, .card.fail, .card.nopr { border-left-color:var(--bad-line); }
 .card-top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .summary { margin:8px 0 6px; }
