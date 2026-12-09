@@ -289,6 +289,27 @@ func _initialize() -> void:
 	s.pick(0)
 	check(s.hero_max == max_before + 20.0 and s.rerolls == rr + 1, "體魄加血量上限、專注加重抽次數")
 
+	# 隕石、聖光
+	s = fresh()
+	s.weapons = {"隕石": 1}
+	var lone := add(s, "重甲", s.hero + Vector2(-200, 0), 999.0)
+	var pack: Array = []
+	for i in 3:
+		pack.append(add(s, "重甲", s.hero + Vector2(200, 20 * i), 999.0))
+	s.attack(0.01)
+	check(pack.all(func(e) -> bool: return e.hp < 999.0) and lone.hp == 999.0, "隕石砸怪最密集的地方")
+	s.weapon_cd["隕石"] = 0.0
+	s.evolved["隕石"] = true
+	s.attack(0.01)
+	check(lone.hp < 999.0, "流星雨一次砸好幾個地方")
+	s = fresh()
+	s.weapons = {"聖光": 1}
+	s.beast_hp = 100.0
+	s.hero = s.beast + Vector2(900, 0)
+	var by_beast := add(s, "重甲", s.beast + Vector2(100, 0), 999.0)
+	var by_hero := add(s, "重甲", s.hero + Vector2(50, 0), 999.0)
+	s.attack(0.01)
+	check(s.beast_hp == 104.5 and by_beast.hp < 999.0 and by_hero.hp == 999.0, "聖光打巨獸身邊的怪、幫巨獸補血, 英雄走遠也照樣")
 	# 連鎖閃電、毒池、寒霜
 	s = fresh()
 	s.weapons = {"連鎖閃電": 1}

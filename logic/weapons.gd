@@ -59,6 +59,10 @@ static func attack(s: Sim, delta: float) -> void:
 			boomerang(s, w, lv)
 		elif w == "血鐮":
 			scythe(s, w, lv)
+		elif w == "隕石":
+			meteor(s, w, lv)
+		elif w == "聖光":
+			holy(s, w, lv)
 		elif w == "旋斧":
 			s.weapon_cd[w] = 0.35
 			var reach := axe_reach(s)
@@ -201,3 +205,51 @@ static func scythe(s: Sim, w: String, lv: int) -> void:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + mini(hit, 5) * (2.0 if big else 1.0))
 	s.bursts.append([s.hero, reach, Color(0.85, 0.2, 0.3)])
 	s.sounds.append("knife")
+
+
+# 隕石: 砸向英雄附近 (450 以內) 怪最密集的地方, 落點範圍傷害; 進化 (流星雨) 一次 3 顆、落點更大
+static func meteor(s: Sim, w: String, lv: int) -> void:
+	var near := s.enemies.filter(func(e: Sim.Enemy) -> bool: return s.hero.distance_to(e.pos) < 450.0)
+	if near.is_empty():
+		return
+	var big := evolved(s, w)
+	var reach := 70.0 + 6.0 * lv + (30.0 if big else 0.0)
+	s.weapon_cd[w] = 3.0
+	var picked: Array = []
+	for i in (3 if big else 1):
+		var best: Sim.Enemy = null
+		var best_count := -1
+		for e: Sim.Enemy in near:
+			if picked.any(func(at: Vector2) -> bool: return at.distance_to(e.pos) < reach):
+				continue  # 每顆砸不同的地方
+			var count := near.filter(func(o: Sim.Enemy) -> bool: return o.pos.distance_to(e.pos) < reach).size()
+			if count > best_count:
+				best = e
+				best_count = count
+		if best == null:
+			break
+		var at := best.pos
+		picked.append(at)
+		s.shots.append([at + Vector2(-120, -320), at])
+		s.bursts.append([at, reach, Color(1.0, 0.55, 0.2)])
+		for e in s.enemies.duplicate():
+			if e.pos.distance_to(at) < reach:
+				Enemies.hurt(s, e, (22.0 + 7.0 * (lv - 1)) * s.power)
+	s.quake = maxf(s.quake, 4.0)
+	s.sounds.append("boom")
+
+
+# 聖光: 以巨獸為中心打傷周圍的怪、幫巨獸補血 (不管英雄在哪); 進化 (天使庇護) 範圍更大、補血加倍, 英雄在範圍內也補
+static func holy(s: Sim, w: String, lv: int) -> void:
+	var big := evolved(s, w)
+	var reach := 180.0 + 10.0 * lv + (60.0 if big else 0.0)
+	s.weapon_cd[w] = 2.5
+	var heal := (3.0 + 1.5 * lv) * (2.0 if big else 1.0)
+	s.beast_hp = minf(s.beast_max, s.beast_hp + heal)
+	if big and s.hero_hp > 0.0 and s.hero.distance_to(s.beast) < reach:
+		s.hero_hp = minf(s.hero_max, s.hero_hp + heal)
+	for e in s.enemies.duplicate():
+		if e.pos.distance_to(s.beast) < reach:
+			Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * s.power)
+	s.bursts.append([s.beast, reach, Color(1.0, 0.95, 0.6)])
+	s.sounds.append("orb")
