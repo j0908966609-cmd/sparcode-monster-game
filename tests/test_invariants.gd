@@ -3,10 +3,8 @@ extends SceneTree
 # 檢查「不管怎麼玩都應該成立」的事: 同一個種子結果相同、擊殺數等於真的死掉的怪數、資源不為負。
 # 一般的功能測試在 tests/run_tests.gd。
 #
-# 已知問題 (重複擊殺): 落雷可能在同一次攻擊打到同一隻怪兩次, 已經死的怪再算一次擊殺 (分裂者還會多生爬行者)。
-# 修正在 PR #45 (hurt() 開頭擋掉已經死的怪)。#45 合併前這幾項只印 KNOWN, 不算失敗;
-# #45 合併後把下面的 DOUBLE_KILL_FIXED 改成 true, 這幾項就會變成正式的檢查。
-# 想先看這幾項現在會不會過: 指令最後加 `-- --expect-fixed` (等於暫時把開關打開)。
+# 第 3 段 (重複擊殺) 在 PR #45 修正前會失敗: 落雷同一次攻擊打到同一隻怪兩次, 已經死的怪再算一次擊殺,
+# 分裂者還會多生爬行者。#45 在 hurt() 開頭擋掉已經死的怪, 這裡防止它再壞掉。
 
 const Sim := preload("res://sim.gd")
 const D := preload("res://data.gd")
@@ -15,30 +13,16 @@ const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Bot := preload("res://tests/bot.gd")
 
-const DOUBLE_KILL_FIXED := false  # 已知問題, #45 合併後改成 true
 const DT := 0.05
 const RUN_LIMIT := 1000.0  # 一局 900 秒, 多留一點才看得到 won
 
 var failed := 0
-var known := 0  # 已知問題還重現的項目數
-var known_total := 0
-var expect_fixed := DOUBLE_KILL_FIXED
 
 
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failed += 1
 		printerr("FAIL ", what)
-
-
-# 已知問題的檢查: 開關沒開時只記錄、不算失敗
-func check_known(ok: bool, what: String) -> void:
-	known_total += 1
-	if expect_fixed:
-		check(ok, what)
-	elif not ok:
-		known += 1
-		print("KNOWN(#45 合併後啟用) ", what)
 
 
 func fresh(seed_value := 1234) -> Sim:
@@ -150,9 +134,8 @@ func bot_run(label: String, seed_value: int, boss := false, threat := 0, difficu
 			problem = broken(s, before, kills_before, level_before, day_before)
 			if problem != "":
 				problem += " (第 %d 秒)" % int(steps * DT)
-		var loot = s.get("loot")  # 寶箱 (PR #45 才有): 開著的時候遊戲暫停, 要收下才會繼續
-		if loot != null and not loot.is_empty():
-			s.call("take_loot")
+		if not s.loot.is_empty():  # 寶箱開著的時候遊戲暫停, 要收下才會繼續
+			s.take_loot()
 		if not s.picks.is_empty():
 			s.pick(bot.choose(s))
 		s.clear_events()
@@ -199,7 +182,7 @@ func test_same_seed() -> void:
 # 不經過 step(), 直接叫武器和塔攻擊站著不動的怪, 這樣場上有幾隻怪完全由測試決定
 func test_kill_count() -> void:
 	var s := fresh()
-	s.weapons = {"飛刀": 3, "旋斧": 3, "火環": 3, "長矛": D.WEAPON_MAX_LV, "連鎖閃電": 3, "毒池": 3, "寒霜": 3}  # 落雷另外測 (已知問題)
+	s.weapons = {"飛刀": 3, "旋斧": 3, "火環": 3, "長矛": D.WEAPON_MAX_LV, "連鎖閃電": 3, "毒池": 3, "寒霜": 3, "落雷": 3}
 	var tower_kinds: Array = D.TOWERS.keys()
 	for i in mini(tower_kinds.size(), D.SLOTS.size()):
 		var t := Sim.Tower.new()
@@ -261,19 +244,19 @@ func test_kill_count() -> void:
 	check(bought > 0 and progress.bones >= 0, "獸骨買到不夠為止, 剩 %d" % progress.bones)
 
 
-# ---- 3. 已知問題: 重複擊殺 (修正在 #45) ----
+# ---- 3. 重複擊殺 (#45 修正前會失敗) ----
 func test_double_kill() -> void:
 	# 已經死的怪再被打一次, 不該再算一次擊殺
 	var s := fresh()
 	var e := add(s, "爬行者", s.hero + Vector2(50, 0), 1.0)
 	s.hurt(e, 5.0)
 	s.hurt(e, 5.0)
-	check_known(s.kills == 1, "同一隻怪被打兩下只算 1 次擊殺 (算了 %d 次)" % s.kills)
+	check(s.kills == 1, "同一隻怪被打兩下只算 1 次擊殺 (算了 %d 次)" % s.kills)
 	s = fresh()
 	e = add(s, "分裂者", s.hero + Vector2(50, 0), 1.0)
 	s.hurt(e, 5.0)
 	s.hurt(e, 5.0)
-	check_known(s.enemies.size() == 2, "分裂者被打兩下只裂出 2 隻爬行者 (裂出 %d 隻)" % s.enemies.size())
+	check(s.enemies.size() == 2, "分裂者被打兩下只裂出 2 隻爬行者 (裂出 %d 隻)" % s.enemies.size())
 
 	# Lv3 落雷打 3 隻 1 血的怪: 擊殺數 = 少掉的怪數。換 20 個種子, 有一個多算就算重現
 	var over := 0
@@ -289,7 +272,7 @@ func test_double_kill() -> void:
 			over += 1
 			if worst == "":
 				worst = "種子 %d: 死 %d 隻卻算 %d 次擊殺" % [seed_value, dead, s.kills]
-	check_known(over == 0, "Lv3 落雷打 3 隻 1 血的怪, 擊殺數 = 死掉的怪數 (20 個種子有 %d 個多算; %s)" % [over, worst])
+	check(over == 0, "Lv3 落雷打 3 隻 1 血的怪, 擊殺數 = 死掉的怪數 (20 個種子有 %d 個多算; %s)" % [over, worst])
 
 	# Lv3 落雷打 2 隻 1 血的分裂者: 場上的爬行者 = 死掉的分裂者 × 2
 	over = 0
@@ -312,7 +295,7 @@ func test_double_kill() -> void:
 			over += 1
 			if worst == "":
 				worst = "種子 %d: 死 %d 隻分裂者, 擊殺 %d, 爬行者 %d 隻" % [seed_value, dead, s.kills, crawlers]
-	check_known(over == 0, "Lv3 落雷打 2 隻分裂者, 每隻只裂一次 (20 個種子有 %d 個多裂; %s)" % [over, worst])
+	check(over == 0, "Lv3 落雷打 2 隻分裂者, 每隻只裂一次 (20 個種子有 %d 個多裂; %s)" % [over, worst])
 
 	# 滿級落雷 (雷暴) 打一群 1 血的怪
 	over = 0
@@ -328,21 +311,15 @@ func test_double_kill() -> void:
 			over += 1
 			if worst == "":
 				worst = "種子 %d: 死 %d 隻卻算 %d 次擊殺" % [seed_value, dead, s.kills]
-	check_known(over == 0, "雷暴打 10 隻 1 血的怪, 擊殺數 = 死掉的怪數 (20 個種子有 %d 個多算; %s)" % [over, worst])
+	check(over == 0, "雷暴打 10 隻 1 血的怪, 擊殺數 = 死掉的怪數 (20 個種子有 %d 個多算; %s)" % [over, worst])
 
 
 func _initialize() -> void:
-	expect_fixed = DOUBLE_KILL_FIXED or OS.get_cmdline_user_args().has("--expect-fixed")
 	var t0 := Time.get_ticks_msec()
 	test_same_seed()
 	test_kill_count()
 	test_double_kill()
 
-	if not expect_fixed:
-		if known > 0:
-			print("SKIP 已知問題「重複擊殺」: %d / %d 項還會重現, 不算失敗。修正在 PR #45, 合併後把 DOUBLE_KILL_FIXED 改成 true" % [known, known_total])
-		else:
-			print("NOTE 已知問題「重複擊殺」已經不會重現, 請把 DOUBLE_KILL_FIXED 改成 true, 讓這 %d 項變成正式檢查" % known_total)
 	print("time: %.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("failed: ", failed)
 	quit(1 if failed else 0)
