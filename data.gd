@@ -119,7 +119,7 @@ const DIFFICULTIES := {
 	"困難": {"hp": 1.3, "count": 1.2, "bones": 1.5, "note": "怪血量 ×1.3、數量 ×1.2，獸骨 ×1.5"},  # ×1.5／×1.3 時沒強化的機器人第 2 天就輸
 }
 const BONES_PER_DAY := 10  # 每撐過一天
-const BONES_PER_KILLS := 5  # 每殺幾隻怪給 1
+const BONES_PER_KILLS := 20  # 每殺幾隻怪給 1 (原本 5; 一局殺 500 隻以上, 獸骨太多)
 const BONES_WIN := 30  # 過關額外
 
 const CRYSTAL_HP := 30.0
