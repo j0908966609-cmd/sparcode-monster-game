@@ -51,7 +51,7 @@ const ENEMIES := {
 	"分裂者": {"hp": 30.0, "speed": 60.0, "hit": 10.0, "xp": 2, "size": 16.0, "chase": true},  # 死掉裂成兩隻爬行者
 	"自爆蟲": {"hp": 10.0, "speed": 95.0, "hit": 0.0, "xp": 2, "size": 11.0, "chase": true},  # 衝到身邊爆炸
 	"治療者": {"hp": 25.0, "speed": 48.0, "hit": 6.0, "xp": 3, "size": 14.0, "chase": false},  # 幫附近的怪回血
-	"角獸王": {"hp": 9000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
+	"角獸王": {"hp": 40000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
@@ -81,6 +81,7 @@ const ELITE_XP := 10  # 多掉幾顆經驗
 const ELITE_SIZE := 1.6  # 畫面上放大幾倍
 const ELITE_DAY_AFTER := 5.0  # 白天開始幾秒後路上放一隻精英 (第 2 天起)
 const CHEST_REACH := 30.0  # 英雄走到寶箱多近會打開
+const CHEST_BONES := 3  # 武器和被動都滿了, 寶箱改給獸骨 (帶回城鎮)
 const CHEST_BIG_CHANCE := 0.2  # 寶箱一次升 3 個的機率
 const BLAST_REACH := 80.0  # 自爆蟲的爆炸半徑
 const BLAST_HERO := 25.0  # 炸到英雄的傷害
