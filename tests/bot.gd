@@ -1,0 +1,67 @@
+extends RefCounted
+# 平衡模擬用的機器人：大約是「會躲怪、會蓋塔、升級會挑」的新手。給 tests/balance.gd 用。
+# 白天敲晶簇，快天黑或身上滿了就回去蓋塔／升級塔，晚上守在巨獸旁；附近有怪就往反方向閃。
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+
+const BUILD_ORDER := ["箭塔", "砲塔", "冰霜塔", "雷塔", "箭塔", "砲塔"]
+const DODGE := 110.0
+const PASSIVE_SCORE := {"力量": 45, "急速": 42, "護甲": 35, "回復": 30, "磁力": 25, "腳程": 20}
+
+
+# 下一個要花養分的塔位：先蓋滿空位，再升級等級最低的塔。回傳 [塔位, 塔種, 價格]，沒有就 [-1, "", 0]
+func next_build(s: Sim) -> Array:
+	for i in D.SLOTS.size():
+		if s.tower_at(i) == null:
+			var kind: String = BUILD_ORDER[i % BUILD_ORDER.size()]
+			return [i, kind, D.TOWERS[kind].cost]
+	var best: Sim.Tower = null
+	for t in s.towers:
+		if t.lv < D.TOWER_MAX_LV and (best == null or t.lv < best.lv):
+			best = t
+	if best == null:
+		return [-1, "", 0]
+	return [best.slot, best.kind, s.upgrade_cost(best)]
+
+
+func move(s: Sim) -> Vector2:
+	var goal: Vector2 = s.beast + Vector2(40, 120)
+	var plan := next_build(s)
+	if not s.night and s.clock > 12.0 and s.carried < 20:
+		var best = null
+		for c in s.crystals:
+			if c.pos.distance_to(s.beast) < 700 and (best == null or s.hero.distance_to(c.pos) < s.hero.distance_to(best.pos)):
+				best = c
+		if best != null:
+			goal = best.pos
+	elif plan[0] >= 0 and s.stored >= plan[2]:
+		goal = s.slot_pos(plan[0])
+		if s.slot_near_hero() == plan[0]:
+			s.build(plan[1])
+	var dir := s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
+	var push := Vector2.ZERO
+	for e in s.enemies:
+		var d := s.hero.distance_to(e.pos)
+		if d < DODGE and d > 0.1:
+			push += (s.hero - e.pos) / d * (DODGE - d) / DODGE
+	if push.length() > 0.3:
+		dir = (dir + push * 1.5).normalized()
+	return dir
+
+
+# 升級三選一：先湊到 3 把武器，之後優先把已經有的武器升上去（為了進化），再來是被動
+func choose(s: Sim) -> int:
+	var best := 0
+	var best_score := -1
+	for i in s.picks.size():
+		var p: String = s.picks[i]
+		var score := 0
+		if D.WEAPONS.has(p):
+			score = 50 + 10 * s.weapons[p] if s.weapons.has(p) else (70 if s.weapons.size() < 3 else 40)
+		else:
+			score = PASSIVE_SCORE.get(p, 10)
+		if score > best_score:
+			best_score = score
+			best = i
+	return best
