@@ -91,12 +91,6 @@ static func attack(s: Sim, delta: float) -> void:
 					if along > 0.0 and along < length and absf(off.cross(dir)) < 24.0:
 						Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * s.power, s.hero)
 			s.sounds.append("knife")
-		elif w == "連鎖閃電":
-			chain(s, w, lv)
-		elif w == "毒池":
-			poison(s, w, lv)
-		elif w == "寒霜":
-			frost(s, w, lv)
 
 
 # 打最近的怪, 再跳到附近還沒打過的怪
