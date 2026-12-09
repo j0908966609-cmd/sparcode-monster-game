@@ -79,6 +79,7 @@ func enter_town() -> void:
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
 	last_reward = -1
+	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	clear_fx()
 	started = true
 	main_menu.visible = false
