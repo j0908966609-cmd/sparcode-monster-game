@@ -7,7 +7,7 @@ const Hero := preload("res://logic/hero.gd")
 
 
 static func scale(s: Sim) -> float:
-	return (1.0 + 0.45 * (s.day - 1)) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
+	return (1.0 + D.HP_PER_DAY * (s.day - 1)) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
 
 
 static func add(s: Sim, kind: String, pos: Vector2) -> void:
@@ -27,9 +27,9 @@ static func spawn(s: Sim, delta: float) -> void:
 		s.wave_cd -= delta
 		if s.wave_cd > 0.0:
 			return
-		s.wave_cd = 7.0
+		s.wave_cd = D.WAVE_EVERY
 		var side := s.rng.randf() * TAU  # 每一波從一個方向湧來
-		var count := roundi((5 + s.day * s.day * 2) * D.DIFFICULTIES[s.difficulty].count)
+		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count)
 		for i in count:
 			var at := s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800)
 			var roll := s.rng.randf()

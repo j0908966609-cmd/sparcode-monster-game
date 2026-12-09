@@ -50,6 +50,11 @@ const ENEMIES := {
 	"角獸王": {"hp": 1500.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 }
+# 難度曲線 (docs/設計/數值與循環.md §3)
+const HP_PER_DAY := 0.9  # 怪物血量每天 +90%
+const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
+const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
+const WAVE_GROWTH := 3
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
@@ -96,13 +101,16 @@ const EVOLVED := {
 	"寒霜": ["冰封", "怪幾乎動不了, 凍得更久"],
 }
 const WEAPON_SLOTS := 4
+# 升到下一級需要的經驗 = XP_BASE + XP_STEP × 目前等級
+const XP_BASE := 1
+const XP_STEP := 5
 
 # 局外養成：一局結束拿獸骨, 在結算畫面買永久強化 (每級效果, 第一級價格, 最高等級)
 const META := {
-	"堅韌": {"note": "英雄血量 +15", "step": 15.0, "cost": 20, "max": 5},
-	"利爪": {"note": "傷害 +8%", "step": 0.08, "cost": 25, "max": 5},
-	"厚甲": {"note": "巨獸血量 +80", "step": 80.0, "cost": 20, "max": 5},
-	"存糧": {"note": "開局背上養分 +6", "step": 6.0, "cost": 15, "max": 5},
+	"堅韌": {"note": "英雄血量 +20", "step": 20.0, "cost": 20, "max": 5},
+	"利爪": {"note": "傷害 +12%", "step": 0.12, "cost": 25, "max": 5},
+	"厚甲": {"note": "巨獸血量 +120", "step": 120.0, "cost": 20, "max": 5},
+	"存糧": {"note": "開局背上養分 +10", "step": 10.0, "cost": 15, "max": 5},
 	"嗅覺": {"note": "撿東西的範圍 +15", "step": 15.0, "cost": 15, "max": 5},
 }
 # 難度: 怪物血量倍率, 每波數量倍率, 獸骨倍率, 說明。困難要先在普通過關一次
@@ -116,4 +124,6 @@ const BONES_WIN := 30  # 過關額外
 
 const CRYSTAL_HP := 30.0
 const CRYSTAL_VALUE := 4  # 打碎掉幾顆養分
+const CRYSTAL_XP := 1  # 打碎掉幾顆經驗
+const DAWN_VACUUM := 3.0  # 天亮時地上的經驗寶石飛向英雄的秒數
 const ENEMY_CAP := 300
