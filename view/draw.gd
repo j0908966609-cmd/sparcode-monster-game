@@ -26,18 +26,25 @@ static func world(g: Game) -> void:
 		g.draw_circle(z.pos, z.r, Color(0.45, 0.9, 0.25, 0.25 * minf(1.0, z.t)))
 		g.draw_arc(z.pos, z.r, 0, TAU, 32, Color(0.55, 1.0, 0.3, 0.6 * minf(1.0, z.t)), 2)
 	beast(g, now)
+	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
+	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
+	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
+	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	for o in sim.orbs:
-		g.draw_circle(o, 6, Color("8cff7a"))
+		if small.has_point(o):
+			g.draw_circle(o, 6, Color("8cff7a"))
 	for gem in sim.gems:
-		g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
+		if small.has_point(gem):
+			g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
 	for at in sim.chests:
 		chest(g, at, now)
 	for p in sim.pickups:
 		pickup(g, p, now)
 	for e in sim.enemies:
-		enemy(g, e)
+		enemy(g, e, seen)
 	for b in sim.bolts:
-		g.draw_circle(b.pos, 7, Color("b6ff3a"))
+		if small.has_point(b.pos):
+			g.draw_circle(b.pos, 7, Color("b6ff3a"))
 	hero(g, now)
 	fx(g)
 
@@ -99,9 +106,11 @@ static func beast(g: Game, now: float) -> void:
 	bar(g, b + Vector2(0, -120), 160, sim.beast_hp / sim.beast_max, Color("ffb347"))
 
 
-static func enemy(g: Game, e: Sim.Enemy) -> void:
+static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 	var info: Dictionary = D.ENEMIES[e.kind]
 	var size: float = info.size * (D.ELITE_SIZE if e.elite else 1.0)  # 精英大一圈
+	if not seen.grow(size * 1.5 + 12.0).has_point(e.pos):  # 整隻 (含影子、角、血條) 都在畫面外
+		return
 	var color: Color = ENEMY_COLORS[e.kind]
 	if e.slow > 0.0 or e.freeze > 0.0:
 		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
