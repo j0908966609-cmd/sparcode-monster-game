@@ -12,6 +12,7 @@ const Towers := preload("res://logic/towers.gd")
 const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
+const Npc := preload("res://logic/npc.gd")
 
 class Enemy:
 	var kind: String
@@ -87,6 +88,17 @@ var loot: Array[String] = []  # 開寶箱拿到的東西, 非空代表開箱畫�
 var elite_done := false  # 這個白天／夜晚的精英已經出過
 var weapon_cd := {}
 var axe_tick := 0.0
+var weapon_slots := 4  # 最多帶幾把武器 (收容所的「操練」+1)
+
+# 救 NPC (D-018 提議中), 規則在 logic/npc.gd
+var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機器人預設沒有)
+var known: Array = []  # 之前已經救回城鎮的
+var rescued: Array = []  # 這局救到的
+var trapped := {}  # 路邊被困的人 {pos, t, free, who, day}
+var trapped_day := 0  # 最後一次出現被困的人是第幾天
+var citizens := 0  # 這局救回的一般國民 (回城後可以派工, D-020 提議中)
+var captor: Enemy = null  # 抓著藥師的擄人怪
+var captor_done := false
 
 var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
@@ -115,6 +127,15 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	party_count = 1.0
 	queue.clear()
 	seen_level = 1
+	npc_on = false
+	known = []
+	rescued = []
+	trapped = {}
+	trapped_day = 0
+	citizens = 0
+	captor = null
+	captor_done = false
+	weapon_slots = D.WEAPON_SLOTS
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
@@ -231,6 +252,7 @@ func step(delta: float, move: Vector2) -> void:
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
 	Pickups.run(self, delta)
+	Npc.run(self, delta)
 	alert_t = maxf(0.0, alert_t - delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
@@ -327,7 +349,7 @@ func pick(i: int) -> void:
 	swap(who)
 	Levelup.pick(self, i)
 	swap(who)
-	if party() > 1 and valid:  # 實驗: 每次升級每人各選一個, 選完換下一位
+	if party() > 1 and valid:  # D-019 提議中: 每次升級每人各選一個, 選完換下一位
 		queue.pop_front()
 		if not queue.is_empty() and picks.is_empty():
 			swap(queue[0])
@@ -337,7 +359,7 @@ func pick(i: int) -> void:
 	own_picks()
 
 
-# ---- 實驗：同螢幕多人 (D-019 提議中, 這個分支不合併) ----
+# ---- 同螢幕多人 (D-019 提議中) ----
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
 const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind"]
 const MAX_PARTY := 4

@@ -10,13 +10,14 @@ const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
 const Town := preload("res://view/town.gd")
 const Pad := preload("res://logic/pad.gd")
+const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
-var players := 1  # 實驗: 下一局幾人 (1–4), 在城鎮按 F2 切換
+var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
-const P2_BUILD := {KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # 實驗: 2P 蓋塔的鍵 (小鍵盤 1–6, 或 7 8 9 0 - =)
+const P2_BUILD := {KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵 (小鍵盤 1–6, 或 7 8 9 0 - =)
 var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
@@ -36,7 +37,7 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通"}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "rescued": [], "perks": [], "citizens": 0, "jobs": {}}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
@@ -48,7 +49,7 @@ var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 
 func _ready() -> void:
 	add_child(camera)
-	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: town.refresh())  # 實驗: 插拔手把時更新城鎮的手把分配
+	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: town.refresh())  # D-019 提議中: 插拔手把時更新城鎮的手把分配
 	var back := CanvasLayer.new()
 	back.layer = 1
 	add_child(back)
@@ -91,6 +92,10 @@ func enter_town() -> void:
 
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
+	sim.npc_on = true  # D-018 提議中: 救 NPC
+	sim.known = progress.rescued.duplicate()
+	Npc.apply_perks(sim, progress.perks)
+	sim.stored += D.MINE_STORED * int(progress.jobs.get("礦工", 0))  # D-020 提議中: 礦工
 	if players > 1:
 		sim.add_mates(players - 1)
 	last_reward = -1
@@ -99,6 +104,17 @@ func start_run() -> void:
 	started = true
 	main_menu.visible = false
 	town.visible = false
+
+
+func assign_job(job: String, change: int) -> void:  # D-020 提議中: 收容所派工
+	if Meta.assign(progress, job, change):
+		save_progress()
+
+
+func buy_perk(n: String) -> void:  # D-018 提議中: 收容所用獸骨買救回的人開放的強化
+	if Meta.buy_perk(progress, n):
+		save_progress()
+		play("build", 0.0)
 
 
 func choose_difficulty(d: String) -> void:
@@ -143,6 +159,14 @@ func load_progress() -> void:
 			progress.heroes = heroes
 		var pick = str(cfg.get_value("meta", "hero", "獵人"))
 		progress.wins = int(cfg.get_value("meta", "wins", 0))
+		for key in ["rescued", "perks"]:  # D-018 提議中: 救回的 NPC、收容所買的強化
+			var list = cfg.get_value("meta", key, [])
+			if list is Array:
+				progress[key] = list
+		progress.citizens = int(cfg.get_value("meta", "citizens", 0))  # D-020 提議中: 救回的國民和派工
+		var jobs = cfg.get_value("meta", "jobs", {})
+		if jobs is Dictionary:
+			progress.jobs = jobs
 		var level = str(cfg.get_value("meta", "difficulty", "普通"))
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
@@ -164,6 +188,10 @@ func save_progress() -> void:
 	cfg.set_value("meta", "hero", progress.hero)
 	cfg.set_value("meta", "wins", progress.wins)
 	cfg.set_value("meta", "difficulty", progress.difficulty)
+	cfg.set_value("meta", "rescued", progress.rescued)
+	cfg.set_value("meta", "perks", progress.perks)
+	cfg.set_value("meta", "citizens", progress.citizens)
+	cfg.set_value("meta", "jobs", progress.jobs)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.set_value("settings", "sprites", settings.sprites)
@@ -240,7 +268,7 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 func _process(delta: float) -> void:
 	var pads := Input.get_connected_joypads()
 	var owners := pad_owners(sim.party())
-	for p in range(1, sim.party()):  # 實驗: 2P 用方向鍵, 手把先給沒有鍵盤的 3P、4P (見 pad_owners)
+	for p in range(1, sim.party()):  # D-019 提議中: 2P 用方向鍵, 手把先給沒有鍵盤的 3P、4P (見 pad_owners)
 		var v := Vector2.ZERO
 		if p == 1:
 			v = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
@@ -258,7 +286,7 @@ func _process(delta: float) -> void:
 	if solo:
 		move = Pad.merge(move, Input.get_connected_joypads().map(pad_move))  # 單人: 接著的每支手把都能控制英雄
 	else:
-		move = move.normalized()  # 實驗: 多人時手把給隊友 (見 pad_owners)
+		move = move.normalized()  # D-019 提議中: 多人時手把給隊友 (見 pad_owners)
 	if move.x != 0.0:
 		face_left = move.x < 0.0
 	if perf != null:
@@ -268,9 +296,13 @@ func _process(delta: float) -> void:
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
-		last_reward = Meta.reward(sim)
+		last_reward = Meta.farmed(progress, Meta.reward(sim))  # D-020 提議中: 農夫
 		progress.bones += last_reward
 		progress.runs += 1
+		for n in sim.rescued:  # D-018 提議中: 這局救到的人住進收容所
+			if not progress.rescued.has(n):
+				progress.rescued.append(n)
+		progress.citizens += sim.citizens
 		if sim.state == "won":
 			progress.wins += 1
 		if sim.boss_killed:
@@ -298,7 +330,7 @@ func _process(delta: float) -> void:
 	if sim.party() == 1:
 		camera.position = sim.hero.lerp(sim.beast, 0.25).round()
 		camera.zoom = Vector2.ONE
-	else:  # 實驗: 鏡頭放在所有人中間, 拉遠到大家都裝得下 (最遠 0.5 倍); 倒下的人改看巨獸
+	else:  # D-019 提議中: 鏡頭放在所有人中間, 拉遠到大家都裝得下 (最遠 0.5 倍); 倒下的人改看巨獸
 		var box := Rect2(sim.beast if sim.down > 0.0 else sim.hero, Vector2.ZERO)
 		for m in sim.mates:
 			box = box.expand(sim.beast if m.down > 0.0 else m.hero)
@@ -321,7 +353,7 @@ func _process(delta: float) -> void:
 		hint.text = note
 
 
-# 實驗: 第 i 支手把給第幾位玩家 (1 = 2P)。1P、2P 有鍵盤 (WASD、方向鍵), 所以手把先給 3P、4P, 多的才給 2P
+# D-019 提議中: 第 i 支手把給第幾位玩家 (1 = 2P)。1P、2P 有鍵盤 (WASD、方向鍵), 所以手把先給 3P、4P, 多的才給 2P
 # 例: 3 人 1 支手把 → 給 3P; 2 人 1 支手把 → 給 2P (方向鍵也能用)
 static func pad_owners(party: int) -> Array:
 	var order: Array = range(2, party)
@@ -361,7 +393,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if code == KEY_F2 and not started:  # 實驗: 在城鎮按 F2 切換人數 1→2→3→4→1
+	if code == KEY_F2 and not started:  # D-019 提議中: 在城鎮按 F2 切換人數 1→2→3→4→1
 		players = players % 4 + 1
 		town.refresh()
 		play("build" if players > 1 else "deny", 0.0)
@@ -388,7 +420,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if code == KEY_ESCAPE:
 		pause_run()
 		return
-	if sim.party() > 1 and P2_BUILD.has(code):  # 實驗: 2P 在自己站的塔位蓋塔
+	if sim.party() > 1 and P2_BUILD.has(code):  # D-019 提議中: 2P 在自己站的塔位蓋塔
 		sim.swap(1)
 		try_build(P2_BUILD[code])
 		sim.swap(1)
@@ -447,7 +479,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif act == "reroll":
 		reroll()
 	elif act.begins_with("build:"):
-		var who := pad_player(pad.device)  # 實驗: 多人時蓋在拿這支手把的玩家站的塔位
+		var who := pad_player(pad.device)  # D-019 提議中: 多人時蓋在拿這支手把的玩家站的塔位
 		if who >= 0:
 			sim.swap(who)
 			try_build(act.trim_prefix("build:"))

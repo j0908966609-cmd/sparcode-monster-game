@@ -6,7 +6,7 @@ const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
-const ENEMY_COLORS := {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a")}
+const ENEMY_COLORS := {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
 const HERO_COLORS := {"獵人": Color("4aa3ff"), "鬥士": Color("e0a84e")}
 
@@ -77,6 +77,8 @@ static func world(g: Game) -> void:
 				g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
 	for at in sim.chests:
 		chest(g, at, now)
+	if not sim.trapped.is_empty():
+		npc(g, sim.trapped, now)
 	for p in sim.pickups:
 		pickup(g, p, now)
 	for e in sim.enemies:
@@ -85,7 +87,7 @@ static func world(g: Game) -> void:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
 	hero(g, now)
-	if g.sim.party() > 1:  # 實驗: 隊友借用同一個畫法, 頭上標 1P～4P
+	if g.sim.party() > 1:  # D-019 提議中: 隊友借用同一個畫法, 頭上標 1P～4P
 		var face := g.face_left
 		for who in range(1, g.sim.party()):
 			g.face_left = g.mate_face[who - 1]
@@ -99,6 +101,20 @@ static func world(g: Game) -> void:
 				g.draw_string(ThemeDB.fallback_font, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PLAYER_COLORS[who])
 			g.sim.swap(who)
 	fx(g)
+
+
+# D-018 提議中: 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
+static func npc(g: Game, t: Dictionary, now: float) -> void:
+	var at: Vector2 = t.pos
+	g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
+	g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
+	if not t.free:
+		for x in [-16, -6, 6, 16]:
+			g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
+		g.draw_arc(at, 34, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
+		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
+	else:
+		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
 
 
 static func ground(g: Game) -> void:
@@ -291,7 +307,7 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	g.draw_string(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
 
 
-const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # 實驗: 1P～4P 的標示顏色
+const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色
 
 
 static func hero(g: Game, now: float) -> void:
