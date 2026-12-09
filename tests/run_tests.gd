@@ -2,6 +2,7 @@ extends SceneTree
 # 無頭測試: godot --headless --path . -s tests/run_tests.gd
 
 const Sim := preload("res://sim.gd")
+const Game := preload("res://game.gd")
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const Gather := preload("res://logic/gather.gd")
@@ -97,14 +98,24 @@ func _initialize() -> void:
 	# 蓋塔與升級
 	s = fresh()
 	s.hero = s.slot_pos(0)
+	s.stored = D.TOWERS["箭塔"].cost - 7
+	check(Game.build_block(s, "箭塔").contains("差 7"), "養分不夠蓋塔的提示寫差多少")
+	s.stored = 0
 	check(not s.build("箭塔"), "養分不夠不能蓋")
 	s.stored = 100
 	check(s.build("箭塔") and s.towers.size() == 1 and s.stored == 100 - D.TOWERS["箭塔"].cost, "蓋箭塔扣養分")
 	var before := s.stored
 	check(s.build("砲塔") and s.towers[0].lv == 2 and s.towers[0].kind == "箭塔", "同一格再按是升級")
 	check(s.stored < before, "升級扣養分")
+	s.stored = s.upgrade_cost(s.towers[0]) - 3
+	check(Game.build_block(s, "砲塔") == "背上養分不夠，升級箭塔還差 3", "養分不夠升級的提示寫差多少")
+	s.stored += 3
+	check(Game.build_block(s, "砲塔") == "", "養分剛好夠就不給提示")
+	s.towers[0].lv = D.TOWER_MAX_LV
+	check(Game.build_block(s, "箭塔").contains("滿級") and not s.build("箭塔"), "滿級再按會提示已經滿級")
 	s.hero = s.beast + Vector2(0, 300)
 	check(not s.build("箭塔"), "不在塔位不能蓋")
+	check(Game.build_block(s, "箭塔") == "", "不在塔位按蓋塔不給提示")
 	s.stored = 0
 
 	# 塔會打怪

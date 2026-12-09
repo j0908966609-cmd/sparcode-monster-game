@@ -271,6 +271,8 @@ func _process(delta: float) -> void:
 	Hud.update(self)
 	hud.queue_redraw()
 	queue_redraw()
+	if Time.get_ticks_msec() < note_until:  # 蓋塔失敗的原因, 暫時蓋過左下的提示
+		hint.text = note
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -299,17 +301,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		pause_run()
 		return
 	if code == KEY_1:
-		sim.build("箭塔")
+		try_build("箭塔")
 	elif code == KEY_2:
-		sim.build("砲塔")
+		try_build("砲塔")
 	elif code == KEY_3:
-		sim.build("冰霜塔")
+		try_build("冰霜塔")
 	elif code == KEY_4:
-		sim.build("雷塔")
+		try_build("雷塔")
 	elif code == KEY_5:
-		sim.build("毒霧塔")
+		try_build("毒霧塔")
 	elif code == KEY_6:
-		sim.build("修補塔")
+		try_build("修補塔")
 
 
 # ---- 效果與聲音 ----
@@ -344,6 +346,37 @@ func clear_fx() -> void:
 	fx_hits = []
 	fx_pops = []
 	fx_bursts = []
+
+
+# ---- 蓋塔失敗的回饋 ----
+
+var note := ""  # 暫時顯示在左下提示列的一句話
+var note_until := 0  # 顯示到這個時間 (毫秒)
+
+
+# 按了蓋塔鍵: 蓋不成而且知道原因, 就播失敗音效並在提示列寫原因
+func try_build(kind: String) -> void:
+	var why := build_block(sim, kind)
+	if sim.build(kind) or why == "":
+		return
+	note = why
+	note_until = Time.get_ticks_msec() + 1800
+	play("deny")
+
+
+# 現在按下去為什麼蓋不成 (或升不了級)。蓋得成, 或不在塔位上, 回傳空字串
+static func build_block(s: Sim, kind: String) -> String:
+	var slot := s.slot_near_hero()
+	if slot < 0 or s.state != "play":
+		return ""
+	var t: Sim.Tower = s.tower_at(slot)
+	if t == null:
+		var short: int = D.TOWERS[kind].cost - s.stored
+		return "背上養分不夠，蓋%s還差 %d" % [kind, short] if short > 0 else ""
+	if t.lv >= D.TOWER_MAX_LV:
+		return "%s已經滿級，不能再升級" % D.TOWER_EVOLVED[t.kind][0]
+	var lack := s.upgrade_cost(t) - s.stored
+	return "背上養分不夠，升級%s還差 %d" % [t.kind, lack] if lack > 0 else ""
 
 
 # 同一種聲音太密就跳過, 避免一群怪同時被打時爆音
