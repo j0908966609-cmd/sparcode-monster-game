@@ -177,6 +177,7 @@ func paused() -> bool:
 
 
 func step(delta: float, move: Vector2) -> void:
+	own_picks()
 	if paused():
 		return
 	clock -= delta
@@ -198,6 +199,13 @@ func step(delta: float, move: Vector2) -> void:
 	Enemies.spawn_elite(self)
 	move_enemies(delta)
 	Enemies.move_bolts(self, delta)
+	if not p2.is_empty():  # 酸液也打得到 2P
+		for b in bolts:
+			if p2.down <= 0.0 and b.t > 0.0 and b.pos.distance_to(p2.hero) < 16:
+				swap_p2()
+				Hero.hurt(self, D.ENEMIES["吐酸者"].hit)
+				swap_p2()
+				b.t = 0.0
 	if down <= 0.0:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
@@ -209,7 +217,10 @@ func step(delta: float, move: Vector2) -> void:
 			Weapons.attack(self, delta)
 			Gather.gather(self, delta)
 			Gather.collect(self, delta)
+			var seen := loot.size()
 			Chest.open_near(self)
+			for j in range(seen, loot.size()):
+				loot[j] = "2P：" + loot[j]
 		hero_hit = maxf(0.0, hero_hit - delta)
 		swap_p2()
 	Towers.run(self, delta)
@@ -221,6 +232,7 @@ func step(delta: float, move: Vector2) -> void:
 	quake = maxf(0.0, quake - 30.0 * delta)
 	if beast_hp <= 0.0:
 		state = "lost"
+	own_picks()
 
 
 func dusk() -> void:
@@ -304,10 +316,17 @@ func need() -> int:
 
 
 func pick(i: int) -> void:
+	own_picks()
+	var valid := i >= 0 and i < picks.size()
+	if picks_owner == 1:
+		swap_p2()
 	Levelup.pick(self, i)
-	if not p2.is_empty():  # 實驗: 1P 每選一次升級, 2P 的起始武器也升一級
-		var w: String = p2.weapons.keys()[0]
-		p2.weapons[w] = mini(p2.weapons[w] + 1, D.WEAPON_MAX_LV)
+	if picks_owner == 1:
+		swap_p2()
+	if not p2.is_empty() and valid:  # 實驗: 兩人輪流選升級
+		p2_turn = 1 - p2_turn
+	picks_owner = -1
+	own_picks()
 
 
 # ---- 實驗：第二位玩家 (D-019 提議中, 這個分支不合併) ----
@@ -315,17 +334,47 @@ func pick(i: int) -> void:
 const P2_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind"]
 var p2 := {}  # 空 = 單人
 var p2_move := Vector2.ZERO
+var p2_turn := 0  # 下一次升級輪到誰選: 0 = 1P, 1 = 2P
+var picks_owner := -1  # 現在的三選一是替誰抽的 (-1 = 還沒確認)
 
 
-func add_p2(kind := "鬥士") -> void:
+# 升級選項要照「輪到誰」的武器和被動來抽 (撿到經驗的人不一定是輪到的人)
+func own_picks() -> void:
+	if picks.is_empty():
+		picks_owner = -1
+		return
+	if p2.is_empty() or picks_owner == p2_turn:
+		picks_owner = 0 if p2.is_empty() else picks_owner
+		return
+	if p2_turn == 1:
+		swap_p2()
+	Levelup.roll(self)
+	if p2_turn == 1:
+		swap_p2()
+	picks_owner = p2_turn
+
+
+func slot_near_p2() -> int:
+	if p2.is_empty():
+		return -1
+	swap_p2()
+	var i := slot_near_hero()
+	swap_p2()
+	return i
+
+func add_p2(kind := "") -> void:
+	if kind == "":  # 2P 用另一隻英雄, 畫面上分得出來
+		kind = "鬥士" if hero_kind == "獵人" else "獵人"
 	p2 = {}
+	p2_turn = 0
+	picks_owner = -1
 	for k in P2_KEYS:
-		p2[k] = get(k)
+		p2[k] = get(k)  # 局外強化 (利爪、嗅覺…) 兩人都套
 	p2.hero = hero + Vector2(0, 60)
 	p2.hero_kind = kind
-	p2.hero_max = D.HEROES[kind].hp
+	p2.hero_max = hero_max - D.HEROES[hero_kind].hp + D.HEROES[kind].hp  # 保留堅韌加的血量
 	p2.hero_hp = p2.hero_max
-	p2.hero_speed = D.HEROES[kind].speed
+	p2.hero_speed = hero_speed * D.HEROES[kind].speed / D.HEROES[hero_kind].speed
 	p2.weapons = {D.HEROES[kind].weapon: 1}
 	p2.passives = {}
 	p2.evolved = {}
@@ -339,7 +388,17 @@ func swap_p2() -> void:
 		p2[k] = v
 
 
-# 怪分成兩群: 離 2P 比較近的那群, 把 2P 換進來再跑一次移動
+# 這隻怪這一步要追 2P 嗎。只把「真的會追 2P」的分給 2P, 打巨獸的都留在 1P 那群, 咬巨獸的嘴數上限才不會算兩次
+func goes_for_p2(foe: Enemy) -> bool:
+	var d2 := foe.pos.distance_to(p2.hero)
+	if down <= 0.0 and d2 >= foe.pos.distance_to(hero):
+		return false
+	if night:
+		return D.ENEMIES[foe.kind].chase and d2 < D.CHASE_RANGE
+	return d2 < foe.pos.distance_to(beast)
+
+
+# 怪分成兩群: 會追 2P 的那群, 把 2P 換進來再跑一次移動
 func move_enemies(delta: float) -> void:
 	if p2.is_empty() or p2.down > 0.0:
 		Enemies.move(self, delta)
@@ -347,7 +406,7 @@ func move_enemies(delta: float) -> void:
 	var mine: Array[Enemy] = []
 	var rest: Array[Enemy] = []
 	for e in enemies:
-		if down > 0.0 or e.pos.distance_squared_to(p2.hero) < e.pos.distance_squared_to(hero):
+		if goes_for_p2(e):
 			mine.append(e)
 		else:
 			rest.append(e)
@@ -361,8 +420,14 @@ func move_enemies(delta: float) -> void:
 	swap_p2()
 	enemies.assign(rest + mine)
 
+
 func reroll() -> bool:
-	return Levelup.reroll(self)
+	if picks_owner == 1:
+		swap_p2()
+	var ok := Levelup.reroll(self)
+	if picks_owner == 1:
+		swap_p2()
+	return ok
 
 
 func slot_pos(i: int) -> Vector2:

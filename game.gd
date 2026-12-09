@@ -13,6 +13,8 @@ const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
 var two_players := false  # 實驗: 下一局要不要 2 人
+var face_left2 := false  # 2P 面向左邊
+const P2_BUILD := {KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # 實驗: 2P 蓋塔的鍵 (小鍵盤 1–6, 或 7 8 9 0 - =)
 var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
@@ -228,6 +230,8 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 func _process(delta: float) -> void:
 	if not sim.p2.is_empty():  # 實驗: 2 人時 1P 用 WASD、2P 用方向鍵
 		sim.p2_move = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP))).normalized()
+		if sim.p2_move.x != 0.0:
+			face_left2 = sim.p2_move.x < 0.0
 	var solo := sim.p2.is_empty()
 	var move := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or solo and Input.is_key_pressed(KEY_LEFT)),
@@ -298,6 +302,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var code := key.physical_keycode
 	if code == KEY_F2 and not started:  # 實驗: 在城鎮按 F2 切換 2 人
 		two_players = not two_players
+		town.refresh()
+		play("build" if two_players else "deny", 0.0)
 		if main_menu.visible and main_menu.current == "gate":
 			main_menu.show_page("gate")
 		return
@@ -320,6 +326,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if code == KEY_ESCAPE:
 		pause_run()
+		return
+	if not sim.p2.is_empty() and P2_BUILD.has(code):  # 實驗: 2P 在自己站的塔位蓋塔
+		sim.swap_p2()
+		try_build(P2_BUILD[code])
+		sim.swap_p2()
 		return
 	if code == KEY_1:
 		try_build("箭塔")

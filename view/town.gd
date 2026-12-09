@@ -74,7 +74,7 @@ func open() -> void:
 
 
 func refresh() -> void:
-	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "")
+	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "") + "\n【實驗】2 人：%s（按 F2 切換）" % ("開，2P 用方向鍵" if g.two_players else "關")
 	scene.queue_redraw()
 
 

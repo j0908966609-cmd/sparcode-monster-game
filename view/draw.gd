@@ -71,9 +71,15 @@ static func world(g: Game) -> void:
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
 	hero(g, now)
 	if not g.sim.p2.is_empty():  # 實驗: 2P 借用同一個畫法
+		var face := g.face_left
+		g.face_left = g.face_left2
 		g.sim.swap_p2()
 		hero(g, now)
 		g.sim.swap_p2()
+		g.face_left = face
+		for tag in [[g.sim.hero, g.sim.down, "1P"], [g.sim.p2.hero, g.sim.p2.down, "2P"]]:  # 頭上標 1P／2P
+			if tag[1] <= 0.0:
+				g.draw_string(ThemeDB.fallback_font, tag[0] + Vector2(-10, -38), tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	fx(g)
 
 
@@ -120,7 +126,7 @@ static func beast(g: Game, now: float) -> void:
 		var at := sim.slot_pos(i)
 		var t: Sim.Tower = sim.tower_at(i)
 		if t == null:
-			var near := sim.slot_near_hero() == i
+			var near := sim.slot_near_hero() == i or sim.slot_near_p2() == i
 			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 		else:
 			var color: Color = TOWER_COLORS[t.kind]  # 佔位: 之後換塔的美術

@@ -205,6 +205,11 @@ func clear(id: String) -> VBoxContainer:
 func show_levelup() -> void:
 	var p := clear("levelup")
 	var sim = g.sim
+	var for_p2: bool = sim.picks_owner == 1
+	if not sim.p2.is_empty():  # 實驗: 兩人輪流選
+		p.add_child(text("輪到 %s 選（%s）" % ["2P" if for_p2 else "1P", sim.p2.hero_kind if for_p2 else sim.hero_kind], 20))
+	if for_p2:
+		sim.swap_p2()
 	for i in sim.picks.size():
 		var id: String = sim.picks[i]
 		var note: String = D.SNACKS[id] if D.SNACKS.has(id) else D.PASSIVES[id] if D.PASSIVES.has(id) else D.WEAPONS[id]
@@ -223,6 +228,8 @@ func show_levelup() -> void:
 	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
 	again.custom_minimum_size.x = 520
 	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
+	if for_p2:
+		sim.swap_p2()
 	show_page("levelup")
 
 
