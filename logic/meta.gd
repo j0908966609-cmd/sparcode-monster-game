@@ -69,8 +69,9 @@ static func unlock_hero(progress: Dictionary, h: String) -> bool:
 	return true
 
 
-static func has_difficulty(progress: Dictionary, d: String) -> bool:  # 困難要先過關一次
-	return d == "普通" or progress.wins > 0
+static func has_difficulty(progress: Dictionary, d: String) -> bool:  # 困難要先過關一次, 惡夢要先在困難過關
+	var after: String = D.DIFFICULTIES[d].after
+	return after == "" or after == "任一" and progress.wins > 0 or progress.get("cleared", []).has(after)
 
 
 # D-018 提議中: 收容所買救回的人開放的強化。要先救回那個人、還沒買過、獸骨夠
