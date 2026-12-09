@@ -10,6 +10,7 @@ const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
 const Town := preload("res://view/town.gd")
 const Pad := preload("res://logic/pad.gd")
+const Perf := preload("res://view/perf.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -41,7 +42,8 @@ var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
-var settings := {"volume": 80, "fullscreen": false}
+var settings := {"volume": 80, "fullscreen": false, "sprites": false}  # sprites: 畫素材圖 (預設關, 畫色塊; 等決定用哪一包再改預設)
+var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 
 
 func _ready() -> void:
@@ -75,6 +77,9 @@ func _ready() -> void:
 	add_child(town)
 	main_menu = Menu.new(self)
 	add_child(main_menu)
+	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
+		perf = Perf.new(self)
+		add_child(perf)
 	enter_town.call_deferred()  # 一打開就在城鎮
 
 
@@ -143,6 +148,7 @@ func load_progress() -> void:
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
 		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
+		settings.sprites = bool(cfg.get_value("settings", "sprites", false))  # 舊存檔沒有這一欄: 當成關
 	apply_settings()
 
 
@@ -160,6 +166,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "difficulty", progress.difficulty)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
+	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.save(SAVE)
 
 
@@ -254,7 +261,9 @@ func _process(delta: float) -> void:
 		move = move.normalized()  # 實驗: 多人時手把給隊友 (見 pad_owners)
 	if move.x != 0.0:
 		face_left = move.x < 0.0
-	if started and not main_menu.visible:
+	if perf != null:
+		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
+	elif started and not main_menu.visible:
 		sim.step(delta, move)
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來

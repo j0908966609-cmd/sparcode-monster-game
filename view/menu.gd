@@ -97,6 +97,14 @@ func _ready() -> void:
 			g.apply_settings()
 			g.save_progress())
 		settings.add_child(full)
+	var art := CheckButton.new()  # 關掉就回到全部用色塊畫 (view/sprites.gd 的對照表不查)
+	art.text = "素材圖"
+	art.add_theme_font_size_override("font_size", 20)
+	art.button_pressed = g.settings.sprites
+	art.toggled.connect(func(on: bool) -> void:
+		g.settings.sprites = on
+		g.save_progress())
+	settings.add_child(art)
 	button(settings, "返回", back)
 
 	page("levelup", "升級！選一個")  # 內容在 show_levelup() 每次重建

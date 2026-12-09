@@ -12,6 +12,7 @@ GitHub 上由 .github/workflows/dashboard.yml 在有人推送、開 PR、合併�
 """
 
 import base64
+from urllib.parse import quote
 import html
 import json
 import os
@@ -31,6 +32,9 @@ MEMBERS = {"jefferysha0627": "沙子軒", "j0908966609-cmd": "蔡凱昀"}
 # 顏色取自 Sparcode 設計系統：Navy 500、Gold 700（白底上都夠清楚）
 PERSON_COLORS = ["#456581", "#8B6B28", "#41464D", "#14713F"]
 IGNORED_BRANCHES = {"main", "dashboard", "play"}
+PLAN_LABEL = "打算做"  # 還沒動手的想法: 開一個掛這個標籤的 GitHub Issue (D-021)
+RECENT_DAYS = 3  # 「最近發生的事」列最近幾天的合併
+RECENT_MAX = 25  # 最多列幾筆, 太長 Claude 和人都不會看完
 
 # 內容目標，抄自 docs/立案/立案結論.md §4（那邊改了這裡也要改）
 MILESTONES = [
@@ -137,6 +141,29 @@ def plain_summary(number, title, body):
     return OLD_SUMMARIES.get(number, title)
 
 
+def changes_of(body):
+    """PR 說明裡「改到的玩法和數值」那一段 (標題有「改到」的段落), 沒有就是空字串。"""
+    body = re.split(r"🤖|\n---", body or "")[0]
+    m = re.search(r"##[^\n]*改到[^\n]*(?:玩法|數值)[^\n]*\n+(.*?)(?=\n## |\Z)", body, re.S)
+    if not m:
+        return ""
+    lines = [line.rstrip() for line in m.group(1).splitlines() if line.strip() and "claude.ai/code" not in line]
+    return "\n".join(lines[:6])[:600]
+
+
+def plans_of(repo):
+    """還沒動手的想法: 開著、掛「打算做」標籤的 Issue。指派給誰就算誰的, 沒指派算開的人的。"""
+    plans = []
+    for issue in gh(f"repos/{repo}/issues?state=open&labels={quote(PLAN_LABEL)}&per_page=100") or []:
+        if "pull_request" in issue:
+            continue
+        owner = (issue.get("assignee") or issue["user"])["login"]
+        text = " ".join((issue.get("body") or "").split())
+        plans.append({"number": issue["number"], "url": issue["html_url"], "title": issue["title"],
+                      "person": who(owner), "note": text[:200], "started": issue["created_at"]})
+    return sorted(plans, key=lambda p: p["number"])
+
+
 def conflict_of(repo, number):
     """GitHub 在背景算有沒有衝突, 剛推完可能還沒算好, 等一下再問。"""
     pr = None
@@ -212,11 +239,12 @@ def collect(repo):
             continue
         files = git("diff", "--name-only", f"{sha}^1", sha).split()
         history.append({"number": number, "url": pr["html_url"], "when": when, "person": who(pr["user"]["login"]),
-                        "summary": plain_summary(number, pr["title"], pr["body"]), "category": category(files)})
+                        "summary": plain_summary(number, pr["title"], pr["body"]), "category": category(files),
+                        "changes": changes_of(pr["body"])})
 
     return {"generated": datetime.now(timezone.utc).isoformat(), "repo": repo, "work": work, "history": history,
             "total_merges": len(merged), "data_gd": git("show", "origin/main:data.gd"), "play": play_info(),
-            "main_sha": git("rev-parse", "origin/main").strip(), "plan_doc": plan_doc()}
+            "main_sha": git("rev-parse", "origin/main").strip(), "plan_doc": plan_doc(), "plans": plans_of(repo)}
 
 
 def plan_doc():
@@ -439,6 +467,50 @@ def card(w):
   <p class="step">{esc(step)}</p>
   <a class="more" href="{esc(w["url"])}">看詳細・留言</a>
 </article>"""
+
+
+def plan_card(p):
+    note = f'<p class="step">{esc(p["note"])}</p>' if p["note"] else ""
+    return f"""
+<article class="card plan">
+  <div class="card-top"><span class="badge plan">打算做</span>
+    <span class="soft">{when_text(p["started"])} 寫下</span></div>
+  <p class="summary">{esc(p["title"])}</p>{note}
+  <a class="more" href="{esc(p["url"])}">看詳細・留言</a>
+</article>"""
+
+
+def recent_md(data):
+    """給雙方的 Claude 讀的「最近發生的事」: 正在做、打算做、最近幾天合併了什麼 (D-021)。"""
+    out = ["# 最近發生的事", "",
+           f"自動產生（{when_text(data['generated'])}），不要手動改。每個 Claude 開工時、推送前都要讀，"
+           "把另一位成員的改動和計畫告訴自己的成員；要做的事和下面重疊就先提醒。", ""]
+    out += ["## 正在做（開著的 PR 和還沒開 PR 的分支）", ""]
+    for w in data["work"]:
+        ref = f"#{w['number']}" if w["kind"] == "pr" else f"分支 {w['branch']}"
+        places = sorted({f.split("/")[0] if "/" in f else f for f in w["files"] if not f.endswith(".uid")})
+        out.append(f"- {w['person']}｜{status(w)[1]}｜{ref}｜{fold_text(w['summary'], 110)}"
+                   + (f"（改到：{'、'.join(places[:8])}）" if places else ""))
+    if not data["work"]:
+        out.append("- 沒有")
+    out += ["", "## 打算做（還沒動手，掛「打算做」標籤的 Issue）", ""]
+    for p in data.get("plans", []):
+        out.append(f"- {p['person']}｜#{p['number']}｜{p['title']}" + (f"｜{p['note']}" if p["note"] else ""))
+    if not data.get("plans"):
+        out.append("- 沒有")
+    out += ["", f"## 最近 {RECENT_DAYS} 天合併了什麼（新的在前，最多 {RECENT_MAX} 筆）", ""]
+    now = datetime.fromisoformat(data["generated"])
+    shown = 0
+    for h in data["history"]:
+        if (now - datetime.fromisoformat(h["when"])).days >= RECENT_DAYS or shown >= RECENT_MAX:
+            continue
+        shown += 1
+        out.append(f"- {when_text(h['when'])}｜{h['person']}｜#{h['number']}｜{CATEGORIES[h['category']][0]}｜{fold_text(h['summary'], 110)}")
+        if h.get("changes"):
+            out += ["  改到的玩法和數值："] + ["  " + line for line in h["changes"].splitlines() if line.strip()]
+    if not shown:
+        out.append("- 沒有")
+    return "\n".join(out) + "\n"
 
 
 def content_section(text):
@@ -674,6 +746,7 @@ def render(data):
     for person in people:
         mine = [w for w in work if w["person"] == person]
         body = "".join(card(w) for w in mine) or '<p class="empty">目前沒有在做的東西</p>'
+        body += "".join(plan_card(p) for p in data.get("plans", []) if p["person"] == person)
         columns += (f'<section><h3 class="who-head"><span class="avatar" style="background:{person_color(person)}">'
                     f'{esc(person[:1])}</span>{esc(person)}<span class="count">{len(mine)} 件</span></h3>{body}</section>')
 
@@ -771,4 +844,7 @@ if __name__ == "__main__":
                 json.dump(data, f, ensure_ascii=False)
     with open(out, "w", encoding="utf-8") as f:
         f.write(render(data))
+    if "--recent" in args:  # 給 Claude 讀的文字版
+        with open(args[args.index("--recent") + 1], "w", encoding="utf-8") as f:
+            f.write(recent_md(data))
     print(f"wrote {out}")
