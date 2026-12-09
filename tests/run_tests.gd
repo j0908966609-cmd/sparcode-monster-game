@@ -410,6 +410,43 @@ func _initialize() -> void:
 	s.step(0.05, Vector2.ZERO)
 	check(patient.hp > patient.max_hp * 0.5, "治療者幫旁邊的怪回血")
 
+	# 飛蝠、鑽地蟲、攻城蟲
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	s.hero = s.beast + Vector2(0, 600)
+	var bat := add(s, "飛蝠", s.hero + Vector2(300, 0))
+	var bat_was := bat.pos.distance_to(s.hero)
+	for i in 10:
+		s.step(0.05, Vector2.ZERO)
+	check(bat.pos.distance_to(s.hero) < bat_was - 30.0, "飛蝠在遠一點的地方也會追英雄")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	var digger := add(s, "鑽地蟲", s.beast + Vector2(700, 0), 999.0)
+	load("res://logic/enemies.gd").apply_slow(digger, 5.0, 0.2)
+	s.hurt(digger, 1.0, digger.pos + Vector2(-10, 0))
+	var dig_was := digger.pos.x
+	s.step(0.1, Vector2.ZERO)
+	check(dig_was - digger.pos.x > D.BURROW_SPEED * 0.1 * 0.9 and digger.slow == 0.0, "鑽地蟲在地下跑得快、不會被減速和擊退")
+	digger.pos = s.beast + Vector2(150, 0)
+	s.hurt(digger, 1.0, digger.pos + Vector2(-10, 0))
+	check(digger.kb != Vector2.ZERO, "鑽地蟲鑽出地面後會被擊退")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	var siege := add(s, "攻城蟲", s.beast + Vector2(200, 0), 999.0)
+	siege.cd = 0.0
+	var siege_was := s.beast_hp
+	var siege_at := siege.pos
+	s.step(0.05, Vector2.ZERO)
+	check(s.beast_hp < siege_was and siege.pos == siege_at, "攻城蟲停在遠處丟石頭砸巨獸")
 	# 擊退與閃白
 	s = fresh()
 	var tough := add(s, "重甲", s.hero + Vector2(40, 0), 999.0)
