@@ -1,0 +1,181 @@
+extends RefCounted
+# 素材圖對照表: 遊戲裡的名字 -> 哪張圖的哪一格。view/draw.gd 查得到就畫圖, 查不到就照舊畫色塊。
+# 換素材包只要改這個檔案: 在 SHEETS 加新的圖, 再把下面各表的 sheet 和 cell 改掉 (來源與授權記在 docs/素材來源.md)。
+#
+# 每一筆的欄位:
+#   sheet   用 SHEETS 裡的哪張圖
+#   cell    第幾欄、第幾列 (從 0 算, 一格 CELL 像素)
+#   scale   放大幾倍 (整數; 16 像素的圖放大 2 倍就是畫面上 32)。怪的大小要蓋得住 data.gd 的 size (半徑)
+#   tint    染色 (可省略)
+#   offset  畫的位置往哪邊移幾個畫面像素 (可省略)
+#   faces_left  原圖朝左就寫 true (可省略; 沒寫當作朝右或正面)
+
+const CELL := 16
+const SHEETS := {
+	"dungeon": "res://assets/kenney_tiny_dungeon/tilemap_packed.png",
+	"town": "res://assets/kenney_tiny_town/tilemap_packed.png",
+	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
+}
+
+const HEROES := {
+	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠
+	"鬥士": {"sheet": "dungeon", "cell": Vector2i(3, 7), "scale": 2},  # 戴角盔的戰士
+}
+
+const ENEMIES := {
+	"爬行者": {"sheet": "dungeon", "cell": Vector2i(2, 10), "scale": 2},  # 蜘蛛
+	"重甲": {"sheet": "creatures", "cell": Vector2i(8, 12), "scale": 3},  # 鐵魔像
+	"衝鋒者": {"sheet": "creatures", "cell": Vector2i(0, 16), "scale": 2},  # 山豬
+	"吐酸者": {"sheet": "creatures", "cell": Vector2i(0, 4), "scale": 2},  # 綠蛇
+	"分裂者": {"sheet": "creatures", "cell": Vector2i(5, 7), "scale": 2},  # 紫色大蟲
+	"自爆蟲": {"sheet": "creatures", "cell": Vector2i(3, 0), "scale": 2},  # 火焰骷髏頭
+	"治療者": {"sheet": "creatures", "cell": Vector2i(3, 1), "scale": 2},  # 蘑菇人
+	"角獸": {"sheet": "creatures", "cell": Vector2i(0, 2), "scale": 3},  # 牛頭人
+	"角獸王": {"sheet": "creatures", "cell": Vector2i(3, 12), "scale": 5},  # 紅色有角的食人魔
+}
+
+# 塔 = 塔身 (每種塔共用) + 頂上一個代表這種塔的圖。滿級: 底下多墊一層 TOWER_RAISE、頂上的圖加金邊
+const TOWER_BASE := {"sheet": "town", "cell": Vector2i(6, 8), "scale": 2, "offset": Vector2(0, -6)}  # 有城垛的塔頂
+const TOWER_RAISE := {"sheet": "town", "cell": Vector2i(5, 10), "scale": 2, "offset": Vector2(0, -6)}  # 有窗的石牆
+const TOWERS := {
+	"箭塔": {"sheet": "town", "cell": Vector2i(10, 9), "scale": 2, "offset": Vector2(0, -28)},  # 弓
+	"砲塔": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2, "offset": Vector2(0, -28)},  # 炸彈
+	"冰霜塔": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2, "offset": Vector2(0, -28)},  # 小冰晶
+	"雷塔": {"sheet": "creatures", "cell": Vector2i(9, 8), "scale": 2, "offset": Vector2(0, -28)},  # 藍色光球
+	"毒霧塔": {"sheet": "dungeon", "cell": Vector2i(6, 9), "scale": 2, "offset": Vector2(0, -28)},  # 綠藥水
+	"修補塔": {"sheet": "dungeon", "cell": Vector2i(7, 9), "scale": 2, "offset": Vector2(0, -28)},  # 紅藥水
+}
+
+const ITEMS := {
+	"晶簇": {"sheet": "creatures", "cell": Vector2i(9, 8), "scale": 3, "tint": Color(0.45, 1.0, 0.55), "offset": Vector2(0, -6)},  # 藍色光球染綠
+	"養分": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2, "tint": Color(0.55, 1.0, 0.45)},  # 小冰晶染綠
+	"經驗": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色小火苗
+	"寶箱": {"sheet": "dungeon", "cell": Vector2i(5, 7), "scale": 3, "offset": Vector2(0, -4)},
+}
+
+# 地上道具。磁石、沙漏在這三包裡找不到像的圖, 沒列就照舊畫色塊
+const PICKUPS := {
+	"烤肉": {"sheet": "dungeon", "cell": Vector2i(6, 5), "scale": 2},  # 棕色的一塊肉
+	"震波": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
+}
+
+# 地面: cells 是 [哪一格, 出現的比重]; 比重大的鋪得多
+const GROUND := {"sheet": "town", "scale": 2, "cells": [[Vector2i(0, 0), 80], [Vector2i(1, 0), 14], [Vector2i(2, 0), 1]]}
+const GROUND_TILES := 16  # 地面一大塊是幾格 × 幾格 (先拼成一張圖, 畫的時候一塊一塊鋪, 不用每幀畫上千個小格)
+
+static var on := true  # 設定頁的「素材圖」開關; 關掉時 pick() 一律回傳空的, 畫面就全部是色塊
+static var loaded := false
+static var textures := {}  # sheet 名字 -> 圖 (最近點取樣)
+static var whites := {}  # sheet 名字 -> 同一張圖的全白剪影 (被打到閃白、精英的金邊用)
+static var ground_texture: Texture2D
+static var nothing := {}
+
+
+# 像素圖要用最近點取樣才不會糊。只包在這裡用到的圖上 (CanvasTexture), 不改專案預設值, 所以文字和其他畫面不受影響
+static func crisp(tex: Texture2D) -> CanvasTexture:
+	var out := CanvasTexture.new()
+	out.diffuse_texture = tex
+	out.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return out
+
+
+static func setup() -> void:
+	loaded = true
+	for id in SHEETS:
+		if not ResourceLoader.exists(SHEETS[id]):
+			continue
+		var tex: Texture2D = load(SHEETS[id])
+		if tex == null:
+			continue
+		textures[id] = crisp(tex)
+		var image := tex.get_image()  # 無頭模式 (測試) 拿不到圖, 就不做剪影和地面
+		if image == null or image.is_empty():
+			continue
+		image.convert(Image.FORMAT_RGBA8)
+		if id == GROUND.sheet:
+			ground_texture = crisp(ImageTexture.create_from_image(make_ground(image)))
+		for y in image.get_height():
+			for x in image.get_width():
+				image.set_pixel(x, y, Color(1, 1, 1, image.get_pixel(x, y).a))
+		whites[id] = crisp(ImageTexture.create_from_image(image))
+
+
+# 把地面的幾種格子照比重拼成一大塊 (每次開遊戲拼出來的都一樣)
+static func make_ground(sheet: Image) -> Image:
+	var total := 0
+	for c in GROUND.cells:
+		total += int(c[1])
+	var out := Image.create(GROUND_TILES * CELL, GROUND_TILES * CELL, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for ty in GROUND_TILES:
+		for tx in GROUND_TILES:
+			var roll := rng.randi() % total
+			var cell: Vector2i = GROUND.cells[0][0]
+			for c in GROUND.cells:
+				roll -= int(c[1])
+				if roll < 0:
+					cell = c[0]
+					break
+			out.blit_rect(sheet, Rect2i(cell * CELL, Vector2i(CELL, CELL)), Vector2i(tx, ty) * CELL)
+	return out
+
+
+# 查對照表: 有圖回傳那一筆, 沒有 (或開關關掉、圖檔不見) 回傳空字典
+static func pick(table: Dictionary, name: String) -> Dictionary:
+	if not on:
+		return nothing
+	if not loaded:
+		setup()
+	var img: Dictionary = table.get(name, nothing)
+	if img.is_empty() or not textures.has(img.sheet):
+		return nothing
+	return img
+
+
+# 畫一格圖, 中心在 at。flip: 左右翻面; white: 畫全白剪影 (再用 tint 染成想要的顏色); scale: 0 = 照對照表
+static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint := Color.WHITE, white := false, scale := 0) -> void:
+	if img.is_empty() or not textures.has(img.sheet):
+		return
+	var px: float = CELL * (scale if scale > 0 else int(img.scale))
+	var cell: Vector2i = img.cell
+	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - Vector2(px, px) / 2.0
+	var color: Color = tint if white else tint * img.get("tint", Color.WHITE)
+	var tex: Texture2D = whites.get(img.sheet, textures[img.sheet]) if white else textures[img.sheet]
+	# 寬度給負的就是左右翻面
+	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-px if flip != img.get("faces_left", false) else px, px)), Rect2(cell * CELL, Vector2(CELL, CELL)), color)
+
+
+# 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面
+static func rim(g: CanvasItem, img: Dictionary, at: Vector2, flip: bool, color: Color, thick: float, scale := 0) -> void:
+	if img.is_empty() or not whites.has(img.sheet):
+		return
+	for x in [-thick, 0.0, thick]:
+		for y in [-thick, 0.0, thick]:
+			if x != 0.0 or y != 0.0:
+				put(g, img, at + Vector2(x, y), flip, color, true, scale)
+
+
+# 這一筆畫出來的邊長 (畫面像素)
+static func side(img: Dictionary, scale := 0) -> float:
+	return CELL * (scale if scale > 0 else int(img.scale))
+
+
+# 鋪地面: 只鋪 view 範圍內的大塊。沒有地面圖就回傳 false, 讓呼叫的人照舊畫色塊
+static func ground(g: CanvasItem, view: Rect2) -> bool:
+	if not on:
+		return false
+	if not loaded:
+		setup()
+	if ground_texture == null:
+		return false
+	var block: float = GROUND_TILES * CELL * int(GROUND.scale)
+	var start := (view.position / block).floor() * block
+	var y := start.y
+	while y < view.end.y:
+		var x := start.x
+		while x < view.end.x:
+			g.draw_texture_rect(ground_texture, Rect2(x, y, block, block), false)
+			x += block
+		y += block
+	return true

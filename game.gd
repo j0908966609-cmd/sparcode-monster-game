@@ -39,7 +39,7 @@ var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
-var settings := {"volume": 80, "fullscreen": false}
+var settings := {"volume": 80, "fullscreen": false, "sprites": false}  # sprites: 畫素材圖 (預設關, 畫色塊; 等決定用哪一包再改預設)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 
 
@@ -142,6 +142,7 @@ func load_progress() -> void:
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
 		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
+		settings.sprites = bool(cfg.get_value("settings", "sprites", false))  # 舊存檔沒有這一欄: 當成關
 	apply_settings()
 
 
@@ -159,6 +160,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "difficulty", progress.difficulty)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
+	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.save(SAVE)
 
 

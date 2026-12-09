@@ -32,7 +32,7 @@ MEMBERS = {"jefferysha0627": "沙子軒", "j0908966609-cmd": "蔡凱昀"}
 # 顏色取自 Sparcode 設計系統：Navy 500、Gold 700（白底上都夠清楚）
 PERSON_COLORS = ["#456581", "#8B6B28", "#41464D", "#14713F"]
 IGNORED_BRANCHES = {"main", "dashboard", "play"}
-PLAN_LABEL = "打算做"  # 還沒動手的想法: 開一個掛這個標籤的 GitHub Issue (D-020)
+PLAN_LABEL = "打算做"  # 還沒動手的想法: 開一個掛這個標籤的 GitHub Issue (D-021)
 RECENT_DAYS = 3  # 「最近發生的事」列最近幾天的合併
 RECENT_MAX = 25  # 最多列幾筆, 太長 Claude 和人都不會看完
 
@@ -481,7 +481,7 @@ def plan_card(p):
 
 
 def recent_md(data):
-    """給雙方的 Claude 讀的「最近發生的事」: 正在做、打算做、最近幾天合併了什麼 (D-020)。"""
+    """給雙方的 Claude 讀的「最近發生的事」: 正在做、打算做、最近幾天合併了什麼 (D-021)。"""
     out = ["# 最近發生的事", "",
            f"自動產生（{when_text(data['generated'])}），不要手動改。每個 Claude 開工時、推送前都要讀，"
            "把另一位成員的改動和計畫告訴自己的成員；要做的事和下面重疊就先提醒。", ""]

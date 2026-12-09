@@ -1144,5 +1144,36 @@ func _initialize() -> void:
 	check(is_equal_approx(Perf.stats(PackedFloat32Array([8.0])).low_ms, 8.0) and Perf.stats(PackedFloat32Array()).fps == 0.0, "效能量測: 只有一幀或沒有幀也算得出來")
 	check(Perf.verdict(300, 16.0).contains("有達到") and Perf.verdict(300, 20.0).contains("沒有達到"), "效能量測: 最慢 1% 在 16.7 毫秒以內才算達到 60 FPS")
 	check(Perf.capped([{"fps": 59.8}, {"fps": 60.1}], 60.0) and not Perf.capped([{"fps": 140.0}, {"fps": 60.0}], 60.0) and not Perf.capped([{"fps": 60.0}], 0.0), "效能量測: 每段都貼著螢幕更新率才提醒垂直同步")
+	check_sprites()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
+
+
+# 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小
+func check_sprites() -> void:
+	var Sprites = load("res://view/sprites.gd")
+	var sizes := {}
+	for id in Sprites.SHEETS:
+		var image := Image.load_from_file(ProjectSettings.globalize_path(Sprites.SHEETS[id]))
+		check(image != null and not image.is_empty(), "素材圖檔讀得到 " + id)
+		if image != null:
+			sizes[id] = image.get_size() / Sprites.CELL
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS}
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}}
+	for group in tables:
+		for id in tables[group]:
+			var img: Dictionary = tables[group][id]
+			check(not names.has(group) or names[group].has(id), "素材對照表的名字遊戲裡有: %s %s" % [group, id])
+			var inside: bool = sizes.has(img.sheet) and img.cell.x >= 0 and img.cell.y >= 0 and img.cell.x < sizes[img.sheet].x and img.cell.y < sizes[img.sheet].y
+			check(inside and int(img.scale) >= 1, "素材對照表的格子在圖裡面: %s %s" % [group, id])
+	for id in Sprites.ENEMIES:
+		var across: float = Sprites.side(Sprites.ENEMIES[id])
+		check(across >= D.ENEMIES[id].size * 2.0 and across <= D.ENEMIES[id].size * 2.0 + Sprites.CELL, "%s的圖和碰撞大小相稱" % id)
+	for c in Sprites.GROUND.cells:
+		check(sizes.has(Sprites.GROUND.sheet) and c[0].x < sizes[Sprites.GROUND.sheet].x and c[0].y < sizes[Sprites.GROUND.sheet].y, "地面的格子在圖裡面")
+	Sprites.on = true
+	check(not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty(), "素材圖開著時查得到爬行者的圖")
+	check(Sprites.pick(Sprites.ENEMIES, "沒有這種怪").is_empty(), "對照表沒有的名字查不到圖 (畫色塊)")
+	Sprites.on = false
+	check(Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty(), "素材圖關掉時一律查不到圖 (全部畫色塊)")
+	Sprites.on = true
