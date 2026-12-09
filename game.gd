@@ -10,6 +10,7 @@ const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
 const Town := preload("res://view/town.gd")
 const Pad := preload("res://logic/pad.gd")
+const Perf := preload("res://view/perf.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -39,6 +40,7 @@ var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收�
 var main_menu: CanvasLayer
 var town: CanvasLayer
 var settings := {"volume": 80, "fullscreen": false}
+var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 
 
 func _ready() -> void:
@@ -71,6 +73,9 @@ func _ready() -> void:
 	add_child(town)
 	main_menu = Menu.new(self)
 	add_child(main_menu)
+	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
+		perf = Perf.new(self)
+		add_child(perf)
 	enter_town.call_deferred()  # 一打開就在城鎮
 
 
@@ -231,7 +236,9 @@ func _process(delta: float) -> void:
 	move = Pad.merge(move, Input.get_connected_joypads().map(pad_move))  # 單人: 接著的每支手把都能控制英雄
 	if move.x != 0.0:
 		face_left = move.x < 0.0
-	if started and not main_menu.visible:
+	if perf != null:
+		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
+	elif started and not main_menu.visible:
 		sim.step(delta, move)
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
