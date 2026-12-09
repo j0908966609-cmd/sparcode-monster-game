@@ -610,6 +610,25 @@ func _initialize() -> void:
 
 	# 頭目戰與威脅等級
 	check(not Meta.boss_next({"runs": 0}) and Meta.boss_next({"runs": D.BOSS_EVERY - 1}), "每幾局才有頭目")
+	check(Meta.boss_kind({"runs": D.BOSS_EVERY - 1}) == D.BOSS and Meta.boss_kind({"runs": 2 * D.BOSS_EVERY - 1}) == D.BOSSES[1] and Meta.boss_kind({"runs": 4 * D.BOSS_EVERY - 1}) == D.BOSS, "頭目局輪流遇到不同頭目, 輪完再從頭")
+	var brood_s := fresh()
+	brood_s.night = true
+	brood_s.weapons = {}
+	brood_s.wave_cd = 99.0
+	brood_s.fill_cd = 99.0
+	var brood := add(brood_s, "深淵母巢", brood_s.beast + Vector2(600, 0))
+	brood.cd = 0.0
+	brood_s.step(0.05, Vector2.ZERO)
+	check(brood_s.boss() == brood and brood_s.enemies.filter(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者").size() == D.BROOD_COUNT, "深淵母巢是頭目, 會生出一圈爬行者")
+	var queen_s := fresh()
+	queen_s.night = true
+	queen_s.weapons = {}
+	queen_s.wave_cd = 99.0
+	queen_s.fill_cd = 99.0
+	var queen := add(queen_s, "酸霧女王", queen_s.beast + Vector2(600, 0))
+	queen.cd = 0.0
+	queen_s.step(0.05, Vector2.ZERO)
+	check(queen_s.bolts.size() == D.RING_BOLTS and queen.kb == Vector2.ZERO, "酸霧女王向四周放一圈酸液")
 	s = Sim.new()
 	s.reset(1234, {}, true)
 	s.day = D.NIGHTS_TO_WIN

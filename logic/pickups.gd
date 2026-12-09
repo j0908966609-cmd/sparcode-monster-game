@@ -54,12 +54,12 @@ static func use(s: Sim, kind: String) -> void:
 				for e: Sim.Enemy in s.enemies.duplicate():
 					if e.pos.distance_to(s.hero) < D.SHOCK_REACH and not struck.has(e):
 						struck.append(e)
-						Enemies.hurt(s, e, D.SHOCK_ELITE if e.elite or e.kind == D.BOSS else D.SHOCK_POWER)
+						Enemies.hurt(s, e, D.SHOCK_ELITE if e.elite or Enemies.is_boss(e.kind) else D.SHOCK_POWER)
 		"沙漏":  # 附近的怪停住, 頭目只變慢
 			s.bursts.append([s.hero, D.FREEZE_REACH, Color(0.75, 0.55, 1.0)])
 			for e in s.enemies:
 				if e.pos.distance_to(s.hero) < D.FREEZE_REACH:
-					if e.kind == D.BOSS:
+					if Enemies.is_boss(e.kind):
 						Enemies.apply_slow(e, D.FREEZE_TIME, 0.5)
 					else:
 						e.freeze = D.FREEZE_TIME

@@ -88,6 +88,7 @@ var loot: Array[String] = []  # 開寶箱拿到的東西, 非空代表開箱畫�
 var elite_done := false  # 這個白天／夜晚的精英已經出過
 var weapon_cd := {}
 var axe_tick := 0.0
+var boss_kind: String = D.BOSS  # 這局頭目是哪一隻 (遊戲出城時照進度輪流; 測試和機器人預設角獸王)
 var weapon_slots := 4  # 最多帶幾把武器 (收容所的「操練」+1)
 
 # 救 NPC (D-018 提議中), 規則在 logic/npc.gd
@@ -165,6 +166,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	regen = 0.0
 	kills = 0
 	boss_run = boss
+	boss_kind = D.BOSS
 	threat = threat_level
 	boss_killed = false
 	locked = locked_weapons
@@ -270,13 +272,13 @@ func dusk() -> void:
 	fill_cd = 0.0
 	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
-		Enemies.add(self, D.BOSS, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
+		Enemies.add(self, boss_kind, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("dusk")
 
 
 func boss() -> Enemy:
 	for e in enemies:
-		if e.kind == D.BOSS:
+		if Enemies.is_boss(e.kind):
 			return e
 	return null
 

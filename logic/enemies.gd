@@ -7,17 +7,21 @@ const Hero := preload("res://logic/hero.gd")
 const Pickups := preload("res://logic/pickups.gd")
 
 
+static func is_boss(kind: String) -> bool:
+	return D.ENEMIES[kind].get("boss", false)
+
+
 static func scale(s: Sim) -> float:
 	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp
 
 
 static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # force: 不受怪物上限限制 (精英)
-	if s.enemies.size() >= D.ENEMY_CAP and kind != D.BOSS and not force:
+	if s.enemies.size() >= D.ENEMY_CAP and not is_boss(kind) and not force:
 		return
 	var e := Sim.Enemy.new()
 	e.kind = kind
 	e.pos = pos
-	e.max_hp = D.ENEMIES[kind].hp * ((1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp if kind == D.BOSS else scale(s))  # 頭目不隨天數變強
+	e.max_hp = D.ENEMIES[kind].hp * ((1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp if is_boss(kind) else scale(s))  # 頭目不隨天數變強
 	e.hp = e.max_hp
 	e.cd = s.rng.randf_range(0.5, D.SPIT_EVERY)
 	s.enemies.append(e)
@@ -183,8 +187,12 @@ static func move(s: Sim, delta: float) -> void:
 				e.cd = D.HEAL_EVERY
 				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6)])
 				for o in s.enemies:
-					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and o.kind != D.BOSS:  # 精英和頭目血太多, 照比例補會打不死
+					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and not is_boss(o.kind):  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
+		if e.kind == "深淵母巢" or e.kind == "酸霧女王":
+			e.cd -= delta
+			if e.cd <= 0.0:
+				boss_skill(s, e)
 		if e.kind == "自爆蟲" and dist < info.size + 30:
 			blast(s, e)
 			continue
@@ -212,6 +220,23 @@ static func move(s: Sim, delta: float) -> void:
 		elif target == s.beast and dist < 90 and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+
+
+# 深淵母巢: 在身邊生一圈爬行者; 酸霧女王: 向四周放一圈酸液 (只打英雄, 要閃)
+static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
+	if e.kind == "深淵母巢":
+		e.cd = D.BROOD_EVERY
+		for i in D.BROOD_COUNT:
+			add(s, "爬行者", e.pos + Vector2.from_angle(TAU * i / D.BROOD_COUNT) * 50.0)
+		s.bursts.append([e.pos, 70.0, Color(0.5, 0.3, 0.6)])
+	else:
+		e.cd = D.RING_EVERY
+		for i in D.RING_BOLTS:
+			var b := Sim.Bolt.new()
+			b.pos = e.pos
+			b.vel = Vector2.from_angle(TAU * i / D.RING_BOLTS + s.rng.randf()) * 170.0
+			s.bolts.append(b)
+	s.sounds.append("dusk")
 
 
 # 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
@@ -248,7 +273,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if s.hits.size() < 80:
 		s.hits.append([e.pos, amount])
 	s.sounds.append("hit")
-	if from != null and from != e.pos and e.kind != D.BOSS and not e.elite and not burrowed(s, e):  # 頭目、精英、在地下的鑽地蟲不會被擊退
+	if from != null and from != e.pos and not is_boss(e.kind) and not e.elite and not burrowed(s, e):  # 頭目、精英、在地下的鑽地蟲不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
@@ -256,11 +281,11 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 		if e.kind == "分裂者":
 			for side in [-1.0, 1.0]:
 				add(s, "爬行者", e.pos + Vector2(side * 14, 0))
-		if e.kind == D.BOSS:
+		if is_boss(e.kind):
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0])
 			s.quake = 12.0
-		if e.elite or e.kind == D.BOSS:  # 精英和頭目死掉留下寶箱
+		if e.elite or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
 			s.chests.append(e.pos)
 		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
