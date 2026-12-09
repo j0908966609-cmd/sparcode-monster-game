@@ -211,6 +211,9 @@ const PERK_REGEN := 0.5
 const JOBS := {
 	"農夫": "每位讓每局獸骨 +10%",
 	"礦工": "每位讓開局巨獸背上多 8 養分",
+	"工匠": "每位讓酒館強化、鐵匠鋪解鎖便宜 6%",
 }
+const JOB_MAX := 5  # 每種工作最多幾位 (農夫最多 +50%、工匠最多 -30%)
+const CRAFT_DISCOUNT := 0.06
 const FARM_BONUS := 0.1
 const MINE_STORED := 8

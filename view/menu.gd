@@ -318,11 +318,11 @@ func fill_smith() -> void:
 		info.custom_minimum_size.x = 440
 		row.add_child(info)
 		var owned: bool = g.progress.unlocked.has(w)
-		var b := button(row, "已解鎖" if owned else "%d 獸骨" % D.UNLOCKS[w], func() -> void:
+		var b := button(row, "已解鎖" if owned else "%d 獸骨" % Meta.unlock_cost(g.progress, w), func() -> void:
 			g.unlock(w)
 			fill_smith())
 		b.custom_minimum_size.x = 140
-		b.disabled = owned or g.progress.bones < D.UNLOCKS[w]
+		b.disabled = owned or g.progress.bones < Meta.unlock_cost(g.progress, w)
 		p.add_child(row)
 	button(p, "返回", back)
 
@@ -350,7 +350,7 @@ func fill_shelter() -> void:
 	p.add_child(text("國民 %d 位（閒著 %d 位）　白天路邊被困的國民救回巨獸身邊就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 18))
 	for job in D.JOBS:
 		var row := HBoxContainer.new()
-		var label := text("%s %d 位：%s" % [job, g.progress.jobs.get(job, 0), D.JOBS[job]], 18)
+		var label := text("%s %d/%d：%s" % [job, g.progress.jobs.get(job, 0), D.JOB_MAX, D.JOBS[job]], 18)
 		label.custom_minimum_size.x = 520
 		row.add_child(label)
 		for change in [-1, 1]:
@@ -358,7 +358,7 @@ func fill_shelter() -> void:
 				g.assign_job(job, change)
 				fill_shelter())
 			b.custom_minimum_size.x = 60
-			b.disabled = (Meta.idle(g.progress) <= 0) if change > 0 else g.progress.jobs.get(job, 0) <= 0
+			b.disabled = (Meta.idle(g.progress) <= 0 or g.progress.jobs.get(job, 0) >= D.JOB_MAX) if change > 0 else g.progress.jobs.get(job, 0) <= 0
 		p.add_child(row)
 	button(p, "返回", back)
 

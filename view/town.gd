@@ -82,7 +82,7 @@ func refresh() -> void:
 	if not g.progress.rescued.is_empty():  # 實驗 (D-018): 救回的人
 		bones.text += "\n收容所住著：" + "、".join(PackedStringArray(g.progress.rescued))
 	if g.progress.citizens > 0:  # 實驗 (D-020)
-		bones.text += "\n國民 %d 位（農夫 %d、礦工 %d）" % [g.progress.citizens, g.progress.jobs.get("農夫", 0), g.progress.jobs.get("礦工", 0)]
+		bones.text += "\n國民 %d 位（農夫 %d、礦工 %d、工匠 %d）" % [g.progress.citizens, g.progress.jobs.get("農夫", 0), g.progress.jobs.get("礦工", 0), g.progress.jobs.get("工匠", 0)]
 	for i in BUILDINGS.size():
 		doors[i].disabled = shut(BUILDINGS[i])
 		doors[i].tooltip_text = BUILDINGS[i][3] if doors[i].disabled else ""

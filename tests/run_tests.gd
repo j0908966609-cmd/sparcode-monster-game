@@ -1215,6 +1215,12 @@ func npc_tests() -> void:
 	check(not Meta.assign(town, "礦工", 1), "沒有閒著的國民不能再派")
 	check(Meta.farmed(town, 100) == 120, "兩位農夫讓獸骨 +20%")
 	check(Meta.assign(town, "農夫", -1) and Meta.idle(town) == 1 and not Meta.assign(town, "礦工", -1), "叫回國民; 沒人的工作不能再減")
+	town = {"citizens": 9, "jobs": {"工匠": D.JOB_MAX}, "bones": 999, "lv": {}, "unlocked": []}
+	check(not Meta.assign(town, "工匠", 1), "每種工作有人數上限")
+	var w: String = D.UNLOCKS.keys()[0]
+	check(Meta.unlock_cost(town, w) == roundi(D.UNLOCKS[w] * 0.7) and Meta.unlock(town, w) and town.bones == 999 - roundi(D.UNLOCKS[w] * 0.7), "5 位工匠讓鐵匠鋪便宜 30%")
+	check(Meta.cost(town, "堅韌") == roundi(D.META["堅韌"].cost * 0.7) and Meta.cost({"lv": {}}, "堅韌") == D.META["堅韌"].cost, "工匠讓酒館強化變便宜; 沒派工照原價")
+
 	s = fresh()
 	load("res://logic/npc.gd").apply_perks(s, ["陷阱", "藥草", "操練"])
 	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")

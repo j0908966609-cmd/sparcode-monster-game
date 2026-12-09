@@ -17,7 +17,7 @@ static func reward(s: Sim) -> int:
 
 
 static func cost(progress: Dictionary, id: String) -> int:
-	return D.META[id].cost * (progress.lv.get(id, 0) + 1)
+	return discount(progress, D.META[id].cost * (progress.lv.get(id, 0) + 1))
 
 
 static func buy(progress: Dictionary, id: String) -> bool:
@@ -50,9 +50,9 @@ static func locked(progress: Dictionary) -> Array:  # 還沒解鎖的武器
 
 
 static func unlock(progress: Dictionary, w: String) -> bool:
-	if not D.UNLOCKS.has(w) or progress.unlocked.has(w) or progress.bones < D.UNLOCKS[w]:
+	if not D.UNLOCKS.has(w) or progress.unlocked.has(w) or progress.bones < unlock_cost(progress, w):
 		return false
-	progress.bones -= D.UNLOCKS[w]
+	progress.bones -= unlock_cost(progress, w)
 	progress.unlocked.append(w)
 	return true
 
@@ -86,7 +86,7 @@ static func buy_perk(progress: Dictionary, npc: String) -> bool:
 # 實驗 (D-020): 國民派工。change = +1 派一位閒著的國民去做, -1 叫一位回來
 static func assign(progress: Dictionary, job: String, change: int) -> bool:
 	var have: int = progress.jobs.get(job, 0)
-	if change > 0 and idle(progress) <= 0 or change < 0 and have <= 0:
+	if change > 0 and (idle(progress) <= 0 or have >= D.JOB_MAX) or change < 0 and have <= 0:
 		return false
 	progress.jobs[job] = have + change
 	return true
@@ -101,3 +101,12 @@ static func idle(progress: Dictionary) -> int:
 
 static func farmed(progress: Dictionary, reward: int) -> int:  # 農夫讓獸骨變多
 	return roundi(reward * (1.0 + D.FARM_BONUS * progress.jobs.get("農夫", 0)))
+
+
+static func unlock_cost(progress: Dictionary, w: String) -> int:
+	return discount(progress, D.UNLOCKS[w])
+
+
+# 實驗 (D-020): 工匠讓酒館、鐵匠鋪變便宜。沒有派工欄位的進度 (測試、舊存檔) 照原價
+static func discount(progress: Dictionary, price: int) -> int:
+	return roundi(price * (1.0 - D.CRAFT_DISCOUNT * progress.get("jobs", {}).get("工匠", 0)))
