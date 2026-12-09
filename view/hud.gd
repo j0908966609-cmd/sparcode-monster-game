@@ -51,15 +51,30 @@ static func overlay(g: Game) -> void:
 	meter(c, font, Vector2(22, 52), "巨獸", sim.beast_hp, sim.beast_max, Color("ffb347"))
 	meter(c, font, Vector2(22, 82), "Lv%d" % sim.level, sim.xp, sim.need(), Color("6ab8ff"))
 	c.draw_string(font, Vector2(22, 128), "身上養分 %d　背上養分 %d" % [sim.carried, sim.stored], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
-	c.draw_string(font, Vector2(22, 188), "擊殺 %d" % sim.kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4ecd8"))
+	c.draw_string(font, Vector2(22, 188), "擊殺 %d　重抽 %d" % [sim.kills, sim.rerolls], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4ecd8"))
 	var gear := PackedStringArray()
 	for w in sim.weapons:
 		gear.append(D.EVOLVED[w][0] + "★" if sim.evolved.has(w) else "%s %d" % [w, sim.weapons[w]])
-	c.draw_string(font, Vector2(22, 150), "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("e0a84e"))
+	c.draw_string(font, Vector2(22, 150), "武器 %d/%d　" % [sim.weapons.size(), D.WEAPON_SLOTS] + "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("e0a84e"))
 	var skills := PackedStringArray()
 	for p in sim.passives:
 		skills.append("%s %d" % [p, sim.passives[p]])
-	c.draw_string(font, Vector2(22, 169), "  ".join(skills) if not skills.is_empty() else "（還沒有被動）", HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("9fd0ff"))
+	c.draw_string(font, Vector2(22, 169), "被動 %d/%d　" % [sim.passives.size(), D.PASSIVE_SLOTS] + "  ".join(skills), HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("9fd0ff"))
+
+	# 最上面一整條：經驗 (這類遊戲的習慣: 一眼看得到離下次升級多遠)
+	c.draw_rect(Rect2(0, 0, size.x, 7), Color("14101c"))
+	c.draw_rect(Rect2(0, 0, size.x * clampf(float(sim.xp) / maxf(sim.need(), 1.0), 0.0, 1.0), 7), Color("6ab8ff"))
+
+	# 寶箱在畫面外時, 在畫面邊緣指出方向
+	var half := size / 2.0 - Vector2(40, 40)
+	for chest in sim.chests:
+		var off: Vector2 = chest - g.camera.position
+		if absf(off.x) < half.x and absf(off.y) < half.y:
+			continue
+		var at: Vector2 = size / 2.0 + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
+		var dir := off.normalized()
+		c.draw_colored_polygon(PackedVector2Array([at + dir * 16, at + dir.orthogonal() * 9, at - dir.orthogonal() * 9]), Color("ffd45e"))
+		c.draw_string(font, at - dir * 22 + Vector2(-16, 5), "寶箱", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd45e"))
 
 	# 上方中間：白天/夜晚與倒數
 	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
@@ -101,7 +116,7 @@ static func overlay(g: Game) -> void:
 		c.draw_rect(Rect2(to_map.call(chest) - Vector2(3, 3), Vector2(6, 6)), Color("ffd45e"))
 	for e in sim.enemies:
 		var dot := 4.0 if e.kind == D.BOSS else 2.5 if e.elite else 1.0
-		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ff5a5a"))
+		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ffd45e") if e.elite else Color("ff5a5a"))
 	for item in sim.pickups:  # 地上道具
 		c.draw_circle(to_map.call(item.pos), 2.0, Color.WHITE)
 	c.draw_circle(to_map.call(sim.beast), 6, Color("ffb347"))

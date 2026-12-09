@@ -22,8 +22,13 @@ static func open(s: Sim) -> void:
 	if not ready.is_empty():
 		var w: String = ready[s.rng.randi() % ready.size()]
 		Weapons.evolve(s, w)
+		s.bursts.append([s.hero, 260.0, Color(1.0, 0.83, 0.37)])
+		s.quake = maxf(s.quake, 10.0)
+		s.sounds.append("boom")
 		s.loot.append("%s 進化成 %s" % [w, D.EVOLVED[w][0]])
 		return
+	s.bursts.append([s.hero, 120.0, Color(1.0, 0.83, 0.37)])
+	s.quake = maxf(s.quake, 4.0)
 	var count := 3 if s.rng.randf() < D.CHEST_BIG_CHANCE else 1
 	var got := 0
 	for i in count:

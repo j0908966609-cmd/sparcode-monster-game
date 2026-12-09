@@ -33,6 +33,7 @@ var face_left := false
 # 局外養成
 var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通"}
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
 var settings := {"volume": 80, "fullscreen": false}
@@ -168,18 +169,26 @@ func resume_run() -> void:
 	main_menu.visible = false
 
 
+func locked() -> bool:  # 升級或開箱畫面剛跳出來的一瞬間不收按鍵
+	return Time.get_ticks_msec() < menu_lock
+
+
 func choose(i: int) -> void:  # 升級三選一
+	if locked():
+		return
 	sim.pick(i)
 	main_menu.visible = false  # 還有下一次升級或寶箱的話, _process 會接著顯示
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」
+	if locked():
+		return
 	sim.take_loot()
 	main_menu.visible = false
 
 
 func reroll() -> void:  # 升級三選一的選項重抽
-	if sim.reroll():
+	if not locked() and sim.reroll():
 		main_menu.show_levelup()
 
 
