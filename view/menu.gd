@@ -14,6 +14,7 @@ var gate_note: Label
 var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
+const GATE_NOTE_HEIGHT := 360.0  # 城門說明文字最多佔多高 (800 高的畫面扣掉標題、三排按鈕、出城)
 
 
 func _init(game: Node) -> void:
@@ -167,7 +168,7 @@ func show_page(id: String) -> void:
 	if id == "shop":
 		refresh()
 	if id == "gate":
-		gate_note.text = gate_text()
+		fill_gate_note()
 		fill_heroes()
 		fill_difficulty()
 		fill_map()
@@ -306,6 +307,13 @@ func show_result() -> void:
 	show_page("result")
 
 
+# 城門說明: 行數多 (多人操作、頭目警告、威脅等級) 時字縮小, 城門頁才不會超出畫面
+func fill_gate_note() -> void:
+	gate_note.text = gate_text()
+	var lines := gate_note.text.count("\n") + 1
+	gate_note.add_theme_font_size_override("font_size", clampi(floori(GATE_NOTE_HEIGHT / (lines * 1.55)), 13, 20))
+
+
 func gate_text() -> String:
 	var t := "英雄：%s（%s）\n難度：%s（%s）\n地圖：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note, g.progress.map, D.MAPS[g.progress.map].note] + "國王，要派英雄出征嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n路上救回流落的國民；巨獸倒下就回到王城" % D.NIGHTS_TO_WIN
 	if Meta.boss_next(g.progress):
@@ -387,7 +395,7 @@ func fill_heroes() -> void:
 			label = "%s（解鎖 %d 獸骨）" % [h, D.HEROES[h].cost]
 		var b := button(hero_row, label, func() -> void:
 			g.choose_hero(h)
-			gate_note.text = gate_text()
+			fill_gate_note()
 			fill_heroes())
 		b.custom_minimum_size.x = 200
 		b.tooltip_text = D.HEROES[h].note
@@ -404,7 +412,7 @@ func fill_map() -> void:
 		var label: String = ("● " + m if g.progress.map == m else m) if open else m + "（過關一次後開放）"
 		var b := button(map_row, label, func() -> void:
 			g.choose_map(m)
-			gate_note.text = gate_text()
+			fill_gate_note()
 			fill_map())
 		b.custom_minimum_size.x = 300
 		b.disabled = not open
@@ -420,7 +428,7 @@ func fill_difficulty() -> void:
 		var label: String = ("● " + d if g.progress.difficulty == d else d) if open else d + "（未開放）"
 		var b := button(diff_row, label, func() -> void:
 			g.choose_difficulty(d)
-			gate_note.text = gate_text()
+			fill_gate_note()
 			fill_difficulty())
 		b.custom_minimum_size.x = 150
 		b.disabled = not open
