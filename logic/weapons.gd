@@ -55,6 +55,10 @@ static func attack(s: Sim, delta: float) -> void:
 			poison(s, w, lv)
 		elif w == "寒霜":
 			frost(s, w, lv)
+		elif w == "迴旋鏢":
+			boomerang(s, w, lv)
+		elif w == "血鐮":
+			scythe(s, w, lv)
 		elif w == "旋斧":
 			s.weapon_cd[w] = 0.35
 			var reach := axe_reach(s)
@@ -157,3 +161,44 @@ static func frost(s: Sim, w: String, lv: int) -> void:
 	s.weapon_cd[w] = 2.5
 	s.bursts.append([s.hero, reach, Color(0.55, 0.85, 1.0)])
 	s.sounds.append("crack")
+
+
+# 迴旋鏢: 一直線飛出去再飛回來, 線上的怪來回各中一次; 進化 (雙月刃) 前後各丟一支
+static func boomerang(s: Sim, w: String, lv: int) -> void:
+	var first := Enemies.nearest(s, s.hero, 300)
+	if first == null:
+		return
+	var big := evolved(s, w)
+	s.weapon_cd[w] = 1.4
+	var aim := s.hero.direction_to(first.pos)
+	var length := 240.0 + 20.0 * lv + (80.0 if big else 0.0)
+	for dir: Vector2 in ([aim, -aim] if big else [aim]):
+		s.shots.append([s.hero, s.hero + dir * length])
+		for e in s.enemies.duplicate():
+			var off: Vector2 = e.pos - s.hero
+			var along := off.dot(dir)
+			if along > 0.0 and along < length and absf(off.cross(dir)) < 26.0:
+				for pass_ in 2:  # 去一次、回一次
+					Enemies.hurt(s, e, (9.0 + 3.0 * (lv - 1)) * s.power)
+	s.sounds.append("knife")
+
+
+# 血鐮: 朝最近的怪揮出 120 度扇形, 每砍中一隻回血 (每次最多回 5 隻份); 進化 (血月鐮) 變一整圈、每隻回 2
+static func scythe(s: Sim, w: String, lv: int) -> void:
+	var reach := 110.0 + 10.0 * lv
+	var first := Enemies.nearest(s, s.hero, reach)
+	if first == null:
+		return
+	var big := evolved(s, w)
+	s.weapon_cd[w] = 1.0
+	var aim := s.hero.direction_to(first.pos)
+	var hit := 0
+	for e in s.enemies.duplicate():
+		var off: Vector2 = e.pos - s.hero
+		if off.length() < reach and (big or absf(aim.angle_to(off)) < PI / 3.0):
+			Enemies.hurt(s, e, (8.0 + 3.0 * (lv - 1)) * s.power, s.hero)
+			hit += 1
+	if s.hero_hp > 0.0:
+		s.hero_hp = minf(s.hero_max, s.hero_hp + mini(hit, 5) * (2.0 if big else 1.0))
+	s.bursts.append([s.hero, reach, Color(0.85, 0.2, 0.3)])
+	s.sounds.append("knife")
