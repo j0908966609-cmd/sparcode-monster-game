@@ -52,6 +52,9 @@ const ENEMIES := {
 	"分裂者": {"hp": 30.0, "speed": 60.0, "hit": 10.0, "xp": 2, "size": 16.0, "chase": true},  # 死掉裂成兩隻爬行者
 	"自爆蟲": {"hp": 10.0, "speed": 95.0, "hit": 0.0, "xp": 2, "size": 11.0, "chase": true},  # 衝到身邊爆炸
 	"治療者": {"hp": 25.0, "speed": 48.0, "hit": 6.0, "xp": 3, "size": 14.0, "chase": false},  # 幫附近的怪回血
+	"飛蝠": {"hp": 14.0, "speed": 125.0, "hit": 8.0, "xp": 2, "size": 11.0, "chase": true},  # 夜裡英雄離比較遠也會追, 飛起來左右晃
+	"鑽地蟲": {"hp": 35.0, "speed": 55.0, "hit": 14.0, "xp": 3, "size": 15.0, "chase": false},  # 離巨獸遠時鑽在地下: 跑很快、不會被減速和擊退
+	"攻城蟲": {"hp": 45.0, "speed": 40.0, "hit": 0.0, "xp": 4, "size": 18.0, "chase": false},  # 停在遠處丟石頭砸巨獸
 	"角獸王": {"hp": 12000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 	"擄人怪": {"hp": 100.0, "speed": 45.0, "hit": 15.0, "xp": 6, "size": 22.0, "chase": false},  # D-018 提議中: 抓著藥師, 打倒就救回來; 只由 logic/npc.gd 生出來
@@ -93,6 +96,12 @@ const HEAL_REACH := 120.0
 const HEAL_RATIO := 0.15  # 每次補最大血量的比例
 const SPIT_RANGE := 190.0
 const SPIT_EVERY := 2.4
+const FLYER_CHASE := 420.0  # 飛蝠: 夜裡英雄在這距離內就追英雄
+const BURROW_OUT := 240.0  # 鑽地蟲: 離巨獸這麼近才鑽出地面
+const BURROW_SPEED := 150.0
+const SIEGE_RANGE := 220.0  # 攻城蟲: 離巨獸這麼近就停下丟石頭 (塔打得到的距離)
+const SIEGE_EVERY := 3.0
+const SIEGE_DAMAGE := 6.0
 
 const WEAPONS := {
 	"飛刀": "射最近的怪",

@@ -91,6 +91,12 @@ static func night_kind(s: Sim) -> String:
 		kind = "自爆蟲"
 	elif roll < 0.70 and s.day >= 3:
 		kind = "治療者"
+	elif roll < 0.75 and s.day >= 2:
+		kind = "飛蝠"
+	elif roll < 0.79 and s.day >= 3:
+		kind = "鑽地蟲"
+	elif roll < 0.82 and s.day >= 4:
+		kind = "攻城蟲"
 	if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
 		kind = D.BOSS_MINION
 	return kind
@@ -156,7 +162,7 @@ static func move(s: Sim, delta: float) -> void:
 			continue  # 英雄倒下時白天的怪原地等
 		var chase: bool
 		if s.night:
-			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < D.CHASE_RANGE
+			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if e.kind == "飛蝠" else D.CHASE_RANGE)
 		else:
 			chase = e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個
 		var target := s.hero if chase else s.beast
@@ -182,13 +188,35 @@ static func move(s: Sim, delta: float) -> void:
 		if e.kind == "自爆蟲" and dist < info.size + 30:
 			blast(s, e)
 			continue
-		e.pos += e.pos.direction_to(target) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * delta
+		if e.kind == "攻城蟲" and target == s.beast and dist < D.SIEGE_RANGE:
+			e.cd -= delta
+			if e.cd <= 0.0 and biting < D.BEAST_BITERS:  # 和咬巨獸的怪共用同時攻擊的上限
+				biting += 1
+				e.cd = D.SIEGE_EVERY
+				s.shots.append([e.pos, s.beast])
+				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+			continue  # 站在遠處丟, 不靠近
+		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0)
+		if burrowed(s, e):
+			speed = D.BURROW_SPEED
+			e.slow = 0.0
+			e.kb = Vector2.ZERO
+		var dir := e.pos.direction_to(target)
+		if e.kind == "飛蝠":
+			e.cd += delta
+			dir = dir.rotated(sin(e.cd * 5.0) * 0.6)  # 左右晃著飛
+		e.pos += dir * speed * delta
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, hit * delta)
 		elif target == s.beast and dist < 90 and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+
+
+# 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
+static func burrowed(s: Sim, e: Sim.Enemy) -> bool:
+	return e.kind == "鑽地蟲" and e.pos.distance_to(s.beast) > D.BURROW_OUT
 
 
 static func move_bolts(s: Sim, delta: float) -> void:
@@ -220,7 +248,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if s.hits.size() < 80:
 		s.hits.append([e.pos, amount])
 	s.sounds.append("hit")
-	if from != null and from != e.pos and e.kind != D.BOSS and not e.elite:  # 頭目和精英不會被擊退
+	if from != null and from != e.pos and e.kind != D.BOSS and not e.elite and not burrowed(s, e):  # 頭目、精英、在地下的鑽地蟲不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
