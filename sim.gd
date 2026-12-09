@@ -10,6 +10,7 @@ const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
 const Meta := preload("res://logic/meta.gd")
+const Pickups := preload("res://logic/pickups.gd")
 
 class Enemy:
 	var kind: String
@@ -22,6 +23,7 @@ class Enemy:
 	var awake := false  # 白天的怪醒來前在原地等
 	var slow := 0.0  # 被寒霜減速的剩餘秒數
 	var slow_mul := 1.0  # 減速時的速度倍率
+	var elite := false
 
 class Tower:
 	var kind: String
@@ -42,6 +44,10 @@ var day := 1
 var clock := 0.0
 var wave_cd := 0.0
 var spawn_cd := 0.0
+var fill_cd := 0.0  # 夜晚怪太少時, 多久後補下一隻
+var events_done: Array[String] = []  # 這個夜晚已經發生過的事件
+var alert := ""  # 事件提示 (給畫面顯示)
+var alert_t := 0.0  # 提示還要顯示幾秒
 
 var beast := Vector2.ZERO
 var beast_hp := 0.0
@@ -82,6 +88,7 @@ var crystals: Array[Dictionary] = []  # {pos, hp}
 var gems: Array[Vector2] = []  # 經驗
 var orbs: Array[Vector2] = []  # 養分
 var zones: Array[Dictionary] = []  # 毒池 {pos, r, t, dps, tick}
+var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
 var shots: Array = []  # [起點, 終點]
@@ -140,6 +147,11 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	orbs = []
 	crystals = []
 	zones = []
+	pickups = []
+	fill_cd = 0.0
+	events_done = []
+	alert = ""
+	alert_t = 0.0
 	vacuum = 0.0
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 	Meta.apply(self, upgrades)
@@ -172,6 +184,8 @@ func step(delta: float, move: Vector2) -> void:
 		Gather.collect(self, delta)
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
+	Pickups.run(self, delta)
+	alert_t = maxf(0.0, alert_t - delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
@@ -183,6 +197,8 @@ func dusk() -> void:
 	night = true
 	clock = D.NIGHT_LEN
 	wave_cd = 1.0
+	fill_cd = 0.0
+	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
 		Enemies.add(self, D.BOSS, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("dusk")

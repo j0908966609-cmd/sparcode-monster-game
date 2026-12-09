@@ -1,0 +1,58 @@
+extends RefCounted
+# 地上道具：掉落、撿取和四種效果（烤肉、磁石、震波、沙漏）
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Enemies := preload("res://logic/enemies.gd")
+
+
+# 有 chance 的機率在 pos 掉一個道具; 地上已經滿了就不掉
+static func drop(s: Sim, pos: Vector2, chance: float) -> void:
+	if s.pickups.size() >= D.PICKUP_CAP or s.rng.randf() >= chance:
+		return
+	s.pickups.append({"pos": pos, "kind": roll_kind(s)})
+
+
+# 照 PICKUP_WEIGHTS 的權重隨機挑一種
+static func roll_kind(s: Sim) -> String:
+	var total := 0
+	for k in D.PICKUP_WEIGHTS:
+		total += D.PICKUP_WEIGHTS[k]
+	var roll := s.rng.randi_range(1, total)
+	for k in D.PICKUP_WEIGHTS:
+		roll -= D.PICKUP_WEIGHTS[k]
+		if roll <= 0:
+			return k
+	return D.PICKUP_WEIGHTS.keys()[0]
+
+
+# 英雄走到道具上就用掉 (道具不受磁力吸引); 被甩在後面太遠的清掉
+static func run(s: Sim, _delta: float) -> void:
+	if s.down <= 0.0:
+		for p in s.pickups.duplicate():
+			if s.hero.distance_to(p.pos) < D.PICKUP_REACH:
+				s.pickups.erase(p)
+				use(s, p.kind)
+				s.sounds.append("pickup")
+	s.pickups = s.pickups.filter(func(p: Dictionary) -> bool: return p.pos.x > s.beast.x - 1500)
+
+
+static func use(s: Sim, kind: String) -> void:
+	match kind:
+		"烤肉":
+			s.hero_hp = minf(s.hero_max, s.hero_hp + D.PICKUP_HEAL)
+		"磁石":
+			s.vacuum = maxf(s.vacuum, D.DAWN_VACUUM)
+		"震波":  # 清掉附近的普通怪, 精英和頭目只扣血
+			s.bursts.append([s.hero, D.SHOCK_REACH, Color(1.0, 0.95, 0.6)])
+			s.quake = maxf(s.quake, 8.0)
+			s.sounds.append("boom")
+			for e: Sim.Enemy in s.enemies.duplicate():
+				if e.pos.distance_to(s.hero) < D.SHOCK_REACH:
+					Enemies.hurt(s, e, D.SHOCK_ELITE if e.elite or e.kind == D.BOSS else D.SHOCK_POWER)
+		"沙漏":  # 附近的怪停住, 頭目只變慢
+			s.bursts.append([s.hero, D.FREEZE_REACH, Color(0.75, 0.55, 1.0)])
+			for e in s.enemies:
+				if e.pos.distance_to(s.hero) < D.FREEZE_REACH:
+					e.slow = D.FREEZE_TIME
+					e.slow_mul = 0.5 if e.kind == D.BOSS else 0.0

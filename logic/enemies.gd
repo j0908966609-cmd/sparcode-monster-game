@@ -4,6 +4,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Hero := preload("res://logic/hero.gd")
+const Pickups := preload("res://logic/pickups.gd")
 
 
 static func scale(s: Sim) -> float:
@@ -24,6 +25,8 @@ static func add(s: Sim, kind: String, pos: Vector2) -> void:
 
 static func spawn(s: Sim, delta: float) -> void:
 	if s.night:
+		night_events(s)
+		fill(s, delta)
 		s.wave_cd -= delta
 		if s.wave_cd > 0.0:
 			return
@@ -32,32 +35,79 @@ static func spawn(s: Sim, delta: float) -> void:
 		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count)
 		for i in count:
 			var at := s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800)
-			var roll := s.rng.randf()
-			var kind := "爬行者"
-			if roll < 0.12 + 0.03 * s.day:
-				kind = "重甲"
-			elif roll < 0.35:
-				kind = "衝鋒者"
-			elif roll < 0.5 and s.day >= 2:
-				kind = "吐酸者"
-			elif roll < 0.58 and s.day >= 2:
-				kind = "分裂者"
-			elif roll < 0.65 and s.day >= 3:
-				kind = "自爆蟲"
-			elif roll < 0.70 and s.day >= 3:
-				kind = "治療者"
-			if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
-				kind = D.BOSS_MINION
-			add(s, kind, at)
+			add(s, night_kind(s), at)
 	else:
 		s.spawn_cd -= delta
 		if s.spawn_cd > 0.0:
 			return
 		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4)
-		# 白天零星的怪, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
+		# 白天的怪一小群一小群, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
 		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - 900)
 		var at := Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH))
-		add(s, "吐酸者" if s.rng.randf() < 0.2 and s.day >= 2 else "爬行者", at)
+		var spitter := s.rng.randf() < 0.2 and s.day >= 2  # 每群最多 1 隻吐酸者
+		for i in D.DAY_PACK_BASE + s.day:
+			var off := Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, D.DAY_PACK_SPREAD) if i > 0 else Vector2.ZERO
+			add(s, "吐酸者" if spitter and i == 0 else "爬行者", at + off)
+
+
+# 夜晚的怪是哪一種 (每波的怪和補進來的怪共用)
+static func night_kind(s: Sim) -> String:
+	var roll := s.rng.randf()
+	var kind := "爬行者"
+	if roll < 0.12 + 0.03 * s.day:
+		kind = "重甲"
+	elif roll < 0.35:
+		kind = "衝鋒者"
+	elif roll < 0.5 and s.day >= 2:
+		kind = "吐酸者"
+	elif roll < 0.58 and s.day >= 2:
+		kind = "分裂者"
+	elif roll < 0.65 and s.day >= 3:
+		kind = "自爆蟲"
+	elif roll < 0.70 and s.day >= 3:
+		kind = "治療者"
+	if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
+		kind = D.BOSS_MINION
+	return kind
+
+
+# 夜晚場上的怪數下限
+static func night_min(s: Sim) -> int:
+	return roundi((D.NIGHT_MIN_BASE + D.NIGHT_MIN_GROWTH * s.day) * D.DIFFICULTIES[s.difficulty].count)
+
+
+# 夜晚場上的怪低於下限時, 每隔一下從隨機方向補一隻, 不讓場面空掉
+static func fill(s: Sim, delta: float) -> void:
+	s.fill_cd -= delta
+	if s.fill_cd > 0.0 or s.enemies.size() >= night_min(s):
+		return
+	s.fill_cd = D.NIGHT_FILL_EVERY
+	add(s, night_kind(s), s.beast + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(650, 800))
+
+
+# 夜晚事件, 每晚各一次: 過 1/3 時「包圍」, 第 CHARGE_FROM_DAY 天起過 2/3 時再加「衝鋒隊」
+static func night_events(s: Sim) -> void:
+	var passed := D.NIGHT_LEN - s.clock
+	if passed >= D.NIGHT_LEN / 3.0 and not s.events_done.has("包圍"):
+		s.events_done.append("包圍")
+		var count: int = D.RING_BASE + D.RING_GROWTH * s.day
+		var turn := s.rng.randf() * TAU
+		for i in count:  # 一圈爬行者同時從四面八方出現
+			add(s, "爬行者", s.beast + Vector2.from_angle(turn + TAU * i / count) * D.RING_REACH)
+		announce(s, "包圍！")
+	if s.day >= D.CHARGE_FROM_DAY and passed >= D.NIGHT_LEN * 2.0 / 3.0 and not s.events_done.has("衝鋒隊"):
+		s.events_done.append("衝鋒隊")
+		var count: int = D.CHARGE_BASE + D.CHARGE_GROWTH * s.day
+		var side := Vector2.from_angle(s.rng.randf() * TAU)
+		for i in count:  # 一排衝鋒者從同一側衝過來
+			add(s, "衝鋒者", s.beast + side * D.RING_REACH + side.orthogonal() * (i - (count - 1) / 2.0) * 36.0)
+		announce(s, "衝鋒隊！")
+
+
+static func announce(s: Sim, text: String) -> void:
+	s.alert = text
+	s.alert_t = D.ALERT_TIME
+	s.sounds.append("dusk")
 
 
 static func move(s: Sim, delta: float) -> void:
@@ -143,6 +193,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
 		s.sounds.append("kill")
+		Pickups.drop(s, e.pos, D.PICKUP_FROM_KILL)
 		if e.pos.distance_to(s.hero) < 320:
 			s.quake = maxf(s.quake, 1.5)
 

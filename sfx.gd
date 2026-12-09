@@ -58,4 +58,5 @@ static func all() -> Dictionary:
 		"build": stream(notes([330.0, 494.0, 659.0], 0.06, 0.3)),
 		"dusk": stream(notes([220.0, 196.0, 165.0], 0.25, 0.3)),
 		"dawn": stream(notes([523.0, 659.0, 784.0], 0.18, 0.25)),
+		"pickup": stream(notes([784.0, 1047.0], 0.05, 0.22)),
 	}
