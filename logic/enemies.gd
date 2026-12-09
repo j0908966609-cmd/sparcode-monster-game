@@ -22,6 +22,34 @@ static func add(s: Sim, kind: String, pos: Vector2) -> void:
 	s.enemies.append(e)
 
 
+# 精英: 血量 ×ELITE_HP、不會被擊退, 死掉掉寶箱和額外經驗
+static func add_elite(s: Sim, kind: String, pos: Vector2) -> void:
+	var before := s.enemies.size()
+	add(s, kind, pos)
+	if s.enemies.size() == before:
+		return
+	var e: Sim.Enemy = s.enemies.back()
+	e.elite = true
+	e.max_hp *= D.ELITE_HP
+	e.hp = e.max_hp
+
+
+# 每個夜晚過一半時從隨機方向來一隻精英; 第 2 天起白天開始後不久在巨獸前方路上放一隻 (靠近才醒)
+static func spawn_elite(s: Sim) -> void:
+	if s.elite_done:
+		return
+	var kind := "重甲" if s.day <= 2 or s.rng.randf() < 0.5 else D.BOSS_MINION
+	if s.night:
+		if s.clock > D.NIGHT_LEN / 2.0:
+			return
+		add_elite(s, kind, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * 700)
+	else:
+		if s.day < 2 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
+			return
+		add_elite(s, kind, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100)))
+	s.elite_done = true
+
+
 static func spawn(s: Sim, delta: float) -> void:
 	if s.night:
 		s.wave_cd -= delta
@@ -104,10 +132,11 @@ static func move(s: Sim, delta: float) -> void:
 			blast(s, e)
 			continue
 		e.pos += e.pos.direction_to(target) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * delta
+		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
-			Hero.hurt(s, info.hit * delta)
+			Hero.hurt(s, hit * delta)
 		elif target == s.beast and dist < 90:
-			s.beast_hp -= info.hit * delta
+			s.beast_hp -= hit * delta
 
 
 static func move_bolts(s: Sim, delta: float) -> void:
@@ -127,7 +156,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if s.hits.size() < 80:
 		s.hits.append([e.pos, amount])
 	s.sounds.append("hit")
-	if from != null and from != e.pos and e.kind != D.BOSS:  # 頭目不會被擊退
+	if from != null and from != e.pos and e.kind != D.BOSS and not e.elite:  # 頭目和精英不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
@@ -139,7 +168,9 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0])
 			s.quake = 12.0
-		for i in D.ENEMIES[e.kind].xp:
+		if e.elite or e.kind == D.BOSS:  # 精英和頭目死掉留下寶箱
+			s.chests.append(e.pos)
+		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
 		s.sounds.append("kill")

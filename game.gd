@@ -170,6 +170,11 @@ func resume_run() -> void:
 
 func choose(i: int) -> void:  # 升級三選一
 	sim.pick(i)
+	main_menu.visible = false  # 還有下一次升級或寶箱的話, _process 會接著顯示
+
+
+func take_loot() -> void:  # 開箱畫面按「收下」
+	sim.take_loot()
 	main_menu.visible = false
 
 
@@ -219,6 +224,9 @@ func _process(delta: float) -> void:
 		started = false
 		main_menu.visible = true
 		main_menu.show_result()
+	elif started and not main_menu.visible and not sim.loot.is_empty():
+		main_menu.visible = true
+		main_menu.show_loot()
 	elif started and not main_menu.visible and not sim.picks.is_empty():
 		main_menu.visible = true
 		main_menu.show_levelup()
@@ -245,12 +253,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc 和升級的數字鍵
+	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc、升級的數字鍵和開箱的收下
 		if main_menu.current == "levelup":
 			if code >= KEY_1 and code < KEY_1 + sim.picks.size():
 				choose(code - KEY_1)
 			elif code == KEY_R:
 				reroll()
+		elif main_menu.current == "loot":
+			if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1]:
+				take_loot()
 		elif code == KEY_ESCAPE:
 			main_menu.back()
 		return

@@ -26,6 +26,8 @@ static func world(g: Game) -> void:
 		g.draw_circle(o, 6, Color("8cff7a"))
 	for gem in sim.gems:
 		g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
+	for at in sim.chests:
+		chest(g, at, now)
 	for e in sim.enemies:
 		enemy(g, e)
 	for b in sim.bolts:
@@ -93,7 +95,7 @@ static func beast(g: Game, now: float) -> void:
 
 static func enemy(g: Game, e: Sim.Enemy) -> void:
 	var info: Dictionary = D.ENEMIES[e.kind]
-	var size: float = info.size
+	var size: float = info.size * (D.ELITE_SIZE if e.elite else 1.0)  # 精英大一圈
 	var color: Color = {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a")}[e.kind]
 	if e.slow > 0.0:
 		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
@@ -107,12 +109,28 @@ static func enemy(g: Game, e: Sim.Enemy) -> void:
 			g.draw_colored_polygon(PackedVector2Array([e.pos + Vector2(side * size * 0.3, -size * 0.7), e.pos + Vector2(side * size * 0.9, -size * 1.5), e.pos + Vector2(side * size * 0.75, -size * 0.45)]), Color("f1e3c4"))
 	if e.kind == "重甲":
 		g.draw_rect(Rect2(e.pos - Vector2(size, size), Vector2(size, size) * 2), color)
+		if e.elite:  # 精英: 金色外框
+			g.draw_rect(Rect2(e.pos - Vector2(size, size), Vector2(size, size) * 2), Color("ffd45e"), false, 4.0)
 	else:
 		g.draw_circle(e.pos, size, color)
+		if e.elite:
+			g.draw_arc(e.pos, size, 0, TAU, 32, Color("ffd45e"), 4.0)
 	g.draw_circle(e.pos + Vector2(-size * 0.35, -size * 0.2), maxf(2.0, size * 0.18), Color("8ff0ff"))
 	g.draw_circle(e.pos + Vector2(size * 0.35, -size * 0.2), maxf(2.0, size * 0.18), Color("8ff0ff"))
-	if e.hp < e.max_hp and e.kind == "重甲":
+	if e.hp < e.max_hp and (e.kind == "重甲" or e.elite):
 		bar(g, e.pos + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
+
+
+# 寶箱: 金色箱子, 會一閃一閃
+static func chest(g: Game, at: Vector2, now: float) -> void:
+	if at.distance_to(g.camera.position) > 1100:
+		return
+	var glow := 0.5 + 0.5 * sin(now * 5.0)
+	g.draw_circle(at, 30 + glow * 6, Color(1.0, 0.85, 0.3, 0.18 + 0.12 * glow))
+	g.draw_rect(Rect2(at + Vector2(-18, -6), Vector2(36, 20)), Color("b8791f"))
+	g.draw_rect(Rect2(at + Vector2(-20, -18), Vector2(40, 14)), Color("ffd45e"))
+	g.draw_rect(Rect2(at + Vector2(-20, -18), Vector2(40, 32)), Color("5a3a12"), false, 2.0)
+	g.draw_rect(Rect2(at + Vector2(-4, -8), Vector2(8, 8)), Color("fff3c4"))
 
 
 static func hero(g: Game, now: float) -> void:
@@ -131,7 +149,7 @@ static func hero(g: Game, now: float) -> void:
 		var n: int = sim.weapons["旋斧"]
 		for i in n:
 			var at := p + Vector2.from_angle(now * 6.0 + TAU * i / n) * sim.axe_reach()
-			var big := n >= D.WEAPON_MAX_LV  # 進化成風暴斧
+			var big: bool = sim.evolved.has("旋斧")  # 進化成風暴斧
 			g.draw_rect(Rect2(at - Vector2(12, 12) if big else at - Vector2(8, 8), Vector2(24, 24) if big else Vector2(16, 16)), Color("ff8a5c") if big else Color("c9ced8"))
 
 

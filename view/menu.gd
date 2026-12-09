@@ -98,6 +98,7 @@ func _ready() -> void:
 	button(settings, "返回", back)
 
 	page("levelup", "升級！選一個")  # 內容在 show_levelup() 每次重建
+	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
 	page("result", "")  # 內容在 show_result() 每次重建
 	show_page("main")
 
@@ -196,17 +197,56 @@ func show_levelup() -> void:
 	var sim = g.sim
 	for i in sim.picks.size():
 		var id: String = sim.picks[i]
-		var next: int = sim.weapons.get(id, 0) + 1
-		var note: String = D.PASSIVES[id] if D.PASSIVES.has(id) else "%s（Lv%d）" % [D.WEAPONS[id], next]
-		if next >= D.WEAPON_MAX_LV and D.EVOLVED.has(id):
-			note = "進化成%s！%s" % D.EVOLVED[id]
-		var b := button(p, "%d  %s：%s" % [i + 1, id, note], g.choose.bind(i))
-		b.custom_minimum_size.x = 460
+		var note: String = D.SNACKS[id] if D.SNACKS.has(id) else D.PASSIVES[id] if D.PASSIVES.has(id) else D.WEAPONS[id]
+		var tag := ""  # 新的還是升到幾級
+		if not D.SNACKS.has(id):
+			var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
+			tag = "新！" if lv == 0 else "Lv%d → Lv%d" % [lv, lv + 1]
+		var b := button(p, "%d  %s　%s：%s" % [i + 1, id, tag, note], g.choose.bind(i))
+		b.custom_minimum_size.x = 520
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var pair := pair_note(sim, id)  # [文字, 要不要標出來]
+		if pair[0] != "":
+			var small := text("　　" + pair[0], 14)
+			small.add_theme_color_override("font_color", Color("ffd45e") if pair[1] else Color("a89f8c"))
+			p.add_child(small)
 	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
-	again.custom_minimum_size.x = 460
+	again.custom_minimum_size.x = 520
 	again.disabled = sim.rerolls <= 0
 	show_page("levelup")
+
+
+# 升級選項底下的小字：這把武器配哪個被動可以進化；選了就湊齊條件的標出來
+func pair_note(sim, id: String) -> Array:
+	if D.EVOLVE_WITH.has(id) and not sim.evolved.has(id):
+		var need: String = D.EVOLVE_WITH[id]
+		var line := "配〈%s〉可進化成〈%s〉" % [need, D.EVOLVED[id][0]]
+		if not sim.passives.has(need):
+			return [line, false]
+		if sim.weapons.get(id, 0) + 1 >= D.WEAPON_MAX_LV:
+			return ["★ " + line + "：選了就湊齊，開寶箱進化！", true]
+		return [line + "（已有〈%s〉，再升到滿級）" % need, false]
+	if D.PASSIVES.has(id) and not sim.passives.has(id):
+		var wants := PackedStringArray()  # 身上哪些武器在等這個被動
+		var ready := false
+		for w in sim.weapons:
+			if D.EVOLVE_WITH.get(w, "") == id and not sim.evolved.has(w):
+				wants.append("〈%s〉" % w)
+				ready = ready or sim.weapons[w] >= D.WEAPON_MAX_LV
+		if not wants.is_empty():
+			return ["★ %s進化需要這個%s" % ["、".join(wants), "：選了就湊齊，開寶箱進化！" if ready else ""], true]
+	return ["", false]
+
+
+# 開寶箱：列出拿到的東西，按「收下」繼續
+func show_loot() -> void:
+	var p := clear("loot")
+	for line in g.sim.loot:
+		var t := text(line, 24)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		p.add_child(t)
+	button(p, "收下（Enter）", g.take_loot)
+	show_page("loot")
 
 
 func show_result() -> void:

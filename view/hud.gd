@@ -46,15 +46,20 @@ static func overlay(g: Game) -> void:
 	var size := c.size
 
 	# 左上：英雄、巨獸、經驗
-	panel(c, Rect2(10, 10, 300, 150))
+	panel(c, Rect2(10, 10, 300, 190))
 	meter(c, font, Vector2(22, 22), "英雄", sim.hero_hp, sim.hero_max, Color("7dff6a"))
 	meter(c, font, Vector2(22, 52), "巨獸", sim.beast_hp, sim.beast_max, Color("ffb347"))
 	meter(c, font, Vector2(22, 82), "Lv%d" % sim.level, sim.xp, sim.need(), Color("6ab8ff"))
 	c.draw_string(font, Vector2(22, 128), "身上養分 %d　背上養分 %d" % [sim.carried, sim.stored], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
+	c.draw_string(font, Vector2(22, 188), "擊殺 %d" % sim.kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4ecd8"))
 	var gear := PackedStringArray()
 	for w in sim.weapons:
-		gear.append(D.EVOLVED[w][0] + "★" if sim.weapons[w] >= D.WEAPON_MAX_LV and D.EVOLVED.has(w) else "%s %d" % [w, sim.weapons[w]])
+		gear.append(D.EVOLVED[w][0] + "★" if sim.evolved.has(w) else "%s %d" % [w, sim.weapons[w]])
 	c.draw_string(font, Vector2(22, 150), "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("e0a84e"))
+	var skills := PackedStringArray()
+	for p in sim.passives:
+		skills.append("%s %d" % [p, sim.passives[p]])
+	c.draw_string(font, Vector2(22, 169), "  ".join(skills) if not skills.is_empty() else "（還沒有被動）", HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color("9fd0ff"))
 
 	# 上方中間：白天/夜晚與倒數
 	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
@@ -86,8 +91,10 @@ static func overlay(g: Game) -> void:
 		return v.clamp(map.position + Vector2(3, 3), map.end - Vector2(3, 3))
 	for cr in sim.crystals:
 		c.draw_rect(Rect2(to_map.call(cr.pos) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("5dffa0"))
+	for chest in sim.chests:
+		c.draw_rect(Rect2(to_map.call(chest) - Vector2(3, 3), Vector2(6, 6)), Color("ffd45e"))
 	for e in sim.enemies:
-		var dot := 4.0 if e.kind == D.BOSS else 1.0
+		var dot := 4.0 if e.kind == D.BOSS else 2.5 if e.elite else 1.0
 		c.draw_rect(Rect2(to_map.call(e.pos) - Vector2(dot, dot), Vector2(dot, dot) * 2), Color("ff5a5a"))
 	c.draw_circle(to_map.call(sim.beast), 6, Color("ffb347"))
 	c.draw_circle(to_map.call(sim.hero), 3.5, Color("7dff6a"))

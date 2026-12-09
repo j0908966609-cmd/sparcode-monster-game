@@ -39,6 +39,12 @@ func move(s: Sim) -> Vector2:
 		goal = s.slot_pos(plan[0])
 		if s.slot_near_hero() == plan[0]:
 			s.build(plan[1])
+	var chest = null  # 地上有寶箱而且離巨獸不遠就去撿
+	for c in s.chests:
+		if c.distance_to(s.beast) < 700 and (chest == null or s.hero.distance_to(c) < s.hero.distance_to(chest)):
+			chest = c
+	if chest != null:
+		goal = chest
 	var dir := s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 	var push := Vector2.ZERO
 	for e in s.enemies:
@@ -50,7 +56,7 @@ func move(s: Sim) -> Vector2:
 	return dir
 
 
-# 升級三選一：先湊到 3 把武器，之後優先把已經有的武器升上去（為了進化），再來是被動
+# 升級三選一：先湊到 3 把武器，之後優先把已經有的武器升上去、拿進化要配的被動，再來是其他被動
 func choose(s: Sim) -> int:
 	var best := 0
 	var best_score := -1
@@ -61,6 +67,11 @@ func choose(s: Sim) -> int:
 			score = 50 + 10 * s.weapons[p] if s.weapons.has(p) else (70 if s.weapons.size() < 3 else 40)
 		else:
 			score = PASSIVE_SCORE.get(p, 10)
+			if not s.passives.has(p):
+				for w in s.weapons:
+					if D.EVOLVE_WITH.get(w, "") == p:
+						score += 30  # 身上武器進化要配的被動, 優先拿
+						break
 		if score > best_score:
 			best_score = score
 			best = i

@@ -66,6 +66,14 @@ const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率
 const THREAT_HP := 0.2  # 威脅等級 (打倒頭目的次數) 每 1 級, 怪物血量 +20%
 const BONES_BOSS := 40
+# 精英怪: 血多、不會被擊退, 死掉掉寶箱 (§4 F2)
+const ELITE_HP := 12.0  # 血量倍率
+const ELITE_HIT := 1.5  # 接觸傷害倍率
+const ELITE_XP := 10  # 多掉幾顆經驗
+const ELITE_SIZE := 1.6  # 畫面上放大幾倍
+const ELITE_DAY_AFTER := 5.0  # 白天開始幾秒後路上放一隻精英 (第 2 天起)
+const CHEST_REACH := 30.0  # 英雄走到寶箱多近會打開
+const CHEST_BIG_CHANCE := 0.2  # 寶箱一次升 3 個的機率
 const BLAST_REACH := 80.0  # 自爆蟲的爆炸半徑
 const BLAST_HERO := 25.0  # 炸到英雄的傷害
 const BLAST_BEAST := 40.0  # 炸到巨獸的傷害
@@ -88,8 +96,16 @@ const WEAPONS := {
 # 鐵匠鋪：要先用獸骨解鎖才會出現在升級選項的武器 (武器名稱 -> 價格)
 const UNLOCKS := {"連鎖閃電": 60, "毒池": 60, "寒霜": 80}
 const PASSIVES := {"力量": "傷害 +15%", "腳程": "移動速度 +12%", "磁力": "撿東西的範圍 +40", "護甲": "受到的傷害 -12%（最多 -60%）", "急速": "武器冷卻 -10%", "回復": "每秒回 1 點血"}
+const PASSIVE_MAX_LV := 5
+const PASSIVE_SLOTS := 4  # 一局最多帶幾種被動
 const WEAPON_MAX_LV := 5
-# 武器升到滿級會進化 (立案結論 §4: 滿級要有明顯變化): 進化後的名字, 說明
+# 進化要配對: 武器滿級 + 身上有這個被動 (幾級都可以) + 打開一個寶箱 (docs/設計/數值與循環.md §4 F1)
+const EVOLVE_WITH := {"飛刀": "急速", "旋斧": "力量", "落雷": "磁力", "火環": "護甲", "長矛": "腳程", "連鎖閃電": "急速", "毒池": "回復", "寒霜": "護甲"}
+# 升級三選一沒東西可選時的替代選項
+const SNACKS := {"烤肉": "回 30 點血", "養分包": "背上養分 +10"}
+const SNACK_HEAL := 30.0
+const SNACK_FOOD := 10
+# 武器進化 (立案結論 §4: 滿級要有明顯變化): 進化後的名字, 說明
 const EVOLVED := {
 	"飛刀": ["千刃", "一次射 5 把, 射得更快"],
 	"旋斧": ["風暴斧", "斧頭變大、轉得更遠, 傷害 ×1.5"],
