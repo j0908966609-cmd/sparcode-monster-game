@@ -9,6 +9,7 @@ const Hud := preload("res://view/hud.gd")
 const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
 const Town := preload("res://view/town.gd")
+const Pad := preload("res://logic/pad.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -62,6 +63,7 @@ func _ready() -> void:
 		add_child(speaker)
 		speakers.append(speaker)
 	load_progress()
+	pad_setup()
 	sim.reset(0, progress.lv)
 	town = Town.new(self)
 	add_child(town)
@@ -202,10 +204,11 @@ func _process(delta: float) -> void:
 	var move := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
+	move = Pad.merge(move, Input.get_connected_joypads().map(pad_move))  # 單人: 接著的每支手把都能控制英雄
 	if move.x != 0.0:
 		face_left = move.x < 0.0
 	if started and not main_menu.visible:
-		sim.step(delta, move.normalized())
+		sim.step(delta, move)
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.reward(sim)
 		progress.bones += last_reward
@@ -270,6 +273,63 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		sim.build("冰霜塔")
 	elif code == KEY_4:
 		sim.build("雷塔")
+
+
+# ---- 手把 (鍵盤在上面的 _unhandled_key_input) ----
+
+func pad_move(device: int) -> Vector2:  # 一支手把的左搖桿加十字鍵
+	return Pad.move(
+		Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y)),
+		Vector2(
+			float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)),
+			float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP))))
+
+
+func pad_setup() -> void:  # Godot 內建只有 Enter 和空白鍵能按下選中的按鈕, 加上手把的 A
+	var a := InputEventJoypadButton.new()
+	a.device = -1  # 每一支手把
+	a.button_index = JOY_BUTTON_A
+	InputMap.action_add_event("ui_accept", a)
+
+
+# 選單裡的上下左右和 A 鍵由 Godot 內建處理 (移動選取框、按下選中的按鈕), 會來到這裡的是沒被按鈕吃掉的
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:  # 推搖桿想選按鈕, 但目前沒有按鈕被選中
+		if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+			pad_focus()
+		return
+	var pad := event as InputEventJoypadButton  # pad.device 是哪一支手把, 單人先不分
+	if pad == null or not pad.pressed:
+		return
+	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
+	var act := Pad.action(pad.button_index, where)
+	if act == "focus":
+		pad_focus()
+	elif act == "pause":
+		pause_run()
+	elif act == "menu":
+		main_menu.visible = true
+		main_menu.show_page("main")
+	elif act == "back":
+		main_menu.back()
+	elif act == "reroll":
+		reroll()
+	elif act.begins_with("build:"):
+		sim.build(act.trim_prefix("build:"))
+
+
+# 目前畫面上沒有按鈕被選中時 (例如從選單回到城鎮), 選第一個能按的, 手把才有地方開始移動
+func pad_focus() -> void:
+	var page: Node = main_menu.pages[main_menu.current] if main_menu.visible else town if town.visible else null
+	if page == null:
+		return
+	var held := get_viewport().gui_get_focus_owner()
+	if held != null and held.is_visible_in_tree() and page.is_ancestor_of(held):
+		return
+	for b: Button in page.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.disabled:
+			b.grab_focus()
+			return
 
 
 # ---- 效果與聲音 ----
