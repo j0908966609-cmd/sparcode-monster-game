@@ -110,6 +110,7 @@ var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒
 
 
 func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
+	p2 = {}
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
@@ -189,15 +190,28 @@ func step(delta: float, move: Vector2) -> void:
 		Gather.grow_ahead(self)
 
 	Hero.move(self, delta, move)
+	if not p2.is_empty():
+		swap_p2()
+		Hero.move(self, delta, p2_move)
+		swap_p2()
 	Enemies.spawn(self, delta)
 	Enemies.spawn_elite(self)
-	Enemies.move(self, delta)
+	move_enemies(delta)
 	Enemies.move_bolts(self, delta)
 	if down <= 0.0:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
 		Chest.open_near(self)
+	if not p2.is_empty():
+		swap_p2()
+		if down <= 0.0:
+			Weapons.attack(self, delta)
+			Gather.gather(self, delta)
+			Gather.collect(self, delta)
+			Chest.open_near(self)
+		hero_hit = maxf(0.0, hero_hit - delta)
+		swap_p2()
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
 	Pickups.run(self, delta)
@@ -291,7 +305,61 @@ func need() -> int:
 
 func pick(i: int) -> void:
 	Levelup.pick(self, i)
+	if not p2.is_empty():  # 實驗: 1P 每選一次升級, 2P 的起始武器也升一級
+		var w: String = p2.weapons.keys()[0]
+		p2.weapons[w] = mini(p2.weapons[w] + 1, D.WEAPON_MAX_LV)
 
+
+# ---- 實驗：第二位玩家 (D-019 提議中, 這個分支不合併) ----
+# 和英雄有關的變數存在 p2, 每步把它換進來跑一次英雄的規則。經驗、升級共用, 升級只有 1P 選
+const P2_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind"]
+var p2 := {}  # 空 = 單人
+var p2_move := Vector2.ZERO
+
+
+func add_p2(kind := "鬥士") -> void:
+	p2 = {}
+	for k in P2_KEYS:
+		p2[k] = get(k)
+	p2.hero = hero + Vector2(0, 60)
+	p2.hero_kind = kind
+	p2.hero_max = D.HEROES[kind].hp
+	p2.hero_hp = p2.hero_max
+	p2.hero_speed = D.HEROES[kind].speed
+	p2.weapons = {D.HEROES[kind].weapon: 1}
+	p2.passives = {}
+	p2.evolved = {}
+	p2.weapon_cd = {}
+
+
+func swap_p2() -> void:
+	for k in P2_KEYS:
+		var v = get(k)
+		set(k, p2[k])
+		p2[k] = v
+
+
+# 怪分成兩群: 離 2P 比較近的那群, 把 2P 換進來再跑一次移動
+func move_enemies(delta: float) -> void:
+	if p2.is_empty() or p2.down > 0.0:
+		Enemies.move(self, delta)
+		return
+	var mine: Array[Enemy] = []
+	var rest: Array[Enemy] = []
+	for e in enemies:
+		if down > 0.0 or e.pos.distance_squared_to(p2.hero) < e.pos.distance_squared_to(hero):
+			mine.append(e)
+		else:
+			rest.append(e)
+	enemies.assign(rest)
+	Enemies.move(self, delta)
+	rest.assign(enemies)
+	swap_p2()
+	enemies.assign(mine)
+	Enemies.move(self, delta)
+	mine.assign(enemies)
+	swap_p2()
+	enemies.assign(rest + mine)
 
 func reroll() -> bool:
 	return Levelup.reroll(self)

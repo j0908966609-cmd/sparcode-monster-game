@@ -290,6 +290,7 @@ func gate_text() -> String:
 		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
 	if g.progress.threat > 0:
 		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
+	t += "\n\n【實驗】2 人：%s（按 F2 切換；1P 用 WASD，2P 用方向鍵、固定是鬥士）" % ("開" if g.two_players else "關")
 	return t
 
 

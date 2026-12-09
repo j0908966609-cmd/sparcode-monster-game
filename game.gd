@@ -12,6 +12,7 @@ const Town := preload("res://view/town.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
+var two_players := false  # 實驗: 下一局要不要 2 人
 var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
@@ -80,6 +81,8 @@ func enter_town() -> void:
 
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty)
+	if two_players:
+		sim.add_p2()
 	last_reward = -1
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	clear_fx()
@@ -223,9 +226,12 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 
 
 func _process(delta: float) -> void:
+	if not sim.p2.is_empty():  # 實驗: 2 人時 1P 用 WASD、2P 用方向鍵
+		sim.p2_move = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP))).normalized()
+	var solo := sim.p2.is_empty()
 	var move := Vector2(
-		float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
-		float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
+		float(Input.is_physical_key_pressed(KEY_D) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or solo and Input.is_key_pressed(KEY_LEFT)),
+		float(Input.is_physical_key_pressed(KEY_S) or solo and Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or solo and Input.is_key_pressed(KEY_UP)))
 	if move.x != 0.0:
 		face_left = move.x < 0.0
 	if started and not main_menu.visible:
@@ -260,7 +266,17 @@ func _process(delta: float) -> void:
 	if sim.night != was_night:
 		play("dusk" if sim.night else "dawn", 0.0)
 		was_night = sim.night
-	camera.position = sim.hero.lerp(sim.beast, 0.25).round()
+	if sim.p2.is_empty():
+		camera.position = sim.hero.lerp(sim.beast, 0.25).round()
+		camera.zoom = Vector2.ONE
+	else:  # 實驗: 鏡頭放在兩人中間, 拉遠到兩人都裝得下 (最遠 0.6 倍)
+		var a: Vector2 = sim.beast if sim.down > 0.0 else sim.hero
+		var b: Vector2 = sim.beast if sim.p2.down > 0.0 else sim.p2.hero
+		camera.position = a.lerp(b, 0.5).round()
+		var span := (a - b).abs() + Vector2(240, 240)
+		var size := get_viewport_rect().size
+		var z := clampf(minf(size.x / span.x, size.y / span.y), 0.6, 1.0)
+		camera.zoom = Vector2(z, z)
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * sim.quake
 	var dark := 0.0
 	if sim.night:
@@ -280,6 +296,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
+	if code == KEY_F2 and not started:  # 實驗: 在城鎮按 F2 切換 2 人
+		two_players = not two_players
+		if main_menu.visible and main_menu.current == "gate":
+			main_menu.show_page("gate")
+		return
 	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc、升級的數字鍵和開箱的收下
 		if main_menu.current == "levelup":
 			if code >= KEY_1 and code < KEY_1 + sim.picks.size():

@@ -40,7 +40,7 @@ static func world(g: Game) -> void:
 	ground(g)
 	for c in sim.crystals:
 		var p: Vector2 = c.pos
-		if p.distance_to(g.camera.position) > 1100:
+		if p.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 			continue
 		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
 		g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
@@ -70,12 +70,16 @@ static func world(g: Game) -> void:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
 	hero(g, now)
+	if not g.sim.p2.is_empty():  # 實驗: 2P 借用同一個畫法
+		g.sim.swap_p2()
+		hero(g, now)
+		g.sim.swap_p2()
 	fx(g)
 
 
 static func ground(g: Game) -> void:
 	var sim := g.sim
-	var view := Rect2(g.camera.position - Vector2(1000, 700), Vector2(2000, 1400))
+	var view := Rect2(g.camera.position - Vector2(1000, 700) / g.camera.zoom, Vector2(2000, 1400) / g.camera.zoom)
 	g.draw_rect(view, Color("4f6b3a"))
 	var step := 120.0
 	var start := (view.position / step).floor() * step
@@ -164,7 +168,7 @@ static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 
 # 寶箱: 金色箱子, 會一閃一閃
 static func chest(g: Game, at: Vector2, now: float) -> void:
-	if at.distance_to(g.camera.position) > 1100:
+	if at.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 		return
 	var glow := 0.5 + 0.5 * sin(now * 5.0)
 	g.draw_circle(at, 30 + glow * 6, Color(1.0, 0.85, 0.3, 0.18 + 0.12 * glow))
@@ -175,7 +179,7 @@ static func chest(g: Game, at: Vector2, now: float) -> void:
 # 地上道具: 各一個小圖示加名字, 上下浮動讓人注意到
 static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	var base: Vector2 = item.pos
-	if base.distance_to(g.camera.position) > 1100:
+	if base.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 		return
 	if item.get("left", D.PICKUP_LIFE) < D.PICKUP_BLINK and fmod(now, 0.3) < 0.12:  # 快消失了: 閃
 		return
