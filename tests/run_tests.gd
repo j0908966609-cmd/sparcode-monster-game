@@ -7,6 +7,7 @@ const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
+const Pad := preload("res://logic/pad.gd")
 
 var failed := 0
 
@@ -392,6 +393,27 @@ func _initialize() -> void:
 	var tough := add(s, "重甲", s.hero + Vector2(40, 0), 999.0)
 	s.hurt(tough, 10.0, s.hero)
 	check(tough.flash > 0.0 and tough.kb.x > 0.0, "被打會閃白、往後退")
+
+	# 手把: 搖桿死區、和鍵盤合併、按鈕對照
+	check(Pad.stick(Vector2(0.2, 0.1)) == Vector2.ZERO, "搖桿輕微偏移不會讓英雄自己走")
+	check(is_equal_approx(Pad.stick(Vector2(1, 0)).x, 1.0) and Pad.stick(Vector2(0.6, 0)).x < 0.6, "搖桿推到底全速, 輕推比較慢")
+	check(is_equal_approx(Pad.stick(Vector2(1, 1)).length(), 1.0), "搖桿斜推到角落也不超過全速")
+	check(Pad.move(Vector2.ZERO, Vector2(1, 1)).is_equal_approx(Vector2(1, 1).normalized()), "十字鍵斜走不會比較快")
+	check(Pad.merge(Vector2(1, 1), []).is_equal_approx(Vector2(1, 1).normalized()) and Pad.merge(Vector2(-1, 0), []) == Vector2(-1, 0), "沒接手把時鍵盤移動和以前一樣")
+	check(Pad.merge(Vector2.ZERO, [Vector2(0, -0.5)]).is_equal_approx(Vector2(0, -0.5)), "只推搖桿也能移動, 保留力道")
+	check(Pad.merge(Vector2(1, 0), [Vector2(1, 0), Vector2(1, 0)]).is_equal_approx(Vector2(1, 0)), "鍵盤加多支手把同方向不會加速")
+	s = fresh()
+	var start := s.hero
+	s.step(0.1, Pad.merge(Vector2.ZERO, [Pad.move(Vector2(1, 0), Vector2.ZERO)]))
+	check(is_equal_approx(s.hero.x - start.x, s.hero_speed * 0.1), "搖桿推到底和按鍵盤一樣快")
+	check(Pad.action(JOY_BUTTON_START, "play") == "pause" and Pad.action(JOY_BUTTON_START, "pause") == "back", "Start 暫停, 再按一次繼續")
+	check(Pad.action(JOY_BUTTON_A, "play") == "build:箭塔" and Pad.action(JOY_BUTTON_Y, "play") == "build:雷塔", "戰鬥中 ABXY 蓋四種塔")
+	for tower: String in Pad.BUILD.values():
+		check(D.TOWERS.has(tower), "手把蓋的塔存在: " + tower)
+	check(Pad.BUILD.size() == D.TOWERS.size(), "每種塔都有手把按鈕")
+	check(Pad.action(JOY_BUTTON_Y, "levelup") == "reroll" and Pad.action(JOY_BUTTON_B, "levelup") == "", "升級時 Y 重抽, B 不會跳過升級")
+	check(Pad.action(JOY_BUTTON_B, "shop") == "back" and Pad.action(JOY_BUTTON_START, "town") == "menu", "選單 B 返回, 城鎮 Start 開選單")
+	check(Pad.action(JOY_BUTTON_A, "town") == "focus" and Pad.action(JOY_BUTTON_DPAD_DOWN, "levelup") == "focus", "沒有按鈕被選中時先選一個")
 
 	# 升級三選一
 	s = fresh()
