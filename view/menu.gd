@@ -48,11 +48,11 @@ func _ready() -> void:
 	button(shop, "返回", back)
 
 	var help := page("help", "說明")
-	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 箭塔、2 砲塔、3 冰霜塔、4 雷塔、5 毒霧塔、6 修補塔，再按一次升級\n升級時點選或按 1、2、3\n手把：左搖桿或十字鍵移動，塔位上 A 箭塔、B 砲塔、X 冰霜塔、Y 雷塔、LB 毒霧塔、RB 修補塔\n選單用十字鍵選、A 確定、B 返回，升級時 Y 重抽，Start 暫停\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
+	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 箭塔、2 砲塔、3 冰霜塔、4 雷塔、5 毒霧塔、6 修補塔，再按一次升級\n升級時點選或按 1、2、3\n手把：左搖桿或十字鍵移動，塔位上 A 箭塔、B 砲塔、X 冰霜塔、Y 雷塔、LB 毒霧塔、RB 修補塔\n選單用十字鍵選、A 確定、B 返回，升級時 Y 重抽，Start 暫停\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化\n白天路邊被困的人走過去救、帶回巨獸身邊；救回的人住進收容所，國民可以派工" % D.NIGHTS_TO_WIN, 18))
 	button(help, "返回", back)
 
 	page("smith", "鐵匠鋪：解鎖武器")  # 內容在 show_smith() 每次重建
-	page("shelter", "收容所：救回的人")  # 實驗 (D-018), 內容在 fill_shelter() 每次重建
+	page("shelter", "收容所：救回的人")  # D-018 提議中, 內容在 fill_shelter() 每次重建
 
 	var gate := page("gate", "城門")
 	gate_note = text("", 20)
@@ -288,9 +288,9 @@ func show_result() -> void:
 	if sim.boss_killed:
 		lines += "\n\n打倒頭目%s！威脅等級升到 %d
 之後夜裡會混進%s，怪物也會更強" % [D.BOSS, g.progress.threat, D.BOSS_MINION]
-	if not sim.rescued.is_empty():  # 實驗 (D-018)
+	if not sim.rescued.is_empty():  # D-018 提議中
 		lines += "\n\n救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued))
-	if sim.citizens > 0:  # 實驗 (D-020)
+	if sim.citizens > 0:  # D-020 提議中
 		lines += "\n救回國民 %d 位，可以在收容所派工" % sim.citizens
 	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d" % [maxi(g.last_reward, 0), g.progress.bones], 20))
 	button(p, "回城鎮", g.enter_town)
@@ -327,7 +327,7 @@ func fill_smith() -> void:
 	button(p, "返回", back)
 
 
-# 實驗 (D-018) 收容所：救回的人各開放一項強化; 還沒救到的只顯示怎麼救
+# D-018 提議中 收容所：救回的人各開放一項強化; 還沒救到的只顯示怎麼救
 func fill_shelter() -> void:
 	var p := clear("shelter")
 	p.add_child(text("獸骨 %d　在野外救回的人會住在這裡，各自教你一招" % g.progress.bones, 18))
@@ -346,7 +346,7 @@ func fill_shelter() -> void:
 			b.custom_minimum_size.x = 140
 			b.disabled = owned or g.progress.bones < info.cost
 		p.add_child(row)
-	# 實驗 (D-020): 救回的國民派去工作
+	# D-020 提議中: 救回的國民派去工作
 	p.add_child(text("國民 %d 位（閒著 %d 位）　白天路邊被困的國民救回巨獸身邊就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 18))
 	for job in D.JOBS:
 		var row := HBoxContainer.new()

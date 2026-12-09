@@ -90,7 +90,7 @@ var weapon_cd := {}
 var axe_tick := 0.0
 var weapon_slots := 4  # 最多帶幾把武器 (收容所的「操練」+1)
 
-# 實驗：救 NPC (D-018 提議中), 規則在 logic/npc.gd
+# 救 NPC (D-018 提議中), 規則在 logic/npc.gd
 var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機器人預設沒有)
 var known: Array = []  # 之前已經救回城鎮的
 var rescued: Array = []  # 這局救到的

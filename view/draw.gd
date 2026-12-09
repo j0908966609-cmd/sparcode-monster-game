@@ -90,7 +90,7 @@ static func world(g: Game) -> void:
 	fx(g)
 
 
-# 實驗 (D-018): 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
+# D-018 提議中: 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
 	g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭

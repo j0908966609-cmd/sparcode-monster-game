@@ -32,7 +32,7 @@ func _ready() -> void:
 	add_child(scene)
 
 	var title := Label.new()
-	title.text = "王城"  # 實驗 (D-020 提議中): 失落的王國
+	title.text = "王城"  # D-020 提議中: 失落的王國
 	var lore := Label.new()
 	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著巨獸出征，把國民一個個帶回來。"
 	lore.add_theme_font_size_override("font_size", 16)
@@ -81,9 +81,9 @@ func open() -> void:
 func refresh() -> void:
 	bones.visible = true
 	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "")
-	if not g.progress.rescued.is_empty():  # 實驗 (D-018): 救回的人
+	if not g.progress.rescued.is_empty():  # D-018 提議中: 救回的人
 		bones.text += "\n收容所住著：" + "、".join(PackedStringArray(g.progress.rescued))
-	if g.progress.citizens > 0:  # 實驗 (D-020)
+	if g.progress.citizens > 0:  # D-020 提議中
 		bones.text += "\n國民 %d 位（農夫 %d、礦工 %d、工匠 %d）" % [g.progress.citizens, g.progress.jobs.get("農夫", 0), g.progress.jobs.get("礦工", 0), g.progress.jobs.get("工匠", 0)]
 	for i in BUILDINGS.size():
 		doors[i].disabled = shut(BUILDINGS[i])
@@ -91,7 +91,7 @@ func refresh() -> void:
 	scene.queue_redraw()
 
 
-# 這棟建築還沒開放嗎。收容所 (實驗, D-018) 救回第一個人之後開放
+# 這棟建築還沒開放嗎。收容所 (D-018 提議中) 救回第一個人之後開放
 func shut(b: Array) -> bool:
 	if b[0] == "收容所":
 		return g.progress.rescued.is_empty()

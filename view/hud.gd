@@ -76,7 +76,7 @@ static func overlay(g: Game) -> void:
 	# 寶箱、可以救的人在畫面外時, 在畫面邊緣指出方向
 	var half := size / 2.0 - Vector2(40, 40)
 	var marks := sim.chests.map(func(at: Vector2) -> Array: return [at, "寶箱", Color("ffd45e")])
-	if not sim.trapped.is_empty():  # 實驗 (D-018)
+	if not sim.trapped.is_empty():  # D-018 提議中
 		marks.append([sim.trapped.pos, sim.trapped.who, Color("7fe0ff")])
 	if sim.captor != null:
 		marks.append([sim.captor.pos, "藥師", Color("7fe0ff")])
@@ -132,7 +132,7 @@ static func overlay(g: Game) -> void:
 		c.draw_rect(Rect2(to_map.call(cr.pos) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("5dffa0"))
 	for chest in sim.chests:
 		c.draw_rect(Rect2(to_map.call(chest) - Vector2(4, 4), Vector2(8, 8)), Color("ffd45e"), false, 2.0)  # 空心框, 和實心的精英分開
-	if not sim.trapped.is_empty():  # 實驗 (D-018): 可以救的人
+	if not sim.trapped.is_empty():  # D-018 提議中: 可以救的人
 		c.draw_circle(to_map.call(sim.trapped.pos), 4.5, Color("7fe0ff"))
 	if sim.captor != null:
 		c.draw_circle(to_map.call(sim.captor.pos), 4.5, Color("7fe0ff"))

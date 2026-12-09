@@ -73,7 +73,7 @@ static func has_difficulty(progress: Dictionary, d: String) -> bool:  # 困難�
 	return d == "普通" or progress.wins > 0
 
 
-# 實驗 (D-018): 收容所買救回的人開放的強化。要先救回那個人、還沒買過、獸骨夠
+# D-018 提議中: 收容所買救回的人開放的強化。要先救回那個人、還沒買過、獸骨夠
 static func buy_perk(progress: Dictionary, npc: String) -> bool:
 	var perk: String = D.NPCS[npc].perk
 	if not progress.rescued.has(npc) or progress.perks.has(perk) or progress.bones < D.NPCS[npc].cost:
@@ -83,7 +83,7 @@ static func buy_perk(progress: Dictionary, npc: String) -> bool:
 	return true
 
 
-# 實驗 (D-020): 國民派工。change = +1 派一位閒著的國民去做, -1 叫一位回來
+# D-020 提議中: 國民派工。change = +1 派一位閒著的國民去做, -1 叫一位回來
 static func assign(progress: Dictionary, job: String, change: int) -> bool:
 	var have: int = progress.jobs.get(job, 0)
 	if change > 0 and (idle(progress) <= 0 or have >= D.JOB_MAX) or change < 0 and have <= 0:
@@ -107,6 +107,6 @@ static func unlock_cost(progress: Dictionary, w: String) -> int:
 	return discount(progress, D.UNLOCKS[w])
 
 
-# 實驗 (D-020): 工匠讓酒館、鐵匠鋪變便宜。沒有派工欄位的進度 (測試、舊存檔) 照原價
+# D-020 提議中: 工匠讓酒館、鐵匠鋪變便宜。沒有派工欄位的進度 (測試、舊存檔) 照原價
 static func discount(progress: Dictionary, price: int) -> int:
 	return roundi(price * (1.0 - D.CRAFT_DISCOUNT * progress.get("jobs", {}).get("工匠", 0)))

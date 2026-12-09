@@ -1150,7 +1150,7 @@ func _initialize() -> void:
 	quit(1 if failed else 0)
 
 
-# 實驗 (D-018): 救 NPC 三種救法與收容所
+# D-018 提議中: 救 NPC 三種救法與收容所
 func npc_tests() -> void:
 	var s := fresh()
 	s.step(0.1, Vector2.ZERO)

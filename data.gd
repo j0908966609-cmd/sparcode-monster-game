@@ -53,7 +53,7 @@ const ENEMIES := {
 	"治療者": {"hp": 25.0, "speed": 48.0, "hit": 6.0, "xp": 3, "size": 14.0, "chase": false},  # 幫附近的怪回血
 	"角獸王": {"hp": 12000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
-	"擄人怪": {"hp": 100.0, "speed": 45.0, "hit": 15.0, "xp": 6, "size": 22.0, "chase": false},  # 實驗 (D-018): 抓著藥師, 打倒就救回來; 只由 logic/npc.gd 生出來
+	"擄人怪": {"hp": 100.0, "speed": 45.0, "hit": 15.0, "xp": 6, "size": 22.0, "chase": false},  # D-018 提議中: 抓著藥師, 打倒就救回來; 只由 logic/npc.gd 生出來
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
 const HP_DAY_MUL := 2.2  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
@@ -191,7 +191,7 @@ const ALERT_TIME := 3.0  # 事件提示顯示幾秒
 const DAY_PACK_BASE := 2  # 白天一群怪的數量 = DAY_PACK_BASE + 第幾天
 const DAY_PACK_SPREAD := 40.0  # 一群怪散開的半徑
 
-# ---- 實驗：救 NPC (D-018 提議中, 這個分支不合併) ----
+# ---- 救 NPC (D-018 提議中) ----
 # 三位 NPC 各用一種救法; 救回來住進收容所, 各開放一項用獸骨買的永久強化 (perk)
 const NPCS := {
 	"獵戶": {"how": "被困在路邊：走過去待 3 秒救出來，再帶回巨獸身邊", "perk": "陷阱", "perk_note": "開局巨獸背上就有一座箭塔", "cost": 60},
@@ -207,7 +207,7 @@ const CAPTOR_DAY := 2
 const CAPTOR_AHEAD := Vector2(800, 300)
 const VETERAN_NIGHT := 3  # 撐過第幾晚老兵來投靠
 const PERK_REGEN := 0.5
-# 實驗 (D-020 提議中): 救回的一般國民在收容所派工
+# D-020 提議中: 救回的一般國民在收容所派工
 const JOBS := {
 	"農夫": "每位讓每局獸骨 +10%",
 	"礦工": "每位讓開局巨獸背上多 8 養分",
