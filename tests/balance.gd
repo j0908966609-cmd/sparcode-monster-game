@@ -25,6 +25,9 @@ func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String
 	var downs := 0
 	var was_down := false
 	var last_level := s.level
+	var span := {true: 0.0, false: 0.0}  # 夜晚／白天各過了幾秒、殺了幾隻
+	var slain := {true: 0, false: 0}
+	var last_kills := 0
 	var chests := 0  # 開了幾次寶箱
 	while s.state == "play" and t < 1200.0:
 		s.step(DT, bot.move(s))
@@ -39,6 +42,9 @@ func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String
 			last_level = s.level
 		if evolve_time < 0.0 and not s.evolved.is_empty():
 			evolve_time = t
+		span[s.night] += DT
+		slain[s.night] += s.kills - last_kills
+		last_kills = s.kills
 		peak = maxi(peak, s.enemies.size())
 		if s.night:
 			peak_night[s.day] = maxi(peak_night.get(s.day, 0), s.enemies.size())
@@ -50,7 +56,7 @@ func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String
 	return {
 		"won": s.state == "won", "time": t, "day": s.day, "level": s.level, "levels": level_times,
 		"evolve": evolve_time, "peak": peak, "peak_night": peak_night, "downs": downs, "kills": s.kills,
-		"bones": Meta.reward(s), "towers": s.towers.size(), "weapons": s.weapons.duplicate(),
+		"bones": Meta.reward(s), "day_kpm": slain[false] / maxf(span[false], 1.0) * 60.0, "night_kpm": slain[true] / maxf(span[true], 1.0) * 60.0, "towers": s.towers.size(), "weapons": s.weapons.duplicate(),
 		"chests": chests, "evolved": s.evolved.size(),
 	}
 
@@ -92,9 +98,13 @@ func scenario(name: String, n: int, upgrades: Dictionary, hero := "獵人", diff
 	var downs: Array = []
 	var p5: Array = []
 	var chests: Array = []
+	var day_kpm: Array = []
+	var night_kpm: Array = []
 	var evolved: Array = []
 	for r in runs:
 		chests.append(r.chests)
+		day_kpm.append(r.day_kpm)
+		night_kpm.append(r.night_kpm)
 		evolved.append(r.evolved)
 		var lv: Array = r.levels
 		if not lv.is_empty():
@@ -115,11 +125,11 @@ func scenario(name: String, n: int, upgrades: Dictionary, hero := "獵人", diff
 		"first_level": median(first), "level_gap": avg(gaps), "level_ups": avg(counts),
 		"evolve_rate": float(evolve.size()) / n, "evolve_time": median(evolve),
 		"peak": avg(peaks), "peak_last_night": avg(p5), "bones": avg(bones), "time": avg(times), "downs": avg(downs),
-		"chests": avg(chests), "evolved": avg(evolved),
+		"chests": avg(chests), "day_kpm": avg(day_kpm), "night_kpm": avg(night_kpm), "evolved": avg(evolved),
 	}
-	print("%-14s 勝率 %3d%%  輸在第幾晚 %-22s 時長 %4ds  首次升級 %4.1fs  升級間隔 %4.1fs  升級次數 %4.1f  進化 %3d%% (%3ds)  同屏最多 %3d（最後一晚 %3d）  獸骨 %3d  倒下 %3.1f  寶箱 %3.1f  進化把數 %3.1f" % [
+	print("%-14s 勝率 %3d%%  輸在第幾晚 %-22s 時長 %4ds  首次升級 %4.1fs  升級間隔 %4.1fs  升級次數 %4.1f  進化 %3d%% (%3ds)  同屏最多 %3d（最後一晚 %3d）  獸骨 %3d  倒下 %3.1f  寶箱 %3.1f  進化把數 %3.1f  每分鐘擊殺 白天 %d／夜晚 %d" % [
 		name, roundi(out.win * 100), str(lost_day), int(out.time), out.first_level, out.level_gap, out.level_ups,
-		roundi(out.evolve_rate * 100), int(out.evolve_time), int(out.peak), int(out.peak_last_night), int(out.bones), out.downs, out.chests, out.evolved])
+		roundi(out.evolve_rate * 100), int(out.evolve_time), int(out.peak), int(out.peak_last_night), int(out.bones), out.downs, out.chests, out.evolved, int(out.day_kpm), int(out.night_kpm)])
 	return out
 
 

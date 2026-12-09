@@ -43,10 +43,13 @@ static func gather(s: Sim, delta: float) -> void:
 static func collect(s: Sim, delta: float) -> void:
 	var got_xp := 0
 	var keep: Array[Vector2] = []
+	var at_beast := s.hero.distance_to(s.beast) < D.BEAST_REACH  # 英雄守在巨獸身邊時, 塔在巨獸周圍打下的經驗會自己飛過來
 	for g in s.gems:
 		var p := g
 		if s.vacuum > 0.0:
 			p = p.move_toward(s.hero, 1100 * delta)
+		elif at_beast and p.distance_to(s.beast) < D.BEAST_PULL:
+			p = p.move_toward(s.hero, 420 * delta)
 		elif s.hero.distance_to(p) < s.magnet:
 			p = p.move_toward(s.hero, 420 * delta)
 		if s.hero.distance_to(p) < 16:

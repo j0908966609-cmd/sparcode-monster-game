@@ -8,7 +8,7 @@ const Pickups := preload("res://logic/pickups.gd")
 
 
 static func scale(s: Sim) -> float:
-	return (1.0 + D.HP_PER_DAY * (s.day - 1)) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
+	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
 
 
 static func add(s: Sim, kind: String, pos: Vector2) -> void:
@@ -186,7 +186,7 @@ static func move(s: Sim, delta: float) -> void:
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, hit * delta)
 		elif target == s.beast and dist < 90:
-			s.beast_hp -= hit * delta
+			s.beast_hp -= hit * delta * (1.0 if s.night else D.DAY_BEAST_HIT)
 
 
 static func move_bolts(s: Sim, delta: float) -> void:

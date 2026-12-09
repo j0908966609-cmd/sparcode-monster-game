@@ -39,6 +39,13 @@ func move(s: Sim) -> Vector2:
 		goal = s.slot_pos(plan[0])
 		if s.slot_near_hero() == plan[0]:
 			s.build(plan[1])
+	if s.night and goal == s.beast + Vector2(40, 120):  # 晚上沒事做就去擋咬巨獸的怪
+		var biter: Sim.Enemy = null
+		for e in s.enemies:
+			if e.pos.distance_to(s.beast) < 220 and (biter == null or s.hero.distance_to(e.pos) < s.hero.distance_to(biter.pos)):
+				biter = e
+		if biter != null:
+			goal = biter.pos
 	var chest = null  # 地上有寶箱而且離巨獸不遠就去撿
 	for c in s.chests:
 		if c.distance_to(s.beast) < 700 and (chest == null or s.hero.distance_to(c) < s.hero.distance_to(chest)):
@@ -50,10 +57,11 @@ func move(s: Sim) -> Vector2:
 			goal = p.pos
 	var dir := s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 	var push := Vector2.ZERO
+	var dodge := 75.0 if s.weapons.has("旋斧") else DODGE  # 拿旋斧要貼近才打得到
 	for e in s.enemies:
 		var d := s.hero.distance_to(e.pos)
-		if d < DODGE and d > 0.1:
-			push += (s.hero - e.pos) / d * (DODGE - d) / DODGE
+		if d < dodge and d > 0.1:
+			push += (s.hero - e.pos) / d * (dodge - d) / dodge
 	if push.length() > 0.3:
 		dir = (dir + push * 1.5).normalized()
 	return dir

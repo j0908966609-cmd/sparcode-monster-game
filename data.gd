@@ -51,11 +51,12 @@ const ENEMIES := {
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
-const HP_PER_DAY := 0.9  # 怪物血量每天 +90%
+const HP_DAY_MUL := 2.0  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
 const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 3
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
+const DAY_BEAST_HIT := 0.15  # 白天的怪咬巨獸的傷害倍率 (巨獸醒著在走; 一小群怪趁英雄去採集時不該很快咬死牠)
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
 const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
@@ -67,8 +68,8 @@ const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角
 const THREAT_HP := 0.2  # 威脅等級 (打倒頭目的次數) 每 1 級, 怪物血量 +20%
 const BONES_BOSS := 40
 # 精英怪: 血多、不會被擊退, 死掉掉寶箱 (§4 F2)
-const ELITE_HP := 12.0  # 血量倍率
-const ELITE_HIT := 1.5  # 接觸傷害倍率
+const ELITE_HP := 8.0  # 血量倍率
+const ELITE_HIT := 0.6  # 接觸傷害倍率
 const ELITE_XP := 10  # 多掉幾顆經驗
 const ELITE_SIZE := 1.6  # 畫面上放大幾倍
 const ELITE_DAY_AFTER := 5.0  # 白天開始幾秒後路上放一隻精英 (第 2 天起)
@@ -121,7 +122,7 @@ const WEAPON_SLOTS := 4
 const XP_BASE := 1
 # 升級三選一時可以重抽的次數 (每局); 酒館的「重抽」再加 (研究報告 F-DSN-02: 選項太看運氣是常見負評)
 const REROLLS := 1
-const XP_STEP := 5
+const XP_STEP := 8
 
 # 局外養成：一局結束拿獸骨, 在結算畫面買永久強化 (每級效果, 第一級價格, 最高等級)
 const META := {
@@ -138,12 +139,13 @@ const DIFFICULTIES := {
 	"困難": {"hp": 1.3, "count": 1.2, "bones": 1.5, "note": "怪血量 ×1.3、數量 ×1.2，獸骨 ×1.5"},  # ×1.5／×1.3 時沒強化的機器人第 2 天就輸
 }
 const BONES_PER_DAY := 10  # 每撐過一天
-const BONES_PER_KILLS := 20  # 每殺幾隻怪給 1 (原本 5; 一局殺 500 隻以上, 獸骨太多)
+const BONES_PER_KILLS := 80  # 每殺幾隻怪給 1 (原本 5; 一局殺 500 隻以上, 獸骨太多)
 const BONES_WIN := 30  # 過關額外
 
 const CRYSTAL_HP := 30.0
 const CRYSTAL_VALUE := 4  # 打碎掉幾顆養分
 const CRYSTAL_XP := 1  # 打碎掉幾顆經驗
+const BEAST_PULL := 330.0  # 英雄在巨獸身邊時, 離巨獸這麼近的經驗寶石會飛向英雄 (夜晚不用等到天亮才一次升很多級)
 const DAWN_VACUUM := 3.0  # 天亮時地上的經驗寶石飛向英雄的秒數
 const ENEMY_CAP := 300
 
@@ -161,11 +163,11 @@ const FREEZE_REACH := 600.0  # 沙漏的範圍
 const FREEZE_TIME := 6.0
 
 # 夜晚的怪不會斷、事件、白天怪群 (§4 F4)
-const NIGHT_MIN_BASE := 10  # 夜晚場上的怪下限 = NIGHT_MIN_BASE + NIGHT_MIN_GROWTH × 第幾天
-const NIGHT_MIN_GROWTH := 8
+const NIGHT_MIN_BASE := 2  # 夜晚場上的怪下限 = NIGHT_MIN_BASE + NIGHT_MIN_GROWTH × 第幾天
+const NIGHT_MIN_GROWTH := 10
 const NIGHT_FILL_EVERY := 0.5  # 低於下限時每幾秒補一隻
-const RING_BASE := 12  # 「包圍」的爬行者數量 = RING_BASE + RING_GROWTH × 第幾天
-const RING_GROWTH := 6
+const RING_BASE := 4  # 「包圍」的爬行者數量 = RING_BASE + RING_GROWTH × 第幾天
+const RING_GROWTH := 8
 const RING_REACH := 720.0  # 包圍圈的半徑
 const CHARGE_FROM_DAY := 3  # 「衝鋒隊」第幾天起出現
 const CHARGE_BASE := 6  # 衝鋒隊的衝鋒者數量 = CHARGE_BASE + CHARGE_GROWTH × 第幾天
