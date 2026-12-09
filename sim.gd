@@ -9,7 +9,9 @@ const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
+const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
+const Pickups := preload("res://logic/pickups.gd")
 
 class Enemy:
 	var kind: String
@@ -22,6 +24,8 @@ class Enemy:
 	var awake := false  # 白天的怪醒來前在原地等
 	var slow := 0.0  # 被寒霜減速的剩餘秒數
 	var slow_mul := 1.0  # 減速時的速度倍率
+	var freeze := 0.0  # 被沙漏停住的剩餘秒數 (不動、不咬、不吐)
+	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
 
 class Tower:
 	var kind: String
@@ -42,6 +46,10 @@ var day := 1
 var clock := 0.0
 var wave_cd := 0.0
 var spawn_cd := 0.0
+var fill_cd := 0.0  # 夜晚怪太少時, 多久後補下一隻
+var events_done: Array[String] = []  # 這個夜晚已經發生過的事件
+var alert := ""  # 事件提示 (給畫面顯示)
+var alert_t := 0.0  # 提示還要顯示幾秒
 
 var beast := Vector2.ZERO
 var beast_hp := 0.0
@@ -72,6 +80,10 @@ var xp := 0
 var picks: Array[String] = []  # 非空代表升級三選一中 (遊戲暫停)
 var rerolls := 0  # 這局還能重抽升級選項幾次
 var weapons := {}  # 名稱 -> 等級
+var passives := {}  # 名稱 -> 等級
+var evolved := {}  # 已進化的武器 (名稱 -> true)
+var loot: Array[String] = []  # 開寶箱拿到的東西, 非空代表開箱畫面中 (遊戲暫停)
+var elite_done := false  # 這個白天／夜晚的精英已經出過
 var weapon_cd := {}
 var axe_tick := 0.0
 
@@ -82,6 +94,8 @@ var crystals: Array[Dictionary] = []  # {pos, hp}
 var gems: Array[Vector2] = []  # 經驗
 var orbs: Array[Vector2] = []  # 養分
 var zones: Array[Dictionary] = []  # 毒池 {pos, r, t, dps, tick}
+var chests: Array[Vector2] = []  # 地上的寶箱
+var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
 var shots: Array = []  # [起點, 終點]
@@ -133,6 +147,11 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	rerolls = D.REROLLS
 	weapons = {D.HEROES[hero_kind].weapon: 1}
 	weapon_cd = {}
+	passives = {}
+	evolved = {}
+	loot = []
+	elite_done = false
+	chests = []
 	enemies = []
 	towers = []
 	bolts = []
@@ -140,13 +159,18 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	orbs = []
 	crystals = []
 	zones = []
+	pickups = []
+	fill_cd = 0.0
+	events_done = []
+	alert = ""
+	alert_t = 0.0
 	vacuum = 0.0
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 	Meta.apply(self, upgrades)
 
 
 func paused() -> bool:
-	return state != "play" or not picks.is_empty()
+	return state != "play" or not picks.is_empty() or not loot.is_empty()
 
 
 func step(delta: float, move: Vector2) -> void:
@@ -164,14 +188,18 @@ func step(delta: float, move: Vector2) -> void:
 
 	Hero.move(self, delta, move)
 	Enemies.spawn(self, delta)
+	Enemies.spawn_elite(self)
 	Enemies.move(self, delta)
 	Enemies.move_bolts(self, delta)
 	if down <= 0.0:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
+		Chest.open_near(self)
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
+	Pickups.run(self, delta)
+	alert_t = maxf(0.0, alert_t - delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
@@ -183,6 +211,9 @@ func dusk() -> void:
 	night = true
 	clock = D.NIGHT_LEN
 	wave_cd = 1.0
+	elite_done = false
+	fill_cd = 0.0
+	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
 		Enemies.add(self, D.BOSS, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("dusk")
@@ -206,7 +237,11 @@ func dawn() -> void:
 	day += 1
 	vacuum = D.DAWN_VACUUM  # 黑潮退去, 塔在夜裡打下的經驗全部收回來
 	clock = D.DAY_LEN
-	enemies = enemies.filter(func(e: Enemy) -> bool: return e.pos.distance_to(hero) < 400)  # 黑潮退去, 只留身邊的
+	elite_done = false
+	enemies = enemies.filter(func(e: Enemy) -> bool: return e.elite or e.pos.distance_to(hero) < 400)  # 黑潮退去, 只留身邊的和精英
+	for e in enemies:
+		if e.elite:
+			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
 
 
@@ -222,6 +257,14 @@ func clear_events() -> void:
 
 func add_enemy(kind: String, pos: Vector2) -> void:
 	Enemies.add(self, kind, pos)
+
+
+func add_elite(kind: String, pos: Vector2) -> void:
+	Enemies.add_elite(self, kind, pos)
+
+
+func take_loot() -> void:  # 開箱畫面按「收下」
+	loot = []
 
 
 func hurt(e: Enemy, amount: float, from = null) -> void:

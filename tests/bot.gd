@@ -39,18 +39,38 @@ func move(s: Sim) -> Vector2:
 		goal = s.slot_pos(plan[0])
 		if s.slot_near_hero() == plan[0]:
 			s.build(plan[1])
+	# 晚上沒事做就去擋咬巨獸的怪; 白天有一群怪在咬巨獸也先回去清掉
+	var biter: Sim.Enemy = null
+	var biters := 0
+	for e in s.enemies:
+		if e.pos.distance_to(s.beast) < 220:
+			biters += 1
+			if biter == null or s.hero.distance_to(e.pos) < s.hero.distance_to(biter.pos):
+				biter = e
+	if biter != null and ((s.night and goal == s.beast + Vector2(40, 120)) or (not s.night and biters >= 4)):
+		goal = biter.pos
+	var chest = null  # 地上有寶箱而且離巨獸不遠就去撿
+	for c in s.chests:
+		if c.distance_to(s.beast) < 700 and (chest == null or s.hero.distance_to(c) < s.hero.distance_to(chest)):
+			chest = c
+	if chest != null:
+		goal = chest
+	for p in s.pickups:  # 附近有道具就順路去撿
+		if s.hero.distance_to(p.pos) < 200:
+			goal = p.pos
 	var dir := s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 	var push := Vector2.ZERO
+	var dodge := 75.0 if s.weapons.has("旋斧") else DODGE  # 拿旋斧要貼近才打得到
 	for e in s.enemies:
 		var d := s.hero.distance_to(e.pos)
-		if d < DODGE and d > 0.1:
-			push += (s.hero - e.pos) / d * (DODGE - d) / DODGE
+		if d < dodge and d > 0.1:
+			push += (s.hero - e.pos) / d * (dodge - d) / dodge
 	if push.length() > 0.3:
 		dir = (dir + push * 1.5).normalized()
 	return dir
 
 
-# 升級三選一：先湊到 3 把武器，之後優先把已經有的武器升上去（為了進化），再來是被動
+# 升級三選一：先湊到 3 把武器，之後優先把已經有的武器升上去、拿進化要配的被動，再來是其他被動
 func choose(s: Sim) -> int:
 	var best := 0
 	var best_score := -1
@@ -61,6 +81,11 @@ func choose(s: Sim) -> int:
 			score = 50 + 10 * s.weapons[p] if s.weapons.has(p) else (70 if s.weapons.size() < 3 else 40)
 		else:
 			score = PASSIVE_SCORE.get(p, 10)
+			if not s.passives.has(p):
+				for w in s.weapons:
+					if D.EVOLVE_WITH.get(w, "") == p:
+						score += 30  # 身上武器進化要配的被動, 優先拿
+						break
 		if score > best_score:
 			best_score = score
 			best = i
