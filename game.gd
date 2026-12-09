@@ -173,6 +173,11 @@ func choose(i: int) -> void:  # 升級三選一
 	main_menu.visible = false
 
 
+func reroll() -> void:  # 升級三選一的選項重抽
+	if sim.reroll():
+		main_menu.show_levelup()
+
+
 func quit_run() -> void:  # 放棄這局, 不給獸骨
 	enter_town()
 
@@ -244,6 +249,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if main_menu.current == "levelup":
 			if code >= KEY_1 and code < KEY_1 + sim.picks.size():
 				choose(code - KEY_1)
+			elif code == KEY_R:
+				reroll()
 		elif code == KEY_ESCAPE:
 			main_menu.back()
 		return

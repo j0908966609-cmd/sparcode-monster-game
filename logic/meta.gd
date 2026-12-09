@@ -38,6 +38,7 @@ static func apply(s: Sim, lv: Dictionary) -> void:
 	s.beast_hp = s.beast_max
 	s.stored += int(bonus.call("存糧"))
 	s.magnet += bonus.call("嗅覺")
+	s.rerolls += int(bonus.call("重抽"))
 
 
 static func boss_next(progress: Dictionary) -> bool:  # 下一次出城有沒有頭目
