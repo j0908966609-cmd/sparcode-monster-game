@@ -4,6 +4,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Enemies := preload("res://logic/enemies.gd")
+const Resonance := preload("res://logic/resonance.gd")
 
 
 static func slot_pos(s: Sim, i: int) -> Vector2:
@@ -68,7 +69,7 @@ static func run(s: Sim, delta: float) -> void:
 		if e == null:
 			continue
 		t.cd = info.cd
-		var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1))
+		var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1)) * Resonance.tower_mul(s, t.kind)
 		var top := t.lv >= D.TOWER_MAX_LV  # 滿級進化
 		var at := e.pos
 		if info.splash > 0.0:
@@ -105,7 +106,7 @@ static func run(s: Sim, delta: float) -> void:
 # 修補塔: 幫巨獸回血; 滿級 (聖泉塔) 英雄在巨獸附近時也回一半
 static func heal(s: Sim, t: Sim.Tower, info: Dictionary, from: Vector2) -> void:
 	t.cd = info.cd
-	var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1))
+	var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1)) * Resonance.tower_mul(s, t.kind)
 	var healed := s.beast_hp < s.beast_max
 	s.beast_hp = minf(s.beast_max, s.beast_hp + amount)
 	if t.lv >= D.TOWER_MAX_LV and s.hero_hp > 0.0 and s.hero.distance_to(s.beast) < 200.0 and s.hero_hp < s.hero_max:

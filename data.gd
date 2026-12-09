@@ -31,6 +31,13 @@ const TOWERS := {
 	"修補塔": {"cost": 20, "reach": 0.0, "power": 5.0, "cd": 2.5, "splash": 0.0},  # 不打怪, 幫巨獸回血, power 是每次回多少
 }
 const TOWER_MAX_LV := 3
+# 共鳴 (實驗): 英雄待在巨獸附近時, 塔和配對的武器互相加強 (logic/resonance.gd)
+const RESONANCE := {"箭塔": ["飛刀", "長矛", "迴旋鏢"], "砲塔": ["旋斧", "火環"], "冰霜塔": ["寒霜"], "雷塔": ["落雷", "連鎖閃電"], "毒霧塔": ["毒池"], "修補塔": ["血鐮"]}
+const RESONANCE_REACH := 300.0  # 英雄離巨獸多近才有共鳴
+const RESONANCE_WEAPON := 0.15  # 配的塔每一級, 武器傷害 +15%
+const RESONANCE_WEAPON_MAX := 0.9  # 武器最多加這麼多 (兩座滿級塔)
+const RESONANCE_TOWER := 0.08  # 配的武器每一級, 塔的威力 +8%
+const RESONANCE_EVOLVED_LV := 8  # 進化過的武器當成幾級算
 # 塔升到滿級會進化: 進化後的名字, 說明
 const TOWER_EVOLVED := {
 	"箭塔": ["連弩塔", "一次射 2 隻怪"],

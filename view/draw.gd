@@ -5,6 +5,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Resonance := preload("res://logic/resonance.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
 const ENEMY_COLORS := {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
@@ -57,6 +58,7 @@ static func world(g: Game) -> void:
 		g.draw_circle(z.pos, z.r, Color(0.45, 0.9, 0.25, 0.25 * minf(1.0, z.t)))
 		g.draw_arc(z.pos, z.r, 0, TAU, 32, Color(0.55, 1.0, 0.3, 0.6 * minf(1.0, z.t)), 2)
 	beast(g, now)
+	resonance(g, now)
 	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
@@ -108,6 +110,21 @@ static func ground(g: Game) -> void:
 		y += step
 	# 巨獸走過的路
 	g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))
+
+
+# 共鳴 (實驗): 巨獸周圍一圈是範圍; 英雄在裡面時, 有配到武器的塔會連一條線到英雄身上
+static func resonance(g: Game, now: float) -> void:
+	var sim := g.sim
+	if sim.state != "play" or sim.towers.is_empty():
+		return
+	var on := Resonance.active(sim)
+	g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.28 if on else 0.1), 2)
+	for t: Sim.Tower in Resonance.linked(sim):
+		var from := sim.beast + D.SLOTS[t.slot] + Vector2(0, -20)
+		var color: Color = TOWER_COLORS[t.kind].lerp(Color(1.0, 0.85, 0.4), 0.4)
+		color.a = 0.35 + 0.2 * sin(now * 5.0 + t.slot)
+		g.draw_line(from, sim.hero, color, 3)
+		g.draw_circle(from.lerp(sim.hero, fmod(now * 0.8 + t.slot * 0.17, 1.0)), 4, Color(1, 1, 1, 0.8))  # 沿著線跑的光點
 
 
 static func beast(g: Game, now: float) -> void:

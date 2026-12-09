@@ -2,6 +2,7 @@ extends CanvasLayer
 # 所有選單：城鎮的 Esc 選單、城門、酒館、說明、設定、暫停、升級三選一、結算。按鈕呼叫 game.gd
 
 const D := preload("res://data.gd")
+const Resonance := preload("res://logic/resonance.gd")
 const Meta := preload("res://logic/meta.gd")
 
 var g: Node  # game.gd
@@ -48,7 +49,7 @@ func _ready() -> void:
 	button(shop, "返回", back)
 
 	var help := page("help", "說明")
-	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 箭塔、2 砲塔、3 冰霜塔、4 雷塔、5 毒霧塔、6 修補塔，再按一次升級\n升級時點選或按 1、2、3\n手把：左搖桿或十字鍵移動，塔位上 A 箭塔、B 砲塔、X 冰霜塔、Y 雷塔、LB 毒霧塔、RB 修補塔\n選單用十字鍵選、A 確定、B 返回，升級時 Y 重抽，Start 暫停\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
+	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 箭塔、2 砲塔、3 冰霜塔、4 雷塔、5 毒霧塔、6 修補塔，再按一次升級\n共鳴：英雄待在巨獸旁（金色圈內）時，塔和配對的武器互相加強\n升級時點選或按 1、2、3\n手把：左搖桿或十字鍵移動，塔位上 A 箭塔、B 砲塔、X 冰霜塔、Y 雷塔、LB 毒霧塔、RB 修補塔\n選單用十字鍵選、A 確定、B 返回，升級時 Y 重抽，Start 暫停\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
 	button(help, "返回", back)
 
 	page("smith", "鐵匠鋪：解鎖武器")  # 內容在 show_smith() 每次重建
@@ -224,6 +225,12 @@ func show_levelup() -> void:
 		b.custom_minimum_size.x = 520
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var pair := pair_note(sim, id)  # [文字, 要不要標出來]
+		var kind := Resonance.tower_for(id)  # 共鳴 (實驗): 這把武器配哪種塔
+		if kind != "":
+			var lv := Resonance.tower_levels(sim, id)
+			var tune := text("　　◆ 和〈%s〉共鳴%s" % [kind, "：背上已有，在巨獸旁傷害 +%d%%" % roundi(minf(D.RESONANCE_WEAPON_MAX, D.RESONANCE_WEAPON * lv) * 100) if lv > 0 else "（背上還沒有這種塔）"], 14)
+			tune.add_theme_color_override("font_color", Color("ffd45e") if lv > 0 else Color("a89f8c"))
+			p.add_child(tune)
 		if pair[0] != "":
 			var small := text("　　" + pair[0], 14)
 			small.add_theme_color_override("font_color", Color("ffd45e") if pair[1] else Color("a89f8c"))
