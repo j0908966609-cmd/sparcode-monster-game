@@ -607,7 +607,7 @@ func _initialize() -> void:
 			seen[p] = true
 	check(not seen.has("力量"), "滿級的被動不會再出現")
 	check(not seen.has("急速") and not seen.has("回復") and seen.has("腳程"), "被動欄位滿了不會出現新的被動")
-	check(s.passives.size() == D.PASSIVE_SLOTS, "最多帶 %d 種被動" % D.PASSIVE_SLOTS)
+	check(not Levelup.can_take_passive(s, "急速") and Levelup.can_take_passive(s, "腳程"), "最多帶 %d 種被動: 滿了不能拿新的, 已有的還能升" % D.PASSIVE_SLOTS)
 
 	# 沒東西可選時補烤肉和養分包
 	s = fresh()
@@ -723,7 +723,7 @@ func _initialize() -> void:
 	s.add_elite("重甲", s.beast + Vector2(50, 0))
 	beast_before = s.beast_hp
 	load("res://logic/enemies.gd").move(s, 1.0)
-	check(is_equal_approx(beast_before - s.beast_hp, plain_bite * D.ELITE_HIT), "精英接觸傷害 ×1.5")
+	check(is_equal_approx(beast_before - s.beast_hp, plain_bite * D.ELITE_HIT), "精英接觸傷害照 ELITE_HIT 的倍率")
 
 	# 精英出現的時間: 每個夜晚過一半一隻; 第 2 天起白天一隻
 	var elites := func(x: Sim) -> int: return x.enemies.filter(func(e: Sim.Enemy) -> bool: return e.elite).size()
@@ -831,7 +831,14 @@ func _initialize() -> void:
 	var outside_at := outside.pos
 	var king_at := lord.pos
 	s.step(0.5, Vector2.ZERO)
-	check(e.pos == e_at and e.slow > D.FREEZE_TIME - 1.0, "沙漏讓附近的怪停住")
+	check(e.pos == e_at and e.freeze > D.FREEZE_TIME - 1.0, "沙漏讓附近的怪停住")
+	e.slow = 1.5  # 冰霜塔或寒霜打到被停住的怪, 不會讓牠提早解凍
+	e.slow_mul = 0.5
+	var beast_hold := s.beast_hp
+	e.pos = s.beast + Vector2(40, 0)
+	e_at = e.pos
+	s.step(0.5, Vector2.ZERO)
+	check(e.pos == e_at and s.beast_hp == beast_hold, "停住的怪被減速打到也不會動, 貼著巨獸也咬不到")
 	check(outside.pos != outside_at, "沙漏範圍外的怪照常移動")
 	check(lord.pos != king_at and is_equal_approx(lord.slow_mul, 0.5), "沙漏只讓頭目變慢")
 	for i in 70:  # 過了 FREEZE_TIME 又會動
@@ -971,5 +978,27 @@ func _initialize() -> void:
 		any_spitter = any_spitter or spitters > 0
 	check(any_spitter and most_spitters == 1, "白天每群最多 1 隻吐酸者")
 
+	# 審查補的: 已經死的怪再被打不會重複算; 場上滿了精英照樣出現; 開箱會重出升級選項
+	s = fresh()
+	s.weapons = {}
+	s.add_elite("重甲", s.hero + Vector2(300, 0))
+	var dead: Sim.Enemy = s.enemies.back()
+	s.hurt(dead, dead.hp + 1.0)
+	s.hurt(dead, 5.0)
+	check(s.chests.size() == 1 and s.kills == 1, "已經死的怪再被打到, 不會多掉寶箱或多算擊殺")
+	s = fresh()
+	s.weapons = {}
+	for i in D.ENEMY_CAP:
+		add(s, "爬行者", s.hero + Vector2(2000, 0))
+	s.add_elite("重甲", s.hero + Vector2(300, 0))
+	check(s.enemies.size() == D.ENEMY_CAP + 1 and s.enemies.back().elite, "場上的怪滿了, 精英照樣會出現")
+	s = fresh()
+	s.weapons = {"飛刀": D.WEAPON_MAX_LV - 1}
+	s.passives = {}
+	s.picks = ["飛刀", "飛刀", "飛刀"]
+	load("res://logic/chest.gd").open(s)
+	s.take_loot()
+	s.pick(0)
+	check(s.weapons.get("飛刀", 0) <= D.WEAPON_MAX_LV, "開箱把武器升滿後, 等著選的升級選項會重出, 不會升過上限")
 	print("failed: ", failed)
 	quit(1 if failed else 0)

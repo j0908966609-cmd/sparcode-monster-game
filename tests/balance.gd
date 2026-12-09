@@ -15,7 +15,7 @@ const DT := 0.05
 # 跑一局，回傳這局的指標
 func run(seed_value: int, upgrades: Dictionary, hero: String, difficulty: String, boss := false, threat := 0) -> Dictionary:
 	var s := Sim.new()
-	s.reset(seed_value, upgrades, boss, threat, [], hero, difficulty)
+	s.reset(seed_value, upgrades, boss, threat, D.UNLOCKS.keys() if upgrades.is_empty() else [], hero, difficulty)  # 沒強化的新手還沒在鐵匠鋪解鎖武器
 	var bot := Bot.new()
 	var t := 0.0
 	var level_times: Array[float] = []

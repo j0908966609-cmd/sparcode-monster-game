@@ -41,6 +41,8 @@ static func open(s: Sim) -> void:
 	if got == 0:
 		s.stored += D.SNACK_FOOD
 		s.loot.append("養分 +%d" % D.SNACK_FOOD)
+	if not s.picks.is_empty():
+		Levelup.roll(s)  # 正在等升級三選一: 寶箱可能把選項裡的東西升滿了, 重新出一次 (不算重抽次數)
 
 
 # 身上已有、還沒滿級的武器和被動

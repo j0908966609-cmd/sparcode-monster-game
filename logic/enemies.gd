@@ -11,8 +11,8 @@ static func scale(s: Sim) -> float:
 	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
 
 
-static func add(s: Sim, kind: String, pos: Vector2) -> void:
-	if s.enemies.size() >= D.ENEMY_CAP and kind != D.BOSS:
+static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # force: 不受怪物上限限制 (精英)
+	if s.enemies.size() >= D.ENEMY_CAP and kind != D.BOSS and not force:
 		return
 	var e := Sim.Enemy.new()
 	e.kind = kind
@@ -25,10 +25,7 @@ static func add(s: Sim, kind: String, pos: Vector2) -> void:
 
 # 精英: 血量 ×ELITE_HP、不會被擊退, 死掉掉寶箱和額外經驗
 static func add_elite(s: Sim, kind: String, pos: Vector2) -> void:
-	var before := s.enemies.size()
-	add(s, kind, pos)
-	if s.enemies.size() == before:
-		return
+	add(s, kind, pos, true)
 	var e: Sim.Enemy = s.enemies.back()
 	e.elite = true
 	e.max_hp *= D.ELITE_HP
@@ -39,7 +36,7 @@ static func add_elite(s: Sim, kind: String, pos: Vector2) -> void:
 static func spawn_elite(s: Sim) -> void:
 	if s.elite_done:
 		return
-	var kind := "重甲" if s.day <= 2 or s.rng.randf() < 0.5 else D.BOSS_MINION
+	var kind := "重甲" if s.day <= 2 or s.threat <= 0 or s.rng.randf() < 0.5 else D.BOSS_MINION  # 角獸要打倒過頭目才會出現
 	if s.night:
 		if s.clock > D.NIGHT_LEN / 2.0:
 			return
@@ -147,6 +144,9 @@ static func move(s: Sim, delta: float) -> void:
 		if e.kb != Vector2.ZERO:
 			e.pos += e.kb * delta
 			e.kb = e.kb.move_toward(Vector2.ZERO, 1400 * delta)
+		if e.freeze > 0.0:  # 被沙漏停住: 什麼都不能做
+			e.freeze -= delta
+			continue
 		if not s.night and not e.awake:
 			if e.pos.distance_to(s.hero) < D.DAY_AGGRO or e.pos.distance_to(s.beast) < D.DAY_AGGRO:
 				e.awake = true
@@ -177,7 +177,7 @@ static func move(s: Sim, delta: float) -> void:
 				e.cd = D.HEAL_EVERY
 				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6)])
 				for o in s.enemies:
-					if o.pos.distance_to(e.pos) < D.HEAL_REACH:
+					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and o.kind != D.BOSS:  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
 		if e.kind == "自爆蟲" and dist < info.size + 30:
 			blast(s, e)
@@ -203,6 +203,8 @@ static func move_bolts(s: Sim, delta: float) -> void:
 
 # from: 攻擊從哪裡來, 怪會往反方向退; 不給就不退
 static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
+	if e.hp <= 0.0:
+		return  # 已經死了 (同一次攻擊打到兩次), 不要再算一次擊殺和掉落
 	e.hp -= amount
 	e.flash = 0.1
 	if s.hits.size() < 80:

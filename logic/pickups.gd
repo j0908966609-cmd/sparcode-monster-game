@@ -47,12 +47,18 @@ static func use(s: Sim, kind: String) -> void:
 			s.bursts.append([s.hero, D.SHOCK_REACH, Color(1.0, 0.95, 0.6)])
 			s.quake = maxf(s.quake, 8.0)
 			s.sounds.append("boom")
-			for e: Sim.Enemy in s.enemies.duplicate():
-				if e.pos.distance_to(s.hero) < D.SHOCK_REACH:
-					Enemies.hurt(s, e, D.SHOCK_ELITE if e.elite or e.kind == D.BOSS else D.SHOCK_POWER)
+			var struck: Array = []  # 精英和頭目只扣一次
+			for sweep in 2:  # 掃兩次: 分裂者裂出來的爬行者也清掉
+				for e: Sim.Enemy in s.enemies.duplicate():
+					if e.pos.distance_to(s.hero) < D.SHOCK_REACH and not struck.has(e):
+						struck.append(e)
+						Enemies.hurt(s, e, D.SHOCK_ELITE if e.elite or e.kind == D.BOSS else D.SHOCK_POWER)
 		"沙漏":  # 附近的怪停住, 頭目只變慢
 			s.bursts.append([s.hero, D.FREEZE_REACH, Color(0.75, 0.55, 1.0)])
 			for e in s.enemies:
 				if e.pos.distance_to(s.hero) < D.FREEZE_REACH:
-					e.slow = D.FREEZE_TIME
-					e.slow_mul = 0.5 if e.kind == D.BOSS else 0.0
+					if e.kind == D.BOSS:
+						e.slow = D.FREEZE_TIME
+						e.slow_mul = 0.5
+					else:
+						e.freeze = D.FREEZE_TIME
