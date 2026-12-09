@@ -38,7 +38,7 @@ static func world(g: Game) -> void:
 		disc = make_disc()
 	var sim := g.sim
 	var now := Time.get_ticks_msec() / 1000.0
-	Sprites.on = g.settings.get("sprites", true)
+	Sprites.on = g.settings.get("sprites", false)
 	ground(g)
 	var crystal_img := Sprites.pick(Sprites.ITEMS, "晶簇")
 	for c in sim.crystals:
