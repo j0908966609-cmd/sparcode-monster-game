@@ -354,4 +354,6 @@ func play(id: String, gap := 0.05) -> void:
 
 
 func _draw() -> void:
+	if town.visible:  # 城鎮的畫面把戰場整個蓋住, 不用畫
+		return
 	Draw.world(self)
