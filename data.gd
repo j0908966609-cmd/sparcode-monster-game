@@ -34,9 +34,9 @@ const TOWER_MAX_LV := 3
 # 共鳴 (實驗): 英雄待在巨獸附近時, 塔和配對的武器互相加強 (logic/resonance.gd)
 const RESONANCE := {"箭塔": ["飛刀", "長矛", "迴旋鏢"], "砲塔": ["旋斧", "火環"], "冰霜塔": ["寒霜"], "雷塔": ["落雷", "連鎖閃電"], "毒霧塔": ["毒池"], "修補塔": ["血鐮"]}
 const RESONANCE_REACH := 300.0  # 英雄離巨獸多近才有共鳴
-const RESONANCE_WEAPON := 0.15  # 配的塔每一級, 武器傷害 +15%
-const RESONANCE_WEAPON_MAX := 0.9  # 武器最多加這麼多 (兩座滿級塔)
-const RESONANCE_TOWER := 0.08  # 配的武器每一級, 塔的威力 +8%
+const RESONANCE_WEAPON := 0.06  # 配的塔每一級, 武器傷害 +6%
+const RESONANCE_WEAPON_MAX := 0.36  # 武器最多加這麼多 (兩座滿級塔)
+const RESONANCE_TOWER := 0.03  # 配的武器每一級, 塔的威力 +3%
 const RESONANCE_EVOLVED_LV := 8  # 進化過的武器當成幾級算
 # 塔升到滿級會進化: 進化後的名字, 說明
 const TOWER_EVOLVED := {
@@ -58,7 +58,7 @@ const ENEMIES := {
 	"分裂者": {"hp": 30.0, "speed": 60.0, "hit": 10.0, "xp": 2, "size": 16.0, "chase": true},  # 死掉裂成兩隻爬行者
 	"自爆蟲": {"hp": 10.0, "speed": 95.0, "hit": 0.0, "xp": 2, "size": 11.0, "chase": true},  # 衝到身邊爆炸
 	"治療者": {"hp": 25.0, "speed": 48.0, "hit": 6.0, "xp": 3, "size": 14.0, "chase": false},  # 幫附近的怪回血
-	"角獸王": {"hp": 12000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
+	"角獸王": {"hp": 16000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
