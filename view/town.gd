@@ -42,7 +42,7 @@ func _ready() -> void:
 	bones.position = Vector2(26, 66)
 	scene.add_child(bones)
 	var tip := Label.new()
-	tip.text = "點建築進去　Esc 選單（說明、設定、離開）"
+	tip.text = "點建築進去　Esc 選單（說明、設定、離開）　手把：十字鍵選、A 進去、Start 選單"
 	tip.add_theme_font_size_override("font_size", 16)
 	tip.add_theme_color_override("font_color", Color("f4ecd8"))
 	tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 20)

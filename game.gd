@@ -9,13 +9,12 @@ const Hud := preload("res://view/hud.gd")
 const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
 const Town := preload("res://view/town.gd")
+const Pad := preload("res://logic/pad.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
 var players := 1  # 實驗: 下一局幾人 (1–4), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
-# 實驗: 手把按鍵蓋塔 (第 1 支手把 = 2P, 第 2 支 = 3P, 第 3 支 = 4P)
-const PAD_BUILD := {JOY_BUTTON_A: "箭塔", JOY_BUTTON_B: "砲塔", JOY_BUTTON_X: "冰霜塔", JOY_BUTTON_Y: "雷塔", JOY_BUTTON_LEFT_SHOULDER: "毒霧塔", JOY_BUTTON_RIGHT_SHOULDER: "修補塔"}
 const P2_BUILD := {KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # 實驗: 2P 蓋塔的鍵 (小鍵盤 1–6, 或 7 8 9 0 - =)
 var started := false
 var camera := Camera2D.new()
@@ -70,6 +69,7 @@ func _ready() -> void:
 		add_child(speaker)
 		speakers.append(speaker)
 	load_progress()
+	pad_setup()
 	sim.reset(0, progress.lv)
 	town = Town.new(self)
 	add_child(town)
@@ -240,11 +240,7 @@ func _process(delta: float) -> void:
 		for i in mini(pads.size(), owners.size()):
 			if owners[i] != p:
 				continue
-			var d: int = pads[i]
-			var stick := Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
-			if stick.length() > 0.25:  # 搖桿死區
-				v += stick
-			v += Vector2(float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT)), float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)))
+			v += pad_move(pads[i])
 		sim.mate_moves[p - 1] = v.limit_length(1.0)
 		if v.x != 0.0:
 			mate_face[p - 1] = v.x < 0.0
@@ -252,10 +248,14 @@ func _process(delta: float) -> void:
 	var move := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or solo and Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or solo and Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or solo and Input.is_key_pressed(KEY_UP)))
+	if solo:
+		move = Pad.merge(move, Input.get_connected_joypads().map(pad_move))  # 單人: 接著的每支手把都能控制英雄
+	else:
+		move = move.normalized()  # 實驗: 多人時手把給隊友 (見 pad_owners)
 	if move.x != 0.0:
 		face_left = move.x < 0.0
 	if started and not main_menu.visible:
-		sim.step(delta, move.normalized())
+		sim.step(delta, move)
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
@@ -321,6 +321,15 @@ static func pad_owners(party: int) -> Array:
 	return order
 
 
+# 這支手把是第幾位玩家的 (0 = 1P); 多人時沒分到的手把回傳 -1
+func pad_player(device: int) -> int:
+	if sim.party() == 1:
+		return 0
+	var i := Input.get_connected_joypads().find(device)
+	var owners := pad_owners(sim.party())
+	return owners[i] if i >= 0 and i < owners.size() else -1
+
+
 # 現在的手把分配, 給城鎮和城門顯示; 有人沒手把就提醒
 func pad_text() -> String:
 	var n := Input.get_connected_joypads().size()
@@ -336,22 +345,6 @@ func pad_text() -> String:
 	if not missing.is_empty():
 		t += "\n！%s 沒有手把，不能操控" % "、".join(missing)
 	return t
-
-
-# 實驗: 手把按鍵。戰鬥中 A/B/X/Y/LB/RB 在自己站的塔位蓋塔, Start 暫停; 選單交給 Godot 內建的手把操作
-func _unhandled_input(event: InputEvent) -> void:
-	var pad := event as InputEventJoypadButton
-	if pad == null or not pad.pressed or not started or main_menu.visible:
-		return
-	if pad.button_index == JOY_BUTTON_START:
-		pause_run()
-		return
-	var i := Input.get_connected_joypads().find(pad.device)
-	var owners := pad_owners(sim.party())
-	if i >= 0 and i < owners.size() and PAD_BUILD.has(pad.button_index):
-		sim.swap(owners[i])
-		try_build(PAD_BUILD[pad.button_index])
-		sim.swap(owners[i])
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -403,6 +396,67 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		try_build("毒霧塔")
 	elif code == KEY_6:
 		try_build("修補塔")
+
+
+# ---- 手把 (鍵盤在上面的 _unhandled_key_input) ----
+
+func pad_move(device: int) -> Vector2:  # 一支手把的左搖桿加十字鍵
+	return Pad.move(
+		Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y)),
+		Vector2(
+			float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)),
+			float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP))))
+
+
+func pad_setup() -> void:  # Godot 內建只有 Enter 和空白鍵能按下選中的按鈕, 加上手把的 A
+	var a := InputEventJoypadButton.new()
+	a.device = -1  # 每一支手把
+	a.button_index = JOY_BUTTON_A
+	InputMap.action_add_event("ui_accept", a)
+
+
+# 選單裡的上下左右和 A 鍵由 Godot 內建處理 (移動選取框、按下選中的按鈕), 會來到這裡的是沒被按鈕吃掉的
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:  # 推搖桿想選按鈕, 但目前沒有按鈕被選中
+		if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+			pad_focus()
+		return
+	var pad := event as InputEventJoypadButton  # pad.device 是哪一支手把, 單人先不分
+	if pad == null or not pad.pressed:
+		return
+	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
+	var act := Pad.action(pad.button_index, where)
+	if act == "focus":
+		pad_focus()
+	elif act == "pause":
+		pause_run()
+	elif act == "menu":
+		main_menu.visible = true
+		main_menu.show_page("main")
+	elif act == "back":
+		main_menu.back()
+	elif act == "reroll":
+		reroll()
+	elif act.begins_with("build:"):
+		var who := pad_player(pad.device)  # 實驗: 多人時蓋在拿這支手把的玩家站的塔位
+		if who >= 0:
+			sim.swap(who)
+			try_build(act.trim_prefix("build:"))
+			sim.swap(who)
+
+
+# 目前畫面上沒有按鈕被選中時 (例如從選單回到城鎮), 選第一個能按的, 手把才有地方開始移動
+func pad_focus() -> void:
+	var page: Node = main_menu.pages[main_menu.current] if main_menu.visible else town if town.visible else null
+	if page == null:
+		return
+	var held := get_viewport().gui_get_focus_owner()
+	if held != null and held.is_visible_in_tree() and page.is_ancestor_of(held):
+		return
+	for b: Button in page.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.disabled:
+			b.grab_focus()
+			return
 
 
 # ---- 效果與聲音 ----
