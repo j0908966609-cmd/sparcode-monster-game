@@ -247,6 +247,35 @@ func _initialize() -> void:
 	s.attack(0.01)
 	check(s.enemies == [aside], "長矛刺穿一直線, 旁邊的不中")
 
+	# 迴旋鏢、血鐮
+	s = fresh()
+	s.weapons = {"迴旋鏢": 1}
+	var tough_one := add(s, "重甲", s.hero + Vector2(150, 0), 999.0)
+	var behind := add(s, "重甲", s.hero + Vector2(-150, 0), 999.0)
+	s.attack(0.01)
+	check(is_equal_approx(tough_one.hp, 999.0 - 18.0) and behind.hp == 999.0, "迴旋鏢來回各中一次, 背後的不中")
+	s.weapon_cd["迴旋鏢"] = 0.0
+	s.evolved["迴旋鏢"] = true
+	s.attack(0.01)
+	check(behind.hp < 999.0, "雙月刃前後都丟")
+	s = fresh()
+	s.weapons = {"血鐮": 1}
+	s.hero_hp = 50.0
+	add(s, "爬行者", s.hero + Vector2(60, 0), 1.0)
+	add(s, "爬行者", s.hero + Vector2(60, 20), 1.0)
+	var back := add(s, "爬行者", s.hero + Vector2(-60, 0), 1.0)
+	s.attack(0.01)
+	check(s.enemies == [back] and s.hero_hp == 52.0, "血鐮砍前方扇形, 每隻回一點血")
+	s = fresh()
+	s.passives = {}
+	var max_before := s.hero_max
+	var rr := s.rerolls
+	s.picks = ["體魄"]
+	s.pick(0)
+	s.picks = ["專注"]
+	s.pick(0)
+	check(s.hero_max == max_before + 20.0 and s.rerolls == rr + 1, "體魄加血量上限、專注加重抽次數")
+
 	# 連鎖閃電、毒池、寒霜
 	s = fresh()
 	s.weapons = {"連鎖閃電": 1}
