@@ -57,8 +57,8 @@ const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 4
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
-const NIGHT_BITE_START := 0.4  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
-const NIGHT_BITE_STEP := 0.2
+const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
+const NIGHT_BITE_STEP := 0.3
 const DAY_BEAST_HIT := 0.06  # 白天的怪咬巨獸的傷害倍率 (巨獸醒著在走; 一小群怪趁英雄去採集時不該很快咬死牠)
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)

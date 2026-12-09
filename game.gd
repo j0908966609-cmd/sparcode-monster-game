@@ -255,9 +255,9 @@ func _process(delta: float) -> void:
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * sim.quake
 	var dark := 0.0
 	if sim.night:
-		dark = 0.55
+		dark = 0.45
 	elif sim.clock < 8.0:
-		dark = 0.55 * (1.0 - sim.clock / 8.0)  # 黃昏
+		dark = 0.45 * (1.0 - sim.clock / 8.0)  # 黃昏
 	shade.color.a = dark
 	Hud.update(self)
 	hud.queue_redraw()
