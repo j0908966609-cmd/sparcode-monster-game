@@ -115,3 +115,7 @@ static func discount(progress: Dictionary, price: int) -> int:
 
 static func boss_kind(progress: Dictionary) -> String:  # 這次頭目局遇到哪一隻: 第幾次頭目局就輪到第幾隻
 	return D.BOSSES[(int(progress.runs) / D.BOSS_EVERY) % D.BOSSES.size()]
+
+
+static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要先過關一次
+	return D.MAPS[m].after == "" or progress.wins > 0

@@ -4,6 +4,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Hero := preload("res://logic/hero.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Pickups := preload("res://logic/pickups.gd")
 
 
@@ -204,7 +205,7 @@ static func move(s: Sim, delta: float) -> void:
 				s.shots.append([e.pos, s.beast])
 				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
 			continue  # 站在遠處丟, 不靠近
-		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0)
+		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if e.kind == "飛蝠" else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
 		if burrowed(s, e):
 			speed = D.BURROW_SPEED
 			e.slow = 0.0

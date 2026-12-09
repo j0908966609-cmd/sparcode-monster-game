@@ -5,6 +5,7 @@ const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Pad := preload("res://logic/pad.gd")
@@ -410,8 +411,22 @@ func _initialize() -> void:
 	s.step(0.05, Vector2.ZERO)
 	check(patient.hp > patient.max_hp * 0.5, "治療者幫旁邊的怪回血")
 
-	# 飛蝠、鑽地蟲、攻城蟲
+	# 黑潮沼澤: 泥沼讓英雄和怪變慢, 飛蝠不受影響
 	s = fresh()
+	s.step(0.01, Vector2.ZERO)
+	check(s.mud.is_empty(), "王國平原沒有泥沼")
+	s.map = "黑潮沼澤"
+	s.step(0.01, Vector2.ZERO)
+	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")
+	s.weapons = {}
+	s.hero = s.mud[2]
+	var mud_from := s.hero
+	s.step(0.1, Vector2.RIGHT)
+	check(is_equal_approx(s.hero.x - mud_from.x, s.hero_speed * D.MUD_SLOW * 0.1), "英雄在泥沼裡變慢")
+	check(Terrain.slow_at(s, s.mud[2]) == D.MUD_SLOW and Terrain.slow_at(s, s.beast) == 1.0, "泥沼外不會變慢")
+	check(Meta.has_map({"wins": 0}, D.MAP) and not Meta.has_map({"wins": 0}, "黑潮沼澤") and Meta.has_map({"wins": 1}, "黑潮沼澤"), "黑潮沼澤要先過關一次")
+
+	# 飛蝠、鑽地蟲、攻城蟲	s = fresh()
 	s.night = true
 	s.weapons = {}
 	s.wave_cd = 99.0

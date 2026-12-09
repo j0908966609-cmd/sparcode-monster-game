@@ -13,6 +13,7 @@ var rows := VBoxContainer.new()
 var gate_note: Label
 var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
+var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
 
 
 func _init(game: Node) -> void:
@@ -61,6 +62,8 @@ func _ready() -> void:
 	gate.add_child(hero_row)
 	diff_row.add_theme_constant_override("separation", 8)
 	gate.add_child(diff_row)
+	map_row.add_theme_constant_override("separation", 8)
+	gate.add_child(map_row)
 	button(gate, "出城", g.start_run)
 	button(gate, "留在城裡", back)
 
@@ -167,6 +170,7 @@ func show_page(id: String) -> void:
 		gate_note.text = gate_text()
 		fill_heroes()
 		fill_difficulty()
+		fill_map()
 	if id == "smith":
 		fill_smith()
 	if id == "shelter":
@@ -303,7 +307,7 @@ func show_result() -> void:
 
 
 func gate_text() -> String:
-	var t := "英雄：%s（%s）\n難度：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note] + "國王，要派英雄出征嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n路上救回流落的國民；巨獸倒下就回到王城" % D.NIGHTS_TO_WIN
+	var t := "英雄：%s（%s）\n難度：%s（%s）\n地圖：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note, g.progress.map, D.MAPS[g.progress.map].note] + "國王，要派英雄出征嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n路上救回流落的國民；巨獸倒下就回到王城" % D.NIGHTS_TO_WIN
 	if Meta.boss_next(g.progress):
 		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % Meta.boss_kind(g.progress)
 	else:
@@ -391,6 +395,22 @@ func fill_heroes() -> void:
 
 
 # 城門的選難度：困難要先過關一次
+func fill_map() -> void:
+	for c in map_row.get_children():
+		map_row.remove_child(c)
+		c.queue_free()
+	for m in D.MAPS:
+		var open := Meta.has_map(g.progress, m)
+		var label: String = ("● " + m if g.progress.map == m else m) if open else m + "（過關一次後開放）"
+		var b := button(map_row, label, func() -> void:
+			g.choose_map(m)
+			gate_note.text = gate_text()
+			fill_map())
+		b.custom_minimum_size.x = 300
+		b.disabled = not open
+		b.tooltip_text = D.MAPS[m].note
+
+
 func fill_difficulty() -> void:
 	for c in diff_row.get_children():
 		diff_row.remove_child(c)

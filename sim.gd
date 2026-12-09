@@ -7,6 +7,7 @@ const Hero := preload("res://logic/hero.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
 const Chest := preload("res://logic/chest.gd")
@@ -105,6 +106,9 @@ var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
 var crystals: Array[Dictionary] = []  # {pos, hp}
+var map: String = D.MAP  # 這局的地圖 (遊戲出城時照城門選的; reset 回預設)
+var mud: Array[Vector2] = []  # 黑潮沼澤的泥沼中心, 照 x 排好
+var mud_x := 0.0  # 泥沼長到哪裡了
 var gems: Array[Vector2] = []  # 經驗
 var orbs: Array[Vector2] = []  # 養分
 var zones: Array[Dictionary] = []  # 毒池 {pos, r, t, dps, tick}
@@ -188,6 +192,9 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	gems = []
 	orbs = []
 	crystals = []
+	map = D.MAP
+	mud.clear()
+	mud_x = beast.x - 1600.0
 	zones = []
 	pickups = []
 	fill_cd = 0.0
@@ -216,6 +223,7 @@ func step(delta: float, move: Vector2) -> void:
 	if not night:
 		beast.x += D.BEAST_PACE * delta
 		Gather.grow_ahead(self)
+	Terrain.grow(self)
 
 	Hero.move(self, delta, move)
 	for p in range(1, party()):
