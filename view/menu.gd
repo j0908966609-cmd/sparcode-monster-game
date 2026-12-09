@@ -98,6 +98,7 @@ func _ready() -> void:
 	button(settings, "返回", back)
 
 	page("levelup", "升級！選一個")  # 內容在 show_levelup() 每次重建
+	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
 	page("result", "")  # 內容在 show_result() 每次重建
 	show_page("main")
 
@@ -155,6 +156,12 @@ func show_page(id: String) -> void:
 		fill_difficulty()
 	if id == "smith":
 		fill_smith()
+	if id in ["levelup", "loot"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
+		g.menu_lock = Time.get_ticks_msec() + 350
+		var held := get_viewport().gui_get_focus_owner()
+		if held != null:
+			held.release_focus()
+		return
 	for c in pages[id].get_children():  # 讓鍵盤 (方向鍵 + Enter) 也能操作
 		if c is Button:
 			c.grab_focus()
@@ -196,17 +203,64 @@ func show_levelup() -> void:
 	var sim = g.sim
 	for i in sim.picks.size():
 		var id: String = sim.picks[i]
-		var next: int = sim.weapons.get(id, 0) + 1
-		var note: String = D.PASSIVES[id] if D.PASSIVES.has(id) else "%s（Lv%d）" % [D.WEAPONS[id], next]
-		if next >= D.WEAPON_MAX_LV and D.EVOLVED.has(id):
-			note = "進化成%s！%s" % D.EVOLVED[id]
-		var b := button(p, "%d  %s：%s" % [i + 1, id, note], g.choose.bind(i))
-		b.custom_minimum_size.x = 460
+		var note: String = D.SNACKS[id] if D.SNACKS.has(id) else D.PASSIVES[id] if D.PASSIVES.has(id) else D.WEAPONS[id]
+		var tag := ""  # 新的還是升到幾級
+		if not D.SNACKS.has(id):
+			var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
+			tag = "新！" if lv == 0 else "Lv%d → Lv%d" % [lv, lv + 1]
+		var b := button(p, "%d  %s%s：%s" % [i + 1, id, "　" + tag if tag != "" else "", note], g.choose.bind(i))
+		b.custom_minimum_size.x = 520
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var pair := pair_note(sim, id)  # [文字, 要不要標出來]
+		if pair[0] != "":
+			var small := text("　　" + pair[0], 14)
+			small.add_theme_color_override("font_color", Color("ffd45e") if pair[1] else Color("a89f8c"))
+			p.add_child(small)
 	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
-	again.custom_minimum_size.x = 460
-	again.disabled = sim.rerolls <= 0
+	again.custom_minimum_size.x = 520
+	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
 	show_page("levelup")
+
+
+# 升級選項底下的小字：這把武器配哪個被動可以進化；選了就湊齊條件的標出來
+func pair_note(sim, id: String) -> Array:
+	if D.EVOLVE_WITH.has(id) and not sim.evolved.has(id):
+		var need: String = D.EVOLVE_WITH[id]
+		var line := "配〈%s〉可進化成〈%s〉" % [need, D.EVOLVED[id][0]]
+		if not sim.passives.has(need):
+			return [line, false]
+		if sim.weapons.get(id, 0) + 1 >= D.WEAPON_MAX_LV:
+			return ["★ " + line + "：選了就湊齊，開寶箱進化！", true]
+		return [line + "（已有〈%s〉，再升到滿級）" % need, false]
+	if D.PASSIVES.has(id) and not sim.passives.has(id):
+		var wants := PackedStringArray()  # 身上哪些武器在等這個被動
+		var ready := false
+		for w in sim.weapons:
+			if D.EVOLVE_WITH.get(w, "") == id and not sim.evolved.has(w):
+				wants.append("〈%s〉" % w)
+				ready = ready or sim.weapons[w] >= D.WEAPON_MAX_LV
+		if not wants.is_empty():
+			return ["★ %s進化需要這個%s" % ["、".join(wants), "：選了就湊齊，開寶箱進化！" if ready else ""], true]
+	return ["", false]
+
+
+# 開寶箱：列出拿到的東西，按「收下」繼續
+func show_loot() -> void:
+	var p := clear("loot")
+	for line: String in g.sim.loot:
+		var evolve := line.contains(" 進化成 ")  # 進化要比普通升級顯眼: 金色大字加效果說明
+		var t := text("★ %s ★" % line if evolve else line, 34 if evolve else 24)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if evolve:
+			t.add_theme_color_override("font_color", Color("ffd45e"))
+		p.add_child(t)
+		if evolve:
+			var w := line.get_slice(" 進化成 ", 0)
+			var note := text(D.EVOLVED[w][1], 18)
+			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			p.add_child(note)
+	button(p, "收下（Enter）", g.take_loot)
+	show_page("loot")
 
 
 func show_result() -> void:
@@ -227,7 +281,7 @@ func show_result() -> void:
 func gate_text() -> String:
 	var t := "英雄：%s（%s）\n難度：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note] + "要出城嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN
 	if Meta.boss_next(g.progress):
-		t += "\n\n⚠ 這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % D.BOSS
+		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % D.BOSS
 	else:
 		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
 	if g.progress.threat > 0:
@@ -260,7 +314,7 @@ func fill_heroes() -> void:
 		hero_row.remove_child(c)
 		c.queue_free()
 	for h in D.HEROES:
-		var label: String = "✔ " + h if g.progress.hero == h else h
+		var label: String = "● " + h if g.progress.hero == h else h
 		if not Meta.has_hero(g.progress, h):
 			label = "%s（解鎖 %d 獸骨）" % [h, D.HEROES[h].cost]
 		var b := button(hero_row, label, func() -> void:
@@ -279,7 +333,7 @@ func fill_difficulty() -> void:
 		c.queue_free()
 	for d in D.DIFFICULTIES:
 		var open := Meta.has_difficulty(g.progress, d)
-		var label: String = ("✔ " + d if g.progress.difficulty == d else d) if open else d + "（過關一次後開放）"
+		var label: String = ("● " + d if g.progress.difficulty == d else d) if open else d + "（過關一次後開放）"
 		var b := button(diff_row, label, func() -> void:
 			g.choose_difficulty(d)
 			gate_note.text = gate_text()

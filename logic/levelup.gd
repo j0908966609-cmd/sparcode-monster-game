@@ -21,7 +21,7 @@ static func gain(s: Sim, amount: int) -> void:
 
 # 重抽三選一 (每局次數有限)。成功回傳 true
 static func reroll(s: Sim) -> bool:
-	if s.picks.is_empty() or s.rerolls <= 0:
+	if s.picks.is_empty() or s.rerolls <= 0 or s.picks.all(func(p: String) -> bool: return D.SNACKS.has(p)):  # 只剩烤肉和養分包時重抽也一樣, 不扣次數
 		return false
 	s.rerolls -= 1
 	roll(s)
@@ -32,7 +32,8 @@ static func reroll(s: Sim) -> bool:
 static func roll(s: Sim) -> void:
 	var pool: Array[String] = []
 	for p in D.PASSIVES:
-		pool.append(p)
+		if can_take_passive(s, p):
+			pool.append(p)
 	for w in D.WEAPONS:
 		if s.locked.has(w):
 			continue
@@ -45,16 +46,23 @@ static func roll(s: Sim) -> void:
 		var tmp := pool[i]
 		pool[i] = pool[j]
 		pool[j] = tmp
+	if pool.size() < 3:  # 武器、被動都滿了: 空位補烤肉和養分包
+		for snack in D.SNACKS:
+			pool.append(snack)
 	s.picks = pool.slice(0, 3)
 
 
-static func pick(s: Sim, i: int) -> void:
-	if i < 0 or i >= s.picks.size():
-		return
-	var p := s.picks[i]
-	if D.WEAPONS.has(p):
-		s.weapons[p] = s.weapons.get(p, 0) + 1
-	elif p == "力量":
+# 這個被動還能不能選: 已經有且沒滿級, 或還有空欄位
+static func can_take_passive(s: Sim, p: String) -> bool:
+	if s.passives.has(p):
+		return s.passives[p] < D.PASSIVE_MAX_LV
+	return s.passives.size() < D.PASSIVE_SLOTS
+
+
+# 被動升一級並套用效果 (升級三選一和寶箱共用)
+static func add_passive(s: Sim, p: String) -> void:
+	s.passives[p] = s.passives.get(p, 0) + 1
+	if p == "力量":
 		s.power += 0.15
 	elif p == "腳程":
 		s.hero_speed *= 1.12
@@ -66,5 +74,19 @@ static func pick(s: Sim, i: int) -> void:
 		s.haste *= 1.1
 	elif p == "回復":
 		s.regen += 1.0
+
+
+static func pick(s: Sim, i: int) -> void:
+	if i < 0 or i >= s.picks.size():
+		return
+	var p := s.picks[i]
+	if D.WEAPONS.has(p):
+		s.weapons[p] = s.weapons.get(p, 0) + 1
+	elif D.PASSIVES.has(p):
+		add_passive(s, p)
+	elif p == "烤肉":
+		s.hero_hp = minf(s.hero_max, s.hero_hp + D.SNACK_HEAL)
+	elif p == "養分包":
+		s.stored += D.SNACK_FOOD
 	s.picks = []
 	gain(s, 0)  # 經驗夠就連升

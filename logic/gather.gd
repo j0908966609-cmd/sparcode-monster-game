@@ -4,6 +4,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Levelup := preload("res://logic/levelup.gd")
+const Pickups := preload("res://logic/pickups.gd")
 
 
 static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
@@ -34,6 +35,7 @@ static func gather(s: Sim, delta: float) -> void:
 				for i in D.CRYSTAL_VALUE:
 					s.orbs.append(c.pos + Vector2(s.rng.randf_range(-20, 20), s.rng.randf_range(-20, 20)))
 				s.sounds.append("crack")
+				Pickups.drop(s, c.pos, D.PICKUP_FROM_CRYSTAL)
 	# 被甩在後面太遠的晶簇清掉
 	s.crystals = s.crystals.filter(func(c: Dictionary) -> bool: return c.pos.x > s.beast.x - 1500)
 
@@ -41,10 +43,13 @@ static func gather(s: Sim, delta: float) -> void:
 static func collect(s: Sim, delta: float) -> void:
 	var got_xp := 0
 	var keep: Array[Vector2] = []
+	var at_beast := s.hero.distance_to(s.beast) < D.BEAST_REACH  # 英雄守在巨獸身邊時, 塔在巨獸周圍打下的經驗會自己飛過來
 	for g in s.gems:
 		var p := g
 		if s.vacuum > 0.0:
 			p = p.move_toward(s.hero, 1100 * delta)
+		elif at_beast and p.distance_to(s.beast) < D.BEAST_PULL:
+			p = p.move_toward(s.hero, 420 * delta)
 		elif s.hero.distance_to(p) < s.magnet:
 			p = p.move_toward(s.hero, 420 * delta)
 		if s.hero.distance_to(p) < 16:

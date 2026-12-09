@@ -1,5 +1,5 @@
 extends RefCounted
-# 英雄的武器 (自動攻擊)。新增武器: data.gd 的 WEAPONS 加一筆, 這裡加一段 elif; 滿級進化寫在 EVOLVED
+# 英雄的武器 (自動攻擊)。新增武器: data.gd 的 WEAPONS 加一筆, 這裡加一段 elif; 進化寫在 EVOLVED, 配對的被動寫在 EVOLVE_WITH
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
@@ -7,7 +7,19 @@ const Enemies := preload("res://logic/enemies.gd")
 
 
 static func evolved(s: Sim, w: String) -> bool:
-	return s.weapons.get(w, 0) >= D.WEAPON_MAX_LV
+	return s.evolved.has(w)
+
+
+# 進化的條件湊齊了沒: 滿級、還沒進化、身上有配對的被動 (還要開一個寶箱, 見 logic/chest.gd)
+static func can_evolve(s: Sim, w: String) -> bool:
+	return s.weapons.get(w, 0) >= D.WEAPON_MAX_LV and not evolved(s, w) and D.EVOLVE_WITH.has(w) and s.passives.has(D.EVOLVE_WITH[w])
+
+
+static func evolve(s: Sim, w: String) -> bool:
+	if not can_evolve(s, w):
+		return false
+	s.evolved[w] = true
+	return true
 
 
 static func axe_reach(s: Sim) -> float:
