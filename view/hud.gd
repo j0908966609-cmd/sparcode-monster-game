@@ -57,7 +57,7 @@ static func overlay(g: Game) -> void:
 	var gear := PackedStringArray()
 	for w in sim.weapons:
 		gear.append(D.EVOLVED[w][0] + "★" if sim.evolved.has(w) else "%s %d" % [w, sim.weapons[w]])
-	c.draw_string(font, Vector2(22, 150), "武器 %d/%d　" % [sim.weapons.size(), D.WEAPON_SLOTS] + "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("e0a84e"))
+	c.draw_string(font, Vector2(22, 150), "武器 %d/%d　" % [sim.weapons.size(), sim.weapon_slots] + "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("e0a84e"))
 	var skills := PackedStringArray()
 	for p in sim.passives:
 		skills.append("%s %d" % [p, sim.passives[p]])
@@ -73,10 +73,15 @@ static func overlay(g: Game) -> void:
 	c.draw_rect(Rect2(0, 0, size.x, 7), Color("14101c"))
 	c.draw_rect(Rect2(0, 0, size.x * clampf(float(sim.xp) / maxf(sim.need(), 1.0), 0.0, 1.0), 7), Color("6ab8ff"))
 
-	# 寶箱在畫面外時, 在畫面邊緣指出方向
+	# 寶箱、可以救的人在畫面外時, 在畫面邊緣指出方向
 	var half := size / 2.0 - Vector2(40, 40)
-	for chest in sim.chests:
-		var off: Vector2 = chest - g.camera.position
+	var marks := sim.chests.map(func(at: Vector2) -> Array: return [at, "寶箱", Color("ffd45e")])
+	if not sim.trapped.is_empty():  # D-018 提議中
+		marks.append([sim.trapped.pos, sim.trapped.who, Color("7fe0ff")])
+	if sim.captor != null:
+		marks.append([sim.captor.pos, "藥師", Color("7fe0ff")])
+	for mark: Array in marks:
+		var off: Vector2 = mark[0] - g.camera.position
 		if absf(off.x) < half.x and absf(off.y) < half.y:
 			continue
 		var at: Vector2 = size / 2.0 + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
@@ -86,8 +91,8 @@ static func overlay(g: Game) -> void:
 					break
 				at = at.move_toward(size / 2.0, 12.0)
 		var dir := off.normalized()
-		c.draw_colored_polygon(PackedVector2Array([at + dir * 16, at + dir.orthogonal() * 9, at - dir.orthogonal() * 9]), Color("ffd45e"))
-		c.draw_string(font, at - dir * 22 + Vector2(-16, 5), "寶箱", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd45e"))
+		c.draw_colored_polygon(PackedVector2Array([at + dir * 16, at + dir.orthogonal() * 9, at - dir.orthogonal() * 9]), mark[2])
+		c.draw_string(font, at - dir * 22 + Vector2(-16, 5), mark[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, mark[2])
 
 	# 上方中間：白天/夜晚與倒數
 	var phase := "夜晚 %d/%d" % [sim.day, D.NIGHTS_TO_WIN] if sim.night else "白天 %d" % sim.day
@@ -127,6 +132,10 @@ static func overlay(g: Game) -> void:
 		c.draw_rect(Rect2(to_map.call(cr.pos) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("5dffa0"))
 	for chest in sim.chests:
 		c.draw_rect(Rect2(to_map.call(chest) - Vector2(4, 4), Vector2(8, 8)), Color("ffd45e"), false, 2.0)  # 空心框, 和實心的精英分開
+	if not sim.trapped.is_empty():  # D-018 提議中: 可以救的人
+		c.draw_circle(to_map.call(sim.trapped.pos), 4.5, Color("7fe0ff"))
+	if sim.captor != null:
+		c.draw_circle(to_map.call(sim.captor.pos), 4.5, Color("7fe0ff"))
 	var center := map.get_center()  # 怪最多: 不經過 to_map, 同一個算式直接寫在迴圈裡
 	var low := map.position + Vector2(3, 3)
 	var high := map.end - Vector2(3, 3)

@@ -1145,8 +1145,86 @@ func _initialize() -> void:
 	check(Perf.verdict(300, 16.0).contains("有達到") and Perf.verdict(300, 20.0).contains("沒有達到"), "效能量測: 最慢 1% 在 16.7 毫秒以內才算達到 60 FPS")
 	check(Perf.capped([{"fps": 59.8}, {"fps": 60.1}], 60.0) and not Perf.capped([{"fps": 140.0}, {"fps": 60.0}], 60.0) and not Perf.capped([{"fps": 60.0}], 0.0), "效能量測: 每段都貼著螢幕更新率才提醒垂直同步")
 	check_sprites()
+	npc_tests()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
+
+
+# D-018 提議中: 救 NPC 三種救法與收容所
+func npc_tests() -> void:
+	var s := fresh()
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.is_empty(), "沒開 NPC 時不會出現被困的人")
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	check(not s.trapped.is_empty() and not s.trapped.free, "第 1 天路邊出現被困的獵戶")
+	s.hero = s.trapped.pos
+	for i in 32:
+		s.enemies = []
+		s.step(0.1, Vector2.ZERO)
+	check(s.trapped.free, "站旁邊 3 秒救出獵戶")
+	check(not s.rescued.has("獵戶"), "還沒帶回巨獸不算")
+	for i in 100:
+		s.enemies = []
+		s.hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("獵戶") and s.trapped.is_empty(), "獵戶跟著英雄回到巨獸身邊才算救回")
+
+	s = fresh()
+	s.npc_on = true
+	s.known = ["獵戶"]
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.who == "國民", "救過獵戶之後, 路邊被困的是一般國民")
+	s.hero = s.trapped.pos
+	for i in 32:
+		s.enemies.clear()
+		s.step(0.1, Vector2.ZERO)
+	for i in 100:
+		s.enemies.clear()
+		s.hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.citizens == 1 and s.rescued.is_empty(), "救回一般國民記在國民人數, 不算 NPC")
+
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	s.day = 2
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.day == 2, "沒救出來的人隔天不見, 換一位新的")
+	s = fresh()
+	s.npc_on = true
+	s.known = ["獵戶"]
+	s.day = 2
+	s.step(0.1, Vector2.ZERO)
+	check(s.captor != null and s.captor.kind == D.CAPTOR, "第 2 天出現擄人怪")
+	s.hurt(s.captor, 99999.0)
+	s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("藥師") and s.captor == null, "打倒擄人怪救回藥師")
+	s.day = D.VETERAN_NIGHT + 1
+	s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("老兵"), "撐過第 3 晚老兵來投靠")
+
+	var progress := {"bones": 200, "rescued": ["藥師"], "perks": []}
+	check(not Meta.buy_perk(progress, "老兵"), "沒救回的人不能買")
+	check(Meta.buy_perk(progress, "藥師") and progress.bones == 150 and progress.perks == ["藥草"], "收容所買強化扣獸骨")
+	check(not Meta.buy_perk(progress, "藥師"), "同一項強化不能買兩次")
+
+	var town := {"citizens": 2, "jobs": {}}
+	check(Meta.assign(town, "農夫", 1) and Meta.assign(town, "農夫", 1) and Meta.idle(town) == 0, "派兩位國民去種田")
+	check(not Meta.assign(town, "礦工", 1), "沒有閒著的國民不能再派")
+	check(Meta.farmed(town, 100) == 120, "兩位農夫讓獸骨 +20%")
+	check(Meta.assign(town, "農夫", -1) and Meta.idle(town) == 1 and not Meta.assign(town, "礦工", -1), "叫回國民; 沒人的工作不能再減")
+	town = {"citizens": 9, "jobs": {"工匠": D.JOB_MAX}, "bones": 999, "lv": {}, "unlocked": []}
+	check(not Meta.assign(town, "工匠", 1), "每種工作有人數上限")
+	var w: String = D.UNLOCKS.keys()[0]
+	check(Meta.unlock_cost(town, w) == roundi(D.UNLOCKS[w] * 0.7) and Meta.unlock(town, w) and town.bones == 999 - roundi(D.UNLOCKS[w] * 0.7), "5 位工匠讓鐵匠鋪便宜 30%")
+	check(Meta.cost(town, "堅韌") == roundi(D.META["堅韌"].cost * 0.7) and Meta.cost({"lv": {}}, "堅韌") == D.META["堅韌"].cost, "工匠讓酒館強化變便宜; 沒派工照原價")
+
+	s = fresh()
+	load("res://logic/npc.gd").apply_perks(s, ["陷阱", "藥草", "操練"])
+	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")
+	check(s.weapon_slots == D.WEAPON_SLOTS + 1, "操練：武器欄 +1")
 
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小

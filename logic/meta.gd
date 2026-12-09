@@ -17,7 +17,7 @@ static func reward(s: Sim) -> int:
 
 
 static func cost(progress: Dictionary, id: String) -> int:
-	return D.META[id].cost * (progress.lv.get(id, 0) + 1)
+	return discount(progress, D.META[id].cost * (progress.lv.get(id, 0) + 1))
 
 
 static func buy(progress: Dictionary, id: String) -> bool:
@@ -50,9 +50,9 @@ static func locked(progress: Dictionary) -> Array:  # 還沒解鎖的武器
 
 
 static func unlock(progress: Dictionary, w: String) -> bool:
-	if not D.UNLOCKS.has(w) or progress.unlocked.has(w) or progress.bones < D.UNLOCKS[w]:
+	if not D.UNLOCKS.has(w) or progress.unlocked.has(w) or progress.bones < unlock_cost(progress, w):
 		return false
-	progress.bones -= D.UNLOCKS[w]
+	progress.bones -= unlock_cost(progress, w)
 	progress.unlocked.append(w)
 	return true
 
@@ -71,3 +71,42 @@ static func unlock_hero(progress: Dictionary, h: String) -> bool:
 
 static func has_difficulty(progress: Dictionary, d: String) -> bool:  # 困難要先過關一次
 	return d == "普通" or progress.wins > 0
+
+
+# D-018 提議中: 收容所買救回的人開放的強化。要先救回那個人、還沒買過、獸骨夠
+static func buy_perk(progress: Dictionary, npc: String) -> bool:
+	var perk: String = D.NPCS[npc].perk
+	if not progress.rescued.has(npc) or progress.perks.has(perk) or progress.bones < D.NPCS[npc].cost:
+		return false
+	progress.bones -= D.NPCS[npc].cost
+	progress.perks.append(perk)
+	return true
+
+
+# D-020 提議中: 國民派工。change = +1 派一位閒著的國民去做, -1 叫一位回來
+static func assign(progress: Dictionary, job: String, change: int) -> bool:
+	var have: int = progress.jobs.get(job, 0)
+	if change > 0 and (idle(progress) <= 0 or have >= D.JOB_MAX) or change < 0 and have <= 0:
+		return false
+	progress.jobs[job] = have + change
+	return true
+
+
+static func idle(progress: Dictionary) -> int:
+	var busy := 0
+	for job in progress.jobs:
+		busy += int(progress.jobs[job])
+	return progress.citizens - busy
+
+
+static func farmed(progress: Dictionary, reward: int) -> int:  # 農夫讓獸骨變多
+	return roundi(reward * (1.0 + D.FARM_BONUS * progress.jobs.get("農夫", 0)))
+
+
+static func unlock_cost(progress: Dictionary, w: String) -> int:
+	return discount(progress, D.UNLOCKS[w])
+
+
+# D-020 提議中: 工匠讓酒館、鐵匠鋪變便宜。沒有派工欄位的進度 (測試、舊存檔) 照原價
+static func discount(progress: Dictionary, price: int) -> int:
+	return roundi(price * (1.0 - D.CRAFT_DISCOUNT * progress.get("jobs", {}).get("工匠", 0)))
