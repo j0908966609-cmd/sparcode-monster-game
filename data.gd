@@ -1,8 +1,8 @@
 extends RefCounted
 # 原型用的數值。都是起始值，之後依試玩調整。
 
-const DAY_LEN := 60.0
-const NIGHT_LEN := 45.0
+const DAY_LEN := 105.0
+const NIGHT_LEN := 75.0  # 5 晝夜 × 180 秒 = 15 分鐘（試玩版目標）
 const NIGHTS_TO_WIN := 5
 
 const BEAST_HP := 600.0
