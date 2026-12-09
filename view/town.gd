@@ -80,7 +80,7 @@ func open() -> void:
 
 func refresh() -> void:
 	bones.visible = true
-	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "")
+	bones.text = "獸骨 %d" % g.progress.bones + ("　威脅等級 %d" % g.progress.threat if g.progress.threat > 0 else "") + "\n人數：%d 人（按 F2 切換 1～4 人；1P 用 WASD，2P 用方向鍵，手把先給 3P、4P）\n%s" % [g.players, g.pad_text()]
 	if not g.progress.rescued.is_empty():  # D-018 提議中: 救回的人
 		bones.text += "\n收容所住著：" + "、".join(PackedStringArray(g.progress.rescued))
 	if g.progress.citizens > 0:  # D-020 提議中

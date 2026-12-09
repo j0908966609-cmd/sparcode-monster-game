@@ -43,7 +43,7 @@ static func world(g: Game) -> void:
 	var crystal_img := Sprites.pick(Sprites.ITEMS, "晶簇")
 	for c in sim.crystals:
 		var p: Vector2 = c.pos
-		if p.distance_to(g.camera.position) > 1100:
+		if p.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 			continue
 		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
 		if not crystal_img.is_empty():
@@ -87,6 +87,19 @@ static func world(g: Game) -> void:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
 	hero(g, now)
+	if g.sim.party() > 1:  # D-019 提議中: 隊友借用同一個畫法, 頭上標 1P～4P
+		var face := g.face_left
+		for who in range(1, g.sim.party()):
+			g.face_left = g.mate_face[who - 1]
+			g.sim.swap(who)
+			hero(g, now)
+			g.sim.swap(who)
+		g.face_left = face
+		for who in g.sim.party():
+			g.sim.swap(who)
+			if g.sim.down <= 0.0:
+				g.draw_string(ThemeDB.fallback_font, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PLAYER_COLORS[who])
+			g.sim.swap(who)
 	fx(g)
 
 
@@ -106,7 +119,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 
 static func ground(g: Game) -> void:
 	var sim := g.sim
-	var view := Rect2(g.camera.position - Vector2(1000, 700), Vector2(2000, 1400))
+	var view := Rect2(g.camera.position - Vector2(1000, 700) / g.camera.zoom, Vector2(2000, 1400) / g.camera.zoom)
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
 	if Sprites.ground(g, Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(8.0)):  # 有地面圖: 只鋪鏡頭看得到的範圍
 		g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))  # 巨獸走過的路
@@ -151,7 +164,7 @@ static func beast(g: Game, now: float) -> void:
 		var at := sim.slot_pos(i)
 		var t: Sim.Tower = sim.tower_at(i)
 		if t == null:
-			var near := sim.slot_near_hero() == i
+			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)
 			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 		else:
 			var img := Sprites.pick(Sprites.TOWERS, t.kind)
@@ -240,7 +253,7 @@ static func enemy_sprite(g: Game, e: Sim.Enemy, img: Dictionary, size: float) ->
 
 # 寶箱: 金色箱子, 會一閃一閃
 static func chest(g: Game, at: Vector2, now: float) -> void:
-	if at.distance_to(g.camera.position) > 1100:
+	if at.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 		return
 	var glow := 0.5 + 0.5 * sin(now * 5.0)
 	g.draw_circle(at, 30 + glow * 6, Color(1.0, 0.85, 0.3, 0.18 + 0.12 * glow))
@@ -255,7 +268,7 @@ static func chest(g: Game, at: Vector2, now: float) -> void:
 # 地上道具: 各一個小圖示加名字, 上下浮動讓人注意到
 static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	var base: Vector2 = item.pos
-	if base.distance_to(g.camera.position) > 1100:
+	if base.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 		return
 	if item.get("left", D.PICKUP_LIFE) < D.PICKUP_BLINK and fmod(now, 0.3) < 0.12:  # 快消失了: 閃
 		return
@@ -292,6 +305,9 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	var font := ThemeDB.fallback_font
 	g.draw_string_outline(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
 	g.draw_string(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
+
+
+const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色
 
 
 static func hero(g: Game, now: float) -> void:

@@ -122,6 +122,11 @@ var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒
 
 
 func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
+	mates.clear()
+	party_hp = 1.0
+	party_count = 1.0
+	queue.clear()
+	seen_level = 1
 	npc_on = false
 	known = []
 	rescued = []
@@ -197,6 +202,7 @@ func paused() -> bool:
 
 
 func step(delta: float, move: Vector2) -> void:
+	own_picks()
 	if paused():
 		return
 	clock -= delta
@@ -210,15 +216,39 @@ func step(delta: float, move: Vector2) -> void:
 		Gather.grow_ahead(self)
 
 	Hero.move(self, delta, move)
+	for p in range(1, party()):
+		swap(p)
+		Hero.move(self, delta, mate_moves[p - 1])
+		swap(p)
 	Enemies.spawn(self, delta)
 	Enemies.spawn_elite(self)
-	Enemies.move(self, delta)
+	move_enemies(delta)
 	Enemies.move_bolts(self, delta)
+	for p in range(1, party()):  # 酸液也打得到隊友
+		var m: Dictionary = mates[p - 1]
+		for b in bolts:
+			if m.down <= 0.0 and b.t > 0.0 and b.pos.distance_to(m.hero) < 16:
+				swap(p)
+				Hero.hurt(self, D.ENEMIES["吐酸者"].hit)
+				swap(p)
+				b.t = 0.0
 	if down <= 0.0:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
 		Chest.open_near(self)
+	for p in range(1, party()):
+		swap(p)
+		if down <= 0.0:
+			Weapons.attack(self, delta)
+			Gather.gather(self, delta)
+			Gather.collect(self, delta)
+			var seen := loot.size()
+			Chest.open_near(self)
+			for j in range(seen, loot.size()):
+				loot[j] = "%dP：" % (p + 1) + loot[j]
+		hero_hit = maxf(0.0, hero_hit - delta)
+		swap(p)
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
 	Pickups.run(self, delta)
@@ -229,6 +259,7 @@ func step(delta: float, move: Vector2) -> void:
 	quake = maxf(0.0, quake - 30.0 * delta)
 	if beast_hp <= 0.0:
 		state = "lost"
+	own_picks()
 
 
 func dusk() -> void:
@@ -312,11 +343,150 @@ func need() -> int:
 
 
 func pick(i: int) -> void:
+	own_picks()
+	var valid := i >= 0 and i < picks.size()
+	var who := picks_owner
+	swap(who)
 	Levelup.pick(self, i)
+	swap(who)
+	if party() > 1 and valid:  # D-019 提議中: 每次升級每人各選一個, 選完換下一位
+		queue.pop_front()
+		if not queue.is_empty() and picks.is_empty():
+			swap(queue[0])
+			Levelup.roll(self)
+			swap(queue[0])
+			picks_owner = queue[0]
+	own_picks()
+
+
+# ---- 同螢幕多人 (D-019 提議中) ----
+# 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind"]
+const MAX_PARTY := 4
+const PARTY_HP := 0.5  # 每多一人, 怪的血量 +50%: 強化 2 的機器人 8 局, 1 人勝 3、2～4 人各勝 4 (+0.8 時 2 人只勝 1)
+const PARTY_COUNT := 0.0  # 不加數量: 1 人時最後幾晚同屏已經頂到 300 隻上限, 加了也生不出來
+var mates: Array[Dictionary] = []  # 空 = 單人
+var mate_moves: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var queue: Array[int] = []  # 還沒選這次升級的人, 依序 (0 = 1P)
+var seen_level := 1  # own_picks 已經處理到第幾級
+var picks_owner := -1  # 現在的三選一是替誰抽的 (-1 = 還沒確認)
+var party_hp := 1.0  # 人數讓怪變硬的倍率
+var party_count := 1.0  # 人數讓怪變多的倍率
+
+
+func party() -> int:
+	return 1 + mates.size()
+
+
+# 升級選項要照「輪到誰」的武器和被動來抽 (撿到經驗的人不一定是輪到的人)
+func own_picks() -> void:
+	if picks.is_empty():
+		picks_owner = -1
+		return
+	if party() == 1:
+		picks_owner = 0
+		return
+	for lv in level - seen_level:  # 每升一級, 每個人都要選一次
+		for p in party():
+			queue.append(p)
+	seen_level = level
+	var front := queue[0] if not queue.is_empty() else 0
+	if picks_owner == front:
+		return
+	swap(front)
+	Levelup.roll(self)
+	swap(front)
+	picks_owner = front
+
+
+# 第 p 位玩家 (0 = 1P) 站在哪個塔位上
+func slot_near(p: int) -> int:
+	swap(p)
+	var i := slot_near_hero()
+	swap(p)
+	return i
+
+
+# 加入 n 位隊友, 用和 1P 不同的英雄 (畫面上分得出來); 局外強化大家都套
+func add_mates(n: int) -> void:
+	mates.clear()
+	queue.clear()
+	seen_level = level
+	picks_owner = -1
+	var kinds := D.HEROES.keys()
+	for p in range(1, mini(n, MAX_PARTY - 1) + 1):
+		var kind: String = kinds[(kinds.find(hero_kind) + p) % kinds.size()]
+		var m := {}
+		for k in MATE_KEYS:
+			m[k] = get(k)
+		m.hero = hero + Vector2.from_angle(TAU * p / (n + 1)) * 60.0
+		m.hero_kind = kind
+		m.hero_max = hero_max - D.HEROES[hero_kind].hp + D.HEROES[kind].hp  # 保留堅韌加的血量
+		m.hero_hp = m.hero_max
+		m.hero_speed = hero_speed * D.HEROES[kind].speed / D.HEROES[hero_kind].speed
+		m.weapons = {D.HEROES[kind].weapon: 1}
+		m.passives = {}
+		m.evolved = {}
+		m.weapon_cd = {}
+		mates.append(m)
+	party_hp = 1.0 + PARTY_HP * mates.size()
+	party_count = 1.0 + PARTY_COUNT * mates.size()
+
+
+# 把第 p 位玩家換到 hero 那組變數 (再呼叫一次換回來); p <= 0 不動
+func swap(p: int) -> void:
+	if p <= 0:
+		return
+	var m: Dictionary = mates[p - 1]
+	for k in MATE_KEYS:
+		var v = get(k)
+		set(k, m[k])
+		m[k] = v
+
+
+# 這隻怪這一步追誰 (0 = 1P)。只有真的會追隊友的才分給隊友, 打巨獸的都留在 1P 那群, 咬巨獸的嘴數上限才不會重複算
+func chaser(foe: Enemy) -> int:
+	var best := 0
+	var best_d := INF if down > 0.0 else foe.pos.distance_to(hero)
+	for p in range(1, party()):
+		var m: Dictionary = mates[p - 1]
+		var d: float = foe.pos.distance_to(m.hero)
+		if m.down <= 0.0 and d < best_d:
+			best = p
+			best_d = d
+	if best == 0:
+		return 0
+	if night:
+		return best if D.ENEMIES[foe.kind].chase and best_d < D.CHASE_RANGE else 0
+	return best if best_d < foe.pos.distance_to(beast) else 0
+
+
+# 怪依「追誰」分群, 每群把那位玩家換進來跑一次移動
+func move_enemies(delta: float) -> void:
+	if party() == 1:
+		Enemies.move(self, delta)
+		return
+	var groups: Array = []
+	for p in party():
+		groups.append([])
+	for e in enemies:
+		groups[chaser(e)].append(e)
+	var kept: Array[Enemy] = []
+	for p in party():
+		swap(p)
+		enemies.assign(groups[p])
+		Enemies.move(self, delta)
+		kept.append_array(enemies)
+		swap(p)
+	enemies.assign(kept)
 
 
 func reroll() -> bool:
-	return Levelup.reroll(self)
+	var who := picks_owner
+	swap(who)
+	var ok := Levelup.reroll(self)
+	swap(who)
+	return ok
 
 
 func slot_pos(i: int) -> Vector2:

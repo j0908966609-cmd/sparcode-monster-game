@@ -1130,6 +1130,70 @@ func _initialize() -> void:
 		load("res://logic/enemies.gd").move(s, 1.0)
 		bites.append(beast_was - s.beast_hp)
 	check(is_equal_approx(bites[0], bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是後期的 %.1f 倍" % D.NIGHT_BITE_START)
+
+	# 同螢幕多人 (D-019 提議中)
+	var G = load("res://game.gd")
+	check(G.pad_owners(3) == [2, 1] and G.pad_owners(2) == [1] and G.pad_owners(4) == [2, 3, 1], "手把先給沒有鍵盤的 3P、4P, 多的才給 2P")
+	s = Sim.new()
+	s.reset(1234, {"堅韌": 2})
+	s.add_mates(1)
+	check(s.mates[0].hero_kind == "鬥士" and s.mates[0].hero_max == D.HEROES["鬥士"].hp + 2 * D.META["堅韌"].step and s.mates[0].weapons.has("旋斧"), "2P 是另一隻英雄, 也套局外強化")
+	s = Sim.new()
+	s.reset(1234)
+	s.add_mates(3)
+	check(s.party() == 4 and s.mates.size() == 3, "最多 4 人")
+	for i in 200:
+		s.step(0.05, Vector2.ZERO)
+	check(s.state == "play", "4 人跑 10 秒不會壞")
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.night = true
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.hero = s.beast + Vector2(0, -150)
+	s.mates[0].hero = s.beast + Vector2(600, 0)
+	var chaser := add(s, "爬行者", s.mates[0].hero + Vector2(100, 0), 999.0)
+	var p2_was: float = s.mates[0].hero_hp
+	for i in 40:
+		s.step(0.05, Vector2.ZERO)
+	check(chaser.pos.distance_to(s.mates[0].hero) < 40.0 and s.mates[0].hero_hp < p2_was, "怪會追離自己比較近的 2P 並打傷他")
+	s.enemies.clear()
+	var bolt := Sim.Bolt.new()
+	bolt.pos = s.mates[0].hero
+	bolt.t = 3.0
+	s.bolts.append(bolt)
+	p2_was = s.mates[0].hero_hp
+	s.step(0.01, Vector2.ZERO)
+	check(s.mates[0].hero_hp < p2_was, "酸液打得到 2P")
+	s = fresh()
+	s.add_mates(1)
+	s.stored = 999
+	s.mates[0].hero = s.slot_pos(2)
+	s.hero = s.beast + Vector2(0, 400)
+	s.swap(1)
+	s.build("砲塔")
+	s.swap(1)
+	check(s.tower_at(2) != null and s.tower_at(2).kind == "砲塔", "2P 可以在自己站的塔位蓋塔")
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {"飛刀": 1}
+	s.mates[0].weapons = {"旋斧": 1}
+	s.xp = s.need()
+	load("res://logic/levelup.gd").gain(s, 0)
+	s.step(0.01, Vector2.ZERO)
+	check(s.picks_owner == 0, "第一次升級輪到 1P")
+	s.picks = ["旋斧"]
+	s.pick(0)
+	check(s.weapons.get("旋斧", 0) == 1 and s.mates[0].weapons["旋斧"] == 1 and s.picks_owner == 1 and not s.picks.is_empty(), "1P 選的升級給 1P, 同一次升級接著換 2P 選")
+	s.picks = ["旋斧"]
+	s.pick(0)
+	check(s.mates[0].weapons["旋斧"] == 2 and s.weapons["旋斧"] == 1 and s.picks.is_empty(), "2P 選的升級給 2P, 兩人都選完就繼續")
+	s.xp = s.need()
+	load("res://logic/levelup.gd").gain(s, 0)
+	s.step(0.01, Vector2.ZERO)
+	check(s.picks_owner == 0, "下一次升級又從 1P 開始")
 	# 效能量測的計算: 幾段怪數、平均、最慢 1%、判讀
 	check(Perf.stages(D.ENEMY_CAP).back() == D.ENEMY_CAP and Perf.stages(300) == [100, 200, 300], "效能量測分三段, 最後一段是怪物上限")
 	var ms := PackedFloat32Array()
@@ -1186,6 +1250,21 @@ func npc_tests() -> void:
 		s.step(0.1, Vector2.ZERO)
 	check(s.citizens == 1 and s.rescued.is_empty(), "救回一般國民記在國民人數, 不算 NPC")
 
+	s = fresh()
+	s.npc_on = true
+	s.add_mates(1)
+	s.step(0.1, Vector2.ZERO)
+	s.hero = s.beast + Vector2(0, 100)
+	for i in 32:
+		s.enemies.clear()
+		s.mates[0].hero = s.trapped.pos
+		s.step(0.1, Vector2.ZERO)
+	check(s.trapped.free, "多人: 2P 也能把被困的人救出來")
+	for i in 100:
+		s.enemies.clear()
+		s.mates[0].hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("獵戶"), "多人: 跟著 2P 回到巨獸身邊也算")
 	s = fresh()
 	s.npc_on = true
 	s.step(0.1, Vector2.ZERO)

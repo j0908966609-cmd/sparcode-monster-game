@@ -42,15 +42,16 @@ static func trapped(s: Sim, delta: float) -> void:
 			s.trapped_day = s.day
 		return
 	var t := s.trapped
-	var near: bool = s.down <= 0.0 and s.hero.distance_to(t.pos) < D.FREE_REACH
+	var helper := closest(s, t.pos)  # 多人時誰都可以救、他會跟著最近的玩家走
+	var near: bool = helper.distance_to(t.pos) < D.FREE_REACH
 	if not t.free:
 		t.t = minf(D.FREE_TIME, t.t + delta) if near else maxf(0.0, t.t - delta * 0.5)
 		if t.t >= D.FREE_TIME:
 			t.free = true
 			Enemies.announce(s, "救出%s了！帶回巨獸身邊" % t.who)
 		return
-	if s.down <= 0.0 and t.pos.distance_to(s.hero) > 40.0:  # 英雄倒下時他留在原地等
-		t.pos = t.pos.move_toward(s.hero, D.FOLLOW_SPEED * delta)
+	if helper.is_finite() and t.pos.distance_to(helper) > 40.0:  # 大家都倒下時他留在原地等
+		t.pos = t.pos.move_toward(helper, D.FOLLOW_SPEED * delta)
 	if t.pos.distance_to(s.beast) < D.BEAST_REACH:
 		s.trapped = {}
 		if t.who == "國民":
@@ -59,6 +60,19 @@ static func trapped(s: Sim, delta: float) -> void:
 			s.sounds.append("level")
 		else:
 			save(s, t.who, "%s平安回到巨獸背上！" % t.who)
+
+# 離 at 最近、沒倒下的玩家 (1P 和隊友); 都倒下回傳 (INF, INF)
+static func closest(s: Sim, at: Vector2) -> Vector2:
+	var best := Vector2(INF, INF)
+	var spots: Array = [] if s.down > 0.0 else [s.hero]
+	for m in s.mates:
+		if m.down <= 0.0:
+			spots.append(m.hero)
+	for p: Vector2 in spots:
+		if p.distance_to(at) < best.distance_to(at):
+			best = p
+	return best
+
 
 # 藥師: 第 2 天白天在前方生一隻擄人怪; 牠死掉就救到, 天亮前沒打倒 (被黑潮帶走) 就這局救不到
 static func captor(s: Sim) -> void:

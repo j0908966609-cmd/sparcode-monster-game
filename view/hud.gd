@@ -4,6 +4,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
+const Draw := preload("res://view/draw.gd")
 
 
 static func update(g: Game) -> void:
@@ -35,8 +36,18 @@ static func update(g: Game) -> void:
 		tips = "快天黑了，回巨獸身邊！"
 	else:
 		tips = "WASD 移動，武器自動攻擊。靠近發光的晶簇會敲碎它，養分帶回巨獸身邊會自動存進去"
+	for who in range(1, sim.party()):  # D-019 提議中: 隊友的提示接在後面
+		var m: Dictionary = sim.mates[who - 1]
+		var keys := "小鍵盤 1–6、7 8 9 0 - = 或手把 A B X Y LB RB" if who == 1 else "手把 A B X Y LB RB"
+		var extra := ""
+		if m.down > 0.0:
+			extra = "%dP 倒下了，%d 秒後在巨獸旁復活" % [who + 1, ceili(m.down)]
+		elif sim.slot_near(who) >= 0:
+			var t2: Sim.Tower = sim.tower_at(sim.slot_near(who))
+			extra = "%dP 塔位：%s 蓋塔" % [who + 1, keys] if t2 == null else "%dP：按同一組鍵升級 %s（%d）" % [who + 1, t2.kind, sim.upgrade_cost(t2)] if t2.lv < D.TOWER_MAX_LV else ""
+		if extra != "":
+			tips = extra if tips == "" else tips + "\n" + extra
 	g.hint.text = tips
-
 
 
 # ---- 戰鬥時常駐的資訊 ----
@@ -63,6 +74,21 @@ static func overlay(g: Game) -> void:
 		skills.append("%s %d" % [p, sim.passives[p]])
 	c.draw_string(font, Vector2(22, 169), "被動 %d/%d　" % [sim.passives.size(), D.PASSIVE_SLOTS] + "  ".join(skills), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("9fd0ff"))
 
+	for who in range(1, sim.party()):  # D-019 提議中: 右上依序是 2P～4P 的血量、養分、武器
+		var box := Rect2(size.x - 350, 10 + 118 * (who - 1), 340, 112)
+		panel(c, box)
+		sim.swap(who)
+		meter(c, font, box.position + Vector2(12, 12), "%dP" % (who + 1), sim.hero_hp, sim.hero_max, Draw.PLAYER_COLORS[who])
+		c.draw_string(font, box.position + Vector2(12, 56), "%s　身上養分 %d" % [sim.hero_kind, sim.carried], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
+		var gear2 := PackedStringArray()
+		for w in sim.weapons:
+			gear2.append(D.EVOLVED[w][0] + "★" if sim.evolved.has(w) else "%s %d" % [w, sim.weapons[w]])
+		c.draw_string(font, box.position + Vector2(12, 78), "武器 " + "  ".join(gear2), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("e0a84e"))
+		var skills2 := PackedStringArray()
+		for s2 in sim.passives:
+			skills2.append("%s %d" % [s2, sim.passives[s2]])
+		c.draw_string(font, box.position + Vector2(12, 98), "被動 " + "  ".join(skills2), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("9fd0ff"))
+		sim.swap(who)
 	# 巨獸血量低於 35%: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的小血條)
 	if sim.state == "play" and sim.beast_hp < sim.beast_max * 0.35:
 		var pulse := 0.6 + 0.3 * sin(Time.get_ticks_msec() / 150.0)
@@ -85,7 +111,7 @@ static func overlay(g: Game) -> void:
 		if absf(off.x) < half.x and absf(off.y) < half.y:
 			continue
 		var at: Vector2 = size / 2.0 + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
-		for box: Rect2 in [Rect2(0, 0, 370, 220), Rect2(size.x / 2 - 280, 0, 560, 130), Rect2(size.x - 250, size.y - 170, 250, 170)]:
+		for box: Rect2 in [Rect2(0, 0, 370, 220), Rect2(size.x / 2 - 280, 0, 560, 130), Rect2(size.x - 250, size.y - 170, 250, 170), Rect2(size.x - 370, 0, 370, 20 + 118 * sim.mates.size())]:
 			for i in 40:  # 會壓到左上面板、計時、小地圖的話往畫面中間退
 				if not box.has_point(at):
 					break
@@ -148,6 +174,8 @@ static func overlay(g: Game) -> void:
 		c.draw_circle(to_map.call(item.pos), 2.0, Color.WHITE)
 	c.draw_circle(to_map.call(sim.beast), 6, Color("ffb347"))
 	c.draw_circle(to_map.call(sim.hero), 3.5, Color("7dff6a"))
+	for who in range(1, sim.party()):
+		c.draw_circle(to_map.call(sim.mates[who - 1].hero), 3.5, Draw.PLAYER_COLORS[who])
 
 
 static func panel(c: Control, r: Rect2) -> void:
