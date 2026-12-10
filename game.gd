@@ -10,6 +10,7 @@ const Hud := preload("res://view/hud.gd")
 const Night := preload("res://view/night.gd")
 const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
+const WindowInfo := preload("res://view/window.gd")
 const Town := preload("res://view/town.gd")
 const Pad := preload("res://logic/pad.gd")
 const Npc := preload("res://logic/npc.gd")
@@ -104,6 +105,7 @@ func _ready() -> void:
 	add_child(town)
 	main_menu = Menu.new(self)
 	add_child(main_menu)
+	add_child(WindowInfo.new(self))  # 視窗最小尺寸、右下角的版本字樣
 	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
 		perf = Perf.new(self)
 		add_child(perf)
@@ -266,7 +268,8 @@ func apply_settings() -> void:
 		if bus >= 0:
 			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(pair[1], 1) / 100.0))
 			AudioServer.set_bus_mute(bus, pair[1] == 0)
-	if not OS.has_feature("web"):
+	var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	if not OS.has_feature("web") and full != settings.fullscreen:  # 有變才切: 拖音量也會走到這裡, 不要把放到最大的視窗縮回去
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
