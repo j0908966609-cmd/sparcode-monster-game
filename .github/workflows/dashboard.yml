@@ -11,6 +11,8 @@ on:
   delete:
   issues:  # 「打算做」的想法寫在 Issue 裡
     types: [opened, edited, closed, reopened, labeled, unlabeled, assigned, unassigned, deleted]
+  issue_comment:  # 「給對方」的留言有人回覆
+    types: [created, edited, deleted]
   workflow_run:
     workflows: ["測試", "試玩版"]
     types: [completed]
