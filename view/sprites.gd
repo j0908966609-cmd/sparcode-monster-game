@@ -55,6 +55,7 @@ const SHOTS := {
 	"迴旋鏢": {"sheet": "dungeon", "cell": Vector2i(11, 9), "scale": 2},  # 單手斧 (三包裡沒有迴旋鏢)
 	"落雷": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色火苗
 	"隕石": {"sheet": "creatures", "cell": Vector2i(5, 5), "scale": 3},  # 橘色火苗
+	"十字弩": {"sheet": "town", "cell": Vector2i(11, 9), "scale": 2},  # 箭
 	"箭塔": {"sheet": "town", "cell": Vector2i(11, 9), "scale": 2},  # 箭
 	"砲塔": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
 	"冰霜塔": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2},  # 小冰晶
