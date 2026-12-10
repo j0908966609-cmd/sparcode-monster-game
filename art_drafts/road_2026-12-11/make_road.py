@@ -59,13 +59,7 @@ for n,(k,conn) in TILES.items():
     if conn not in ('NESW',): fixed[n+'_v']=(a[::-1],fv(conn))
     if n.startswith('c_'): fixed[n+'_hv']=(a[::-1,::-1],fv(fh(conn)))  # 轉角上下左右都翻
 fixed={n:(fix(a,c),c) for n,(a,c) in fixed.items() if not n.startswith(('x_','t_'))}
-# 只走一條路, 不需要十字和 T 字: 把它們的岔口蓋成草地, 當直路的變化款
-for n,(k,conn) in TILES.items():
-    if not n.startswith(('x_','t_')): continue
-    a=raw[k]
-    base='from_'+n  # 例: h_from_x_gravel = 碎石十字路口改成的橫路
-    if 'E' in conn and 'W' in conn: fixed['h_'+base]=(fix(a,'EW',96),'EW'); fixed['h_'+base+'_h']=(fix(a[:,::-1],'EW',96),'EW')
-    if 'N' in conn and 'S' in conn: fixed['v_'+base]=(fix(a,'NS',96),'NS'); fixed['v_'+base+'_v']=(fix(a[::-1],'NS',96),'NS')
+# 十字、T 字改成直路的做法試過: 弧線被切一半、路寬不一樣, 接起來像破圖, 所以不用 (凱昀 12/11)
 fixed['grass']=(G,'')
 small={n:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((OUT,OUT),Image.BOX) for n,(a,c) in fixed.items()}
 mosaic=Image.new('RGB',(OUT*len(small),OUT))
@@ -107,9 +101,17 @@ def render(seed,cols=16,rows=10):
         for xx in range(cols):
             c=order(cells.get((xx,yy),''))
             ch=byc.get(c,['grass'])
-            if c in ('NS','EW'): ch=ch+[n for n in ch if n.endswith(('plain','plain_h','plain_v')) or 'ruts' in n]*2  # 一般的多一點, 碎石/石板/草島偶爾出現
             out.paste(tiles[rnd.choice(ch)],(xx*OUT,yy*OUT))
     P='../props_2026-12-11/'; deco=[]
+    road=[]
+    for (cx,cy),v in cells.items():
+        for _ in range(rnd.randint(0,3)):
+            fx=(cx+rnd.uniform(0.2,0.8))*OUT; fy=(cy+rnd.uniform(0.45,0.62))*OUT
+            road.append(('stones_s' if rnd.random()<0.6 else 'stones_m',fx,fy) if rnd.random()<0.55 else ('grass_xs',fx,(cy+rnd.choice([0.33,0.75]))*OUT))
+    for n,fx,fy in sorted(road,key=lambda d:d[2]):
+        sp=Image.open(P+n+'.png')
+        if n.startswith('stones'): sp=sp.resize((sp.width*2//3,sp.height*2//3),Image.NEAREST)  # 路上的石子小一點
+        out.paste(sp,(int(fx-sp.width/2),int(fy-sp.height)),sp)
     for _ in range(int(cols*rows*0.9)):
         fx,fy=rnd.uniform(0,cols*OUT),rnd.uniform(0,rows*OUT)
         if any(abs(fx-(cx+0.5)*OUT)<OUT*0.95 and abs(fy-(cy+0.5)*OUT)<OUT*0.8 for cx,cy in cells): continue
