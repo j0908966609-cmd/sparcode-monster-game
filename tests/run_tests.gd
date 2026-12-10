@@ -575,6 +575,10 @@ func _initialize() -> void:
 	s = Sim.new()
 	s.reset(1234, {}, false, 0, [], "鬥士")
 	check(s.hero_max == D.HEROES["鬥士"].hp and s.hero_speed == D.HEROES["鬥士"].speed and s.weapons.has("旋斧") and not s.weapons.has("飛刀"), "鬥士的血量、速度、起始武器")
+	var mage := Sim.new()
+	mage.reset(1, {}, false, 0, [], "術士")
+	check(mage.weapons == {"落雷": 2}, "術士起始的落雷是 2 級 (其他英雄的起始武器是 1 級)")
+	check(s.weapons["旋斧"] == 1, "鬥士的起始武器是 1 級")
 	s.reset(1234)
 	check(s.hero_kind == "獵人" and s.weapons.has("飛刀"), "預設是獵人")
 	var roster := {"bones": 0, "heroes": []}
