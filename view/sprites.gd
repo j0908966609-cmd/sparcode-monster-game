@@ -16,7 +16,9 @@ const SHEETS := {
 	"town": "res://assets/kenney_tiny_town/tilemap_packed.png",
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
 	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py)
+	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車 (AI 生成, assets/beast/make_wagon.gd 去背縮小)
 }
+const WAGON_AT := Vector2(-197, -77)  # 戰車圖左上角離巨獸位置多遠: 甲板中心對齊 data.gd 的 SLOTS 中心 (0, -14)
 
 const HEROES := {
 	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠

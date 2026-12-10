@@ -207,11 +207,15 @@ static func beast(g: Game, now: float) -> void:
 	var b := sim.beast
 	var walking := not sim.night and sim.state == "play"
 	var stride := sin(now * 3.0) * 8.0 if walking else 0.0
-	g.draw_set_transform(b + Vector2(0, 70), 0, Vector2(1, 0.3))
-	g.draw_circle(Vector2.ZERO, 170, Color(0, 0, 0, 0.25))
+	var wagon := Sprites.sheet("wagon")
+	g.draw_set_transform(b + (Vector2(27, 112) if wagon != null else Vector2(0, 70)), 0, Vector2(1, 0.3))
+	g.draw_circle(Vector2.ZERO, 230 if wagon != null else 170, Color(0, 0, 0, 0.25))
 	g.draw_set_transform(Vector2.ZERO)
 	var art := Sprites.sheet("beast")
-	if art != null:  # 素材圖: 腳、頭、身體三塊, 放大 3 倍; 腳和頭照原本的節奏動 (圖的格子見 assets/beast/make_beast.py)
+	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格
+		var rattle := 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
+		g.draw_texture(wagon, (b + Sprites.WAGON_AT + Vector2(0, rattle)).round())
+	elif art != null:  # 素材圖: 腳、頭、身體三塊, 放大 3 倍; 腳和頭照原本的節奏動 (圖的格子見 assets/beast/make_beast.py)
 		for i in 4:
 			var x := -116.0 + i * 76.0
 			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
