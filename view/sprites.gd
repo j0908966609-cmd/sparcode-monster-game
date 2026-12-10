@@ -17,6 +17,7 @@ const SHEETS := {
 	"town": "res://assets/kenney_tiny_town/tilemap_packed.png",
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
 	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py); 格子的用法在 view/beast.gd
+	"field": "res://assets/field/field.png",  # 野外的石頭、車上堆的木頭和石塊: 自己畫的 (assets/field/make_field.py)
 	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd)
 }
 const WAGON_AT := Vector2(-216, -86)  # 戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
@@ -95,7 +96,7 @@ const ITEMS := {
 	"寶箱": {"sheet": "dungeon", "cell": Vector2i(5, 7), "scale": 3, "offset": Vector2(0, -4)},
 	"樹": {"sheet": "town", "cell": Vector2i(4, 1), "scale": 3, "offset": Vector2(0, -12)},  # D-025 提議中: 高的綠樹下半 (樹幹)
 	"樹頂": {"sheet": "town", "cell": Vector2i(4, 0), "scale": 3, "offset": Vector2(0, -60)},  # 高的綠樹上半, 疊在「樹」上面
-	"石": {"sheet": "town", "cell": Vector2i(7, 3), "scale": 4},  # 草地上的一堆石頭
+	"石": {"sheet": "field", "cell": Vector2i(0, 0), "scale": 4, "offset": Vector2(0, -6)},  # 一顆大石頭 (自己畫的; 素材包那格是鋪在地上的石板, 看起來像地板)
 }
 
 # ---- 王城 (D-025 提議中, 範本): 建築用 Tiny Town／Tiny Dungeon 的格子拼, 每一格放大 TOWN_SCALE 倍 ----
