@@ -56,8 +56,10 @@
 
 ### 測試
 ```
+godot --headless --path . --import
 godot --headless --path . -s tests/run_tests.gd
 ```
+第一行是匯入素材：剛下載專案、或拉到別人新加的圖之後要先跑一次，不然測試會說找不到圖。
 （Mac 把 `godot` 換成 `/Applications/Godot.app/Contents/MacOS/Godot`；Windows 換成 Godot 的 console 執行檔路徑）
 
 每個 PR 在 GitHub 上也會自動跑一次（`.github/workflows/test.yml`），紅燈不要合併。
