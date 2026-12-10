@@ -42,6 +42,7 @@ static func build(s: Sim, kind: String) -> bool:
 			return false
 		s.stored -= upgrade_cost(t)
 		t.lv += 1
+		s.sounds.append("upgrade")
 	else:
 		var cost: int = D.TOWERS[kind].cost
 		if s.stored < cost:
@@ -51,7 +52,7 @@ static func build(s: Sim, kind: String) -> bool:
 		t.kind = kind
 		t.slot = slot
 		s.towers.append(t)
-	s.sounds.append("build")
+		s.sounds.append("build")
 	return true
 
 
@@ -76,7 +77,7 @@ static func run(s: Sim, delta: float) -> void:
 			var splash: float = D.QUAKE_SPLASH if top else info.splash
 			s.shots.append([from, at, t.kind])
 			s.bursts.append([at, splash])
-			s.sounds.append("boom")
+			s.sounds.append("t_cannon")
 			s.quake = maxf(s.quake, 5.0 if top else 3.0)
 			for other in s.enemies.duplicate():
 				if at.distance_to(other.pos) < splash:
@@ -86,10 +87,12 @@ static func run(s: Sim, delta: float) -> void:
 		elif t.kind == "毒霧塔":  # 留一灘毒, 由 Weapons.tick_zones 結算
 			s.shots.append([from, at, t.kind])
 			s.zones.append({"pos": at, "r": 90.0 if top else 55.0, "t": 5.0 if top else 3.0, "dps": amount, "tick": 0.0})
+			s.sounds.append("t_poison")
 		elif t.kind == "雷塔":
 			Enemies.chain(s, e, from, 6 if top else 3, 150.0, amount)
-			s.sounds.append("zap")
+			s.sounds.append("t_zap")
 		else:
+			s.sounds.append("t_frost" if t.kind == "冰霜塔" else "t_arrow")
 			var targets := [e]
 			var many := 3 if t.kind == "冰霜塔" else 2  # 永凍塔 3 隻; 連弩塔 2 隻 (3 隻時機器人 4/6 局獲勝, 太簡單)
 			if top:
@@ -114,3 +117,4 @@ static func heal(s: Sim, t: Sim.Tower, info: Dictionary, from: Vector2) -> void:
 		healed = true
 	if healed:
 		s.bursts.append([from, 30.0, Color(0.5, 1.0, 0.6)])
+		s.sounds.append("t_mend")

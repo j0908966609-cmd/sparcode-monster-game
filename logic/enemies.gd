@@ -35,6 +35,7 @@ static func add_elite(s: Sim, kind: String, pos: Vector2) -> void:
 	e.elite = true
 	e.max_hp *= D.ELITE_HP
 	e.hp = e.max_hp
+	s.sounds.append("elite")
 
 
 # 每個夜晚過一半時從隨機方向來一隻精英; 第 2 天起白天開始後不久在巨獸前方路上放一隻 (靠近才醒)
@@ -140,10 +141,10 @@ static func night_events(s: Sim) -> void:
 		announce(s, "衝鋒隊！")
 
 
-static func announce(s: Sim, text: String) -> void:
+static func announce(s: Sim, text: String, sound := "alert") -> void:  # sound: 好消息 (救到人) 換一個聲音
 	s.alert = text
 	s.alert_t = D.ALERT_TIME
-	s.sounds.append("dusk")
+	s.sounds.append(sound)
 
 
 static func move(s: Sim, delta: float) -> void:
@@ -237,7 +238,7 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 			b.pos = e.pos
 			b.vel = Vector2.from_angle(TAU * i / D.RING_BOLTS + s.rng.randf()) * 170.0
 			s.bolts.append(b)
-	s.sounds.append("dusk")
+	s.sounds.append("ring")
 
 
 # 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
@@ -291,7 +292,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
-		s.sounds.append("kill")
+		s.sounds.append("boss_die" if is_boss(e.kind) else "elite_die" if e.elite else "kill")
 		Pickups.drop(s, e.pos, D.PICKUP_FROM_KILL)
 		if e.pos.distance_to(s.hero) < 320:
 			s.quake = maxf(s.quake, 1.5)
@@ -328,7 +329,7 @@ static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: floa
 static func blast(s: Sim, e: Sim.Enemy) -> void:
 	s.enemies.erase(e)
 	s.bursts.append([e.pos, D.BLAST_REACH, Color(1.0, 0.35, 0.25)])
-	s.sounds.append("boom")
+	s.sounds.append("blast")
 	s.quake = maxf(s.quake, 5.0)
 	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
 		Hero.hurt(s, D.BLAST_HERO)
