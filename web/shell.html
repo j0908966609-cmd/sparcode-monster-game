@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!-- 網頁版的外殼 (export_presets.cfg 的 html/custom_html_shell)。$GODOT_ 開頭的字是 Godot 匯出時填的。
+     載入畫面: 遊戲名稱、進度條、怎麼玩; 開不起來時用中文說明; 手機打開時請他改用電腦。
+     .github/scripts/bundle_play.py 會把這頁和遊戲檔包成一個 HTML, 它認得的記號: index.js 的 script 標籤、"index.icon.png"、id="build"。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#14101c">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+html, body { height: 100%; }
+body {
+	color: #f4ecd8;
+	background: #14101c;
+	overflow: hidden;
+	touch-action: none;
+	font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", "Heiti TC", system-ui, sans-serif;
+}
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+
+#loading {
+	position: absolute;
+	inset: 0;
+	background: #14101c;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 18px;
+	padding: 24px;
+	box-sizing: border-box;
+	text-align: center;
+	transition: opacity .25s;
+}
+#loading.done { opacity: 0; pointer-events: none; }
+#logo { width: 112px; height: 112px; image-rendering: pixelated; }
+h1 { margin: 0; font-size: 40px; letter-spacing: .12em; text-indent: .12em; font-weight: 700; }
+#bar {
+	width: min(360px, 80vw);
+	height: 12px;
+	border: 2px solid #4a3d68;
+	border-radius: 8px;
+	background: #1f1830;
+	overflow: hidden;
+}
+#fill { width: 0; height: 100%; background: #ffd45e; border-radius: 4px; transition: width .15s; }
+/* 沒有進度可以報的時候 (剛打開在解壓縮、檔案抓完在啟動): 一小段來回跑, 看得出沒當掉 */
+#bar.busy #fill { width: 30% !important; transition: none; animation: busy 1s ease-in-out infinite alternate; }
+@keyframes busy { from { margin-left: 0; } to { margin-left: 70%; } }
+#status { min-height: 1.5em; font-size: 15px; color: #b9aecf; }
+#how {
+	margin: 10px 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: 16px;
+	line-height: 2.1;
+	color: #dcd3c0;
+}
+kbd {
+	display: inline-block;
+	min-width: 1.5em;
+	padding: 0 .3em;
+	margin: 0 1px;
+	border: 1px solid #6a5a90;
+	border-bottom-width: 3px;
+	border-radius: 5px;
+	background: #2a2140;
+	color: #f4ecd8;
+	font: inherit;
+	font-size: 14px;
+	line-height: 1.5;
+}
+#notice { display: none; max-width: 30em; font-size: 17px; line-height: 1.7; text-wrap: balance; }
+#notice small { display: block; margin-top: 10px; color: #8f84a8; font-size: 12px; word-break: break-all; }
+button {
+	margin-top: 14px;
+	padding: 8px 18px;
+	border: 2px solid #6a5a90;
+	border-radius: 8px;
+	background: #2a2140;
+	color: #f4ecd8;
+	font: inherit;
+	font-size: 15px;
+	cursor: pointer;
+}
+button:hover { background: #3a2d58; }
+#loading.stop #bar, #loading.stop #status, #loading.stop #how { display: none; }
+#loading.stop #notice { display: block; }
+#build { position: absolute; right: 10px; bottom: 6px; font-size: 12px; color: #6f6588; }
+@media (max-height: 520px) {
+	#loading { gap: 10px; }
+	#logo { width: 64px; height: 64px; }
+	h1 { font-size: 28px; }
+	#how { font-size: 14px; line-height: 1.8; margin-top: 0; }
+}
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">這個瀏覽器太舊，開不了遊戲。請改用最新版的 Chrome、Edge 或 Firefox。</canvas>
+
+<div id="loading">
+	<img id="logo" src="index.icon.png" alt="">
+	<h1>巨獸背上</h1>
+	<div id="bar" class="busy"><div id="fill"></div></div>
+	<div id="status">載入中…</div>
+	<ul id="how">
+		<li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動，武器會自動攻擊</li>
+		<li>白天跟著巨獸走，敲碎晶簇、撿養分</li>
+		<li>走到巨獸背上的圓圈，按 <kbd>1</kbd>～<kbd>6</kbd> 蓋塔，撐過晚上</li>
+	</ul>
+	<div id="notice"></div>
+	<div id="build"></div>
+	<noscript>這個遊戲需要 JavaScript，請在瀏覽器設定裡打開後重新整理。</noscript>
+</div>
+
+<script src="$GODOT_URL"></script>
+<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+
+(function () {
+	const loading = document.getElementById('loading');
+	const bar = document.getElementById('bar');
+	const fill = document.getElementById('fill');
+	const status = document.getElementById('status');
+	const notice = document.getElementById('notice');
+	let running = false;
+
+	// 停在說明畫面: 一段看得懂的話, 下面可以放小字的原始錯誤 (回報問題時用) 和一顆按鈕
+	function stop(message, detail, buttonText, onClick) {
+		notice.textContent = message;
+		if (detail) {
+			const small = document.createElement('small');
+			small.textContent = detail;
+			notice.appendChild(small);
+		}
+		if (buttonText) {
+			const button = document.createElement('button');
+			button.textContent = buttonText;
+			button.onclick = onClick;
+			notice.appendChild(document.createElement('br'));
+			notice.appendChild(button);
+		}
+		loading.classList.remove('done');
+		loading.classList.add('stop');
+	}
+
+	function failed(err) {
+		if (running) {
+			return;
+		}
+		console.error(err);
+		const detail = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+		stop('遊戲載入失敗。請重新整理再試一次；還是不行的話，換最新版的 Chrome、Edge 或 Firefox。',
+			detail, '重新整理', function () { window.location.reload(); });
+	}
+
+	function start() {
+		loading.classList.remove('stop');
+		let missing = [];
+		try {
+			missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+		} catch (err) {
+			failed(err);
+			return;
+		}
+		if (window.BEAST_MISSING) { // 包成單一檔案的試玩版另外需要的功能 (bundle_play.py)
+			missing = missing.concat(window.BEAST_MISSING);
+		}
+		if (missing.length !== 0) {
+			stop('這個瀏覽器開不了遊戲。請用電腦上最新版的 Chrome、Edge 或 Firefox 打開；已經是最新版的話，到瀏覽器設定裡打開「硬體加速」再試一次。',
+				'缺少：' + missing.join('；'));
+			return;
+		}
+		// 不攔全頁的錯誤: 直接雙擊檔案打開時瀏覽器會丟一個無害的 ServiceWorker 錯誤, 攔了反而誤報。
+		// 真的卡住時至少說一聲, 不要讓人對著進度條乾等
+		setTimeout(function () {
+			if (!running && !loading.classList.contains('stop')) {
+				status.textContent = '比平常久。可以再等一下，或重新整理試試。';
+			}
+		}, 45000);
+		const engine = new Engine(GODOT_CONFIG);
+		engine.startGame({
+			onProgress: function (current, total) {
+				if (current > 0 && total > 0) {
+					const part = Math.min(1, current / total);
+					fill.style.width = (part * 100).toFixed(1) + '%';
+					if (part >= 1) {
+						bar.classList.add('busy');
+						status.textContent = '快好了，正在啟動…';
+					} else {
+						bar.classList.remove('busy');
+						status.textContent = '載入中… ' + Math.floor(part * 100) + '%';
+					}
+				} else {
+					bar.classList.add('busy');
+				}
+			},
+		}).then(function () {
+			running = true;
+			loading.classList.add('done');
+			setTimeout(function () { loading.remove(); }, 400);
+		}, failed);
+	}
+
+	// 手機和平板沒有鍵盤, 玩不了: 先說清楚, 不要讓他等半天才看到一個不能動的畫面
+	const ua = navigator.userAgent;
+	const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+		|| (navigator.maxTouchPoints > 1 && window.matchMedia('(pointer: coarse)').matches
+			&& !window.matchMedia('(any-pointer: fine)').matches);
+	if (phone) {
+		stop('這個遊戲要用鍵盤玩，手機和平板玩不了。請用電腦打開同一個連結（或把這個檔案傳到電腦上打開）。',
+			'', '我有接鍵盤，還是要開', start);
+	} else {
+		start();
+	}
+}());
+</script>
+</body>
+</html>
