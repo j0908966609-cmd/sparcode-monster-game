@@ -1,105 +1,111 @@
-# 戰車圖: 把 source/wagon_source.png (AI 生成的原圖, 深色背景) 去背、裁切、縮小, 存成 wagon.png
+# 戰車圖 (D-027 提議中): 用 Tiny Town／Tiny Dungeon 的圖塊拼出移動堡壘, 存成 wagon.png (原尺寸, 遊戲裡放大 3 倍)
+# 設計參考成員二給的戰車圖: 木甲板加欄杆、鐵條木樑的車身、四個輪子、中間有梯子、車頭掛旗子和拖桿
+# 三包裡沒有輪子: 輪子照素材包的配色一格一格畫
 # 跑法: godot --headless --path . -s assets/beast/make_wagon.gd
 extends SceneTree
 
-const SCALE := 0.3  # 縮小倍率: 甲板要蓋得住 data.gd 的 SLOTS
-const DARK := 70  # 跟圖邊相連、而且 RGB 最大值低於這個的都當背景
-const RING := 7  # 外框粗細 (原圖的格數)
-const OUTLINE := Color("1a1410")
-const SPECK := 60  # 縮小後少於這麼多格的碎塊清掉
+const TOWN := "res://assets/kenney_tiny_town/tilemap_packed.png"
+const DUNGEON := "res://assets/kenney_tiny_dungeon/tilemap_packed.png"
+const SIZE := Vector2i(152, 74)
+const DECK := Rect2i(16, 8, 112, 32)  # 甲板: 7 × 2 格; 中心要對齊 data.gd 的 SLOTS 中心 (view/sprites.gd 的 WAGON_AT)
+const STAIRS_X := 64  # 前面欄杆在這一格斷開放梯子
+const WHEELS := [30, 50, 94, 114]  # 輪子中心的 x
+const WHEEL_Y := 60
+const OUTLINE := Color("2b1d24")
+const IRON := Color("9ba3b8")
+const IRON_DARK := Color("5d6379")
+const WOOD := Color("c8834e")
+const WOOD_DARK := Color("7c4a33")
+const GOLD := Color("f0c05a")
+const HULL := Color("8e3236")  # 車身木樑後面的紅色板子
+
+var town: Image
+var dungeon: Image
+var out: Image
 
 
 func _initialize() -> void:
-	var src := Image.load_from_file(ProjectSettings.globalize_path("res://assets/beast/source/wagon_source.png"))
-	src.convert(Image.FORMAT_RGBA8)
-	var w := src.get_width()
-	var h := src.get_height()
-	var bg := PackedByteArray()
-	bg.resize(w * h)
-	var todo: Array[int] = []
-	for x in w:
-		todo.append(x)
-		todo.append((h - 1) * w + x)
-	for y in h:
-		todo.append(y * w)
-		todo.append(y * w + w - 1)
-	while not todo.is_empty():
-		var i: int = todo.pop_back()
-		if bg[i] == 1:
-			continue
-		var c := src.get_pixel(i % w, i / w)
-		if maxf(c.r, maxf(c.g, c.b)) * 255.0 >= DARK:
-			continue
-		bg[i] = 1
-		var x := i % w
-		var y := i / w
-		if x > 0: todo.append(i - 1)
-		if x < w - 1: todo.append(i + 1)
-		if y > 0: todo.append(i - w)
-		if y < h - 1: todo.append(i + w)
-	# 外框: 原圖的黑色描邊和背景一樣暗, 會跟著背景被去掉; 沿著車身往外補 RING 格深色當外框
-	var dist := PackedByteArray()
-	dist.resize(w * h)
-	var front: Array[int] = []
-	for i in w * h:
-		if bg[i] == 0:
-			front.append(i)
-	for step in RING:
-		var next: Array[int] = []
-		for i in front:
-			var x := i % w
-			var y := i / w
-			for j in [i - 1 if x > 0 else -1, i + 1 if x < w - 1 else -1, i - w if y > 0 else -1, i + w if y < h - 1 else -1]:
-				if j >= 0 and bg[j] == 1 and dist[j] == 0:
-					dist[j] = step + 1
-					next.append(j)
-		front = next
-	var x0 := w
-	var y0 := h
-	var x1 := 0
-	var y1 := 0
-	for y in h:
-		for x in w:
-			var i := y * w + x
-			if bg[i] == 1:
-				src.set_pixel(x, y, OUTLINE if dist[i] > 0 else Color(0, 0, 0, 0))
-			if bg[i] == 0 or dist[i] > 0:
-				x0 = mini(x0, x)
-				y0 = mini(y0, y)
-				x1 = maxi(x1, x)
-				y1 = maxi(y1, y)
-	var cut := src.get_region(Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1))
-	cut.resize(roundi(cut.get_width() * SCALE), roundi(cut.get_height() * SCALE), Image.INTERPOLATE_BILINEAR)
-	# 透明度只留全有或全無, 看起來才像像素圖
-	var edge := Image.create(cut.get_width(), cut.get_height(), false, Image.FORMAT_RGBA8)
-	for y in cut.get_height():
-		for x in cut.get_width():
-			var c := cut.get_pixel(x, y)
-			if c.a >= 0.5:
-				edge.set_pixel(x, y, Color(c.r / c.a, c.g / c.a, c.b / c.a, 1.0))
-	# 燈籠光暈留下的小碎點: 不到 SPECK 格、和車身不相連的一小塊都清掉
-	var ow := edge.get_width()
-	var oh := edge.get_height()
-	var seen := PackedByteArray()
-	seen.resize(ow * oh)
-	for start in ow * oh:
-		if seen[start] == 1 or edge.get_pixel(start % ow, start / ow).a == 0.0:
-			continue
-		var blob: Array[int] = [start]
-		seen[start] = 1
-		var k := 0
-		while k < blob.size():
-			var i: int = blob[k]
-			k += 1
-			var x := i % ow
-			var y := i / ow
-			for j in [i - 1 if x > 0 else -1, i + 1 if x < ow - 1 else -1, i - ow if y > 0 else -1, i + ow if y < oh - 1 else -1]:
-				if j >= 0 and seen[j] == 0 and edge.get_pixel(j % ow, j / ow).a > 0.0:
-					seen[j] = 1
-					blob.append(j)
-		if blob.size() < SPECK:
-			for i in blob:
-				edge.set_pixel(i % ow, i / ow, Color(0, 0, 0, 0))
-	edge.save_png(ProjectSettings.globalize_path("res://assets/beast/wagon.png"))
-	print("source box ", x0, ",", y0, " - ", x1, ",", y1, "  out ", edge.get_size())
+	town = Image.load_from_file(ProjectSettings.globalize_path(TOWN))
+	dungeon = Image.load_from_file(ProjectSettings.globalize_path(DUNGEON))
+	town.convert(Image.FORMAT_RGBA8)
+	dungeon.convert(Image.FORMAT_RGBA8)
+	out = Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
+	# 車身: 先鋪紅色板子加深色外框, 再疊鐵條木樑兩層
+	out.fill_rect(Rect2i(DECK.position.x - 1, DECK.end.y, DECK.size.x + 2, 24), OUTLINE)
+	out.fill_rect(Rect2i(DECK.position.x, DECK.end.y + 1, DECK.size.x, 22), HULL)
+	# 鐵條木樑 (Tiny Dungeon 7, 6／8, 6)
+	for x in range(DECK.position.x, DECK.end.x, 16):
+		put(dungeon, Vector2i(7 if x % 32 == 0 else 8, 6), Vector2i(x, DECK.end.y - 2))
+		put(dungeon, Vector2i(8 if x % 32 == 0 else 7, 6), Vector2i(x, DECK.end.y + 10))
+	# 甲板: 木板 (Tiny Town 1, 6), 最左邊一格用有邊的 0, 6
+	for y in range(DECK.position.y, DECK.end.y, 16):
+		for x in range(DECK.position.x, DECK.end.x, 16):
+			put(town, Vector2i(0 if x == DECK.position.x else 1, 6), Vector2i(x, y))
+	# 欄杆: 後面、前面 (Tiny Town 9, 6), 左右 (11, 4)
+	for x in range(DECK.position.x, DECK.end.x, 16):
+		put(town, Vector2i(9, 6), Vector2i(x, DECK.position.y - 9))
+	for y in range(DECK.position.y - 6, DECK.end.y - 6, 16):
+		put(town, Vector2i(11, 4), Vector2i(DECK.position.x - 8, y))
+		put(town, Vector2i(11, 4), Vector2i(DECK.end.x - 8, y))
+	for x in range(DECK.position.x, DECK.end.x, 16):
+		if x != STAIRS_X:
+			put(town, Vector2i(9, 6), Vector2i(x, DECK.end.y - 9))
+	# 車頭: 拖桿 (Tiny Town 木頭 10, 8) 和紅旗 (Tiny Dungeon 5, 2)
+	put(town, Vector2i(10, 8), Vector2i(DECK.end.x + 2, DECK.end.y + 4))
+	put(dungeon, Vector2i(5, 2), Vector2i(DECK.end.x - 6, DECK.end.y - 4), true)
+	# 輪子, 再把梯子 (Tiny Dungeon 7, 5) 疊在最前面
+	for x in WHEELS:
+		wheel(Vector2i(x, WHEEL_Y))
+	put(dungeon, Vector2i(7, 5), Vector2i(STAIRS_X, DECK.end.y - 4))
+	put(dungeon, Vector2i(7, 5), Vector2i(STAIRS_X, DECK.end.y + 12))
+	out.save_png(ProjectSettings.globalize_path("res://assets/beast/wagon.png"))
+	print("wagon ", out.get_size())
 	quit()
+
+
+# 貼一格 16×16 的圖塊 (透明的地方不蓋掉底下); only_warm: 只留紅黃色的部分再描一圈外框 (旗子那格有石牆底)
+func put(sheet: Image, cell: Vector2i, at: Vector2i, only_warm := false) -> void:
+	var tile := sheet.get_region(Rect2i(cell * 16, Vector2i(16, 16)))
+	if only_warm:
+		var keep := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		for y in 16:
+			for x in 16:
+				var c := tile.get_pixel(x, y)
+				if c.a > 0.0 and c.r - c.b > 0.15:
+					keep.set_pixel(x, y, c)
+		tile = keep.duplicate()
+		for y in 16:
+			for x in 16:
+				if keep.get_pixel(x, y).a > 0.0:
+					continue
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var q: Vector2i = Vector2i(x, y) + d
+					if q.x >= 0 and q.y >= 0 and q.x < 16 and q.y < 16 and keep.get_pixelv(q).a > 0.0:
+						tile.set_pixel(x, y, OUTLINE)
+						break
+	out.blend_rect(tile, Rect2i(Vector2i.ZERO, tile.get_size()), at)
+
+
+# 輪子: 深色外框、鐵輪框、木頭輪面加 8 根輪輻、金色輪軸
+func wheel(center: Vector2i) -> void:
+	for y in range(-10, 11):
+		for x in range(-10, 11):
+			var d := Vector2(x, y).length()
+			var c := Color(0, 0, 0, 0)
+			if d <= 9.5:
+				c = OUTLINE
+			if d <= 8.5:
+				c = IRON
+			if d <= 7.0:
+				c = IRON_DARK
+			if d <= 6.0:
+				var angle := fposmod(atan2(y, x), PI / 4.0)
+				c = WOOD_DARK if angle < 0.22 or angle > PI / 4.0 - 0.22 else WOOD
+			if d <= 2.5:
+				c = OUTLINE
+			if d <= 1.6:
+				c = GOLD
+			if c.a > 0.0:
+				var p := center + Vector2i(x, y)
+				if Rect2i(Vector2i.ZERO, SIZE).has_point(p):
+					out.set_pixelv(p, c)
