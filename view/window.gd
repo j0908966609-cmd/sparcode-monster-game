@@ -61,6 +61,12 @@ func fit_window() -> void:
 	var area := DisplayServer.screen_get_usable_rect(window.current_screen)
 	var room := Vector2(area.size) - Vector2(40, 80)  # 留給標題列和邊框
 	var size := Vector2(window.size)
+	# 高解析螢幕 (例如 Retina Mac, 縮放 2.0): 預設的 1280x800 是像素, 在螢幕上只有一半大、字很小; 照螢幕縮放放大, 放不下的話下面會再縮回來
+	var dense := DisplayServer.screen_get_scale(window.current_screen)
+	if dense > 1.0:
+		size *= dense
+		window.size = Vector2i(size)
+		window.position = area.position + (area.size - window.size) / 2
 	if room.x <= 0 or room.y <= 0 or (size.x <= room.x and size.y <= room.y):
 		return
 	var k := minf(room.x / size.x, room.y / size.y)
