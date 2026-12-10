@@ -2,6 +2,8 @@
 rem 打開開發進度網頁 (Windows)：從 GitHub 抓最新的進度網頁, 用瀏覽器打開,
 rem 之後每分鐘再抓一次 (網頁自己也每分鐘重新載入)。關掉這個視窗就停止更新。
 chcp 65001 >nul
+rem 換成 UTF-8 後要重新啟動自己一次：cmd 讀到一半才換字碼頁，後面的中文行會被切壞, 跑出亂碼錯誤
+if not defined SPARCODE_UTF8 (set SPARCODE_UTF8=1& cmd /c "%~f0"& exit /b)
 cd /d "%~dp0"
 if defined SPARCODE_DIR cd /d "%SPARCODE_DIR%"
 rem 永遠用 main 上最新版的「看進度」來跑：這個資料夾裡的檔案可能是舊的
