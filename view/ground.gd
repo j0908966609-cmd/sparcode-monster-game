@@ -19,15 +19,15 @@ const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
 const LOOKS := {
 	"王國平原": {
 		"cells": [[Vector2i(0, 0), 70], [Vector2i(1, 0), 24], [Vector2i(2, 0), 4]],
-		"extra": [[Vector2i(5, 1), 3], [Vector2i(5, 2), 1]],  # 疊在草上的小東西 (嫩芽、蘑菇): [哪一格, 一大塊裡放幾個]
+		"extra": [[Vector2i(5, 1), 2]],  # 疊在草上的小東西 (嫩芽): [哪一格, 一大塊裡放幾個]
 		"tint": Color(1, 1, 1), "path": Color(0.9, 0.86, 0.8), "dark": 0.92, "light": 1.05,
-		"flowers": [Color("fff6d8"), Color("ffd45e"), Color("ff9db0"), Color("b8d8ff")], "flower_count": 150, "pebbles": 70,
+		"flowers": [Color("fff6d8"), Color("ffd45e"), Color("ff9db0"), Color("b8d8ff")], "flower_count": 60, "pebbles": 30,
 	},
 	"黑潮沼澤": {
 		"cells": [[Vector2i(0, 0), 80], [Vector2i(1, 0), 20]],
-		"extra": [[Vector2i(5, 1), 16], [Vector2i(5, 2), 14]],
+		"extra": [[Vector2i(5, 1), 6], [Vector2i(5, 2), 3]],
 		"tint": Color(0.5, 0.66, 0.64), "path": Color(0.6, 0.56, 0.56), "dark": 0.8, "light": 1.06,
-		"flowers": [Color("b9a8e0"), Color("8fd0c0")], "flower_count": 40, "pebbles": 110,
+		"flowers": [Color("b9a8e0"), Color("8fd0c0")], "flower_count": 20, "pebbles": 45,
 	},
 }
 
@@ -109,10 +109,10 @@ static func make_grass(sheet: Image, look: Dictionary) -> Image:
 		var at := Vector2i(rng.randi() % SIZE, rng.randi() % SIZE)
 		if wave(at.x * 2.0 + 90.0, at.y * 2.0) < 0.0:
 			continue
-		var petal: Color = look.flowers[rng.randi() % look.flowers.size()]
+		var petal: Color = (look.flowers[rng.randi() % look.flowers.size()] as Color).lerp(Color(0.45, 0.66, 0.3) * tint, 0.35)  # 花瓣偏一點草色: 小花是背景
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			dot(out, at + d, petal)
-		dot(out, at, Color("f2a83a"))
+		dot(out, at, Color("f2a83a").lerp(Color(0.45, 0.66, 0.3) * tint, 0.35))
 		dot(out, at + Vector2i(0, 2), ink)
 	for i in int(look.pebbles):  # 小碎石: 兩三個點, 底下一點陰影
 		var at := Vector2i(rng.randi() % SIZE, rng.randi() % SIZE)

@@ -107,12 +107,15 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 			for x in [-16, -6, 6, 16]:
 				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
 		g.draw_arc(at, 34, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
-		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
+		g.draw_string_outline(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 18, 4, Color(0.07, 0.05, 0.1))
+		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 18, Color("7fe0ff"))
 	else:
-		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
+		g.draw_string_outline(ThemeDB.fallback_font, at + Vector2(-40, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, 4, Color(0.07, 0.05, 0.1))
+		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
 
 
-# 野外的樹、灌木、蘑菇 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放
+# 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
+# 畫得淡、偏草地的顏色: 它們是背景, 不能和可以敲的樹、石頭、晶簇搶
 static func decor(g: Game, view: Rect2) -> void:
 	var gap := Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
@@ -124,22 +127,26 @@ static func decor(g: Game, view: Rect2) -> void:
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
 			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
-			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at)
+			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT)
 
 
-# 共鳴 (實驗): 巨獸周圍一圈是範圍; 英雄在裡面時, 有配到武器的塔會連一條線到英雄身上
-static func resonance(g: Game, now: float) -> void:
+const DECOR_TINT := Color(0.72, 0.9, 0.7, 0.5)
+
+
+# 共鳴 (實驗): 巨獸周圍一圈是範圍, 英雄在圈外時才畫 (提示要走回去; 在圈內左上角已經寫「共鳴中」)。
+# 英雄在裡面時, 有配到武器的塔連一條很淡的線到英雄身上 (哪把武器有配到, 左上角的武器格也有標)
+static func resonance(g: Game, _now: float) -> void:
 	var sim := g.sim
 	if sim.state != "play" or sim.towers.is_empty():
 		return
 	var on := Resonance.active(sim)
-	g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.28 if on else 0.1), 2)
+	if not on:
+		g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.14), 2)
 	for t: Sim.Tower in Resonance.linked(sim):
 		var from := sim.beast + D.SLOTS[t.slot] + Vector2(0, -20)
 		var color: Color = TOWER_COLORS[t.kind].lerp(Color(1.0, 0.85, 0.4), 0.4)
-		color.a = 0.35 + 0.2 * sin(now * 5.0 + t.slot)
-		g.draw_line(from, sim.hero, color, 3)
-		g.draw_circle(from.lerp(sim.hero, fmod(now * 0.8 + t.slot * 0.17, 1.0)), 4, Color(1, 1, 1, 0.8))  # 沿著線跑的光點
+		color.a = 0.16
+		g.draw_line(from, sim.hero, color, 2)
 
 
 const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色

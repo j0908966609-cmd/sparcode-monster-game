@@ -1,5 +1,6 @@
 extends RefCounted
-# 地上的東西: 晶簇、養分、經驗、寶箱、掉落的道具。會微微發光、上下浮動; 快消失的道具會閃。只管畫面, 不影響玩法。
+# 地上的東西: 晶簇、養分、經驗、寶箱、掉落的道具。寶箱和道具會發光、上下浮動 (少見、要讓人注意到); 快消失的道具會閃。
+# 養分和經驗數量多 (一局最多九百多顆), 所以不動、畫小一點。只管畫面, 不影響玩法。
 
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
@@ -15,7 +16,8 @@ static func twinkle(g: Game, at: Vector2, size: float, color: Color) -> void:
 	g.draw_rect(Rect2(at + Vector2(-1, -size), Vector2(2, size * 2.0)), color)
 
 
-# 晶簇: 底下一圈綠光一明一暗, 本體慢慢浮動, 旁邊有小亮點。同一份清單裡的樹和石頭照原樣畫
+# 晶簇: 底下一圈淡淡的綠光, 旁邊一顆小亮點 (本體不浮動: 它是長在地上的)。同一份清單裡的樹和石頭照原樣畫;
+# 英雄走近樹或石頭時, 底下才寫「木頭」「石頭」(敲了會拿到什麼)
 static func crystals(g: Game, now: float, seen: Rect2) -> void:
 	var img := Sprites.pick(Sprites.ITEMS, "晶簇")
 	var near := seen.grow(40.0)
@@ -23,7 +25,7 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		var p: Vector2 = c.pos
 		if not near.has_point(p):
 			continue
-		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
+		var glow := 0.9 + 0.1 * sin(now * 2.0 + p.x)
 		var kind: String = c.get("kind", "")
 		if kind != "":  # D-025 提議中: 樹、石頭 (不是晶簇, 不發光): 有素材圖畫圖, 沒有畫色塊
 			var raw := Sprites.pick(Sprites.ITEMS, kind)
@@ -41,48 +43,56 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 				g.draw_line(p + Vector2(-6, -6), p + Vector2(4, 6), Color("5c5c66"), 2.0)
 		elif not img.is_empty():
 			Units.oval(g, p + Vector2(0, 16), 18.0, 6.0, Color(0, 0, 0, 0.25))
-			Units.oval(g, p + Vector2(0, -4), 30.0 + 6.0 * glow, 30.0 + 6.0 * glow, Color(0.4, 1.0, 0.55, 0.1 + 0.1 * glow))
-			var shine := 0.9 + 0.2 * glow
-			Sprites.put(g, img, p + Vector2(0, roundf(sin(now * 2.0 + p.x) * 2.0)), false, Color(shine, shine, shine))
-			for i in 2:
-				var beat := now * 0.7 + p.x * 0.01 + i * 0.5
-				var t := fmod(beat, 1.0)  # 一顆亮點從亮起來到熄掉
-				var at := p + Vector2(0, -8) + Vector2.from_angle(p.x + i * 2.6 + floorf(beat) * 1.9) * 24.0
-				twinkle(g, at + Vector2(0, -8.0 * t), 5.0 * sin(t * PI), Color(0.85, 1.0, 0.85, sin(t * PI)))
+			Units.oval(g, p + Vector2(0, -4), 30.0, 30.0, Color(0.4, 1.0, 0.55, 0.13))
+			Sprites.put(g, img, p)
+			var beat := now * 0.7 + p.x * 0.01
+			var t := fmod(beat, 1.0)  # 一顆亮點從亮起來到熄掉
+			var at := p + Vector2(0, -8) + Vector2.from_angle(p.x + floorf(beat) * 1.9) * 24.0
+			twinkle(g, at + Vector2(0, -8.0 * t), 5.0 * sin(t * PI), Color(0.85, 1.0, 0.85, sin(t * PI)))
 		else:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
 		if c.hp < D.CRYSTAL_HP:
 			Draw.bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
-		if kind != "":  # 樹和石頭底下寫字, 和路邊裝飾分得出來
+		if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
 			var label := "木頭" if kind == "樹" else "石頭"
-			g.draw_string_outline(ThemeDB.fallback_font, p + Vector2(-30, 40), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
-			g.draw_string(ThemeDB.fallback_font, p + Vector2(-30, 40), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
+			g.draw_string_outline(ThemeDB.fallback_font, p + Vector2(-40, 44), label, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, 5, Color(0.07, 0.05, 0.1))
+			g.draw_string(ThemeDB.fallback_font, p + Vector2(-40, 44), label, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("f4ecd8"))
 
 
-# 養分和經驗: 上下浮動, 相鄰的幾顆錯開 (數量多, 每顆只畫一次; 浮動的高度每幀先算好 8 種輪流用)
-static func orbs(g: Game, now: float, seen: Rect2) -> void:
+const ORBS_MANY := 120  # 地上的養分加經驗超過這麼多顆: 畫小一半
+const LABEL_NEAR := 120.0  # 英雄離樹、石頭這麼近才顯示名字
+
+
+# 有沒有哪一位英雄在 p 旁邊
+static func close(g: Game, p: Vector2) -> bool:
 	var sim := g.sim
-	var bob: Array[Vector2] = []
-	for k in 8:
-		bob.append(Vector2(0, roundf(sin(now * 3.5 + k * 2.3) * 2.0)))
+	if sim.hero.distance_squared_to(p) < LABEL_NEAR * LABEL_NEAR:
+		return true
+	for m in sim.mates:
+		if (m.hero as Vector2).distance_squared_to(p) < LABEL_NEAR * LABEL_NEAR:
+			return true
+	return false
+
+
+# 養分和經驗: 不浮動 (幾百顆一起上下動, 整個畫面都在抖); 地上很多顆的時候畫小一半 (原本一律放大 2 倍, 和小怪差不多大, 蓋住怪)
+static func orbs(g: Game, _now: float, seen: Rect2) -> void:
+	var sim := g.sim
+	var many := sim.orbs.size() + sim.gems.size() > ORBS_MANY
+	var scale := 1 if many else 2
 	var orb_img := Sprites.pick(Sprites.ITEMS, "養分")
-	var i := 0
 	for o in sim.orbs:
-		i += 1
 		if seen.has_point(o):
 			if not orb_img.is_empty():
-				Sprites.put(g, orb_img, o + bob[i & 7])
+				Sprites.put(g, orb_img, o, false, Color.WHITE, false, scale)
 			else:
-				g.draw_circle(o + bob[i & 7], 6, Color("8cff7a"))
+				g.draw_circle(o, 4 if many else 6, Color("8cff7a"))
 	var gem_img := Sprites.pick(Sprites.ITEMS, "經驗")
-	i = 0
 	for gem in sim.gems:
-		i += 1
 		if seen.has_point(gem):
 			if not gem_img.is_empty():
-				Sprites.put(g, gem_img, gem + bob[i & 7])
+				Sprites.put(g, gem_img, gem, false, Color.WHITE, false, scale)
 			else:
-				g.draw_rect(Rect2(gem - Vector2(5, 5) + bob[i & 7], Vector2(10, 10)), Color("6ee7ff"))
+				g.draw_rect(Rect2(gem - Vector2(3, 3), Vector2(6, 6)) if many else Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
 
 
 # 寶箱: 金色箱子, 底下一圈金光一明一暗, 旁邊有小亮點往上飄
@@ -91,10 +101,9 @@ static func chest(g: Game, at: Vector2, now: float) -> void:
 		return
 	var glow := 0.5 + 0.5 * sin(now * 5.0)
 	Units.oval(g, at, 34.0 + glow * 8.0, 34.0 + glow * 8.0, Color(1.0, 0.85, 0.3, 0.14 + 0.1 * glow))
-	Units.oval(g, at, 22.0 + glow * 4.0, 22.0 + glow * 4.0, Color(1.0, 0.92, 0.55, 0.16))
 	Units.oval(g, at + Vector2(0, 18), 22.0, 7.0, Color(0, 0, 0, 0.3))
-	for i in 3:
-		var beat := now * 0.8 + i / 3.0
+	for i in 2:
+		var beat := now * 0.8 + i / 2.0
 		var t := fmod(beat, 1.0)
 		twinkle(g, at + Vector2(sin(i * 2.1 + floorf(beat) * 1.7) * 26.0, 6.0 - 40.0 * t), 5.0 * sin(t * PI), Color(1.0, 0.95, 0.6, sin(t * PI)))
 	var img := Sprites.pick(Sprites.ITEMS, "寶箱")
@@ -147,5 +156,5 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 			g.draw_line(p + Vector2(-11, -12), p + Vector2(11, -12), Color(Color("f1e3c4"), fade), 3)
 			g.draw_line(p + Vector2(-11, 12), p + Vector2(11, 12), Color(Color("f1e3c4"), fade), 3)
 	var font := ThemeDB.fallback_font
-	g.draw_string_outline(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
-	g.draw_string(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
+	g.draw_string_outline(font, base + Vector2(-40, 34), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, 5, Color(0.07, 0.05, 0.1, fade))
+	g.draw_string(font, base + Vector2(-40, 34), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color(Color("f4ecd8"), fade))

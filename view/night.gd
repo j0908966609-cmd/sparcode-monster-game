@@ -5,9 +5,9 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
 
-const BEAST_LIGHT := 340.0  # 巨獸身邊亮的範圍 (世界座標的距離)
-const HERO_LIGHT := 190.0
-const CRYSTAL_LIGHT := 95.0  # 晶簇自己發的一小圈光
+const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
+const HERO_LIGHT := 210.0
+const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
 const LIGHTS := 12  # 巨獸 + 最多 4 位英雄 + 畫面上的幾個晶簇
 const SPLIT_LIGHTS := 16  # 2 人分割畫面: 左右兩半各算各的光, 一半最多 8 個
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
@@ -44,8 +44,8 @@ void fragment() {
 	// 三層由下往上疊: 傍晚的橘、夜晚的暗、天亮的光
 	vec3 col = vec3(1.0, 0.4, 0.1);
 	float a = dusk * (0.26 + 0.1 * UV.y);
-	float night = clamp(dark * mix(0.68, 0.2, lit) + dark * edge * (0.14 + 0.06 * pulse), 0.0, 0.9);
-	vec3 tint = mix(vec3(0.04, 0.03, 0.17), vec3(0.14, 0.02, 0.19), edge);
+	float night = clamp(dark * mix(0.62, 0.14, lit) + dark * edge * (0.1 + 0.0 * pulse), 0.0, 0.9);
+	vec3 tint = mix(vec3(0.03, 0.03, 0.14), vec3(0.1, 0.02, 0.16), edge);
 	float both = night + a * (1.0 - night);
 	col = mix(col, tint, night / max(both, 0.0001));
 	a = both;
@@ -101,7 +101,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	var reach := PackedFloat32Array()
 	var power := PackedFloat32Array()
 	var side := PackedFloat32Array()
-	var flicker := 0.55 + 0.1 * sin(now * 3.0)
+	var flicker := 0.3  # 不閃 (原本 0.55 上下 0.1)
 	var parts := g.split.sights(g)  # 平常一塊; 2 人分割畫面時左右各一塊, 各算各的光 (view/split.gd)
 	var whole := parts.size() == 1
 	for i in parts.size():
