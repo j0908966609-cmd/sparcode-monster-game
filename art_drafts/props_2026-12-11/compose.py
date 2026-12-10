@@ -35,6 +35,8 @@ def add(n,fx,fy,flat=False):
 for n,cx,cy in [('ruin_chapel',9.5,23.6),('ruin_hut',18.5,27.0),('ruin_windmill',27.0,23.6),('ruin_wall_window',31.0,30.4),('ruin_gatehouse',43.0,26.6)]:
     fx,fy=cx*T,cy*T; add(n,fx,fy); houses.append(rect(n,fx,fy,6))
 def in_house(fx,fy): return any(inside(fx,fy,r) for r in houses)
+def in_tree(fx,fy):  # 草、花、石頭的腳不能落在樹畫出來的範圍裡, 不然會像長在樹冠上
+    return any(n.startswith(('tree','bush')) and inside(fx,fy,rect(n,x,y,4)) for n,x,y,f in placed)
 # 2. 森林: 森林地上密集的樹, 邊緣零星
 trees=['tree_m','tree_l','tree_m','tree_tall','tree_s']
 for _ in range(4000):
@@ -68,7 +70,7 @@ for _ in range(600):
     near_p=any(cell(fx,fy+dy*T)=='p' for dy in (-1,1))
     if c not in 'mo' or not (near_h or near_p or random.random()<0.05) or random.random()<0.5: continue
     n=random.choice(['stones_s','stones_m','mossy_rock']+(['pillar_broken','amphora','stones_m'] if near_h else []))
-    if in_house(fx,fy) or not ok_ground(n,fx,fy,'mo',6) or not free(fx,fy,60,['stones','mossy','pillar','amphora']) or not free(fx,fy,30): continue
+    if in_house(fx,fy) or in_tree(fx,fy) or not ok_ground(n,fx,fy,'mo',6) or not free(fx,fy,60,['stones','mossy','pillar','amphora']) or not free(fx,fy,30): continue
     add(n,fx,fy)
 for fx,fy in [(8*T,21.5*T),(12*T,22.3*T),(7*T,24.6*T)]: add('flagstones',fx,fy,True)
 # 5. 草叢: 能多就多。草地上到處都有, 林邊、水邊、廢墟旁更密
@@ -90,7 +92,7 @@ for _ in range(30000):
     elif random.random()<0.02:
         n=random.choice(flowers)
     else: n=random.choice(grass)
-    if in_house(fx,fy) or not ok_ground(n,fx,fy,'mfo',4): continue
+    if in_house(fx,fy) or in_tree(fx,fy) or not ok_ground(n,fx,fy,'mfo',4): continue
     if any(cell(fx+dx,fy-2) in 'tp' for dx in (-spr(n).width/2,spr(n).width/2)): continue
     if not free(fx,fy,30): continue
     add(n,fx,fy, n in ('grass_low','grass_patch','clover'))
@@ -99,9 +101,9 @@ for cx,cy in [(6,7),(36,21)]:  # 只留兩片花圃
     k=random.choice(flowers[:5])
     for _ in range(7):
         fx,fy=(cx+random.uniform(-1.6,1.6))*T,(cy+random.uniform(-1.2,1.2))*T
-        if cell(fx,fy-3)=='m' and not in_house(fx,fy) and free(fx,fy,20): add(k,fx,fy)
+        if cell(fx,fy-3)=='m' and not in_house(fx,fy) or in_tree(fx,fy) and free(fx,fy,20): add(k,fx,fy)
 # 畫: 先平的 (貼地), 再其他依腳底 y 排序
-base=Image.open('source/terrain_full.png').convert('RGBA')
+base=Image.open('source/terrain.png').convert('RGBA')
 for n,fx,fy,flat in sorted(placed,key=lambda p:(not p[3],p[2],p[1])):
     s=spr(n); base.alpha_composite(s,(int(fx-s.width/2),int(fy-s.height)))
 base=base.crop((0,0,1520,1024))  # 最右半格是地圖外的空白

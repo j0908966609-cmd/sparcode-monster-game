@@ -1,42 +1,33 @@
-map: 暗潮紀元 地形測試 B（32x32 正面俯視）  (9947af64-33a1-4b5a-8334-28a5589e341a)
-bounds: x -3..49, y -3..32   tile size: 32px   painted cells: 1764
-legend: t=tranquil lake water in muted soft blue-green with gentle ripples, rendered in flat solid color with no gradients or shadows | m=muted olive green meadow grass with soft painterly texture and subtle darker tufts, rendered in flat solid color with no gradients or shadows | p=packed earth path featuring a muted warm brown earthen surface with scattered fine gravel, moderate surface texture, gentle colour variation, and basic shading with simple soft shadows | f=forest floor of damp dark soil with a dense scatter of muted brown fallen leaves and soft patches of olive moss, gentle tonal variation and flat uniform color without gradients | o=old cracked flagstone floor in muted grey-beige with moss in the deep gaps, featuring flat uniform color and no gradients or shadows | .=empty
-     0         1         2         3         4       
-     012345678901234567890123456789012345678901234567
-   0 mmtttmmmmmmmmmmmmmmmmmmmmmmmmmmmmffffffmmmmmmmmm
-   1 mmtttmmmmmmmmmmmmmmmmmmmmmmmmmffffffffffffmmmmmm
-   2 mmmttmmmmmmmmmmmmmmmmmmmmmmmmffffffffffffffmmmmm
-   3 mmmtttttmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmmmm
-   4 mmmmtttttttmmmmmmmmmmmmmmmmffffffffffffffffmmmmm
-   5 mmmmmmmtttttttmmmmmmmttttmmmfffffffffffffffmmmmm
-   6 mmmmmmmmmmttttttmmmmttttttmmmffffffffffffffmmmmm
-   7 mmmmmmmmmmmmmtttttmttttttttmmmffffffffffffmmmmmm
-   8 mmmmmmmmmmmmmmmttttttttttttmmmmmmffffffmmmmmmmmm
-   9 mmmmmmmmmmmmmmmmmttttttttttmmmmmmmmmmmmmmmmmmmmm
-  10 mmmmmmmmmmmmmmmmmmmtttttttttmmmmmtmmmmmmmtmmmmmm
-  11 mmmmmmmmmmmmmmmmmmmmtttttttttttttttttttttttttttt
-  12 mmmmmmmmmmmmmmmmmmmmmttttmmmtttttttttttttttttttt
-  13 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmtmmmmmmmtmmmmmmtttt
+   0 mmmtttmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
+   1 mmmtttmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
+   2 mmmtttmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
+   3 mmmtttmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
+   4 mmmtttmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
+   5 mmmtttmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
+   6 mmmtttttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+   7 mmmtttttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+   8 mmmtttttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+   9 mmmmmmmmmmmmmmmttttttttttttttttttttttttttttttttt
+  10 mmmmmmmmmmmmmmmttttttttttttttttttttttttttttttttt
+  11 mmmmmmmmmmmmmmmttttttttttttttttttttttttttttttttt
+  12 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  13 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
   14 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  15 pppppppppmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  16 pppppppppppppppppppppmmmmmppppppppppppmmmmmmpppp
-  17 pppppppppppppppppppppppppppppppppppppppppppppppp
-  18 mmmmmmmmmppppppppppppppppppppppppppppppppppppppp
-  19 mmmmmmmmmmmmmmmmmmmmpppppppmmmmmmmmmmmpppppppmmm
-  20 mmmmmmmmoooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  21 mmmmmmmoooooommmmmmmmmmmmmmmmmmmmmmttmmmmmmmmmmm
-  22 mmmmmmoooooooommmmmmmmmmmmmmmmmmmmttttmmmmmmmmmm
-  23 mmmmmmoooooooommmmmmmmmmmmmmmmmmmttttttmmmmmmmmm
-  24 mmmmmmmoooooommmmmmmmmmmmmmmmmmmmttttttmmmmmmmmm
-  25 mmfmmmmmoooommmmmmmmmmmmmmmmmmmmmmttttmmmmmmmmmm
-  26 mfffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmttmmmmmmmmmmm
-  27 fffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  28 fffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  29 fffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  30 mfffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  31 mmfmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-
-hint: edit_map(map_id="9947af64-33a1-4b5a-8334-28a5589e341a", ops=[{"op":"path","terrain":"tranquil lake water in muted soft blue-green with gentle ripples, rendered in flat solid color with no gradients or shadows","points":[[x1,y1],[x2,y2]],"width":3}])
-
-gameplay layers: none — the game decides what blocks movement from the terrain names alone.
-hint: edit_map_areas(map_id="9947af64-33a1-4b5a-8334-28a5589e341a", action="add", name="Non-walkable", terrains=["tranquil lake water in muted soft blue-green with gentle ripples, rendered in flat solid color with no gradients or shadows"], walkable=false)
+  15 pppppppppppppppmmmmmmmmmpppppppppppppppmmmmmmmmm
+  16 pppppppppppppppmmmmmmmmmpppppppppppppppmmmmmmmmm
+  17 pppppppppppppppmmmmmmmmmpppppppppppppppmmmmmmmmm
+  18 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmpppppppppppp
+  19 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmpppppppppppp
+  20 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmpppppppppppp
+  21 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  22 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  23 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  24 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  25 ffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  26 ffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  27 ffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  28 ffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  29 ffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  30 ffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  31 ffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+  32 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm

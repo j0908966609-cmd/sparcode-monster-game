@@ -50,6 +50,10 @@ for k,(n,wgt) in enumerate(NAMES):
         rgb=np.asarray(small(arr)); al=blob_alpha(k*2+len(suf))
         Image.fromarray(np.dstack([rgb,al]),'RGBA').save(f'tiles/patch_{n}{suf}.png'); weights[f'patch_{n}{suf}']=wgt
 small(G).save('tiles/grass_base.png')
+# 32x32 版: 基準草地切成 3x3 塊, 地圖第 (x, y) 格放 grass32_r{y%3}c{x%3} 就和 96 的版本一模一樣、無縫
+gb=Image.open('tiles/grass_base.png')
+for r in range(3):
+    for c in range(3): gb.crop((c*32,r*32,c*32+32,r*32+32)).save(f'tiles/grass32_r{r}c{c}.png')
 json.dump(weights,open('tiles/weights.json','w'),indent=1)
 # 示範: 基準草地鋪滿, 再隨機疊貼片 (平均每塊 1.3 片)
 import random
