@@ -1,6 +1,6 @@
 extends RefCounted
 # 巨獸 (或 D-027 提議中的戰車: 有戰車圖就畫戰車) 和背上的塔。白天走路時身體有起伏; 晚上趴下休息 (腳收起來、眼睛半閉, 被咬的時候會睜開);
-# 受傷時殼上出現裂痕 (血量 60% 以下)、再傷就冒煙 (30% 以下); 空的塔位是一塊石座。只管畫面, 不影響玩法。
+# 受傷時殼上出現裂痕 (血量 60% 以下)、再傷就冒煙 (30% 以下, 一處); 空的塔位是一塊石座。只管畫面, 不影響玩法。
 # 圖的格子見 assets/beast/make_beast.py, 遊戲裡放大 3 倍。
 
 const D := preload("res://data.gd")
@@ -14,7 +14,7 @@ const CRACKED := 0.6  # 血量比例低於這個: 殼上有裂痕
 const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
 const LIE_DOWN := 1.2  # 趴下 (或站起來) 要幾秒
 const DROP := 12.0  # 趴下時身體往下沉多少
-const SMOKE := [Vector2(-150, -40), Vector2(60, -76), Vector2(118, 24)]  # 冒煙的地方 (相對巨獸中心)
+const SMOKE := [Vector2(-150, -40), Vector2(60, -76), Vector2(118, 24)]  # 現在只用中間那一處  # 冒煙的地方 (相對巨獸中心)
 const WAGON_SMOKE := [Vector2(-170, 10), Vector2(40, -70), Vector2(170, 20)]  # 戰車冒煙的地方
 const BUILT := &"built"  # 記在塔身上: 畫面第一次看到它的時間 (剛蓋好時從上面落下來)
 
@@ -87,12 +87,11 @@ static func draw(g: Game, now: float) -> void:
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
 	cargo(g, Vector2(0, body), wagon != null)
 	slots(g, now, Vector2(0, body), art)
-	if hurt < CRACKED:
-		for i in smoke.size() if hurt < BROKEN else 1:
-			for k in 3:
-				var t := fmod(now * 0.45 + k / 3.0 + i * 0.21, 1.0)  # 一團煙從冒出來到散掉
-				var at: Vector2 = b + smoke[i] + Vector2(sin(now * 1.3 + k * 2.0 + i) * 6.0 - 26.0 * t, body - 64.0 * t)
-				Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.4 * (1.0 - t) * minf(1.0, t * 6.0)))
+	if hurt < BROKEN:  # 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)
+		for k in 3:
+			var t := fmod(now * 0.45 + k / 3.0, 1.0)  # 一團煙從冒出來到散掉
+			var at: Vector2 = b + smoke[1] + Vector2(sin(now * 1.3 + k * 2.0) * 6.0 - 26.0 * t, body - 64.0 * t)
+			Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.32 * (1.0 - t) * minf(1.0, t * 6.0)))
 	Draw.bar(g, b + Vector2(0, -120), 160, hurt, Color("ffb347"))
 
 
@@ -130,7 +129,6 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
-	var night := sim.night
 	for i in D.SLOTS.size():
 		var at := (sim.slot_pos(i) + shift).round()
 		var t: Sim.Tower = sim.tower_at(i)
@@ -141,7 +139,7 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 			if art == null:
 				g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 				continue
-			g.draw_rect(Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.25 + 0.2 * sin(now * 2.5 + i)))  # 凹槽裡的暖光: 這裡可以蓋塔
+			g.draw_rect(Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.3))  # 凹槽裡的暖光 (不閃): 這裡可以蓋塔
 			if near:  # 有人站在旁邊: 亮一圈, 上面一個跳動的加號
 				g.draw_arc(at + Vector2(0, 4), 26, 0, TAU, 24, Color(1, 0.95, 0.7, 0.6 + 0.3 * sin(now * 6.0)), 3)
 				var mark := at + Vector2(0, -20.0 + roundf(sin(now * 6.0) * 3.0))
@@ -167,9 +165,6 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 			else:
 				Sprites.put(g, Sprites.TOWER_BASE, top)
 			Sprites.put(g, img, top)
-			if night:  # 晚上: 塔頂的東西旁邊一點暖光, 忽明忽暗
-				var flick := 0.75 + 0.25 * sin(now * 9.0 + i * 2.0) * sin(now * 5.3 + i)
-				Units.oval(g, top + Vector2(0, -28), 20.0, 20.0, Color(1.0, 0.8, 0.45, 0.16 * flick))
 			for l in t.lv:
 				g.draw_rect(Rect2(base + Vector2(-15 + l * 11, 12), Vector2(8, 8)), Color("14101c"))
 				g.draw_rect(Rect2(base + Vector2(-14 + l * 11, 13), Vector2(6, 6)), Color("ffd45e"))

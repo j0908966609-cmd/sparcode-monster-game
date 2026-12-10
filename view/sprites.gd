@@ -71,11 +71,10 @@ const PEOPLE := {
 # 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
 const DECOR := [
 	{"sheet": "town", "cell": Vector2i(5, 0), "scale": 3},  # 灌木
-	{"sheet": "town", "cell": Vector2i(5, 2), "scale": 2},  # 紅蘑菇
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
 ]
 const DECOR_GAP := 220.0
-const DECOR_CHANCE := 30  # 每格有幾 % 放東西
+const DECOR_CHANCE := 16  # 每格有幾 % 放東西 (原本 30, 還有紅蘑菇: 太密, 而且紅色和怪、道具搶)
 
 # 塔 = 塔身 (每種塔共用) + 頂上一個代表這種塔的圖。滿級: 底下多墊一層 TOWER_RAISE、頂上的圖加金邊
 const TOWER_BASE := {"sheet": "town", "cell": Vector2i(6, 8), "scale": 2, "offset": Vector2(0, -6)}  # 有城垛的塔頂
