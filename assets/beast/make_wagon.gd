@@ -1,6 +1,7 @@
 # 戰車圖 (D-027 提議中): 用 Tiny Town／Tiny Dungeon 的圖塊拼出移動堡壘, 存成 wagon.png (原尺寸, 遊戲裡放大 3 倍)
 # 設計參考成員二給的戰車圖: 木甲板加欄杆、鐵條木樑的車身、四個輪子、中間有梯子、車頭掛旗子和拖桿
 # 三包裡沒有輪子: 輪子照素材包的配色一格一格畫
+# 也一起拼戰車前面的馬車 cart.png (D-028 提議中)
 # 跑法: godot --headless --path . -s assets/beast/make_wagon.gd
 extends SceneTree
 
@@ -11,6 +12,10 @@ const DECK := Rect2i(16, 8, 112, 32)  # 甲板: 7 × 2 格; 中心要對齊 data
 const STAIRS_X := 64  # 前面欄杆在這一格斷開放梯子
 const WHEELS := [30, 50, 94, 114]  # 輪子中心的 x
 const WHEEL_Y := 60
+const CART_SIZE := Vector2i(84, 50)
+const CART_DECK := Rect2i(8, 14, 64, 16)  # 馬車甲板: 4 × 1 格
+const CART_WHEELS := [22, 58]
+const CART_WHEEL_Y := 39
 const OUTLINE := Color("2b1d24")
 const IRON := Color("9ba3b8")
 const IRON_DARK := Color("5d6379")
@@ -60,7 +65,31 @@ func _initialize() -> void:
 	put(dungeon, Vector2i(7, 5), Vector2i(STAIRS_X, DECK.end.y + 12))
 	out.save_png(ProjectSettings.globalize_path("res://assets/beast/wagon.png"))
 	print("wagon ", out.get_size())
+	cart()
 	quit()
+
+
+# D-028 提議中: 戰車前面的馬車 (載救回來的人和木頭、石頭): 和戰車同樣的做法, 甲板 4 格寬 1 格深、兩個輪子
+func cart() -> void:
+	out = Image.create(CART_SIZE.x, CART_SIZE.y, false, Image.FORMAT_RGBA8)
+	var deck := CART_DECK
+	out.fill_rect(Rect2i(deck.position.x - 1, deck.end.y, deck.size.x + 2, 16), OUTLINE)
+	out.fill_rect(Rect2i(deck.position.x, deck.end.y + 1, deck.size.x, 14), HULL)
+	for x in range(deck.position.x, deck.end.x, 16):
+		put(dungeon, Vector2i(7 if x % 32 == 0 else 8, 6), Vector2i(x, deck.end.y - 2))
+	for x in range(deck.position.x, deck.end.x, 16):
+		put(town, Vector2i(0 if x == deck.position.x else 1, 6), Vector2i(x, deck.position.y))
+	for x in range(deck.position.x, deck.end.x, 16):
+		put(town, Vector2i(9, 6), Vector2i(x, deck.position.y - 9))
+	put(town, Vector2i(11, 4), Vector2i(deck.position.x - 8, deck.position.y - 6))
+	put(town, Vector2i(11, 4), Vector2i(deck.end.x - 8, deck.position.y - 6))
+	for x in range(deck.position.x, deck.end.x, 16):
+		put(town, Vector2i(9, 6), Vector2i(x, deck.end.y - 9))
+	put(town, Vector2i(10, 8), Vector2i(deck.end.x - 2, deck.end.y))  # 拖桿 (接馬)
+	for x in CART_WHEELS:
+		wheel(Vector2i(x, CART_WHEEL_Y))
+	out.save_png(ProjectSettings.globalize_path("res://assets/beast/cart.png"))
+	print("cart ", out.get_size())
 
 
 # 貼一格 16×16 的圖塊 (透明的地方不蓋掉底下); only_warm: 只留紅黃色的部分再描一圈外框 (旗子那格有石牆底)
@@ -107,5 +136,5 @@ func wheel(center: Vector2i) -> void:
 				c = GOLD
 			if c.a > 0.0:
 				var p := center + Vector2i(x, y)
-				if Rect2i(Vector2i.ZERO, SIZE).has_point(p):
+				if Rect2i(Vector2i.ZERO, out.get_size()).has_point(p):
 					out.set_pixelv(p, c)

@@ -58,8 +58,9 @@ static func world(g: Game) -> void:
 	Items.orbs(g, now, small)
 	for at in sim.chests:
 		Items.chest(g, at, now)
-	if not sim.trapped.is_empty():
-		npc(g, sim.trapped, now)
+	for site in sim.sites:  # D-028 提議中: 破屋、牢籠和救出來跟著走的人
+		if seen.grow(120.0).has_point(site.pos):
+			npc(g, site, now)
 	for p in sim.pickups:
 		Items.pickup(g, p, now)
 	Units.enemies(g, seen)  # 怪 (view/units.gd)
@@ -83,26 +84,41 @@ static func world(g: Game) -> void:
 	fx(g)
 
 
-# D-018 提議中: 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
+# D-028 提議中: 野外的破屋 (遊民、獵戶) 和牢籠 (士兵、老兵)。還關著時畫屋子或籠子和救援進度圈, 救出來後只畫人跟著走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
-	var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
-	if not who.is_empty():
-		Sprites.put(g, who, at)
+	var font := ThemeDB.fallback_font
+	if t.state == "follow":
+		Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
+		if not who.is_empty():
+			Sprites.put(g, who, at + Vector2(0, -1.0 if sin(now * 10.0) > 0.0 else 0.0))
+		else:
+			g.draw_circle(at, 10, Color("7fe0ff"))
+		g.draw_string_outline(font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, 4, Color(0.07, 0.05, 0.1))
+		g.draw_string(font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
+		return
+	if t.kind == "破屋":
+		if Sprites.sheet("town") != null:
+			for part: Array in Sprites.RUIN:
+				Sprites.put(g, {"sheet": "town", "cell": part[0], "scale": 3}, at + part[1], false, Sprites.RUIN_TINT)
+			Sprites.put(g, Sprites.RUIN_DEBRIS, at + Vector2(62, 18))
+		else:
+			g.draw_rect(Rect2(at + Vector2(-48, -60), Vector2(96, 84)), Color("6b5a48"))
+			g.draw_rect(Rect2(at + Vector2(6, -14), Vector2(26, 38)), Color("2a2026"))
 	else:
-		g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
-		g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
-	if not t.free:
+		var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
+		if not who.is_empty():
+			Sprites.put(g, who, at)
 		if not cage.is_empty():
-			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.55))  # 半透明: 看得到籠子裡的人
+			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.6))  # 半透明: 看得到籠子裡的人
 		else:
 			for x in [-16, -6, 6, 16]:
-				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
-		g.draw_arc(at, 34, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
-		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
-	else:
-		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
+				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)
+		g.draw_string_outline(font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, 4, Color(0.07, 0.05, 0.1))
+		g.draw_string(font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
+	if t.t > 0.0:
+		g.draw_arc(at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
 
 
 # 野外的樹、灌木、蘑菇 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放

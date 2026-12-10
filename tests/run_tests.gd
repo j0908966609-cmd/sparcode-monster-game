@@ -1232,7 +1232,7 @@ func _initialize() -> void:
 		s.wave_cd = 999.0
 		s.fill_cd = 999.0
 		s.hero = s.beast + Vector2(0, 2000)
-		add(s, "爬行者", s.beast + Vector2(0, D.BEAST_BODY.end.y + D.ENEMIES["爬行者"].size + 2.0))  # 貼在車身下緣外面
+		add(s, "爬行者", s.beast + Vector2(0, D.BEAST_BODY[0].end.y + D.ENEMIES["爬行者"].size + 2.0))  # 貼在車身下緣外面
 		var beast_was := s.beast_hp
 		load("res://logic/enemies.gd").move(s, 1.0)
 		bites.append(beast_was - s.beast_hp)
@@ -1251,10 +1251,9 @@ func _initialize() -> void:
 	var beast_was := s.beast_hp
 	for k in 400:
 		load("res://logic/enemies.gd").move(s, 0.05)
-	var body := D.BEAST_BODY
-	body.position += s.beast
-	check(crowd.all(func(e: Sim.Enemy) -> bool: return not body.grow(D.ENEMIES["重甲"].size - 1.0).has_point(e.pos)), "打巨獸的怪停在車身外面, 不疊到車上")
-	check(not body.grow(D.ENEMIES["爬行者"].size - 1.0).has_point(inside.pos), "在車身裡面的怪會走到車身外面")
+	var overlaps := func(e: Sim.Enemy) -> bool: return D.BEAST_BODY.any(func(part: Rect2) -> bool: return part.grow(D.ENEMIES[e.kind].size - 1.0).has_point(e.pos - s.beast))
+	check(not crowd.any(overlaps), "打巨獸的怪停在車身 (戰車和馬車) 外面, 不疊到車上")
+	check(not overlaps.call(inside), "在車身裡面的怪會走到車身外面")
 	check(s.beast_hp < beast_was, "停在車身外面的怪咬得到巨獸")
 
 	# 同螢幕多人 (D-019 提議中)
@@ -1360,41 +1359,89 @@ func check_same_as_before() -> void:
 		check(false, "加速過的查詢和原本的寫法結果不一樣: %s" % diff)
 
 
-# D-018 提議中: 救 NPC 三種救法與收容所
+# D-018／D-028 提議中: 野外的破屋、牢籠、擄人怪, 救回的人坐上馬車; 收容所
 func npc_tests() -> void:
+	var Npc = load("res://logic/npc.gd")
 	var s := fresh()
 	s.step(0.1, Vector2.ZERO)
-	check(s.trapped.is_empty(), "沒開 NPC 時不會出現被困的人")
+	check(s.sites.is_empty(), "沒開 NPC 時野外沒有破屋和牢籠")
 	s = fresh()
 	s.npc_on = true
 	s.step(0.1, Vector2.ZERO)
-	check(not s.trapped.is_empty() and not s.trapped.free, "第 1 天路邊出現被困的獵戶")
-	s.hero = s.trapped.pos
-	for i in 32:
-		s.enemies = []
-		s.step(0.1, Vector2.ZERO)
-	check(s.trapped.free, "站旁邊 3 秒救出獵戶")
-	check(not s.rescued.has("獵戶"), "還沒帶回巨獸不算")
+	check(s.sites.size() == 1 and s.sites[0].kind == "破屋" and s.sites[0].who == "獵戶", "第一處是破屋, 裡面是獵戶")
+	check(absf(s.sites[0].pos.y - s.beast.y) >= D.SITE_SIDE.x, "破屋離巨獸走的路比晶簇遠, 要特地走過去")
+	var cart := Vector2(380, 60)  # 戰車前面的馬車上 (相對巨獸)
+	var free_one := func(sim: Sim, site: Dictionary) -> void:
+		for i in 32:
+			sim.enemies.clear()
+			sim.hero = site.pos
+			sim.step(0.1, Vector2.ZERO)
+	free_one.call(s, s.sites[0])
+	check(s.sites[0].state == "follow" and s.wood == D.HOUSE_WOOD, "在破屋前待 3 秒帶出獵戶, 順便撿到木頭")
+	check(not s.rescued.has("獵戶"), "還沒帶到馬車不算")
 	for i in 100:
-		s.enemies = []
-		s.hero = s.beast
+		s.enemies.clear()
+		s.hero = s.beast + cart
 		s.step(0.1, Vector2.ZERO)
-	check(s.rescued.has("獵戶") and s.trapped.is_empty(), "獵戶跟著英雄回到巨獸身邊才算救回")
+	check(s.rescued.has("獵戶") and s.riders == ["獵戶"] and s.sites.all(func(x: Dictionary) -> bool: return x.state == "closed"), "獵戶跟著英雄走到馬車就坐上去, 算救回")
 
 	s = fresh()
 	s.npc_on = true
 	s.known = ["獵戶"]
 	s.step(0.1, Vector2.ZERO)
-	check(s.trapped.who == "國民", "救過獵戶之後, 路邊被困的是一般國民")
-	s.hero = s.trapped.pos
-	for i in 32:
-		s.enemies.clear()
-		s.step(0.1, Vector2.ZERO)
+	check(s.sites[0].who == "遊民", "救過獵戶之後, 破屋裡是遊民")
+	free_one.call(s, s.sites[0])
 	for i in 100:
 		s.enemies.clear()
-		s.hero = s.beast
+		s.hero = s.beast + cart
 		s.step(0.1, Vector2.ZERO)
-	check(s.citizens == 1 and s.rescued.is_empty(), "救回一般國民記在國民人數, 不算 NPC")
+	check(s.citizens == 1 and s.rescued.is_empty() and s.riders == ["遊民"], "遊民坐上馬車, 記在國民人數 (回王城才有用), 不算 NPC")
+
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	s.beast.x += D.SITE_GAP  # 往前走一段, 前方多一處
+	s.step(0.1, Vector2.ZERO)
+	var jail: Dictionary = s.sites.back()
+	check(jail.kind == "牢籠" and jail.who == "老兵", "破屋、牢籠輪流出現, 第一個牢籠關著老兵")
+	s.enemies.clear()
+	s.hero = jail.pos + Vector2(D.GUARD_WAKE - 20.0, 0)
+	s.step(0.01, Vector2.ZERO)
+	check(s.enemies.size() == D.GUARD_BASE + s.day, "走近牢籠時出現看守的怪")
+	free_one.call(s, jail)
+	for i in 100:
+		s.enemies.clear()
+		s.hero = s.beast + cart
+		s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("老兵"), "打開牢籠帶回老兵")
+	var guarded := 0
+	for site in s.sites:
+		guarded += int(site.guarded)
+	check(guarded == 0, "看守只出現一次")
+
+	s = fresh()
+	s.npc_on = true
+	s.known = ["老兵"]
+	s.sites = [{"pos": s.beast + Vector2(300, 700), "kind": "牢籠", "who": Npc.resident(s, "牢籠"), "t": 0.0, "state": "closed", "guarded": true}]
+	s.site_next = s.beast.x + 99999.0
+	check(s.sites[0].who == "士兵", "救過老兵之後, 牢籠裡是士兵")
+	free_one.call(s, s.sites[0])
+	for i in 100:
+		s.enemies.clear()
+		s.hero = s.beast + cart
+		s.step(0.1, Vector2.ZERO)
+	check(s.riders == ["士兵"] and s.citizens == 1, "士兵坐上馬車, 回王城也變國民")
+	var hits := []
+	for soldiers in [0, 1]:
+		var t := fresh()
+		t.riders.assign(["士兵"] if soldiers else [])
+		t.stored = 99
+		t.hero = t.slot_pos(0)
+		t.build("箭塔")
+		var foe := add(t, "重甲", t.slot_pos(0) + Vector2(60, 0), 9999.0)
+		load("res://logic/towers.gd").run(t, 0.01)
+		hits.append(9999.0 - foe.hp)
+	check(hits[0] > 0.0 and is_equal_approx(hits[1], hits[0] * (1.0 + D.SOLDIER_TOWER)), "馬車上每位士兵讓塔的傷害 +%d%%" % roundi(D.SOLDIER_TOWER * 100.0))
 
 	s = fresh()
 	s.npc_on = true
@@ -1403,32 +1450,31 @@ func npc_tests() -> void:
 	s.hero = s.beast + Vector2(0, 100)
 	for i in 32:
 		s.enemies.clear()
-		s.mates[0].hero = s.trapped.pos
+		s.mates[0].hero = s.sites[0].pos
 		s.step(0.1, Vector2.ZERO)
-	check(s.trapped.free, "多人: 2P 也能把被困的人救出來")
+	check(s.sites[0].state == "follow", "多人: 2P 也能把人救出來")
 	for i in 100:
 		s.enemies.clear()
-		s.mates[0].hero = s.beast
+		s.mates[0].hero = s.beast + cart
 		s.step(0.1, Vector2.ZERO)
-	check(s.rescued.has("獵戶"), "多人: 跟著 2P 回到巨獸身邊也算")
+	check(s.rescued.has("獵戶"), "多人: 跟著 2P 走到馬車也算")
 	s = fresh()
 	s.npc_on = true
 	s.step(0.1, Vector2.ZERO)
-	s.day = 2
+	s.beast.x = s.sites[0].pos.x + 1600.0
+	s.site_next = s.beast.x + 99999.0
 	s.step(0.1, Vector2.ZERO)
-	check(s.trapped.day == 2, "沒救出來的人隔天不見, 換一位新的")
+	check(s.sites.is_empty(), "沒去找的破屋被甩在後面太遠就錯過了")
 	s = fresh()
 	s.npc_on = true
 	s.known = ["獵戶"]
 	s.day = 2
 	s.step(0.1, Vector2.ZERO)
 	check(s.captor != null and s.captor.kind == D.CAPTOR, "第 2 天出現擄人怪")
+	check(s.alert == "" or not s.alert.contains("擄人怪"), "擄人怪出現時不廣播位置")
 	s.hurt(s.captor, 99999.0)
 	s.step(0.1, Vector2.ZERO)
-	check(s.rescued.has("藥師") and s.captor == null, "打倒擄人怪救回藥師")
-	s.day = D.VETERAN_NIGHT + 1
-	s.step(0.1, Vector2.ZERO)
-	check(s.rescued.has("老兵"), "撐過第 3 晚老兵來投靠")
+	check(s.rescued.has("藥師") and s.captor == null and s.riders.has("藥師"), "打倒擄人怪救回藥師, 坐上馬車")
 
 	var progress := {"bones": 200, "rescued": ["藥師"], "perks": []}
 	check(not Meta.buy_perk(progress, "老兵"), "沒救回的人不能買")

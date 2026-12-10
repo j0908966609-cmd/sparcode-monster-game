@@ -634,7 +634,7 @@ func fill_shelter() -> void:
 			b.disabled = owned or g.progress.bones < info.cost
 		p.add_child(row)
 	# D-020 提議中: 救回的國民派去工作
-	var folk := text("國民 %d 位（閒著 %d 位）　　白天路邊被困的國民救回巨獸身邊就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 16)
+	var folk := text("國民 %d 位（閒著 %d 位）　　野外破屋的遊民、牢籠的士兵帶回馬車就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 16)
 	folk.add_theme_color_override("font_color", UI.BRIGHT)
 	p.add_child(folk)
 	for job in D.JOBS:

@@ -1,7 +1,8 @@
 extends RefCounted
-# D-018 提議中：野外救 NPC。三位各用一種救法:
-# 獵戶 = 路邊救出來帶回巨獸 (之後每天路邊還有一般國民可以救); 藥師 = 打倒抓著他的擄人怪; 老兵 = 撐過第 3 晚自己來投靠
-# 救到的記在 s.rescued, 一局結束 (贏或輸, 放棄不算) 才存進進度。已經救過的 (s.known) 不會再出現
+# D-018／D-028 提議中：野外救 NPC，要玩家自己去找 (畫面和小地圖不標位置)
+# 破屋 = 遊民 (第一次是獵戶); 牢籠 = 士兵 (第一次是老兵, 靠近時有怪看守); 擄人怪抓著藥師 (第 2 天)
+# 救出來的人跟著最近的玩家走, 帶到戰車前面的馬車就坐上去 (s.riders)
+# 獵戶、藥師、老兵記在 s.rescued, 一局結束 (贏或輸, 放棄不算) 才存進進度; 遊民、士兵記在 s.citizens (回王城變國民)。已經救過的 (s.known) 不會再出現
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
@@ -15,49 +16,72 @@ static func open(s: Sim, name: String) -> bool:  # 這局還能救這位嗎
 static func run(s: Sim, delta: float) -> void:
 	if not s.npc_on:
 		return
-	trapped(s, delta)
+	sites(s, delta)
 	captor(s)
-	if open(s, "老兵") and s.day > D.VETERAN_NIGHT:
-		save(s, "老兵", "老兵撐過黑潮找到你們，加入了！")
 
 
 static func save(s: Sim, name: String, text: String) -> void:
 	s.rescued.append(name)
+	s.riders.append(name)
 	Enemies.announce(s, text, "rescue")
 
 
-# 路邊被困的人: 每個白天出現一位 (第一次是獵戶, 救過獵戶之後是一般國民)
-# 站旁邊 3 秒救出來 (離開會慢慢退回), 之後跟著英雄, 走到巨獸身邊才算救回; 隔天還沒救出來就不見了
-static func trapped(s: Sim, delta: float) -> void:
-	if not s.npc_on:
-		return
-	if not s.trapped.is_empty() and not s.trapped.free and s.trapped.day != s.day:
-		s.trapped = {}
-	if s.trapped.is_empty():
-		if not s.night and s.trapped_day < s.day:
-			var side := 1.0 if s.rng.randf() < 0.5 else -1.0
-			var who := "獵戶" if open(s, "獵戶") else "國民"
-			s.trapped = {"pos": s.beast + Vector2(D.TRAPPED_AHEAD.x, D.TRAPPED_AHEAD.y * side), "t": 0.0, "free": false, "who": who, "day": s.day}
-			s.trapped_day = s.day
-		return
-	var t := s.trapped
-	var helper := closest(s, t.pos)  # 多人時誰都可以救、他會跟著最近的玩家走
-	var near: bool = helper.distance_to(t.pos) < D.FREE_REACH
-	if not t.free:
-		t.t = minf(D.FREE_TIME, t.t + delta) if near else maxf(0.0, t.t - delta * 0.5)
-		if t.t >= D.FREE_TIME:
-			t.free = true
-			Enemies.announce(s, "救出%s了！帶回巨獸身邊" % t.who, "pickup")
-		return
-	if helper.is_finite() and t.pos.distance_to(helper) > 40.0:  # 大家都倒下時他留在原地等
-		t.pos = t.pos.move_toward(helper, D.FOLLOW_SPEED * delta)
-	if t.pos.distance_to(s.beast) < D.BEAST_REACH:
-		s.trapped = {}
-		if t.who == "國民":
+# 破屋或牢籠裡住的是誰: 第一次是獵戶／老兵 (這局還沒救、也沒有別處關著他), 之後是遊民／士兵
+static func resident(s: Sim, kind: String) -> String:
+	var unique := "獵戶" if kind == "破屋" else "老兵"
+	if open(s, unique) and not s.sites.any(func(x: Dictionary) -> bool: return x.who == unique):
+		return unique
+	return "遊民" if kind == "破屋" else "士兵"
+
+
+# 前方離路比較遠的地方生出破屋、牢籠; 站旁邊 3 秒救出來 (離開會慢慢退回), 跟著玩家走到馬車就坐上去
+static func sites(s: Sim, delta: float) -> void:
+	if s.site_next == 0.0:
+		s.site_next = s.beast.x + D.SITE_FIRST
+	while s.beast.x + D.SITE_AHEAD > s.site_next:
+		var kind := "破屋" if s.site_count % 2 == 0 else "牢籠"
+		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
+		var at := Vector2(s.site_next, s.beast.y + side * s.rng.randf_range(D.SITE_SIDE.x, D.SITE_SIDE.y))
+		s.sites.append({"pos": at, "kind": kind, "who": resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})
+		s.site_count += 1
+		s.site_next += D.SITE_GAP
+	for site in s.sites.duplicate():
+		var helper := closest(s, site.pos)  # 多人時誰都可以救, 救出來跟著最近的玩家走
+		if site.state == "closed":
+			if site.kind == "牢籠" and not site.guarded and helper.distance_to(site.pos) < D.GUARD_WAKE:
+				site.guarded = true
+				for i in D.GUARD_BASE + s.day:
+					Enemies.add(s, "爬行者" if i % 3 else "重甲", site.pos + Vector2.from_angle(TAU * i / (D.GUARD_BASE + s.day)) * 140.0)
+			var near: bool = helper.distance_to(site.pos) < D.FREE_REACH
+			site.t = minf(D.FREE_TIME, site.t + delta) if near else maxf(0.0, site.t - delta * 0.5)
+			if site.t >= D.FREE_TIME:
+				site.state = "follow"
+				site.pos += Vector2(0, 30)  # 走出屋子或牢籠
+				if site.kind == "破屋":
+					s.wood += D.HOUSE_WOOD
+				Enemies.announce(s, "救出%s了！帶到戰車前面的馬車" % site.who, "pickup")
+			elif site.pos.x < s.beast.x - 1500.0:
+				s.sites.erase(site)  # 被甩在後面太遠: 這次錯過了
+			continue
+		if helper.is_finite() and site.pos.distance_to(helper) > 40.0:  # 大家都倒下時他留在原地等
+			site.pos = site.pos.move_toward(helper, D.FOLLOW_SPEED * delta)
+		if site.pos.distance_to(Enemies.body_point(s, site.pos, 0.0)) < D.BOARD_REACH or Enemies.on_body(s, site.pos):
+			s.sites.erase(site)
+			board(s, site.who)
+
+
+static func board(s: Sim, who: String) -> void:
+	match who:
+		"遊民":
+			s.riders.append(who)
 			s.citizens += 1
-			Enemies.announce(s, "一位國民平安回到巨獸背上！", "rescue")
-		else:
-			save(s, t.who, "%s平安回到巨獸背上！" % t.who)
+			Enemies.announce(s, "遊民坐上馬車了！回王城後會變成國民", "rescue")
+		"士兵":
+			s.riders.append(who)
+			s.citizens += 1
+			Enemies.announce(s, "士兵坐上馬車！這局塔的傷害 +%d%%" % roundi(D.SOLDIER_TOWER * 100.0), "rescue")
+		_:
+			save(s, who, "%s坐上馬車了！" % who)
 
 # 離 at 最近、沒倒下的玩家 (1P 和隊友); 都倒下回傳 (INF, INF)
 static func closest(s: Sim, at: Vector2) -> Vector2:
@@ -82,7 +106,6 @@ static func captor(s: Sim) -> void:
 			if not s.enemies.is_empty() and s.enemies.back().kind == D.CAPTOR:
 				s.captor = s.enemies.back()
 				s.captor_done = true
-				Enemies.announce(s, "前方有擄人怪抓著一個人！")
 		return
 	if not s.enemies.has(s.captor):
 		if s.captor.hp <= 0.0:

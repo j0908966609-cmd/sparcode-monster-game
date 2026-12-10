@@ -74,7 +74,7 @@ const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 4
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
-const BEAST_BODY := Rect2(-205, -70, 445, 200)  # 巨獸 (戰車) 的車身, 相對巨獸位置: 打巨獸的怪停在這個框外面咬, 不疊上去 (圖見 view/sprites.gd 的 WAGON_AT)
+const BEAST_BODY: Array[Rect2] = [Rect2(-205, -70, 445, 200), Rect2(250, 5, 290, 120)]  # 戰車和車頭的馬車 (D-028), 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去 (圖見 view/sprites.gd 的 WAGON_AT、CART_AT)
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
@@ -236,18 +236,26 @@ const DAY_PACK_SPREAD := 40.0  # 一群怪散開的半徑
 # ---- 救 NPC (D-018 提議中) ----
 # 三位 NPC 各用一種救法; 救回來住進收容所, 各開放一項用獸骨買的永久強化 (perk)
 const NPCS := {
-	"獵戶": {"how": "被困在路邊：走過去待 3 秒救出來，再帶回巨獸身邊", "perk": "陷阱", "perk_note": "開局巨獸背上就有一座箭塔", "cost": 60},
+	"獵戶": {"how": "住在野外的破屋：自己去找，在屋前待 3 秒帶出來，再帶回戰車前的馬車", "perk": "陷阱", "perk_note": "開局巨獸背上就有一座箭塔", "cost": 60},
 	"藥師": {"how": "被擄人怪抓走：第 2 天出現，打倒牠就救回來", "perk": "藥草", "perk_note": "英雄每秒回 0.5 點血", "cost": 50},
-	"老兵": {"how": "撐過第 3 晚：天亮時會自己來投靠", "perk": "操練", "perk_note": "武器欄 +1（最多帶 5 把）", "cost": 120},
+	"老兵": {"how": "關在野外的牢籠：有怪看守，在牢籠旁待 3 秒打開，再帶回戰車前的馬車", "perk": "操練", "perk_note": "武器欄 +1（最多帶 5 把）", "cost": 120},
 }
-const TRAPPED_AHEAD := Vector2(900, 440)  # 獵戶在巨獸前方多遠、路線上下多遠 (比晶簇遠一點)
+# D-028 提議中: 野外的破屋 (遊民; 第一次是獵戶) 和牢籠 (士兵; 第一次是老兵), 不在畫面和小地圖上標位置
+const SITE_FIRST := 1000.0  # 第一處在巨獸前方多遠
+const SITE_GAP := 1500.0  # 巨獸每走這麼遠, 前方多一處 (破屋、牢籠輪流)
+const SITE_AHEAD := 1600.0  # 巨獸前方這麼遠以內的先生出來
+const SITE_SIDE := Vector2(620, 900)  # 離巨獸走的路上下多遠 (比晶簇遠, 要特地走過去)
+const HOUSE_WOOD := 2  # 搜破屋順便撿到的木頭
+const GUARD_WAKE := 380.0  # 玩家走到牢籠這麼近, 看守的怪出現
+const GUARD_BASE := 3  # 看守的怪 = GUARD_BASE + 第幾天
+const SOLDIER_TOWER := 0.1  # 每位坐在馬車上的士兵讓塔的傷害 +10% (這局)
+const BOARD_REACH := 80.0  # 救出來的人離馬車 (或戰車) 多近就坐上去
 const FREE_TIME := 3.0  # 站在被困的人旁邊幾秒才救得出來
 const FREE_REACH := 60.0
 const FOLLOW_SPEED := 200.0  # 救出來的人跟著英雄走的速度
 const CAPTOR := "擄人怪"
 const CAPTOR_DAY := 2
 const CAPTOR_AHEAD := Vector2(800, 300)
-const VETERAN_NIGHT := 3  # 撐過第幾晚老兵來投靠
 const PERK_REGEN := 0.5
 # D-020 提議中: 救回的一般國民在收容所派工
 const JOBS := {

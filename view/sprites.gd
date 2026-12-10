@@ -17,6 +17,7 @@ const SHEETS := {
 	"town": "res://assets/kenney_tiny_town/tilemap_packed.png",
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
 	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py); 格子的用法在 view/beast.gd
+	"cart": "res://assets/beast/cart.png",  # D-028 提議中: 戰車前面的馬車
 	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd)
 }
 const WAGON_AT := Vector2(-216, -86)  # 戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
@@ -64,8 +65,29 @@ const AXE := {"sheet": "dungeon", "cell": Vector2i(10, 9), "scale": 2}  # 旋斧
 const PEOPLE := {
 	"獵戶": {"sheet": "dungeon", "cell": Vector2i(4, 7), "scale": 2},  # 棕髮的人
 	"國民": {"sheet": "dungeon", "cell": Vector2i(1, 7), "scale": 2},  # 村民
+	"遊民": {"sheet": "dungeon", "cell": Vector2i(3, 9), "scale": 2},  # 戴兜帽的人 (D-028 提議中)
+	"士兵": {"sheet": "dungeon", "cell": Vector2i(0, 8), "scale": 2},  # 騎士
+	"老兵": {"sheet": "dungeon", "cell": Vector2i(1, 8), "scale": 2},  # 灰盔騎士
+	"藥師": {"sheet": "dungeon", "cell": Vector2i(4, 8), "scale": 2},  # 白髮長者
 	"籠子": {"sheet": "dungeon", "cell": Vector2i(5, 6), "scale": 3},  # 鐵柵
 }
+
+# D-028 提議中: 野外的破屋 (Tiny Town 的屋頂只剩一半、牆上破洞, 整間調暗) [格子, 相對位置]
+const RUIN := [
+	[Vector2i(1, 6), Vector2(-24, 0)],  # 木牆
+	[Vector2i(2, 6), Vector2(24, 0)],  # 破掉的門洞
+	[Vector2i(1, 5), Vector2(-24, -48)],  # 剩一半的灰屋頂
+	[Vector2i(3, 5), Vector2(24, -48)],  # 山牆
+]
+const RUIN_TINT := Color(0.78, 0.72, 0.68)
+const RUIN_DEBRIS := {"sheet": "town", "cell": Vector2i(10, 8), "scale": 2}  # 倒在旁邊的木頭
+
+# D-028 提議中: 戰車前面的馬車 (assets/beast/cart.png, 由 make_wagon.gd 一起拼) 和拉車的馬
+const CART_AT := Vector2(236, -26)  # 馬車圖左上角離巨獸位置多遠 (放大 3 倍後): 輪子底和戰車的輪子對齊
+const CART_SEATS := [Vector2(336, 24), Vector2(368, 28), Vector2(400, 24), Vector2(428, 30), Vector2(352, 8), Vector2(384, 10)]  # 坐上馬車的人畫在哪 (前 6 位)
+const CART_CARGO := Vector2(288, 30)  # 木頭、石頭堆在馬車後段
+const HORSE := {"sheet": "creatures", "cell": Vector2i(0, 5), "scale": 3}  # 棕色的馬
+const HORSE_AT := Vector2(515, 92)
 
 # 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
 const DECOR := [
@@ -96,6 +118,8 @@ const ITEMS := {
 	"樹": {"sheet": "town", "cell": Vector2i(4, 1), "scale": 3, "offset": Vector2(0, -12)},  # D-025 提議中: 高的綠樹下半 (樹幹)
 	"樹頂": {"sheet": "town", "cell": Vector2i(4, 0), "scale": 3, "offset": Vector2(0, -60)},  # 高的綠樹上半, 疊在「樹」上面
 	"石": {"sheet": "town", "cell": Vector2i(7, 3), "scale": 4},  # 草地上的一堆石頭
+	"木頭堆": {"sheet": "town", "cell": Vector2i(10, 8), "scale": 2},  # D-028 提議中: 堆在馬車上的木頭
+	"石頭堆": {"sheet": "creatures", "cell": Vector2i(7, 5), "scale": 2},  # 堆在馬車上的石頭 (灰色小石頭; Tiny Town 那格有草地底)
 }
 
 # ---- 王城 (D-025 提議中, 範本): 建築用 Tiny Town／Tiny Dungeon 的格子拼, 每一格放大 TOWN_SCALE 倍 ----

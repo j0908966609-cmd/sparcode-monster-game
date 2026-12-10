@@ -228,20 +228,29 @@ static func move(s: Sim, delta: float) -> void:
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
 
 
-# 車身 (D.BEAST_BODY 往外放寬 pad) 上離 p 最近的一點; p 在車身裡面時推到最近的邊
+# 車身 (D.BEAST_BODY 的每一塊往外放寬 pad) 上離 p 最近的一點; p 在某一塊裡面時推到那一塊最近的邊
 static func body_point(s: Sim, p: Vector2, pad: float) -> Vector2:
-	var r := D.BEAST_BODY.grow(pad)
-	r.position += s.beast
-	var q := p.clamp(r.position, r.end)
-	if q != p:
-		return q
-	var gaps := [p.x - r.position.x, r.end.x - p.x, p.y - r.position.y, r.end.y - p.y]
-	match gaps.find(gaps.min()):
-		0: q.x = r.position.x
-		1: q.x = r.end.x
-		2: q.y = r.position.y
-		_: q.y = r.end.y
-	return q
+	var best := Vector2(INF, INF)
+	for part in D.BEAST_BODY:
+		var r := part.grow(pad)
+		r.position += s.beast
+		var q := p.clamp(r.position, r.end)
+		if q == p:
+			var gaps := [p.x - r.position.x, r.end.x - p.x, p.y - r.position.y, r.end.y - p.y]
+			match gaps.find(gaps.min()):
+				0: q.x = r.position.x
+				1: q.x = r.end.x
+				2: q.y = r.position.y
+				_: q.y = r.end.y
+			return q
+		if p.distance_to(q) < p.distance_to(best):
+			best = q
+	return best
+
+
+# p 在不在車身 (戰車或馬車) 裡面
+static func on_body(s: Sim, p: Vector2) -> bool:
+	return D.BEAST_BODY.any(func(part: Rect2) -> bool: return part.has_point(p - s.beast))
 
 
 # 深淵母巢: 在身邊生一圈爬行者; 酸霧女王: 向四周放一圈酸液 (只打英雄, 要閃)
@@ -381,5 +390,5 @@ static func blast(s: Sim, e: Sim.Enemy) -> void:
 	s.quake = maxf(s.quake, 5.0)
 	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
 		Hero.hurt(s, D.BLAST_HERO)
-	if e.pos.distance_to(body_point(s, e.pos, 0.0)) < D.BLAST_REACH or D.BEAST_BODY.has_point(e.pos - s.beast):  # 炸到車身
+	if e.pos.distance_to(body_point(s, e.pos, 0.0)) < D.BLAST_REACH or on_body(s, e.pos):  # 炸到車身
 		s.beast_hp -= D.BLAST_BEAST
