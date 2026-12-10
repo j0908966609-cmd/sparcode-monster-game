@@ -33,6 +33,9 @@ def make_grass(seed=3):
                 G[(y-t)%HI,(x+w+dx*t//4)%HI]=c
     return G
 G=make_grass()
+# 三組共用同一張無縫基準草地 (../grass_2026-12-11/make_grass.py 產生), 河/路沒開口的邊融進它, 才接得起來
+GROUND='../grass_2026-12-11/'
+G=np.asarray(Image.open(GROUND+'tiles/G_hi.png').convert('RGB')).astype(float)
 V=raw[(0,0)][HI//2-D:HI//2+D]; H=raw[(0,1)][:,HI//2-D:HI//2+D]
 ramp=np.clip(1-np.arange(D)/D,0,1); ramp=ramp*ramp*(3-2*ramp)
 def fix(a,conn,dc=D):
@@ -64,7 +67,7 @@ fixed['grass']=(G,'')
 small={n:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((OUT,OUT),Image.BOX) for n,(a,c) in fixed.items()}
 mosaic=Image.new('RGB',(OUT*len(small),OUT))
 for k,(n,s) in enumerate(small.items()): mosaic.paste(s,(k*OUT,0))
-pal=mosaic.quantize(40,method=Image.Quantize.MEDIANCUT)
+pal=Image.open(GROUND+'palette.png')  # 三組共用調色盤
 tiles={n:s.quantize(palette=pal,dither=Image.Dither.NONE).convert('RGB') for n,s in small.items()}
 conns={n:order(fixed[n][1]) for n in tiles}
 import os; os.makedirs('tiles',exist_ok=True)
@@ -102,6 +105,14 @@ def render(seed,cols=16,rows=10):
             c=order(cells.get((xx,yy),''))
             ch=byc.get(c,['grass'])
             out.paste(tiles[rnd.choice(ch)],(xx*OUT,yy*OUT))
+    # 空地: 疊草地貼片 (隨機位置, 不壓到河/路的格子)
+    pw=json.load(open(GROUND+'tiles/weights.json')); pn=list(pw); pws=[pw[n] for n in pn]
+    outa=out.convert('RGBA')
+    for _ in range(int(cols*rows*1.3)):
+        px,py=rnd.randrange(-OUT//2,cols*OUT-OUT//2),rnd.randrange(-OUT//2,rows*OUT-OUT//2)
+        if any((cx*OUT-OUT<px<cx*OUT+OUT) and (cy*OUT-OUT<py<cy*OUT+OUT) for cx,cy in cells): continue
+        pt=Image.open(GROUND+'tiles/'+rnd.choices(pn,pws)[0]+'.png'); outa.paste(pt,(px,py),pt)  # paste 可以超出左上邊界
+    out=outa.convert('RGB')
     P='../props_2026-12-11/'; deco=[]
     road=[]
     for (cx,cy),v in cells.items():
