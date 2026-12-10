@@ -20,6 +20,7 @@ const HEROES := {
 	"獵人": {"hp": HERO_HP, "speed": HERO_SPEED, "weapon": "飛刀", "cost": 0, "note": "均衡，起始武器飛刀"},
 	"鬥士": {"hp": 150.0, "speed": 195.0, "weapon": "旋斧", "cost": 100, "note": "血多但比較慢，起始武器旋斧"},
 	"術士": {"hp": 90.0, "speed": 225.0, "weapon": "落雷", "weapon_lv": 2, "cost": 150, "note": "血少但跑得快，起始武器落雷 2 級"},  # 落雷 1 級的傷害只有飛刀一半, 起始給 2 級才跟得上 (Issue #90)
+	"工兵": {"hp": 110.0, "speed": 205.0, "weapon": "十字弩", "passive": "築塔", "cost": 200, "note": "會蓋塔：一開始就有被動築塔，起始武器十字弩"},  # passive: 開局就有 1 級的被動 (佔一格被動欄)
 }
 const HERO_DOWN := 6.0
 const MAGNET := 70.0
@@ -198,11 +199,20 @@ const META := {
 const MAPS := {
 	"王國平原": {"note": "原本的地圖", "after": "", "mud": false},
 	"黑潮沼澤": {"note": "地上有泥沼，英雄和怪走進去都會變慢", "after": "任一", "mud": true},
+	"灰燼荒原": {"note": "地上有裂縫，每隔幾秒噴火，英雄和怪站在上面都會受傷", "after": "任一", "mud": false, "vents": true},
 }
 const MAP := "王國平原"  # 預設地圖
 const MUD_REACH := 85.0  # 泥沼半徑
 const MUD_SLOW := 0.55  # 在泥沼裡的速度倍率
 const MUD_GAP := 260.0  # 泥沼平均間隔 (沿著路)
+# 灰燼荒原的火裂縫: 每 VENT_EVERY 秒一輪, 最後 VENT_WARN 秒發紅 (預告), 接著噴 VENT_ON 秒
+const VENT_REACH := 60.0
+const VENT_GAP := 300.0
+const VENT_EVERY := 6.0
+const VENT_WARN := 1.0
+const VENT_ON := 1.2
+const VENT_HERO := 25.0  # 噴發時站在上面, 英雄每秒受的傷害
+const VENT_FOE := 40.0  # 怪每秒受的傷害
 
 # 難度: 怪物血量倍率, 每波數量倍率, 獸骨倍率, 說明。after: 要先在哪個難度過關才開放 ("" = 一開始就能選, "任一" = 任何難度過關一次)
 const DIFFICULTIES := {

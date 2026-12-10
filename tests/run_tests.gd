@@ -486,6 +486,21 @@ func _initialize() -> void:
 	check(is_equal_approx(s.hero.x - mud_from.x, s.hero_speed * D.MUD_SLOW * 0.1), "英雄在泥沼裡變慢")
 	check(Terrain.slow_at(s, s.mud[2]) == D.MUD_SLOW and Terrain.slow_at(s, s.beast) == 1.0, "泥沼外不會變慢")
 	check(Meta.has_map({"wins": 0}, D.MAP) and not Meta.has_map({"wins": 0}, "黑潮沼澤") and Meta.has_map({"wins": 1}, "黑潮沼澤"), "黑潮沼澤要先過關一次")
+	# 灰燼荒原: 火裂縫定時噴火, 站在上面的英雄和怪受傷
+	s = fresh()
+	s.map = "灰燼荒原"
+	s.weapons = {}
+	s.step(0.01, Vector2.ZERO)
+	check(s.vents.size() > 3 and s.mud.is_empty() and s.vents.all(func(v: Vector2) -> bool: return absf(v.y - s.beast.y) > D.VENT_REACH + 100.0), "灰燼荒原沿路長出火裂縫, 沒有泥沼, 不壓在路上")
+	s.hero = s.vents[1]
+	var on_fire := add(s, "重甲", s.vents[2], 999.0)  # 站另一個裂縫: 不會咬到英雄
+	var vent_hp0 := s.hero_hp
+	s.vent_clock = 0.0
+	s.step(0.1, Vector2.ZERO)
+	check(Terrain.vent_state(s) == "idle" and s.hero_hp == vent_hp0 and on_fire.hp == 999.0, "還沒噴的時候不會受傷")
+	s.vent_clock = D.VENT_EVERY - D.VENT_ON + 0.05
+	s.step(0.1, Vector2.ZERO)
+	check(Terrain.vent_state(s) == "on" and s.hero_hp < vent_hp0 and on_fire.hp < 999.0, "噴火時站在裂縫上的英雄和怪都受傷")
 
 	# 飛蝠、鑽地蟲、攻城蟲	s = fresh()
 	s.night = true
@@ -672,6 +687,13 @@ func _initialize() -> void:
 	mage.reset(1, {}, false, 0, [], "術士")
 	check(mage.weapons == {"落雷": 2}, "術士起始的落雷是 2 級 (其他英雄的起始武器是 1 級)")
 	check(s.weapons["旋斧"] == 1, "鬥士的起始武器是 1 級")
+	var engineer := Sim.new()
+	engineer.reset(1, {}, false, 0, [], "工兵")
+	check(engineer.weapons == {"十字弩": 1} and engineer.passives == {"築塔": 1} and is_equal_approx(engineer.tower_power, D.TOWER_PASSIVE), "工兵開局就有十字弩和 1 級築塔")
+	var crew := Sim.new()
+	crew.reset(1, {}, false, 0, [], "獵人")
+	crew.add_mates(3)
+	check(crew.mates[2].hero_kind == "工兵" and crew.mates[2].passives == {"築塔": 1} and crew.passives.is_empty() and is_equal_approx(crew.tower_power, D.TOWER_PASSIVE), "四人時 4P 是工兵, 築塔只算在 4P 身上")
 	s.reset(1234)
 	check(s.hero_kind == "獵人" and s.weapons.has("飛刀"), "預設是獵人")
 	var roster := {"bones": 0, "heroes": []}
