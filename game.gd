@@ -20,6 +20,7 @@ const Perf := preload("res://view/perf.gd")
 const Fx := preload("res://view/fx.gd")
 const Tips := preload("res://view/tips.gd")
 const Split := preload("res://view/split.gd")
+const SaveDir := preload("res://logic/save_dir.gd")
 const SAVE := "user://meta.cfg"
 var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
@@ -196,6 +197,8 @@ func buy(id: String) -> void:
 
 
 func load_progress() -> void:
+	if save_path == SAVE and not OS.has_feature("web"):
+		SaveDir.adopt(SaveDir.old_dirs(OS.get_data_dir()), OS.get_user_data_dir())  # 改名前的舊存檔搬過來 (D-030)
 	var cfg := ConfigFile.new()
 	if cfg.load(save_path) == OK:
 		progress.bones = Meta.whole(cfg.get_value("meta", "bones", 0), 0)

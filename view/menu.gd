@@ -76,7 +76,7 @@ func _ready() -> void:
 	middle.add_child(box)
 	box.add_child(stack)
 
-	var main := page("main", "巨獸背上")  # 城鎮裡按 Esc
+	var main := page("main", "暗潮紀元")  # 城鎮裡按 Esc
 	button(main, "回到城鎮", back)
 	button(main, "說明", show_page.bind("help"))
 	button(main, "操作和按鍵", show_page.bind("controls"))

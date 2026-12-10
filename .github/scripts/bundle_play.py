@@ -87,7 +87,7 @@ def bundle(src, label):
 
     title_start = page.index("<title>") + len("<title>")
     title_end = page.index("</title>")
-    page = page[:title_start] + html.escape(f"巨獸背上 試玩｜{label}") + page[title_end:]
+    page = page[:title_start] + html.escape(f"暗潮紀元 試玩｜{label}") + page[title_end:]
     return page
 
 
