@@ -28,6 +28,7 @@ const HEROES := {
 	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠
 	"鬥士": {"sheet": "dungeon", "cell": Vector2i(3, 7), "scale": 2},  # 戴角盔的戰士
 	"術士": {"sheet": "dungeon", "cell": Vector2i(0, 7), "scale": 2},  # 紫袍白鬍子的法師
+	"工兵": {"sheet": "dungeon", "cell": Vector2i(3, 8), "scale": 2},  # 紅髮的人
 }
 
 const ENEMIES := {

@@ -20,6 +20,7 @@ const HEROES := {
 	"獵人": {"hp": HERO_HP, "speed": HERO_SPEED, "weapon": "飛刀", "cost": 0, "note": "均衡，起始武器飛刀"},
 	"鬥士": {"hp": 150.0, "speed": 195.0, "weapon": "旋斧", "cost": 100, "note": "血多但比較慢，起始武器旋斧"},
 	"術士": {"hp": 90.0, "speed": 225.0, "weapon": "落雷", "weapon_lv": 2, "cost": 150, "note": "血少但跑得快，起始武器落雷 2 級"},  # 落雷 1 級的傷害只有飛刀一半, 起始給 2 級才跟得上 (Issue #90)
+	"工兵": {"hp": 110.0, "speed": 205.0, "weapon": "十字弩", "passive": "築塔", "cost": 200, "note": "會蓋塔：一開始就有被動築塔，起始武器十字弩"},  # passive: 開局就有 1 級的被動 (佔一格被動欄)
 }
 const HERO_DOWN := 6.0
 const MAGNET := 70.0
