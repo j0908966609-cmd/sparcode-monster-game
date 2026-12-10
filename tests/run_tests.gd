@@ -1232,11 +1232,30 @@ func _initialize() -> void:
 		s.wave_cd = 999.0
 		s.fill_cd = 999.0
 		s.hero = s.beast + Vector2(0, 2000)
-		add(s, "爬行者", s.beast + Vector2(50, 0))
+		add(s, "爬行者", s.beast + Vector2(0, D.BEAST_BODY.end.y + D.ENEMIES["爬行者"].size + 2.0))  # 貼在車身下緣外面
 		var beast_was := s.beast_hp
 		load("res://logic/enemies.gd").move(s, 1.0)
 		bites.append(beast_was - s.beast_hp)
 	check(is_equal_approx(bites[0], bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是後期的 %.1f 倍" % D.NIGHT_BITE_START)
+	# 打巨獸的怪停在車身外面咬, 不疊到車上
+	s = fresh()
+	s.weapons = {}
+	s.night = true
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.hero = s.beast + Vector2(0, 2000)
+	var crowd: Array = []
+	for i in 8:
+		crowd.append(add(s, "重甲", s.beast + Vector2.from_angle(TAU * i / 8) * 600))
+	var inside := add(s, "爬行者", s.beast + Vector2(20, 0))  # 被擊退或生在車身裡的, 會走出去
+	var beast_was := s.beast_hp
+	for k in 400:
+		load("res://logic/enemies.gd").move(s, 0.05)
+	var body := D.BEAST_BODY
+	body.position += s.beast
+	check(crowd.all(func(e: Sim.Enemy) -> bool: return not body.grow(D.ENEMIES["重甲"].size - 1.0).has_point(e.pos)), "打巨獸的怪停在車身外面, 不疊到車上")
+	check(not body.grow(D.ENEMIES["爬行者"].size - 1.0).has_point(inside.pos), "在車身裡面的怪會走到車身外面")
+	check(s.beast_hp < beast_was, "停在車身外面的怪咬得到巨獸")
 
 	# 同螢幕多人 (D-019 提議中)
 	var G = load("res://game.gd")
