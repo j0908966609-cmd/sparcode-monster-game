@@ -9,6 +9,7 @@ const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Units := preload("res://view/units.gd")
+const UI := preload("res://view/ui.gd")
 
 const CRACKED := 0.6  # 血量比例低於這個: 殼上有裂痕
 const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
@@ -92,7 +93,35 @@ static func draw(g: Game, now: float) -> void:
 			var t := fmod(now * 0.45 + k / 3.0, 1.0)  # 一團煙從冒出來到散掉
 			var at: Vector2 = b + smoke[1] + Vector2(sin(now * 1.3 + k * 2.0) * 6.0 - 26.0 * t, body - 64.0 * t)
 			Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.32 * (1.0 - t) * minf(1.0, t * 6.0)))
-	Draw.bar(g, b + Vector2(0, -120), 160, hurt, Color("ffb347"))
+	health(g, now, hurt)
+
+
+const LOW := 0.35  # 血量低於這個比例: 血條變紅、一閃一閃 (和 view/hud.gd 的全畫面警告同一個門檻)
+const NOTCH := 100.0  # 血條上每多少血一格刻度
+
+
+# 巨獸頭上的血條和背上存的養分: 看車子就知道還剩多少, 不用去看左上角。
+# 血條粗一點、有刻度 (一格 100 血), 血少變紅會閃; 底下一顆綠點加數字是背上存了多少養分 (蓋塔用的)
+static func health(g: Game, now: float, hurt: float) -> void:
+	var sim := g.sim
+	var corner := (sim.beast + Draw.BEAST_BAR_AT).round()
+	var size := Draw.BEAST_BAR
+	var low := hurt < LOW and sim.state == "play"
+	var blink := 0.5 + 0.5 * sin(now * 9.0)
+	g.draw_rect(Rect2(corner - Vector2(3, 3), size + Vector2(6, 6)), Color("14101c"))
+	g.draw_rect(Rect2(corner, size), Color("3a2a30"))
+	var color := Color("e8433a").lerp(Color("ffd0c0"), blink * 0.6) if low else Color("ffb347")
+	g.draw_rect(Rect2(corner, Vector2(size.x * clampf(hurt, 0.0, 1.0), size.y)), color)
+	var n := int(sim.beast_max / NOTCH)
+	for i in range(1, n + 1 if n <= 30 else 0):  # 血量上限高到刻度擠成一片就不畫
+		var x := roundf(size.x * i * NOTCH / sim.beast_max)
+		if x < size.x - 1.0:
+			g.draw_rect(Rect2(corner + Vector2(x, 0), Vector2(1, size.y)), Color(0.08, 0.06, 0.11, 0.55))
+	g.draw_rect(Rect2(corner - Vector2(3, 3), size + Vector2(6, 6)), Color("e8433a") if low and blink > 0.5 else Color("6b5a3a"), false, 1.0)
+	var at := corner + Vector2(size.x + 12, size.y / 2.0)
+	g.draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), UI.FOOD.darkened(0.45))
+	g.draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), UI.FOOD)
+	UI.outlined(g, at + Vector2(11, 6), str(sim.stored), UI.SMALL, UI.INK)
 
 
 # 塔位: 空的畫石座, 有人站在旁邊時亮起來、上面的加號跳動; 有塔的畫塔。shift: 跟著巨獸身體的起伏一起動
@@ -125,6 +154,8 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 					g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
 			left -= n
 			row += 1
+		# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
+		UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 
 
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:

@@ -920,16 +920,17 @@ func beast_bar(g: Game) -> void:
 	var sim := g.sim
 	if sim.beast_max <= 0.0:
 		return
-	var corner := sim.beast + Vector2(-80, -120)
-	var now_w := 160.0 * clampf(sim.beast_hp / sim.beast_max, 0.0, 1.0)
-	var lag_w := 160.0 * clampf(lag_beast / sim.beast_max, 0.0, 1.0)
+	var corner := sim.beast + Draw.BEAST_BAR_AT
+	var size := Draw.BEAST_BAR
+	var now_w := size.x * clampf(sim.beast_hp / sim.beast_max, 0.0, 1.0)
+	var lag_w := size.x * clampf(lag_beast / sim.beast_max, 0.0, 1.0)
 	if lag_w > now_w + 0.5:
-		g.draw_rect(Rect2(corner + Vector2(now_w, 0), Vector2(lag_w - now_w, 6)), Color("fff1e0"))
+		g.draw_rect(Rect2(corner + Vector2(now_w, 0), Vector2(lag_w - now_w, size.y)), Color("fff1e0"))
 	if bite_t > 0.0:
-		g.draw_rect(Rect2(corner - Vector2(3, 3), Vector2(166, 12)), Color(1.0, 0.25, 0.2, bite_t / 0.2), false, 2.0)
+		g.draw_rect(Rect2(corner - Vector2(4, 4), size + Vector2(8, 8)), Color(1.0, 0.25, 0.2, bite_t / 0.2), false, 2.0)
 	if mend_t > 0.0:
-		g.draw_rect(Rect2(corner, Vector2(now_w, 6)), Color(0.6, 1.0, 0.7, 0.7 * mend_t / 0.3))
-		g.draw_rect(Rect2(corner - Vector2(3, 3), Vector2(166, 12)), Color(0.5, 1.0, 0.6, mend_t / 0.3), false, 2.0)
+		g.draw_rect(Rect2(corner, Vector2(now_w, size.y)), Color(0.6, 1.0, 0.7, 0.7 * mend_t / 0.3))
+		g.draw_rect(Rect2(corner - Vector2(4, 4), size + Vector2(8, 8)), Color(0.5, 1.0, 0.6, mend_t / 0.3), false, 2.0)
 
 
 # 傷害數字: 一般的小而淡, 只有大傷害 (100 以上) 又大又紅; 往上飄一小段, 最後淡掉

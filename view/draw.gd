@@ -166,6 +166,10 @@ static func fx(g: Game) -> void:
 	g.fx.draw(g, Time.get_ticks_msec() / 1000.0)
 
 
+const BEAST_BAR_AT := Vector2(-100, -130)  # 巨獸頭上那條血條的左上角 (相對巨獸) 和大小; view/fx.gd 的反應效果也照這個畫
+const BEAST_BAR := Vector2(200, 12)
+
+
 static func bar(g: Game, at: Vector2, width: float, ratio: float, color: Color) -> void:
 	var corner := at - Vector2(width / 2, 0)
 	g.draw_rect(Rect2(corner - Vector2(2, 2), Vector2(width + 4, 10)), Color("14101c"))
