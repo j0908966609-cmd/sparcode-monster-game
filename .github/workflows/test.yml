@@ -31,3 +31,7 @@ jobs:
 
       - name: 跑不變量測試
         run: timeout 300 ./godot --headless --path . -s tests/test_invariants.gd
+
+      - name: 跑場景測試
+        # 用真的 main.tscn 從城鎮玩到結算; 選單、繪圖、存檔有腳本錯誤就會紅燈
+        run: timeout 600 ./godot --headless --path . -s tests/test_scene.gd

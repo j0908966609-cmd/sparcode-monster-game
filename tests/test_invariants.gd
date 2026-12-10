@@ -15,6 +15,9 @@ const Bot := preload("res://tests/bot.gd")
 
 const DT := 0.05
 const RUN_LIMIT := 1000.0  # 一局 900 秒, 多留一點才看得到 won
+const HP_FLOOR := 1000.0  # 血量可以被打到負的 (一次被好幾隻自爆蟲炸到), 但不該負到這麼多
+const CAP_SLACK := 20  # 精英、頭目、擄人怪不受同屏上限限制, 留一點空間
+const FAR := 4000.0  # 怪離巨獸超過這麼遠就是跑丟了 (白天的怪生在前方 900, 夜晚的生在 800 以內)
 
 var failed := 0
 
@@ -100,6 +103,33 @@ func broken(s: Sim, before: Array, kills_before: int, level_before: int, day_bef
 		return "等級或天數倒退或超出範圍 (等級 %d, 第 %d 天)" % [s.level, s.day]
 	if not s.hero.is_finite() or not s.beast.is_finite():
 		return "英雄或巨獸的位置不是有效數字"
+	if not is_finite(s.hero_hp) or not is_finite(s.beast_hp) or not is_finite(s.clock) or s.hero_hp < -HP_FLOOR or s.beast_hp < -HP_FLOOR:
+		return "英雄或巨獸的血量、時間不是有效數字, 或負到離譜 (英雄 %s, 巨獸 %s)" % [s.hero_hp, s.beast_hp]
+	if s.enemies.size() > D.ENEMY_CAP + CAP_SLACK:
+		return "同屏 %d 隻怪, 超過上限 %d" % [s.enemies.size(), D.ENEMY_CAP]
+	for e in s.enemies:
+		if e.pos.distance_to(s.beast) > FAR:
+			return "%s離巨獸 %d 遠, 永遠走不回來" % [e.kind, int(e.pos.distance_to(s.beast))]
+	for i in s.mates.size():  # 多人 (D-019 提議中): 每位隊友自己的數值
+		var m: Dictionary = s.mates[i]
+		if not m.hero.is_finite() or not is_finite(m.hero_hp) or m.hero_hp > m.hero_max or m.hero_hp < -HP_FLOOR:
+			return "%dP 的位置或血量壞了 (%s)" % [i + 2, m.hero_hp]
+		if m.weapons.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS or m.carried < 0:
+			return "%dP 的武器或被動超過格數, 或身上養分是負的" % (i + 2)
+		for w in m.weapons:
+			if m.weapons[w] < 1 or m.weapons[w] > D.WEAPON_MAX_LV:
+				return "%dP 的%s等級 %d 超出範圍" % [i + 2, w, m.weapons[w]]
+		for p in m.passives:
+			if m.passives[p] < 1 or m.passives[p] > D.PASSIVE_MAX_LV:
+				return "%dP 的%s等級 %d 超出範圍" % [i + 2, p, m.passives[p]]
+	for p in s.passives:
+		if s.passives[p] < 1 or s.passives[p] > D.PASSIVE_MAX_LV:
+			return "%s等級 %d 超出範圍" % [p, s.passives[p]]
+	if s.passives.size() > D.PASSIVE_SLOTS:
+		return "被動 %d 種, 超過 %d 格" % [s.passives.size(), D.PASSIVE_SLOTS]
+	for n in s.owed:
+		if n < 0:
+			return "有人欠的升級次數是負的 %s" % [s.owed]
 	if s.weapons.size() > D.WEAPON_SLOTS:
 		return "武器 %d 把, 超過 %d 格" % [s.weapons.size(), D.WEAPON_SLOTS]
 	for w in s.weapons:
@@ -129,9 +159,13 @@ func bot_run(label: String, seed_value: int, boss := false, threat := 0, difficu
 		var kills_before := s.kills
 		var level_before := s.level
 		var day_before := s.day
+		var night_before := s.night
+		var clock_before := s.clock
 		s.step(DT, bot.move(s))
 		if with_checks and problem == "":
 			problem = broken(s, before, kills_before, level_before, day_before)
+			if problem == "" and s.state == "play" and s.day == day_before and s.night == night_before and s.clock >= clock_before and not (s.night and s.boss() != null):
+				problem = "時間沒有前進 (%.2f → %.2f)" % [clock_before, s.clock]  # 頭目還活著的最後一晚會一直延長, 不算
 			if problem != "":
 				problem += " (第 %d 秒)" % int(steps * DT)
 		if not s.loot.is_empty():  # 寶箱開著的時候遊戲暫停, 要收下才會繼續
@@ -314,11 +348,77 @@ func test_double_kill() -> void:
 	check(over == 0, "雷暴打 10 隻 1 血的怪, 擊殺數 = 死掉的怪數 (20 個種子有 %d 個多算; %s)" % [over, worst])
 
 
+# ---- 4. 同螢幕多人 (D-019 提議中): 每一步的不變量, 而且沒有人卡在升級選項 ----
+# 每位玩家各用一個機器人; 中途輪流讓人倒下。固定種子, 所以每次結果一樣
+func test_party() -> void:
+	for players in [2, 3, 4]:
+		var s := Sim.new()
+		s.reset(40 + players)
+		s.add_mates(players - 1)
+		var bots: Array = []
+		for p in players:
+			bots.append(Bot.new())
+		var problem := ""
+		var steps := 0
+		var waiting := 0  # 有人的升級選項連續幾步沒被選掉
+		var downs := 0
+		var mate_kinds := {}
+		while s.state == "play" and steps * DT < 420.0:
+			var before: Array = s.enemies.duplicate()
+			var kills_before := s.kills
+			var level_before := s.level
+			var day_before := s.day
+			for p in range(1, players):
+				s.swap(p)
+				var dir: Vector2 = bots[p].move(s)
+				s.swap(p)
+				s.mate_moves[p - 1] = dir
+			s.step(DT, bots[0].move(s))
+			if problem == "":
+				problem = broken(s, before, kills_before, level_before, day_before)
+				if problem == "" and s.paused() and s.loot.is_empty() and s.state == "play":
+					problem = "多人升級不該暫停"
+				if problem != "":
+					problem += " (第 %d 秒)" % int(steps * DT)
+			if not s.loot.is_empty():
+				s.take_loot()
+			var pending := false
+			for p in players:
+				if not s.offer(p).is_empty():
+					s.swap(p)
+					var i: int = bots[p].choose(s)
+					s.swap(p)
+					s.pick(i, p)
+					pending = pending or not s.offer(p).is_empty()
+			waiting = waiting + 1 if pending else 0
+			if steps % 1200 == 600:  # 每 60 秒輪流讓一個人倒下 (包含 1P)
+				var who: int = (steps / 1200) % players
+				if who == 0:
+					s.hero_hp = 0.0
+				else:
+					s.mates[who - 1].hero_hp = 0.0
+				downs += 1
+			for m in s.mates:
+				mate_kinds[m.hero_kind] = true
+			s.clear_events()
+			steps += 1
+		check(problem == "", "%d 人: 每一步的不變量 %s" % [players, problem])
+		check(waiting < 3000, "%d 人: 升級選項不會一直選不完" % players)
+		check(s.level > 5 and s.kills > 100 and downs >= 3, "%d 人: 有實際打到怪、升級、有人倒下 (等級 %d, 擊殺 %d)" % [players, s.level, s.kills])
+		var behind := 0  # 每升一級每人選一次: 選過的次數 + 還欠的 = 升了幾級
+		for p in players:
+			behind += s.owed[p]
+		check(behind <= players * 2, "%d 人: 欠的升級次數不會越積越多 (%s)" % [players, s.owed])
+		check(mate_kinds.size() == mini(players - 1, D.HEROES.size() - 1) or players - 1 > D.HEROES.size() - 1, "%d 人: 隊友用和 1P 不同的英雄 %s" % [players, mate_kinds.keys()])
+		print("party %d: %s at %ds, day %d, kills %d, level %d, beast %d" % [players, s.state, int(steps * DT), s.day, s.kills, s.level, int(s.beast_hp)])
+
+
 func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	test_same_seed()
 	test_kill_count()
 	test_double_kill()
+	test_party()
 
 	print("time: %.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("failed: ", failed)
