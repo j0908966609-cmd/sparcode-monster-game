@@ -10,6 +10,7 @@ const Hud := preload("res://view/hud.gd")
 const Night := preload("res://view/night.gd")
 const Cam := preload("res://view/cam.gd")
 const Meta := preload("res://logic/meta.gd")
+const Works := preload("res://logic/works.gd")
 const Menu := preload("res://view/menu.gd")
 const WindowInfo := preload("res://view/window.gd")
 const Town := preload("res://view/town.gd")
@@ -686,6 +687,8 @@ func try_build(kind: String) -> void:
 
 # 現在按下去為什麼蓋不成 (或升不了級)。蓋得成, 或不在塔位上, 回傳空字串
 static func build_block(s: Sim, kind: String) -> String:
+	if Works.near(s):
+		return Works.block(s, kind)
 	var slot := s.slot_near_hero()
 	if slot < 0 or s.state != "play":
 		return ""

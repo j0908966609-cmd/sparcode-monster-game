@@ -10,6 +10,7 @@ const Gather := preload("res://logic/gather.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
+const Works := preload("res://logic/works.gd")
 const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
@@ -59,6 +60,7 @@ var beast_max := 0.0
 var stored := 0  # 巨獸身上的養分
 var slots := D.BASE_SLOTS  # 能蓋塔的格子數 (戰車等級, logic/meta.gd 的 wagon)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
+var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
 
 var hero := Vector2.ZERO
 var hero_hp := 0.0
@@ -167,6 +169,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	beast_max = D.BEAST_HP
 	slots = D.BASE_SLOTS
 	beast_armor = 0.0
+	rails = 0
 	beast_hp = beast_max
 	stored = 0
 	hero = Vector2(0, 140)
@@ -525,8 +528,8 @@ func upgrade_cost(t: Tower) -> int:
 	return Towers.upgrade_cost(t)
 
 
-func build(kind: String) -> bool:
-	return Towers.build(self, kind)
+func build(kind: String) -> bool:  # 站在馬車的木頭石頭堆旁就是做工事, 不然是蓋塔
+	return Works.use(self, kind) if Works.near(self) else Towers.build(self, kind)
 
 
 func run_towers(delta: float) -> void:

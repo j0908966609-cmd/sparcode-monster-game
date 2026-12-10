@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
+const Works := preload("res://logic/works.gd")
 const SAVE := "user://meta.cfg"  # 和 game.gd 同一個檔, 自己用 [tips] 這一段
 
 # 提示的句子: 一句話一件事, 畫面上已經看得到的不重複講 (快天黑的大字在 view/hud.gd)。順序就是優先順序: 同時符合好幾個時先講前面的
@@ -17,6 +18,7 @@ const ALL := {
 	"共鳴": "待在金色圈裡，塔和配對的武器都會變強",
 	"升級": "每次升級選一張卡：拿新的，或把手上的變強",
 	"多人升級": "升級了！按自己角色旁小框裡的鍵選一個",
+	"工事": "木頭石頭夠了：到馬車的木頭堆修車、加護欄",
 }
 const URGENT := ["夜晚", "黃昏"]  # 這兩句等不得: 別的句子講到一半也直接換過去
 const SHOW := 8.0  # 一句話顯示幾秒
@@ -84,6 +86,8 @@ static func fits(s: Sim, id: String) -> bool:
 			return s.night
 		"多人升級":
 			return s.party() > 1 and not s.picks.is_empty()
+		"工事":
+			return Works.affordable(s)
 	return false
 
 

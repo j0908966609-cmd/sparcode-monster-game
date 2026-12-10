@@ -9,6 +9,7 @@ const Draw := preload("res://view/draw.gd")
 const UI := preload("res://view/ui.gd")
 const Cards := preload("res://view/cards.gd")
 const Tips := preload("res://view/tips.gd")
+const Works := preload("res://logic/works.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
 const BUILD_KEYS := ["箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 鍵盤 1～6 (game.gd) 各蓋哪種塔
@@ -39,6 +40,17 @@ static func update(g: Game) -> void:
 				tips.append("%dP 蓋塔：%s" % [who + 1, "7 8 9 0 - =" if who == 1 else "A B X Y LB RB"])
 			elif t2.lv < D.TOWER_MAX_LV:
 				tips.append("%dP 按 %s 升級%s，%d 養分" % [who + 1, "7" if who == 1 else "A", t2.kind, sim.upgrade_cost(t2)])
+	for who in sim.party():  # D-033 提議中: 站在馬車的木頭石頭堆旁, 寫工事的按鍵和價格
+		sim.swap(who)
+		var here := Works.near(sim)
+		sim.swap(who)
+		if here:
+			var keys := build_keys(g, who)
+			var parts := PackedStringArray()
+			for kind in D.WORK_KEYS:
+				var cost: Array = D.WORKS[D.WORK_KEYS[kind]].cost
+				parts.append("%s %s（木 %d%s）" % [keys[BUILD_KEYS.find(kind)], D.WORK_KEYS[kind], cost[0], "、石 %d" % cost[1] if cost[1] > 0 else ""])
+			tips.append("%s工事：%s" % ["%dP " % (who + 1) if sim.party() > 1 else "", "　".join(parts)])
 	if Time.get_ticks_msec() < g.note_until:  # 蓋塔失敗的原因, 暫時蓋過其他的
 		tips = PackedStringArray([g.note])
 	g.hint.text = "\n".join(tips)

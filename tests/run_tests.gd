@@ -1580,6 +1580,28 @@ func npc_tests() -> void:
 			car.step(0.1, Vector2.ZERO)
 		hurt.append(1000.0 - car.beast_hp)
 	check(hurt[0] > 0.0 and is_equal_approx(hurt[1], hurt[0] * 0.8), "戰車 Lv5: 巨獸受到的傷害 -20%")
+	var job := fresh()
+	job.hero = job.beast + D.WORKBENCH
+	job.stored = 999
+	job.wood = 40
+	job.stone = 30
+	job.beast_hp = 100.0
+	check(job.build("箭塔") and is_equal_approx(job.beast_hp, 100.0 + D.BEAST_HP * D.REPAIR) and job.wood == 34 and job.towers.is_empty(), "站在馬車的木頭堆旁按 1: 花 6 木頭修車, 不會蓋塔")
+	check(job.build("砲塔") and job.rails == 1 and is_equal_approx(job.beast_max, D.BEAST_HP * 1.1) and job.wood == 26 and job.stone == 22, "按 2: 花木頭石頭加護欄, 巨獸血量上限 +10%")
+	check(job.build("冰霜塔") and job.slots == 7 and job.wood == 14 and job.stone == 7, "按 3: 加一個塔位")
+	check(not job.build("冰霜塔") and job.slots == 7 and Game.build_block(job, "冰霜塔").contains("石頭不夠"), "木頭石頭不夠就做不成, 會講還差多少")
+	check(not job.build("雷塔") and Game.build_block(job, "雷塔") == "", "4～6 鍵沒有工事")
+	job.wood = 999
+	job.stone = 999
+	for i in 5:
+		job.build("砲塔")
+	check(job.rails == D.RAIL_MAX, "護欄一局最多加 %d 次" % D.RAIL_MAX)
+	job.build("冰霜塔")
+	check(job.slots == D.SLOTS.size() and not job.build("冰霜塔"), "塔位最多 8 格")
+	job.hero = job.slot_pos(7)
+	check(job.build("箭塔") and job.towers.size() == 1, "工事加的塔位可以蓋塔")
+	job.hero = job.beast + D.WORKBENCH + Vector2(D.WORK_REACH + 5.0, 0)
+	check(not job.build("箭塔"), "離木頭堆太遠就不是工事")
 
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小
