@@ -28,7 +28,8 @@ var hint := Label.new()
 var shade := ColorRect.new()
 
 # 畫面效果 (有自己的存活時間)
-var fx_shots: Array = []  # [起點, 終點, 剩餘秒數]
+var fx_shots: Array = []  # [起點, 終點, 誰射的, 剩餘秒數]
+const SHOT_LIFE := 0.16  # 射擊效果留多久: 前 0.08 秒畫線, 有素材圖的武器整段沿線飛過去
 var fx_hits: Array = []  # [位置, 文字, 剩餘秒數]
 var fx_pops: Array = []  # [位置, 剩餘秒數]
 var fx_bursts: Array = []  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
@@ -547,7 +548,7 @@ func pad_focus() -> void:
 
 func take_events() -> void:
 	for s in sim.shots:
-		fx_shots.append([s[0], s[1], 0.08])
+		fx_shots.append([s[0], s[1], s[2] if s.size() > 2 else "", SHOT_LIFE])  # [起點, 終點, 誰射的, 剩餘秒數]
 	for h in sim.hits:
 		if fx_hits.size() < 80:
 			fx_hits.append([h[0] + Vector2(randf_range(-12, 12), -20), str(roundi(h[1])), 0.5])
@@ -564,7 +565,7 @@ func age_fx(delta: float) -> void:
 	for list in [fx_shots, fx_hits, fx_pops, fx_bursts]:
 		for item in list:
 			item[item.size() - 1] -= delta
-	fx_shots = fx_shots.filter(func(x: Array) -> bool: return x[2] > 0.0)
+	fx_shots = fx_shots.filter(func(x: Array) -> bool: return x[3] > 0.0)
 	fx_hits = fx_hits.filter(func(x: Array) -> bool: return x[2] > 0.0)
 	fx_pops = fx_pops.filter(func(x: Array) -> bool: return x[1] > 0.0)
 	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[4] > 0.0)
