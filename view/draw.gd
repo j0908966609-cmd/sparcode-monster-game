@@ -8,6 +8,7 @@ const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
+const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
 const Items := preload("res://view/items.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
@@ -45,6 +46,8 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	Units.begin(now)
+	Units.lamp = sim.beast
+	Units.dark = Night.dark_now
 	# 2 人分割畫面時世界還是只畫一次, 兩半各看各的: 「畫面外不畫」改看一台涵蓋兩半的假鏡頭 (view/split.gd), 畫完換回來
 	var real := g.camera
 	for eye in g.split.grounds(g):

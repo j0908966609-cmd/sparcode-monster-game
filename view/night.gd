@@ -8,8 +8,13 @@ const Game := preload("res://game.gd")
 const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 210.0
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
-const LIGHTS := 12  # 巨獸 + 最多 4 位英雄 + 畫面上的幾個晶簇
-const SPLIT_LIGHTS := 16  # 2 人分割畫面: 兩個畫面各算各的光, 一個最多 8 個
+const LIGHTS := 16  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的幾個晶簇
+const SPLIT_LIGHTS := 24  # 2 人分割畫面: 兩個畫面各算各的光, 一個最多 12 個
+const FLASHES := 6  # 同時最多幾個爆炸、命中的閃光 (一個畫面)
+# 光的顏色: 巨獸的燈籠偏橘、英雄偏暖白、晶簇綠; 爆炸照特效的顏色 (火是橘、冰是藍)
+const BEAST_TINT := Color(1.0, 0.66, 0.34)
+const HERO_TINT := Color(1.0, 0.88, 0.7)
+const CRYSTAL_TINT := Color(0.45, 1.0, 0.6)
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
 const DARKEN := 8.0  # 白天剩幾秒開始變暗
 const DAWN := 3.0  # 天亮的過場幾秒
@@ -20,39 +25,62 @@ uniform float dusk = 0.0;
 uniform float dawn = 0.0;
 uniform vec2 view_size = vec2(1280.0, 800.0);
 uniform int count = 0;
-uniform vec2 lights[16];
-uniform float reach[16];
-uniform float power[16];
-uniform float side[16];
+uniform vec2 lights[24];
+uniform float reach[24];
+uniform float power[24];
+uniform float side[24];
+uniform vec3 tints[24];
 uniform float split = 0.0;
 uniform vec2 normal = vec2(1.0, 0.0);
-uniform float pulse = 0.0;
 
 void fragment() {
 	vec2 p = UV * view_size;
-	float lit = 0.0;
+	float lit = 0.0;  // 被照到多亮 (取最亮的那盞)
+	float halo = 0.0;  // 靠近光源中心的光暈
+	vec3 warm = vec3(0.0);  // 照到這裡的光的顏色 (各盞照亮程度加權)
+	float weight = 0.0;
 	// 2 人分割畫面 (split > 0): 光只照自己那一側 (side: -1 是 1P 畫面的光, 1 是 2P 畫面的光, 0 不分; normal 是分隔線的法線, 指向 2P 那一側)
 	float mine = dot(p - view_size * 0.5, normal) < 0.0 ? -1.0 : 1.0;
 	for (int i = 0; i < count; i++) {
-		float own = split > 0.0 && side[i] * mine < 0.0 ? 0.0 : 1.0;
-		lit = max(lit, own * power[i] * (1.0 - smoothstep(reach[i] * 0.35, reach[i], distance(p, lights[i]))));
+		if (split > 0.0 && side[i] * mine < 0.0) {
+			continue;
+		}
+		vec2 off = p - lights[i];
+		float r = reach[i];
+		float d2 = dot(off, off);
+		if (d2 >= r * r) {  // 照不到這裡: 後面都不用算 (大部分的像素只在一兩盞燈的範圍裡)
+			continue;
+		}
+		float d = sqrt(d2);
+		float f = power[i] * (1.0 - smoothstep(r * 0.35, r, d));
+		lit = max(lit, f);
+		warm += tints[i] * f;
+		weight += f;
+		float h = max(0.0, 1.0 - d / (r * 0.55));
+		halo = max(halo, power[i] * h * h);
 	}
+	vec3 light_col = weight > 0.0 ? warm / weight : vec3(1.0);
 	float edge = smoothstep(0.5, 1.0, length(UV - 0.5) * 1.5);
-	// 三層由下往上疊: 傍晚的橘、夜晚的暗、天亮的光
+	// 四層由下往上疊: 傍晚的橘、夜晚的暗 (偏冷)、光源染上的顏色和光暈、天亮的光
 	vec3 col = vec3(1.0, 0.4, 0.1);
 	float a = dusk * (0.26 + 0.1 * UV.y);
-	float night = clamp(dark * mix(0.62, 0.14, lit) + dark * edge * (0.1 + 0.0 * pulse), 0.0, 0.9);
-	vec3 tint = mix(vec3(0.03, 0.03, 0.14), vec3(0.1, 0.02, 0.16), edge);
+	float night = clamp(dark * mix(0.72, 0.08, lit) + dark * edge * 0.1, 0.0, 0.9);
+	vec3 tint = mix(vec3(0.02, 0.03, 0.13), vec3(0.09, 0.02, 0.16), edge);
 	float both = night + a * (1.0 - night);
 	col = mix(col, tint, night / max(both, 0.0001));
+	a = both;
+	float wash = clamp(dark * (lit * 0.2 + halo * 0.3), 0.0, 0.5);  // 暗處被光照到的地方染上光的顏色, 越靠近光源越濃
+	both = wash + a * (1.0 - wash);
+	col = mix(col, light_col, wash / max(both, 0.0001));
 	a = both;
 	float glow = dawn * (0.34 - 0.16 * UV.y);
 	both = glow + a * (1.0 - glow);
 	col = mix(col, vec3(1.0, 0.93, 0.68), glow / max(both, 0.0001));
-	COLOR = vec4(col, both);
+	COLOR = vec4(col, a);
 }
 """
 
+static var dark_now := 0.0  # 現在暗到什麼程度 (0 白天 ～ 1 夜晚), 畫影子時用 (view/units.gd)
 static var was_night := false
 static var dawn_at := -100.0  # 上一次天亮的時間 (秒)
 
@@ -90,6 +118,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		if not sim.night:
 			dawn_at = now
 	var light := phase(sim.night, sim.clock, now - dawn_at) if g.started else [0.0, 0.0, 0.0]
+	dark_now = light[0]
 	shade.visible = light[0] > 0.0 or light[1] > 0.0 or light[2] > 0.0
 	if mat == null or not shade.visible:
 		return
@@ -98,6 +127,8 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	var reach := PackedFloat32Array()
 	var power := PackedFloat32Array()
 	var side := PackedFloat32Array()
+	var tints := PackedVector3Array()
+	var flashes := flashes_of(g.fx)
 	var flicker := 0.3  # 不閃 (原本 0.55 上下 0.1)
 	var parts := g.split.sights(g)  # 平常一塊; 2 人分割畫面時左右各一塊, 各算各的光 (view/split.gd)
 	var whole := parts.size() == 1
@@ -122,6 +153,20 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				reach.append(far)
 				power.append(1.0)
 				side.append(tag)
+				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
+		var used := 0
+		for f: Array in flashes:  # 爆炸、砲彈落地: 短短亮一下, 把周圍照成特效的顏色
+			if used >= FLASHES or at.size() >= room:
+				break
+			var spot: Vector2 = to_screen * (f[0] as Vector2)
+			var far: float = f[1] * zoom
+			if area.grow(far).has_point(spot):
+				at.append(spot)
+				reach.append(far)
+				power.append(f[2])
+				side.append(tag)
+				tints.append(vec(f[3]))
+				used += 1
 		var screen := area.grow(CRYSTAL_LIGHT * zoom)
 		for c in sim.crystals:
 			if at.size() >= room:
@@ -134,11 +179,13 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				reach.append(CRYSTAL_LIGHT * zoom)
 				power.append(flicker)
 				side.append(tag)
+				tints.append(vec(CRYSTAL_TINT))
 	var count := at.size()
 	at.resize(SPLIT_LIGHTS)
 	reach.resize(SPLIT_LIGHTS)
 	power.resize(SPLIT_LIGHTS)
 	side.resize(SPLIT_LIGHTS)
+	tints.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("dark", light[0])
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
@@ -148,6 +195,28 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	mat.set_shader_parameter("reach", reach)
 	mat.set_shader_parameter("power", power)
 	mat.set_shader_parameter("side", side)
+	mat.set_shader_parameter("tints", tints)
 	mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
 	mat.set_shader_parameter("normal", g.split.toward())
-	mat.set_shader_parameter("pulse", 0.5 + 0.5 * sin(now * 1.3))
+
+
+
+static func vec(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+# 正在爆開的大特效 (view/fx.gd 的 rings: 砲彈、隕石、火環、自爆蟲...), 越新越亮。回傳 [[位置, 範圍, 亮度, 顏色], ...], 最亮的在前面
+static func flashes_of(fx) -> Array:
+	var out := []
+	if fx == null:
+		return out
+	for r in fx.rings:
+		if r.age < 0.0 or r.life <= 0.0 or r.r < 24.0:
+			continue
+		var t: float = r.age / r.life
+		if t >= 1.0:
+			continue
+		var c: Color = r.color
+		out.append([r.pos, maxf(90.0, r.r * 2.2), (1.0 - t) * (0.9 if r.big else 0.6), Color(c.r, c.g, c.b)])
+	out.sort_custom(func(x: Array, y: Array) -> bool: return x[2] > y[2])
+	return out

@@ -38,10 +38,27 @@ static var hero_last := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 static var hero_step := [0.0, 0.0, 0.0, 0.0]  # 走了多遠 (換成步伐的相位)
 static var hero_walk := [0.0, 0.0, 0.0, 0.0]  # 0 = 站著, 1 = 在走 (中間慢慢過渡)
 static var last_frame := 0.0
+# 影子的方向: 白天太陽在左上方, 影子往右下偏一點; 天黑後主要的光是巨獸的燈, 影子改成背對巨獸往外拉長
+const SUN := Vector2(0.16, 0.05)  # 白天影子往右下偏多少 (乘上影子的大小)
+const LAMP_PUSH := 0.4  # 夜晚影子背對巨獸偏多少 (乘上影子的大小)
+const LAMP_REACH := 420.0  # 離巨獸這麼遠以外, 夜晚就沒有明顯的影子方向
+static var lamp := Vector2.ZERO  # 巨獸的位置 (夜晚的主要光源)
+static var dark := 0.0  # 現在多暗 (view/night.gd 的 dark_now)
 static var frame_dt := 0.0
 
 
 # 每幀畫世界之前叫一次
+# 影子相對腳底要偏多少。size: 影子的半寬
+static func cast(feet: Vector2, size: float) -> Vector2:
+	var day := SUN * size * (1.0 - dark)
+	var away := feet - lamp
+	var d := away.length()
+	if d < 1.0 or d > LAMP_REACH:
+		return day
+	var k := (1.0 - d / LAMP_REACH) * dark
+	return day + away / d * size * LAMP_PUSH * k
+
+
 static func begin(time: float) -> void:
 	frame_dt = clampf(time - last_frame, 0.0, 0.1)
 	last_frame = time
@@ -203,7 +220,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			show = t * (2.0 - t)
 			lift = 0.0
 			oval(g, feet, size * (0.8 + t), size * (0.3 + 0.3 * t), Color(0.42, 0.32, 0.2, 0.5 * (1.0 - t)))
-	oval(g, feet + Vector2(0, -px * 0.06), shade, shade * 0.35, SHADOW)
+	oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
 	if e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
 		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.25))
@@ -283,7 +300,7 @@ static func hero(g: Game) -> void:
 	hero_walk[who] = move_toward(hero_walk[who], 1.0 if moved > 0.01 else 0.0, frame_dt * 8.0)
 	var walk: float = hero_walk[who]
 	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
-	oval(g, p + Vector2(0, 16), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
+	oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
 	var hurt := sim.hero_hit > 0.15
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
 	if not img.is_empty():
