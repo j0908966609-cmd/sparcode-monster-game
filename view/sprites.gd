@@ -46,6 +46,9 @@ const ENEMIES := {
 	"深淵母巢": {"sheet": "creatures", "cell": Vector2i(1, 12), "scale": 5},  # 深綠色觸手團
 	"酸霧女王": {"sheet": "creatures", "cell": Vector2i(5, 2), "scale": 5},  # 綠色蛇髮女妖
 	"擄人怪": {"sheet": "creatures", "cell": Vector2i(0, 1), "scale": 3},  # 紫衣綠皮哥布林
+	"竊食蟲": {"sheet": "creatures", "cell": Vector2i(8, 17), "scale": 2},  # 灰色浣熊
+	"爆囊蟲": {"sheet": "creatures", "cell": Vector2i(7, 14), "scale": 2},  # 綠色蛙
+	"鐵殼蟲": {"sheet": "creatures", "cell": Vector2i(9, 14), "scale": 3},  # 綠殼烏龜
 }
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線

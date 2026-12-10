@@ -423,6 +423,35 @@ func _initialize() -> void:
 	var splitter := add(s, "分裂者", s.hero + Vector2(300, 0), 1.0)
 	s.hurt(splitter, 5.0)
 	check(s.enemies.size() == 2 and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者"), "分裂者死掉裂成兩隻")
+	# 竊食蟲、爆囊蟲、鐵殼蟲
+	s = fresh()
+	s.weapons = {}
+	s.night = true
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	s.hero = s.beast + Vector2(0, 900)  # 離巨獸遠: 身上的養分不會自己存進去
+	s.carried = 8
+	var thief := add(s, "竊食蟲", s.hero + Vector2(10, 0), 999.0)
+	s.step(0.05, Vector2.ZERO)
+	check(thief.loot == D.THIEF_TAKE and s.carried == 8 - D.THIEF_TAKE, "竊食蟲摸到英雄就偷走身上的養分")
+	var gap_before := thief.pos.distance_to(s.hero)
+	for i in 5:
+		s.step(0.05, Vector2.ZERO)
+	check(thief.pos.distance_to(s.hero) > gap_before, "偷到之後往外逃")
+	var orbs_before := s.orbs.size()
+	s.hurt(thief, 9999.0)
+	check(s.orbs.size() == orbs_before + D.THIEF_TAKE, "打死竊食蟲, 偷走的養分掉回地上")
+	s = fresh()
+	s.weapons = {}
+	var pod := add(s, "爆囊蟲", s.hero + Vector2(300, 0), 1.0)
+	s.hurt(pod, 5.0)
+	check(s.bolts.size() == D.POD_BOLTS, "爆囊蟲死掉向四周噴酸液")
+	s = fresh()
+	var shell := add(s, "鐵殼蟲", s.hero + Vector2(300, 0), 100.0)
+	s.hurt(shell, 4.0)
+	check(shell.hp == 99.0, "鐵殼蟲: 小傷害只扣 1")
+	s.hurt(shell, 30.0)
+	check(shell.hp == 99.0 - (30.0 - D.SHELL_ARMOR), "鐵殼蟲: 大傷害照扣, 只少 %d" % D.SHELL_ARMOR)
 	s = fresh()
 	s.night = true
 	s.weapons = {}
