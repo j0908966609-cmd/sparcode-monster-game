@@ -32,6 +32,13 @@ const TOWERS := {
 	"修補塔": {"cost": 20, "reach": 0.0, "power": 5.0, "cd": 2.5, "splash": 0.0},  # 不打怪, 幫巨獸回血, power 是每次回多少
 }
 const TOWER_MAX_LV := 3
+# 共鳴 (實驗): 英雄待在巨獸附近時, 塔和配對的武器互相加強 (logic/resonance.gd)
+const RESONANCE := {"箭塔": ["飛刀", "長矛", "迴旋鏢"], "砲塔": ["旋斧", "火環", "隕石"], "冰霜塔": ["寒霜"], "雷塔": ["落雷", "連鎖閃電"], "毒霧塔": ["毒池"], "修補塔": ["血鐮", "聖光"]}
+const RESONANCE_REACH := 300.0  # 英雄離巨獸多近才有共鳴
+const RESONANCE_WEAPON := 0.06  # 配的塔每一級, 武器傷害 +6%
+const RESONANCE_WEAPON_MAX := 0.36  # 武器最多加這麼多 (兩座滿級塔)
+const RESONANCE_TOWER := 0.03  # 配的武器每一級, 塔的威力 +3%
+const RESONANCE_EVOLVED_LV := 8  # 進化過的武器當成幾級算
 # 塔升到滿級會進化: 進化後的名字, 說明
 const TOWER_EVOLVED := {
 	"箭塔": ["連弩塔", "一次射 2 隻怪"],
@@ -55,14 +62,14 @@ const ENEMIES := {
 	"飛蝠": {"hp": 14.0, "speed": 125.0, "hit": 8.0, "xp": 2, "size": 11.0, "chase": true},  # 夜裡英雄離比較遠也會追, 飛起來左右晃
 	"鑽地蟲": {"hp": 35.0, "speed": 55.0, "hit": 14.0, "xp": 3, "size": 15.0, "chase": false},  # 離巨獸遠時鑽在地下: 跑很快、不會被減速和擊退
 	"攻城蟲": {"hp": 45.0, "speed": 40.0, "hit": 0.0, "xp": 4, "size": 18.0, "chase": false},  # 停在遠處丟石頭砸巨獸
-	"角獸王": {"hp": 12000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 頭目
-	"深淵母巢": {"hp": 12000.0, "speed": 30.0, "hit": 35.0, "xp": 30, "size": 40.0, "chase": false, "boss": true},  # 頭目: 一直生爬行者
-	"酸霧女王": {"hp": 12000.0, "speed": 40.0, "hit": 30.0, "xp": 30, "size": 34.0, "chase": false, "boss": true},  # 頭目: 向四周放一圈酸液
+	"角獸王": {"hp": 15000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 頭目
+	"深淵母巢": {"hp": 15000.0, "speed": 30.0, "hit": 35.0, "xp": 30, "size": 40.0, "chase": false, "boss": true},  # 頭目: 一直生爬行者
+	"酸霧女王": {"hp": 15000.0, "speed": 40.0, "hit": 30.0, "xp": 30, "size": 34.0, "chase": false, "boss": true},  # 頭目: 向四周放一圈酸液
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 	"擄人怪": {"hp": 100.0, "speed": 45.0, "hit": 15.0, "xp": 6, "size": 22.0, "chase": false},  # D-018 提議中: 抓著藥師, 打倒就救回來; 只由 logic/npc.gd 生出來
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
-const HP_DAY_MUL := 2.2  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
+const HP_DAY_MUL := 2.3  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
 const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 4

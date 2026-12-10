@@ -1301,6 +1301,7 @@ func _initialize() -> void:
 	check(is_equal_approx(Perf.stats(PackedFloat32Array([8.0])).low_ms, 8.0) and Perf.stats(PackedFloat32Array()).fps == 0.0, "效能量測: 只有一幀或沒有幀也算得出來")
 	check(Perf.verdict(300, 16.0).contains("有達到") and Perf.verdict(300, 20.0).contains("沒有達到"), "效能量測: 最慢 1% 在 16.7 毫秒以內才算達到 60 FPS")
 	check(Perf.capped([{"fps": 59.8}, {"fps": 60.1}], 60.0) and not Perf.capped([{"fps": 140.0}, {"fps": 60.0}], 60.0) and not Perf.capped([{"fps": 60.0}], 0.0), "效能量測: 每段都貼著螢幕更新率才提醒垂直同步")
+	check_resonance()
 	check_sprites()
 	npc_tests()
 	print("failed: ", failed)
@@ -1427,3 +1428,59 @@ func check_sprites() -> void:
 	Sprites.on = false
 	check(Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty(), "素材圖關掉時一律查不到圖 (全部畫色塊)")
 	Sprites.on = true
+
+
+# 共鳴 (實驗): 英雄在巨獸旁時, 塔和配對的武器互相加強
+func check_resonance() -> void:
+	var Resonance = load("res://logic/resonance.gd")
+	var Towers = load("res://logic/towers.gd")
+	var Weapons = load("res://logic/weapons.gd")
+	var paired := {}
+	for kind in D.RESONANCE:
+		check(D.TOWERS.has(kind), "共鳴表的塔存在: " + kind)
+		for w in D.RESONANCE[kind]:
+			check(D.WEAPONS.has(w) and not paired.has(w), "共鳴表的武器存在、只配一種塔: " + w)
+			paired[w] = kind
+	check(paired.size() == D.WEAPONS.size() and D.RESONANCE.size() == D.TOWERS.size(), "每把武器、每種塔都有共鳴對象")
+	var s := fresh()
+	s.weapons = {"飛刀": 3, "寒霜": 2}
+	s.hero = s.beast + Vector2(100, 0)
+	check(is_equal_approx(Resonance.weapon_mul(s, "飛刀"), 1.0) and is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0 + D.RESONANCE_TOWER * 3), "沒有箭塔時飛刀不加強; 箭塔照飛刀等級加強")
+	var arrow := Sim.Tower.new()
+	arrow.kind = "箭塔"
+	arrow.slot = 0
+	arrow.lv = 2
+	s.towers.append(arrow)
+	check(is_equal_approx(Resonance.weapon_mul(s, "飛刀"), 1.0 + D.RESONANCE_WEAPON * 2) and is_equal_approx(Resonance.weapon_mul(s, "寒霜"), 1.0), "2 級箭塔讓飛刀變強, 不影響沒配到的寒霜")
+	check(is_equal_approx(Weapons.power_of(s, "飛刀"), s.power * (1.0 + D.RESONANCE_WEAPON * 2)), "武器實際用的傷害倍率有算進共鳴")
+	check(Resonance.linked(s).size() == 1, "有配到武器的塔算在共鳴中")
+	s.hero = s.beast + Vector2(D.RESONANCE_REACH + 50, 0)
+	check(is_equal_approx(Resonance.weapon_mul(s, "飛刀"), 1.0) and is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0) and Resonance.linked(s).is_empty(), "英雄離巨獸太遠就沒有共鳴")
+	s.hero = s.beast + Vector2(100, 0)
+	s.down = 2.0
+	check(is_equal_approx(Resonance.weapon_mul(s, "飛刀"), 1.0), "英雄倒下時沒有共鳴")
+	s.down = 0.0
+	for i in 5:
+		var more := Sim.Tower.new()
+		more.kind = "箭塔"
+		more.slot = i + 1
+		more.lv = D.TOWER_MAX_LV
+		s.towers.append(more)
+	check(is_equal_approx(Resonance.weapon_mul(s, "飛刀"), 1.0 + D.RESONANCE_WEAPON_MAX), "武器的共鳴加成有上限")
+	s.evolved = {"飛刀": true}
+	check(Resonance.weapon_level(s, "箭塔") == D.RESONANCE_EVOLVED_LV, "進化過的武器算比較高的等級")
+	# 塔真的打比較痛: 同一隻怪, 有共鳴和沒共鳴各打一發
+	var dealt := []
+	for near in [true, false]:
+		s = fresh()
+		s.weapons = {"飛刀": 5}
+		s.weapon_cd = {"飛刀": 999.0}
+		s.hero = s.beast + (Vector2(0, 120) if near else Vector2(0, D.RESONANCE_REACH + 200))
+		var one := Sim.Tower.new()
+		one.kind = "箭塔"
+		one.slot = 0
+		s.towers.append(one)
+		var dummy := add(s, "重甲", Towers.slot_pos(s, 0) + Vector2(-60, -60), 9999.0)
+		Towers.run(s, 0.1)
+		dealt.append(9999.0 - dummy.hp)
+	check(dealt[1] > 0.0 and is_equal_approx(dealt[0], dealt[1] * (1.0 + D.RESONANCE_TOWER * 5)), "箭塔在共鳴時打得比較痛")

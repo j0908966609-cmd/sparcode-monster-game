@@ -2,6 +2,7 @@ extends RefCounted
 # 畫面上的資訊：左上血條、上方計時、右下小地圖、左下提示（選單在 view/menu.gd）
 
 const D := preload("res://data.gd")
+const Resonance := preload("res://logic/resonance.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Draw := preload("res://view/draw.gd")
@@ -24,6 +25,7 @@ static func update(g: Game) -> void:
 				tips = "%s Lv%d：按 1～4 進化成%s（%d）：%s" % [t.kind, t.lv, D.TOWER_EVOLVED[t.kind][0], sim.upgrade_cost(t), D.TOWER_EVOLVED[t.kind][1]]
 		else:
 			tips = "%s：%s" % D.TOWER_EVOLVED[t.kind]
+		tips += resonance_tip(sim, t)
 	elif sim.beast_hp < sim.beast_max * 0.35:
 		tips = "巨獸快撐不住了！回牠身邊清怪，有養分就蓋塔"
 	elif sim.down > 0.0:
@@ -67,7 +69,8 @@ static func overlay(g: Game) -> void:
 	c.draw_string(font, Vector2(22, 188), "擊殺 %d　重抽 %d" % [sim.kills, sim.rerolls], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4ecd8"))
 	var gear := PackedStringArray()
 	for w in sim.weapons:
-		gear.append(D.EVOLVED[w][0] + "★" if sim.evolved.has(w) else "%s %d" % [w, sim.weapons[w]])
+		var mark := "◆" if Resonance.weapon_mul(sim, w) > 1.0 else ""  # 正在和塔共鳴
+		gear.append(mark + (D.EVOLVED[w][0] + "★" if sim.evolved.has(w) else "%s %d" % [w, sim.weapons[w]]))
 	c.draw_string(font, Vector2(22, 150), "武器 %d/%d　" % [sim.weapons.size(), sim.weapon_slots] + "  ".join(gear), HORIZONTAL_ALIGNMENT_LEFT, 320, 14, Color("e0a84e"))
 	var skills := PackedStringArray()
 	for p in sim.passives:
@@ -190,3 +193,16 @@ static func meter(c: Control, font: Font, at: Vector2, label: String, value: flo
 	c.draw_rect(r, Color("14101c"))
 	c.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(value / maxf(top, 1.0), 0.0, 1.0), r.size.y)), color)
 	c.draw_string(font, at + Vector2(232, 15), "%d/%d" % [ceili(maxf(value, 0.0)), int(top)], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f4ecd8"))
+
+
+# 塔位提示後面接的共鳴說明 (實驗): 空塔位列出和身上武器有配的塔; 有塔就說它配什麼
+static func resonance_tip(sim, t) -> String:
+	if t != null:
+		var has := Resonance.weapon_level(sim, t.kind) > 0
+		return "　｜共鳴：%s%s" % ["、".join(D.RESONANCE[t.kind]), "（你有，待在巨獸旁互相加強）" if has else "（你還沒有這些武器）"]
+	var pairs := PackedStringArray()
+	for kind in D.RESONANCE:
+		for w in sim.weapons:
+			if D.RESONANCE[kind].has(w):
+				pairs.append("%s↔%s" % [kind, w])
+	return "\n和你的武器共鳴：" + "　".join(pairs) if not pairs.is_empty() else ""
