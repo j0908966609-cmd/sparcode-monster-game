@@ -69,7 +69,6 @@ const PEOPLE := {
 
 # 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
 const DECOR := [
-	{"sheet": "town", "cell": Vector2i(3, 2), "scale": 3},  # 秋天的小樹
 	{"sheet": "town", "cell": Vector2i(5, 0), "scale": 3},  # 灌木
 	{"sheet": "town", "cell": Vector2i(5, 2), "scale": 2},  # 紅蘑菇
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
@@ -94,8 +93,9 @@ const ITEMS := {
 	"養分": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2, "tint": Color(0.55, 1.0, 0.45)},  # 小冰晶染綠
 	"經驗": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色小火苗
 	"寶箱": {"sheet": "dungeon", "cell": Vector2i(5, 7), "scale": 3, "offset": Vector2(0, -4)},
-	"樹": {"sheet": "town", "cell": Vector2i(4, 2), "scale": 3, "offset": Vector2(0, -12)},  # D-025 提議中: 綠色小樹
-	"石": {"sheet": "town", "cell": Vector2i(7, 3), "scale": 3},  # 草地上的一堆石頭
+	"樹": {"sheet": "town", "cell": Vector2i(4, 1), "scale": 3, "offset": Vector2(0, -12)},  # D-025 提議中: 高的綠樹下半 (樹幹)
+	"樹頂": {"sheet": "town", "cell": Vector2i(4, 0), "scale": 3, "offset": Vector2(0, -60)},  # 高的綠樹上半, 疊在「樹」上面
+	"石": {"sheet": "town", "cell": Vector2i(7, 3), "scale": 4},  # 草地上的一堆石頭
 }
 
 # ---- 王城 (D-025 提議中, 範本): 建築用 Tiny Town／Tiny Dungeon 的格子拼, 每一格放大 TOWN_SCALE 倍 ----

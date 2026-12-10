@@ -30,6 +30,8 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			if not raw.is_empty():
 				Units.oval(g, p + Vector2(0, 18), 20.0, 6.0, Color(0, 0, 0, 0.22))
 				Sprites.put(g, raw, p)
+				if kind == "樹":  # 高的樹分上下兩格
+					Sprites.put(g, Sprites.pick(Sprites.ITEMS, "樹頂"), p)
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
@@ -51,6 +53,10 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
 		if c.hp < D.CRYSTAL_HP:
 			Draw.bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
+		if kind != "":  # 樹和石頭底下寫字, 和路邊裝飾分得出來
+			var label := "木頭" if kind == "樹" else "石頭"
+			g.draw_string_outline(ThemeDB.fallback_font, p + Vector2(-30, 40), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
+			g.draw_string(ThemeDB.fallback_font, p + Vector2(-30, 40), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
 
 
 # 養分和經驗: 上下浮動, 相鄰的幾顆錯開 (數量多, 每顆只畫一次; 浮動的高度每幀先算好 8 種輪流用)
