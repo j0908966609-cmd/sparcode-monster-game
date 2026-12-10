@@ -74,6 +74,8 @@ const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 4
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
+const BEAST_BODY := Rect2(-205, -70, 445, 200)  # 巨獸 (戰車) 的車身, 相對巨獸位置: 打巨獸的怪停在這個框外面咬, 不疊上去 (圖見 view/sprites.gd 的 WAGON_AT)
+const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
 const NIGHT_BITE_STEP := 0.3

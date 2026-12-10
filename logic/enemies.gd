@@ -173,6 +173,7 @@ static func move(s: Sim, delta: float) -> void:
 			chase = e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
+		var aim := target if chase else body_point(s, e.pos, info.size)  # 打巨獸的怪走到車身邊緣就停
 		if e.kind == "吐酸者" and chase:
 			e.cd -= delta
 			if dist < D.SPIT_RANGE and e.cd <= 0.0:
@@ -195,7 +196,7 @@ static func move(s: Sim, delta: float) -> void:
 			e.cd -= delta
 			if e.cd <= 0.0:
 				boss_skill(s, e)
-		if e.kind == "自爆蟲" and dist < info.size + 30:
+		if e.kind == "自爆蟲" and (dist if chase else e.pos.distance_to(aim)) < info.size + 30:
 			blast(s, e)
 			continue
 		if e.kind == "攻城蟲" and target == s.beast and dist < D.SIEGE_RANGE:
@@ -211,17 +212,36 @@ static func move(s: Sim, delta: float) -> void:
 			speed = D.BURROW_SPEED
 			e.slow = 0.0
 			e.kb = Vector2.ZERO
-		var dir := e.pos.direction_to(target)
+		var dir := e.pos.direction_to(aim)
 		if e.kind == "飛蝠":
 			e.cd += delta
 			dir = dir.rotated(sin(e.cd * 5.0) * 0.6)  # 左右晃著飛
-		e.pos += dir * speed * delta
+		if not chase and e.pos.distance_to(aim) <= speed * delta:
+			e.pos = aim  # 貼到車身邊緣就停, 不走進去
+		else:
+			e.pos += dir * speed * delta
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, hit * delta)
-		elif target == s.beast and dist < 90 and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
+		elif target == s.beast and e.pos.distance_to(aim) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+
+
+# 車身 (D.BEAST_BODY 往外放寬 pad) 上離 p 最近的一點; p 在車身裡面時推到最近的邊
+static func body_point(s: Sim, p: Vector2, pad: float) -> Vector2:
+	var r := D.BEAST_BODY.grow(pad)
+	r.position += s.beast
+	var q := p.clamp(r.position, r.end)
+	if q != p:
+		return q
+	var gaps := [p.x - r.position.x, r.end.x - p.x, p.y - r.position.y, r.end.y - p.y]
+	match gaps.find(gaps.min()):
+		0: q.x = r.position.x
+		1: q.x = r.end.x
+		2: q.y = r.position.y
+		_: q.y = r.end.y
+	return q
 
 
 # 深淵母巢: 在身邊生一圈爬行者; 酸霧女王: 向四周放一圈酸液 (只打英雄, 要閃)
@@ -361,5 +381,5 @@ static func blast(s: Sim, e: Sim.Enemy) -> void:
 	s.quake = maxf(s.quake, 5.0)
 	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
 		Hero.hurt(s, D.BLAST_HERO)
-	if e.pos.distance_to(s.beast) < D.BLAST_REACH + 90.0:
+	if e.pos.distance_to(body_point(s, e.pos, 0.0)) < D.BLAST_REACH or D.BEAST_BODY.has_point(e.pos - s.beast):  # 炸到車身
 		s.beast_hp -= D.BLAST_BEAST
