@@ -74,7 +74,7 @@ const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 4
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
-const BEAST_BODY: Array[Rect2] = [Rect2(-205, -70, 445, 200), Rect2(250, 5, 290, 120)]  # 戰車和車頭的馬車 (D-028), 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去 (圖見 view/sprites.gd 的 WAGON_AT、CART_AT)
+const BEAST_BODY: Array[Rect2] = [Rect2(-205, -70, 445, 200), Rect2(250, 5, 290, 120)]  # 戰車和車頭的馬車 (D-029), 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去 (圖見 view/sprites.gd 的 WAGON_AT、CART_AT)
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
@@ -82,6 +82,9 @@ const NIGHT_BITE_STEP := 0.3
 const DAY_BEAST_HIT := 0.06  # 白天的怪咬巨獸的傷害倍率 (巨獸醒著在走; 一小群怪趁英雄去採集時不該很快咬死牠)
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
+const SPAWN_CLEAR := Vector2(660, 420)  # 怪不生在玩家身邊這麼近 (左右, 上下): 比半個畫面 (640, 400) 大一點; 再大的話英雄站在巨獸旁時夜晚的怪 (離巨獸 650 起) 也會被往外推, 來得變慢
+const SPAWN_PUSH := 80.0  # 落在畫面裡的話, 每次往外推多遠
+const SPAWN_PUSH_TRIES := 16
 const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
 # 頭目戰: 每 BOSS_EVERY 局一次, 最後一晚出現, 沒打倒天不會亮
 const BOSS := "角獸王"  # 第一隻頭目 (之後輪流, 見 BOSSES)
@@ -113,7 +116,7 @@ const HEAL_RATIO := 0.15  # 每次補最大血量的比例
 const SPIT_RANGE := 190.0
 const SPIT_EVERY := 2.4
 const FLYER_CHASE := 420.0  # 飛蝠: 夜裡英雄在這距離內就追英雄
-const BURROW_OUT := 240.0  # 鑽地蟲: 離巨獸這麼近才鑽出地面
+const BURROW_OUT := 150.0  # 鑽地蟲: 離巨獸的車身邊緣這麼近才鑽出地面 (量到車身不是中心: 車身很寬, 量中心的話從車頭來的會躲在地下咬)
 const BURROW_SPEED := 150.0
 const SIEGE_RANGE := 220.0  # 攻城蟲: 離巨獸這麼近就停下丟石頭 (塔打得到的距離)
 const SIEGE_EVERY := 3.0
@@ -240,7 +243,7 @@ const NPCS := {
 	"藥師": {"how": "被擄人怪抓走：第 2 天出現，打倒牠就救回來", "perk": "藥草", "perk_note": "英雄每秒回 0.5 點血", "cost": 50},
 	"老兵": {"how": "關在野外的牢籠：有怪看守，在牢籠旁待 3 秒打開，再帶回戰車前的馬車", "perk": "操練", "perk_note": "武器欄 +1（最多帶 5 把）", "cost": 120},
 }
-# D-028 提議中: 野外的破屋 (遊民; 第一次是獵戶) 和牢籠 (士兵; 第一次是老兵), 不在畫面和小地圖上標位置
+# D-029 提議中: 野外的破屋 (遊民; 第一次是獵戶) 和牢籠 (士兵; 第一次是老兵), 不在畫面和小地圖上標位置
 const SITE_FIRST := 1000.0  # 第一處在巨獸前方多遠
 const SITE_GAP := 1500.0  # 巨獸每走這麼遠, 前方多一處 (破屋、牢籠輪流)
 const SITE_AHEAD := 1600.0  # 巨獸前方這麼遠以內的先生出來

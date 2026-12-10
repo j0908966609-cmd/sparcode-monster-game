@@ -45,9 +45,15 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	Units.begin(now)
+	# 2 人分割畫面時世界還是只畫一次, 兩半各看各的: 「畫面外不畫」改看一台涵蓋兩半的假鏡頭 (view/split.gd), 畫完換回來
+	var real := g.camera
+	for eye in g.split.grounds(g):
+		g.camera = eye
+		var part := g.get_viewport_rect().size / 2.0 / g.camera.zoom
+		if Ground.draw(g):  # 草地、路、泥沼 (view/ground.gd); 有素材圖才放野外的裝飾
+			decor(g, Rect2(g.camera.position - part, part * 2.0).grow(60.0))
+	g.camera = g.split.eye(g)
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
-	if Ground.draw(g):  # 草地、路、泥沼 (view/ground.gd); 有素材圖才放野外的裝飾
-		decor(g, Rect2(g.camera.position - half, half * 2.0).grow(60.0))
 	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
@@ -58,7 +64,7 @@ static func world(g: Game) -> void:
 	Items.orbs(g, now, small)
 	for at in sim.chests:
 		Items.chest(g, at, now)
-	for site in sim.sites:  # D-028 提議中: 破屋、牢籠和救出來跟著走的人
+	for site in sim.sites:  # D-029 提議中: 破屋、牢籠和救出來跟著走的人
 		if seen.grow(120.0).has_point(site.pos):
 			npc(g, site, now)
 	for p in sim.pickups:
@@ -82,9 +88,10 @@ static func world(g: Game) -> void:
 				g.draw_string(ThemeDB.fallback_font, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PLAYER_COLORS[who])
 			g.sim.swap(who)
 	fx(g)
+	g.camera = real
 
 
-# D-028 提議中: 野外的破屋 (遊民、獵戶) 和牢籠 (士兵、老兵)。還關著時畫屋子或籠子和救援進度圈, 救出來後只畫人跟著走
+# D-029 提議中: 野外的破屋 (遊民、獵戶) 和牢籠 (士兵、老兵)。還關著時畫屋子或籠子和救援進度圈, 救出來後只畫人跟著走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
@@ -121,7 +128,8 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		g.draw_arc(at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
 
 
-# 野外的樹、灌木、蘑菇 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放
+# 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
+# 畫得淡、偏草地的顏色: 它們是背景, 不能和可以敲的樹、石頭、晶簇搶
 static func decor(g: Game, view: Rect2) -> void:
 	var gap := Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
@@ -133,22 +141,26 @@ static func decor(g: Game, view: Rect2) -> void:
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
 			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
-			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at)
+			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT)
 
 
-# 共鳴 (實驗): 巨獸周圍一圈是範圍; 英雄在裡面時, 有配到武器的塔會連一條線到英雄身上
-static func resonance(g: Game, now: float) -> void:
+const DECOR_TINT := Color(0.72, 0.9, 0.7, 0.5)
+
+
+# 共鳴 (實驗): 巨獸周圍一圈是範圍, 英雄在圈外時才畫 (提示要走回去; 在圈內左上角已經寫「共鳴中」)。
+# 英雄在裡面時, 有配到武器的塔連一條很淡的線到英雄身上 (哪把武器有配到, 左上角的武器格也有標)
+static func resonance(g: Game, _now: float) -> void:
 	var sim := g.sim
 	if sim.state != "play" or sim.towers.is_empty():
 		return
 	var on := Resonance.active(sim)
-	g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.28 if on else 0.1), 2)
+	if not on:
+		g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.14), 2)
 	for t: Sim.Tower in Resonance.linked(sim):
 		var from := sim.beast + D.SLOTS[t.slot] + Vector2(0, -20)
 		var color: Color = TOWER_COLORS[t.kind].lerp(Color(1.0, 0.85, 0.4), 0.4)
-		color.a = 0.35 + 0.2 * sin(now * 5.0 + t.slot)
-		g.draw_line(from, sim.hero, color, 3)
-		g.draw_circle(from.lerp(sim.hero, fmod(now * 0.8 + t.slot * 0.17, 1.0)), 4, Color(1, 1, 1, 0.8))  # 沿著線跑的光點
+		color.a = 0.16
+		g.draw_line(from, sim.hero, color, 2)
 
 
 const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色
@@ -166,6 +178,10 @@ static func hero(g: Game, now: float) -> void:
 # 特效 (武器和塔的攻擊、碎片、傷害數字) 都在 view/fx.gd
 static func fx(g: Game) -> void:
 	g.fx.draw(g, Time.get_ticks_msec() / 1000.0)
+
+
+const BEAST_BAR_AT := Vector2(-100, -130)  # 巨獸頭上那條血條的左上角 (相對巨獸) 和大小; view/fx.gd 的反應效果也照這個畫
+const BEAST_BAR := Vector2(200, 12)
 
 
 static func bar(g: Game, at: Vector2, width: float, ratio: float, color: Color) -> void:

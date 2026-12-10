@@ -1,7 +1,7 @@
 # 戰車圖 (D-027 提議中): 用 Tiny Town／Tiny Dungeon 的圖塊拼出移動堡壘, 存成 wagon.png (原尺寸, 遊戲裡放大 3 倍)
 # 設計參考成員二給的戰車圖: 木甲板加欄杆、鐵條木樑的車身、四個輪子、中間有梯子、車頭掛旗子和拖桿
 # 三包裡沒有輪子: 輪子照素材包的配色一格一格畫
-# 也一起拼戰車前面的馬車 cart.png (D-028 提議中)
+# 也一起拼戰車前面的馬車 cart.png (D-029 提議中)
 # 跑法: godot --headless --path . -s assets/beast/make_wagon.gd
 extends SceneTree
 
@@ -69,7 +69,7 @@ func _initialize() -> void:
 	quit()
 
 
-# D-028 提議中: 戰車前面的馬車 (載救回來的人和木頭、石頭): 和戰車同樣的做法, 甲板 4 格寬 1 格深、兩個輪子
+# D-029 提議中: 戰車前面的馬車 (載救回來的人和木頭、石頭): 和戰車同樣的做法, 甲板 4 格寬 1 格深、兩個輪子
 func cart() -> void:
 	out = Image.create(CART_SIZE.x, CART_SIZE.y, false, Image.FORMAT_RGBA8)
 	var deck := CART_DECK

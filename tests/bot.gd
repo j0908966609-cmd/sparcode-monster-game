@@ -52,7 +52,7 @@ func move(s: Sim) -> Vector2:
 				biter = e
 	if biter != null and ((s.night and goal == s.beast + Vector2(40, 120)) or (not s.night and biters >= 4)):
 		goal = biter.pos
-	if rescue and not s.night:  # D-018／D-028 提議中: 救出來的人帶回馬車, 還關著的就去開, 擄人怪就去打
+	if rescue and not s.night:  # D-018／D-029 提議中: 救出來的人帶回馬車, 還關著的就去開, 擄人怪就去打
 		var site = null
 		for x in s.sites:
 			if x.state == "follow" or site == null or s.hero.distance_to(x.pos) < s.hero.distance_to(site.pos):

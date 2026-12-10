@@ -70,7 +70,7 @@ static func run(s: Sim, delta: float) -> void:
 		if e == null:
 			continue
 		t.cd = info.cd
-		var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1)) * Resonance.tower_mul(s, t.kind) * (1.0 + D.SOLDIER_TOWER * s.riders.count("士兵"))  # D-028 提議中: 馬車上的士兵
+		var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1)) * Resonance.tower_mul(s, t.kind) * (1.0 + D.SOLDIER_TOWER * s.riders.count("士兵"))  # D-029 提議中: 馬車上的士兵
 		var top := t.lv >= D.TOWER_MAX_LV  # 滿級進化
 		var at := e.pos
 		var look := t.kind + "+" if top else t.kind  # 給畫面挑特效用: 塔名, 滿級多一個「+」

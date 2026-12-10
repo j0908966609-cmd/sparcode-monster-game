@@ -96,7 +96,7 @@ var weapon_slots := 4  # 最多帶幾把武器 (收容所的「操練」+1)
 var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機器人預設沒有)
 var known: Array = []  # 之前已經救回城鎮的
 var rescued: Array = []  # 這局救到的
-var sites: Array[Dictionary] = []  # D-028 提議中: 野外的破屋和牢籠 {pos, kind, who, t, state ("closed" 還關著 / "follow" 救出來跟著走), guarded}
+var sites: Array[Dictionary] = []  # D-029 提議中: 野外的破屋和牢籠 {pos, kind, who, t, state ("closed" 還關著 / "follow" 救出來跟著走), guarded}
 var site_next := 0.0  # 下一處出現在哪個 x (0 = 還沒開始)
 var site_count := 0  # 這局出現過幾處 (破屋、牢籠輪流)
 var riders: Array[String] = []  # 這局坐上馬車的人 (畫在馬車上; 士兵讓塔變強)

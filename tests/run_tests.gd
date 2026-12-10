@@ -458,6 +458,37 @@ func _initialize() -> void:
 	s.weapons = {}
 	s.wave_cd = 99.0
 	s.fill_cd = 99.0
+	var front := add(s, "鑽地蟲", s.beast + Vector2(700, 0), 999.0)
+	var hp_was := s.beast_hp
+	for i in 600:
+		s.step(1.0 / 60.0, Vector2.ZERO)
+		if s.beast_hp < hp_was:
+			break
+	check(s.beast_hp < hp_was and not load("res://logic/enemies.gd").burrowed(s, front), "鑽地蟲從車頭方向來, 咬到巨獸時已經鑽出地面 (不會躲在地下咬)")
+	# 怪不生在玩家的畫面裡: 英雄跑到離巨獸很遠的地方, 白天和夜晚生出來的怪都不在他身邊
+	for dark in [false, true]:
+		s = fresh()
+		s.weapons = {}
+		s.night = dark
+		s.hero = s.beast + Vector2(520, -260)
+		s.wave_cd = 0.0
+		s.spawn_cd = 0.0
+		s.fill_cd = 0.0
+		var had := s.enemies.size()
+		load("res://logic/enemies.gd").spawn(s, 0.1)
+		var close := 0
+		for born in s.enemies:
+			if absf(born.pos.x - s.hero.x) < 640 and absf(born.pos.y - s.hero.y) < 400:
+				close += 1
+		check(s.enemies.size() > had and close == 0, "怪不會生在玩家的畫面裡 (%s)" % ("夜晚" if dark else "白天"))
+	s = fresh()
+	var off_screen := s.beast + Vector2(0, -900)
+	check(load("res://logic/enemies.gd").unseen(s, off_screen) == off_screen, "本來就在畫面外的位置不會被動到")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
 	var siege := add(s, "攻城蟲", s.beast + Vector2(200, 0), 999.0)
 	siege.cd = 0.0
 	var siege_was := s.beast_hp
@@ -1128,9 +1159,10 @@ func _initialize() -> void:
 	Enemies.spawn(s, 0.01)
 	check(s.enemies.is_empty() and s.alert_t == 0.0, "夜晚還沒過 1/3 沒有包圍")
 	s.clock = D.NIGHT_LEN * 2.0 / 3.0 - 0.1
+	s.hero = s.beast  # 英雄站在巨獸正中間: 落在畫面角落的那幾隻會對稱地往外推 (Enemies.unseen)
 	Enemies.spawn(s, 0.01)
 	var ring: int = D.RING_BASE + D.RING_GROWTH
-	check(s.enemies.size() == ring and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者" and is_equal_approx(x.pos.distance_to(s.beast), D.RING_REACH)), "包圍是一圈爬行者（%d 隻）" % s.enemies.size())
+	check(s.enemies.size() == ring and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者" and x.pos.distance_to(s.beast) > D.RING_REACH - 0.01 and x.pos.distance_to(s.beast) < D.RING_REACH + 200.0 and not Enemies.seen_by_someone(s, x.pos)), "包圍是一圈爬行者（%d 隻）" % s.enemies.size())
 	check(s.alert == "包圍！" and s.alert_t > 0.0 and s.sounds.has("alert"), "包圍有提示和音效")
 	var spread := Vector2.ZERO
 	for x in s.enemies:
@@ -1345,6 +1377,8 @@ func _initialize() -> void:
 	check_audio()
 	check_sprites()
 	npc_tests()
+	save_tests()
+	mate_pickup_tests()
 	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
@@ -1359,7 +1393,7 @@ func check_same_as_before() -> void:
 		check(false, "加速過的查詢和原本的寫法結果不一樣: %s" % diff)
 
 
-# D-018／D-028 提議中: 野外的破屋、牢籠、擄人怪, 救回的人坐上馬車; 收容所
+# D-018／D-029 提議中: 野外的破屋、牢籠、擄人怪, 救回的人坐上馬車; 收容所
 func npc_tests() -> void:
 	var Npc = load("res://logic/npc.gd")
 	var s := fresh()
@@ -1576,6 +1610,66 @@ func check_sprites() -> void:
 		most = maxf(most, Cam.offset(12.0, i * 0.016).length())
 		most = maxf(most, Cam.offset(999.0, i * 0.016).length())
 	check(most > 2.0 and most <= Cam.SHAKE_MAX * 1.3, "震動再大, 鏡頭也只晃幾個像素")
+	check_split()
+
+
+# 2 人的鏡頭 (view/split.gd): 靠近共用一個畫面, 離遠用一條跟著兩人相對位置轉的斜線分成兩塊
+func check_split() -> void:
+	var Split = load("res://view/split.gd")
+	var screen := Vector2(1280, 800)
+	var o := Vector2(3000, 200)
+	check(Split.ratio(o, o + Vector2(630, 0), screen) < 1.0 and Split.ratio(o, o + Vector2(650, 0), screen) > 1.0, "左右離超過半個畫面寬才分割")
+	check(Split.ratio(o, o + Vector2(0, -390), screen) < 1.0 and Split.ratio(o, o + Vector2(0, -410), screen) > 1.0, "上下離超過半個畫面高才分割")
+	check(is_equal_approx(Split.ratio(o, o + Vector2(700, 300), screen), Split.ratio(o + Vector2(700, 300), o, screen)), "誰在哪一邊門檻都一樣")
+	var both: Array = Split.focus(o, o + Vector2(400, 100), screen)
+	check(both[0] == o + Vector2(200, 50) and both[1] == both[0], "共用: 兩個鏡頭都看兩人中間")
+	# 剛好在門檻上: 分割前後鏡頭是同一個位置, 所以分開、合起來畫面不會跳
+	var edge := o + Vector2(640.5, 0)
+	both = Split.focus(o, edge, screen)
+	check(both[0].distance_to((o + edge) / 2.0) < 1.0 and both[1].distance_to((o + edge) / 2.0) < 1.0, "剛過門檻: 兩個鏡頭還在兩人中間 (%s %s)" % [both[0], both[1]])
+	var jump := 0.0
+	var was: Array = Split.focus(o, o + Vector2(500, 200), screen)
+	for i in 200:
+		var now: Array = Split.focus(o, o + Vector2(500 + i * 4.0, 200 + i * 3.0), screen)
+		jump = maxf(jump, maxf(was[0].distance_to(now[0]), was[1].distance_to(now[1])))
+		was = now
+	check(jump < 6.0, "兩人慢慢走遠, 鏡頭不會跳 (一步最多移 %.1f)" % jump)
+	# 分割後: 每個人在螢幕上固定離正中間四分之一個畫面, 方向就是他實際的方位
+	var cases := [[Vector2(2000, 0), "2P 在右"], [Vector2(-2000, 0), "2P 在左"], [Vector2(0, 1500), "2P 在下"], [Vector2(-1400, -900), "2P 在左上"], [Vector2(1300, 1100), "2P 在右下"]]
+	for one: Array in cases:
+		var b: Vector2 = o + one[0]
+		both = Split.focus(o, b, screen)
+		var p1: Vector2 = Split.place(o, both[0], screen)
+		var p2: Vector2 = Split.place(b, both[1], screen)
+		var toward: Vector2 = Split.normal(o, b, screen)
+		check((p1 + p2).distance_to(screen) < 0.01, "%s: 兩人在螢幕上對稱 (%s %s)" % [one[1], p1, p2])
+		check((p2 - screen / 2.0).normalized().dot((one[0] as Vector2).normalized()) > 0.85, "%s: 2P 的畫面就在他實際所在的那一側 (%s)" % [one[1], p2])
+		check(Split.owns(p2, 1, screen, toward) and Split.owns(p1, 0, screen, toward) and not Split.owns(p1, 1, screen, toward), "%s: 每個人都落在自己那一塊裡" % one[1])
+		check(Rect2(Vector2.ZERO, screen).grow(-150.0).has_point(p1) and Rect2(Vector2.ZERO, screen).grow(-150.0).has_point(p2), "%s: 兩人都離螢幕邊緣夠遠 (%s %s)" % [one[1], p1, p2])
+	check(Split.normal(o, o + Vector2(2000, 0), screen).distance_to(Vector2.RIGHT) < 0.001 and Split.normal(o, o + Vector2(-2000, 0), screen).distance_to(Vector2.LEFT) < 0.001, "2P 在左邊時他那一塊就在左邊 (不會固定右邊)")
+	check(Split.strength(o, o + Vector2(400, 0), screen) == 0.0 and Split.strength(o, o + Vector2(3000, 0), screen) == 1.0, "分隔線: 共用時沒有, 離遠了完全浮現")
+
+	var sp = Split.new()
+	var a := o + Vector2(-150, 40)
+	var b2 := o + Vector2(150, -40)
+	sp.plan(a, b2, screen, 1.0 / 60.0)
+	check(not sp.active() and sp.mix() == 0.0, "兩人靠近: 不分割")
+	check(sp.eyes()[0] == o and sp.eyes()[1] == o, "兩人靠近: 鏡頭在兩人中間")
+	jump = 0.0
+	was = sp.eyes()
+	for i in 240:
+		b2 = b2.move_toward(a + Vector2(900, 300), 5.0)  # 2P 用走的走遠
+		sp.plan(a, b2, screen, 1.0 / 60.0)
+		var now: Array = sp.eyes()
+		jump = maxf(jump, maxf(was[0].distance_to(now[0]), was[1].distance_to(now[1])))
+		was = now
+	check(sp.active() and sp.mix() > 0.0, "走遠: 分割")
+	check(jump < 60.0, "分開的過程鏡頭是滑過去的 (一幀最多移 %.1f)" % jump)
+	check(Split.place(a, was[0], screen).distance_to(screen / 2.0 - Split.lean(a, b2, screen)) < 2.0, "分割後 1P 在自己那一塊的中間")
+	sp.rest()
+	check(not sp.active() and sp.mix() == 0.0, "不是 2 人: 關掉")
+	sp.plan(a, a + Vector2(2000, 0), screen, 1.0 / 60.0)
+	check(sp.active() and sp.mix() == 1.0, "新的一局一開始就離很遠: 直接是分割")
 
 
 # 共鳴 (實驗): 英雄在巨獸旁時, 塔和配對的武器互相加強
@@ -1632,6 +1726,65 @@ func check_resonance() -> void:
 		Towers.run(s, 0.1)
 		dealt.append(9999.0 - dummy.hp)
 	check(dealt[1] > 0.0 and is_equal_approx(dealt[0], dealt[1] * (1.0 + D.RESONANCE_TOWER * 5)), "箭塔在共鳴時打得比較痛")
+
+
+# 存檔整理 (logic/meta.gd clean): 空白、舊版、型別不對、名字已經不存在的存檔都要整理成能用的進度
+func save_tests() -> void:
+	var blank := Meta.clean({})
+	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}}, "空白存檔整理成全新的進度 %s" % [blank])
+	var old := Meta.clean({"bones": 50, "lv": {"堅韌": 1}, "runs": 3})
+	check(old.bones == 50 and old.lv == {"堅韌": 1} and old.runs == 3 and old.hero == "獵人" and old.jobs == {} and old.rescued == [], "舊版存檔少的欄位補預設值")
+	# 完整、正常的進度整理後一模一樣
+	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 3, "伐木工": 2}, "wood": 12, "stone": 7, "build": {"伐木場": 2, "城牆": 3}}
+	check(Meta.clean(full.duplicate(true)) == full, "正常的存檔整理後不變 %s" % [Meta.clean(full.duplicate(true))])
+	# 每一欄都放錯型別: 不能出錯, 當成沒有這一欄
+	var wrong := Meta.clean({"bones": "abc", "lv": [1, 2], "runs": [], "threat": null, "unlocked": "飛刀", "heroes": 5, "hero": 5, "wins": {}, "difficulty": 3, "map": ["a"], "rescued": {}, "perks": 7, "cleared": "困難", "citizens": Vector2(1, 2), "jobs": [], "wood": "many", "stone": [], "build": 3})
+	check(wrong == blank, "型別全錯的存檔當成空白 %s" % [wrong])
+	# 型別對但內容不合理: 不存在的名字丟掉, 數字拉回範圍, 沒解鎖的選擇退回預設
+	var odd := Meta.clean({"bones": -50, "lv": {"堅韌": 99, "舊強化": 3, "利爪": "高", "厚甲": -4, "存糧": 2.0}, "runs": -7, "threat": -2, "unlocked": ["不存在的武器", 5, "毒池", "毒池"], "heroes": ["不存在", 3, "鬥士"], "hero": "術士", "wins": 0, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["不存在", 4, "獵戶", "獵戶"], "perks": ["不存在", "陷阱", "陷阱"], "cleared": ["不存在"], "citizens": 4, "jobs": {"不存在": 2, "農夫": "x", "礦工": 99, "工匠": 40}, "wood": -3, "stone": 5.0, "build": {"伐木場": 99, "不存在": 2, "城牆": "高", "採石場": 1}})
+	check(odd.bones == 0 and odd.runs == 0 and odd.threat == 0, "負的獸骨、次數歸零")
+	check(odd.lv == {"堅韌": D.META["堅韌"].max, "存糧": 2}, "強化等級拉回 0 到上限, 不存在的強化丟掉 %s" % [odd.lv])
+	check(odd.unlocked == ["毒池"] and odd.heroes == ["鬥士"] and odd.rescued == ["獵戶"] and odd.perks == ["陷阱"] and odd.cleared == [], "不存在或重複的名字丟掉 %s %s %s %s" % [odd.unlocked, odd.heroes, odd.rescued, odd.perks])
+	check(odd.hero == "獵人" and odd.difficulty == "普通" and odd.map == D.MAP, "沒解鎖的英雄、難度、地圖退回預設")
+	check(odd.jobs == {"礦工": 4} and Meta.idle(odd) == 0, "派工不超過每種上限和國民人數 %s" % [odd.jobs])
+	check(odd.wood == 0 and odd.stone == 5 and odd.build == {"伐木場": D.TOWN_BUILDS["伐木場"].cost.size(), "採石場": 1}, "木頭、石頭不為負, 建築等級拉回範圍 %s" % [odd.build])
+	check(Meta.build_cost(odd, "伐木場").is_empty() and Meta.haul(odd, 1, 1).size() == 2, "整理過的進度可以算建築價格和帶回的木頭石頭")
+	# 整理過的進度拿去開一局、逛每個商店都不會出錯
+	var s := Sim.new()
+	s.reset(1, odd.lv)
+	check(s.hero_max == D.HEROES["獵人"].hp + D.META["堅韌"].step * D.META["堅韌"].max and s.beast_max == D.BEAST_HP, "整理過的強化等級可以直接套用")
+	check(Meta.cost(odd, "利爪") > 0 and Meta.unlock_cost(odd, "寒霜") > 0 and Meta.farmed(odd, 100) == 100, "整理過的進度可以算價格和獸骨")
+	check(Meta.whole(3.9, 0) == 3 and Meta.whole(NAN, 7) == 7 and Meta.whole("12", 7) == 7 and Meta.whole(true, 7) == 7, "存檔裡的數字只收真的數字")
+
+
+# 多人 (D-019 提議中): 地上的道具隊友走到也撿得到, 效果算在撿的人身上
+func mate_pickup_tests() -> void:
+	var Pickups = load("res://logic/pickups.gd")
+	var s := fresh()
+	s.add_mates(2)
+	var m: Dictionary = s.mates[1]
+	m.hero = s.beast + Vector2(600, 300)
+	m.hero_hp = 20.0
+	s.hero_hp = 50.0
+	s.pickups = [{"pos": m.hero + Vector2(5, 0), "kind": "烤肉", "left": D.PICKUP_LIFE}]
+	Pickups.run(s, 0.05)
+	check(s.pickups.is_empty() and is_equal_approx(m.hero_hp, 20.0 + D.PICKUP_HEAL), "多人: 隊友走到烤肉上會撿起來回自己的血 (剩 %d 個, 血 %.0f)" % [s.pickups.size(), m.hero_hp])
+	check(is_equal_approx(s.hero_hp, 50.0) and is_equal_approx(s.mates[0].hero_hp, s.mates[0].hero_max), "多人: 隊友撿烤肉不會補到別人")
+	check(s.hero == s.beast + Vector2(0, 140) and s.mates[1] == m, "多人: 撿完道具每個人都換回原位")
+	m.down = 3.0
+	s.pickups = [{"pos": m.hero, "kind": "烤肉", "left": D.PICKUP_LIFE}]
+	Pickups.run(s, 0.05)
+	check(s.pickups.size() == 1, "多人: 倒下的隊友撿不到道具")
+	m.down = 0.0
+	s.pickups = [{"pos": m.hero, "kind": "震波", "left": D.PICKUP_LIFE}]
+	var near := add(s, "爬行者", m.hero + Vector2(100, 0))
+	var far := add(s, "爬行者", m.hero + Vector2(D.SHOCK_REACH + 200, 0))
+	Pickups.run(s, 0.05)
+	check(not s.enemies.has(near) and s.enemies.has(far), "多人: 隊友撿的震波以隊友為中心")
+	s.pickups = [{"pos": s.hero, "kind": "烤肉", "left": D.PICKUP_LIFE}, {"pos": s.beast + Vector2(0, -900), "kind": "烤肉", "left": 1.0}]
+	Pickups.run(s, 0.25)
+	check(s.pickups.size() == 1 and is_equal_approx(s.hero_hp, 50.0 + D.PICKUP_HEAL), "多人: 1P 照樣撿得到")
+	check(is_equal_approx(s.pickups[0].left, 0.75), "多人: 道具一步只過一次時間 (剩 %.2f 秒)" % s.pickups[0].left)
 
 
 # 聲音: 程式裡用到的每個聲音都有做出來; 音樂每段都排得出音符; 舊存檔的音量讀得進來
