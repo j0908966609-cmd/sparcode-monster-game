@@ -11,11 +11,13 @@ static func need(s: Sim) -> int:
 
 static func gain(s: Sim, amount: int) -> void:
 	s.xp += amount
-	if not s.picks.is_empty() or s.xp < need(s):
+	var solo := s.party() == 1
+	if (solo and not s.picks.is_empty()) or s.xp < need(s):
 		return
 	s.xp -= need(s)
 	s.level += 1
-	roll(s)
+	if solo:
+		roll(s)  # 多人時由 sim.own_picks 替每個人各抽一次 (D-019 提議中)
 	s.sounds.append("level")
 
 

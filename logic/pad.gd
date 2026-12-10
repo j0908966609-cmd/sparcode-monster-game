@@ -28,6 +28,14 @@ static func merge(keys: Vector2, pads: Array) -> Vector2:
 	return total.limit_length(1.0)
 
 
+const NO_PICK := -2
+
+
+# 多人升級時 (D-019 提議中) 這顆按鈕選第幾個選項: A B X = 0 1 2, Y = -1 重抽, 其他 = NO_PICK
+static func pick(button: int) -> int:
+	return {JOY_BUTTON_A: 0, JOY_BUTTON_B: 1, JOY_BUTTON_X: 2, JOY_BUTTON_Y: -1}.get(button, NO_PICK)
+
+
 # 沒被選單按鈕吃掉的手把按鈕要做什麼。where: "play" 戰鬥中、"town" 城鎮、"levelup" 升級三選一、其他 = 一般選單頁
 # 回傳 "pause" 暫停、"menu" 開城鎮選單、"back" 返回、"reroll" 重抽、"focus" 選到第一個按鈕、"build:塔名"、"" 不做事
 static func action(button: int, where: String) -> String:
