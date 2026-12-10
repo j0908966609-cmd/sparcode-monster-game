@@ -1,0 +1,297 @@
+extends RefCounted
+# 英雄和怪的本體: 走路的彈跳、每種怪自己的小動作、剛出現時從地面冒出來、腳下的影子。只管畫面, 不影響玩法。
+# 效能: 最後一晚同屏 300 隻怪, 所以一般的怪每隻每幀只畫影子和身體兩次; 多出來的 (光圈、描邊、閃爍) 只有少數幾種怪才畫。
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Game := preload("res://game.gd")
+const Sprites := preload("res://view/sprites.gd")
+const Draw := preload("res://view/draw.gd")
+
+const RISE := 0.45  # 怪從地面冒出來要幾秒
+const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
+const SHADOW := Color(0, 0, 0, 0.25)
+const GOLD := Color("ffd45e")
+const BOSS_RIM := Color(0.62, 0.05, 0.12)
+const ICE := Color(0.62, 0.89, 1.0, 0.6)
+
+# 每種怪走路的樣子: hop 跳多高 (乘上放大倍數), pace 步伐快慢, sway 左右扭多少
+const MOVES := {
+	"爬行者": {"hop": 1.0, "pace": 1.6, "sway": 1.0},  # 小碎步, 邊走邊抖
+	"重甲": {"hop": 1.0, "pace": 0.55, "sway": 0.0},  # 一步一頓
+	"衝鋒者": {"hop": 2.0, "pace": 1.0, "sway": 0.0},
+	"吐酸者": {"hop": 0.0, "pace": 0.8, "sway": 3.0},  # 蛇: 不跳, 左右扭
+	"分裂者": {"hop": 0.5, "pace": 0.7, "sway": 0.0},
+	"自爆蟲": {"hop": 1.5, "pace": 1.4, "sway": 0.0},
+	"治療者": {"hop": 1.0, "pace": 0.8, "sway": 1.0},
+	"飛蝠": {"hop": 0.0, "pace": 1.0, "sway": 0.0},
+	"鑽地蟲": {"hop": 0.5, "pace": 1.0, "sway": 2.0},
+	"攻城蟲": {"hop": 0.7, "pace": 0.8, "sway": 0.0},
+}
+const WALK := {"hop": 1.0, "pace": 1.0, "sway": 0.0}  # 表裡沒有的怪
+
+static var now := 0.0
+static var hero_n := 0  # 這一幀畫到第幾位英雄
+static var hero_last := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+static var hero_step := [0.0, 0.0, 0.0, 0.0]  # 走了多遠 (換成步伐的相位)
+static var hero_walk := [0.0, 0.0, 0.0, 0.0]  # 0 = 站著, 1 = 在走 (中間慢慢過渡)
+static var last_frame := 0.0
+static var frame_dt := 0.0
+
+
+# 每幀畫世界之前叫一次
+static func begin(time: float) -> void:
+	frame_dt = clampf(time - last_frame, 0.0, 0.1)
+	last_frame = time
+	now = time
+	hero_n = 0
+
+
+# 畫一格圖, 腳底中間在 feet。w、h: 畫面上的寬高 (壓扁拉長用); show: 從地面露出多少 (1 = 整隻)
+static func stamp(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, white := false, show := 1.0) -> void:
+	var tex: Texture2D = Sprites.whites.get(img.sheet, Sprites.textures[img.sheet]) if white else Sprites.textures[img.sheet]
+	var cell: Vector2i = img.cell
+	var corner := Vector2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show))
+	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-w if flip != img.get("faces_left", false) else w, h * show)), Rect2(cell.x * Sprites.CELL, cell.y * Sprites.CELL, Sprites.CELL, Sprites.CELL * show), color)
+
+
+static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> void:
+	g.draw_mesh(Draw.disc, null, Transform2D(0.0, Vector2(rx, ry), 0.0, at), color)
+
+
+# 每種怪畫的時候要查的東西, 第一次遇到時查好存起來 (每隻怪每幀都查好幾張表太花時間)
+class Look:
+	var size: float  # 碰撞半徑
+	var img: Dictionary  # 素材圖 (沒有就是空的)
+	var hop: float
+	var pace: float
+	var sway: float
+	var boss: bool
+	var chase: bool
+
+static var looks := {}
+
+
+static func look(kind: String) -> Look:
+	var l: Look = looks.get(kind)
+	if l == null:
+		l = Look.new()
+		var info: Dictionary = D.ENEMIES[kind]
+		var move: Dictionary = MOVES.get(kind, WALK)
+		l.size = info.size
+		l.img = Sprites.ENEMIES.get(kind, Sprites.nothing)
+		l.hop = move.hop
+		l.pace = move.pace
+		l.sway = l.sway
+		l.boss = info.get("boss", false)
+		l.chase = info.chase
+		looks[kind] = l
+	return l
+
+
+static func enemies(g: Game, seen: Rect2) -> void:
+	var sim := g.sim
+	var sprites := Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
+	var wide := seen.grow(40.0)  # 一般大小的怪 (含影子、血條) 超出這個範圍就整隻在畫面外
+	for e in sim.enemies:
+		var born: float = e.get_meta(BORN, -1.0)
+		if born < 0.0:
+			born = now
+			e.set_meta(BORN, now)
+		var l := look(e.kind)
+		var size := l.size
+		if e.elite:
+			size *= D.ELITE_SIZE  # 精英大一圈
+		if not (wide.has_point(e.pos) if size < 20.0 else seen.grow(size * 1.5 + 12.0).has_point(e.pos)):
+			continue
+		if sprites and not l.img.is_empty():
+			sprite(g, e, l, size, born)
+		else:
+			blob(g, e, size, born)
+
+
+# 鑽地蟲在地下時的土堆; 一邊走一邊抖
+static func mound(g: Game, p: Vector2, size: float, alpha: float) -> void:
+	var shake := sin(p.x * 0.5 + p.y * 0.4)
+	oval(g, p + Vector2(0, size * 0.5), size * 1.15, size * 0.5, Color(0.3, 0.2, 0.12, alpha))
+	oval(g, p + Vector2(shake * 2.0, size * 0.3), size * 0.8, size * 0.42 + shake, Color(0.5, 0.36, 0.22, alpha))
+	oval(g, p + Vector2(-size * 0.2 - shake, size * 0.15), size * 0.3, size * 0.16, Color(0.64, 0.48, 0.3, alpha))
+
+
+# 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
+static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> void:
+	var sim := g.sim
+	var p := e.pos
+	var kind := e.kind
+	var img := l.img
+	var boss := l.boss
+	var scale: int = roundi(img.scale * D.ELITE_SIZE) if e.elite else int(img.scale)  # 精英大一圈
+	var px: float = Sprites.CELL * scale
+	var goal := sim.hero if l.chase and p.distance_squared_to(sim.hero) < D.CHASE_RANGE * D.CHASE_RANGE else sim.beast
+	var flip := goal.x < p.x
+	var feet := p + Vector2(0, px * 0.5)
+	var w := px
+	var h := px
+	var show := 1.0
+	var still := e.freeze > 0.0
+	var step := (p.x * 0.2 + p.y * 0.13) * l.pace
+	var lift := absf(sin(step)) * l.hop * scale  # 離地多高
+	var shade := size
+	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
+		h = px * (1.0 + 0.04 * sin(now * 2.5 + born * 9.0))
+	match kind:
+		"爬行者":  # 最常見的放最前面
+			feet.x += sin(step * 2.3) * l.sway
+		"鑽地蟲":
+			var out := (D.BURROW_OUT - p.distance_to(sim.beast)) / 36.0  # 鑽出地面: 靠近巨獸的最後一小段路慢慢露出來
+			if out < 1.0:
+				mound(g, p, size, 1.0)
+				if out <= 0.0:
+					return
+				show = out
+			feet.x += sin(step) * l.sway
+		"飛蝠":
+			if not still:
+				lift = 10.0 + sin(now * 5.0 + born * 7.0) * 4.0  # 飄在半空, 上下浮
+				h = px * (1.0 + 0.1 * sin(now * 20.0 + born * 3.0))  # 拍翅膀
+			else:
+				lift = 10.0
+			shade = size * 0.6
+		"吐酸者":
+			feet.x += sin(step) * l.sway
+			if e.cd > 0.0 and e.cd < 0.3 and not still:  # 快吐了: 鼓起來
+				w = px * 1.15
+				h = px * 1.15
+		"分裂者":
+			if not still:
+				var wobble := sin(now * 5.0 + born * 5.0) * 0.08  # 一團軟軟的, 一直在抖
+				w = px * (1.0 + wobble)
+				h = px * (1.0 - wobble)
+		"衝鋒者":
+			if not still and (not e.awake and not sim.night or p.distance_squared_to(goal) < 150.0 * 150.0):
+				feet.x += sin(now * 55.0 + born) * 1.5  # 還沒衝出去、或快撞上時: 蓄力發抖
+		"治療者":
+			var charge := 1.0 - clampf(e.cd / D.HEAL_EVERY, 0.0, 1.0)  # 快要補血時光圈變亮
+			oval(g, feet, size * 2.3, size * 1.1, Color(0.45, 1.0, 0.6, 0.13 + 0.05 * sin(now * 3.0 + born) + 0.22 * charge * charge * charge))
+			feet.x += sin(step) * l.sway
+		"重甲":
+			if e.awake or sim.night:
+				h = px * (1.0 - 0.06 * maxf(0.0, cos(step * 2.0)))  # 落地時壓一下
+		"攻城蟲":
+			if e.cd > D.SIEGE_EVERY - 0.2 and not still:  # 剛丟出石頭: 往後一縮
+				w = px * 1.12
+				h = px * 0.88
+		_:
+			if boss and not still:
+				var breath := sin(now * 2.2) * 0.03  # 頭目: 慢慢地呼吸
+				w = px * (1.0 - breath)
+				h = px * (1.0 + breath)
+				lift *= 0.6
+				oval(g, feet, size * 2.1, size * 0.8, Color(0.8, 0.05, 0.1, 0.3 + 0.12 * sin(now * 3.0)))  # 腳下一圈暗紅
+	if still:
+		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
+	var age := now - born
+	var tint := Color.WHITE
+	if age < RISE and kind != "鑽地蟲":  # 剛出現: 飛蝠從上面淡入, 其他的從地面冒出來, 腳邊揚起一圈土
+		var t := age / RISE
+		tint.a = minf(1.0, t * 2.0)
+		if kind == "飛蝠":
+			lift += (1.0 - t) * 30.0
+		else:
+			show = t * (2.0 - t)
+			lift = 0.0
+			oval(g, feet, size * (0.8 + t), size * (0.3 + 0.3 * t), Color(0.42, 0.32, 0.2, 0.5 * (1.0 - t)))
+	oval(g, feet + Vector2(0, -px * 0.06), shade, shade * 0.35, SHADOW)
+	feet.y -= lift
+	if e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
+		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.2 + 0.1 * sin(now * 4.0)))
+		rim(g, img, feet, w, h, flip, GOLD, 4.0, show)
+	elif boss:  # 頭目: 暗紅的邊
+		rim(g, img, feet, w, h, flip, BOSS_RIM, 4.0, show)
+	if e.flash > 0.0:  # 被打到閃白
+		stamp(g, img, feet, w, h, flip, Color.WHITE, true, show)
+	else:
+		stamp(g, img, feet, w, h, flip, tint, false, show)
+		if e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
+			stamp(g, img, feet, w, h, flip, ICE, true, show)
+		elif kind == "自爆蟲":
+			var near := p.distance_to(goal)
+			if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
+				stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show)
+	if e.hp < e.max_hp and (kind == "重甲" or e.elite):
+		Draw.bar(g, p + Vector2(0, -px / 2.0 - 12), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
+
+
+# 沿著外形描一圈邊: 把剪影往八個方向各移 thick 畫一次, 圖再畫在上面
+static func rim(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, thick: float, show: float) -> void:
+	if not Sprites.whites.has(img.sheet):
+		return
+	for x in [-thick, 0.0, thick]:
+		for y in [-thick, 0.0, thick]:
+			if x != 0.0 or y != 0.0:
+				stamp(g, img, feet + Vector2(x, y), w, h, flip, color, true, show)
+
+
+# 沒有素材圖時的色塊怪 (對照表裡沒有的怪、或設定把素材圖關掉)
+static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
+	var kind := e.kind
+	var p := e.pos
+	if kind == "鑽地蟲" and p.distance_to(g.sim.beast) > D.BURROW_OUT:
+		mound(g, p, size, 1.0)
+		return
+	var color: Color = Draw.ENEMY_COLORS[kind]
+	if e.slow > 0.0 or e.freeze > 0.0:
+		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
+	if e.flash > 0.0:
+		color = Color.WHITE
+	var age := now - born
+	color.a = clampf(age / RISE, 0.0, 1.0)  # 剛出現: 淡入
+	oval(g, p + Vector2(0, size), size, size * 0.35, Color(0, 0, 0, 0.25 * color.a))
+	if e.freeze <= 0.0:
+		p.y -= (10.0 + sin(now * 5.0 + born * 7.0) * 4.0) if kind == "飛蝠" else absf(sin(p.x * 0.2 + p.y * 0.13)) * 3.0
+	if kind == D.BOSS or kind == D.BOSS_MINION:  # 頭上的角
+		for side in [-1.0, 1.0]:
+			g.draw_colored_polygon(PackedVector2Array([p + Vector2(side * size * 0.3, -size * 0.7), p + Vector2(side * size * 0.9, -size * 1.5), p + Vector2(side * size * 0.75, -size * 0.45)]), Color("f1e3c4"))
+	var heavy := kind == "重甲"
+	if heavy:
+		g.draw_rect(Rect2(p - Vector2(size, size), Vector2(size, size) * 2), color)
+		if e.elite:  # 精英: 金色外框
+			g.draw_rect(Rect2(p - Vector2(size, size), Vector2(size, size) * 2), GOLD, false, 4.0)
+	else:
+		oval(g, p, size, size, color)
+		if e.elite:
+			g.draw_arc(p, size, 0, TAU, 32, GOLD, 4.0)
+	var eye := maxf(2.0, size * 0.18)
+	oval(g, p + Vector2(-size * 0.35, -size * 0.2), eye, eye, Color("8ff0ff"))
+	oval(g, p + Vector2(size * 0.35, -size * 0.2), eye, eye, Color("8ff0ff"))
+	if e.hp < e.max_hp and (heavy or e.elite):
+		Draw.bar(g, e.pos + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
+
+
+# 英雄的身體和影子 (血條和武器由 view/draw.gd 接著畫)。走路時一步一跳、左右晃; 站著時慢慢呼吸; 面向移動的方向; 被打到染紅
+static func hero(g: Game) -> void:
+	var sim := g.sim
+	var who := mini(hero_n, 3)
+	hero_n += 1
+	var p := sim.hero
+	var moved: float = p.distance_to(hero_last[who])
+	hero_last[who] = p
+	if moved > 200.0:  # 被傳送 (倒下後回到巨獸身邊、新的一局): 不算走路
+		moved = 0.0
+	hero_step[who] += moved * 0.052
+	hero_walk[who] = move_toward(hero_walk[who], 1.0 if moved > 0.01 else 0.0, frame_dt * 8.0)
+	var walk: float = hero_walk[who]
+	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
+	oval(g, p + Vector2(0, 16), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
+	var hurt := sim.hero_hit > 0.15
+	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
+	if not img.is_empty():
+		var px := Sprites.side(img)
+		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
+		g.draw_set_transform(p + Vector2(0, px * 0.5 - hop), sin(hero_step[who]) * 0.08 * walk)
+		stamp(g, img, Vector2.ZERO, px * (1.0 - breath), px * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE)
+		g.draw_set_transform(Vector2.ZERO)
+	else:
+		var color: Color = Color("ff5a5a") if hurt else Draw.HERO_COLORS[sim.hero_kind]  # 佔位: 之後換英雄美術
+		g.draw_circle(p + Vector2(0, -hop), 15, color)
+		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)

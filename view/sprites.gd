@@ -1,5 +1,6 @@
 extends RefCounted
-# 素材圖對照表: 遊戲裡的名字 -> 哪張圖的哪一格。view/draw.gd 查得到就畫圖, 查不到就照舊畫色塊。
+# 素材圖對照表: 遊戲裡的名字 -> 哪張圖的哪一格。view/ 底下畫東西的程式查得到就畫圖, 查不到就照舊畫色塊。
+# (地面用哪幾格寫在 view/ground.gd 的 LOOKS)
 # 換素材包只要改這個檔案: 在 SHEETS 加新的圖, 再把下面各表的 sheet 和 cell 改掉 (來源與授權記在 docs/素材來源.md)。
 #
 # 每一筆的欄位:
@@ -15,7 +16,7 @@ const SHEETS := {
 	"dungeon": "res://assets/kenney_tiny_dungeon/tilemap_packed.png",
 	"town": "res://assets/kenney_tiny_town/tilemap_packed.png",
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
-	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py)
+	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py); 格子的用法在 view/beast.gd
 	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd)
 }
 const WAGON_AT := Vector2(-216, -86)  # 戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
@@ -133,15 +134,10 @@ const PICKUPS := {
 	"震波": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
 }
 
-# 地面: cells 是 [哪一格, 出現的比重]; 比重大的鋪得多
-const GROUND := {"sheet": "town", "scale": 2, "cells": [[Vector2i(0, 0), 80], [Vector2i(1, 0), 14], [Vector2i(2, 0), 1]]}
-const GROUND_TILES := 16  # 地面一大塊是幾格 × 幾格 (先拼成一張圖, 畫的時候一塊一塊鋪, 不用每幀畫上千個小格)
-
 static var on := true  # 設定頁的「素材圖」開關; 關掉時 pick() 一律回傳空的, 畫面就全部是色塊
 static var loaded := false
 static var textures := {}  # sheet 名字 -> 圖 (最近點取樣)
 static var whites := {}  # sheet 名字 -> 同一張圖的全白剪影 (被打到閃白、精英的金邊用)
-static var ground_texture: Texture2D
 static var nothing := {}
 
 
@@ -162,37 +158,14 @@ static func setup() -> void:
 		if tex == null:
 			continue
 		textures[id] = crisp(tex)
-		var image := tex.get_image()  # 無頭模式 (測試) 拿不到圖, 就不做剪影和地面
+		var image := tex.get_image()  # 無頭模式 (測試) 拿不到圖, 就不做剪影
 		if image == null or image.is_empty():
 			continue
 		image.convert(Image.FORMAT_RGBA8)
-		if id == GROUND.sheet:
-			ground_texture = crisp(ImageTexture.create_from_image(make_ground(image)))
 		for y in image.get_height():
 			for x in image.get_width():
 				image.set_pixel(x, y, Color(1, 1, 1, image.get_pixel(x, y).a))
 		whites[id] = crisp(ImageTexture.create_from_image(image))
-
-
-# 把地面的幾種格子照比重拼成一大塊 (每次開遊戲拼出來的都一樣)
-static func make_ground(sheet: Image) -> Image:
-	var total := 0
-	for c in GROUND.cells:
-		total += int(c[1])
-	var out := Image.create(GROUND_TILES * CELL, GROUND_TILES * CELL, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for ty in GROUND_TILES:
-		for tx in GROUND_TILES:
-			var roll := rng.randi() % total
-			var cell: Vector2i = GROUND.cells[0][0]
-			for c in GROUND.cells:
-				roll -= int(c[1])
-				if roll < 0:
-					cell = c[0]
-					break
-			out.blit_rect(sheet, Rect2i(cell * CELL, Vector2i(CELL, CELL)), Vector2i(tx, ty) * CELL)
-	return out
 
 
 # 查對照表: 有圖回傳那一筆, 沒有 (或開關關掉、圖檔不見) 回傳空字典
@@ -242,23 +215,3 @@ static func sheet(id: String) -> Texture2D:
 # 這一筆畫出來的邊長 (畫面像素)
 static func side(img: Dictionary, scale := 0) -> float:
 	return CELL * (scale if scale > 0 else int(img.scale))
-
-
-# 鋪地面: 只鋪 view 範圍內的大塊。沒有地面圖就回傳 false, 讓呼叫的人照舊畫色塊
-static func ground(g: CanvasItem, view: Rect2) -> bool:
-	if not on:
-		return false
-	if not loaded:
-		setup()
-	if ground_texture == null:
-		return false
-	var block: float = GROUND_TILES * CELL * int(GROUND.scale)
-	var start := (view.position / block).floor() * block
-	var y := start.y
-	while y < view.end.y:
-		var x := start.x
-		while x < view.end.x:
-			g.draw_texture_rect(ground_texture, Rect2(x, y, block, block), false)
-			x += block
-		y += block
-	return true
