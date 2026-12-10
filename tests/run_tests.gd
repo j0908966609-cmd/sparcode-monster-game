@@ -1432,14 +1432,41 @@ func check_sprites() -> void:
 	for id in Sprites.ENEMIES:
 		var across: float = Sprites.side(Sprites.ENEMIES[id])
 		check(across >= D.ENEMIES[id].size * 2.0 and across <= D.ENEMIES[id].size * 2.0 + Sprites.CELL, "%s的圖和碰撞大小相稱" % id)
-	for c in Sprites.GROUND.cells:
-		check(sizes.has(Sprites.GROUND.sheet) and c[0].x < sizes[Sprites.GROUND.sheet].x and c[0].y < sizes[Sprites.GROUND.sheet].y, "地面的格子在圖裡面")
+	var Ground = load("res://view/ground.gd")
+	for m in D.MAPS:
+		check(Ground.LOOKS.has(m), "%s有自己的地面樣子" % m)
+	for look in Ground.LOOKS.values():
+		for c in look.cells + look.extra:
+			check(c[0].x < sizes["town"].x and c[0].y < sizes["town"].y, "地面的格子在圖裡面")
 	Sprites.on = true
 	check(not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty(), "素材圖開著時查得到爬行者的圖")
 	check(Sprites.pick(Sprites.ENEMIES, "沒有這種怪").is_empty(), "對照表沒有的名字查不到圖 (畫色塊)")
 	Sprites.on = false
 	check(Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty(), "素材圖關掉時一律查不到圖 (全部畫色塊)")
 	Sprites.on = true
+	check(is_equal_approx(Ground.wave(0, 37), Ground.wave(Ground.SIZE, 37)) and is_equal_approx(Ground.wave(81, 0), Ground.wave(81, Ground.SIZE)), "草地的深淺一大塊接得起來 (左右、上下邊一樣)")
+	var Units = load("res://view/units.gd")
+	for kind in Units.MOVES:
+		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
+	# 一天的光線 (view/night.gd): [暗, 橘, 天亮的光]
+	var Night = load("res://view/night.gd")
+	check(Night.phase(false, D.DAY_LEN * 0.5, 100.0) == [0.0, 0.0, 0.0], "白天中午: 不暗、不橘")
+	var dusk: Array = Night.phase(false, 10.0, 100.0)
+	check(dusk[1] > 0.3 and dusk[0] == 0.0, "傍晚先偏橘, 還沒變暗")
+	check(Night.phase(false, 0.0, 100.0)[0] == 1.0 and Night.phase(true, D.NIGHT_LEN, 0.0)[0] == 1.0, "白天結束時已經全暗, 接上夜晚")
+	check(Night.phase(true, D.NIGHT_LEN, 0.0)[1] == 1.0 and Night.phase(true, D.NIGHT_LEN - 10.0, 0.0)[1] == 0.0, "入夜後橘色幾秒內退掉")
+	check(Night.phase(false, D.DAY_LEN, 0.0)[0] == 1.0, "天亮的第一瞬間還是暗的 (接著夜晚, 不會跳一下)")
+	var dawn: Array = Night.phase(false, D.DAY_LEN - 0.75, Night.DAWN * 0.25)
+	check(dawn[2] > 0.9 and dawn[0] < 0.5, "天亮沒多久: 亮一下, 暗的退掉大半")
+	check(Night.phase(false, D.DAY_LEN - Night.DAWN, Night.DAWN) == [0.0, 0.0, 0.0], "天亮的過場結束: 回到一般的白天")
+	# 鏡頭震動 (view/cam.gd): 有上限, 沒震動時不動
+	var Cam = load("res://view/cam.gd")
+	check(Cam.offset(0.0, 1.23) == Vector2.ZERO, "沒有震動時鏡頭不晃")
+	var most := 0.0
+	for i in 200:
+		most = maxf(most, Cam.offset(12.0, i * 0.016).length())
+		most = maxf(most, Cam.offset(999.0, i * 0.016).length())
+	check(most > 2.0 and most <= Cam.SHAKE_MAX * 1.3, "震動再大, 鏡頭也只晃幾個像素")
 
 
 # 共鳴 (實驗): 英雄在巨獸旁時, 塔和配對的武器互相加強

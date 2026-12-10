@@ -1,0 +1,141 @@
+extends RefCounted
+# 巨獸和背上的塔。白天走路時身體有起伏; 晚上趴下休息 (腳收起來、眼睛半閉, 被咬的時候會睜開);
+# 受傷時殼上出現裂痕 (血量 60% 以下)、再傷就冒煙 (30% 以下); 空的塔位是一塊石座。只管畫面, 不影響玩法。
+# 圖的格子見 assets/beast/make_beast.py, 遊戲裡放大 3 倍。
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Game := preload("res://game.gd")
+const Sprites := preload("res://view/sprites.gd")
+const Draw := preload("res://view/draw.gd")
+const Units := preload("res://view/units.gd")
+
+const CRACKED := 0.6  # 血量比例低於這個: 殼上有裂痕
+const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
+const LIE_DOWN := 1.2  # 趴下 (或站起來) 要幾秒
+const DROP := 12.0  # 趴下時身體往下沉多少
+const SMOKE := [Vector2(-150, -40), Vector2(60, -76), Vector2(118, 24)]  # 冒煙的地方 (相對巨獸中心)
+const BUILT := &"built"  # 記在塔身上: 畫面第一次看到它的時間 (剛蓋好時從上面落下來)
+
+static var rest := 0.0  # 0 = 站著走, 1 = 趴著
+static var last_frame := 0.0
+static var last_hp := 0.0
+static var alarm := 0.0  # 剛被咬: 眼睛睜開幾秒
+
+
+static func draw(g: Game, now: float) -> void:
+	var sim := g.sim
+	var b := sim.beast
+	var dt := clampf(now - last_frame, 0.0, 0.1)
+	last_frame = now
+	var walking := not sim.night and sim.state == "play"
+	rest = move_toward(rest, 0.0 if walking else 1.0, dt / LIE_DOWN)
+	if sim.beast_hp < last_hp - 0.001:
+		alarm = 1.5
+	alarm = maxf(0.0, alarm - dt)
+	last_hp = sim.beast_hp
+	var lie := rest * rest * (3.0 - 2.0 * rest)  # 趴下的過程: 慢慢開始、慢慢結束
+	var stride := sin(now * 3.0) * 8.0 * (1.0 - lie)
+	# 身體的高低: 走路時每踏一步沉一下; 趴著時跟著呼吸慢慢起伏
+	var body := roundf(lie * DROP + (1.0 - lie) * absf(cos(now * 3.0)) * -3.0 + lie * sin(now * 1.4) * 1.5)
+	Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
+	var art := Sprites.sheet("beast")
+	var hurt := sim.beast_hp / sim.beast_max
+	if art != null:  # 素材圖: 腳、頭、身體三塊
+		for i in 4:
+			var x := -116.0 + i * 76.0
+			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
+			g.draw_texture_rect_region(art, Rect2((b + Vector2(x - 21 + lift, 44 - maxf(0.0, lift))).round(), Vector2(42, 66)), Rect2(144, 40, 14, 22))
+		var sleepy := lie > 0.6 and alarm <= 0.0
+		var nod := sin(now * 1.5) * 4.0 * (1.0 - lie) + sin(now * 1.4 - 0.6) * 2.0 * lie
+		g.draw_texture_rect_region(art, Rect2((b + Vector2(119 - 4.0 * lie, -63 + nod + body + 12.0 * lie)).round(), Vector2(120, 108)), Rect2(144, 80 if sleepy else 0, 40, 36))
+		var shell := Rect2(b.round() + Vector2(-240, -126 + body), Vector2(432, 240))
+		g.draw_texture_rect_region(art, shell, Rect2(0, 0, 144, 80))
+		if hurt < CRACKED:
+			g.draw_texture_rect_region(art, shell, Rect2(0, 80, 144, 80))
+		if hurt < BROKEN:
+			var ember := 0.75 + 0.25 * sin(now * 5.0)  # 縫裡的紅光一明一暗
+			g.draw_texture_rect_region(art, shell, Rect2(0, 160, 144, 80), Color(ember, ember, ember))
+	else:
+		var leg := Color("6b4a2f")
+		for i in 4:
+			var x := -110.0 + i * 70.0
+			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
+			g.draw_rect(Rect2(b + Vector2(x - 14 + lift, 30 - maxf(0.0, lift)), Vector2(28, 50)), leg)
+		var shell_color := Color("8a6a45").lerp(Color("5a3a30"), clampf((CRACKED - hurt) / CRACKED, 0.0, 1.0) * 0.6)  # 受傷: 殼的顏色變暗變紅
+		g.draw_set_transform(b + Vector2(0, body), 0, Vector2(1, 0.62))
+		g.draw_circle(Vector2.ZERO, 150, shell_color)
+		g.draw_circle(Vector2(0, -10), 128, Color("a2825a"))
+		g.draw_set_transform(Vector2.ZERO)
+		var head := b + Vector2(175, -10 + body + sin(now * 1.5) * 4.0 * (1.0 - lie))
+		g.draw_circle(head, 42, Color("8a6a45"))
+		if lie > 0.6 and alarm <= 0.0:
+			g.draw_line(head + Vector2(11, -10), head + Vector2(25, -10), Color("ffd45e"), 3.0)  # 眼睛閉起來
+		else:
+			g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
+		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
+	slots(g, now, Vector2(0, body), art)
+	if hurt < CRACKED:
+		for i in SMOKE.size() if hurt < BROKEN else 1:
+			for k in 3:
+				var t := fmod(now * 0.45 + k / 3.0 + i * 0.21, 1.0)  # 一團煙從冒出來到散掉
+				var at: Vector2 = b + SMOKE[i] + Vector2(sin(now * 1.3 + k * 2.0 + i) * 6.0 - 26.0 * t, body - 64.0 * t)
+				Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.4 * (1.0 - t) * minf(1.0, t * 6.0)))
+	Draw.bar(g, b + Vector2(0, -120), 160, hurt, Color("ffb347"))
+
+
+# 塔位: 空的畫石座, 有人站在旁邊時亮起來、上面的加號跳動; 有塔的畫塔。shift: 跟著巨獸身體的起伏一起動
+static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
+	var sim := g.sim
+	var night := sim.night
+	for i in D.SLOTS.size():
+		var at := (sim.slot_pos(i) + shift).round()
+		var t: Sim.Tower = sim.tower_at(i)
+		if art != null:
+			g.draw_texture_rect_region(art, Rect2(at + Vector2(-21, -9), Vector2(42, 30)), Rect2(160, 40, 14, 10))
+		if t == null:
+			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)
+			if art == null:
+				g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
+				continue
+			g.draw_rect(Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.25 + 0.2 * sin(now * 2.5 + i)))  # 凹槽裡的暖光: 這裡可以蓋塔
+			if near:  # 有人站在旁邊: 亮一圈, 上面一個跳動的加號
+				g.draw_arc(at + Vector2(0, 4), 26, 0, TAU, 24, Color(1, 0.95, 0.7, 0.6 + 0.3 * sin(now * 6.0)), 3)
+				var mark := at + Vector2(0, -20.0 + roundf(sin(now * 6.0) * 3.0))
+				Units.oval(g, mark, 11.0, 11.0, Color(0.08, 0.06, 0.11, 0.85))
+				g.draw_rect(Rect2(mark + Vector2(-6, -2), Vector2(12, 4)), Color("ffd45e"))
+				g.draw_rect(Rect2(mark + Vector2(-2, -6), Vector2(4, 12)), Color("ffd45e"))
+			continue
+		var built: float = t.get_meta(BUILT, -1.0)
+		if built < 0.0:
+			built = now
+			t.set_meta(BUILT, now)
+		var fall := clampf((now - built) / 0.22, 0.0, 1.0)
+		var base := at  # 塔腳 (等級的小黃點畫在這, 不跟著落下)
+		at.y -= roundf((1.0 - fall) * (1.0 - fall) * 26.0)  # 剛蓋好: 從上面落下來
+		var img := Sprites.pick(Sprites.TOWERS, t.kind)
+		if not img.is_empty():  # 素材圖: 塔身加頂上的圖; 滿級進化多墊一層、頂上的圖描金邊; 等級的小黃點在塔腳
+			var top := at
+			if t.lv >= D.TOWER_MAX_LV:
+				Sprites.put(g, Sprites.TOWER_RAISE, at)
+				top = at - Vector2(0, Sprites.side(Sprites.TOWER_RAISE))
+				Sprites.put(g, Sprites.TOWER_BASE, top)
+				Sprites.rim(g, img, top, false, Color("ffd45e"), 2.0)
+			else:
+				Sprites.put(g, Sprites.TOWER_BASE, top)
+			Sprites.put(g, img, top)
+			if night:  # 晚上: 塔頂的東西旁邊一點暖光, 忽明忽暗
+				var flick := 0.75 + 0.25 * sin(now * 9.0 + i * 2.0) * sin(now * 5.3 + i)
+				Units.oval(g, top + Vector2(0, -28), 20.0, 20.0, Color(1.0, 0.8, 0.45, 0.16 * flick))
+			for l in t.lv:
+				g.draw_rect(Rect2(base + Vector2(-15 + l * 11, 12), Vector2(8, 8)), Color("14101c"))
+				g.draw_rect(Rect2(base + Vector2(-14 + l * 11, 13), Vector2(6, 6)), Color("ffd45e"))
+			continue
+		var color: Color = Draw.TOWER_COLORS[t.kind]  # 佔位: 之後換塔的美術
+		if t.lv >= D.TOWER_MAX_LV:  # 滿級進化: 更高、頂上加金色
+			g.draw_rect(Rect2(at - Vector2(20, 46), Vector2(40, 56)), color.darkened(0.15))
+			g.draw_rect(Rect2(at - Vector2(22, 52), Vector2(44, 10)), Color("ffd45e"))
+		else:
+			g.draw_rect(Rect2(at - Vector2(16, 30), Vector2(32, 40)), color)
+		for l in t.lv:
+			g.draw_rect(Rect2(at + Vector2(-14 + l * 10, -40), Vector2(7, 7)), Color("ffd45e"))

@@ -7,6 +7,7 @@ const Sfx := preload("res://sfx.gd")
 const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
 const Night := preload("res://view/night.gd")
+const Cam := preload("res://view/cam.gd")
 const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
 const Town := preload("res://view/town.gd")
@@ -361,25 +362,8 @@ func _process(delta: float) -> void:
 	if sim.night != was_night:
 		play("dusk" if sim.night else "dawn", 0.0)
 		was_night = sim.night
-	if sim.party() == 1:
-		camera.position = sim.hero.lerp(sim.beast, 0.25).round()
-		camera.zoom = Vector2.ONE
-	else:  # D-019 提議中: 鏡頭放在所有人中間, 拉遠到大家都裝得下 (最遠 0.5 倍); 倒下的人改看巨獸
-		var box := Rect2(sim.beast if sim.down > 0.0 else sim.hero, Vector2.ZERO)
-		for m in sim.mates:
-			box = box.expand(sim.beast if m.down > 0.0 else m.hero)
-		camera.position = box.get_center().round()
-		var span := box.size + Vector2(240, 240)
-		var size := get_viewport_rect().size
-		var z := clampf(minf(size.x / span.x, size.y / span.y), 0.5, 1.0)
-		camera.zoom = Vector2(z, z)
-	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * sim.quake
-	var dark := 0.0
-	if sim.night:
-		dark = 1.0
-	elif sim.clock < 8.0:
-		dark = 1.0 - sim.clock / 8.0  # 黃昏
-	Night.update(self, shade, dark if started else 0.0, Time.get_ticks_msec() / 1000.0)
+	Cam.follow(self, delta)
+	Night.update(self, shade, Time.get_ticks_msec() / 1000.0)
 	Hud.update(self)
 	hud.queue_redraw()
 	queue_redraw()

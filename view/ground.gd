@@ -1,0 +1,291 @@
+extends RefCounted
+# 地面: 草地、巨獸走的土路、黑潮沼澤的泥沼。只管畫面。
+# 有素材圖時, 每張地圖開局先拼好三張圖 (一大塊草地、一段路、一攤泥), 之後每幀只是把這幾張圖鋪上去,
+# 所以地面跟著鏡頭捲動、不會閃, 也不用每幀畫上千個小格。素材圖關掉時照舊畫色塊。
+
+const D := preload("res://data.gd")
+const Game := preload("res://game.gd")
+const Sprites := preload("res://view/sprites.gd")
+
+const CELL := 16
+const SCALE := 2.0  # 一個圖上的像素 = 畫面上 2 像素 (和其他素材圖一樣)
+const TILES := 32  # 草地一大塊是幾格 × 幾格
+const SIZE := TILES * CELL  # 草地一大塊的邊長 (圖上的像素); 路也是這麼長一段
+const PATH_H := 54  # 路的寬度 (圖上的像素)
+const PATH_Y := 22.0  # 路的上緣在巨獸中心下面多遠 (畫面像素); 巨獸的腳踩在路中間
+const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
+
+# 每張地圖的樣子。cells: [素材圖的哪一格, 比重]; tint: 整片草地染的顏色; path: 路染的顏色
+const LOOKS := {
+	"王國平原": {
+		"cells": [[Vector2i(0, 0), 70], [Vector2i(1, 0), 24], [Vector2i(2, 0), 4]],
+		"extra": [[Vector2i(5, 1), 3], [Vector2i(5, 2), 1]],  # 疊在草上的小東西 (嫩芽、蘑菇): [哪一格, 一大塊裡放幾個]
+		"tint": Color(1, 1, 1), "path": Color(0.9, 0.86, 0.8), "dark": 0.92, "light": 1.05,
+		"flowers": [Color("fff6d8"), Color("ffd45e"), Color("ff9db0"), Color("b8d8ff")], "flower_count": 150, "pebbles": 70,
+	},
+	"黑潮沼澤": {
+		"cells": [[Vector2i(0, 0), 80], [Vector2i(1, 0), 20]],
+		"extra": [[Vector2i(5, 1), 16], [Vector2i(5, 2), 14]],
+		"tint": Color(0.5, 0.66, 0.64), "path": Color(0.6, 0.56, 0.56), "dark": 0.8, "light": 1.06,
+		"flowers": [Color("b9a8e0"), Color("8fd0c0")], "flower_count": 40, "pebbles": 110,
+	},
+}
+
+static var made := ""  # 現在拼好的是哪張地圖的圖
+static var grass: Texture2D
+static var path: Texture2D
+static var mud_tex: Texture2D
+
+
+# 接得起來的雜訊 (-1.9 ～ 1.9): 幾道週期剛好是一大塊的波疊在一起, 所以一大塊的左右、上下邊接得上
+static func wave(x: float, y: float) -> float:
+	var k := TAU / SIZE
+	return sin((x + 2.0 * y) * k + 1.3) + 0.8 * sin((3.0 * x - y) * k + 4.1) + 0.6 * sin((2.0 * x + 5.0 * y) * k + 0.7) + 0.4 * sin((-6.0 * x + 3.0 * y) * k + 2.2)
+
+
+# 開局 (或換地圖) 時拼一次圖。回傳 false: 沒有素材圖可用 (開關關著、無頭模式), 呼叫的人照舊畫色塊
+static func ready(map: String) -> bool:
+	if not Sprites.on:
+		return false
+	if made == map:
+		return grass != null
+	made = map
+	grass = null
+	var path_id: String = Sprites.SHEETS["town"]
+	if not ResourceLoader.exists(path_id):
+		return false
+	var tex: Texture2D = load(path_id)
+	var sheet := tex.get_image() if tex != null else null  # 無頭模式 (測試) 拿不到圖
+	if sheet == null or sheet.is_empty():
+		return false
+	sheet.convert(Image.FORMAT_RGBA8)
+	var look: Dictionary = LOOKS.get(map, LOOKS["王國平原"])
+	grass = Sprites.crisp(ImageTexture.create_from_image(make_grass(sheet, look)))
+	path = Sprites.crisp(ImageTexture.create_from_image(make_path(sheet, look)))
+	mud_tex = Sprites.crisp(ImageTexture.create_from_image(make_mud()))
+	return true
+
+
+# 草地: 先照比重鋪格子, 再整片做深淺 (一塊一塊比較深或比較亮的草), 最後撒小花和小碎石 (不對齊格子, 看不出格線)
+static func make_grass(sheet: Image, look: Dictionary) -> Image:
+	var out := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var total := 0
+	for c in look.cells:
+		total += int(c[1])
+	for ty in TILES:
+		for tx in TILES:
+			var roll := rng.randi() % total
+			var cell: Vector2i = look.cells[0][0]
+			for c in look.cells:
+				roll -= int(c[1])
+				if roll < 0:
+					cell = c[0]
+					break
+			if cell != look.cells[0][0] and wave(tx * CELL * 2.0 + 90.0, ty * CELL * 2.0) < -0.3:
+				cell = look.cells[0][0]  # 花和草叢長成一片一片的, 不是平均撒
+			out.blit_rect(sheet, Rect2i(cell * CELL, Vector2i(CELL, CELL)), Vector2i(tx, ty) * CELL)
+	for e in look.extra:
+		for i in int(e[1]):
+			out.blend_rect(sheet, Rect2i(e[0] * CELL, Vector2i(CELL, CELL)), Vector2i(rng.randi() % (SIZE - CELL), rng.randi() % (SIZE - CELL)))
+	var tint: Color = look.tint
+	var dark: float = look.dark
+	var light: float = look.light
+	for y in SIZE:
+		for x in SIZE:
+			var n := wave(x, y) + (0.12 if (x + y) % 2 == 0 else -0.12)  # 交界處一格深一格淺, 邊緣不會太死
+			var k := 1.0
+			if n > 1.0:
+				k = light
+			elif n < -1.5:
+				k = dark * dark
+			elif n < -0.8:
+				k = dark
+			var c := out.get_pixel(x, y)
+			out.set_pixel(x, y, Color(c.r * tint.r * k, c.g * tint.g * k, c.b * tint.b * k))
+	var ink := Color(0.16, 0.3, 0.14) * tint
+	for i in int(look.flower_count):  # 小花: 十字形的 5 個點
+		var at := Vector2i(rng.randi() % SIZE, rng.randi() % SIZE)
+		if wave(at.x * 2.0 + 90.0, at.y * 2.0) < 0.0:
+			continue
+		var petal: Color = look.flowers[rng.randi() % look.flowers.size()]
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			dot(out, at + d, petal)
+		dot(out, at, Color("f2a83a"))
+		dot(out, at + Vector2i(0, 2), ink)
+	for i in int(look.pebbles):  # 小碎石: 兩三個點, 底下一點陰影
+		var at := Vector2i(rng.randi() % SIZE, rng.randi() % SIZE)
+		var stone := Color(0.62, 0.62, 0.6) * tint.lerp(Color.WHITE, 0.5)
+		dot(out, at, stone.lightened(0.25))
+		dot(out, at + Vector2i(1, 0), stone)
+		dot(out, at + Vector2i(0, 1), ink)
+		dot(out, at + Vector2i(1, 1), ink)
+		if rng.randf() < 0.4:
+			dot(out, at + Vector2i(2, 0), stone.darkened(0.15))
+			dot(out, at + Vector2i(2, 1), ink)
+	return out
+
+
+# 在圖上點一個點; 超出邊界就繞到另一邊 (一大塊才接得起來)
+static func dot(img: Image, at: Vector2i, color: Color) -> void:
+	img.set_pixel(posmod(at.x, img.get_width()), posmod(at.y, img.get_height()), color)
+
+
+# 路: 一長條土, 上下邊緣彎彎曲曲; 邊上一圈深色的草, 中間有淺色的土粒、小石子和兩道壓出來的痕跡
+static func make_path(sheet: Image, look: Dictionary) -> Image:
+	var out := Image.create(SIZE, PATH_H, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var tint: Color = look.path
+	var soil := sheet.get_pixel(CELL + 8, 2 * CELL + 8) * tint  # 素材圖裡土路中間的顏色
+	soil.a = 1.0
+	var rim := Color(0.3, 0.5, 0.22) * (look.tint as Color)
+	var k := TAU / SIZE
+	for x in SIZE:
+		var top := 5.0 + 2.4 * sin(3.0 * x * k + 1.0) + 1.6 * sin(7.0 * x * k + 2.0) + 1.0 * sin(19.0 * x * k)
+		var bottom := PATH_H - 6.0 + 2.4 * sin(4.0 * x * k + 3.0) + 1.6 * sin(9.0 * x * k + 0.5) + 1.0 * sin(23.0 * x * k + 1.0)
+		for y in PATH_H:
+			if y < top - 1.0 or y > bottom + 1.0:
+				continue
+			var c := soil
+			if y < top or y > bottom:
+				c = rim  # 草和土交界的深色邊
+			elif y < top + 1.5:
+				c = soil.darkened(0.12)
+			elif y > bottom - 2.0:
+				c = soil.darkened(0.2)  # 下緣是背光的那一邊
+			else:
+				var rut := absf(y - PATH_H * 0.36) < 1.0 or absf(y - PATH_H * 0.7) < 1.0
+				if rut and (x / 5) % 4 != 0:
+					c = soil.darkened(0.07)  # 壓出來的痕跡, 斷斷續續
+			out.set_pixel(x, y, c)
+	for i in 260:  # 土粒和小石子
+		var at := Vector2i(rng.randi() % SIZE, 9 + rng.randi() % (PATH_H - 20))
+		if i % 5 == 0:
+			var stone := Color(0.66, 0.64, 0.6) * tint
+			dot(out, at, stone)
+			dot(out, at + Vector2i(1, 0), stone.lightened(0.2))
+			dot(out, at + Vector2i(0, 1), soil.darkened(0.3))
+			dot(out, at + Vector2i(1, 1), soil.darkened(0.3))
+		else:
+			var grain := soil.lightened(0.14) if i % 2 == 0 else soil.darkened(0.12)
+			dot(out, at, grain)
+			if i % 3 == 0:
+				dot(out, at + Vector2i(1, 0), grain)
+	return out
+
+
+# 泥沼: 一攤陷下去的濕泥, 邊緣不規則。外圈是被泥水浸濕的深色草, 上緣有岸邊落下的影子、下緣反光 (看起來是凹的, 不是一塊石頭);
+# 泥面有一圈一圈的水紋、反光和浮萍
+static func make_mud() -> Image:
+	var out := Image.create(MUD_SIZE, MUD_SIZE, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var mid := MUD_SIZE / 2.0 - 0.5
+	var reach := D.MUD_REACH / SCALE
+	var mud_color := Color(0.3, 0.23, 0.14)
+	for y in MUD_SIZE:
+		for x in MUD_SIZE:
+			var v := Vector2(x - mid, y - mid)
+			var a := v.angle()
+			var edge := reach - 1.0 + 2.6 * sin(a * 3.0 + 1.0) + 1.6 * sin(a * 5.0 + 4.0) + 0.9 * sin(a * 11.0 + 2.0)
+			var d := v.length()
+			if d > edge + 2.5:
+				continue
+			var c := mud_color
+			if d > edge:
+				c = Color(0.1, 0.16, 0.1, 0.55 if (x + y) % 2 == 0 or d < edge + 1.2 else 0.0)  # 浸濕的草
+			elif d > edge - 3.0:
+				c = Color(0.15, 0.11, 0.08) if v.y < d * 0.3 else Color(0.44, 0.35, 0.22)  # 上緣是岸的影子, 下緣反光
+			else:
+				var ring := sin(d * 0.75 + sin(a * 2.0) * 1.5)  # 水紋
+				if ring > 0.93 and d > 6.0:
+					c = mud_color.lightened(0.1)
+				elif sin(x * 0.19 + y * 0.11) + sin(x * 0.09 - y * 0.23 + 2.0) < -1.3:
+					c = mud_color.darkened(0.14)
+			out.set_pixel(x, y, c)
+	for i in 10:  # 泥面的反光: 短短的橫線
+		var at := Vector2(mid, mid) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, reach - 12.0)
+		var n := 3 + rng.randi() % 4
+		for j in n:
+			out.set_pixel(int(at.x) + j, int(at.y), Color(0.56, 0.47, 0.32) if j > 0 and j < n - 1 else Color(0.42, 0.33, 0.21))
+	for i in 12:  # 浮萍
+		var at := Vector2(mid, mid) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, reach - 9.0)
+		out.set_pixel(int(at.x), int(at.y), Color(0.36, 0.5, 0.24))
+		out.set_pixel(int(at.x) + 1, int(at.y), Color(0.28, 0.4, 0.2))
+	return out
+
+
+# 鏡頭看得到的範圍 (含震動的位移), 多留一點邊
+static func seen(g: Game, margin: float) -> Rect2:
+	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
+	return Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(margin)
+
+
+static func draw(g: Game) -> void:
+	var sim := g.sim
+	if not ready(sim.map):
+		blocks(g)
+		return
+	var view := seen(g, 8.0)
+	var block := SIZE * SCALE
+	var start := (view.position / block).floor() * block
+	var y := start.y
+	while y < view.end.y:
+		var x := start.x
+		while x < view.end.x:
+			g.draw_texture_rect(grass, Rect2(x, y, block, block), false)
+			x += block
+		y += block
+	var top := roundf(sim.beast.y + PATH_Y)
+	if top < view.end.y and top + PATH_H * SCALE > view.position.y:
+		var x := start.x
+		while x < view.end.x:
+			g.draw_texture_rect(path, Rect2(x, top, block, PATH_H * SCALE), false)
+			x += block
+	if D.MAPS[sim.map].mud:
+		mud(g, view)
+
+
+# 泥沼: 一攤一攤鋪上去 (大小就是會變慢的範圍), 每攤輪流左右翻面才不會都長一樣; 上面冒兩個泡泡
+static func mud(g: Game, view: Rect2) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var side := MUD_SIZE * SCALE
+	var near := view.grow(D.MUD_REACH + 8.0)
+	for m: Vector2 in g.sim.mud:
+		if not near.has_point(m):
+			continue
+		var flip := int(absf(m.x)) % 2 == 0
+		g.draw_texture_rect(mud_tex, Rect2((m - Vector2(side, side) / 2.0).round(), Vector2(-side if flip else side, side)), false)
+		for i in 2:
+			var t := fmod(now * 0.45 + m.x * 0.013 + i * 0.5, 1.0)  # 一顆泡泡從冒出來到破掉
+			var at := m + Vector2.from_angle(m.x * 0.7 + i * 2.4 + floorf(now * 0.45 + m.x * 0.013 + i * 0.5) * 2.1) * D.MUD_REACH * 0.55
+			if t < 0.8:
+				g.draw_arc(at, 2.0 + 5.0 * t, 0, TAU, 10, Color(0.5, 0.4, 0.28, 0.9), 2.0)
+			else:
+				g.draw_arc(at, 9.0 + (t - 0.8) * 30.0, 0, TAU, 10, Color(0.5, 0.4, 0.28, (1.0 - t) * 4.0), 1.5)
+
+
+# 素材圖關掉時: 色塊畫的草地、路、泥沼 (和原本一樣)
+static func blocks(g: Game) -> void:
+	var sim := g.sim
+	var view := Rect2(g.camera.position - Vector2(1000, 700) / g.camera.zoom, Vector2(2000, 1400) / g.camera.zoom)
+	g.draw_rect(view, Color("4f6b3a"))
+	var step := 120.0
+	var start := (view.position / step).floor() * step
+	var y := start.y
+	while y < view.end.y:
+		var x := start.x
+		while x < view.end.x:
+			var wobble := Vector2(sin(x * 0.013 + y) * 30, cos(y * 0.017 + x) * 30)
+			g.draw_rect(Rect2(Vector2(x, y) + wobble, Vector2(10, 4)), Color("5d7c44"))
+			x += step
+		y += step
+	g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))  # 巨獸走過的路
+	if not D.MAPS[sim.map].mud:
+		return
+	g.draw_rect(Rect2(g.camera.position - Vector2(1200, 900) / g.camera.zoom, Vector2(2400, 1800) / g.camera.zoom), Color(0.1, 0.15, 0.2, 0.3))
+	for m in sim.mud:
+		g.draw_circle(m, D.MUD_REACH, Color(0.16, 0.2, 0.14, 0.85))
+		g.draw_circle(m + Vector2(-14, -10), D.MUD_REACH * 0.5, Color(0.22, 0.28, 0.2, 0.9))
