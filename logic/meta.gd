@@ -119,3 +119,62 @@ static func boss_kind(progress: Dictionary) -> String:  # 這次頭目局遇到�
 
 static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要先過關一次
 	return D.MAPS[m].after == "" or progress.wins > 0
+
+
+# ---- 存檔整理 ----
+# 存檔讀進來的東西 (raw) 整理成能用的進度: 少的欄位補預設值; 型別不對、名字已經不存在、數字超出範圍的丟掉或拉回來
+# 舊版存檔、手動改過或壞掉的存檔都走這裡, 之後的程式才能放心直接用
+static func clean(raw: Dictionary) -> Dictionary:
+	var p := raw.duplicate()  # 這裡不認得的欄位原樣留著 (之後新加的欄位不會被丟掉)
+	p.merge({"lv": {}, "hero": "獵人", "difficulty": "普通", "map": D.MAP, "jobs": {}}, true)
+	for key in ["bones", "runs", "threat", "wins", "citizens"]:
+		p[key] = maxi(0, whole(raw.get(key), 0))
+	var lv = raw.get("lv")
+	if lv is Dictionary:
+		for id in D.META:
+			var n := clampi(whole(lv.get(id), 0), 0, D.META[id].max)
+			if n > 0:
+				p.lv[id] = n
+	p.unlocked = names(raw.get("unlocked"), D.UNLOCKS.keys())
+	p.heroes = names(raw.get("heroes"), D.HEROES.keys())
+	p.rescued = names(raw.get("rescued"), D.NPCS.keys())
+	p.perks = names(raw.get("perks"), D.NPCS.values().map(func(n: Dictionary) -> String: return n.perk))
+	p.cleared = names(raw.get("cleared"), D.DIFFICULTIES.keys())
+	var jobs = raw.get("jobs")
+	if jobs is Dictionary:
+		var free: int = p.citizens
+		for job in D.JOBS:
+			var n := clampi(whole(jobs.get(job), 0), 0, mini(D.JOB_MAX, free))
+			free -= n
+			if n > 0:
+				p.jobs[job] = n
+	# 選的英雄、難度、地圖要真的存在而且已經開放, 不然退回預設
+	var hero = raw.get("hero")
+	if hero is String and D.HEROES.has(hero) and has_hero(p, hero):
+		p.hero = hero
+	var level = raw.get("difficulty")
+	if level is String and D.DIFFICULTIES.has(level) and has_difficulty(p, level):
+		p.difficulty = level
+	var map_name = raw.get("map")
+	if map_name is String and D.MAPS.has(map_name) and has_map(p, map_name):
+		p.map = map_name
+	return p
+
+
+# 存檔裡的數字: 只收真的數字 (整數, 或不是 NaN／無限大的小數), 其他回傳 fallback
+static func whole(v: Variant, fallback: int) -> int:
+	if v is int:
+		return v
+	if v is float and is_finite(v):
+		return int(v)
+	return fallback
+
+
+# 存檔裡的名單: 只留 allowed 裡有的字串, 重複的只留一個
+static func names(v: Variant, allowed: Array) -> Array:
+	var out: Array = []
+	if v is Array:
+		for n in v:
+			if n is String and allowed.has(n) and not out.has(n):
+				out.append(n)
+	return out

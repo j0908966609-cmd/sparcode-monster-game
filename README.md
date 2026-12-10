@@ -33,7 +33,9 @@
 ### 測試
 ```
 godot --headless --path . -s tests/run_tests.gd
+godot --headless --path . -s tests/test_scene.gd
 ```
+第一個測遊戲規則；第二個用真的遊戲場景從城鎮玩到結算再回城鎮（約一分鐘），選單、繪圖、存檔只要有腳本錯誤就會失敗。
 （Mac 把 `godot` 換成 `/Applications/Godot.app/Contents/MacOS/Godot`；Windows 換成 Godot 的 console 執行檔路徑）
 
 每個 PR 在 GitHub 上也會自動跑一次（`.github/workflows/test.yml`），紅燈不要合併。

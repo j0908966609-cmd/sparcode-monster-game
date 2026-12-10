@@ -282,7 +282,7 @@ func show_loot() -> void:
 			t.add_theme_color_override("font_color", Color("ffd45e"))
 		p.add_child(t)
 		if evolve:
-			var w := line.get_slice(" 進化成 ", 0)
+			var w := line.get_slice(" 進化成 ", 0).trim_prefix(line.get_slice("：", 0) + "：")  # 多人時隊友開的寶箱前面有「2P：」, 要拿掉才查得到武器
 			var note := text(D.EVOLVED[w][1], 18)
 			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			p.add_child(note)

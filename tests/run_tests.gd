@@ -1316,6 +1316,7 @@ func _initialize() -> void:
 	check_resonance()
 	check_sprites()
 	npc_tests()
+	save_tests()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
 
@@ -1496,3 +1497,31 @@ func check_resonance() -> void:
 		Towers.run(s, 0.1)
 		dealt.append(9999.0 - dummy.hp)
 	check(dealt[1] > 0.0 and is_equal_approx(dealt[0], dealt[1] * (1.0 + D.RESONANCE_TOWER * 5)), "箭塔在共鳴時打得比較痛")
+
+
+# 存檔整理 (logic/meta.gd clean): 空白、舊版、型別不對、名字已經不存在的存檔都要整理成能用的進度
+func save_tests() -> void:
+	var blank := Meta.clean({})
+	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}}, "空白存檔整理成全新的進度 %s" % [blank])
+	var old := Meta.clean({"bones": 50, "lv": {"堅韌": 1}, "runs": 3})
+	check(old.bones == 50 and old.lv == {"堅韌": 1} and old.runs == 3 and old.hero == "獵人" and old.jobs == {} and old.rescued == [], "舊版存檔少的欄位補預設值")
+	# 完整、正常的進度整理後一模一樣
+	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 5}}
+	check(Meta.clean(full.duplicate(true)) == full, "正常的存檔整理後不變 %s" % [Meta.clean(full.duplicate(true))])
+	# 每一欄都放錯型別: 不能出錯, 當成沒有這一欄
+	var wrong := Meta.clean({"bones": "abc", "lv": [1, 2], "runs": [], "threat": null, "unlocked": "飛刀", "heroes": 5, "hero": 5, "wins": {}, "difficulty": 3, "map": ["a"], "rescued": {}, "perks": 7, "cleared": "困難", "citizens": Vector2(1, 2), "jobs": []})
+	check(wrong == blank, "型別全錯的存檔當成空白 %s" % [wrong])
+	# 型別對但內容不合理: 不存在的名字丟掉, 數字拉回範圍, 沒解鎖的選擇退回預設
+	var odd := Meta.clean({"bones": -50, "lv": {"堅韌": 99, "舊強化": 3, "利爪": "高", "厚甲": -4, "存糧": 2.0}, "runs": -7, "threat": -2, "unlocked": ["不存在的武器", 5, "毒池", "毒池"], "heroes": ["不存在", 3, "鬥士"], "hero": "術士", "wins": 0, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["不存在", 4, "獵戶", "獵戶"], "perks": ["不存在", "陷阱", "陷阱"], "cleared": ["不存在"], "citizens": 4, "jobs": {"不存在": 2, "農夫": "x", "礦工": 99, "工匠": 40}})
+	check(odd.bones == 0 and odd.runs == 0 and odd.threat == 0, "負的獸骨、次數歸零")
+	check(odd.lv == {"堅韌": D.META["堅韌"].max, "存糧": 2}, "強化等級拉回 0 到上限, 不存在的強化丟掉 %s" % [odd.lv])
+	check(odd.unlocked == ["毒池"] and odd.heroes == ["鬥士"] and odd.rescued == ["獵戶"] and odd.perks == ["陷阱"] and odd.cleared == [], "不存在或重複的名字丟掉 %s %s %s %s" % [odd.unlocked, odd.heroes, odd.rescued, odd.perks])
+	check(odd.hero == "獵人" and odd.difficulty == "普通" and odd.map == D.MAP, "沒解鎖的英雄、難度、地圖退回預設")
+	check(odd.jobs == {"礦工": 4} and Meta.idle(odd) == 0, "派工不超過每種上限和國民人數 %s" % [odd.jobs])
+	# 整理過的進度拿去開一局、逛每個商店都不會出錯
+	var s := Sim.new()
+	s.reset(1, odd.lv)
+	check(s.hero_max == D.HEROES["獵人"].hp + D.META["堅韌"].step * D.META["堅韌"].max and s.beast_max == D.BEAST_HP, "整理過的強化等級可以直接套用")
+	check(Meta.cost(odd, "利爪") > 0 and Meta.unlock_cost(odd, "寒霜") > 0 and Meta.farmed(odd, 100) == 100, "整理過的進度可以算價格和獸骨")
+	check(Meta.whole(3.9, 0) == 3 and Meta.whole(NAN, 7) == 7 and Meta.whole("12", 7) == 7 and Meta.whole(true, 7) == 7, "存檔裡的數字只收真的數字")
+

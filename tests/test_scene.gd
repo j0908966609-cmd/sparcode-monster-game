@@ -1,0 +1,422 @@
+extends SceneTree
+# 場景測試: godot --headless --path . -s tests/test_scene.gd
+# 用真的 main.tscn (game.gd + 選單 + 城鎮 + 繪圖) 把遊戲從城鎮玩到結算再回城鎮, 中間只要有任何腳本錯誤就算失敗。
+# tests/run_tests.gd 測的是 sim 和 logic 的規則; 這裡抓的是「規則沒錯, 但接到畫面、選單、存檔時出錯」:
+# 例如選單頁用到不存在的欄位、繪圖程式打錯字、壞掉的存檔讓城鎮打不開、暫停時時間還在走。
+# 無頭模式沒有畫面, 但 _draw 照樣會跑, 所以 view/ 裡的腳本錯誤也抓得到 (畫得好不好看要自己開遊戲看)。
+# 存檔寫在 user://_test_scene.cfg, 不會動到玩家的存檔。
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Meta := preload("res://logic/meta.gd")
+const Bot := preload("res://tests/bot.gd")
+
+const SAVE := "user://_test_scene.cfg"
+const DT := 1.0 / 30.0
+
+var failed := 0
+var g: Node  # game.gd
+var catcher := Catcher.new()
+
+
+# 接住 Godot 印出來的錯誤 (腳本錯誤和引擎錯誤), 測試才知道畫面程式有沒有出事
+class Catcher extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			return
+		errors.append("%s:%d %s: %s %s" % [file, line, function, code, rationale])
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failed += 1
+		printerr("FAIL ", what)
+
+
+# 到目前為止不該有任何錯誤; allow: 這一段預期會出現的錯誤訊息片段 (例如故意餵壞掉的存檔)
+func no_errors(where: String, allow := "") -> void:
+	var bad := catcher.errors.filter(func(e: String) -> bool: return allow == "" or not e.contains(allow))
+	check(bad.is_empty(), "%s: 不該有腳本錯誤, 卻有 %d 個, 第一個: %s" % [where, bad.size(), bad[0] if not bad.is_empty() else ""])
+	catcher.errors.clear()
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func boot() -> void:
+	g = load("res://main.tscn").instantiate()
+	g.save_path = SAVE
+	root.add_child(g)
+	await frames(3)
+
+
+func reboot() -> void:
+	root.remove_child(g)
+	g.free()
+	await boot()
+
+
+func page() -> String:
+	return g.main_menu.current if g.main_menu.visible else "town" if g.town.visible else "play" if g.started else "?"
+
+
+# 按下畫面上看得到、文字含 label 的按鈕
+func press(node: Node, label: String) -> bool:
+	for b: Button in node.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and b.text.contains(label):
+			if not b.disabled:
+				b.pressed.emit()
+			return not b.disabled
+	return false
+
+
+func key(code: int) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.keycode = code
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await frames(2)
+
+
+# 每個選單頁都打開一次 (包含還沒開放的), 畫一幀
+func tour_pages() -> void:
+	for id in g.main_menu.pages:
+		if id in ["levelup", "loot", "result"]:
+			continue  # 這三頁要有戰鬥中的資料, 在 play() 裡測
+		g.main_menu.visible = true
+		g.main_menu.show_page(id)
+		await frames(2)
+	g.main_menu.show_page("main")
+	g.main_menu.back()
+	await frames(1)
+
+
+# 開城鎮裡的一頁 (城門、酒館…)。直接叫選單, 不經過城鎮的建築按鈕, 城鎮畫面怎麼改都不影響這個測試
+func open_page(id: String) -> void:
+	g.main_menu.visible = true
+	g.main_menu.show_page(id)
+	await frames(1)
+
+
+# 從城鎮走城門出城
+func leave_town(hero: String, level: String, map: String, players: int) -> void:
+	g.players = players
+	await open_page("gate")
+	press(g.main_menu, hero)
+	press(g.main_menu, level)
+	press(g.main_menu, map)
+	check(press(g.main_menu, "出城"), "城門有「出城」可以按")
+	await frames(1)
+	var s: Sim = g.sim
+	check(g.started and page() == "play", "出城後開始戰鬥 (在 %s)" % page())
+	check(s.hero_kind == hero and s.difficulty == level and s.map == map and s.party() == players, "照城門選的出城: %s %s %s %d 人 (實際 %s %s %s %d 人)" % [hero, level, map, players, s.hero_kind, s.difficulty, s.map, s.party()])
+
+
+# 升級和開箱畫面跳出來就照機器人的選法按掉; 多人的升級小框也選
+func answer_menus(bots: Array) -> void:
+	var s: Sim = g.sim
+	if page() == "levelup":
+		g.menu_lock = 0
+		g.choose(bots[0].choose(s))
+	elif page() == "loot":
+		g.menu_lock = 0
+		g.take_loot()
+	for p in s.party():
+		if s.party() > 1 and not s.offer(p).is_empty():
+			s.swap(p)
+			var i: int = bots[p].choose(s)
+			s.swap(p)
+			g.offer_at[p] = 1
+			g.choose_for(p, i)
+
+
+# 每一步之後都該成立的事 (和 tests/test_invariants.gd 互補: 那邊查擊殺和資源, 這邊查數值沒壞、怪沒跑丟、數量沒爆)
+func sim_problem(s: Sim) -> String:
+	if not s.hero.is_finite() or not s.beast.is_finite() or is_nan(s.hero_hp) or is_nan(s.beast_hp) or is_nan(s.clock):
+		return "英雄或巨獸的數值不是有效數字"
+	if s.hero_hp > s.hero_max + 0.01 or s.beast_hp > s.beast_max + 0.01:
+		return "血量超過上限"
+	if s.enemies.size() > D.ENEMY_CAP + 20:  # 精英、頭目、擄人怪不受上限限制, 留一點空間
+		return "同屏 %d 隻怪, 超過上限 %d" % [s.enemies.size(), D.ENEMY_CAP]
+	for e in s.enemies:
+		if not e.pos.is_finite() or is_nan(e.hp) or e.hp <= 0.0:
+			return "%s的位置或血量壞了" % e.kind
+		if e.pos.distance_to(s.beast) > 4000.0:
+			return "%s離巨獸 %d 遠" % [e.kind, int(e.pos.distance_to(s.beast))]
+	for m in s.mates:
+		if not m.hero.is_finite() or is_nan(m.hero_hp) or m.hero_hp > m.hero_max + 0.01:
+			return "隊友的數值壞了"
+		if m.weapons.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS:
+			return "隊友的武器或被動超過格數"
+		for w in m.weapons:
+			if m.weapons[w] > D.WEAPON_MAX_LV:
+				return "隊友的%s超過滿級" % w
+	for w in s.weapons:
+		if s.weapons[w] > D.WEAPON_MAX_LV:
+			return "%s超過滿級" % w
+	if s.weapons.size() > s.weapon_slots or s.passives.size() > D.PASSIVE_SLOTS:
+		return "武器或被動超過格數"
+	if s.stored < 0 or s.carried < 0 or s.xp < 0 or s.day < 1 or s.day > D.NIGHTS_TO_WIN:
+		return "資源或天數超出範圍"
+	return ""
+
+
+# 用機器人把現在這局玩到 until 秒或分出勝負。大部分的步數直接推 sim (快), 每 every 步讓真的 _process 和繪圖跑一幀
+func play(until: float, every := 20, knock_down := false) -> void:
+	var s: Sim = g.sim
+	var bots: Array = []
+	for p in s.party():
+		bots.append(Bot.new())
+	var t := 0.0
+	var steps := 0
+	var waited := 0  # 連續幾幀卡在暫停 (升級或開箱畫面沒被處理掉)
+	var problem := ""
+	var seen := {}
+	while s.state == "play" and t < until and waited < 200:
+		answer_menus(bots)
+		if s.paused():
+			waited += 1
+			await process_frame
+			continue
+		waited = 0
+		for p in range(1, s.party()):
+			s.swap(p)
+			var dir: Vector2 = bots[p].move(s)
+			s.swap(p)
+			s.mate_moves[p - 1] = dir
+		var clock := s.clock
+		var phase := [s.day, s.night]
+		s.step(DT, bots[0].move(s))
+		t += DT
+		steps += 1
+		if problem == "":
+			problem = sim_problem(s)
+			if problem == "" and s.state == "play" and not s.paused() and phase == [s.day, s.night] and s.clock >= clock and clock > 5.0:
+				problem = "時間沒有前進"
+			if problem != "":
+				problem += " (第 %d 秒)" % int(t)
+		for e in s.enemies:
+			seen[e.kind] = true
+		if knock_down and steps % 900 == 450:  # 多人: 輪流讓一位隊友倒下
+			var m: Dictionary = s.mates[(steps / 900) % s.mates.size()]
+			m.hero_hp = 0.0
+		g.take_events()
+		if steps % every == 0:
+			await process_frame
+	check(waited < 200, "升級或開箱畫面卡住出不來 (在 %s, 選項 %s, 寶箱 %s)" % [page(), s.picks, s.loot])
+	check(problem == "", "戰鬥中的不變量: %s" % problem)
+	await frames(3)
+	print("  %s %s %s %d 人: %s 第 %d 天, %d 秒, 等級 %d, 擊殺 %d, 遇過 %d 種怪" % [s.hero_kind, s.map, s.difficulty, s.party(), s.state, s.day, int(t), s.level, s.kills, seen.size()])
+
+
+# 結算畫面 → 回城鎮
+func back_to_town(label: String) -> void:
+	await frames(3)
+	check(page() == "result" and not g.started and g.last_reward >= 0, "%s: 結束後進結算畫面 (在 %s)" % [label, page()])
+	check(press(g.main_menu, "回城鎮"), "%s: 結算畫面有「回城鎮」" % label)
+	await frames(2)
+	check(page() == "town", "%s: 回到城鎮 (在 %s)" % [label, page()])
+
+
+func _initialize() -> void:
+	OS.add_logger(catcher)
+	run()
+
+
+func run() -> void:
+	var t0 := Time.get_ticks_msec()
+	DirAccess.remove_absolute(SAVE)
+	DirAccess.remove_absolute(SAVE + ".bad")
+
+	# ---- 1. 空白存檔: 一打開在城鎮, 每個選單頁都開得起來 ----
+	await boot()
+	check(page() == "town" and g.progress.bones == 0, "第一次打開在城鎮, 沒有獸骨")
+	await tour_pages()
+	no_errors("空白存檔逛選單")
+
+	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
+	await leave_town("獵人", "普通", D.MAP, 1)
+	var s: Sim = g.sim
+	# 暫停: 時間不動; 失焦: 自動暫停
+	await frames(5)
+	await key(KEY_ESCAPE)
+	var clock := s.clock
+	await frames(5)
+	check(page() == "pause" and s.clock == clock, "Esc 暫停, 時間不動")
+	check(press(g.main_menu, "設定") and page() == "settings", "暫停 → 設定")
+	var slider: HSlider = g.main_menu.pages["settings"].find_children("*", "HSlider", true, false)[0]
+	slider.value = 0
+	check(g.settings.volume == 0 and AudioServer.is_bus_mute(0), "音量拉到 0 靜音")
+	slider.value = 55
+	check(g.settings.volume == 55 and not AudioServer.is_bus_mute(0), "音量調回來")
+	for toggle: CheckButton in g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false):
+		if toggle.text == "素材圖":
+			toggle.button_pressed = false  # 接下來這一局用色塊畫
+	check(not g.settings.sprites, "設定可以關掉素材圖")
+	await key(KEY_ESCAPE)
+	check(page() == "pause", "設定按 Esc 回暫停 (在 %s)" % page())
+	await key(KEY_ESCAPE)
+	check(page() == "play", "再按 Esc 繼續 (在 %s)" % page())
+	await frames(3)
+	check(s.clock < clock, "繼續後時間前進")
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(page() == "pause", "視窗失焦自動暫停")
+	g.resume_run()
+	# 卡住幾秒後的那一幀 (視窗被拖著、電腦忙不過來): 不能一口氣把那幾秒的戰鬥算完
+	clock = s.clock
+	g._process(5.0)
+	check(clock - s.clock <= 0.101, "一幀卡了 5 秒, 遊戲時間最多只前進 0.1 秒 (前進了 %.2f 秒)" % (clock - s.clock))
+	# 蓋塔失敗的提示
+	s.hero = s.slot_pos(0)
+	await key(KEY_1)
+	check(s.towers.is_empty() and g.note.contains("養分不夠"), "養分不夠按蓋塔有提示")
+	s.hero = s.beast + Vector2(0, 140)
+	await play(2000.0)
+	check(s.state != "play", "機器人單人普通難度一局會結束")
+	await back_to_town("單人")
+	check(g.progress.runs == 1 and g.progress.bones == g.last_reward, "結算的獸骨加進進度")
+	no_errors("單人一局 (色塊)")
+
+	# ---- 3. 存檔: 重開遊戲進度還在; 壞掉的存檔不會讓遊戲打不開 ----
+	g.progress.bones += 5000
+	g.progress.rescued = D.NPCS.keys()
+	g.progress.citizens = 4
+	for door in ["shop", "smith", "shelter"]:  # 酒館、鐵匠鋪、收容所: 把買得起的都買一輪
+		await open_page(door)
+		var bought := 0
+		while bought < 40 and press(g.main_menu, "獸骨"):
+			bought += 1
+			await frames(1)
+		check(bought > 0, "%s有東西可以買" % door)
+		while press(g.main_menu, "＋"):
+			await frames(1)
+		g.main_menu.back()
+		check(page() == "town", "%s返回城鎮" % door)
+	check(g.progress.lv.size() == D.META.size() and g.progress.unlocked.size() == D.UNLOCKS.size() and g.progress.perks.size() == D.NPCS.size() and Meta.idle(g.progress) == 0, "三間店都買得到東西: %s" % [g.progress])
+	g.choose_hero("術士")
+	g.settings.sprites = true
+	g.save_progress()
+	var before: Dictionary = g.progress.duplicate(true)
+	await reboot()
+	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
+	check(g.settings.volume == 55 and g.settings.sprites, "重開遊戲設定還在 %s" % [g.settings])
+	no_errors("存檔再載入")
+	var good := FileAccess.get_file_as_string(SAVE)
+	var broken := {
+		"空檔案": "",
+		"亂碼": "\u0001\u0002 not a config [[[ = = \n\"",
+		"寫到一半斷掉": good.substr(0, good.length() / 2),
+		"型別全錯": "[meta]\nbones=[1, 2]\nlv=\"x\"\nruns={}\nthreat=\"高\"\nunlocked=3\nheroes=\"術士\"\nhero=5\nwins=[]\ndifficulty=3\nmap=[\"a\"]\nrescued={}\nperks=7\ncleared=\"困難\"\ncitizens=\"many\"\njobs=[]\n[settings]\nvolume=\"loud\"\nfullscreen=\"no\"\nsprites=[]\n",
+		"內容不合理": "[meta]\nbones=-50\nlv={\n\"堅韌\": 99,\n\"舊強化\": 3,\n\"利爪\": \"高\",\n\"厚甲\": -4\n}\nruns=-7\nunlocked=[\"不存在\", 5]\nheroes=[\"不存在\"]\nhero=\"術士\"\ndifficulty=\"惡夢\"\nmap=\"黑潮沼澤\"\nrescued=[\"不存在\", 4, \"獵戶\"]\nperks=[\"不存在\"]\ncitizens=2\njobs={\n\"農夫\": \"x\",\n\"礦工\": 99\n}\n[settings]\nvolume=900\n",
+		"舊版 (只有幾欄)": "[meta]\nbones=50\nlv={\n\"堅韌\": 1\n}\nruns=3\n",
+	}
+	for label: String in broken:
+		var f := FileAccess.open(SAVE, FileAccess.WRITE)
+		f.store_string(broken[label])
+		f.close()
+		await reboot()
+		check(page() == "town", "存檔「%s」: 遊戲照樣開在城鎮" % label)
+		await tour_pages()
+		await leave_town("獵人", "普通", D.MAP, 1)
+		check(g.sim.beast_hp > 0.0 and g.sim.hero_hp > 0.0, "存檔「%s」: 出城時英雄和巨獸都活著" % label)
+		await frames(3)
+		g.quit_run()
+		await frames(1)
+		no_errors("存檔「%s」" % label, "ConfigFile parse error")
+	check(g.progress.bones == 50 and g.progress.lv == {"堅韌": 1} and g.progress.runs == 3 and g.progress.hero == "獵人", "舊版存檔: 有的欄位讀進來, 沒有的用預設 %s" % [g.progress])
+	check(FileAccess.get_file_as_string(SAVE + ".bad") != "", "讀不出來的存檔會先留一份備份, 不會直接被蓋掉")
+
+	# ---- 4. 三位英雄 × 兩張地圖 × 四個難度都出得了城、打得了一段、畫得出來 ----
+	g.progress = Meta.clean({"heroes": D.HEROES.keys(), "wins": 1, "cleared": D.DIFFICULTIES.keys(), "bones": 999})
+	var n := 0
+	for hero: String in D.HEROES:
+		for map: String in D.MAPS:
+			for level: String in D.DIFFICULTIES:
+				n += 1
+				g.settings.sprites = n % 2 == 0
+				await leave_town(hero, level, map, 1)
+				await play(20.0, 30)
+				g.pause_run()
+				check(press(g.main_menu, "放棄這局") and page() == "town", "放棄這局回城鎮")
+	check(g.progress.runs == 0 and g.progress.bones == 999, "放棄的局不結算")
+	# 開箱畫面跳出來前放棄: 下一局的第一個寶箱照樣要先等一下才跳畫面
+	await leave_town("獵人", "普通", D.MAP, 1)
+	g.sim.chests.append(g.sim.hero)
+	await frames(3)
+	check(not g.sim.loot.is_empty() and g.loot_at > 0 and page() == "play", "開箱先等一下才跳畫面")
+	g.quit_run()
+	await leave_town("獵人", "普通", D.MAP, 1)
+	check(g.loot_at == 0 and g.sim.loot.is_empty(), "新的一局不會留著上一局沒開完的寶箱")
+	g.quit_run()
+	no_errors("每種英雄、地圖、難度各一段")
+
+	# ---- 5. 頭目局: 三隻頭目都會出現、沒打倒天不會亮、打倒後過關 ----
+	g.settings.sprites = true
+	for i in D.BOSSES.size():
+		g.progress.runs = D.BOSS_EVERY * (i + 1) - 1
+		var threat: int = g.progress.threat
+		await leave_town("鬥士", "簡單", "黑潮沼澤", 1)
+		s = g.sim
+		check(s.boss_run and s.boss_kind == D.BOSSES[i], "第 %d 次頭目局是%s (實際 %s)" % [i + 1, D.BOSSES[i], s.boss_kind])
+		s.day = D.NIGHTS_TO_WIN  # 直接跳到最後一個白天快結束
+		s.clock = 0.2
+		s.beast_hp = 1.0e9  # 這一段只看頭目的流程, 巨獸不會倒
+		s.beast_max = 1.0e9
+		await play(D.NIGHT_LEN + 8.0, 15)
+		check(s.state == "play" and s.night and s.boss() != null, "%s: 最後一晚過完頭目還在, 天不會亮" % D.BOSSES[i])
+		s.hurt(s.boss(), 1.0e9)
+		check(s.boss_killed and s.chests.size() >= 1, "%s: 打倒後掉寶箱" % D.BOSSES[i])
+		await play(12.0, 15)
+		check(s.state == "won", "%s: 打倒後天亮過關 (%s)" % [D.BOSSES[i], s.state])
+		await back_to_town("頭目局")
+		check(g.progress.threat == threat + 1, "打倒頭目威脅等級 +1")
+	no_errors("頭目局")
+
+	# ---- 6. 同螢幕多人: 2、3、4 人, 有人倒下, 各自升級 ----
+	g.progress.threat = 0
+	for players in [2, 3, 4]:
+		g.progress.runs = 0
+		g.settings.sprites = players != 3
+		await leave_town("獵人", "普通", D.MAP if players != 3 else "黑潮沼澤", players)
+		s = g.sim
+		# 隊友開寶箱讓武器進化: 開箱畫面照樣跳出來, 有「收下」可以按
+		var mate: Dictionary = s.mates[players - 2]
+		var weapon: String = mate.weapons.keys()[0]
+		mate.weapons[weapon] = D.WEAPON_MAX_LV
+		mate.passives[D.EVOLVE_WITH[weapon]] = 1
+		s.chests.append(mate.hero)
+		var until := Time.get_ticks_msec() + 3000
+		while page() != "loot" and Time.get_ticks_msec() < until:
+			await process_frame
+		check(page() == "loot" and mate.evolved.has(weapon), "%d 人: 隊友開寶箱進化%s, 跳出開箱畫面 (在 %s, 寶箱 %s)" % [players, weapon, page(), s.loot])
+		g.menu_lock = 0
+		check(press(g.main_menu, "收下") and page() == "play" and s.loot.is_empty(), "%d 人: 開箱畫面有「收下」可以按" % players)
+		for i in 30:  # 一開場就給經驗: 每個人都要拿到升級選項
+			s.gems.append(s.hero)
+		await frames(3)
+		var offered := 0
+		for p in s.party():
+			offered += int(not s.offer(p).is_empty())
+		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
+		await play(240.0, 20, true)
+		var chosen := 0
+		for m in s.mates:
+			chosen += int(m.weapons.size() + m.passives.size() > 1)
+		check(chosen == players - 1, "%d 人: 每位隊友都選到升級" % players)
+		s.beast_hp = 0.0
+		await frames(3)
+		await back_to_town("%d 人" % players)
+	g.players = 1
+	no_errors("多人")
+
+	DirAccess.remove_absolute(SAVE)
+	DirAccess.remove_absolute(SAVE + ".bad")
+	print("time: %.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	print("failed: ", failed)
+	quit(1 if failed else 0)

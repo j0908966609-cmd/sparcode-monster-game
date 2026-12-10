@@ -14,6 +14,8 @@ const Pad := preload("res://logic/pad.gd")
 const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
 const SAVE := "user://meta.cfg"
+var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
+const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
 
 var sim := Sim.new()
 var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
@@ -106,6 +108,7 @@ func start_run() -> void:
 	if players > 1:
 		sim.add_mates(players - 1)
 	last_reward = -1
+	loot_at = 0  # 上一局開箱畫面還沒跳出來就結束或放棄的話, 不要留到這一局
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	clear_fx()
 	started = true
@@ -157,13 +160,13 @@ func buy(id: String) -> void:
 
 func load_progress() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE) == OK:
-		progress.bones = int(cfg.get_value("meta", "bones", 0))
+	if cfg.load(save_path) == OK:
+		progress.bones = Meta.whole(cfg.get_value("meta", "bones", 0), 0)
 		var lv = cfg.get_value("meta", "lv", {})
 		if lv is Dictionary:
 			progress.lv = lv
-		progress.runs = int(cfg.get_value("meta", "runs", 0))
-		progress.threat = int(cfg.get_value("meta", "threat", 0))
+		progress.runs = Meta.whole(cfg.get_value("meta", "runs", 0), 0)
+		progress.threat = Meta.whole(cfg.get_value("meta", "threat", 0), 0)
 		var got = cfg.get_value("meta", "unlocked", [])
 		if got is Array:
 			progress.unlocked = got
@@ -171,12 +174,12 @@ func load_progress() -> void:
 		if heroes is Array:
 			progress.heroes = heroes
 		var pick = str(cfg.get_value("meta", "hero", "獵人"))
-		progress.wins = int(cfg.get_value("meta", "wins", 0))
+		progress.wins = Meta.whole(cfg.get_value("meta", "wins", 0), 0)
 		for key in ["rescued", "perks", "cleared"]:  # 救回的 NPC、收容所買的強化 (D-018 提議中)、過關過的難度
 			var list = cfg.get_value("meta", key, [])
 			if list is Array:
 				progress[key] = list
-		progress.citizens = int(cfg.get_value("meta", "citizens", 0))  # D-020 提議中: 救回的國民和派工
+		progress.citizens = Meta.whole(cfg.get_value("meta", "citizens", 0), 0)  # D-020 提議中: 救回的國民和派工
 		var jobs = cfg.get_value("meta", "jobs", {})
 		if jobs is Dictionary:
 			progress.jobs = jobs
@@ -185,15 +188,20 @@ func load_progress() -> void:
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
 		progress.map = map_name if D.MAPS.has(map_name) and Meta.has_map(progress, map_name) else D.MAP
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
-		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
-		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
-		settings.sprites = bool(cfg.get_value("settings", "sprites", true))  # 舊存檔沒有這一欄: 當成開
+		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
+		settings.volume = clampi(Meta.whole(cfg.get_value("settings", "volume", 80), 80), 0, 100)
+		var full = cfg.get_value("settings", "fullscreen", false)
+		settings.fullscreen = full is bool and full
+		var art = cfg.get_value("settings", "sprites", true)  # 舊存檔沒有這一欄: 當成開
+		settings.sprites = not art is bool or art
+	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
+		DirAccess.copy_absolute(save_path, save_path + ".bad")
 	apply_settings()
 
 
 func save_progress() -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(SAVE)  # 保留檔案裡其他段落
+	cfg.load(save_path)  # 保留檔案裡其他段落
 	cfg.set_value("meta", "bones", progress.bones)
 	cfg.set_value("meta", "lv", progress.lv)
 	cfg.set_value("meta", "runs", progress.runs)
@@ -212,7 +220,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.set_value("settings", "sprites", settings.sprites)
-	cfg.save(SAVE)
+	cfg.save(save_path)
 
 
 func apply_settings() -> void:
@@ -319,7 +327,7 @@ func _process(delta: float) -> void:
 	if perf != null:
 		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
 	elif started and not main_menu.visible:
-		sim.step(delta, move)
+		sim.step(minf(delta, MAX_STEP), move)
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
