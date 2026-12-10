@@ -1567,62 +1567,63 @@ func check_sprites() -> void:
 	check_split()
 
 
-# 2 人的鏡頭 (view/split.gd): 靠近共用一個畫面, 離遠切成左右兩半; 門檻有遲滯; 兩半各自的座標換算
+# 2 人的鏡頭 (view/split.gd): 靠近共用一個畫面, 離遠用一條跟著兩人相對位置轉的斜線分成兩塊
 func check_split() -> void:
 	var Split = load("res://view/split.gd")
 	var screen := Vector2(1280, 800)
 	var o := Vector2(3000, 200)
-	check(not Split.apart(false, o, o + Vector2(630, 0), screen) and Split.apart(false, o, o + Vector2(650, 0), screen), "左右離超過半個畫面寬才分割")
-	check(not Split.apart(false, o, o + Vector2(0, -490), screen) and Split.apart(false, o, o + Vector2(0, -510), screen), "上下離太遠也分割")
-	check(Split.apart(false, o + Vector2(700, 0), o, screen), "誰在左誰在右都一樣")
-	check(Split.apart(true, o, o + Vector2(580, 0), screen) and not Split.apart(false, o, o + Vector2(580, 0), screen), "在兩個門檻之間: 原本分割的維持分割, 原本共用的維持共用")
-	check(Split.apart(true, o, o + Vector2(300, 450), screen) and not Split.apart(true, o, o + Vector2(500, 390), screen), "左右和上下都回到合併門檻以內才合回來")
-	var panes: Array = Split.panes(screen)
-	check(panes[0] == Rect2(0, 0, 640, 800) and panes[1] == Rect2(640, 0, 640, 800), "分割時左右各半個螢幕")
-	var eye := Vector2(5000, -300)
-	check(Split.place(eye, eye, panes[0]) == Vector2(320, 400) and Split.place(eye, eye, panes[1]) == Vector2(960, 400), "鏡頭看著的點落在自己那一半的正中間")
-	check(Split.place(eye + Vector2(-100, 50), eye, panes[1]) == Vector2(860, 450), "世界座標 → 螢幕座標: 右半照右半的鏡頭算")
-	check(Split.place(eye + Vector2(-100, 50), eye, Rect2(Vector2.ZERO, screen)) == Vector2(540, 450), "沒分割時照整個螢幕算")
-	var both: Array = Split.focus(o, o + Vector2(-900, 0), o + Vector2(900, 0), screen, 0.0)
-	check(both[0] == o - Vector2(320, 0) and both[1] == o + Vector2(320, 0), "共用: 兩半拼起來就是以兩人中間為中心的一個畫面")
-	both = Split.focus(o, o + Vector2(-900, 0), o + Vector2(900, 0), screen, 1.0)
-	check(both[0] == o + Vector2(-900, 0) and both[1] == o + Vector2(900, 0), "分割: 左半看 1P, 右半看 2P")
+	check(Split.ratio(o, o + Vector2(630, 0), screen) < 1.0 and Split.ratio(o, o + Vector2(650, 0), screen) > 1.0, "左右離超過半個畫面寬才分割")
+	check(Split.ratio(o, o + Vector2(0, -390), screen) < 1.0 and Split.ratio(o, o + Vector2(0, -410), screen) > 1.0, "上下離超過半個畫面高才分割")
+	check(is_equal_approx(Split.ratio(o, o + Vector2(700, 300), screen), Split.ratio(o + Vector2(700, 300), o, screen)), "誰在哪一邊門檻都一樣")
+	var both: Array = Split.focus(o, o + Vector2(400, 100), screen)
+	check(both[0] == o + Vector2(200, 50) and both[1] == both[0], "共用: 兩個鏡頭都看兩人中間")
+	# 剛好在門檻上: 分割前後鏡頭是同一個位置, 所以分開、合起來畫面不會跳
+	var edge := o + Vector2(640.5, 0)
+	both = Split.focus(o, edge, screen)
+	check(both[0].distance_to((o + edge) / 2.0) < 1.0 and both[1].distance_to((o + edge) / 2.0) < 1.0, "剛過門檻: 兩個鏡頭還在兩人中間 (%s %s)" % [both[0], both[1]])
+	var jump := 0.0
+	var was: Array = Split.focus(o, o + Vector2(500, 200), screen)
+	for i in 200:
+		var now: Array = Split.focus(o, o + Vector2(500 + i * 4.0, 200 + i * 3.0), screen)
+		jump = maxf(jump, maxf(was[0].distance_to(now[0]), was[1].distance_to(now[1])))
+		was = now
+	check(jump < 6.0, "兩人慢慢走遠, 鏡頭不會跳 (一步最多移 %.1f)" % jump)
+	# 分割後: 每個人在螢幕上固定離正中間四分之一個畫面, 方向就是他實際的方位
+	var cases := [[Vector2(2000, 0), "2P 在右"], [Vector2(-2000, 0), "2P 在左"], [Vector2(0, 1500), "2P 在下"], [Vector2(-1400, -900), "2P 在左上"], [Vector2(1300, 1100), "2P 在右下"]]
+	for one: Array in cases:
+		var b: Vector2 = o + one[0]
+		both = Split.focus(o, b, screen)
+		var p1: Vector2 = Split.place(o, both[0], screen)
+		var p2: Vector2 = Split.place(b, both[1], screen)
+		var toward: Vector2 = Split.normal(o, b, screen)
+		check((p1 + p2).distance_to(screen) < 0.01, "%s: 兩人在螢幕上對稱 (%s %s)" % [one[1], p1, p2])
+		check((p2 - screen / 2.0).normalized().dot((one[0] as Vector2).normalized()) > 0.85, "%s: 2P 的畫面就在他實際所在的那一側 (%s)" % [one[1], p2])
+		check(Split.owns(p2, 1, screen, toward) and Split.owns(p1, 0, screen, toward) and not Split.owns(p1, 1, screen, toward), "%s: 每個人都落在自己那一塊裡" % one[1])
+		check(Rect2(Vector2.ZERO, screen).grow(-150.0).has_point(p1) and Rect2(Vector2.ZERO, screen).grow(-150.0).has_point(p2), "%s: 兩人都離螢幕邊緣夠遠 (%s %s)" % [one[1], p1, p2])
+	check(Split.normal(o, o + Vector2(2000, 0), screen).distance_to(Vector2.RIGHT) < 0.001 and Split.normal(o, o + Vector2(-2000, 0), screen).distance_to(Vector2.LEFT) < 0.001, "2P 在左邊時他那一塊就在左邊 (不會固定右邊)")
+	check(Split.strength(o, o + Vector2(400, 0), screen) == 0.0 and Split.strength(o, o + Vector2(3000, 0), screen) == 1.0, "分隔線: 共用時沒有, 離遠了完全浮現")
 
 	var sp = Split.new()
 	var a := o + Vector2(-150, 40)
-	var b := o + Vector2(150, -40)
-	sp.plan(a, b, screen, 1.0 / 60.0)
-	check(not sp.on and sp.mix() == 0.0 and not sp.active(), "兩人靠近: 不分割")
-	check(sp.eyes(screen)[0] + Vector2(320, 0) == o and sp.eyes(screen)[1] - Vector2(320, 0) == o, "兩人靠近: 鏡頭在兩人中間")
-	b = o + Vector2(1500, 300)
-	sp.plan(a, b, screen, 1.0 / 60.0)
-	check(sp.on and sp.mix() > 0.0 and sp.mix() < 0.1, "拉遠超過門檻: 開始分割, 但不是一幀硬切 (過場 %.3f)" % sp.mix())
-	var jump := 0.0  # 過場中鏡頭一幀最多移多少
-	var was: Array = sp.eyes(screen)
-	for i in 120:
-		sp.plan(a, b, screen, 1.0 / 60.0)
-		var now: Array = sp.eyes(screen)
+	var b2 := o + Vector2(150, -40)
+	sp.plan(a, b2, screen, 1.0 / 60.0)
+	check(not sp.active() and sp.mix() == 0.0, "兩人靠近: 不分割")
+	check(sp.eyes()[0] == o and sp.eyes()[1] == o, "兩人靠近: 鏡頭在兩人中間")
+	jump = 0.0
+	was = sp.eyes()
+	for i in 240:
+		b2 = b2.move_toward(a + Vector2(900, 300), 5.0)  # 2P 用走的走遠
+		sp.plan(a, b2, screen, 1.0 / 60.0)
+		var now: Array = sp.eyes()
 		jump = maxf(jump, maxf(was[0].distance_to(now[0]), was[1].distance_to(now[1])))
 		was = now
-	check(sp.mix() == 1.0 and was[0].distance_to(a) < 1.0 and was[1].distance_to(b) < 1.0, "分割後兩個鏡頭各自對準自己的玩家 (%s %s)" % [was[0], was[1]])
+	check(sp.active() and sp.mix() > 0.0, "走遠: 分割")
 	check(jump < 60.0, "分開的過程鏡頭是滑過去的 (一幀最多移 %.1f)" % jump)
-	b = a + Vector2(580, 0)  # 兩個門檻之間
-	for i in 120:
-		sp.plan(a, b, screen, 1.0 / 60.0)
-	check(sp.on and sp.mix() == 1.0, "回到兩個門檻之間: 維持分割")
-	b = a + Vector2(300, 0)
-	sp.plan(a, b, screen, 1.0 / 60.0)
-	check(not sp.on and sp.mix() > 0.9, "靠近到合併門檻以內: 開始合回來, 也不是硬切")
-	for i in 120:
-		sp.plan(a, b, screen, 1.0 / 60.0)
-	check(sp.mix() == 0.0 and sp.eyes(screen)[0].distance_to((a + b) / 2.0 - Vector2(320, 0)) < 1.0, "合回共用畫面, 鏡頭回到兩人中間")
-	b = a + Vector2(580, 0)
-	for i in 120:
-		sp.plan(a, b, screen, 1.0 / 60.0)
-	check(not sp.on and sp.mix() == 0.0, "回到兩個門檻之間: 維持共用")
+	check(Split.place(a, was[0], screen).distance_to(screen / 2.0 - Split.lean(a, b2, screen)) < 2.0, "分割後 1P 在自己那一塊的中間")
 	sp.rest()
+	check(not sp.active() and sp.mix() == 0.0, "不是 2 人: 關掉")
 	sp.plan(a, a + Vector2(2000, 0), screen, 1.0 / 60.0)
-	check(sp.on and sp.mix() == 1.0, "新的一局一開始就離很遠: 直接是分割, 不用過場")
+	check(sp.active() and sp.mix() == 1.0, "新的一局一開始就離很遠: 直接是分割")
 
 
 # 共鳴 (實驗): 英雄在巨獸旁時, 塔和配對的武器互相加強

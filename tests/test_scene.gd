@@ -224,7 +224,7 @@ func wait_for(ok: Callable) -> void:
 		await process_frame
 
 
-# 2 人: 靠近共用一個畫面 (不拉遠), 離遠切成左右兩半各跟各的; 1、3、4 人不分割 (view/split.gd)
+# 2 人: 靠近共用一個畫面 (不拉遠), 離遠用斜線分成兩塊各跟各的, 誰在哪一側畫面就在哪一側; 1、3、4 人不分割 (view/split.gd)
 func split_checks(players: int) -> void:
 	var s: Sim = g.sim
 	var sp = g.split
@@ -238,26 +238,22 @@ func split_checks(players: int) -> void:
 	await wait_for(func() -> bool: return not sp.active() and g.camera.position.distance_to((s.hero + mate.hero) / 2.0) < 3.0)
 	check(not sp.active() and not sp.shown.visible, "2 人靠近: 共用一個畫面")
 	check(g.camera.zoom == Vector2.ONE and g.camera.position.distance_to((s.hero + mate.hero) / 2.0) < 3.0, "2 人靠近: 鏡頭在兩人中間, 不拉遠 (鏡頭 %s 倍率 %s)" % [g.camera.position, g.camera.zoom])
-	mate.hero = s.hero + Vector2(1500, 300)
-	await wait_for(func() -> bool: return sp.mix() == 1.0 and sp.to_screen(g, mate.hero, 1).distance_to(Vector2(size.x * 0.75, size.y / 2.0)) < 3.0)
-	await frames(2)
-	check(sp.active() and sp.shown.visible and sp.view.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "2 人離遠: 切成兩半")
-	check(g.camera.zoom == Vector2.ONE and sp.cam.zoom == Vector2.ONE, "2 人離遠: 兩半都不拉遠")
-	var p1: Vector2 = sp.to_screen(g, s.hero, 0)
-	var p2: Vector2 = sp.to_screen(g, mate.hero, 1)
-	check(p1.distance_to(Vector2(size.x * 0.25, size.y / 2.0)) < 3.0 and p2.distance_to(Vector2(size.x * 0.75, size.y / 2.0)) < 3.0, "2 人離遠: 1P 在左半正中間、2P 在右半正中間 (%s %s)" % [p1, p2])
-	check(sp.cam.position.distance_to(mate.hero) < 3.0 and (g.get_viewport().get_canvas_transform() * s.hero).distance_to(p1) < 3.0, "2 人離遠: 右半的鏡頭對準 2P, 左半的換算和實際畫面一致")
-	check(sp.pane(g, 0).end.x <= size.x / 2.0 and sp.pane(g, 1).position.x >= size.x / 2.0, "2 人離遠: 兩人的介面各在自己那一半")
-	check(sp.eye(g) != g.camera and sp.eye(g).zoom.x < 1.0, "2 人離遠: 「畫面外不畫」的範圍涵蓋兩半")
-	mate.hero = s.hero + Vector2(size.x * 0.45, 0)  # 兩個門檻之間
-	await frames(20)
-	check(sp.on, "2 人回到兩個門檻之間: 維持分割")
+	for gap: Vector2 in [Vector2(1500, 300), Vector2(-1500, -200), Vector2(100, 1400)]:  # 2P 在右、在左、在下
+		mate.hero = s.hero + gap
+		var want: Vector2 = size / 2.0 + sp.lean(s.hero, mate.hero, size)
+		await wait_for(func() -> bool: return sp.active() and sp.to_screen(g, mate.hero, 1).distance_to(want) < 3.0)
+		await frames(2)
+		check(sp.active() and sp.shown.visible and sp.view.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "2 人離遠 %s: 分成兩塊" % gap)
+		check(g.camera.zoom == Vector2.ONE and sp.cam.zoom == Vector2.ONE, "2 人離遠 %s: 兩個畫面都不拉遠" % gap)
+		var p1: Vector2 = sp.to_screen(g, s.hero, 0)
+		var p2: Vector2 = sp.to_screen(g, mate.hero, 1)
+		check((p2 - p1).normalized().dot(gap.normalized()) > 0.85, "2 人離遠 %s: 2P 的畫面在他實際所在的那一側 (%s %s)" % [gap, p1, p2])
+		check(sp.sees(g, s.hero, 0) and sp.sees(g, mate.hero, 1) and not sp.sees(g, mate.hero, 0), "2 人離遠 %s: 各自看得到自己, 1P 的畫面裡沒有 2P" % gap)
+		check((g.get_viewport().get_canvas_transform() * s.hero).distance_to(p1) < 3.0, "2 人離遠 %s: 1P 的換算和實際畫面一致" % gap)
+		check(sp.eye(g) != g.camera and sp.eye(g).zoom.x < 1.0, "2 人離遠 %s: 「畫面外不畫」的範圍涵蓋兩個畫面" % gap)
 	mate.hero = s.hero + Vector2(200, 0)
 	await wait_for(func() -> bool: return not sp.active())
 	check(not sp.active() and not sp.shown.visible and sp.eye(g) == g.camera, "2 人再靠近: 合回一個畫面")
-	mate.hero = s.hero + Vector2(size.x * 0.45, 0)
-	await frames(20)
-	check(not sp.on, "2 人回到兩個門檻之間: 維持共用")
 	mate.hero = s.hero + Vector2(60, 0)
 
 
