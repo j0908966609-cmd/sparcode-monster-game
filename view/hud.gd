@@ -40,7 +40,7 @@ static func update(g: Game) -> void:
 		tips = "WASD 移動，武器自動攻擊。靠近發光的晶簇會敲碎它，養分帶回巨獸身邊會自動存進去"
 	for who in range(1, sim.party()):  # D-019 提議中: 隊友的提示接在後面
 		var m: Dictionary = sim.mates[who - 1]
-		var keys := "小鍵盤 1–6、7 8 9 0 - = 或手把 A B X Y LB RB" if who == 1 else "手把 A B X Y LB RB"
+		var keys := "Insert Home PageUp / Delete End PageDown（或 7 8 9 0 - =）" if who == 1 else "手把 A B X Y LB RB"
 		var extra := ""
 		if m.down > 0.0:
 			extra = "%dP 倒下了，%d 秒後在巨獸旁復活" % [who + 1, ceili(m.down)]
@@ -183,7 +183,7 @@ static func overlay(g: Game) -> void:
 
 
 # 多人升級 (D-019 提議中): 有選項在等的人, 角色右上方跟著一個小框, 邊打邊用自己的鍵選, 遊戲不暫停
-const PICK_KEYS := [["Z", "X", "C", "V"], ["J", "K", "L", ";"], ["A", "B", "X", "Y"], ["A", "B", "X", "Y"]]
+const PICK_KEYS := [["Z", "X", "C", "V"], [",", ".", "/", "右Shift"], ["A", "B", "X", "Y"], ["A", "B", "X", "Y"]]
 
 
 static func offers(g: Game) -> void:

@@ -17,8 +17,8 @@ const SAVE := "user://meta.cfg"
 var sim := Sim.new()
 var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
-const P2_BUILD := {KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵 (小鍵盤 1–6, 或 7 8 9 0 - =)
-const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_J: [1, 0], KEY_K: [1, 1], KEY_L: [1, 2], KEY_SEMICOLON: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
+const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵); 小鍵盤 1–6、7 8 9 0 - = 備用
+const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
 var offer_at := [0, 0, 0, 0]  # 多人: 每人的升級選項出現的時間 (毫秒), 剛出現的一瞬間不收按鍵
 var started := false
 var camera := Camera2D.new()
@@ -451,7 +451,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if code == KEY_ESCAPE:
 		pause_run()
 		return
-	if sim.party() > 1 and MATE_PICK_KEYS.has(code):
+	if sim.party() > 1 and MATE_PICK_KEYS.has(code) and (code != KEY_SHIFT or key.location == KEY_LOCATION_RIGHT):  # 左 Shift 在 1P 手邊, 不算 2P 重抽
 		choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
 		return
 	if sim.party() > 1 and P2_BUILD.has(code):  # D-019 提議中: 2P 在自己站的塔位蓋塔
