@@ -1,32 +1,94 @@
 extends RefCounted
-# 原型用的音效, 用程式合成。正式版會換掉。
+# 音效, 全部用程式合成 (不放音檔)。每個聲音由幾層簡單的波形疊起來, 定義在 defs()。
+# 混音規則 (同一種聲音的最短間隔、同時幾個) 在 RULES, 由 game.gd 的 play() 照著做。
 
 const RATE := 22050
 
-# 一段 16-bit 單聲道聲音: wave 是 "noise" 或 "square", 頻率從 f0 滑到 f1
-static func tone(length: float, f0: float, f1: float, wave: String, volume: float) -> PackedByteArray:
-	var n := int(length * RATE)
-	var data := PackedByteArray()
-	data.resize(n * 2)
+# 混音規則 [最短間隔秒, 同時最多幾個, 優先度, 音高隨機幅度]。沒列的用 DEFAULT。
+# 優先度 0 = 一直在響的戰鬥雜音 (喇叭滿了就不播), 1 = 一般, 2 = 一定要聽到的提示 (會搶走雜音的喇叭)
+const DEFAULT := [0.08, 2, 1, 0.06]
+const RULES := {
+	"hit": [0.09, 2, 0, 0.1], "kill": [0.06, 3, 0, 0.1], "gem": [0.05, 2, 0, 0.08], "orb": [0.06, 2, 0, 0.08],
+	"knife": [0.1, 2, 0, 0.08], "axe": [0.3, 1, 0, 0.08], "t_arrow": [0.12, 2, 0, 0.08], "t_frost": [0.2, 1, 0, 0.06],
+	"t_poison": [0.3, 1, 0, 0.06], "t_zap": [0.25, 1, 0, 0.06], "t_cannon": [0.2, 2, 1, 0.08], "t_mend": [0.8, 1, 0, 0.0],
+	"bite": [0.7, 1, 1, 0.1], "warn": [1.1, 1, 2, 0.0], "hurt": [0.15, 1, 2, 0.05], "blast": [0.12, 2, 1, 0.08],
+	"boom": [0.12, 2, 1, 0.08], "crack": [0.1, 2, 1, 0.08], "store": [0.3, 1, 1, 0.0], "ring": [0.3, 1, 1, 0.0],
+	"move": [0.03, 2, 1, 0.0], "click": [0.03, 2, 2, 0.0], "deny": [0.1, 1, 2, 0.0], "buy": [0.05, 2, 2, 0.0],
+	"level": [0.2, 1, 2, 0.0], "pick": [0.05, 2, 2, 0.0], "reroll": [0.05, 1, 2, 0.0], "take": [0.05, 1, 2, 0.0],
+	"chest": [0.2, 1, 2, 0.0], "evolve": [0.3, 1, 2, 0.0], "alert": [0.4, 1, 2, 0.0], "rescue": [0.4, 1, 2, 0.0],
+	"elite": [0.5, 1, 2, 0.0], "elite_die": [0.2, 1, 2, 0.0], "boss": [1.0, 1, 2, 0.0], "boss_die": [1.0, 1, 2, 0.0],
+	"dusk": [1.0, 1, 2, 0.0], "dawn": [1.0, 1, 2, 0.0], "win": [1.0, 1, 2, 0.0], "lose": [1.0, 1, 2, 0.0],
+	"down": [0.5, 1, 2, 0.0], "revive": [0.5, 1, 2, 0.0], "build": [0.1, 2, 2, 0.0], "upgrade": [0.1, 2, 2, 0.0],
+}
+
+
+static func rule(id: String) -> Array:
+	return RULES.get(id, DEFAULT)
+
+
+# 一層聲音加進 buf。l = [開始秒, 長度秒, 波形, 起始頻率, 結束頻率, 音量, 衰減曲線 (預設 2; 0 = 不衰減), 起音秒 (預設 0.003), 抖音 Hz, 抖音幅度]
+# 波形: sine / tri / square / saw / noise (noise 的頻率是每秒換幾次亂數, 越低越悶)
+static func add(buf: PackedFloat32Array, l: Array) -> void:
+	var first := int(float(l[0]) * RATE)
+	var n := int(float(l[1]) * RATE)
+	var wave: String = l[2]
+	var f0: float = l[3]
+	var f1: float = l[4]
+	var vol: float = l[5]
+	var curve: float = l[6] if l.size() > 6 else 2.0
+	var attack := maxf(1.0, (float(l[7]) if l.size() > 7 else 0.003) * RATE)
+	var vib: float = l[8] if l.size() > 8 else 0.0
+	var depth: float = l[9] if l.size() > 9 else 0.0
+	var release := 0.004 * RATE  # 尾巴拉到 0, 不留喀一聲
 	var phase := 0.0
 	var hold := 0.0
 	for i in n:
 		var t := float(i) / n
 		var f := lerpf(f0, f1, t)
+		if vib > 0.0:
+			f *= 1.0 + depth * sin(TAU * vib * i / RATE)
 		phase += f / RATE
+		var p := phase - floorf(phase)
 		var v := 0.0
-		if wave == "noise":
-			if fmod(phase, 1.0) < f / RATE:
-				hold = randf_range(-1.0, 1.0)
-			v = hold
-		else:
-			v = 1.0 if fmod(phase, 1.0) < 0.5 else -1.0
-		v *= volume * pow(1.0 - t, 2)
-		data.encode_s16(i * 2, int(v * 32767))
-	return data
+		match wave:
+			"sine":
+				v = sin(TAU * p)
+			"tri":
+				v = 4.0 * absf(p - 0.5) - 1.0
+			"square":
+				v = 0.7 if p < 0.5 else -0.7
+			"saw":
+				v = 2.0 * p - 1.0
+			_:
+				if p < f / RATE:
+					hold = randf_range(-1.0, 1.0)
+				v = hold
+		var env := minf(1.0, i / attack) * minf(1.0, (n - i) / release)
+		if curve > 0.0:
+			env *= pow(1.0 - t, curve)
+		buf[first + i] += v * vol * env
 
 
-static func stream(data: PackedByteArray) -> AudioStreamWAV:
+# 一串音符: 每個音 each 秒, 一個接一個 (hold > 1 時尾音拖長, 互相疊一點)
+static func seq(at: float, freqs: Array, each: float, wave: String, vol: float, hold := 1.0, curve := 2.0) -> Array:
+	var out: Array = []
+	for i in freqs.size():
+		out.append([at + i * each, each * hold, wave, freqs[i], freqs[i], vol, curve])
+	return out
+
+
+static func build(layers: Array) -> AudioStreamWAV:
+	var length := 0.0
+	for l in layers:
+		length = maxf(length, float(l[0]) + float(l[1]))
+	var buf := PackedFloat32Array()
+	buf.resize(int(length * RATE) + 2)
+	for l in layers:
+		add(buf, l)
+	var data := PackedByteArray()
+	data.resize(buf.size() * 2)
+	for i in buf.size():
+		data.encode_s16(i * 2, int(clampf(buf[i], -0.98, 0.98) * 32767))
 	var s := AudioStreamWAV.new()
 	s.format = AudioStreamWAV.FORMAT_16_BITS
 	s.mix_rate = RATE
@@ -34,30 +96,78 @@ static func stream(data: PackedByteArray) -> AudioStreamWAV:
 	return s
 
 
-static func notes(freqs: Array, each: float, volume: float) -> PackedByteArray:
-	var data := PackedByteArray()
-	for f in freqs:
-		data.append_array(tone(each, f, f, "square", volume))
-	return data
-
-
 static func all() -> Dictionary:
+	var out := {}
+	var d := defs()
+	for id in d:
+		out[id] = build(d[id])
+	return out
+
+
+static func defs() -> Dictionary:
 	return {
-		"hit": stream(tone(0.05, 3200, 1400, "noise", 0.3)),
-		"kill": stream(tone(0.12, 520, 90, "square", 0.25)),
-		"knife": stream(tone(0.05, 1800, 900, "square", 0.12)),
-		"zap": stream(tone(0.25, 6000, 600, "noise", 0.45)),
-		"boom": stream(tone(0.3, 900, 120, "noise", 0.5)),
-		"hurt": stream(tone(0.1, 220, 110, "square", 0.3)),
-		"down": stream(notes([392.0, 330.0, 262.0], 0.12, 0.3)),
-		"level": stream(notes([523.0, 659.0, 784.0, 1047.0], 0.07, 0.25)),
-		"gem": stream(tone(0.04, 1800, 2400, "square", 0.1)),
-		"orb": stream(tone(0.05, 900, 1300, "square", 0.12)),
-		"crack": stream(tone(0.15, 2400, 400, "noise", 0.4)),
-		"store": stream(notes([659.0, 880.0], 0.06, 0.2)),
-		"deny": stream(notes([196.0, 147.0], 0.07, 0.3)),
-		"build": stream(notes([330.0, 494.0, 659.0], 0.06, 0.3)),
-		"dusk": stream(notes([220.0, 196.0, 165.0], 0.25, 0.3)),
-		"dawn": stream(notes([523.0, 659.0, 784.0], 0.18, 0.25)),
-		"pickup": stream(notes([784.0, 1047.0], 0.05, 0.22)),
+		# ---- 一直在響的: 短、小聲 ----
+		"hit": [[0, 0.04, "noise", 3200, 1500, 0.2]],
+		"kill": [[0, 0.11, "square", 480, 90, 0.2], [0, 0.06, "noise", 1400, 300, 0.12]],
+		"gem": [[0, 0.045, "tri", 1800, 2400, 0.12]],
+		"orb": [[0, 0.06, "sine", 900, 1300, 0.16]],
+		# ---- 武器 ----
+		"knife": [[0, 0.05, "noise", 5200, 2600, 0.1], [0, 0.06, "tri", 2200, 1300, 0.1]],  # 飛刀: 細細的一聲「咻」
+		"axe": [[0, 0.13, "noise", 420, 1000, 0.16, 1.0, 0.03]],  # 旋斧: 悶悶的掃風聲
+		"thunder": [[0, 0.3, "noise", 7000, 400, 0.36], [0, 0.32, "sine", 110, 40, 0.35]],  # 落雷: 劈下來加低沉的轟
+		"nova": [[0, 0.28, "noise", 300, 1900, 0.26, 1.0, 0.05], [0, 0.3, "sine", 170, 60, 0.28]],  # 火環: 往外衝的呼聲
+		"spear": [[0, 0.09, "saw", 320, 1400, 0.13, 1.0], [0.03, 0.06, "noise", 4200, 6000, 0.1]],  # 長矛: 往上竄的「鏘」
+		"zap": [[0, 0.18, "square", 1800, 320, 0.13, 2.0, 0.003, 55.0, 0.3], [0, 0.1, "noise", 6000, 2000, 0.13]],  # 連鎖閃電: 滋滋的電
+		"poison": [[0, 0.06, "sine", 220, 340, 0.22], [0.07, 0.06, "sine", 180, 300, 0.2], [0.13, 0.07, "sine", 260, 420, 0.18]],  # 毒池: 三個泡泡
+		"frost": [[0, 0.2, "sine", 2400, 3200, 0.1], [0, 0.16, "sine", 3600, 2800, 0.07], [0, 0.12, "noise", 8000, 5000, 0.06]],  # 寒霜: 高高的冰晶聲
+		"boomerang": [[0, 0.22, "tri", 620, 780, 0.15, 1.0, 0.02, 17.0, 0.25]],  # 迴旋鏢: 轉動的嗚嗚聲
+		"scythe": [[0, 0.16, "noise", 1300, 300, 0.22], [0, 0.12, "saw", 210, 110, 0.1]],  # 血鐮: 往下揮的一刀
+		"meteor": [[0, 0.17, "sine", 950, 220, 0.12, 1.0], [0.14, 0.4, "noise", 700, 80, 0.45], [0.14, 0.4, "sine", 90, 35, 0.4]],  # 隕石: 落下的哨聲再砸地
+		"holy": [[0, 0.4, "sine", 784, 784, 0.1, 2.0, 0.04], [0, 0.4, "sine", 988, 988, 0.08, 2.0, 0.04], [0, 0.45, "sine", 1175, 1175, 0.07, 2.0, 0.04]],  # 聖光: 柔和的和弦
+		# ---- 塔 ----
+		"t_arrow": [[0, 0.035, "noise", 2500, 4500, 0.1], [0, 0.06, "sine", 900, 480, 0.13]],  # 箭塔: 弓弦「咚」
+		"t_cannon": [[0, 0.28, "noise", 520, 80, 0.42], [0, 0.26, "sine", 140, 45, 0.42]],  # 砲塔: 厚重的砲聲
+		"t_frost": [[0, 0.1, "sine", 1700, 2600, 0.12], [0, 0.06, "tri", 3400, 2000, 0.05]],  # 冰霜塔: 清脆的「叮」
+		"t_zap": [[0, 0.14, "square", 900, 220, 0.12, 2.0, 0.003, 40.0, 0.3], [0, 0.08, "noise", 4000, 1500, 0.1]],  # 雷塔: 比武器的電低一點
+		"t_poison": [[0, 0.12, "sine", 300, 160, 0.22], [0, 0.1, "noise", 900, 500, 0.08]],  # 毒霧塔: 吐一口
+		"t_mend": [[0, 0.14, "sine", 523, 523, 0.1, 2.0, 0.02], [0.07, 0.2, "sine", 659, 659, 0.1, 2.0, 0.02]],  # 修補塔: 輕輕兩個音
+		"build": [[0, 0.05, "noise", 900, 300, 0.3], [0.1, 0.05, "noise", 900, 300, 0.3]] + seq(0.0, [330.0, 494.0, 659.0], 0.1, "tri", 0.2, 1.4),  # 蓋塔: 敲兩下
+		"upgrade": seq(0.0, [494.0, 659.0, 988.0], 0.06, "tri", 0.22, 1.5) + [[0.18, 0.22, "sine", 1976, 1976, 0.1]],  # 升級塔: 往上三個音加一點亮光
+		"deny": seq(0.0, [196.0, 147.0], 0.08, "square", 0.22),
+		# ---- 怪 ----
+		"elite": [[0, 0.28, "saw", 110, 98, 0.2, 1.0, 0.02, 30.0, 0.03], [0.22, 0.36, "saw", 147, 131, 0.2, 1.0, 0.02, 30.0, 0.03], [0, 0.55, "sine", 55, 55, 0.2, 1.0, 0.03]],  # 精英出現: 兩聲低吼
+		"elite_die": [[0, 0.35, "noise", 2000, 200, 0.32], [0, 0.35, "square", 300, 60, 0.16], [0.12, 0.25, "sine", 1200, 1800, 0.1]],
+		"boss": [[0, 0.6, "saw", 65, 65, 0.2, 1.0, 0.05], [0, 0.6, "saw", 98, 98, 0.14, 1.0, 0.05], [0.5, 0.8, "saw", 55, 52, 0.24, 1.0, 0.05], [0.5, 0.8, "saw", 82, 78, 0.14, 1.0, 0.05], [0, 1.3, "noise", 220, 60, 0.18, 1.0, 0.1]],  # 頭目出現: 兩聲很低的號角
+		"boss_die": [[0, 0.9, "noise", 1600, 60, 0.42], [0, 0.9, "sine", 120, 30, 0.38]] + seq(0.5, [523.0, 784.0, 1047.0], 0.1, "sine", 0.14, 3.0),
+		"ring": [[0, 0.25, "saw", 200, 520, 0.16, 1.0, 0.03], [0.1, 0.15, "noise", 1000, 3000, 0.1]],  # 頭目放彈幕: 往上的「嗚」
+		"blast": [[0, 0.25, "noise", 1800, 100, 0.4], [0, 0.2, "square", 200, 50, 0.2]],  # 自爆蟲
+		"boom": [[0, 0.3, "noise", 900, 120, 0.42], [0, 0.25, "sine", 120, 50, 0.25]],
+		"alert": [[0, 0.1, "square", 440, 440, 0.16, 1.0], [0.14, 0.16, "square", 440, 440, 0.16, 1.0], [0, 0.3, "tri", 330, 330, 0.12, 1.0]],  # 夜裡的事件 (包圍、衝鋒隊): 兩聲短警報
+		# ---- 英雄和巨獸 ----
+		"hurt": [[0, 0.1, "square", 240, 120, 0.26], [0, 0.06, "noise", 800, 300, 0.15]],
+		"down": seq(0.0, [392.0, 330.0, 262.0, 196.0], 0.14, "tri", 0.26, 1.3),
+		"revive": seq(0.0, [262.0, 392.0, 523.0], 0.08, "tri", 0.22, 1.5),
+		"bite": [[0, 0.09, "noise", 320, 120, 0.3], [0, 0.13, "sine", 95, 60, 0.3]],  # 巨獸被咬: 低低的一口
+		"warn": [[0, 0.13, "sine", 72, 50, 0.5, 2.0, 0.008], [0.2, 0.16, "sine", 66, 46, 0.42, 2.0, 0.008], [0, 0.07, "tri", 520, 520, 0.07], [0.2, 0.07, "tri", 520, 520, 0.05]],  # 巨獸快倒了: 兩下心跳
+		# ---- 撿東西 ----
+		"store": seq(0.0, [659.0, 880.0, 1319.0], 0.06, "sine", 0.18, 1.6),  # 養分存進巨獸
+		"pickup": seq(0.0, [784.0, 1047.0], 0.05, "tri", 0.22, 1.5),
+		"shock": [[0, 0.14, "noise", 200, 2600, 0.24, 1.0, 0.03], [0.1, 0.4, "noise", 2600, 150, 0.3], [0.1, 0.4, "sine", 200, 50, 0.36]],  # 震波
+		"crack": [[0, 0.15, "noise", 2400, 400, 0.3], [0, 0.08, "sine", 3000, 2000, 0.1]],  # 晶簇碎掉
+		"chest": seq(0.0, [523.0, 659.0, 784.0], 0.07, "tri", 0.22, 1.4) + [[0.21, 0.3, "tri", 1047, 1047, 0.22], [0.21, 0.3, "sine", 2093, 2093, 0.08]],  # 開寶箱
+		"evolve": [[0, 0.5, "saw", 200, 1600, 0.12, 0.5, 0.2], [0.45, 0.4, "noise", 600, 80, 0.3], [0.45, 0.7, "sine", 523, 523, 0.12], [0.45, 0.7, "sine", 784, 784, 0.1], [0.45, 0.7, "sine", 1047, 1047, 0.1]],  # 武器進化: 往上衝再炸開成和弦
+		"rescue": seq(0.0, [523.0, 659.0, 784.0, 659.0, 1047.0], 0.09, "tri", 0.2, 1.5),  # 救到人
+		# ---- 升級畫面和選單 ----
+		"level": seq(0.0, [523.0, 659.0, 784.0, 1047.0], 0.07, "square", 0.17, 1.3) + seq(0.0, [523.0, 659.0, 784.0, 1047.0], 0.07, "sine", 0.1, 2.0),
+		"pick": seq(0.0, [660.0, 880.0], 0.05, "tri", 0.24, 1.6),
+		"reroll": [[0, 0.03, "noise", 3000, 3000, 0.14], [0.05, 0.03, "noise", 3600, 3600, 0.14], [0.1, 0.04, "noise", 4200, 4200, 0.14]],
+		"take": seq(0.0, [880.0, 1175.0], 0.07, "sine", 0.2, 1.6),
+		"move": [[0, 0.025, "sine", 1200, 1200, 0.1]],
+		"click": [[0, 0.05, "tri", 700, 900, 0.2]],
+		"buy": seq(0.0, [784.0, 1175.0], 0.06, "tri", 0.2, 1.5) + [[0.12, 0.15, "sine", 1568, 1568, 0.1]],
+		# ---- 時間和勝負 ----
+		"dusk": seq(0.0, [220.0, 196.0, 165.0], 0.25, "tri", 0.24, 1.3) + seq(0.0, [110.0, 98.0, 82.5], 0.25, "sine", 0.2, 1.3),
+		"dawn": seq(0.0, [523.0, 659.0, 784.0, 1047.0], 0.16, "sine", 0.2, 2.2) + seq(0.0, [262.0, 330.0, 392.0, 523.0], 0.16, "tri", 0.1, 2.2),
+		"win": seq(0.0, [523.0, 523.0, 523.0], 0.12, "tri", 0.22) + [[0.36, 0.9, "tri", 659, 659, 0.2], [0.36, 0.9, "sine", 523, 523, 0.14], [0.36, 0.9, "sine", 784, 784, 0.14], [0.36, 0.9, "sine", 1047, 1047, 0.12]],
+		"lose": seq(0.0, [392.0, 370.0, 330.0, 262.0], 0.3, "tri", 0.22, 1.3) + [[0, 1.5, "sine", 98, 65, 0.22, 1.0, 0.05]],
 	}

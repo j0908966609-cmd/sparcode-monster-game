@@ -23,8 +23,7 @@ static func run(s: Sim, delta: float) -> void:
 
 static func save(s: Sim, name: String, text: String) -> void:
 	s.rescued.append(name)
-	Enemies.announce(s, text)
-	s.sounds.append("level")
+	Enemies.announce(s, text, "rescue")
 
 
 # 路邊被困的人: 每個白天出現一位 (第一次是獵戶, 救過獵戶之後是一般國民)
@@ -48,7 +47,7 @@ static func trapped(s: Sim, delta: float) -> void:
 		t.t = minf(D.FREE_TIME, t.t + delta) if near else maxf(0.0, t.t - delta * 0.5)
 		if t.t >= D.FREE_TIME:
 			t.free = true
-			Enemies.announce(s, "救出%s了！帶回巨獸身邊" % t.who)
+			Enemies.announce(s, "救出%s了！帶回巨獸身邊" % t.who, "pickup")
 		return
 	if helper.is_finite() and t.pos.distance_to(helper) > 40.0:  # 大家都倒下時他留在原地等
 		t.pos = t.pos.move_toward(helper, D.FOLLOW_SPEED * delta)
@@ -56,8 +55,7 @@ static func trapped(s: Sim, delta: float) -> void:
 		s.trapped = {}
 		if t.who == "國民":
 			s.citizens += 1
-			Enemies.announce(s, "一位國民平安回到巨獸背上！")
-			s.sounds.append("level")
+			Enemies.announce(s, "一位國民平安回到巨獸背上！", "rescue")
 		else:
 			save(s, t.who, "%s平安回到巨獸背上！" % t.who)
 
