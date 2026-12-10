@@ -15,7 +15,7 @@ static func twinkle(g: Game, at: Vector2, size: float, color: Color) -> void:
 	g.draw_rect(Rect2(at + Vector2(-1, -size), Vector2(2, size * 2.0)), color)
 
 
-# 晶簇: 底下一圈綠光一明一暗, 本體慢慢浮動, 旁邊有小亮點
+# 晶簇: 底下一圈綠光一明一暗, 本體慢慢浮動, 旁邊有小亮點。同一份清單裡的樹和石頭照原樣畫
 static func crystals(g: Game, now: float, seen: Rect2) -> void:
 	var img := Sprites.pick(Sprites.ITEMS, "晶簇")
 	var near := seen.grow(40.0)
@@ -24,7 +24,20 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		if not near.has_point(p):
 			continue
 		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
-		if not img.is_empty():
+		var kind: String = c.get("kind", "")
+		if kind != "":  # D-025 提議中: 樹、石頭 (不是晶簇, 不發光): 有素材圖畫圖, 沒有畫色塊
+			var raw := Sprites.pick(Sprites.ITEMS, kind)
+			if not raw.is_empty():
+				Units.oval(g, p + Vector2(0, 18), 20.0, 6.0, Color(0, 0, 0, 0.22))
+				Sprites.put(g, raw, p)
+			elif kind == "樹":
+				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
+				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
+				g.draw_circle(p + Vector2(-9, -12), 13, Color("3a8f45"))
+			else:
+				g.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 12), p + Vector2(-14, -8), p + Vector2(2, -16), p + Vector2(18, -4), p + Vector2(20, 12)]), Color("8a8a94"))
+				g.draw_line(p + Vector2(-6, -6), p + Vector2(4, 6), Color("5c5c66"), 2.0)
+		elif not img.is_empty():
 			Units.oval(g, p + Vector2(0, 16), 18.0, 6.0, Color(0, 0, 0, 0.25))
 			Units.oval(g, p + Vector2(0, -4), 30.0 + 6.0 * glow, 30.0 + 6.0 * glow, Color(0.4, 1.0, 0.55, 0.1 + 0.1 * glow))
 			var shine := 0.9 + 0.2 * glow

@@ -1,5 +1,5 @@
 extends RefCounted
-# 巨獸和背上的塔。白天走路時身體有起伏; 晚上趴下休息 (腳收起來、眼睛半閉, 被咬的時候會睜開);
+# 巨獸 (或 D-027 提議中的戰車: 有戰車圖就畫戰車) 和背上的塔。白天走路時身體有起伏; 晚上趴下休息 (腳收起來、眼睛半閉, 被咬的時候會睜開);
 # 受傷時殼上出現裂痕 (血量 60% 以下)、再傷就冒煙 (30% 以下); 空的塔位是一塊石座。只管畫面, 不影響玩法。
 # 圖的格子見 assets/beast/make_beast.py, 遊戲裡放大 3 倍。
 
@@ -15,6 +15,7 @@ const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
 const LIE_DOWN := 1.2  # 趴下 (或站起來) 要幾秒
 const DROP := 12.0  # 趴下時身體往下沉多少
 const SMOKE := [Vector2(-150, -40), Vector2(60, -76), Vector2(118, 24)]  # 冒煙的地方 (相對巨獸中心)
+const WAGON_SMOKE := [Vector2(-170, 10), Vector2(40, -70), Vector2(170, 20)]  # 戰車冒煙的地方
 const BUILT := &"built"  # 記在塔身上: 畫面第一次看到它的時間 (剛蓋好時從上面落下來)
 
 static var rest := 0.0  # 0 = 站著走, 1 = 趴著
@@ -38,10 +39,20 @@ static func draw(g: Game, now: float) -> void:
 	var stride := sin(now * 3.0) * 8.0 * (1.0 - lie)
 	# 身體的高低: 走路時每踏一步沉一下; 趴著時跟著呼吸慢慢起伏
 	var body := roundf(lie * DROP + (1.0 - lie) * absf(cos(now * 3.0)) * -3.0 + lie * sin(now * 1.4) * 1.5)
-	Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
+	var wagon := Sprites.sheet("wagon")
 	var art := Sprites.sheet("beast")
 	var hurt := sim.beast_hp / sim.beast_max
-	if art != null:  # 素材圖: 腳、頭、身體三塊
+	var smoke := SMOKE
+	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
+		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
+		smoke = WAGON_SMOKE
+		Units.oval(g, b + Vector2(12, 125), 230.0, 69.0, Color(0, 0, 0, 0.25))
+		g.draw_texture_rect(wagon, Rect2((b + Sprites.WAGON_AT + Vector2(0, body)).round(), wagon.get_size() * Sprites.WAGON_SCALE), false)
+	else:
+		Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
+	if wagon != null:
+		pass
+	elif art != null:  # 素材圖: 腳、頭、身體三塊
 		for i in 4:
 			var x := -116.0 + i * 76.0
 			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
@@ -76,10 +87,10 @@ static func draw(g: Game, now: float) -> void:
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
 	slots(g, now, Vector2(0, body), art)
 	if hurt < CRACKED:
-		for i in SMOKE.size() if hurt < BROKEN else 1:
+		for i in smoke.size() if hurt < BROKEN else 1:
 			for k in 3:
 				var t := fmod(now * 0.45 + k / 3.0 + i * 0.21, 1.0)  # 一團煙從冒出來到散掉
-				var at: Vector2 = b + SMOKE[i] + Vector2(sin(now * 1.3 + k * 2.0 + i) * 6.0 - 26.0 * t, body - 64.0 * t)
+				var at: Vector2 = b + smoke[i] + Vector2(sin(now * 1.3 + k * 2.0 + i) * 6.0 - 26.0 * t, body - 64.0 * t)
 				Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.4 * (1.0 - t) * minf(1.0, t * 6.0)))
 	Draw.bar(g, b + Vector2(0, -120), 160, hurt, Color("ffb347"))
 

@@ -105,6 +105,8 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	for c in sim.crystals:
 		if at.size() >= LIGHTS:
 			break
+		if c.has("kind"):  # 樹和石頭不發光
+			continue
 		var spot: Vector2 = to_screen * (c.pos as Vector2)
 		if screen.has_point(spot):
 			at.append(spot)

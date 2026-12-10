@@ -223,11 +223,12 @@ static func seen(g: Game, margin: float) -> Rect2:
 	return Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(margin)
 
 
-static func draw(g: Game) -> void:
+# 回傳 true: 用素材圖鋪的; false: 畫的是色塊
+static func draw(g: Game) -> bool:
 	var sim := g.sim
 	if not ready(sim.map):
 		blocks(g)
-		return
+		return false
 	var view := seen(g, 8.0)
 	var block := SIZE * SCALE
 	var start := (view.position / block).floor() * block
@@ -246,6 +247,7 @@ static func draw(g: Game) -> void:
 			x += block
 	if D.MAPS[sim.map].mud:
 		mud(g, view)
+	return true
 
 
 # 泥沼: 一攤一攤鋪上去 (大小就是會變慢的範圍), 每攤輪流左右翻面才不會都長一樣; 上面冒兩個泡泡

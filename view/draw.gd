@@ -45,15 +45,14 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	Units.begin(now)
-	Ground.draw(g)  # 草地、路、泥沼 (view/ground.gd)
-	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
+	if Ground.draw(g):  # 草地、路、泥沼 (view/ground.gd); 有素材圖才放野外的裝飾
+		decor(g, Rect2(g.camera.position - half, half * 2.0).grow(60.0))
+	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	Items.crystals(g, now, seen)
-	for z in sim.zones:  # 毒池
-		g.draw_circle(z.pos, z.r, Color(0.45, 0.9, 0.25, 0.25 * minf(1.0, z.t)))
-		g.draw_arc(z.pos, z.r, 0, TAU, 32, Color(0.55, 1.0, 0.3, 0.6 * minf(1.0, z.t)), 2)
+	g.fx.zones(g, now)  # 毒池
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
 	Items.orbs(g, now, small)
@@ -87,15 +86,38 @@ static func world(g: Game) -> void:
 # D-018 提議中: 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
-	g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
-	g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
+	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
+	var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
+	if not who.is_empty():
+		Sprites.put(g, who, at)
+	else:
+		g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
+		g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
 	if not t.free:
-		for x in [-16, -6, 6, 16]:
-			g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
+		if not cage.is_empty():
+			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.55))  # 半透明: 看得到籠子裡的人
+		else:
+			for x in [-16, -6, 6, 16]:
+				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
 		g.draw_arc(at, 34, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
 		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
 	else:
 		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
+
+
+# 野外的樹、灌木、蘑菇 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放
+static func decor(g: Game, view: Rect2) -> void:
+	var gap := Sprites.DECOR_GAP
+	var road := g.sim.beast.y + 75.0
+	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
+		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
+			var h := absi(hash(Vector2i(cx, cy)))
+			if h % 100 >= Sprites.DECOR_CHANCE:
+				continue
+			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
+			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
+				continue
+			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at)
 
 
 # 共鳴 (實驗): 巨獸周圍一圈是範圍; 英雄在裡面時, 有配到武器的塔會連一條線到英雄身上
@@ -123,34 +145,11 @@ static func hero(g: Game, now: float) -> void:
 	var p := sim.hero
 	Units.hero(g)  # 影子和身體 (view/units.gd)
 	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / sim.hero_max, Color("7dff6a"))
-	if sim.weapons.has("旋斧"):
-		var n: int = sim.weapons["旋斧"]
-		for i in n:
-			var at := p + Vector2.from_angle(now * 6.0 + TAU * i / n) * sim.axe_reach()
-			var big: bool = sim.evolved.has("旋斧")  # 進化成風暴斧
-			g.draw_rect(Rect2(at - Vector2(12, 12) if big else at - Vector2(8, 8), Vector2(24, 24) if big else Vector2(16, 16)), Color("ff8a5c") if big else Color("c9ced8"))
 
 
+# 特效 (武器和塔的攻擊、碎片、傷害數字) 都在 view/fx.gd
 static func fx(g: Game) -> void:
-	for s in g.fx_shots:
-		g.draw_line(s[0], s[1], Color("ffd45e"), 3)
-	for b in g.fx_bursts:
-		var grow: float = 1.0 - b[4] / b[3]
-		var tint: Color = b[2]
-		g.draw_circle(b[0], b[1] * (0.4 + 0.6 * grow), Color(tint.lightened(0.3), 0.45 * (1.0 - grow)))  # 爆炸範圍內整片閃亮
-		g.draw_arc(b[0], b[1] * (0.4 + 0.6 * grow), 0, TAU, 40, Color(tint, 1.0 - grow), 6)
-	for p in g.fx_pops:
-		var spread: float = (0.35 - p[1]) / 0.35
-		for i in 8:
-			var at: Vector2 = p[0] + Vector2.from_angle(i * TAU / 8 + p[0].x) * (8 + spread * 46) + Vector2(0, spread * spread * 30)
-			var size: float = 10.0 * (1.0 - spread) + 2.0
-			g.draw_rect(Rect2(at - Vector2.ONE * size / 2, Vector2.ONE * size), Color("6a3c8e") if i % 2 == 0 else Color("8ff0ff"))
-	var font := ThemeDB.fallback_font
-	for h in g.fx_hits:
-		var alpha: float = clampf(h[2] / 0.5 * 2.0, 0.0, 1.0)
-		var at: Vector2 = h[0] + Vector2(-8, -(0.5 - h[2]) * 60)
-		g.draw_string_outline(font, at, h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.07, 0.05, 0.1, alpha))
-		g.draw_string(font, at, h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, alpha))
+	g.fx.draw(g, Time.get_ticks_msec() / 1000.0)
 
 
 static func bar(g: Game, at: Vector2, width: float, ratio: float, color: Color) -> void:

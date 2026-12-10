@@ -4,16 +4,20 @@ extends Node2D
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Sfx := preload("res://sfx.gd")
+const Music := preload("res://music.gd")
 const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
 const Night := preload("res://view/night.gd")
 const Cam := preload("res://view/cam.gd")
 const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
+const WindowInfo := preload("res://view/window.gd")
 const Town := preload("res://view/town.gd")
 const Pad := preload("res://logic/pad.gd")
 const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
+const Fx := preload("res://view/fx.gd")
+const Tips := preload("res://view/tips.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -28,27 +32,33 @@ var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud
 var hint := Label.new()
 var shade := ColorRect.new()
 
-# 畫面效果 (有自己的存活時間)
-var fx_shots: Array = []  # [起點, 終點, 剩餘秒數]
-var fx_hits: Array = []  # [位置, 文字, 剩餘秒數]
-var fx_pops: Array = []  # [位置, 剩餘秒數]
-var fx_bursts: Array = []  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
+var fx := Fx.new()  # 戰鬥特效 (view/fx.gd): 讀 sim 的事件, 自己計時
 
 var sounds := {}
 var speakers: Array[AudioStreamPlayer] = []
+var speaker_id: Array[String] = []  # 每個喇叭現在 (或上一次) 播的是哪個聲音
+var speaker_at: Array[float] = []  # 每個喇叭什麼時候開始播的
 var last_played := {}
+const SPEAKERS := 14
+const NOISE_SPEAKERS := 8  # 戰鬥雜音 (優先度 0) 最多同時佔幾個喇叭
+var music: Music
+var heard := not OS.has_feature("web")  # 網頁版: 玩家按過鍵或點過畫面, 瀏覽器才准出聲, 音樂等到那時才開始
+var beast_was := 0.0  # 上一幀巨獸的血量 (被咬的聲音用)
+var down_was := false
 var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}}  # wood、stone、build: D-025 提議中
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
-var settings := {"volume": 80, "fullscreen": false, "sprites": true}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊)
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
+var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
 
 func _ready() -> void:
@@ -70,13 +80,24 @@ func _ready() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(func() -> void: Hud.overlay(self))
 	layer.add_child(hud)
+	fx.setup(self)
 	frame(layer, PanelContainer.new(), hint, 15, Control.PRESET_BOTTOM_LEFT)
 	sounds = Sfx.all()
-	for i in 12:
+	Music.bus("Sfx", "Master")
+	if not OS.has_feature("web") and AudioServer.get_bus_effect_count(0) == 0:
+		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # 保險: 很多大聲的同時響也不會破音 (網頁版不支援效果器, 靠上面的規則)
+	for i in SPEAKERS:
 		var speaker := AudioStreamPlayer.new()
-		speaker.volume_db = -10.0
+		speaker.volume_db = -8.0
+		speaker.bus = "Sfx"
 		add_child(speaker)
 		speakers.append(speaker)
+		speaker_id.append("")
+		speaker_at.append(0.0)
+	music = Music.new()
+	add_child(music)
+	get_tree().node_added.connect(wire_button)  # 選單和城鎮的按鈕都接上按下的聲音
+	get_viewport().gui_focus_changed.connect(focus_moved)
 	load_progress()
 	pad_setup()
 	sim.reset(0, progress.lv)
@@ -84,6 +105,7 @@ func _ready() -> void:
 	add_child(town)
 	main_menu = Menu.new(self)
 	add_child(main_menu)
+	add_child(WindowInfo.new(self))  # 視窗最小尺寸、右下角的版本字樣
 	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
 		perf = Perf.new(self)
 		add_child(perf)
@@ -104,10 +126,15 @@ func start_run() -> void:
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
 	sim.stored += D.MINE_STORED * int(progress.jobs.get("礦工", 0))  # D-020 提議中: 礦工
+	var wall: int = progress.build.get("城牆", 0)  # D-025 提議中: 王城的城牆讓巨獸更耐打
+	sim.beast_max *= 1.0 + D.WALL_HP * wall
+	sim.beast_hp = sim.beast_max
 	if players > 1:
 		sim.add_mates(players - 1)
 	last_reward = -1
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
+	beast_was = sim.beast_hp
+	down_was = false
 	clear_fx()
 	started = true
 	main_menu.visible = false
@@ -122,7 +149,7 @@ func assign_job(job: String, change: int) -> void:  # D-020 提議中: 收容所
 func buy_perk(n: String) -> void:  # D-018 提議中: 收容所用獸骨買救回的人開放的強化
 	if Meta.buy_perk(progress, n):
 		save_progress()
-		play("build", 0.0)
+		play("buy")
 
 
 func choose_map(m: String) -> void:
@@ -147,13 +174,13 @@ func choose_hero(h: String) -> void:  # 城門選英雄, 沒解鎖就先花獸�
 func unlock(w: String) -> void:
 	if Meta.unlock(progress, w):
 		save_progress()
-		play("build", 0.0)
+		play("buy")
 
 
 func buy(id: String) -> void:
 	if Meta.buy(progress, id):
 		save_progress()
-		play("level", 0.0)
+		play("buy")
 
 
 func load_progress() -> void:
@@ -181,15 +208,29 @@ func load_progress() -> void:
 		var jobs = cfg.get_value("meta", "jobs", {})
 		if jobs is Dictionary:
 			progress.jobs = jobs
+		progress.wood = int(cfg.get_value("meta", "wood", 0))  # D-025 提議中
+		progress.stone = int(cfg.get_value("meta", "stone", 0))
+		var built = cfg.get_value("meta", "build", {})
+		if built is Dictionary:
+			progress.build = built
 		var level = str(cfg.get_value("meta", "difficulty", "普通"))
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
 		progress.map = map_name if D.MAPS.has(map_name) and Meta.has_map(progress, map_name) else D.MAP
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
-		settings.volume = clampi(int(cfg.get_value("settings", "volume", 80)), 0, 100)
+		var volumes := read_volumes(cfg)
+		settings.sfx = volumes[0]
+		settings.music = volumes[1]
 		settings.fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
 		settings.sprites = bool(cfg.get_value("settings", "sprites", true))  # 舊存檔沒有這一欄: 當成開
 	apply_settings()
+
+
+# 存檔裡的 [音效, 音樂] 音量。舊存檔只有一個 volume: 兩個都用它; 什麼都沒有就用預設
+static func read_volumes(cfg: ConfigFile) -> Array:
+	var has_old := cfg.has_section_key("settings", "volume")
+	var old := int(cfg.get_value("settings", "volume", 80))
+	return [clampi(int(cfg.get_value("settings", "sfx", old)), 0, 100), clampi(int(cfg.get_value("settings", "music", old if has_old else 60)), 0, 100)]
 
 
 func save_progress() -> void:
@@ -210,16 +251,25 @@ func save_progress() -> void:
 	cfg.set_value("meta", "cleared", progress.cleared)
 	cfg.set_value("meta", "citizens", progress.citizens)
 	cfg.set_value("meta", "jobs", progress.jobs)
-	cfg.set_value("settings", "volume", settings.volume)
+	cfg.set_value("meta", "wood", progress.wood)
+	cfg.set_value("meta", "stone", progress.stone)
+	cfg.set_value("meta", "build", progress.build)
+	cfg.set_value("settings", "volume", settings.sfx)  # 舊版遊戲只讀這一欄
+	cfg.set_value("settings", "sfx", settings.sfx)
+	cfg.set_value("settings", "music", settings.music)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.save(SAVE)
 
 
 func apply_settings() -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(settings.volume / 100.0))
-	AudioServer.set_bus_mute(0, settings.volume == 0)
-	if not OS.has_feature("web"):
+	for pair: Array in [["Sfx", settings.sfx], ["Music", settings.music]]:
+		var bus := AudioServer.get_bus_index(pair[0])
+		if bus >= 0:
+			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(pair[1], 1) / 100.0))
+			AudioServer.set_bus_mute(bus, pair[1] == 0)
+	var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	if not OS.has_feature("web") and full != settings.fullscreen:  # 有變才切: 拖音量也會走到這裡, 不要把放到最大的視窗縮回去
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
@@ -248,6 +298,7 @@ func choose(i: int) -> void:  # 升級三選一
 	if locked():
 		return
 	sim.pick(i)
+	play("pick")
 	main_menu.visible = false  # 還有下一次升級或寶箱的話, _process 會接著顯示
 
 
@@ -255,9 +306,11 @@ func choose_for(who: int, i: int) -> void:  # 多人升級: 第 who 位玩家選
 	if sim.offer(who).is_empty() or Time.get_ticks_msec() < offer_at[who] + 350:
 		return
 	if i < 0:
-		sim.reroll(who)
+		if sim.reroll(who):
+			play("reroll")
 	else:
 		sim.pick(i, who)
+		play("pick")
 	offer_at[who] = Time.get_ticks_msec()  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
 
 
@@ -265,11 +318,13 @@ func take_loot() -> void:  # 開箱畫面按「收下」
 	if locked():
 		return
 	sim.take_loot()
+	play("take")
 	main_menu.visible = false
 
 
 func reroll() -> void:  # 升級三選一的選項重抽
 	if not locked() and sim.reroll():
+		play("reroll")
 		main_menu.show_levelup()
 
 
@@ -321,11 +376,17 @@ func _process(delta: float) -> void:
 		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
 	elif started and not main_menu.visible:
 		sim.step(delta, move)
+		tips.step(sim, delta)
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.farmed(progress, Meta.reward(sim))  # D-020 提議中: 農夫
 		progress.bones += last_reward
+		last_haul = Meta.haul(progress, sim.wood, sim.stone)  # D-025 提議中: 木頭、石頭帶回王城
+		progress.wood += last_haul[0]
+		progress.stone += last_haul[1]
+		var good: bool = sim.state == "won"
+		play("win" if good else "lose")
 		progress.runs += 1
 		for n in sim.rescued:  # D-018 提議中: 這局救到的人住進收容所
 			if not progress.rescued.has(n):
@@ -360,8 +421,24 @@ func _process(delta: float) -> void:
 	take_events()
 	age_fx(delta)
 	if sim.night != was_night:
-		play("dusk" if sim.night else "dawn", 0.0)
+		play("dusk" if sim.night else "dawn")
 		was_night = sim.night
+	if started and sim.state == "play":
+		if sim.beast_hp < beast_was - 0.001:
+			play("bite")  # 最短間隔在 sfx.gd 的 RULES, 一直被咬也只是一口一口
+		if sim.beast_hp < sim.beast_max * 0.25 and not main_menu.visible:
+			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來
+		if down_was and sim.down <= 0.0:
+			play("revive")
+		beast_was = sim.beast_hp
+		down_was = sim.down > 0.0
+	var track := "town"
+	if started:
+		track = "day" if not sim.night else "boss" if sim.boss() != null else "night"
+	elif main_menu.visible and main_menu.current == "result":
+		track = ""  # 結算畫面: 讓過關或失敗的那一聲自己響完
+	music.tick(delta, track, heard)
+	click_sound()
 	Cam.follow(self, delta)
 	Night.update(self, shade, Time.get_ticks_msec() / 1000.0)
 	Hud.update(self)
@@ -414,7 +491,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if code == KEY_F2 and not started:  # D-019 提議中: 在城鎮按 F2 切換人數 1→2→3→4→1
 		players = players % 4 + 1
 		town.refresh()
-		play("build" if players > 1 else "deny", 0.0)
+		play("build" if players > 1 else "deny")
 		if main_menu.visible and main_menu.current == "gate":
 			main_menu.show_page("gate")
 		return
@@ -424,6 +501,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				choose(code - KEY_1)
 			elif code == KEY_R:
 				reroll()
+			elif code in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D, KEY_ENTER, KEY_KP_ENTER]:  # 還沒選到任何一張卡: 先選到第一張, 之後方向鍵移動、Enter 確定
+				pad_focus()
 		elif main_menu.current == "loot":
 			if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1]:
 				take_loot()
@@ -530,35 +609,21 @@ func pad_focus() -> void:
 # ---- 效果與聲音 ----
 
 func take_events() -> void:
-	for s in sim.shots:
-		fx_shots.append([s[0], s[1], 0.08])
-	for h in sim.hits:
-		if fx_hits.size() < 80:
-			fx_hits.append([h[0] + Vector2(randf_range(-12, 12), -20), str(roundi(h[1])), 0.5])
-	for p in sim.pops:
-		fx_pops.append([p, 0.35])
-	for b in sim.bursts:
-		fx_bursts.append([b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), b[3] if b.size() > 3 else 0.25, b[3] if b.size() > 3 else 0.25])  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
+	fx.take(self)
+	var heard_now := {}  # 同一幀同一種聲音只播一次 (三百隻怪時一幀會有上百個 hit)
 	for id in sim.sounds:
-		play(id)
+		if not heard_now.has(id):
+			heard_now[id] = true
+			play(id)
 	sim.clear_events()
 
 
 func age_fx(delta: float) -> void:
-	for list in [fx_shots, fx_hits, fx_pops, fx_bursts]:
-		for item in list:
-			item[item.size() - 1] -= delta
-	fx_shots = fx_shots.filter(func(x: Array) -> bool: return x[2] > 0.0)
-	fx_hits = fx_hits.filter(func(x: Array) -> bool: return x[2] > 0.0)
-	fx_pops = fx_pops.filter(func(x: Array) -> bool: return x[1] > 0.0)
-	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[4] > 0.0)
+	fx.age(delta, self)
 
 
 func clear_fx() -> void:
-	fx_shots = []
-	fx_hits = []
-	fx_pops = []
-	fx_bursts = []
+	fx.clear(sim)
 
 
 # ---- 蓋塔失敗的回饋 ----
@@ -592,20 +657,84 @@ static func build_block(s: Sim, kind: String) -> String:
 	return "背上養分不夠，升級%s還差 %d" % [t.kind, lack] if lack > 0 else ""
 
 
-# 同一種聲音太密就跳過, 避免一群怪同時被打時爆音
-func play(id: String, gap := 0.05) -> void:
+# 混音: 同一種聲音有最短間隔和同時播放上限 (sfx.gd 的 RULES), 一大群怪同時被打也不會爆音或吵成一片
+func play(id: String) -> void:
 	if not sounds.has(id):
 		return
+	var rule := Sfx.rule(id)
 	var now := Time.get_ticks_msec() / 1000.0
-	if now - last_played.get(id, -1.0) < gap:
+	if now - last_played.get(id, -9.0) < rule[0]:
+		return
+	var free := -1
+	var same := 0
+	var noise := 0
+	var weakest := -1  # 喇叭全滿時, 重要的提示搶走最早開始的雜音
+	for i in speakers.size():
+		if not speakers[i].playing:
+			if free < 0:
+				free = i
+			continue
+		if speaker_id[i] == id:
+			same += 1
+		if Sfx.rule(speaker_id[i])[2] == 0:
+			noise += 1
+			if weakest < 0 or speaker_at[i] < speaker_at[weakest]:
+				weakest = i
+	if same >= rule[1] or (rule[2] == 0 and noise >= NOISE_SPEAKERS):
+		return
+	if free < 0 and rule[2] >= 2:
+		free = weakest
+	if free < 0:
 		return
 	last_played[id] = now
+	if rule[2] >= 2:
+		loud_at = Time.get_ticks_msec()
+	speaker_id[free] = id
+	speaker_at[free] = now
+	speakers[free].stream = sounds[id]
+	speakers[free].pitch_scale = 1.0 + randf_range(-rule[3], rule[3])
+	speakers[free].play()
+
+
+func playing_count() -> int:  # 現在有幾個喇叭在響 (測試用)
+	var n := 0
 	for speaker in speakers:
-		if not speaker.playing:
-			speaker.stream = sounds[id]
-			speaker.pitch_scale = randf_range(0.92, 1.08)
-			speaker.play()
-			return
+		n += int(speaker.playing)
+	return n
+
+
+# ---- 選單的聲音 ----
+
+func wire_button(n: Node) -> void:
+	if n is BaseButton:
+		n.pressed.connect(func() -> void: click_at = Time.get_ticks_msec())
+
+
+var click_at := -1000  # 上一次按下按鈕的時間 (毫秒)
+var click_due := -1  # 還沒配上聲音的那一次按下
+var loud_at := -1000  # 上一次播重要提示的時間 (毫秒)
+var focus_was: Control
+
+
+# 按鈕按下去: 這個動作自己有聲音 (買東西、選升級、蓋不成) 就不再疊一聲「喀」
+func click_sound() -> void:
+	if click_at == click_due:
+		return
+	click_due = click_at
+	if Time.get_ticks_msec() - loud_at > 120:
+		play("click")
+
+
+func focus_moved(to: Control) -> void:  # 鍵盤或手把在按鈕之間移動; 頁面剛打開時自動選第一個不算
+	var from := focus_was
+	focus_was = to
+	if is_instance_valid(from) and from.is_visible_in_tree() and Time.get_ticks_msec() - click_at > 150:
+		play("move")
+
+
+func _input(event: InputEvent) -> void:
+	if not heard and event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventScreenTouch):
+		heard = true
 
 
 func _draw() -> void:

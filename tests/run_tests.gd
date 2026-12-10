@@ -372,6 +372,8 @@ func _initialize() -> void:
 	add(s, "爬行者", s.hero + Vector2(230, 0), 1.0)
 	s.attack(0.01)
 	check(s.enemies.size() == 1 and not s.bursts.is_empty(), "雷暴落點爆開打到旁邊的怪")
+	check(s.shots[0].size() == 3 and s.shots[0][2] == "落雷+" and s.bursts[0][4] == "落雷+", "事件帶著是哪把武器打的 (進化多一個 +), 給畫面挑特效")
+	check(s.deaths.size() == s.pops.size() and s.deaths[0][1] == "爬行者" and s.deaths[0][2] == false, "死亡事件帶著怪的種類和是不是精英")
 	s = fresh()
 	s.weapons = {"火環": D.WEAPON_MAX_LV}
 	s.evolved = {"火環": true}
@@ -1122,7 +1124,7 @@ func _initialize() -> void:
 	Enemies.spawn(s, 0.01)
 	var ring: int = D.RING_BASE + D.RING_GROWTH
 	check(s.enemies.size() == ring and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者" and is_equal_approx(x.pos.distance_to(s.beast), D.RING_REACH)), "包圍是一圈爬行者（%d 隻）" % s.enemies.size())
-	check(s.alert == "包圍！" and s.alert_t > 0.0 and s.sounds.has("dusk"), "包圍有提示和音效")
+	check(s.alert == "包圍！" and s.alert_t > 0.0 and s.sounds.has("alert"), "包圍有提示和音效")
 	var spread := Vector2.ZERO
 	for x in s.enemies:
 		spread += x.pos - s.beast
@@ -1313,7 +1315,9 @@ func _initialize() -> void:
 	check(is_equal_approx(Perf.stats(PackedFloat32Array([8.0])).low_ms, 8.0) and Perf.stats(PackedFloat32Array()).fps == 0.0, "效能量測: 只有一幀或沒有幀也算得出來")
 	check(Perf.verdict(300, 16.0).contains("有達到") and Perf.verdict(300, 20.0).contains("沒有達到"), "效能量測: 最慢 1% 在 16.7 毫秒以內才算達到 60 FPS")
 	check(Perf.capped([{"fps": 59.8}, {"fps": 60.1}], 60.0) and not Perf.capped([{"fps": 140.0}, {"fps": 60.0}], 60.0) and not Perf.capped([{"fps": 60.0}], 0.0), "效能量測: 每段都貼著螢幕更新率才提醒垂直同步")
+	load("res://tests/ui_tests.gd").run(check)  # 介面: 新手提示、升級卡片、結算的獸骨
 	check_resonance()
+	check_audio()
 	check_sprites()
 	npc_tests()
 	print("failed: ", failed)
@@ -1411,6 +1415,26 @@ func npc_tests() -> void:
 	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")
 	check(s.weapon_slots == D.WEAPON_SLOTS + 1, "操練：武器欄 +1")
 
+	# D-025 提議中 (範本): 木頭、石頭和王城建築
+	s = fresh()
+	s.hero += Vector2(0, 400)
+	s.crystals = [{"pos": s.hero + Vector2(20, 0), "hp": 0.01, "kind": "樹"}, {"pos": s.hero + Vector2(-20, 0), "hp": 0.01, "kind": "石"}]
+	s.step(0.1, Vector2.ZERO)
+	check(s.wood == D.TREE_WOOD and s.stone == D.ROCK_STONE and s.carried == 0 and s.orbs.is_empty(), "砍樹得木頭、敲石頭得石頭, 不掉養分")
+	s = fresh()
+	load("res://logic/gather.gd").spawn_crystals(s, 0.0, 3000.0)
+	check(s.crystals.any(func(c: Dictionary) -> bool: return c.get("kind", "") == "樹") and s.crystals.any(func(c: Dictionary) -> bool: return c.get("kind", "") == "石"), "野外有樹也有石頭")
+	town = {"wood": 12, "stone": 0, "build": {}, "jobs": {"伐木工": 2, "採石工": 1}}
+	check(Meta.haul(town, 5, 1) == [5, 1], "沒蓋伐木場、採石場, 工人不產")
+	check(Meta.build(town, "伐木場") and town.wood == 2 and town.build["伐木場"] == 1, "用木頭蓋伐木場")
+	check(not Meta.build(town, "伐木場") and town.build["伐木場"] == 1, "木頭、石頭不夠不能升級")
+	check(Meta.haul(town, 5, 1) == [5 + 2 * D.WORKER_YIELD, 1], "伐木工每局多帶回木頭")
+	town.wood = 999
+	town.stone = 999
+	for i in 5:
+		Meta.build(town, "城牆")
+	check(town.build["城牆"] == D.TOWN_BUILDS["城牆"].cost.size() and Meta.build_cost(town, "城牆").is_empty(), "城牆升到滿級就不能再升")
+
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小
 func check_sprites() -> void:
@@ -1421,8 +1445,11 @@ func check_sprites() -> void:
 		check(image != null and not image.is_empty(), "素材圖檔讀得到 " + id)
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
-	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS}
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}}
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
+	var decor := {}
+	for i in Sprites.DECOR.size():
+		decor[i] = Sprites.DECOR[i]
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "旋斧": {"旋斧": Sprites.AXE}, "裝飾": decor}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
@@ -1523,3 +1550,69 @@ func check_resonance() -> void:
 		Towers.run(s, 0.1)
 		dealt.append(9999.0 - dummy.hp)
 	check(dealt[1] > 0.0 and is_equal_approx(dealt[0], dealt[1] * (1.0 + D.RESONANCE_TOWER * 5)), "箭塔在共鳴時打得比較痛")
+
+
+# 聲音: 程式裡用到的每個聲音都有做出來; 音樂每段都排得出音符; 舊存檔的音量讀得進來
+func check_audio() -> void:
+	var Sfx = load("res://sfx.gd")
+	var Music = load("res://music.gd")
+	var defs: Dictionary = Sfx.defs()
+	var find := RegEx.new()
+	find.compile("(?:sounds\\.append|play)\\(([^)]*)\\)")
+	var word := RegEx.new()
+	word.compile("\"([a-z_]+)\"")
+	var missing: Array = []
+	var files := ["res://sim.gd", "res://game.gd", "res://view/menu.gd"]
+	for f in DirAccess.get_files_at("res://logic"):
+		if f.ends_with(".gd"):
+			files.append("res://logic/" + f)
+	for path: String in files:
+		for call in find.search_all(FileAccess.get_file_as_string(path)):
+			for m in word.search_all(call.get_string(1)):
+				if not defs.has(m.get_string(1)) and not missing.has(m.get_string(1)):
+					missing.append(m.get_string(1))
+	check(missing.is_empty(), "程式裡用到的聲音都有做出來: 缺 %s" % str(missing))
+	for id: String in Sfx.RULES:
+		check(defs.has(id), "混音規則裡的 %s 有這個聲音" % id)
+	for kind: String in D.TOWERS:
+		check(kind == "修補塔" or tower_sound(kind) != "", "%s 開火有自己的聲音" % kind)
+	check(tower_sound("箭塔") != tower_sound("砲塔") and tower_sound("冰霜塔") != tower_sound("雷塔") and tower_sound("毒霧塔") != tower_sound("箭塔"), "不同的塔聲音不一樣")
+	for id: String in Music.ORDER:
+		var t: Dictionary = Music.TRACKS[id]
+		var n: int = Music.begin(id).n
+		var notes: Array = Music.score(id)
+		var ok: bool = t.lead.size() == t.chords.size() * 8 and not notes.is_empty()
+		for note in notes:
+			ok = ok and note[0] >= 0 and note[0] < n and note[1] > 0 and note[1] < n
+		check(ok, "音樂 %s 的音符都排在循環裡" % id)
+	var cfg := ConfigFile.new()
+	check(Game.read_volumes(cfg) == [80, 60], "沒有存檔: 音效 80、音樂 60")
+	cfg.set_value("settings", "volume", 35)
+	check(Game.read_volumes(cfg) == [35, 35], "舊存檔只有一個音量: 音效和音樂都用它")
+	cfg.set_value("settings", "sfx", 90)
+	cfg.set_value("settings", "music", 0)
+	check(Game.read_volumes(cfg) == [90, 0], "新存檔: 音效和音樂分開")
+	var s := fresh()
+	s.stored = 999
+	s.hero = s.slot_pos(0)
+	s.build("箭塔")
+	var first: Array = s.sounds.duplicate()
+	s.clear_events()
+	s.build("箭塔")
+	check(first.has("build") and s.sounds.has("upgrade") and not s.sounds.has("build"), "蓋塔和升級塔的聲音不一樣")
+
+
+# 蓋一座塔讓它打一隻怪, 回傳它開火的聲音
+func tower_sound(kind: String) -> String:
+	var s := fresh()
+	s.weapons = {}
+	s.stored = 999
+	s.hero = s.slot_pos(0)
+	s.build(kind)
+	add(s, "爬行者", s.slot_pos(0) + Vector2(60, 0), 9999.0)
+	s.clear_events()
+	s.run_towers(0.01)
+	for id in s.sounds:
+		if id.begins_with("t_"):
+			return id
+	return ""
