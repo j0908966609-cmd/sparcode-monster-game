@@ -13,7 +13,7 @@ BEAST = Image.open(os.path.join(HERE, "..", "beast", "beast.png")).convert("RGBA
 BODY, HEAD, LEG = BEAST.crop((0, 0, 144, 80)), BEAST.crop((144, 0, 184, 36)), BEAST.crop((144, 40, 158, 62))
 NIGHT_TOP, NIGHT_LOW = (44, 34, 72), (18, 13, 30)  # 夜晚的深紫藍, 和遊戲選單的底色同一個色系
 BG = (20, 16, 28)  # 啟動畫面、網頁載入畫面的底色 (#14101c), 改這裡也要改 project.godot 和 web/shell.html
-TITLE = "巨獸背上"
+TITLE = "暗潮紀元"
 
 
 def big(img, k):

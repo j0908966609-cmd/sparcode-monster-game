@@ -236,7 +236,7 @@ func finish() -> void:
 	var size := DisplayServer.window_get_size()
 	var card := RenderingServer.get_video_adapter_name()
 	var head := PackedStringArray([
-		"巨獸背上：效能量測結果（%s）" % Time.get_datetime_string_from_system(false, true),
+		"暗潮紀元：效能量測結果（%s）" % Time.get_datetime_string_from_system(false, true),
 		"Godot %s　%s %s" % [Engine.get_version_info().string, OS.get_name(), OS.get_version()],
 		"處理器：%s" % OS.get_processor_name(),
 		"顯示卡：%s（%s）" % [card if card != "" else "無", RenderingServer.get_current_rendering_method() if not headless else "無畫面模式"],

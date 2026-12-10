@@ -9,6 +9,7 @@ const Terrain := preload("res://logic/terrain.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Pad := preload("res://logic/pad.gd")
+const SaveDir := preload("res://logic/save_dir.gd")
 const Perf := preload("res://view/perf.gd")
 
 var failed := 0
@@ -1818,6 +1819,28 @@ func save_tests() -> void:
 	check(s.hero_max == D.HEROES["獵人"].hp + D.META["堅韌"].step * D.META["堅韌"].max and s.beast_max == D.BEAST_HP, "整理過的強化等級可以直接套用")
 	check(Meta.cost(odd, "利爪") > 0 and Meta.unlock_cost(odd, "寒霜") > 0 and Meta.farmed(odd, 100) == 100, "整理過的進度可以算價格和獸骨")
 	check(Meta.whole(3.9, 0) == 3 and Meta.whole(NAN, 7) == 7 and Meta.whole("12", 7) == 7 and Meta.whole(true, 7) == 7, "存檔裡的數字只收真的數字")
+	save_dir_tests()
+
+
+# 改名 (D-030): 舊名稱資料夾的存檔搬到新資料夾, 新資料夾已有的不覆蓋
+func save_dir_tests() -> void:
+	var root := OS.get_user_data_dir().path_join("_test_save_dir")
+	var old := SaveDir.old_dirs(root)
+	check(old.size() == 2 and old[0].ends_with("Godot/app_userdata/巨獸背上（原型）") and old[1].ends_with("godot/app_userdata/巨獸背上（原型）"), "舊存檔資料夾照 Godot 預設的位置找 %s" % [old])
+	var new_dir := root.path_join("暗潮紀元")
+	DirAccess.make_dir_recursive_absolute(old[1])
+	var f := FileAccess.open(old[1].path_join("meta.cfg"), FileAccess.WRITE)
+	f.store_string("[meta]\nbones=42\n")
+	f.close()
+	check(SaveDir.adopt(old, new_dir) == 1 and FileAccess.get_file_as_string(new_dir.path_join("meta.cfg")).contains("bones=42"), "新資料夾沒有存檔時把舊存檔複製過來")
+	check(FileAccess.file_exists(old[1].path_join("meta.cfg")), "舊存檔留著不刪")
+	f = FileAccess.open(new_dir.path_join("meta.cfg"), FileAccess.WRITE)
+	f.store_string("[meta]\nbones=7\n")
+	f.close()
+	check(SaveDir.adopt(old, new_dir) == 0 and FileAccess.get_file_as_string(new_dir.path_join("meta.cfg")).contains("bones=7"), "新資料夾已經有存檔就不覆蓋")
+	check(SaveDir.adopt([root.path_join("沒有這個")], root.path_join("空的")) == 0, "沒有舊存檔時什麼都不做")
+	for d: String in [old[1], new_dir]:
+		DirAccess.remove_absolute(d.path_join("meta.cfg"))
 
 
 # 多人 (D-019 提議中): 地上的道具隊友走到也撿得到, 效果算在撿的人身上
