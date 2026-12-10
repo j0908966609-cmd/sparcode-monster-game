@@ -46,6 +46,7 @@ static func wagon(s: Sim, lv: int) -> void:
 	s.beast_max *= 1.0 + D.WAGON_HP * lv
 	s.beast_hp = s.beast_max
 	s.beast_armor = D.WAGON_ARMOR * lv
+	s.cargo_cap = D.CARGO_CAP + D.CARGO_CAP_STEP * lv
 	s.slots = mini(D.SLOTS.size(), D.BASE_SLOTS + (lv + 1) / D.WAGON_SLOT_EVERY)
 
 

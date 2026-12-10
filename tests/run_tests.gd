@@ -1602,6 +1602,17 @@ func npc_tests() -> void:
 	check(job.build("箭塔") and job.towers.size() == 1, "工事加的塔位可以蓋塔")
 	job.hero = job.beast + D.WORKBENCH + Vector2(D.WORK_REACH + 5.0, 0)
 	check(not job.build("箭塔"), "離木頭堆太遠就不是工事")
+	var Gather = load("res://logic/gather.gd")
+	var load_up := fresh()
+	check(load_up.cargo_cap == 60, "戰車 Lv1 的馬車木頭、石頭各裝 60")
+	load_up.wood = 59
+	Gather.load_cargo(load_up, D.TREE_WOOD, 0)
+	check(load_up.wood == 60 and load_up.alert.contains("裝滿"), "裝不下的木頭丟掉, 提醒馬車滿了")
+	load_up.alert = ""
+	Gather.load_cargo(load_up, 0, D.ROCK_STONE)
+	check(load_up.stone == D.ROCK_STONE and load_up.alert == "", "石頭還沒滿就照撿, 不提醒")
+	Meta.wagon(load_up, 4)
+	check(load_up.cargo_cap == 180, "戰車 Lv5 的馬車各裝 180")
 
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小

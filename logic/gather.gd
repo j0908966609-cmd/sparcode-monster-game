@@ -38,10 +38,10 @@ static func gather(s: Sim, delta: float) -> void:
 				s.crystals.erase(c)
 				s.sounds.append("crack")
 				if c.get("kind", "") == "樹":  # D-025 提議中: 樹和石頭只給木頭、石頭 (這局結束帶回王城)
-					s.wood += D.TREE_WOOD
+					load_cargo(s, D.TREE_WOOD, 0)
 					continue
 				if c.get("kind", "") == "石":
-					s.stone += D.ROCK_STONE
+					load_cargo(s, 0, D.ROCK_STONE)
 					continue
 				for i in D.CRYSTAL_XP:
 					s.gems.append(c.pos + Vector2(s.rng.randf_range(-12, 12), s.rng.randf_range(-12, 12)))
@@ -50,6 +50,16 @@ static func gather(s: Sim, delta: float) -> void:
 				Pickups.drop(s, c.pos, D.PICKUP_FROM_CRYSTAL)
 	# 被甩在後面太遠的晶簇清掉
 	s.crystals = s.crystals.filter(func(c: Dictionary) -> bool: return c.pos.x > s.beast.x - 1500)
+
+
+# 木頭、石頭裝上馬車, 裝不下的丟掉並提醒 (D-034 提議中)
+static func load_cargo(s: Sim, wood: int, stone: int) -> void:
+	var full := (wood > 0 and s.wood + wood > s.cargo_cap) or (stone > 0 and s.stone + stone > s.cargo_cap)
+	s.wood = mini(s.cargo_cap, s.wood + wood)
+	s.stone = mini(s.cargo_cap, s.stone + stone)
+	if full:
+		s.alert = "馬車裝滿了！木頭石頭最多各 %d" % s.cargo_cap
+		s.alert_t = D.ALERT_TIME
 
 
 static func collect(s: Sim, delta: float) -> void:

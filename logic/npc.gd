@@ -5,6 +5,7 @@ extends RefCounted
 # 獵戶、藥師、老兵記在 s.rescued, 一局結束 (贏或輸, 放棄不算) 才存進進度; 遊民、士兵記在 s.citizens (回王城變國民)。已經救過的 (s.known) 不會再出現
 
 const D := preload("res://data.gd")
+const Gather := preload("res://logic/gather.gd")
 const Sim := preload("res://sim.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
@@ -58,7 +59,7 @@ static func sites(s: Sim, delta: float) -> void:
 				site.state = "follow"
 				site.pos += Vector2(0, 30)  # 走出屋子或牢籠
 				if site.kind == "破屋":
-					s.wood += D.HOUSE_WOOD
+					Gather.load_cargo(s, D.HOUSE_WOOD, 0)
 				Enemies.announce(s, "救出%s了！帶到戰車前面的馬車" % site.who, "pickup")
 			elif site.pos.x < s.beast.x - 1500.0:
 				s.sites.erase(site)  # 被甩在後面太遠: 這次錯過了
