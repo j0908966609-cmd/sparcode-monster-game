@@ -199,11 +199,20 @@ const META := {
 const MAPS := {
 	"王國平原": {"note": "原本的地圖", "after": "", "mud": false},
 	"黑潮沼澤": {"note": "地上有泥沼，英雄和怪走進去都會變慢", "after": "任一", "mud": true},
+	"灰燼荒原": {"note": "地上有裂縫，每隔幾秒噴火，英雄和怪站在上面都會受傷", "after": "任一", "mud": false, "vents": true},
 }
 const MAP := "王國平原"  # 預設地圖
 const MUD_REACH := 85.0  # 泥沼半徑
 const MUD_SLOW := 0.55  # 在泥沼裡的速度倍率
 const MUD_GAP := 260.0  # 泥沼平均間隔 (沿著路)
+# 灰燼荒原的火裂縫: 每 VENT_EVERY 秒一輪, 最後 VENT_WARN 秒發紅 (預告), 接著噴 VENT_ON 秒
+const VENT_REACH := 60.0
+const VENT_GAP := 300.0
+const VENT_EVERY := 6.0
+const VENT_WARN := 1.0
+const VENT_ON := 1.2
+const VENT_HERO := 25.0  # 噴發時站在上面, 英雄每秒受的傷害
+const VENT_FOE := 40.0  # 怪每秒受的傷害
 
 # 難度: 怪物血量倍率, 每波數量倍率, 獸骨倍率, 說明。after: 要先在哪個難度過關才開放 ("" = 一開始就能選, "任一" = 任何難度過關一次)
 const DIFFICULTIES := {
