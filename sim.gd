@@ -179,7 +179,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	picks = []
 	rerolls = D.REROLLS
 	loot_bones = 0
-	weapons = {D.HEROES[hero_kind].weapon: 1}
+	weapons = {D.HEROES[hero_kind].weapon: int(D.HEROES[hero_kind].get("weapon_lv", 1))}
 	weapon_cd = {}
 	passives = {}
 	evolved = {}
@@ -434,7 +434,7 @@ func add_mates(n: int) -> void:
 		m.hero_max = hero_max - D.HEROES[hero_kind].hp + D.HEROES[kind].hp  # 保留堅韌加的血量
 		m.hero_hp = m.hero_max
 		m.hero_speed = hero_speed * D.HEROES[kind].speed / D.HEROES[hero_kind].speed
-		m.weapons = {D.HEROES[kind].weapon: 1}
+		m.weapons = {D.HEROES[kind].weapon: int(D.HEROES[kind].get("weapon_lv", 1))}
 		m.passives = {}
 		m.evolved = {}
 		m.weapon_cd = {}
