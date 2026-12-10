@@ -41,6 +41,8 @@ def bundle(src, label):
 
     loader = """
 (function () {
+  // 太舊的瀏覽器不能解壓縮: 記下來, 載入畫面 (web/shell.html) 會用中文說明
+  if (typeof DecompressionStream === "undefined") window.BEAST_MISSING = ["DecompressionStream"];
   // 嵌入的遊戲檔：Godot 要讀 index.wasm、index.pck 時，改從這裡解壓縮給它
   const FILES = %s;
   const WORKLETS = %s;
@@ -79,6 +81,9 @@ def bundle(src, label):
         if name.endswith(".png") and f'"{name}"' in page:
             page = page.replace(f'"{name}"', f'"data:image/png;base64,{b64(read(os.path.join(src, name), "rb"))}"')
     page = page.replace('<link rel="manifest" href="index.manifest.json">', "")
+
+    # 載入畫面右下角也寫上是哪一版 (web/shell.html 留的位置)
+    page = page.replace('<div id="build"></div>', f'<div id="build">版本 {html.escape(label)}</div>')
 
     title_start = page.index("<title>") + len("<title>")
     title_end = page.index("</title>")

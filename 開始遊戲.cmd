@@ -12,5 +12,9 @@ if %errorlevel%==0 (
   start "" godot --path "%~dp0."
   exit /b
 )
-echo 找不到 Godot 4.7.2。請先安裝：winget install -e --id GodotEngine.GodotEngine
+echo 找不到 Godot 4.7.2，要先安裝才能開遊戲。
+echo.
+echo 1. 按開始功能表，搜尋「終端機」或「命令提示字元」並打開
+echo 2. 貼上這行後按 Enter：winget install -e --id GodotEngine.GodotEngine
+echo 3. 裝好後再雙擊一次「開始遊戲」
 pause
