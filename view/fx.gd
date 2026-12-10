@@ -1,0 +1,958 @@
+extends RefCounted
+# 戰鬥特效: 武器和塔的攻擊長什麼樣、怪被打到和死掉、傷害數字、撿東西和蓋塔的小回饋、英雄受傷時畫面邊緣閃紅。
+# 只管畫面, 不影響玩法。game.gd 每幀呼叫 take (讀 sim 的事件) 和 age (計時), view/draw.gd 呼叫 zones 和 draw。
+# 新武器或新塔: sim 的 shots / bursts 事件帶著名字 (進化或滿級多一個「+」), 在 add_shot / add_ring 和對應的 draw_* 加一段; 沒加的畫成一條線或一個圈。
+# 數量都有上限 (見下面的常數), 怪再多也不會越畫越慢。
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Game := preload("res://game.gd")
+const Draw := preload("res://view/draw.gd")
+const Sprites := preload("res://view/sprites.gd")
+
+const MAX_FLY := 70  # 同時在飛的東西
+const MAX_BOLTS := 50  # 同時畫的電和線
+const MAX_RINGS := 50  # 同時畫的圈和爆炸
+const MAX_NUMS := 48  # 同時畫的傷害數字
+const NUMS_PER_FRAME := 12
+const MAX_BITS := 220  # 碎片、煙、光點加起來
+const MERGE := 0.3  # 同一個位置這麼短的時間內的傷害加成一個數字
+const SHARD := 0
+const SMOKE := 1
+const GLINT := 2
+const PLUS := 3
+const CROSS := 4
+const CLAW := 5
+
+const STEEL := Color("dfe6f0")
+const WOOD := Color("8a5a2e")
+const GOLD := Color("ffd45e")
+const FIRE := Color("ff8a2a")
+const EMBER := Color("ffe27a")
+const ICE := Color("9fe3ff")
+const VENOM := Color("8ee03a")
+const HEAL := Color("7dff9a")
+const BLOOD := Color("e0304a")
+const DARK := Color("14101c")
+
+
+class Shot:
+	var tag := ""
+	var big := false
+	var from: Vector2
+	var to: Vector2
+	var age := 0.0
+	var life := 0.1
+	var seed := 0.0
+
+
+class Ring:
+	var tag := ""
+	var big := false
+	var pos: Vector2
+	var r := 0.0
+	var color: Color
+	var age := 0.0  # 小於 0 = 還沒開始 (等砲彈或隕石落地)
+	var life := 0.25
+	var dir := 0.0
+	var seed := 0.0
+
+
+class Num:
+	var pos: Vector2
+	var amount := 0.0
+	var text := ""
+	var age := 0.0
+	var bump := 0.0  # 剛跳出來或剛加上去的那一下放大
+	var key: Vector2i
+
+
+var flying: Array[Shot] = []
+var bolts: Array[Shot] = []
+var rings: Array[Ring] = []
+var nums: Array[Num] = []
+var num_at := {}  # 格子 -> 這一格最新的數字, 用來把同一隻怪連續的傷害加在一起
+
+# 碎片、煙、光點: 固定大小的池, 用完從最舊的蓋掉
+var bit_kind := PackedByteArray()
+var bit_pos := PackedVector2Array()
+var bit_vel := PackedVector2Array()
+var bit_age := PackedFloat32Array()
+var bit_life := PackedFloat32Array()
+var bit_size := PackedFloat32Array()
+var bit_color := PackedColorArray()
+var bit_next := 0
+var bit_alive := 0
+
+var path := PackedVector2Array()  # 畫電用的暫存
+var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
+var hurt_t := 0.0
+var last_hit := 0.0
+var seen_level := 1
+var level_due := false
+var tower_lv := {}  # 塔位 -> 上次看到的等級
+var last_beast := 0.0
+var lag_beast := 0.0  # 巨獸血條上「剛被咬掉的那一段」慢慢縮回去
+var bite_t := 0.0
+var bite_cd := 0.0
+var mend_t := 0.0
+var gem_cd := 0.0
+var orb_cd := 0.0
+
+static var tri: ArrayMesh  # 尖端朝右的三角形: (1,0) (0,-1) (0,1), 用變形拉成刀尖、箭頭、火舌
+
+
+func _init() -> void:
+	bit_kind.resize(MAX_BITS)
+	bit_pos.resize(MAX_BITS)
+	bit_vel.resize(MAX_BITS)
+	bit_age.resize(MAX_BITS)
+	bit_life.resize(MAX_BITS)
+	bit_size.resize(MAX_BITS)
+	bit_color.resize(MAX_BITS)
+
+
+# 在 game._ready 呼叫一次: 加一層貼在螢幕上的畫布, 在夜晚的暗幕上面、血條文字下面
+func setup(g: Game) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 1
+	g.add_child(layer)
+	edge.set_anchors_preset(Control.PRESET_FULL_RECT)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.draw.connect(draw_edge)
+	layer.add_child(edge)
+
+
+func clear(sim: Sim) -> void:
+	flying.clear()
+	bolts.clear()
+	rings.clear()
+	nums.clear()
+	num_at.clear()
+	bit_life.fill(0.0)
+	bit_alive = 0
+	hurt_t = 0.0
+	last_hit = 0.0
+	seen_level = sim.level
+	level_due = false
+	tower_lv.clear()
+	last_beast = sim.beast_hp
+	lag_beast = sim.beast_hp
+	bite_t = 0.0
+	mend_t = 0.0
+	edge.queue_redraw()
+
+
+# ---- 讀事件 ----
+
+func take(g: Game) -> void:
+	var sim := g.sim
+	for s in sim.shots:
+		add_shot(s[0], s[1], s[2] if s.size() > 2 else "")
+	for b in sim.bursts:
+		add_ring(b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), b[3] if b.size() > 3 else 0.25, b[4] if b.size() > 4 else "", b[5] if b.size() > 5 else 0.0)
+	var count := 0
+	for h in sim.hits:
+		if count < NUMS_PER_FRAME:
+			add_num(h[0], h[1])
+			if count < 6:  # 打中的地方閃一個小十字
+				emit(CROSS, h[0] + Vector2(randf_range(-6, 6), randf_range(-8, 4)), Vector2.ZERO, 0.12, 9.0, Color.WHITE)
+		count += 1
+	var crowd := sim.deaths.size() > 6
+	for d in sim.deaths:
+		die(d[0], d[1], d[2], crowd)
+	for id in sim.sounds:
+		if id == "gem" and gem_cd <= 0.0:
+			gem_cd = 0.1
+			got(sim.hero, Color("6ee7ff"))
+		elif id == "orb" and orb_cd <= 0.0:
+			orb_cd = 0.1
+			got(sim.hero, Color("8cff7a"))
+		elif id == "store":  # 把身上的養分交給巨獸: 一串綠光飛過去
+			for i in 8:
+				var from := sim.hero + Vector2(randf_range(-10, 10), randf_range(-14, 6))
+				emit(GLINT, from, (sim.beast + Vector2(randf_range(-40, 40), randf_range(-30, 10)) - from) / 0.45, randf_range(0.35, 0.45), 6.0, Color("8cff7a"))
+			mend_t = 0.3
+		elif id == "build":
+			built(sim)
+		elif id == "down":
+			hurt_t = 0.7
+	watch(sim)
+
+
+# 沒有事件可讀的變化: 升級、英雄受傷、巨獸被咬或被補血
+func watch(sim: Sim) -> void:
+	if sim.level > seen_level:
+		level_due = true
+	seen_level = sim.level
+	if level_due and (sim.party() > 1 or sim.picks.is_empty()):  # 單人: 等三選一選完再放, 不然被選單蓋住
+		level_due = false
+		for who in sim.party():
+			level_up(sim.hero if who == 0 else sim.mates[who - 1].hero)
+	var hit := sim.hero_hit
+	for m in sim.mates:
+		hit = maxf(hit, m.hero_hit)
+	if hit > last_hit + 0.05:
+		hurt_t = maxf(hurt_t, 0.35)
+	last_hit = hit
+	if sim.beast_hp < last_beast - 0.0001:
+		bite_t = 0.2
+		if bite_cd <= 0.0:  # 被咬的地方冒一下紅色的爪痕
+			bite_cd = 0.14
+			var at := sim.beast + Vector2.from_angle(randf() * TAU) * Vector2(150, 70) + Vector2(0, 10)
+			emit(CLAW, at, Vector2.ZERO, 0.3, 14.0, Color("ff4a3a"))
+			emit(SHARD, at, Vector2(randf_range(-60, 60), randf_range(-120, -40)), 0.35, 4.0, Color("c0392b"))
+	elif sim.beast_hp > last_beast + 0.5:
+		mend_t = 0.3
+	lag_beast = maxf(lag_beast, sim.beast_hp)
+	last_beast = sim.beast_hp
+
+
+func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
+	var s := Shot.new()
+	s.big = tag.ends_with("+")
+	s.tag = tag.trim_suffix("+")
+	s.from = from
+	s.to = to
+	s.seed = randf() * 100.0
+	var dist := from.distance_to(to)
+	match s.tag:
+		"飛刀":
+			s.life = clampf(dist / 1700.0, 0.07, 0.16)
+		"箭塔":
+			s.life = clampf(dist / 1500.0, 0.07, 0.2)
+		"冰霜塔":
+			s.life = clampf(dist / 1100.0, 0.08, 0.25)
+		"長矛":
+			s.life = 0.24
+		"迴旋鏢":
+			s.life = 0.6
+		"隕石":
+			s.life = 0.14
+		"砲塔":
+			s.life = 0.16
+		"毒霧塔":
+			s.life = 0.24
+		"攻城蟲":
+			s.life = 0.3
+		"落雷":
+			s.life = 0.2
+			bolts.append(s)
+			add_ring(to, 34.0 if s.big else 26.0, Color("fff3a0"), 0.2, "落點", 0.0)
+			return
+		"連鎖閃電", "雷塔":
+			s.life = 0.16
+			bolts.append(s)
+			return
+		_:
+			s.life = 0.08
+			bolts.append(s)
+			return
+	if flying.size() >= MAX_FLY:
+		flying.pop_front()
+	flying.append(s)
+
+
+func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, dir: float) -> void:
+	if rings.size() >= MAX_RINGS:
+		rings.pop_front()
+	var b := Ring.new()
+	b.big = tag.ends_with("+")
+	b.tag = tag.trim_suffix("+")
+	b.pos = pos
+	b.r = r
+	b.color = color
+	b.life = life
+	b.dir = dir
+	b.seed = randf() * TAU
+	match b.tag:
+		"火環":
+			b.life = 0.4
+			if b.big:  # 煉獄環: 圈上留下往上飄的火星
+				for i in 12:
+					emit(GLINT, pos + Vector2.from_angle(b.seed + TAU * i / 12.0) * r * randf_range(0.7, 1.0), Vector2(randf_range(-20, 20), randf_range(-90, -40)), randf_range(0.5, 0.8), 6.0, EMBER if i % 2 == 0 else FIRE)
+		"寒霜":
+			b.life = 0.45
+			for i in (10 if b.big else 5):
+				emit(GLINT, pos + Vector2.from_angle(randf() * TAU) * r * randf_range(0.4, 1.0), Vector2(randf_range(-15, 15), randf_range(10, 40)), randf_range(0.5, 0.9), 5.0, Color.WHITE if i % 2 == 0 else ICE)
+		"血鐮":
+			b.life = 0.26
+			if b.big:  # 血月鐮: 血滴飛回英雄身上
+				for i in 6:
+					var from := pos + Vector2.from_angle(randf() * TAU) * r * 0.8
+					emit(GLINT, from, (pos - from) / 0.3, 0.3, 6.0, BLOOD)
+		"隕石":
+			b.age = -0.14
+			b.life = 0.5
+		"砲塔":
+			b.age = -0.16
+			b.life = 0.4
+		"自爆蟲":
+			b.life = 0.4
+			boom(b)
+		"聖光":
+			b.life = 0.55
+			for i in (14 if b.big else 7):
+				emit(GLINT if i % 3 > 0 else PLUS, pos + Vector2.from_angle(randf() * TAU) * r * randf_range(0.2, 0.9), Vector2(0, randf_range(-80, -40)), randf_range(0.5, 0.9), 7.0, Color("fff3a0"))
+			mend_t = 0.3
+		"修補塔":
+			b.life = 0.5
+			for i in (5 if b.big else 3):
+				emit(PLUS, pos + Vector2(randf_range(-16, 16), randf_range(-30, -10)), Vector2(0, randf_range(-60, -35)), randf_range(0.5, 0.8), 8.0, GOLD.lerp(HEAL, 0.5) if b.big and i % 2 == 0 else HEAL)
+		"治療者":
+			b.life = 0.45
+			for i in 4:
+				emit(PLUS, pos + Vector2.from_angle(b.seed + TAU * i / 4.0) * r * 0.6, Vector2(0, -40), 0.6, 7.0, Color("5fd08a"))
+		"頭目":
+			b.life = 0.7
+		"落雷":
+			b.life = 0.3
+	rings.append(b)
+
+
+# 爆炸落地的那一下: 碎石和煙 (砲彈、隕石等到飛到了才放)
+func boom(b: Ring) -> void:
+	var rock := Color("6b5a4a") if b.tag != "自爆蟲" else Color("ff6a3d")
+	var many := 9 if b.big else 6
+	for i in many:
+		var a := randf() * TAU
+		emit(SHARD, b.pos + Vector2.from_angle(a) * 8.0, Vector2.from_angle(a) * randf_range(90, 230) + Vector2(0, -90), randf_range(0.3, 0.55), randf_range(4, 7), rock if i % 3 > 0 else FIRE)
+	for i in 3:
+		emit(SMOKE, b.pos + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * b.r * 0.35, Vector2(randf_range(-20, 20), randf_range(-50, -20)), randf_range(0.5, 0.8), minf(b.r * 0.3, 20.0), Color(0.25, 0.22, 0.24, 0.4))
+
+
+func add_num(pos: Vector2, amount: float) -> void:
+	var key := Vector2i((pos / 28.0).floor())
+	var old: Num = num_at.get(key)
+	if old != null and old.age < MERGE:
+		old.amount += amount
+		old.text = str(roundi(old.amount))
+		old.bump = 0.1
+		return
+	if nums.size() >= MAX_NUMS:
+		return
+	var n := Num.new()
+	n.pos = pos + Vector2(randf_range(-6, 6), -22)
+	if old != null and old.age < 0.6:  # 上一個數字還在: 錯開, 不要疊在一起
+		n.pos.x += 16.0 if int(old.pos.x) % 2 == 0 else -16.0
+		n.pos.y += 6.0
+	n.amount = amount
+	n.text = str(roundi(amount))
+	n.bump = 0.1
+	n.key = key
+	num_at[key] = n
+	nums.append(n)
+
+
+# 怪死掉: 幾片照牠顏色的碎片加一團煙; 精英和頭目更多更大。crowd: 這一幀死很多隻, 每隻少放一點
+func die(pos: Vector2, kind: String, elite: bool, crowd: bool) -> void:
+	var color: Color = Draw.ENEMY_COLORS.get(kind, Color("6a3c8e"))
+	var boss := kind == "角獸王" or kind == "深淵母巢" or kind == "酸霧女王"
+	var size: float = D.ENEMIES[kind].size if D.ENEMIES.has(kind) else 12.0
+	var many := 26 if boss else (12 if elite else (3 if crowd else 5))
+	var push := 2.0 if boss else (1.5 if elite else 1.0)
+	for i in many:
+		var a := randf() * TAU
+		var tint := color.lightened(0.25) if i % 3 == 1 else (Color("8ff0ff") if i % 5 == 4 else color)
+		emit(SHARD, pos + Vector2.from_angle(a) * size * 0.4, Vector2.from_angle(a) * randf_range(60, 190) * push + Vector2(0, -70), randf_range(0.35, 0.6) * push, randf_range(6, 10) * push, tint)
+	for i in (8 if boss else (4 if elite else 1)):
+		emit(SMOKE, pos + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * size * 0.6 * push, Vector2(randf_range(-15, 15), randf_range(-45, -20)), randf_range(0.35, 0.6) * push, size * 0.9, Color(color.darkened(0.2).lerp(Color(0.85, 0.85, 0.9), 0.4), 0.6))
+	if elite and not boss:
+		add_ring(pos, size * 3.5, GOLD, 0.4, "", 0.0)
+
+
+# 撿到經驗或養分: 英雄身上縮進去的小圈加一顆往上的光點
+func got(at: Vector2, color: Color) -> void:
+	add_ring(at, 20.0, color, 0.22, "撿", 0.0)
+	emit(GLINT, at + Vector2(randf_range(-10, 10), -14), Vector2(0, -60), 0.35, 5.0, color.lightened(0.4))
+
+
+func level_up(at: Vector2) -> void:
+	add_ring(at, 90.0, GOLD, 0.7, "升級", 0.0)
+	for i in 12:
+		emit(GLINT, at + Vector2.from_angle(TAU * i / 12.0) * randf_range(14, 30), Vector2(randf_range(-20, 20), randf_range(-150, -70)), randf_range(0.5, 0.9), 7.0, GOLD if i % 2 == 0 else Color.WHITE)
+
+
+# 聽到蓋塔的聲音: 找出哪個塔位是新蓋的或剛升級的
+func built(sim: Sim) -> void:
+	for t in sim.towers:
+		if tower_lv.get(t.slot, 0) == t.lv:
+			continue
+		var fresh: bool = not tower_lv.has(t.slot)
+		tower_lv[t.slot] = t.lv
+		var at := sim.slot_pos(t.slot)
+		var top := t.lv >= D.TOWER_MAX_LV
+		add_ring(at, 70.0 if top else 48.0, GOLD, 0.6 if top else 0.45, "蓋塔", 0.0)
+		for i in (16 if top else 9):
+			emit(GLINT, at + Vector2(randf_range(-14, 14), randf_range(-30, 6)), Vector2(randf_range(-70, 70), randf_range(-140, -50)), randf_range(0.4, 0.8), 6.0, GOLD if i % 3 > 0 else Color.WHITE)
+		if fresh:  # 新蓋的: 塔腳揚起一點灰
+			for side: float in [-1.0, 0.0, 1.0]:
+				emit(SMOKE, at + Vector2(side * 16, 8), Vector2(side * 40, -12), 0.5, 9.0, Color(0.75, 0.7, 0.6, 0.5))
+
+
+func emit(kind: int, pos: Vector2, vel: Vector2, life: float, size: float, color: Color) -> void:
+	var i := bit_next
+	bit_next = (bit_next + 1) % MAX_BITS
+	if bit_age[i] >= bit_life[i]:
+		bit_alive += 1
+	bit_kind[i] = kind
+	bit_pos[i] = pos
+	bit_vel[i] = vel
+	bit_age[i] = 0.0
+	bit_life[i] = life
+	bit_size[i] = size
+	bit_color[i] = color
+
+
+# ---- 計時 ----
+
+func age(delta: float, g: Game) -> void:
+	var sim := g.sim
+	gem_cd -= delta
+	orb_cd -= delta
+	bite_cd -= delta
+	bite_t = maxf(0.0, bite_t - delta)
+	mend_t = maxf(0.0, mend_t - delta)
+	if bite_t <= 0.0:
+		lag_beast = move_toward(lag_beast, sim.beast_hp, sim.beast_max * 0.3 * delta)
+	if hurt_t > 0.0:
+		hurt_t = maxf(0.0, hurt_t - delta)
+		edge.queue_redraw()
+	var keep := 0
+	for s in flying:
+		s.age += delta
+		if s.age < s.life:
+			flying[keep] = s
+			keep += 1
+		else:
+			land(s)
+	flying.resize(keep)
+	keep = 0
+	for s in bolts:
+		s.age += delta
+		if s.age < s.life:
+			bolts[keep] = s
+			keep += 1
+	bolts.resize(keep)
+	if bolts.size() > MAX_BOLTS:
+		bolts = bolts.slice(bolts.size() - MAX_BOLTS)
+	keep = 0
+	for b in rings:
+		var before := b.age
+		b.age += delta
+		if before < 0.0 and b.age >= 0.0:
+			boom(b)
+		if b.age < b.life:
+			rings[keep] = b
+			keep += 1
+	rings.resize(keep)
+	keep = 0
+	for n in nums:
+		n.age += delta
+		n.bump = maxf(0.0, n.bump - delta)
+		if n.age < 0.75:
+			nums[keep] = n
+			keep += 1
+		elif num_at.get(n.key) == n:
+			num_at.erase(n.key)
+	nums.resize(keep)
+	if bit_alive > 0:
+		var alive := 0
+		for i in MAX_BITS:
+			if bit_age[i] >= bit_life[i]:
+				continue
+			bit_age[i] += delta
+			if bit_age[i] >= bit_life[i]:
+				continue
+			alive += 1
+			var kind := bit_kind[i]
+			if kind >= CROSS:
+				continue
+			var v := bit_vel[i]
+			if kind == SHARD:
+				v = v * (1.0 - 3.0 * delta) + Vector2(0, 420.0 * delta)
+				bit_vel[i] = v
+			elif kind == SMOKE:
+				v *= 1.0 - 2.0 * delta
+				bit_vel[i] = v
+			bit_pos[i] += v * delta
+		bit_alive = alive
+
+
+# 飛的東西到了: 冰碎開、毒液濺開、石頭砸在巨獸身上
+func land(s: Shot) -> void:
+	match s.tag:
+		"冰霜塔":
+			for i in (6 if s.big else 4):
+				emit(GLINT, s.to, Vector2.from_angle(randf() * TAU) * randf_range(40, 110), 0.3, 6.0, Color.WHITE if i % 2 == 0 else ICE)
+		"毒霧塔":
+			for i in 5:
+				emit(SHARD, s.to, Vector2.from_angle(randf() * TAU) * randf_range(50, 120) + Vector2(0, -80), 0.35, 5.0, VENOM)
+		"攻城蟲":
+			for i in 5:
+				emit(SHARD, s.to + Vector2(0, -20), Vector2.from_angle(randf() * TAU) * randf_range(60, 150) + Vector2(0, -90), 0.4, 6.0, Color("8a7a5a"))
+			emit(SMOKE, s.to + Vector2(0, -20), Vector2(0, -30), 0.5, 16.0, Color(0.5, 0.45, 0.4, 0.5))
+
+
+# ---- 畫 ----
+
+static func make_tri() -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func dot(g: Game, at: Vector2, r: float, color: Color) -> void:
+	g.draw_mesh(Draw.disc, null, Transform2D(0.0, Vector2(r, r), 0.0, at), color)
+
+
+# 尖端朝 angle 的三角形: 底在 at, 長 length, 底的一半寬 half
+static func spike(g: Game, at: Vector2, angle: float, length: float, half: float, color: Color) -> void:
+	g.draw_mesh(tri, null, Transform2D(angle, Vector2(length, half), 0.0, at), color)
+
+
+static func rnd(x: float) -> float:
+	return fposmod(sin(x * 12.9898) * 43758.5453, 1.0)
+
+
+static func ease_out(t: float) -> float:
+	return 1.0 - (1.0 - t) * (1.0 - t)
+
+
+# 毒池: 畫在怪的腳下 (view/draw.gd 在畫怪之前呼叫)。深綠的一灘、邊緣一圈亮綠、裡面冒泡
+func zones(g: Game, now: float) -> void:
+	if tri == null:
+		tri = make_tri()
+	for z in g.sim.zones:
+		var at: Vector2 = z.pos
+		var r: float = z.r
+		if at.distance_to(g.camera.position) > 1100.0 / g.camera.zoom.x + r:
+			continue
+		var fade := minf(1.0, z.t)
+		var thick := 0.42 if r < 80.0 else 0.28  # 大片的毒池淡一點, 才看得到裡面的怪
+		dot(g, at, r, Color(0.1, 0.32, 0.12, thick * fade))
+		for i in 3:
+			var off := Vector2.from_angle(at.x + i * 2.1 + now * 0.4) * r * 0.35
+			dot(g, at + off, r * 0.45, Color(0.45, 0.9, 0.2, thick * 0.45 * fade))
+		g.draw_arc(at, r, 0, TAU, 28, Color(0.65, 1.0, 0.3, 0.8 * fade), 3)
+		for i in 3 + int(r / 22.0):
+			var phase := fposmod(now * (0.7 + 0.3 * rnd(i + at.y)) + rnd(i * 3.1 + at.x), 1.0)
+			var where := at + Vector2.from_angle(rnd(i + at.x) * TAU) * r * 0.8 * rnd(i * 1.7 + at.y)
+			if phase < 0.85:
+				g.draw_arc(where + Vector2(0, -6.0 * phase), 2.0 + 4.0 * phase, 0, TAU, 8, Color(0.75, 1.0, 0.45, 0.8 * fade), 1.5)
+			else:  # 泡泡破掉
+				for side: float in [-1.0, 1.0]:
+					g.draw_line(where + Vector2(side * 4, -8), where + Vector2(side * 8, -11), Color(0.75, 1.0, 0.45, 0.8 * fade), 1.5)
+
+
+func draw(g: Game, now: float) -> void:
+	if tri == null:
+		tri = make_tri()
+	for b in rings:
+		if b.age >= 0.0:
+			draw_ring(g, b, now)
+	axes(g, now)
+	for s in flying:
+		draw_fly(g, s)
+	for s in bolts:
+		draw_bolt(g, s)
+	draw_bits(g)
+	beast_bar(g)
+	draw_nums(g)
+
+
+# 旋斧: 繞著英雄轉的斧頭, 後面拖一段弧; 進化 (風暴斧) 變大、雙刃、拖橘色的火
+func axes(g: Game, now: float) -> void:
+	var sim := g.sim
+	for who in sim.party():
+		sim.swap(who)
+		if sim.down <= 0.0 and sim.weapons.has("旋斧"):
+			var n: int = sim.weapons["旋斧"]
+			var big: bool = sim.evolved.has("旋斧")
+			var reach := sim.axe_reach()
+			var scale := 2.1 if big else 1.7
+			for i in n:
+				var a := now * 6.0 + TAU * i / n
+				var at := sim.hero + Vector2.from_angle(a) * reach
+				g.draw_arc(sim.hero, reach, a - (1.0 if big else 0.6), a, 8, Color(FIRE if big else STEEL, 0.4), 12.0 if big else 7.0)
+				if big:
+					g.draw_arc(sim.hero, reach, a - 0.5, a, 6, Color(EMBER, 0.6), 5.0)
+				var axe := Sprites.pick({"旋斧": Sprites.AXE}, "旋斧")
+				if not axe.is_empty():  # 有素材圖就用圖 (進化成風暴斧時放大、染橘), 後面的弧照畫
+					Sprites.put(g, axe, at, false, Color("ff9a6a") if big else Color.WHITE, false, 3 if big else 0)
+					continue
+				var spin := now * 14.0 + i
+				var along := Vector2.from_angle(spin)
+				g.draw_line(at - along * 9.0 * scale, at + along * 9.0 * scale, WOOD, 2.5 * scale)
+				for side: float in ([-1.0, 1.0] if big else [1.0]):
+					var head := at + along * 5.0 * scale
+					var out := along.orthogonal() * side
+					spike(g, head + out * 8.0 * scale, out.angle() + PI, 8.0 * scale, 6.0 * scale, Color("ff8a4a") if big else Color("9aa3b5"))  # 斧刃: 靠柄的地方窄, 刃口寬
+					g.draw_line(head + out * 8.0 * scale - along * 6.0 * scale, head + out * 8.0 * scale + along * 6.0 * scale, Color.WHITE if not big else EMBER, 3.0)
+		sim.swap(who)
+
+
+# 素材圖模式下, 飛出去的東西用素材包的圖 (view/sprites.gd 的 SHOTS); 沒有圖就回傳 false, 由呼叫的人用程式畫
+func sprite_shot(g: Game, tag: String, at: Vector2, dir: Vector2) -> bool:
+	var img := Sprites.pick(Sprites.SHOTS, tag)
+	if img.is_empty():
+		return false
+	Sprites.put(g, img, at, dir.x < 0.0)
+	return true
+
+
+func draw_fly(g: Game, s: Shot) -> void:
+	var t := s.age / s.life
+	var dir := s.from.direction_to(s.to)
+	var angle := dir.angle()
+	var at := s.from.lerp(s.to, t)
+	match s.tag:
+		"飛刀":
+			var k := 2.0 if s.big else 1.6
+			g.draw_line(at - dir * (44.0 if s.big else 26.0), at - dir * 6.0, Color(ICE if s.big else GOLD, 0.45), 3.0 * k)
+			if s.big:  # 千刃: 多一道白色的殘影
+				g.draw_line(at - dir * 30.0, at - dir * 6.0, Color(1, 1, 1, 0.7), 1.5)
+			if not sprite_shot(g, s.tag, at, dir):  # 有素材圖就用圖, 拖尾照畫
+				g.draw_line(at - dir * 10.0 * k, at - dir * 3.0 * k, WOOD, 4.0 * k)
+				spike(g, at - dir * 4.0 * k, angle, 15.0 * k, 4.0 * k, STEEL)
+		"箭塔":
+			if s.big:
+				g.draw_line(at - dir * 56.0, at - dir * 20.0, Color(GOLD, 0.5), 4.0)
+			if not sprite_shot(g, s.tag, at, dir):
+				g.draw_line(at - dir * 24.0, at + dir * 2.0, WOOD, 3.0)
+				g.draw_line(at - dir * 27.0, at - dir * 19.0, Color("e8e2d0"), 7.0)
+				spike(g, at, angle, 12.0, 6.0, GOLD if s.big else STEEL)
+		"冰霜塔":
+			g.draw_line(at - dir * 34.0, at - dir * 4.0, Color(ICE, 0.45), 6.0)
+			if not sprite_shot(g, s.tag, at, dir):
+				spike(g, at, angle, 16.0, 7.0, ICE)
+				spike(g, at, angle + PI, 12.0, 7.0, Color("d8f4ff"))
+			if s.big:
+				g.draw_line(at - dir * 6.0, at + dir * 8.0, Color.WHITE, 2.0)
+		"長矛":
+			var head := s.from.lerp(s.to, ease_out(minf(1.0, t * 1.6)))
+			var fade := 1.0 - t
+			var tint := GOLD if s.big else STEEL
+			g.draw_line(s.from, head, Color(tint, 0.35 * fade), 10.0 if s.big else 7.0)
+			g.draw_line(s.from, head, Color(1, 1, 1, 0.6 * fade), 2.0)
+			g.draw_line(head - dir * 70.0, head, Color(WOOD, minf(1.0, fade * 3.0)), 5.0)
+			spike(g, head, angle, 24.0, 8.0, Color(tint, minf(1.0, fade * 3.0)))
+			if s.big:  # 三叉戟: 兩邊各多一根尖
+				for side: float in [-1.0, 1.0]:
+					spike(g, head - dir * 2.0 + dir.orthogonal() * side * 10.0, angle, 17.0, 5.0, Color(tint, minf(1.0, fade * 3.0)))
+		"迴旋鏢":
+			var home := s.from if t < 0.5 or g.sim.party() > 1 else s.from.lerp(g.sim.hero, (t - 0.5) * 2.0)  # 回程追著英雄現在的位置
+			for ghost in 3:  # 後面兩個越來越淡的殘影
+				var gt := maxf(0.0, t - ghost * 0.05)
+				var where := home.lerp(s.to, sin(gt * PI))
+				var spin := gt * 30.0 + s.seed
+				var alpha := 1.0 if ghost == 0 else 0.35 / ghost
+				if s.big:  # 雙月刃: 淡紫色的彎月
+					g.draw_arc(where, 20.0, spin, spin + PI * 1.2, 10, Color(0.72, 0.62, 1.0, alpha), 9.0)
+					g.draw_arc(where, 23.0, spin + 0.2, spin + PI, 8, Color(1, 1, 1, alpha), 3.0)
+				else:
+					var arm := Vector2.from_angle(spin)
+					g.draw_line(where, where + arm * 20.0, Color(Color("e8b86a"), alpha), 7.0)
+					g.draw_line(where, where + arm.rotated(1.9) * 20.0, Color(Color("b8813a"), alpha), 7.0)
+					if ghost == 0:
+						dot(g, where, 4.5, Color("fff0c8"))
+		"隕石":
+			at = s.from.lerp(s.to, t * t)
+			var hot := Color("9fd0ff") if s.big else FIRE
+			var size := 13.0 if s.big else 10.0
+			g.draw_line(at - dir * 90.0, at, Color(hot, 0.35), size * 1.6)
+			g.draw_line(at - dir * 60.0, at, Color(EMBER if not s.big else Color.WHITE, 0.7), size * 0.6)
+			dot(g, at, size + 3.0, hot)
+			dot(g, at + dir * 2.0, size - 2.0, Color("5a3a2a") if not s.big else Color("e8f4ff"))
+			g.draw_arc(s.to, 18.0, 0, TAU, 16, Color(hot, 0.5 * t), 2.0)  # 落點先亮一圈
+		"砲塔":
+			var lift := Vector2(0, -sin(t * PI) * 36.0)
+			dot(g, at + Vector2(0, 4), 5.0, Color(0, 0, 0, 0.25))
+			if s.big:
+				dot(g, at + lift - dir * 8.0, 6.0, Color(FIRE, 0.6))
+			if not sprite_shot(g, s.tag, at + lift, dir):
+				dot(g, at + lift, 8.0 if s.big else 6.0, Color("2e2f38"))
+				dot(g, at + lift + Vector2(-2, -2), 2.0, Color("8a8f9c"))
+		"毒霧塔":
+			var up := Vector2(0, -sin(t * PI) * 44.0)
+			dot(g, at + up - dir * 10.0, 3.0, Color(VENOM, 0.5))
+			dot(g, at + up - dir * 18.0, 2.0, Color(VENOM, 0.35))
+			if not sprite_shot(g, s.tag, at + up, dir):
+				dot(g, at + up, 8.0 if s.big else 6.0, Color("4f9a2a"))
+				dot(g, at + up + Vector2(-2, -2), 2.5, Color("c8ff8a"))
+		"攻城蟲":
+			var arc := Vector2(0, -sin(t * PI) * 70.0 - 20.0 * t)
+			dot(g, at + Vector2(0, 6), 6.0, Color(0, 0, 0, 0.25))
+			dot(g, at + arc, 8.0, Color("7a6a4a"))
+			dot(g, at + arc + Vector2(-2, -2), 3.0, Color("a89a72"))
+
+
+# 電: 每 0.04 秒換一次鋸齒, 外面一層光、裡面一條亮芯
+func draw_bolt(g: Game, s: Shot) -> void:
+	var t := s.age / s.life
+	var fade := 1.0 - t
+	if s.tag == "":  # 沒說是誰打的: 一條線
+		g.draw_line(s.from, s.to, Color(GOLD, fade), 3)
+		return
+	var glow := Color("5fb8ff")
+	var core := Color("d8f6ff")
+	var amp := 9.0
+	var wide := 3.0
+	if s.tag == "落雷":
+		glow = Color("b98cff") if s.big else Color("ffc23a")
+		core = Color.WHITE if s.big else Color("fff6c0")
+		amp = 16.0
+		wide = 6.0 if s.big else 4.0
+	elif s.tag == "雷塔":
+		glow = Color("b98cff")
+		core = Color("f0e0ff")
+		wide = 4.0 if s.big else 3.0
+	elif s.big:  # 雷霆鎖鏈
+		glow = Color("3f8cff")
+		core = Color.WHITE
+		wide = 5.0
+		amp = 12.0
+	var frame := floorf(s.age / 0.04)
+	jag(s.from, s.to, s.seed + frame * 3.7, amp)
+	g.draw_polyline(path, Color(glow, 0.4 * fade), wide * 3.0)
+	g.draw_polyline(path, Color(core, minf(1.0, fade * 1.6)), wide)
+	if s.big or s.tag == "落雷":  # 中間岔出一小段
+		var mid := path[path.size() / 2]
+		var out := (s.to - s.from).normalized().rotated(0.9 if rnd(s.seed) > 0.5 else -0.9)
+		jag(mid, mid + out * (50.0 + 40.0 * rnd(s.seed + 1.0)), s.seed + frame * 5.1, amp * 0.6)
+		g.draw_polyline(path, Color(core, 0.8 * fade), wide * 0.5)
+	dot(g, s.to, (6.0 + wide * 2.0) * fade, Color(core, 0.9 * fade))
+	if s.tag != "落雷":
+		dot(g, s.from, 4.0 * fade, Color(glow, 0.7 * fade))
+
+
+func jag(from: Vector2, to: Vector2, seed: float, amp: float) -> void:
+	var d := to - from
+	var n := clampi(int(d.length() / 24.0), 2, 12)
+	var side := d.orthogonal().normalized()
+	path.resize(n + 1)
+	for i in n + 1:
+		var p := from + d * (float(i) / n)
+		if i > 0 and i < n:
+			p += side * (rnd(seed + i * 7.13) * 2.0 - 1.0) * amp
+		path[i] = p
+
+
+func draw_ring(g: Game, b: Ring, now: float) -> void:
+	var t := b.age / b.life
+	var fade := 1.0 - t
+	var grow := ease_out(t)
+	var at := b.pos
+	match b.tag:
+		"火環":  # 一圈往外燒的火: 橘色的圈、圈上一根根火舌
+			var r := b.r * (0.3 + 0.7 * grow)
+			fade = 1.0 - t * t * t  # 火要亮到最後才熄
+			dot(g, at, r, Color(1.0, 0.5, 0.1, 0.25 * (1.0 - t)))
+			g.draw_arc(at, r, 0, TAU, 40, Color(Color("ff4a1a") if b.big else FIRE, fade), 12.0 if b.big else 8.0)
+			g.draw_arc(at, r - 5.0, 0, TAU, 40, Color(EMBER, fade), 3.0)
+			if b.big:  # 煉獄環: 裡面再一圈慢一拍的火
+				g.draw_arc(at, r * 0.62, 0, TAU, 32, Color(FIRE, 0.8 * fade), 6.0)
+			var n := 26 if b.big else 16
+			for i in n:
+				var a := b.seed + TAU * i / n
+				var tall := (12.0 + 14.0 * rnd(i + b.seed)) * (1.6 if b.big else 1.0) * (0.5 + 0.5 * fade)
+				var root := at + Vector2.from_angle(a) * r
+				var lean := a + sin(now * 18.0 + i * 1.7) * 0.35
+				spike(g, root, lean, tall, 6.0, Color(FIRE if i % 2 == 0 else Color("ff5a2a"), fade))
+				spike(g, root, lean, tall * 0.55, 3.0, Color(EMBER, fade))
+		"寒霜":  # 淡藍的冰圈, 一根根冰刺往外長
+			var r := b.r * (0.5 + 0.5 * grow)
+			dot(g, at, r, Color(0.8, 0.95, 1.0, 0.2 * fade))
+			g.draw_arc(at, r, 0, TAU, 7 if b.big else 36, Color(ICE, fade), 3.0)  # 絕對零度: 六角的冰晶
+			if b.big:
+				g.draw_arc(at, r * 0.7, b.seed, b.seed + TAU, 7, Color(1, 1, 1, 0.8 * fade), 2.0)
+				g.draw_arc(at, r, 0, TAU, 36, Color(ICE, 0.6 * fade), 2.0)
+			var n := 16 if b.big else 9
+			for i in n:
+				var a := b.seed + TAU * i / n
+				var dir := Vector2.from_angle(a)
+				var long := b.r * (0.25 + 0.2 * rnd(i + b.seed)) * (0.4 + 0.6 * grow)
+				spike(g, at + dir * (r - long), a, long, 5.0, Color(ICE, 0.85 * fade))
+				spike(g, at + dir * (r - long), a, long * 0.7, 2.0, Color(1, 1, 1, fade))
+		"血鐮":  # 一道紅色的彎月掃過去; 血月鐮掃一整圈
+			var sweep := TAU if b.big else TAU / 3.0
+			var start := b.dir - (0.0 if b.big else sweep / 2.0)
+			var edge_a := start + sweep * ease_out(minf(1.0, t * 1.7))
+			var tail := maxf(start, edge_a - (2.4 if b.big else 1.6))
+			g.draw_arc(at, b.r * 0.82, tail, edge_a, 14, Color(Color("c01838"), 0.6 * fade), b.r * (0.16 if b.big else 0.26))
+			g.draw_arc(at, b.r * 0.93, tail + 0.2, edge_a, 14, Color(Color("ff4a5e"), minf(1.0, fade * 2.0)), 7.0)
+			g.draw_arc(at, b.r * 0.97, maxf(tail, edge_a - 0.8), edge_a, 8, Color(1.0, 0.85, 0.85, fade), 2.5)
+			var tip := Vector2.from_angle(edge_a)
+			g.draw_line(at + tip * b.r * 0.5, at + tip * b.r, Color(1, 1, 1, fade), 3.0)
+			if b.big:
+				g.draw_arc(at, b.r, 0, TAU, 40, Color(BLOOD, 0.5 * fade), 2.0)
+				dot(g, at, b.r, Color(0.6, 0.05, 0.12, 0.14 * fade))
+		"隕石", "砲塔", "自爆蟲":  # 爆炸: 先白一下, 火球, 往外的圈, 地上留一塊焦黑
+			var hot: Color = Color("ff5a3a") if b.tag == "自爆蟲" else (Color("9fd0ff") if b.tag == "隕石" and b.big else FIRE)
+			var r := b.r * (0.35 + 0.65 * grow)
+			dot(g, at, b.r * 0.7, Color(0.1, 0.07, 0.07, 0.35 * fade))
+			if t < 0.35:
+				dot(g, at, b.r * (0.5 + t), Color(1.0, 0.97, 0.8, 0.8 * (1.0 - t / 0.35)))
+			dot(g, at, r * 0.75, Color(hot, 0.5 * fade * fade))
+			dot(g, at, r * 0.45, Color(EMBER, 0.6 * fade * fade))
+			g.draw_arc(at, r, 0, TAU, 40, Color(hot, fade), 7.0)
+			if b.tag == "砲塔" and b.big:  # 震地砲: 地面裂開、多一圈土色的震波
+				g.draw_arc(at, r * 1.15, 0, TAU, 40, Color(0.55, 0.4, 0.25, 0.8 * fade), 4.0)
+				for i in 7:
+					var a := b.seed + TAU * i / 7.0
+					jag(at + Vector2.from_angle(a) * b.r * 0.15, at + Vector2.from_angle(a) * b.r * (0.5 + 0.5 * grow), b.seed + i, 6.0)
+					g.draw_polyline(path, Color(0.2, 0.13, 0.08, 0.8 * fade), 3.0)
+			if b.tag == "隕石":
+				for i in 8:
+					var a := b.seed + TAU * i / 8.0
+					spike(g, at + Vector2.from_angle(a) * r * 0.9, a, (18.0 if b.big else 12.0) * fade, 5.0, Color(hot, fade))
+		"落雷":  # 雷暴落點爆開: 紫白的電圈
+			var r := b.r * (0.4 + 0.6 * grow)
+			dot(g, at, r, Color(0.8, 0.7, 1.0, 0.3 * fade))
+			g.draw_arc(at, r, 0, TAU, 9, Color(1, 1, 1, fade), 3.0)
+			g.draw_arc(at, r * 0.8, b.seed, b.seed + TAU, 7, Color(Color("b98cff"), fade), 3.0)
+		"落點":  # 雷打到地上的那一下
+			g.draw_set_transform(at + Vector2(0, 6), 0, Vector2(1, 0.45))
+			g.draw_circle(Vector2.ZERO, b.r * (0.5 + 0.5 * grow), Color(b.color, 0.6 * fade))
+			g.draw_arc(Vector2.ZERO, b.r * (0.6 + 0.6 * grow), 0, TAU, 20, Color(1, 1, 1, fade), 2.0)
+			g.draw_set_transform(Vector2.ZERO)
+		"聖光":  # 巨獸身上往外的金光: 一圈圈光暈加放射的光芒
+			var r := b.r * (0.3 + 0.7 * grow)
+			dot(g, at, r, Color(1.0, 0.95, 0.6, 0.16 * fade))
+			g.draw_arc(at, r, 0, TAU, 48, Color(Color("fff3a0"), fade), 4.0)
+			if b.big:  # 天使庇護: 多一圈白光
+				g.draw_arc(at, r * 0.75, 0, TAU, 40, Color(1, 1, 1, 0.8 * fade), 3.0)
+				g.draw_arc(at, r * 1.06, 0, TAU, 48, Color(GOLD, 0.5 * fade), 2.0)
+			var n := 20 if b.big else 12
+			for i in n:
+				var a := b.seed + TAU * i / n
+				var dir := Vector2.from_angle(a)
+				spike(g, at + dir * r * 0.35, a, r * (0.6 if i % 2 == 0 else 0.4), 5.0 if b.big else 4.0, Color(1.0, 0.95, 0.65, 0.4 * fade))
+		"修補塔":  # 塔上一圈綠光
+			g.draw_arc(at + Vector2(0, -14), b.r * (0.3 + 0.7 * grow), 0, TAU, 20, Color(GOLD.lerp(HEAL, 0.6) if b.big else HEAL, fade), 3.0)
+			dot(g, at + Vector2(0, -14), b.r * 0.5 * fade, Color(HEAL, 0.35 * fade))
+		"治療者":
+			g.draw_arc(at, b.r * (0.4 + 0.6 * grow), 0, TAU, 36, Color(b.color, 0.8 * fade), 3.0)
+			dot(g, at, b.r * (0.4 + 0.6 * grow), Color(b.color, 0.1 * fade))
+		"頭目":  # 頭目倒下: 整片白光加三圈往外的震波
+			dot(g, at, b.r * (0.4 + grow), Color(1.0, 0.95, 0.8, 0.5 * fade * fade))
+			for i in 3:
+				var lag := clampf(t * 1.4 - i * 0.2, 0.0, 1.0)
+				g.draw_arc(at, b.r * (0.3 + 1.2 * ease_out(lag)), 0, TAU, 48, Color(FIRE.lerp(Color.WHITE, i * 0.3), 1.0 - lag), 9.0 - i * 2.0)
+		"撿":  # 往英雄身上縮進去的小圈
+			g.draw_arc(at, b.r * (1.0 - 0.7 * grow), 0, TAU, 14, Color(b.color, 0.8 * fade), 2.0)
+		"升級":  # 一道往上的金光加往外的圈
+			var w := 34.0 * fade
+			g.draw_rect(Rect2(at + Vector2(-w / 2.0, -170), Vector2(w, 180)), Color(1.0, 0.9, 0.5, 0.3 * fade))
+			g.draw_rect(Rect2(at + Vector2(-w / 6.0, -170), Vector2(w / 3.0, 180)), Color(1, 1, 1, 0.5 * fade))
+			g.draw_arc(at, b.r * grow, 0, TAU, 36, Color(GOLD, fade), 5.0)
+			g.draw_arc(at, b.r * grow * 0.7, 0, TAU, 30, Color(1, 1, 1, 0.7 * fade), 2.0)
+		"蓋塔":  # 塔腳一圈金光, 塔身亮一下
+			g.draw_set_transform(at + Vector2(0, 8), 0, Vector2(1, 0.5))
+			g.draw_arc(Vector2.ZERO, b.r * grow, 0, TAU, 28, Color(GOLD, fade), 4.0)
+			g.draw_set_transform(Vector2.ZERO)
+			g.draw_rect(Rect2(at + Vector2(-14, -150 * fade - 20), Vector2(28, 150 * fade + 30)), Color(1.0, 0.92, 0.6, 0.28 * fade))
+		_:  # 沒說是誰放的 (開寶箱、震波、沙漏…): 一個往外的圈
+			var r := b.r * (0.4 + 0.6 * grow)
+			dot(g, at, r, Color(b.color.lightened(0.3), 0.4 * fade))
+			g.draw_arc(at, r, 0, TAU, 40, Color(b.color, fade), 6)
+
+
+func draw_bits(g: Game) -> void:
+	if bit_alive <= 0:
+		return
+	for i in MAX_BITS:
+		var life := bit_life[i]
+		var age_ := bit_age[i]
+		if age_ >= life:
+			continue
+		var t := age_ / life
+		var p := bit_pos[i]
+		var c := bit_color[i]
+		var size := bit_size[i]
+		match bit_kind[i]:
+			SHARD:
+				var s := size * (1.0 - 0.6 * t)
+				g.draw_rect(Rect2(p.x - s / 2.0, p.y - s / 2.0, s, s), c)
+			SMOKE:
+				dot(g, p, size * (0.5 + t), Color(c, c.a * (1.0 - t)))
+			GLINT:
+				var s := size * (1.0 - t) + 1.0
+				g.draw_rect(Rect2(p.x - s / 2.0, p.y - s / 2.0, s, s), Color(c, minf(1.0, 2.0 - 2.0 * t)))
+			PLUS:
+				var a := minf(1.0, 2.0 - 2.0 * t)
+				g.draw_rect(Rect2(p.x - size / 2.0 - 1.0, p.y - 3.0, size + 2.0, 6.0), Color(DARK, a * 0.7))
+				g.draw_rect(Rect2(p.x - 3.0, p.y - size / 2.0 - 1.0, 6.0, size + 2.0), Color(DARK, a * 0.7))
+				g.draw_rect(Rect2(p.x - size / 2.0, p.y - 2.0, size, 4.0), Color(c, a))
+				g.draw_rect(Rect2(p.x - 2.0, p.y - size / 2.0, 4.0, size), Color(c, a))
+			CROSS:
+				var reach := size * (0.5 + 0.5 * t)
+				var a := 1.0 - t
+				g.draw_line(p - Vector2(reach, reach), p + Vector2(reach, reach), Color(c, a), 2.0)
+				g.draw_line(p - Vector2(reach, -reach), p + Vector2(reach, -reach), Color(c, a), 2.0)
+			CLAW:  # 三道斜的爪痕
+				var a := minf(1.0, 2.0 - 2.0 * t)
+				for k in 3:
+					var from := p + Vector2(-8.0 + k * 8.0, -size * 0.6)
+					g.draw_line(from, from + Vector2(-size * 0.5, size * 1.2) * minf(1.0, t * 4.0), Color(c, a), 3.0)
+
+
+# 巨獸血條的反應 (畫在 view/draw.gd 的血條上面, 位置和大小要跟它一致): 剛被咬掉的那一段先變白再縮回去, 被咬時外框閃紅, 補血時閃綠
+func beast_bar(g: Game) -> void:
+	var sim := g.sim
+	if sim.beast_max <= 0.0:
+		return
+	var corner := sim.beast + Vector2(-80, -120)
+	var now_w := 160.0 * clampf(sim.beast_hp / sim.beast_max, 0.0, 1.0)
+	var lag_w := 160.0 * clampf(lag_beast / sim.beast_max, 0.0, 1.0)
+	if lag_w > now_w + 0.5:
+		g.draw_rect(Rect2(corner + Vector2(now_w, 0), Vector2(lag_w - now_w, 6)), Color("fff1e0"))
+	if bite_t > 0.0:
+		g.draw_rect(Rect2(corner - Vector2(3, 3), Vector2(166, 12)), Color(1.0, 0.25, 0.2, bite_t / 0.2), false, 2.0)
+	if mend_t > 0.0:
+		g.draw_rect(Rect2(corner, Vector2(now_w, 6)), Color(0.6, 1.0, 0.7, 0.7 * mend_t / 0.3))
+		g.draw_rect(Rect2(corner - Vector2(3, 3), Vector2(166, 12)), Color(0.5, 1.0, 0.6, mend_t / 0.3), false, 2.0)
+
+
+# 傷害數字: 越痛字越大、顏色越紅; 跳出來時放大一下, 往上飄, 最後淡掉
+func draw_nums(g: Game) -> void:
+	var font := ThemeDB.fallback_font
+	for n in nums:
+		var t := n.age / 0.75
+		var alpha := clampf((1.0 - t) * 2.5, 0.0, 1.0)
+		var size := 14
+		var color := Color.WHITE
+		if n.amount >= 100.0:
+			size = 26
+			color = Color("ff7a3a")
+		elif n.amount >= 40.0:
+			size = 21
+			color = Color("ffc24a")
+		elif n.amount >= 15.0:
+			size = 17
+			color = Color("ffe9a0")
+		if n.bump > 0.0:
+			size += 4
+		var at := n.pos + Vector2(-size * 0.3 * n.text.length(), -38.0 * ease_out(t))
+		g.draw_string_outline(font, at, n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0.07, 0.05, 0.1, alpha))
+		g.draw_string(font, at, n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(color, alpha))
+
+
+# 英雄受傷: 畫面四邊往內淡掉的紅
+func draw_edge() -> void:
+	if hurt_t <= 0.0:
+		return
+	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * 0.55
+	var size := edge.size
+	var w := minf(size.x, size.y) * 0.16
+	var red := Color(0.9, 0.08, 0.1, a)
+	var none := Color(0.9, 0.08, 0.1, 0.0)
+	var o := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
+	var i := [Vector2(w, w), Vector2(size.x - w, w), size - Vector2(w, w), Vector2(w, size.y - w)]
+	var colors := PackedColorArray([red, red, none, none])
+	for k in 4:
+		var n := (k + 1) % 4
+		edge.draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), colors)
