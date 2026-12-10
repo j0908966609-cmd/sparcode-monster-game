@@ -14,6 +14,8 @@ const SHADOW := Color(0, 0, 0, 0.25)
 const GOLD := Color("ffd45e")
 const BOSS_RIM := Color(0.62, 0.05, 0.12)
 const ICE := Color(0.62, 0.89, 1.0, 0.6)
+const FLASH := Color(1, 1, 1, 0.5)
+const FLASH_SHOW := 0.05  # sim 的 flash 從 0.1 秒倒數; 只有前半段畫白 (閃一下就好)
 
 # 每種怪走路的樣子: hop 跳多高 (乘上放大倍數), pace 步伐快慢, sway 左右扭多少
 const MOVES := {
@@ -168,8 +170,8 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 				w = px * (1.0 + wobble)
 				h = px * (1.0 - wobble)
 		"衝鋒者":
-			if not still and (not e.awake and not sim.night or p.distance_squared_to(goal) < 150.0 * 150.0):
-				feet.x += sin(now * 55.0 + born) * 1.5  # 還沒衝出去、或快撞上時: 蓄力發抖
+			if not still and not e.awake and not sim.night:
+				feet.x += sin(now * 55.0 + born) * 1.5  # 還沒衝出去: 蓄力發抖 (原本貼著巨獸咬的時候也抖, 一群一起抖很亂)
 		"治療者":
 			var charge := 1.0 - clampf(e.cd / D.HEAL_EVERY, 0.0, 1.0)  # 快要補血時光圈變亮
 			oval(g, feet, size * 2.3, size * 1.1, Color(0.45, 1.0, 0.6, 0.13 + 0.05 * sin(now * 3.0 + born) + 0.22 * charge * charge * charge))
@@ -204,21 +206,20 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	oval(g, feet + Vector2(0, -px * 0.06), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
 	if e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
-		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.2 + 0.1 * sin(now * 4.0)))
+		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.25))
 		rim(g, img, feet, w, h, flip, GOLD, 4.0, show)
 	elif boss:  # 頭目: 暗紅的邊
 		rim(g, img, feet, w, h, flip, BOSS_RIM, 4.0, show)
-	if e.flash > 0.0:  # 被打到閃白
-		stamp(g, img, feet, w, h, flip, Color.WHITE, true, show)
-	else:
-		stamp(g, img, feet, w, h, flip, tint, false, show)
-		if e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
-			stamp(g, img, feet, w, h, flip, ICE, true, show)
-		elif kind == "自爆蟲":
-			var near := p.distance_to(goal)
-			if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
-				stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show)
-	if e.hp < e.max_hp and (kind == "重甲" or e.elite):
+	stamp(g, img, feet, w, h, flip, tint, false, show)
+	if e.flash > FLASH_SHOW:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
+		stamp(g, img, feet, w, h, flip, FLASH, true, show)
+	elif e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
+		stamp(g, img, feet, w, h, flip, ICE, true, show)
+	elif kind == "自爆蟲":
+		var near := p.distance_to(goal)
+		if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
+			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show)
+	if e.hp < e.max_hp and e.elite:  # 只有精英有血條 (原本重甲也有: 後期一群重甲, 滿畫面都是血條)
 		Draw.bar(g, p + Vector2(0, -px / 2.0 - 12), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 
 
@@ -242,8 +243,8 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	var color: Color = Draw.ENEMY_COLORS[kind]
 	if e.slow > 0.0 or e.freeze > 0.0:
 		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
-	if e.flash > 0.0:
-		color = Color.WHITE
+	if e.flash > FLASH_SHOW:
+		color = color.lerp(Color.WHITE, 0.6)
 	var age := now - born
 	color.a = clampf(age / RISE, 0.0, 1.0)  # 剛出現: 淡入
 	oval(g, p + Vector2(0, size), size, size * 0.35, Color(0, 0, 0, 0.25 * color.a))
@@ -264,7 +265,7 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	var eye := maxf(2.0, size * 0.18)
 	oval(g, p + Vector2(-size * 0.35, -size * 0.2), eye, eye, Color("8ff0ff"))
 	oval(g, p + Vector2(size * 0.35, -size * 0.2), eye, eye, Color("8ff0ff"))
-	if e.hp < e.max_hp and (heavy or e.elite):
+	if e.hp < e.max_hp and e.elite:
 		Draw.bar(g, e.pos + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 
 
