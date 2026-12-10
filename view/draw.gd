@@ -6,6 +6,10 @@ const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
+const Ground := preload("res://view/ground.gd")
+const Units := preload("res://view/units.gd")
+const Beast := preload("res://view/beast.gd")
+const Items := preload("res://view/items.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
 const ENEMY_COLORS := {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
@@ -40,60 +44,25 @@ static func world(g: Game) -> void:
 	var sim := g.sim
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
-	ground(g)
-	mud(g)
-	var crystal_img := Sprites.pick(Sprites.ITEMS, "晶簇")
-	for c in sim.crystals:
-		var p: Vector2 = c.pos
-		if p.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
-			continue
-		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
-		var raw: Dictionary = Sprites.pick(Sprites.ITEMS, c.get("kind", "")) if c.has("kind") else {}
-		if not raw.is_empty():  # D-025 提議中: 樹、石頭用素材圖; 素材圖關著才畫下面的色塊
-			Sprites.put(g, raw, p)
-		elif c.get("kind", "") == "樹":
-			g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
-			g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
-			g.draw_circle(p + Vector2(-9, -12), 13, Color("3a8f45"))
-		elif c.get("kind", "") == "石":
-			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 12), p + Vector2(-14, -8), p + Vector2(2, -16), p + Vector2(18, -4), p + Vector2(20, 12)]), Color("8a8a94"))
-			g.draw_line(p + Vector2(-6, -6), p + Vector2(4, 6), Color("5c5c66"), 2.0)
-		elif not crystal_img.is_empty():
-			var shine := 0.9 + 0.2 * glow
-			Sprites.put(g, crystal_img, p, false, Color(shine, shine, shine))
-		else:
-			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
-		if c.hp < D.CRYSTAL_HP:
-			bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
-	g.fx.zones(g, now)  # 毒池
-	beast(g, now)
-	resonance(g, now)
-	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
+	Units.begin(now)
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
+	if Ground.draw(g):  # 草地、路、泥沼 (view/ground.gd); 有素材圖才放野外的裝飾
+		decor(g, Rect2(g.camera.position - half, half * 2.0).grow(60.0))
+	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
-	var orb_img := Sprites.pick(Sprites.ITEMS, "養分")
-	for o in sim.orbs:
-		if small.has_point(o):
-			if not orb_img.is_empty():
-				Sprites.put(g, orb_img, o)
-			else:
-				g.draw_circle(o, 6, Color("8cff7a"))
-	var gem_img := Sprites.pick(Sprites.ITEMS, "經驗")
-	for gem in sim.gems:
-		if small.has_point(gem):
-			if not gem_img.is_empty():
-				Sprites.put(g, gem_img, gem)
-			else:
-				g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
+	Items.crystals(g, now, seen)
+	g.fx.zones(g, now)  # 毒池
+	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
+	resonance(g, now)
+	Items.orbs(g, now, small)
 	for at in sim.chests:
-		chest(g, at, now)
+		Items.chest(g, at, now)
 	if not sim.trapped.is_empty():
 		npc(g, sim.trapped, now)
 	for p in sim.pickups:
-		pickup(g, p, now)
-	for e in sim.enemies:
-		enemy(g, e, seen)
+		Items.pickup(g, p, now)
+	Units.enemies(g, seen)  # 怪 (view/units.gd)
 	for b in sim.bolts:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
@@ -136,30 +105,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
 
 
-static func ground(g: Game) -> void:
-	var sim := g.sim
-	var view := Rect2(g.camera.position - Vector2(1000, 700) / g.camera.zoom, Vector2(2000, 1400) / g.camera.zoom)
-	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
-	if Sprites.ground(g, Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(8.0)):  # 有地面圖: 只鋪鏡頭看得到的範圍
-		g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))  # 巨獸走過的路
-		decor(g, Rect2(g.camera.position - half, half * 2.0).grow(60.0))
-		return
-	g.draw_rect(view, Color("4f6b3a"))
-	var step := 120.0
-	var start := (view.position / step).floor() * step
-	var y := start.y
-	while y < view.end.y:
-		var x := start.x
-		while x < view.end.x:
-			var wobble := Vector2(sin(x * 0.013 + y) * 30, cos(y * 0.017 + x) * 30)
-			g.draw_rect(Rect2(Vector2(x, y) + wobble, Vector2(10, 4)), Color("5d7c44"))
-			x += step
-		y += step
-	# 巨獸走過的路
-	g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))
-
-
-# 野外的樹、灌木、蘑菇 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上不放
+# 野外的樹、灌木、蘑菇 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放
 static func decor(g: Game, view: Rect2) -> void:
 	var gap := Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
@@ -169,7 +115,7 @@ static func decor(g: Game, view: Rect2) -> void:
 			if h % 100 >= Sprites.DECOR_CHANCE:
 				continue
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
-			if absf(at.y - road) < 110.0:
+			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
 			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at)
 
@@ -189,198 +135,6 @@ static func resonance(g: Game, now: float) -> void:
 		g.draw_circle(from.lerp(sim.hero, fmod(now * 0.8 + t.slot * 0.17, 1.0)), 4, Color(1, 1, 1, 0.8))  # 沿著線跑的光點
 
 
-# 黑潮沼澤: 整片地面偏暗, 泥沼畫成深色的圓 (大小就是會變慢的範圍)
-static func mud(g: Game) -> void:
-	var sim := g.sim
-	if not D.MAPS[sim.map].mud:
-		return
-	g.draw_rect(Rect2(g.camera.position - Vector2(1200, 900) / g.camera.zoom, Vector2(2400, 1800) / g.camera.zoom), Color(0.1, 0.15, 0.2, 0.3))
-	for m in sim.mud:
-		g.draw_circle(m, D.MUD_REACH, Color(0.16, 0.2, 0.14, 0.85))
-		g.draw_circle(m + Vector2(-14, -10), D.MUD_REACH * 0.5, Color(0.22, 0.28, 0.2, 0.9))
-
-
-static func beast(g: Game, now: float) -> void:
-	var sim := g.sim
-	var b := sim.beast
-	var walking := not sim.night and sim.state == "play"
-	var stride := sin(now * 3.0) * 8.0 if walking else 0.0
-	var wagon := Sprites.sheet("wagon")
-	g.draw_set_transform(b + (Vector2(12, 125) if wagon != null else Vector2(0, 70)), 0, Vector2(1, 0.3))
-	g.draw_circle(Vector2.ZERO, 230 if wagon != null else 170, Color(0, 0, 0, 0.25))
-	g.draw_set_transform(Vector2.ZERO)
-	var art := Sprites.sheet("beast")
-	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格
-		var rattle := 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
-		g.draw_texture_rect(wagon, Rect2((b + Sprites.WAGON_AT + Vector2(0, rattle)).round(), wagon.get_size() * Sprites.WAGON_SCALE), false)
-	elif art != null:  # 素材圖: 腳、頭、身體三塊, 放大 3 倍; 腳和頭照原本的節奏動 (圖的格子見 assets/beast/make_beast.py)
-		for i in 4:
-			var x := -116.0 + i * 76.0
-			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
-			g.draw_texture_rect_region(art, Rect2((b + Vector2(x - 21 + lift, 44 - maxf(0.0, lift))).round(), Vector2(42, 66)), Rect2(144, 40, 14, 22))
-		g.draw_texture_rect_region(art, Rect2((b + Vector2(119, -63 + sin(now * 1.5) * 4.0)).round(), Vector2(120, 108)), Rect2(144, 0, 40, 36))
-		g.draw_texture_rect_region(art, Rect2(b.round() - Vector2(240, 126), Vector2(432, 240)), Rect2(0, 0, 144, 80))
-	else:
-		var leg := Color("6b4a2f")
-		for i in 4:
-			var x := -110.0 + i * 70.0
-			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
-			g.draw_rect(Rect2(b + Vector2(x - 14 + lift, 30 - maxf(0.0, lift)), Vector2(28, 50)), leg)
-		g.draw_set_transform(b, 0, Vector2(1, 0.62))
-		g.draw_circle(Vector2.ZERO, 150, Color("8a6a45"))
-		g.draw_circle(Vector2(0, -10), 128, Color("a2825a"))
-		g.draw_set_transform(Vector2.ZERO)
-		var head := b + Vector2(175, -10 + sin(now * 1.5) * 4.0)
-		g.draw_circle(head, 42, Color("8a6a45"))
-		g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
-		g.draw_rect(Rect2(b + Vector2(-210, -8), Vector2(60, 18)), Color("8a6a45"))
-	for i in D.SLOTS.size():
-		var at := sim.slot_pos(i)
-		var t: Sim.Tower = sim.tower_at(i)
-		if t == null:
-			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)
-			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
-		else:
-			var img := Sprites.pick(Sprites.TOWERS, t.kind)
-			if not img.is_empty():  # 素材圖: 塔身加頂上的圖; 滿級進化多墊一層、頂上的圖描金邊; 等級的小黃點移到塔腳
-				var top := at
-				if t.lv >= D.TOWER_MAX_LV:
-					Sprites.put(g, Sprites.TOWER_RAISE, at)
-					top = at - Vector2(0, Sprites.side(Sprites.TOWER_RAISE))
-					Sprites.put(g, Sprites.TOWER_BASE, top)
-					Sprites.rim(g, img, top, false, Color("ffd45e"), 2.0)
-				else:
-					Sprites.put(g, Sprites.TOWER_BASE, top)
-				Sprites.put(g, img, top)
-				for l in t.lv:
-					g.draw_rect(Rect2(at + Vector2(-15 + l * 11, 12), Vector2(8, 8)), Color("14101c"))
-					g.draw_rect(Rect2(at + Vector2(-14 + l * 11, 13), Vector2(6, 6)), Color("ffd45e"))
-				continue
-			var color: Color = TOWER_COLORS[t.kind]  # 佔位: 之後換塔的美術
-			if t.lv >= D.TOWER_MAX_LV:  # 滿級進化: 更高、頂上加金色
-				g.draw_rect(Rect2(at - Vector2(20, 46), Vector2(40, 56)), color.darkened(0.15))
-				g.draw_rect(Rect2(at - Vector2(22, 52), Vector2(44, 10)), Color("ffd45e"))
-			else:
-				g.draw_rect(Rect2(at - Vector2(16, 30), Vector2(32, 40)), color)
-			for l in t.lv:
-				g.draw_rect(Rect2(at + Vector2(-14 + l * 10, -40), Vector2(7, 7)), Color("ffd45e"))
-	bar(g, b + Vector2(0, -120), 160, sim.beast_hp / sim.beast_max, Color("ffb347"))
-
-
-static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
-	var kind := e.kind
-	var p := e.pos
-	var info: Dictionary = D.ENEMIES[kind]
-	var size: float = info.size * (D.ELITE_SIZE if e.elite else 1.0)  # 精英大一圈
-	if not seen.grow(size * 1.5 + 12.0).has_point(p):  # 整隻 (含影子、角、血條) 都在畫面外
-		return
-	var img := Sprites.pick(Sprites.ENEMIES, kind)
-	if not img.is_empty():
-		enemy_sprite(g, e, img, size)
-		return
-	var color: Color = ENEMY_COLORS[kind]
-	if e.slow > 0.0 or e.freeze > 0.0:
-		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
-	if e.flash > 0.0:
-		color = Color.WHITE
-	g.draw_mesh(disc, null, Transform2D(0.0, Vector2(size, size * 0.35), 0.0, p + Vector2(0, size)), Color(0, 0, 0, 0.25))
-	if kind == D.BOSS or kind == D.BOSS_MINION:  # 頭上的角
-		for side in [-1.0, 1.0]:
-			g.draw_colored_polygon(PackedVector2Array([p + Vector2(side * size * 0.3, -size * 0.7), p + Vector2(side * size * 0.9, -size * 1.5), p + Vector2(side * size * 0.75, -size * 0.45)]), Color("f1e3c4"))
-	var heavy := kind == "重甲"
-	if heavy:
-		g.draw_rect(Rect2(p - Vector2(size, size), Vector2(size, size) * 2), color)
-		if e.elite:  # 精英: 金色外框
-			g.draw_rect(Rect2(p - Vector2(size, size), Vector2(size, size) * 2), Color("ffd45e"), false, 4.0)
-	else:
-		g.draw_mesh(disc, null, Transform2D(0.0, Vector2(size, size), 0.0, p), color)
-		if e.elite:
-			g.draw_arc(p, size, 0, TAU, 32, Color("ffd45e"), 4.0)
-	var eye := maxf(2.0, size * 0.18)
-	g.draw_mesh(disc, null, Transform2D(0.0, Vector2(eye, eye), 0.0, p + Vector2(-size * 0.35, -size * 0.2)), Color("8ff0ff"))
-	g.draw_mesh(disc, null, Transform2D(0.0, Vector2(eye, eye), 0.0, p + Vector2(size * 0.35, -size * 0.2)), Color("8ff0ff"))
-	if e.hp < e.max_hp and (heavy or e.elite):
-		bar(g, p + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
-
-
-# 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面, 走動時每走一小段路就往上跳一格 (停住或被沙漏定住就不跳)
-static func enemy_sprite(g: Game, e: Sim.Enemy, img: Dictionary, size: float) -> void:
-	var sim := g.sim
-	var p := e.pos
-	var scale: int = roundi(img.scale * D.ELITE_SIZE) if e.elite else int(img.scale)  # 精英大一圈
-	var px := Sprites.side(img, scale)
-	var goal := sim.hero if D.ENEMIES[e.kind].chase and p.distance_squared_to(sim.hero) < D.CHASE_RANGE * D.CHASE_RANGE else sim.beast
-	var flip := goal.x < p.x
-	g.draw_mesh(disc, null, Transform2D(0.0, Vector2(size, size * 0.35), 0.0, p + Vector2(0, px * 0.44)), Color(0, 0, 0, 0.25))
-	var at := p + Vector2(0, -float(scale) if sin(p.x * 0.2 + p.y * 0.13) > 0.3 else 0.0)
-	if e.elite:  # 精英: 沿著外形描金邊
-		Sprites.rim(g, img, at, flip, Color("ffd45e"), 4.0, scale)
-	if e.flash > 0.0:  # 被打到閃白
-		Sprites.put(g, img, at, flip, Color.WHITE, true, scale)
-	else:
-		Sprites.put(g, img, at, flip, Color.WHITE, false, scale)
-		if e.slow > 0.0 or e.freeze > 0.0:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
-			Sprites.put(g, img, at, flip, Color(0.62, 0.89, 1.0, 0.6), true, scale)
-	if e.hp < e.max_hp and (e.kind == "重甲" or e.elite):
-		bar(g, p + Vector2(0, -px / 2.0 - 12), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
-
-
-# 寶箱: 金色箱子, 會一閃一閃
-static func chest(g: Game, at: Vector2, now: float) -> void:
-	if at.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
-		return
-	var glow := 0.5 + 0.5 * sin(now * 5.0)
-	g.draw_circle(at, 30 + glow * 6, Color(1.0, 0.85, 0.3, 0.18 + 0.12 * glow))
-	var img := Sprites.pick(Sprites.ITEMS, "寶箱")
-	if not img.is_empty():
-		Sprites.put(g, img, at)
-		return
-	g.draw_rect(Rect2(at + Vector2(-18, -6), Vector2(36, 20)), Color("b8791f"))
-	g.draw_rect(Rect2(at + Vector2(-20, -18), Vector2(40, 14)), Color("ffd45e"))
-	g.draw_rect(Rect2(at + Vector2(-20, -18), Vector2(40, 32)), Color("5a3a12"), false, 2.0)
-	g.draw_rect(Rect2(at + Vector2(-4, -8), Vector2(8, 8)), Color("fff3c4"))
-# 地上道具: 各一個小圖示加名字, 上下浮動讓人注意到
-static func pickup(g: Game, item: Dictionary, now: float) -> void:
-	var base: Vector2 = item.pos
-	if base.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
-		return
-	if item.get("left", D.PICKUP_LIFE) < D.PICKUP_BLINK and fmod(now, 0.3) < 0.12:  # 快消失了: 閃
-		return
-	var p := base + Vector2(0, sin(now * 4.0 + base.x) * 4.0 - 6.0)
-	var glow := 0.3 + 0.2 * sin(now * 6.0 + base.x)
-	g.draw_set_transform(base + Vector2(0, 12), 0, Vector2(1, 0.35))
-	g.draw_circle(Vector2.ZERO, 12, Color(0, 0, 0, 0.3))
-	g.draw_set_transform(Vector2.ZERO)
-	g.draw_circle(p, 18, Color(1, 1, 1, glow * 0.5))
-	var img := Sprites.pick(Sprites.PICKUPS, item.kind)
-	Sprites.put(g, img, p)
-	match item.kind if img.is_empty() else "":  # 有素材圖的上面畫過了, 沒有的畫色塊
-		"烤肉":  # 紅色的肉加一根骨頭
-			g.draw_line(p + Vector2(4, 4), p + Vector2(14, 12), Color("f1e3c4"), 4)
-			g.draw_circle(p, 10, Color("d9483b"))
-			g.draw_circle(p + Vector2(-3, -3), 4, Color("ff8a6a"))
-		"磁石":  # 藍色的 U 形磁鐵
-			g.draw_arc(p + Vector2(0, -2), 9, PI, TAU, 12, Color("3f8cff"), 6)
-			g.draw_rect(Rect2(p + Vector2(-12, -2), Vector2(6, 8)), Color("3f8cff"))
-			g.draw_rect(Rect2(p + Vector2(6, -2), Vector2(6, 8)), Color("3f8cff"))
-			g.draw_rect(Rect2(p + Vector2(-12, 6), Vector2(6, 4)), Color.WHITE)
-			g.draw_rect(Rect2(p + Vector2(6, 6), Vector2(6, 4)), Color.WHITE)
-		"震波":  # 白黃色的星芒加一圈
-			var star := PackedVector2Array()
-			for i in 8:
-				star.append(p + Vector2.from_angle(TAU * i / 8 - PI / 2) * (12.0 if i % 2 == 0 else 5.0))
-			g.draw_colored_polygon(star, Color("fff3a0"))
-			g.draw_arc(p, 14, 0, TAU, 20, Color(1, 1, 1, 0.9), 2)
-		"沙漏":  # 紫色的兩個三角形
-			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, -12), p + Vector2(9, -12), p]), Color("b06cff"))
-			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 12), p + Vector2(9, 12), p]), Color("8a4be0"))
-			g.draw_line(p + Vector2(-11, -12), p + Vector2(11, -12), Color("f1e3c4"), 3)
-			g.draw_line(p + Vector2(-11, 12), p + Vector2(11, 12), Color("f1e3c4"), 3)
-	var font := ThemeDB.fallback_font
-	g.draw_string_outline(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
-	g.draw_string(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
-
-
 const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色
 
 
@@ -389,17 +143,7 @@ static func hero(g: Game, now: float) -> void:
 	if sim.down > 0.0:
 		return
 	var p := sim.hero
-	g.draw_set_transform(p + Vector2(0, 16), 0, Vector2(1, 0.35))
-	g.draw_circle(Vector2.ZERO, 16, Color(0, 0, 0, 0.3))
-	g.draw_set_transform(Vector2.ZERO)
-	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
-	if not img.is_empty():  # 素材圖: 左右翻面, 每走一小段路往上跳一格; 被打到染紅
-		var hop := -float(img.scale) if sin(p.x * 0.16 + p.y * 0.11) > 0.3 else 0.0
-		Sprites.put(g, img, p + Vector2(0, hop), g.face_left, Color.WHITE if sim.hero_hit <= 0.15 else Color("ff5a5a"))
-	else:
-		var color: Color = HERO_COLORS[sim.hero_kind] if sim.hero_hit <= 0.15 else Color("ff5a5a")  # 佔位: 之後換英雄美術
-		g.draw_circle(p, 15, color)
-		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4), 4, Color.WHITE)
+	Units.hero(g)  # 影子和身體 (view/units.gd)
 	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / sim.hero_max, Color("7dff6a"))
 
 
