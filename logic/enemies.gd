@@ -125,6 +125,12 @@ static func night_kind(s: Sim) -> String:
 		kind = "鑽地蟲"
 	elif roll < 0.82 and s.day >= 4:
 		kind = "攻城蟲"
+	elif roll < 0.86 and s.day >= 2:
+		kind = "竊食蟲"
+	elif roll < 0.90 and s.day >= 3:
+		kind = "爆囊蟲"
+	elif roll < 0.94 and s.day >= 4:
+		kind = "鐵殼蟲"
 	if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
 		kind = D.BOSS_MINION
 	return kind
@@ -193,6 +199,9 @@ static func move(s: Sim, delta: float) -> void:
 			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if e.kind == "飛蝠" else D.CHASE_RANGE)
 		else:
 			chase = e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個
+		if e.kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
+			e.pos += s.hero.direction_to(e.pos) * info.speed * delta
+			continue
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
 		var aim := target if chase else body_point(s, e.pos, info.size)  # 打巨獸的怪走到車身邊緣就停
@@ -245,6 +254,9 @@ static func move(s: Sim, delta: float) -> void:
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, hit * delta)
+			if e.kind == "竊食蟲" and s.carried > 0:
+				e.loot = mini(s.carried, D.THIEF_TAKE)
+				s.carried -= e.loot
 		elif target == s.beast and e.pos.distance_to(aim) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
@@ -321,6 +333,8 @@ static func apply_slow(e: Sim.Enemy, secs: float, mul: float) -> void:
 static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if e.hp <= 0.0:
 		return  # 已經死了 (同一次攻擊打到兩次), 不要再算一次擊殺和掉落
+	if e.kind == "鐵殼蟲":
+		amount = maxf(1.0, amount - D.SHELL_ARMOR)
 	e.hp -= amount
 	e.flash = 0.1
 	if s.hits.size() < 80:
@@ -334,6 +348,14 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 		if e.kind == "分裂者":
 			for side in [-1.0, 1.0]:
 				add(s, "爬行者", e.pos + Vector2(side * 14, 0))
+		for i in e.loot:  # 竊食蟲偷的養分掉回地上
+			s.orbs.append(e.pos + Vector2(s.rng.randf_range(-16, 16), s.rng.randf_range(-16, 16)))
+		if e.kind == "爆囊蟲":
+			for i in D.POD_BOLTS:
+				var b := Sim.Bolt.new()
+				b.pos = e.pos
+				b.vel = Vector2.from_angle(TAU * i / D.POD_BOLTS) * 150.0
+				s.bolts.append(b)
 		if is_boss(e.kind):
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0, Color(1.0, 0.6, 0.2), 0.25, "頭目"])

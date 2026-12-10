@@ -67,9 +67,15 @@ const ENEMIES := {
 	"深淵母巢": {"hp": 15000.0, "speed": 30.0, "hit": 35.0, "xp": 30, "size": 40.0, "chase": false, "boss": true},  # 頭目: 一直生爬行者
 	"酸霧女王": {"hp": 15000.0, "speed": 40.0, "hit": 30.0, "xp": 30, "size": 34.0, "chase": false, "boss": true},  # 頭目: 向四周放一圈酸液
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
+	"竊食蟲": {"hp": 16.0, "speed": 105.0, "hit": 4.0, "xp": 2, "size": 12.0, "chase": true},  # 摸到英雄就偷身上的養分逃走, 打死掉回來
+	"爆囊蟲": {"hp": 22.0, "speed": 58.0, "hit": 8.0, "xp": 2, "size": 14.0, "chase": true},  # 死掉向四周噴酸液
+	"鐵殼蟲": {"hp": 40.0, "speed": 38.0, "hit": 16.0, "xp": 4, "size": 18.0, "chase": true},  # 硬殼: 每一下的傷害 -SHELL_ARMOR (小傷害打不痛)
 	"擄人怪": {"hp": 100.0, "speed": 45.0, "hit": 15.0, "xp": 6, "size": 22.0, "chase": false},  # D-018 提議中: 抓著藥師, 打倒就救回來; 只由 logic/npc.gd 生出來
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
+const THIEF_TAKE := 5  # 竊食蟲一次偷幾個養分
+const POD_BOLTS := 6  # 爆囊蟲死掉噴幾道酸液
+const SHELL_ARMOR := 6.0  # 鐵殼蟲每一下少受的傷害 (最少還是受 1)
 const HP_DAY_MUL := 2.3  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
 const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
