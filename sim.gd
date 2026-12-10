@@ -74,6 +74,7 @@ var power := 1.0  # 傷害倍率
 var armor := 0.0  # 受到的傷害減少比例
 var haste := 1.0  # 武器冷卻變快的倍率
 var regen := 0.0  # 每秒回血
+var tower_power := 0.0  # 塔的傷害加成 (被動「築塔」; 大家共用)
 var kills := 0
 var boss_run := false  # 這局有頭目
 var threat := 0  # 威脅等級: 打倒頭目的次數, 越高怪越強
@@ -185,6 +186,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	armor = 0.0
 	haste = 1.0
 	regen = 0.0
+	tower_power = 0.0
 	kills = 0
 	boss_run = boss
 	boss_kind = D.BOSS

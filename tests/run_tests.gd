@@ -643,6 +643,23 @@ func _initialize() -> void:
 	check(Meta.reward(hard) > Meta.reward(easy), "困難拿比較多獸骨")
 	check(Meta.has_difficulty({"wins": 0}, "普通") and not Meta.has_difficulty({"wins": 0}, "困難") and Meta.has_difficulty({"wins": 1}, "困難"), "困難要先過關一次")
 	check(Meta.has_difficulty({"wins": 0}, "簡單") and not Meta.has_difficulty({"wins": 3, "cleared": ["普通"]}, "惡夢") and Meta.has_difficulty({"wins": 3, "cleared": ["困難"]}, "惡夢"), "簡單一開始就能選, 惡夢要先在困難過關")
+	check(not Meta.has_difficulty({"wins": 9, "cleared": ["困難"]}, "煉獄") and Meta.has_difficulty({"wins": 9, "cleared": ["惡夢"]}, "煉獄"), "煉獄要先在惡夢過關")
+	var Levelup = load("res://logic/levelup.gd")
+	var pas := fresh()
+	pas.stored = 99
+	pas.hero = pas.slot_pos(0)
+	pas.build("箭塔")
+	var foe := add(pas, "重甲", pas.slot_pos(0) + Vector2(60, 0), 9999.0)
+	load("res://logic/towers.gd").run(pas, 0.01)
+	var base_hit := 9999.0 - foe.hp
+	Levelup.add_passive(pas, "築塔")
+	Levelup.add_passive(pas, "築塔")
+	pas.towers[0].cd = 0.0
+	foe.hp = 9999.0
+	load("res://logic/towers.gd").run(pas, 0.01)
+	check(base_hit > 0.0 and is_equal_approx(9999.0 - foe.hp, base_hit * (1.0 + 2.0 * D.TOWER_PASSIVE)), "被動「築塔」每級塔的傷害 +8%")
+	Levelup.add_passive(pas, "守護")
+	check(pas.beast_max == D.BEAST_HP + D.GUARD_PASSIVE and pas.beast_hp == D.BEAST_HP + D.GUARD_PASSIVE, "被動「守護」巨獸血量上限 +60")
 
 	# 鐵匠鋪解鎖武器
 	var shop := {"bones": 0, "unlocked": []}
