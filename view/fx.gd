@@ -322,6 +322,8 @@ func boom(b: Ring) -> void:
 
 
 func add_num(pos: Vector2, amount: float) -> void:
+	if amount >= D.SHOCK_POWER:
+		return  # 震波道具: 那個數字只是「一定打死」的意思, 跳出 9999 會被當成 bug
 	var key := Vector2i((pos / 28.0).floor())
 	var old: Num = num_at.get(key)
 	if old != null and old.age < MERGE:
@@ -749,16 +751,16 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 	match b.tag:
 		"火環":  # 一圈往外燒的火: 橘色的圈、圈上一根根火舌
 			var r := b.r * (0.3 + 0.7 * grow)
-			fade = 1.0 - t * t * t  # 火要亮到最後才熄
-			dot(g, at, r, Color(1.0, 0.5, 0.1, 0.25 * (1.0 - t)))
-			g.draw_arc(at, r, 0, TAU, 40, Color(Color("ff4a1a") if b.big else FIRE, fade), 12.0 if b.big else 8.0)
-			g.draw_arc(at, r - 5.0, 0, TAU, 40, Color(EMBER, fade), 3.0)
+			fade = (1.0 - t * t) * 0.6  # 半透明: 火圈就畫在英雄和巨獸身上, 太實會把他們整個蓋住 (Mac 實機檢查問題 7)
+			dot(g, at, r, Color(1.0, 0.5, 0.1, 0.08 * (1.0 - t)))
+			g.draw_arc(at, r, 0, TAU, 40, Color(Color("ff4a1a") if b.big else FIRE, fade), 7.0 if b.big else 5.0)
+			g.draw_arc(at, r - 4.0, 0, TAU, 40, Color(EMBER, fade), 2.0)
 			if b.big:  # 煉獄環: 裡面再一圈慢一拍的火
-				g.draw_arc(at, r * 0.62, 0, TAU, 32, Color(FIRE, 0.8 * fade), 6.0)
-			var n := 26 if b.big else 16
+				g.draw_arc(at, r * 0.62, 0, TAU, 32, Color(FIRE, 0.6 * fade), 4.0)
+			var n := 18 if b.big else 12
 			for i in n:
 				var a := b.seed + TAU * i / n
-				var tall := (12.0 + 14.0 * rnd(i + b.seed)) * (1.6 if b.big else 1.0) * (0.5 + 0.5 * fade)
+				var tall := (9.0 + 10.0 * rnd(i + b.seed)) * (1.6 if b.big else 1.0) * (0.5 + 0.5 * fade)
 				var root := at + Vector2.from_angle(a) * r
 				var lean := a + sin(now * 18.0 + i * 1.7) * 0.35
 				spike(g, root, lean, tall, 6.0, Color(FIRE if i % 2 == 0 else Color("ff5a2a"), fade))
