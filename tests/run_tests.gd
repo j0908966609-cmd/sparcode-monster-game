@@ -972,6 +972,13 @@ func _initialize() -> void:
 	s.step(0.01, Vector2.ZERO)
 	check(s.pickups.size() == 1, "倒下時撿不到道具")
 	s = fresh()
+	s.add_mates(1)
+	s.mates[0].hero = s.hero + Vector2(400, 0)
+	s.mates[0].hero_hp = 50.0
+	s.pickups = [{"pos": s.mates[0].hero, "kind": "烤肉"}]
+	s.step(0.01, Vector2.ZERO)
+	check(s.pickups.is_empty() and is_equal_approx(s.mates[0].hero_hp, 50.0 + D.PICKUP_HEAL) and s.hero_hp == s.hero_max, "2P 也撿得到道具, 烤肉回給 2P")
+	s = fresh()
 	s.pickups = [{"pos": s.beast + Vector2(-1600, 0), "kind": "烤肉"}]
 	s.step(0.01, Vector2.ZERO)
 	check(s.pickups.is_empty(), "被甩在後面太遠的道具清掉")

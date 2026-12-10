@@ -26,16 +26,19 @@ static func roll_kind(s: Sim) -> String:
 	return D.PICKUP_WEIGHTS.keys()[0]
 
 
-# 英雄走到道具上就用掉 (道具不受磁力吸引); 放太久或被甩在後面太遠的清掉
+# 任何一位沒倒下的玩家走到道具上就用掉 (道具不受磁力吸引; 回血回給撿到的人); 放太久或被甩在後面太遠的清掉
 static func run(s: Sim, delta: float) -> void:
 	for p in s.pickups:
 		p["left"] = p.get("left", D.PICKUP_LIFE) - delta
-	if s.down <= 0.0:
-		for p in s.pickups.duplicate():
-			if s.hero.distance_to(p.pos) < D.PICKUP_REACH:
-				s.pickups.erase(p)
-				use(s, p.kind)
-				s.sounds.append("pickup")
+	for who in s.party():
+		s.swap(who)
+		if s.down <= 0.0:
+			for p in s.pickups.duplicate():
+				if s.hero.distance_to(p.pos) < D.PICKUP_REACH:
+					s.pickups.erase(p)
+					use(s, p.kind)
+					s.sounds.append("pickup")
+		s.swap(who)
 	s.pickups = s.pickups.filter(func(p: Dictionary) -> bool: return p.left > 0.0 and p.pos.x > s.beast.x - 1500)
 
 
