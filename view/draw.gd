@@ -119,11 +119,19 @@ static func world(g: Game) -> void:
 # D-018 提議中: 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
-	g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
-	g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
+	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
+	var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
+	if not who.is_empty():
+		Sprites.put(g, who, at)
+	else:
+		g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
+		g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
 	if not t.free:
-		for x in [-16, -6, 6, 16]:
-			g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
+		if not cage.is_empty():
+			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.55))  # 半透明: 看得到籠子裡的人
+		else:
+			for x in [-16, -6, 6, 16]:
+				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
 		g.draw_arc(at, 34, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
 		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
 	else:
@@ -136,6 +144,7 @@ static func ground(g: Game) -> void:
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
 	if Sprites.ground(g, Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(8.0)):  # 有地面圖: 只鋪鏡頭看得到的範圍
 		g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))  # 巨獸走過的路
+		decor(g, Rect2(g.camera.position - half, half * 2.0).grow(60.0))
 		return
 	g.draw_rect(view, Color("4f6b3a"))
 	var step := 120.0
@@ -150,6 +159,21 @@ static func ground(g: Game) -> void:
 		y += step
 	# 巨獸走過的路
 	g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))
+
+
+# 野外的樹、灌木、蘑菇 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上不放
+static func decor(g: Game, view: Rect2) -> void:
+	var gap := Sprites.DECOR_GAP
+	var road := g.sim.beast.y + 75.0
+	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
+		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
+			var h := absi(hash(Vector2i(cx, cy)))
+			if h % 100 >= Sprites.DECOR_CHANCE:
+				continue
+			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
+			if absf(at.y - road) < 110.0:
+				continue
+			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at)
 
 
 # 共鳴 (實驗): 巨獸周圍一圈是範圍; 英雄在裡面時, 有配到武器的塔會連一條線到英雄身上
@@ -380,12 +404,21 @@ static func hero(g: Game, now: float) -> void:
 		for i in n:
 			var at := p + Vector2.from_angle(now * 6.0 + TAU * i / n) * sim.axe_reach()
 			var big: bool = sim.evolved.has("旋斧")  # 進化成風暴斧
+			var axe := Sprites.pick({"旋斧": Sprites.AXE}, "旋斧")
+			if not axe.is_empty():
+				Sprites.put(g, axe, at, false, Color("ff9a6a") if big else Color.WHITE, false, 3 if big else 0)
+				continue
 			g.draw_rect(Rect2(at - Vector2(12, 12) if big else at - Vector2(8, 8), Vector2(24, 24) if big else Vector2(16, 16)), Color("ff8a5c") if big else Color("c9ced8"))
 
 
 static func fx(g: Game) -> void:
-	for s in g.fx_shots:
-		g.draw_line(s[0], s[1], Color("ffd45e"), 3)
+	for s in g.fx_shots:  # [起點, 終點, 誰射的, 剩餘秒數]
+		var gone: float = 1.0 - s[3] / g.SHOT_LIFE
+		if gone < 0.5:
+			g.draw_line(s[0], s[1], Color("ffd45e"), 3)
+		var img := Sprites.pick(Sprites.SHOTS, s[2])
+		if not img.is_empty():  # 武器或塔的圖沿著線飛過去
+			Sprites.put(g, img, s[0].lerp(s[1], gone), s[1].x < s[0].x)
 	for b in g.fx_bursts:
 		var grow: float = 1.0 - b[4] / b[3]
 		var tint: Color = b[2]

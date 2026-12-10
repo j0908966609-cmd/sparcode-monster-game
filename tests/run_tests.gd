@@ -1441,8 +1441,11 @@ func check_sprites() -> void:
 		check(image != null and not image.is_empty(), "素材圖檔讀得到 " + id)
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
-	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS}
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}}
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
+	var decor := {}
+	for i in Sprites.DECOR.size():
+		decor[i] = Sprites.DECOR[i]
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "旋斧": {"旋斧": Sprites.AXE}, "裝飾": decor}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]

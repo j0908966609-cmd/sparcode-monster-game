@@ -118,7 +118,7 @@ var chests: Array[Vector2] = []  # 地上的寶箱
 var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
-var shots: Array = []  # [起點, 終點]
+var shots: Array = []  # [起點, 終點, 誰射的 (武器或塔的名字, 畫飛出去的圖用; 可省略)]
 var hits: Array = []  # [位置, 傷害]
 var pops: Array[Vector2] = []  # 怪死掉的位置
 var bursts: Array = []  # [位置, 半徑]

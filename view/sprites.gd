@@ -39,7 +39,39 @@ const ENEMIES := {
 	"攻城蟲": {"sheet": "creatures", "cell": Vector2i(5, 14), "scale": 3},  # 橘色蠍子
 	"深淵母巢": {"sheet": "creatures", "cell": Vector2i(1, 12), "scale": 5},  # 深綠色觸手團
 	"酸霧女王": {"sheet": "creatures", "cell": Vector2i(5, 2), "scale": 5},  # 綠色蛇髮女妖
+	"擄人怪": {"sheet": "creatures", "cell": Vector2i(0, 1), "scale": 3},  # 紫衣綠皮哥布林
 }
+
+# 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
+const SHOTS := {
+	"飛刀": {"sheet": "dungeon", "cell": Vector2i(7, 8), "scale": 2},  # 短刀
+	"長矛": {"sheet": "dungeon", "cell": Vector2i(11, 10), "scale": 2},  # 長矛
+	"迴旋鏢": {"sheet": "dungeon", "cell": Vector2i(11, 9), "scale": 2},  # 單手斧 (三包裡沒有迴旋鏢)
+	"落雷": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色火苗
+	"隕石": {"sheet": "creatures", "cell": Vector2i(5, 5), "scale": 3},  # 橘色火苗
+	"箭塔": {"sheet": "town", "cell": Vector2i(11, 9), "scale": 2},  # 箭
+	"砲塔": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
+	"冰霜塔": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2},  # 小冰晶
+	"毒霧塔": {"sheet": "dungeon", "cell": Vector2i(6, 10), "scale": 2},  # 綠色小瓶
+}
+const AXE := {"sheet": "dungeon", "cell": Vector2i(10, 9), "scale": 2}  # 旋斧: 繞著英雄轉的雙刃斧 (進化成風暴斧時放大、染橘)
+
+# 路邊被困的人 (D-018 提議中) 和籠子
+const PEOPLE := {
+	"獵戶": {"sheet": "dungeon", "cell": Vector2i(4, 7), "scale": 2},  # 棕髮的人
+	"國民": {"sheet": "dungeon", "cell": Vector2i(1, 7), "scale": 2},  # 村民
+	"籠子": {"sheet": "dungeon", "cell": Vector2i(5, 6), "scale": 3},  # 鐵柵
+}
+
+# 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
+const DECOR := [
+	{"sheet": "town", "cell": Vector2i(3, 2), "scale": 3},  # 秋天的小樹
+	{"sheet": "town", "cell": Vector2i(5, 0), "scale": 3},  # 灌木
+	{"sheet": "town", "cell": Vector2i(5, 2), "scale": 2},  # 紅蘑菇
+	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
+]
+const DECOR_GAP := 220.0
+const DECOR_CHANCE := 30  # 每格有幾 % 放東西
 
 # 塔 = 塔身 (每種塔共用) + 頂上一個代表這種塔的圖。滿級: 底下多墊一層 TOWER_RAISE、頂上的圖加金邊
 const TOWER_BASE := {"sheet": "town", "cell": Vector2i(6, 8), "scale": 2, "offset": Vector2(0, -6)}  # 有城垛的塔頂

@@ -74,7 +74,7 @@ static func run(s: Sim, delta: float) -> void:
 		var at := e.pos
 		if info.splash > 0.0:
 			var splash: float = D.QUAKE_SPLASH if top else info.splash
-			s.shots.append([from, at])
+			s.shots.append([from, at, t.kind])
 			s.bursts.append([at, splash])
 			s.sounds.append("boom")
 			s.quake = maxf(s.quake, 5.0 if top else 3.0)
@@ -84,7 +84,7 @@ static func run(s: Sim, delta: float) -> void:
 						Enemies.apply_slow(other, 1.5, 0.5)
 					Enemies.hurt(s, other, amount, from)
 		elif t.kind == "毒霧塔":  # 留一灘毒, 由 Weapons.tick_zones 結算
-			s.shots.append([from, at])
+			s.shots.append([from, at, t.kind])
 			s.zones.append({"pos": at, "r": 90.0 if top else 55.0, "t": 5.0 if top else 3.0, "dps": amount, "tick": 0.0})
 		elif t.kind == "雷塔":
 			Enemies.chain(s, e, from, 6 if top else 3, 150.0, amount)
@@ -97,7 +97,7 @@ static func run(s: Sim, delta: float) -> void:
 				targets.sort_custom(func(a: Sim.Enemy, b: Sim.Enemy) -> bool: return a.pos.distance_to(from) < b.pos.distance_to(from))
 				targets = targets.slice(0, many)
 			for o: Sim.Enemy in targets:
-				s.shots.append([from, o.pos])
+				s.shots.append([from, o.pos, t.kind])
 				if t.kind == "冰霜塔":
 					Enemies.apply_slow(o, 1.5, 0.2 if top else 0.5)
 				Enemies.hurt(s, o, amount, null if t.kind == "冰霜塔" else from)

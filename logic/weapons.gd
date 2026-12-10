@@ -49,7 +49,7 @@ static func attack(s: Sim, delta: float) -> void:
 				var e := Enemies.nearest(s, s.hero, 280)
 				if e == null:
 					break
-				s.shots.append([s.hero, e.pos])
+				s.shots.append([s.hero, e.pos, w])
 				Enemies.hurt(s, e, (12.0 + 4.0 * (lv - 1)) * power_of(s, w), s.hero)
 				done = true
 			if done:
@@ -85,7 +85,7 @@ static func attack(s: Sim, delta: float) -> void:
 			for i in mini(8 if storm else lv, near.size()):
 				var e: Sim.Enemy = near[s.rng.randi() % near.size()]
 				var at := e.pos
-				s.shots.append([at + Vector2(0, -320), at])
+				s.shots.append([at + Vector2(0, -320), at, w])
 				Enemies.hurt(s, e, 26.0 * power_of(s, w))
 				if storm:  # 落點爆開
 					s.bursts.append([at, 50.0])
@@ -110,7 +110,7 @@ static func attack(s: Sim, delta: float) -> void:
 			var length := 320.0 + 30.0 * lv
 			var dirs := [aim.rotated(-0.45), aim, aim.rotated(0.45)] if evolved(s, w) else [aim]
 			for dir: Vector2 in dirs:
-				s.shots.append([s.hero, s.hero + dir * length])
+				s.shots.append([s.hero, s.hero + dir * length, w])
 				for e in s.enemies.duplicate():
 					var off: Vector2 = e.pos - s.hero
 					var along := off.dot(dir)
@@ -182,7 +182,7 @@ static func boomerang(s: Sim, w: String, lv: int) -> void:
 	var aim := s.hero.direction_to(first.pos)
 	var length := 240.0 + 20.0 * lv + (80.0 if big else 0.0)
 	for dir: Vector2 in ([aim, -aim] if big else [aim]):
-		s.shots.append([s.hero, s.hero + dir * length])
+		s.shots.append([s.hero, s.hero + dir * length, w])
 		for e in s.enemies.duplicate():
 			var off: Vector2 = e.pos - s.hero
 			var along := off.dot(dir)
@@ -236,7 +236,7 @@ static func meteor(s: Sim, w: String, lv: int) -> void:
 			break
 		var at := best.pos
 		picked.append(at)
-		s.shots.append([at + Vector2(-120, -320), at])
+		s.shots.append([at + Vector2(-120, -320), at, w])
 		s.bursts.append([at, reach, Color(1.0, 0.55, 0.2)])
 		for e in s.enemies.duplicate():
 			if e.pos.distance_to(at) < reach:
