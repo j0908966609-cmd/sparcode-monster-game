@@ -75,7 +75,7 @@ static func fits(s: Sim, id: String) -> bool:
 		"身上養分":
 			return s.carried > 0
 		"蓋塔":
-			return s.stored >= cheapest() and s.towers.size() < D.SLOTS.size()
+			return s.stored >= cheapest() and s.towers.size() < s.slots
 		"共鳴":
 			return not s.towers.is_empty()
 		"黃昏":

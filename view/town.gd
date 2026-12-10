@@ -209,6 +209,8 @@ func paint() -> void:
 			plot(x, id)
 		elif id == "城牆":
 			wall(x, lv)
+		elif id == "戰車工坊":
+			workshop(x, lv)
 		else:
 			yard(x, id, lv)
 	# 王城盡頭
@@ -308,6 +310,19 @@ func yard(x: float, id: String, lv: int) -> void:
 		else:
 			scene.draw_rect(Rect2(at - Vector2(10, 8), Vector2(20, 16)), Color("9a9aa4"))
 	label(x, gy + 26, "%s Lv%d" % [id, lv])
+
+
+# 戰車工坊: 紅屋頂木屋, 旁邊停一台戰車 (提議中, Issue #133)
+func workshop(x: float, lv: int) -> void:
+	var gy := ground_y()
+	var cart := Sprites.sheet("wagon")
+	if art():
+		stack(Sprites.TOWN_HOUSES["戰車工坊"], x - 50)
+	else:
+		scene.draw_rect(Rect2(x - 110, gy - 100, 120, 100), Color("7a5a3a"))
+	if cart != null:
+		scene.draw_texture_rect(cart, Rect2(Vector2(x + 20, gy - cart.get_size().y), cart.get_size()), false)
+	label(x, gy + 26, "戰車 Lv%d" % (lv + 1))
 
 
 # 城牆: 等級越高越高

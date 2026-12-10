@@ -41,6 +41,14 @@ static func apply(s: Sim, lv: Dictionary) -> void:
 	s.rerolls += int(bonus.call("重抽"))
 
 
+# 戰車等級 (提議中, Issue #133): lv 是戰車工坊的等級 (0 = 戰車 Lv1)
+static func wagon(s: Sim, lv: int) -> void:
+	s.beast_max *= 1.0 + D.WAGON_HP * lv
+	s.beast_hp = s.beast_max
+	s.beast_armor = D.WAGON_ARMOR * lv
+	s.slots = mini(D.SLOTS.size(), D.BASE_SLOTS + (lv + 1) / D.WAGON_SLOT_EVERY)
+
+
 static func boss_next(progress: Dictionary) -> bool:  # 下一次出城有沒有頭目
 	return (progress.runs + 1) % D.BOSS_EVERY == 0
 

@@ -15,7 +15,7 @@ const PASSIVE_SCORE := {"力量": 45, "急速": 42, "護甲": 35, "回復": 30, 
 
 # 下一個要花養分的塔位：先蓋滿空位，再升級等級最低的塔。回傳 [塔位, 塔種, 價格]，沒有就 [-1, "", 0]
 func next_build(s: Sim) -> Array:
-	for i in D.SLOTS.size():
+	for i in s.slots:
 		if s.tower_at(i) == null:
 			var kind: String = build_order[i % build_order.size()]
 			return [i, kind, D.TOWERS[kind].cost]

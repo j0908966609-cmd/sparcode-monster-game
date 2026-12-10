@@ -218,7 +218,7 @@ func test_kill_count() -> void:
 	var s := fresh()
 	s.weapons = {"飛刀": 3, "旋斧": 3, "火環": 3, "長矛": D.WEAPON_MAX_LV, "連鎖閃電": 3, "毒池": 3, "寒霜": 3, "落雷": 3}
 	var tower_kinds: Array = D.TOWERS.keys()
-	for i in mini(tower_kinds.size(), D.SLOTS.size()):
+	for i in mini(tower_kinds.size(), D.BASE_SLOTS):
 		var t := Sim.Tower.new()
 		t.kind = tower_kinds[i]
 		t.slot = i

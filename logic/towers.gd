@@ -14,7 +14,7 @@ static func slot_pos(s: Sim, i: int) -> Vector2:
 static func slot_near_hero(s: Sim) -> int:
 	if s.down > 0.0:
 		return -1
-	for i in D.SLOTS.size():
+	for i in s.slots:
 		if s.hero.distance_to(slot_pos(s, i)) < D.SLOT_REACH:
 			return i
 	return -1

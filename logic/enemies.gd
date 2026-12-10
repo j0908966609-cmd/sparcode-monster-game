@@ -227,7 +227,7 @@ static func move(s: Sim, delta: float) -> void:
 				biting += 1
 				e.cd = D.SIEGE_EVERY
 				s.shots.append([e.pos, s.beast, "攻城蟲"])
-				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 			continue  # 站在遠處丟, 不靠近
 		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if e.kind == "飛蝠" else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
 		if burrowed(s, e):
@@ -247,7 +247,7 @@ static func move(s: Sim, delta: float) -> void:
 			Hero.hurt(s, hit * delta)
 		elif target == s.beast and e.pos.distance_to(aim) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
-			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 
 
 # 車身 (D.BEAST_BODY 的每一塊往外放寬 pad) 上離 p 最近的一點; p 在某一塊裡面時推到那一塊最近的邊
@@ -413,4 +413,4 @@ static func blast(s: Sim, e: Sim.Enemy) -> void:
 	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
 		Hero.hurt(s, D.BLAST_HERO)
 	if e.pos.distance_to(body_point(s, e.pos, 0.0)) < D.BLAST_REACH or on_body(s, e.pos):  # 炸到車身
-		s.beast_hp -= D.BLAST_BEAST
+		s.beast_hp -= D.BLAST_BEAST * (1.0 - s.beast_armor)
