@@ -320,8 +320,8 @@ func workshop(x: float, lv: int) -> void:
 		stack(Sprites.TOWN_HOUSES["戰車工坊"], x - 50)
 	else:
 		scene.draw_rect(Rect2(x - 110, gy - 100, 120, 100), Color("7a5a3a"))
-	if not look.is_empty():  # 停的是現在等級的戰車, 和舊戰車圖一樣大 (寬 152)
-		var size: Vector2 = look[0].get_size() * (152.0 / look[0].get_size().x)
+	if not look.is_empty():  # 停的是現在等級的戰車, 照比例縮成一半: Lv5 寬 152 (和舊戰車圖一樣), Lv1 只有 84, 升級變大看得出來
+		var size: Vector2 = look[0].get_size() * (152.0 / 304.0)
 		scene.draw_texture_rect(look[0], Rect2(Vector2(x + 20, gy - size.y), size), false)
 	label(x, gy + 26, "戰車 Lv%d" % (lv + 1))
 

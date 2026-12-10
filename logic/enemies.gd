@@ -262,10 +262,15 @@ static func move(s: Sim, delta: float) -> void:
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 
 
-# 車身 (D.BEAST_BODY 的每一塊往外放寬 pad) 上離 p 最近的一點; p 在某一塊裡面時推到那一塊最近的邊
+# 車身的每一塊 (相對巨獸位置): 這一級的戰車和車頭的馬車
+static func body(s: Sim) -> Array[Rect2]:
+	return [D.WAGON_BODY[s.wagon_lv], D.CART_BODY]
+
+
+# 車身 (body() 的每一塊往外放寬 pad) 上離 p 最近的一點; p 在某一塊裡面時推到那一塊最近的邊
 static func body_point(s: Sim, p: Vector2, pad: float) -> Vector2:
 	var best := Vector2(INF, INF)
-	for part in D.BEAST_BODY:
+	for part in body(s):
 		var r := part.grow(pad)
 		r.position += s.beast
 		var q := p.clamp(r.position, r.end)
@@ -284,7 +289,7 @@ static func body_point(s: Sim, p: Vector2, pad: float) -> Vector2:
 
 # p 在不在車身 (戰車或馬車) 裡面
 static func on_body(s: Sim, p: Vector2) -> bool:
-	return D.BEAST_BODY.any(func(part: Rect2) -> bool: return part.has_point(p - s.beast))
+	return body(s).any(func(part: Rect2) -> bool: return part.has_point(p - s.beast))
 
 
 # 深淵母巢: 在身邊生一圈爬行者; 酸霧女王: 向四周放一圈酸液 (只打英雄, 要閃)

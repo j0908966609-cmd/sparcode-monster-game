@@ -60,6 +60,7 @@ var beast_hp := 0.0
 var beast_max := 0.0
 var stored := 0  # 巨獸身上的養分
 var slots := D.BASE_SLOTS  # 能蓋塔的格子數 (戰車等級, logic/meta.gd 的 wagon)
+var wagon_lv := 0  # 戰車等級 (0 = Lv1): 塔位畫在哪、車身多長 (D.WAGON_SLOTS、D.WAGON_BODY)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
 var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
 var cargo_cap := D.CARGO_CAP  # 馬車能裝的木頭、石頭各幾個 (戰車等級)
@@ -174,6 +175,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	beast = Vector2.ZERO
 	beast_max = D.BEAST_HP
 	slots = D.BASE_SLOTS
+	wagon_lv = 0
 	beast_armor = 0.0
 	rails = 0
 	cargo_cap = D.CARGO_CAP

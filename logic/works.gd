@@ -18,8 +18,8 @@ static func block(s: Sim, kind: String) -> String:
 		return "巨獸的血是滿的，不用修"
 	if work == "護欄" and s.rails >= D.RAIL_MAX:
 		return "護欄這局已經加滿 %d 次" % D.RAIL_MAX
-	if work == "加塔位" and s.slots >= D.SLOTS.size():
-		return "塔位已經滿了"
+	if work == "加塔位" and s.slots >= D.WAGON_SLOTS[s.wagon_lv].size():
+		return "塔位已經滿了（戰車 Lv%d 最多 %d 格）" % [s.wagon_lv + 1, s.slots]
 	var cost: Array = D.WORKS[work].cost
 	if s.wood < cost[0]:
 		return "木頭不夠，%s還差 %d" % [work, cost[0] - s.wood]

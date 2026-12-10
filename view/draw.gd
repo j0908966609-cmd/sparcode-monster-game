@@ -160,7 +160,7 @@ static func resonance(g: Game, _now: float) -> void:
 	if not on:
 		g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.14), 2)
 	for t: Sim.Tower in Resonance.linked(sim):
-		var from := sim.beast + D.SLOTS[t.slot] + Vector2(0, -20)
+		var from := sim.slot_pos(t.slot) + Vector2(0, -20)
 		var color: Color = TOWER_COLORS[t.kind].lerp(Color(1.0, 0.85, 0.4), 0.4)
 		color.a = 0.16
 		g.draw_line(from, sim.hero, color, 2)

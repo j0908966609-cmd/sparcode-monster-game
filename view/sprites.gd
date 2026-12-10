@@ -28,8 +28,10 @@ const SHEETS := {
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
-const WAGON_LV_AT := Vector2(-192, -76)  # Lv 戰車圖左上角離巨獸位置多遠 (放大 1.5 倍後): 甲板中心 (圖上約 128, 41) 對齊 SLOTS 中心, 上排塔位離後欄杆留一點空
-const WAGON_LV_SCALE := 1.5  # 放大 1.5 倍和舊戰車一樣寬 (456), 打巨獸的範圍 (data.gd 的 BEAST_BODY) 不用改
+# Lv1～Lv5 戰車圖左上角離巨獸位置多遠 (放大 1.5 倍後)。五張圖一樣高 (128)、寬 168～304, 車尾和底部對齊在圖的左下;
+# 車頭的拉桿都對到同一處接馬車 (CART_AT), 所以小車往後短。塔位和車身跟著每一級 (data.gd 的 WAGON_SLOTS、WAGON_BODY)
+const WAGON_LV_AT: Array[Vector2] = [Vector2(14, -76), Vector2(-34, -76), Vector2(-82, -76), Vector2(-130, -76), Vector2(-192, -76)]
+const WAGON_LV_SCALE := 1.5  # Lv5 放大後和舊戰車一樣寬 (456); 每一級都用同一個倍數, 大小差別才看得出來
 
 const HEROES := {
 	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠
@@ -210,7 +212,7 @@ static func setup() -> void:
 static func wagon(lv: int) -> Array:
 	var tex := sheet("wagon%d" % clampi(lv, 1, 5))
 	if tex != null:
-		return [tex, WAGON_LV_AT, WAGON_LV_SCALE]
+		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], WAGON_LV_SCALE]
 	tex = sheet("wagon")
 	return [tex, WAGON_AT, float(WAGON_SCALE)] if tex != null else []
 
