@@ -3,6 +3,7 @@ extends RefCounted
 # 有素材圖時, 每張地圖開局先拼好三張圖 (一大塊草地、一段路、一攤泥), 之後每幀只是把這幾張圖鋪上去,
 # 所以地面跟著鏡頭捲動、不會閃, 也不用每幀畫上千個小格。素材圖關掉時照舊畫色塊。
 
+const Terrain := preload("res://logic/terrain.gd")
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
@@ -28,6 +29,12 @@ const LOOKS := {
 		"extra": [[Vector2i(5, 1), 6], [Vector2i(5, 2), 3]],
 		"tint": Color(0.5, 0.66, 0.64), "path": Color(0.6, 0.56, 0.56), "dark": 0.8, "light": 1.06,
 		"flowers": [Color("b9a8e0"), Color("8fd0c0")], "flower_count": 20, "pebbles": 45,
+	},
+	"灰燼荒原": {
+		"cells": [[Vector2i(0, 0), 60], [Vector2i(1, 0), 40]],
+		"extra": [[Vector2i(5, 1), 1]],
+		"tint": Color(0.62, 0.5, 0.42), "path": Color(0.55, 0.45, 0.4), "dark": 0.82, "light": 1.04,
+		"flowers": [Color("ff8a3d"), Color("ffd45e")], "flower_count": 14, "pebbles": 70,
 	},
 }
 
@@ -247,7 +254,26 @@ static func draw(g: Game) -> bool:
 			x += block
 	if D.MAPS[sim.map].mud:
 		mud(g, view)
+	vents(g, view)
 	return true
+
+
+# 灰燼荒原的火裂縫: 平常是黑色裂口, 快噴時發紅, 噴的時候整圈火光
+static func vents(g: Game, view: Rect2) -> void:
+	var sim := g.sim
+	var state := Terrain.vent_state(sim)
+	var near := view.grow(D.VENT_REACH + 8.0)
+	for v: Vector2 in sim.vents:
+		if not near.has_point(v):
+			continue
+		g.draw_circle(v, D.VENT_REACH, Color(0.12, 0.08, 0.07, 0.55))
+		g.draw_line(v + Vector2(-34, -6), v + Vector2(30, 8), Color(0.05, 0.03, 0.03), 4.0)  # 裂口
+		g.draw_line(v + Vector2(-6, -20), v + Vector2(4, 22), Color(0.05, 0.03, 0.03), 3.0)
+		if state == "warn":
+			g.draw_arc(v, D.VENT_REACH, 0, TAU, 32, Color(1.0, 0.35, 0.15, 0.8), 3.0)
+		elif state == "on":
+			g.draw_circle(v, D.VENT_REACH, Color(1.0, 0.45, 0.1, 0.55))
+			g.draw_circle(v, D.VENT_REACH * 0.55, Color(1.0, 0.85, 0.4, 0.7))
 
 
 # 泥沼: 一攤一攤鋪上去 (大小就是會變慢的範圍), 每攤輪流左右翻面才不會都長一樣; 上面冒兩個泡泡
@@ -285,6 +311,8 @@ static func blocks(g: Game) -> void:
 			x += step
 		y += step
 	g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))  # 巨獸走過的路
+	if not sim.vents.is_empty():
+		vents(g, view)
 	if not D.MAPS[sim.map].mud:
 		return
 	g.draw_rect(Rect2(g.camera.position - Vector2(1200, 900) / g.camera.zoom, Vector2(2400, 1800) / g.camera.zoom), Color(0.1, 0.15, 0.2, 0.3))
