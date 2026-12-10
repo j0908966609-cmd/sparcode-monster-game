@@ -32,9 +32,7 @@ def free(fx,fy,mind,kinds=None):
 def add(n,fx,fy,flat=False):
     placed.append((n,fx,fy,flat))
 # 1. 廢墟村落: 路南邊, 石板地上和旁邊
-for n,cx,cy in [('ruin_chapel',9.5,23.6),('ruin_forge',14.5,25.2),('ruin_wall_arch',5.0,26.5),('ruin_hut',19.5,22.6),
-                ('ruin_twostory',17.5,28.4),('ruin_wall_barrels',10.5,29.6),('ruin_windmill',25.0,24.4),('ruin_burnt',29.5,28.8),
-                ('ruin_gatehouse',41.5,27.6),('ruin_wall_window',45.5,25.2)]:
+for n,cx,cy in [('ruin_chapel',9.5,23.6),('ruin_hut',18.5,27.0),('ruin_windmill',27.0,23.6),('ruin_wall_window',31.0,30.4),('ruin_gatehouse',43.0,26.6)]:
     fx,fy=cx*T,cy*T; add(n,fx,fy); houses.append(rect(n,fx,fy,6))
 def in_house(fx,fy): return any(inside(fx,fy,r) for r in houses)
 # 2. 森林: 森林地上密集的樹, 邊緣零星
@@ -42,9 +40,9 @@ trees=['tree_m','tree_l','tree_m','tree_tall','tree_s']
 for _ in range(4000):
     fx,fy=random.uniform(0,W*T),random.uniform(0,H*T)
     c=cell(fx,fy-4)
-    if c=='f': p=1.0; mind=46
-    elif c=='m' and any(cell(fx+dx*T,fy+dy*T)=='f' for dx in (-2,0,2) for dy in (-2,0,2)): p=0.35; mind=60
-    elif c=='m': p=0.012; mind=90
+    if c=='f': p=0.8; mind=60
+    elif c=='m' and any(cell(fx+dx*T,fy+dy*T)=='f' for dx in (-2,0,2) for dy in (-2,0,2)): p=0.18; mind=70
+    elif c=='m': p=0.006; mind=110
     else: continue
     if random.random()>p: continue
     n=random.choice(trees)
@@ -59,7 +57,7 @@ for _ in range(1500):
     c=cell(fx,fy-4)
     near_f=any(cell(fx+dx*T,fy+dy*T)=='f' for dx in (-2,0,2) for dy in (-2,0,2))
     near_h=any(inside(fx,fy,(r[0]-50,r[1]-20,r[2]+50,r[3]+40)) for r in houses)
-    if c not in 'fm' or not (near_f or near_h or random.random()<0.08): continue
+    if c not in 'fm' or not (near_f or near_h or random.random()<0.08) or random.random()<0.5: continue
     n=random.choice(['bush_leafy','bush_round','bush_wide','bush_big'])
     if in_house(fx,fy) or not ok_ground(n,fx,fy,'fm',10) or not free(fx,fy,38): continue
     add(n,fx,fy)
@@ -74,7 +72,8 @@ for _ in range(600):
     add(n,fx,fy)
 for fx,fy in [(8*T,21.5*T),(12*T,22.3*T),(7*T,24.6*T)]: add('flagstones',fx,fy,True)
 # 5. 草叢: 能多就多。草地上到處都有, 林邊、水邊、廢墟旁更密
-grass=['grass_xs','grass_s','grass_low','grass_big','grass_patch','grass_tall','grass_weeds','grass_flower']
+grass=['grass_xs','grass_s','grass_low','grass_flower']  # 小草
+big_grass=['grass_big','grass_patch','grass_tall','grass_weeds']  # 大草叢: 少量
 flowers=['daisies','poppies','lavender','buttercups','wildflowers','clover']
 for _ in range(30000):
     fx,fy=random.uniform(0,W*T),random.uniform(0,H*T); c=cell(fx,fy-3)
@@ -85,8 +84,9 @@ for _ in range(30000):
     dens=0.10 if c=='m' else (0.05 if c=='f' else 0.04)
     if near_w or near_f or near_h: dens*=4
     if random.random()>dens: continue
-    if near_w: n=random.choice(['grass_tall','grass_big','grass_s','grass_tall'])
-    elif c=='o' or near_h: n=random.choice(['grass_weeds','grass_s','grass_xs','grass_flower','clover'])
+    if random.random()<0.12: n=random.choice(big_grass)
+    elif near_w: n=random.choice(['grass_s','grass_xs','grass_flower'])
+    elif c=='o' or near_h: n=random.choice(['grass_s','grass_xs','grass_flower','clover'])
     elif random.random()<0.14:
         n=random.choice(flowers)
     else: n=random.choice(grass)
