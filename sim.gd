@@ -204,6 +204,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	passives = {}
 	evolved = {}
 	loot = []
+	if D.HEROES[hero_kind].has("passive"):  # 工兵: 開局就有被動
+		Levelup.add_passive(self, D.HEROES[hero_kind].passive)
 	elite_done = false
 	chests = []
 	enemies = []
@@ -458,6 +460,10 @@ func add_mates(n: int) -> void:
 		var none: Array[String] = []
 		m.picks = none
 		mates.append(m)
+		if D.HEROES[kind].has("passive"):
+			swap(p)
+			Levelup.add_passive(self, D.HEROES[kind].passive)
+			swap(p)
 	party_hp = 1.0 + PARTY_HP * mates.size()
 	party_count = 1.0 + PARTY_COUNT * mates.size()
 

@@ -672,6 +672,13 @@ func _initialize() -> void:
 	mage.reset(1, {}, false, 0, [], "術士")
 	check(mage.weapons == {"落雷": 2}, "術士起始的落雷是 2 級 (其他英雄的起始武器是 1 級)")
 	check(s.weapons["旋斧"] == 1, "鬥士的起始武器是 1 級")
+	var engineer := Sim.new()
+	engineer.reset(1, {}, false, 0, [], "工兵")
+	check(engineer.weapons == {"十字弩": 1} and engineer.passives == {"築塔": 1} and is_equal_approx(engineer.tower_power, D.TOWER_PASSIVE), "工兵開局就有十字弩和 1 級築塔")
+	var crew := Sim.new()
+	crew.reset(1, {}, false, 0, [], "獵人")
+	crew.add_mates(3)
+	check(crew.mates[2].hero_kind == "工兵" and crew.mates[2].passives == {"築塔": 1} and crew.passives.is_empty() and is_equal_approx(crew.tower_power, D.TOWER_PASSIVE), "四人時 4P 是工兵, 築塔只算在 4P 身上")
 	s.reset(1234)
 	check(s.hero_kind == "獵人" and s.weapons.has("飛刀"), "預設是獵人")
 	var roster := {"bones": 0, "heroes": []}
