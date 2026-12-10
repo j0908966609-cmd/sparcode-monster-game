@@ -1,21 +1,38 @@
 extends CanvasLayer
-# 所有選單：城鎮的 Esc 選單、城門、酒館、說明、設定、暫停、升級三選一、結算。按鈕呼叫 game.gd
+# 所有選單：城鎮的 Esc 選單、城門、酒館、鐵匠鋪、收容所、說明、設定、暫停、升級三選一、開寶箱、結算。按鈕呼叫 game.gd
+# 顏色和按鈕樣式在 view/ui.gd, 升級和寶箱的卡片在 view/cards.gd
 
 const D := preload("res://data.gd")
-const Resonance := preload("res://logic/resonance.gd")
 const Meta := preload("res://logic/meta.gd")
+const UI := preload("res://view/ui.gd")
+const Cards := preload("res://view/cards.gd")
 
 var g: Node  # game.gd
 var pages := {}
 var current := "main"
 var stack := VBoxContainer.new()
+var veil := ColorRect.new()  # 選單後面壓暗的一層; 結算時贏偏金、輸偏紅
+var box_style := StyleBoxFlat.new()  # 選單外框; 結算時跟著換顏色
 var bones := Label.new()
 var rows := VBoxContainer.new()
-var gate_note: Label
+var gate_head: Label  # 城門最上面: 獸骨、這次有沒有頭目、威脅等級
+var gate_note: Label  # 城門最下面: 人數和多人的操作
 var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
-const GATE_NOTE_HEIGHT := 360.0  # 城門說明文字最多佔多高 (800 高的畫面扣掉標題、三排按鈕、出城)
+var notes := {}  # 城門每一排按鈕底下的說明 (Label)
+const GATE_NOTE_HEIGHT := 150.0  # 城門最下面那段字最多佔多高 (多人時行數多, 字會縮小)
+const HELP := [
+	["目標", "撐過 %d 個夜晚就贏；巨獸倒下就輸。\n英雄倒下不會輸，過幾秒會在巨獸旁復活。"],
+	["白天", "巨獸會自己往前走。跟著牠，走到發光的晶簇旁邊把它敲碎，撿養分。\n養分先在「身上」，回到巨獸身邊會自動存到「背上」。"],
+	["蓋塔", "走到巨獸背上的方格（塔位），畫面下方會列出六種塔，按 1～6 蓋。\n站在蓋好的塔上再按一次是升級，升到 %d 級會進化。花的是背上的養分。"],
+	["夜晚", "巨獸停下來，怪從四面八方來咬牠。守在牠身邊清怪，塔會幫忙打。"],
+	["升級", "打怪撿藍色的經驗，升級時三張卡選一張（按 1 2 3 或點卡片，R 重抽）。\n武器滿級、身上有配對的被動，再開一個寶箱就會進化。精英怪會掉寶箱。"],
+	["共鳴", "英雄待在巨獸周圍的金色圈裡時，塔和配對的武器互相加強。\n卡片和蓋塔列上有 ◆ 的就是配得起來的。"],
+	["鍵盤", "WASD 或方向鍵移動　　1～6 蓋塔、升級　　Esc 暫停"],
+	["手把", "左搖桿或十字鍵移動　　A B X Y LB RB 蓋六種塔　　Start 暫停\n選單：十字鍵選、A 確定、B 返回；升級時 Y 重抽"],
+	["王城", "每局結束拿獸骨。酒館買永久強化，鐵匠鋪解鎖新武器，城門選英雄、難度、地圖。\n白天路邊被困的人走過去救、帶回巨獸身邊；救回的人住進收容所，國民可以派工。"],
+]
 
 
 func _init(game: Node) -> void:
@@ -24,16 +41,21 @@ func _init(game: Node) -> void:
 
 
 func _ready() -> void:
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.color = Color(0.03, 0.02, 0.06, 0.55)
+	add_child(veil)
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	middle.theme = UI.theme()
 	add_child(middle)
 	var box := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.06, 0.11, 0.92)
-	style.border_color = Color("e0a84e")
-	style.set_border_width_all(2)
-	style.set_content_margin_all(24)
-	box.add_theme_stylebox_override("panel", style)
+	box_style.bg_color = Color(UI.BG, 0.95)
+	box_style.border_color = UI.BRONZE
+	box_style.set_border_width_all(2)
+	box_style.set_content_margin_all(24)
+	box_style.content_margin_top = 16
+	box.add_theme_stylebox_override("panel", box_style)
 	middle.add_child(box)
 	box.add_child(stack)
 
@@ -45,32 +67,71 @@ func _ready() -> void:
 		button(main, "離開遊戲", g.get_tree().quit)
 
 	var shop := page("shop", "酒館：永久強化")
+	bones.add_theme_font_size_override("font_size", 16)
+	bones.add_theme_color_override("font_color", UI.BRIGHT)
 	shop.add_child(bones)
 	rows.add_theme_constant_override("separation", 6)
 	shop.add_child(rows)
 	button(shop, "返回", back)
 
 	var help := page("help", "說明")
-	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 箭塔、2 砲塔、3 冰霜塔、4 雷塔、5 毒霧塔、6 修補塔，再按一次升級\n共鳴：英雄待在巨獸旁（金色圈內）時，塔和配對的武器互相加強\n升級時點選或按 1、2、3\n手把：左搖桿或十字鍵移動，塔位上 A 箭塔、B 砲塔、X 冰霜塔、Y 雷塔、LB 毒霧塔、RB 修補塔\n選單用十字鍵選、A 確定、B 返回，升級時 Y 重抽，Start 暫停\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化\n白天路邊被困的人走過去救、帶回巨獸身邊；救回的人住進收容所，國民可以派工" % D.NIGHTS_TO_WIN, 18))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 12)
+	for part: Array in HELP:
+		var head := text(part[0], 17)
+		head.add_theme_color_override("font_color", UI.GOLD)
+		head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		grid.add_child(head)
+		var body: String = part[1]
+		if part[0] == "目標":
+			body = body % D.NIGHTS_TO_WIN
+		elif part[0] == "蓋塔":
+			body = body % D.TOWER_MAX_LV
+		var words := text(body, 16)
+		words.add_theme_constant_override("line_spacing", 5)
+		grid.add_child(words)
+	help.add_child(grid)
 	button(help, "返回", back)
 
-	page("smith", "鐵匠鋪：解鎖武器")  # 內容在 show_smith() 每次重建
+	page("smith", "鐵匠鋪：解鎖武器")  # 內容在 fill_smith() 每次重建
 	page("shelter", "收容所：救回的人")  # D-018 提議中, 內容在 fill_shelter() 每次重建
 
 	var gate := page("gate", "城門")
-	gate_note = text("", 20)
+	gate_head = text("", 16)
+	gate.add_child(gate_head)
+	for part: Array in [["英雄", hero_row], ["難度", diff_row], ["地圖", map_row]]:
+		var group := VBoxContainer.new()  # 一排按鈕和它底下的說明靠在一起
+		group.add_theme_constant_override("separation", 3)
+		gate.add_child(group)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
+		var name := text(part[0], 17)
+		name.add_theme_color_override("font_color", UI.GOLD)
+		name.custom_minimum_size.x = 44
+		line.add_child(name)
+		part[1].add_theme_constant_override("separation", 8)
+		line.add_child(part[1])
+		group.add_child(line)
+		var note := text("", 15)
+		note.add_theme_color_override("font_color", UI.DIM)
+		group.add_child(indent(note, 56))
+		notes[part[0]] = note
+	gate_note = text("", 15)
+	gate_note.add_theme_color_override("font_color", UI.DIM)
 	gate.add_child(gate_note)
-	hero_row.add_theme_constant_override("separation", 8)
-	gate.add_child(hero_row)
-	diff_row.add_theme_constant_override("separation", 8)
-	gate.add_child(diff_row)
-	map_row.add_theme_constant_override("separation", 8)
-	gate.add_child(map_row)
-	button(gate, "出城", g.start_run)
-	button(gate, "留在城裡", back)
+	var go := HBoxContainer.new()
+	go.alignment = BoxContainer.ALIGNMENT_CENTER
+	go.add_theme_constant_override("separation", 12)
+	gate.add_child(go)
+	button(go, "留在城裡", back)
+	var out := button(go, "出城", g.start_run)
+	UI.primary(out)
+	out.set_meta("first", true)
 
 	var pause := page("pause", "暫停")
-	button(pause, "繼續", g.resume_run)
+	UI.primary(button(pause, "繼續", g.resume_run))
 	button(pause, "設定", show_page.bind("settings"))
 	button(pause, "說明", show_page.bind("help"))
 	button(pause, "放棄這局，回城鎮", g.quit_run)
@@ -114,9 +175,15 @@ func _ready() -> void:
 		g.settings.sprites = on
 		g.save_progress())
 	settings.add_child(art)
+	var again := button(settings, "重置新手提示", func() -> void: pass)
+	again.pressed.connect(func() -> void:
+		g.tips.reset()
+		again.text = "新手提示會重新出現"
+		again.disabled = true)
+	again.set_meta("reset_tips", true)
 	button(settings, "返回", back)
 
-	page("levelup", "升級！選一個")  # 內容在 show_levelup() 每次重建
+	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
 	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
 	page("result", "")  # 內容在 show_result() 每次重建
 	show_page("main")
@@ -135,13 +202,18 @@ func back() -> void:
 		show_page("pause" if g.started else "main")
 
 
+# 一頁 = 標題、一條細線、內容
 func page(id: String, title: String) -> VBoxContainer:
 	var p := VBoxContainer.new()
-	p.add_theme_constant_override("separation", 12)
-	var t := text(title, 32)
+	p.add_theme_constant_override("separation", 10)
+	var t := text(title, 30)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_color_override("font_color", Color("e0a84e"))
+	t.add_theme_color_override("font_color", UI.GOLD)
 	p.add_child(t)
+	var rule := ColorRect.new()
+	rule.color = UI.BRONZE
+	rule.custom_minimum_size = Vector2(0, 1)
+	p.add_child(rule)
 	stack.add_child(p)
 	pages[id] = p
 	return p
@@ -151,17 +223,55 @@ func text(s: String, size: int) -> Label:
 	var l := Label.new()
 	l.text = s
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color("f4ecd8"))
+	l.add_theme_color_override("font_color", UI.INK)
 	return l
 
 
 func button(parent: Control, label: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(280, 46)
+	b.custom_minimum_size = Vector2(280, 44)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER  # 頁面很寬時按鈕不要跟著拉到整排
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(action)
 	parent.add_child(b)
+	return b
+
+
+# 左邊空一段再放 node (對齊上一排按鈕)
+func indent(node: Control, px: int) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", px)
+	m.add_child(node)
+	return m
+
+
+# 小圖示 (武器、被動、塔), 可以放進選單的任何一排
+func icon(id: String, px: int, gold := false) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(px, px)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.draw.connect(func() -> void: UI.icon(c, id, Vector2.ZERO, px, UI.BRIGHT if gold else UI.LINE, gold))
+	return c
+
+
+# 清單的一排: 幾段固定寬度的字, 最後由呼叫的人接按鈕。cols: [[字, 寬度, 顏色], ...]
+func line_of(cols: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	for col: Array in cols:
+		var l := text(col[0], 17)
+		l.custom_minimum_size.x = col[1]
+		l.add_theme_color_override("font_color", col[2])
+		row.add_child(l)
+	return row
+
+
+# 清單每一排右邊的小按鈕 (價格、已解鎖…)
+func small(row: Control, label: String, action: Callable, width := 130) -> Button:
+	var b := button(row, label, action)
+	b.custom_minimum_size = Vector2(width, 38)
+	b.add_theme_font_size_override("font_size", 17)
 	return b
 
 
@@ -169,6 +279,8 @@ func show_page(id: String) -> void:
 	current = id
 	for key in pages:
 		pages[key].visible = key == id
+	box_style.border_color = UI.BRONZE
+	veil.color = Color(0.03, 0.02, 0.06, 0.55)
 	if id == "shop":
 		refresh()
 	if id == "gate":
@@ -180,154 +292,301 @@ func show_page(id: String) -> void:
 		fill_smith()
 	if id == "shelter":
 		fill_shelter()
+	if id == "settings":
+		for b: Button in pages[id].find_children("*", "Button", true, false):
+			if b.has_meta("reset_tips"):  # 每次進設定頁都可以再按一次
+				b.text = "重置新手提示"
+				b.disabled = false
 	if id in ["levelup", "loot"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
 		g.menu_lock = Time.get_ticks_msec() + 350
 		var held := get_viewport().gui_get_focus_owner()
 		if held != null:
 			held.release_focus()
 		return
-	for c in pages[id].get_children():  # 讓鍵盤 (方向鍵 + Enter) 也能操作
-		if c is Button:
-			c.grab_focus()
+	focus_first()
+
+
+# 讓鍵盤 (方向鍵 + Enter) 和手把一進來就有按鈕可以按: 先找這頁標成主要的那顆, 沒有就第一顆能按的
+func focus_first() -> void:
+	var all: Array = pages[current].find_children("*", "Button", true, false)
+	for b: Button in all:
+		if b.has_meta("first") and not b.disabled and b.is_visible_in_tree():
+			b.grab_focus()
+			return
+	for b: Button in all:
+		if not b.disabled and b.is_visible_in_tree():
+			b.grab_focus()
 			return
 
 
 # 養成頁每一列：強化名稱、等級、效果、購買按鈕
 func refresh() -> void:
 	bones.text = "獸骨 %d" % g.progress.bones
-	bones.add_theme_font_size_override("font_size", 20)
 	for c in rows.get_children():
+		rows.remove_child(c)
 		c.queue_free()
 	for id in D.META:
 		var lv: int = g.progress.lv.get(id, 0)
-		var row := HBoxContainer.new()
-		var info := text("%s  Lv%d/%d  %s" % [id, lv, D.META[id].max, D.META[id].note], 18)
-		info.custom_minimum_size.x = 380
-		row.add_child(info)
 		var maxed: bool = lv >= D.META[id].max
-		var b := button(row, "已滿級" if maxed else "%d 獸骨" % Meta.cost(g.progress, id), func() -> void:
+		var row := line_of([[id, 56, UI.GOLD], ["Lv %d/%d" % [lv, D.META[id].max], 70, UI.BRIGHT if maxed else UI.INK], [D.META[id].note, 280, UI.INK]])
+		var b := small(row, "已滿級" if maxed else "%d 獸骨" % Meta.cost(g.progress, id), func() -> void:
 			g.buy(id)
-			refresh())
-		b.custom_minimum_size.x = 140
+			refresh()
+			focus_row(rows, id))
+		b.set_meta("row", id)
 		b.disabled = maxed or g.progress.bones < Meta.cost(g.progress, id)
 		rows.add_child(row)
 
 
-# 清掉一頁除了標題以外的內容
+# 清單重建後, 把選取框放回原本那一排的按鈕 (買完還能接著按); 那顆不能按了就照 focus_first
+func focus_row(list: Control, id: String) -> void:
+	for b: Button in list.find_children("*", "Button", true, false):
+		if b.get_meta("row", "") == id and not b.disabled:
+			b.grab_focus()
+			return
+	focus_first()
+
+
+# 清掉一頁除了標題和細線以外的內容
 func clear(id: String) -> VBoxContainer:
 	var p: VBoxContainer = pages[id]
-	for c in p.get_children().slice(1):
+	for c in p.get_children().slice(2):
 		p.remove_child(c)
 		c.queue_free()
 	return p
 
 
+# 升級三選一: 三張卡片排一排 (只有單人會用這頁; 多人在角色旁邊選, 見 view/hud.gd offers)
 func show_levelup() -> void:
 	var p := clear("levelup")
-	var sim = g.sim  # 只有單人會用這頁; 多人在角色旁邊選 (view/hud.gd offers)
+	var sim = g.sim
+	var first: String = g.tips.take("升級")  # 第一次升級: 多講一句這是什麼
+	if first != "":
+		var tip := text(first, 16)
+		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tip.add_theme_color_override("font_color", UI.BRIGHT)
+		p.add_child(tip)
+	var deck := HBoxContainer.new()
+	deck.alignment = BoxContainer.ALIGNMENT_CENTER
+	deck.add_theme_constant_override("separation", 14)
 	for i in sim.picks.size():
-		var id: String = sim.picks[i]
-		var note: String = D.SNACKS[id] if D.SNACKS.has(id) else D.PASSIVES[id] if D.PASSIVES.has(id) else D.WEAPONS[id]
-		var tag := ""  # 新的還是升到幾級
-		if not D.SNACKS.has(id):
-			var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
-			tag = "新！" if lv == 0 else "Lv%d → Lv%d" % [lv, lv + 1]
-		var b := button(p, "%d  %s%s：%s" % [i + 1, id, "　" + tag if tag != "" else "", note], g.choose.bind(i))
-		b.custom_minimum_size.x = 520
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var pair := pair_note(sim, id)  # [文字, 要不要標出來]
-		var kind := Resonance.tower_for(id)  # 共鳴 (實驗): 這把武器配哪種塔
-		if kind != "":
-			var lv := Resonance.tower_levels(sim, id)
-			var tune := text("　　◆ 和〈%s〉共鳴%s" % [kind, "：背上已有，在巨獸旁傷害 +%d%%" % roundi(minf(D.RESONANCE_WEAPON_MAX, D.RESONANCE_WEAPON * lv) * 100) if lv > 0 else "（背上還沒有這種塔）"], 14)
-			tune.add_theme_color_override("font_color", Color("ffd45e") if lv > 0 else Color("a89f8c"))
-			p.add_child(tune)
-		if pair[0] != "":
-			var small := text("　　" + pair[0], 14)
-			small.add_theme_color_override("font_color", Color("ffd45e") if pair[1] else Color("a89f8c"))
-			p.add_child(small)
-	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
-	again.custom_minimum_size.x = 520
+		var card := Cards.new(Cards.pick_info(sim, sim.picks[i], str(i + 1)))
+		card.pressed.connect(g.choose.bind(i))
+		deck.add_child(card)
+	p.add_child(deck)
+	var again := button(p, "R　重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
 	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
+	var keys := text("按 1 2 3 直接選，或用 ← → 移動、Enter 確定　·　手把：十字鍵選、A 確定、Y 重抽", 14)
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	keys.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(keys)
 	show_page("levelup")
 
 
-# 升級選項底下的小字：這把武器配哪個被動可以進化；選了就湊齊條件的標出來
-func pair_note(sim, id: String) -> Array:
-	if D.EVOLVE_WITH.has(id) and not sim.evolved.has(id):
-		var need: String = D.EVOLVE_WITH[id]
-		var line := "配〈%s〉可進化成〈%s〉" % [need, D.EVOLVED[id][0]]
-		if not sim.passives.has(need):
-			return [line, false]
-		if sim.weapons.get(id, 0) + 1 >= D.WEAPON_MAX_LV:
-			return ["★ " + line + "：選了就湊齊，開寶箱進化！", true]
-		return [line + "（已有〈%s〉，再升到滿級）" % need, false]
-	if D.PASSIVES.has(id) and not sim.passives.has(id):
-		var wants := PackedStringArray()  # 身上哪些武器在等這個被動
-		var ready := false
-		for w in sim.weapons:
-			if D.EVOLVE_WITH.get(w, "") == id and not sim.evolved.has(w):
-				wants.append("〈%s〉" % w)
-				ready = ready or sim.weapons[w] >= D.WEAPON_MAX_LV
-		if not wants.is_empty():
-			return ["★ %s進化需要這個%s" % ["、".join(wants), "：選了就湊齊，開寶箱進化！" if ready else ""], true]
-	return ["", false]
-
-
-# 開寶箱：列出拿到的東西，按「收下」繼續
+# 開寶箱：拿到的東西一樣一張卡, 按「收下」繼續
 func show_loot() -> void:
 	var p := clear("loot")
+	var deck := HBoxContainer.new()
+	deck.alignment = BoxContainer.ALIGNMENT_CENTER
+	deck.add_theme_constant_override("separation", 14)
+	var evolve := false
 	for line: String in g.sim.loot:
-		var evolve := line.contains(" 進化成 ")  # 進化要比普通升級顯眼: 金色大字加效果說明
-		var t := text("★ %s ★" % line if evolve else line, 34 if evolve else 24)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if evolve:
-			t.add_theme_color_override("font_color", Color("ffd45e"))
-		p.add_child(t)
-		if evolve:
-			var w := line.get_slice(" 進化成 ", 0)
-			var note := text(D.EVOLVED[w][1], 18)
-			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			p.add_child(note)
-	button(p, "收下（Enter）", g.take_loot)
+		var info := Cards.loot_info(line)
+		evolve = evolve or info.gold
+		deck.add_child(Cards.new(info, false))
+	p.add_child(deck)
+	var title: Label = p.get_child(0)
+	title.text = "武器進化了！" if evolve else "寶箱！一次開到 %d 樣" % g.sim.loot.size() if g.sim.loot.size() > 1 else "寶箱！"
+	title.add_theme_color_override("font_color", UI.BRIGHT if evolve else UI.GOLD)
+	UI.primary(button(p, "收下（Enter）", g.take_loot))
 	show_page("loot")
+	if evolve:
+		box_style.border_color = UI.BRIGHT
 
 
+# 這局的獸骨是怎麼算出來的 (照 logic/meta.gd 的 reward 和 farmed)。回傳 [[說明, 數字的字], ...], 最後一列是合計
+static func bone_lines(sim, farmers: int) -> Array:
+	var won: bool = sim.state == "won"
+	var days: int = sim.day if won else sim.day - 1
+	var out: Array = [["撐過 %d 天（每天 %d）" % [days, D.BONES_PER_DAY], "+%d" % (days * D.BONES_PER_DAY)]]
+	out.append(["擊殺 %d 隻（每 %d 隻 1 根）" % [sim.kills, D.BONES_PER_KILLS], "+%d" % (sim.kills / D.BONES_PER_KILLS)])
+	if sim.loot_bones > 0:
+		out.append(["寶箱裡的獸骨", "+%d" % sim.loot_bones])
+	if won:
+		out.append(["過關", "+%d" % D.BONES_WIN])
+	if sim.boss_killed:
+		out.append(["打倒頭目", "+%d" % D.BONES_BOSS])
+	var mul: float = D.DIFFICULTIES[sim.difficulty].bones
+	if not is_equal_approx(mul, 1.0):
+		out.append(["%s難度" % sim.difficulty, "×%s" % str(mul)])
+	if farmers > 0:  # D-020 提議中: 農夫
+		out.append(["農夫 %d 位" % farmers, "+%d%%" % roundi(D.FARM_BONUS * farmers * 100)])
+	out.append(["這局拿到", "%d" % Meta.farmed({"jobs": {"農夫": farmers}}, Meta.reward(sim))])
+	return out
+
+
+# 結算: 贏和輸的標題、外框、背景顏色都不一樣; 列出撐了幾天、擊殺、等級、用了什麼、獸骨怎麼算的
 func show_result() -> void:
 	var p := clear("result")
 	var sim = g.sim
 	var won: bool = sim.state == "won"
-	p.get_child(0).text = "過關！" if won else "巨獸倒下了"
 	var days: int = sim.day if won else sim.day - 1
-	var lines := "撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level]
+	var tone: Color = UI.BRIGHT if won else UI.BAD
+	var title: Label = p.get_child(0)
+	title.text = "過關！" if won else "巨獸倒下了"
+	title.add_theme_color_override("font_color", tone)
+	title.add_theme_font_size_override("font_size", 38)
+	p.get_child(1).color = tone
+	var sub := text("巨獸撐過了 %d 個夜晚，天亮了" % D.NIGHTS_TO_WIN if won else "倒在第 %d %s，離過關還差 %d 晚" % [sim.day, "晚" if sim.night else "天的白天", D.NIGHTS_TO_WIN - days], 17)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_color", UI.INK if won else UI.DIM)
+	p.add_child(sub)
+
+	# 三個大數字
+	var stats := HBoxContainer.new()
+	stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("separation", 12)
+	for part: Array in [["%d / %d" % [days, D.NIGHTS_TO_WIN], "撐過幾天"], [str(sim.kills), "擊殺"], ["Lv %d" % sim.level, "英雄等級"]]:
+		var cell := PanelContainer.new()
+		cell.add_theme_stylebox_override("panel", UI.flat(Color("1d1826"), UI.LINE, 2, 12.0))
+		cell.custom_minimum_size.x = 150
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		var big := text(part[0], 28)
+		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		big.add_theme_color_override("font_color", tone if part[1] == "撐過幾天" else UI.INK)
+		col.add_child(big)
+		var cap := text(part[1], 14)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.add_theme_color_override("font_color", UI.DIM)
+		col.add_child(cap)
+		cell.add_child(col)
+		stats.add_child(cell)
+	p.add_child(stats)
+
+	# 這局用了什麼
+	for who in sim.party():
+		sim.swap(who)
+		var gear: Array = []
+		for w in sim.weapons:
+			gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w)])
+		var skills: Array = []
+		for s in sim.passives:
+			skills.append([s, str(sim.passives[s]), false])
+		var tag := "%dP " % (who + 1) if sim.party() > 1 else ""
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 18)
+		row.add_child(strip(tag + "武器", gear))
+		if not skills.is_empty():
+			row.add_child(strip("被動", skills))
+		p.add_child(row)
+		sim.swap(who)
+	var built: Array = []
+	for t in sim.towers:
+		var top: bool = t.lv >= D.TOWER_MAX_LV
+		built.append([t.kind, "★" if top else str(t.lv), top])
+	if built.is_empty():
+		var none := text("背上的塔　這局沒有蓋塔", 15)
+		none.add_theme_color_override("font_color", UI.DIM)
+		p.add_child(none)
+	else:
+		p.add_child(strip("背上的塔", built))
+
+	# 獸骨怎麼算的
+	var rule := ColorRect.new()
+	rule.color = UI.LINE
+	rule.custom_minimum_size = Vector2(0, 1)
+	p.add_child(rule)
+	var lines := bone_lines(sim, int(g.progress.jobs.get("農夫", 0)))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 2)
+	for i in lines.size():
+		var last: bool = i == lines.size() - 1
+		var what := text("獲得獸骨" if last else lines[i][0], 20 if last else 15)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		what.add_theme_color_override("font_color", UI.BRIGHT if last else UI.DIM)
+		grid.add_child(what)
+		var num := text("+%d　（現在共有 %d）" % [maxi(g.last_reward, 0), g.progress.bones] if last else lines[i][1], 20 if last else 15)
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		num.add_theme_color_override("font_color", UI.BRIGHT if last else UI.INK)
+		grid.add_child(num)
+	p.add_child(grid)
+
+	var more := PackedStringArray()
 	if sim.boss_killed:
-		lines += "\n\n打倒頭目%s！威脅等級升到 %d
-之後夜裡會混進%s，怪物也會更強" % [sim.boss_kind, g.progress.threat, D.BOSS_MINION]
+		more.append("打倒頭目%s！威脅等級升到 %d：之後夜裡會混進%s，怪物也會更強" % [sim.boss_kind, g.progress.threat, D.BOSS_MINION])
 	if not sim.rescued.is_empty():  # D-018 提議中
-		lines += "\n\n救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued))
+		more.append("救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued)))
 	if sim.citizens > 0:  # D-020 提議中
-		lines += "\n救回國民 %d 位，可以在收容所派工" % sim.citizens
-	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d\n帶回木頭 %d、石頭 %d（含伐木工、採石工）" % [maxi(g.last_reward, 0), g.progress.bones, g.last_haul[0], g.last_haul[1]], 20))
-	button(p, "回城鎮", g.enter_town)
+		more.append("救回國民 %d 位，可以在收容所派工" % sim.citizens)
+	more.append("帶回木頭 %d、石頭 %d（含伐木工、採石工）" % [g.last_haul[0], g.last_haul[1]])
+	if not more.is_empty():
+		p.add_child(text("\n".join(more), 15))
+
+	var go := HBoxContainer.new()
+	go.alignment = BoxContainer.ALIGNMENT_CENTER
+	go.add_theme_constant_override("separation", 12)
+	p.add_child(go)
+	var home := button(go, "回城鎮", g.enter_town)
+	home.custom_minimum_size.x = 200
+	var again := button(go, "再來一局", g.start_run)
+	again.custom_minimum_size.x = 200
+	again.set_meta("first", true)
+	UI.primary(again)
 	show_page("result")
+	# 巨獸倒下的那一刻手指通常還在按 (手把 A 是蓋塔): 先鎖一下再讓按鈕能按, 才不會沒看到結算就跳走
+	home.disabled = true
+	again.disabled = true
+	get_tree().create_timer(0.8).timeout.connect(func() -> void:
+		if is_instance_valid(again) and current == "result":
+			home.disabled = false
+			again.disabled = false
+			focus_first())
+	box_style.border_color = tone
+	veil.color = Color(0.12, 0.09, 0.0, 0.62) if won else Color(0.30, 0.0, 0.03, 0.78)
 
 
-# 城門說明: 行數多 (多人操作、頭目警告、威脅等級) 時字縮小, 城門頁才不會超出畫面
+# 一排小圖示, 前面一個小標題。items: [[名字, 右下角的字, 要不要金框], ...]
+func strip(title: String, items: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var head := text(title, 15)
+	head.add_theme_color_override("font_color", UI.DIM)
+	row.add_child(head)
+	for item: Array in items:
+		var c := Control.new()
+		c.custom_minimum_size = Vector2(36, 36)
+		c.tooltip_text = item[0]
+		c.draw.connect(func() -> void:
+			UI.icon(c, item[0], Vector2.ZERO, 36, UI.BRIGHT if item[2] else UI.LINE, item[2])
+			UI.outlined(c, Vector2(0, 34), item[1], 13, UI.BRIGHT if item[2] else UI.INK, HORIZONTAL_ALIGNMENT_RIGHT, 34))
+		row.add_child(c)
+	return row
+
+
+# 城門最上面和最下面的字。最下面那段在多人時行數多, 字縮小, 城門頁才不會超出畫面
 func fill_gate_note() -> void:
+	var head := "獸骨 %d　　" % g.progress.bones
+	if Meta.boss_next(g.progress):
+		head += "！這次最後一晚會遇到頭目「%s」，不打倒牠天不會亮" % Meta.boss_kind(g.progress)
+	else:
+		head += "再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
+	if g.progress.threat > 0:
+		head += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
+	gate_head.text = head
+	gate_head.add_theme_color_override("font_color", UI.DUSK if Meta.boss_next(g.progress) else UI.INK)
+	notes["英雄"].text = D.HEROES[g.progress.hero].note
+	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
+	notes["地圖"].text = D.MAPS[g.progress.map].note
 	gate_note.text = gate_text()
-	var lines := gate_note.text.count("\n") + 1
-	gate_note.add_theme_font_size_override("font_size", clampi(floori(GATE_NOTE_HEIGHT / (lines * 1.55)), 13, 20))
+	var count := gate_note.text.count("\n") + 1
+	gate_note.add_theme_font_size_override("font_size", clampi(floori(GATE_NOTE_HEIGHT / (count * 1.55)), 13, 15))
 
 
 func gate_text() -> String:
-	var t := "英雄：%s（%s）\n難度：%s（%s）\n地圖：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note, g.progress.map, D.MAPS[g.progress.map].note] + "國王，要派英雄出征嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n路上救回流落的國民；巨獸倒下就回到王城" % D.NIGHTS_TO_WIN
-	if Meta.boss_next(g.progress):
-		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % Meta.boss_kind(g.progress)
-	else:
-		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
-	if g.progress.threat > 0:
-		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
-	t += "\n\n人數：%d（按 F2 切換 1～4 人）" % g.players
+	var t := "跟著巨獸上路，撐過 %d 個夜晚就贏；巨獸倒下就回到王城\n人數：%d（按 F2 切換 1～4 人）" % [D.NIGHTS_TO_WIN, g.players]
 	if g.players == 1:  # 單人不用看多人操作, 城門頁才不會太高
 		return t
 	t += "\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵，Insert Home PageUp / Delete End PageDown 蓋塔（或 7 8 9 0 - =）\n手把：A B X Y LB RB 蓋塔、Start 暫停；手把先給 3P、4P，多的才給 2P\n%s\n隊友自動用和 1P 不同的英雄" % g.pad_text()
@@ -337,17 +596,19 @@ func gate_text() -> String:
 # 鐵匠鋪：每種要解鎖的武器一列
 func fill_smith() -> void:
 	var p := clear("smith")
-	p.add_child(text("獸骨 %d　解鎖後，升級時才會出現這種武器" % g.progress.bones, 18))
+	var head := text("獸骨 %d　　解鎖後，升級時才會出現這種武器" % g.progress.bones, 16)
+	head.add_theme_color_override("font_color", UI.BRIGHT)
+	p.add_child(head)
 	for w in D.UNLOCKS:
-		var row := HBoxContainer.new()
-		var info := text("%s：%s" % [w, D.WEAPONS[w]], 18)
-		info.custom_minimum_size.x = 440
-		row.add_child(info)
 		var owned: bool = g.progress.unlocked.has(w)
-		var b := button(row, "已解鎖" if owned else "%d 獸骨" % Meta.unlock_cost(g.progress, w), func() -> void:
+		var row := line_of([[w, 84, UI.GOLD], [D.WEAPONS[w], 470, UI.INK]])
+		row.add_child(icon(w, 36))
+		row.move_child(row.get_child(row.get_child_count() - 1), 0)
+		var b := small(row, "已解鎖" if owned else "%d 獸骨" % Meta.unlock_cost(g.progress, w), func() -> void:
 			g.unlock(w)
-			fill_smith())
-		b.custom_minimum_size.x = 140
+			fill_smith()
+			focus_row(p, w))
+		b.set_meta("row", w)
 		b.disabled = owned or g.progress.bones < Meta.unlock_cost(g.progress, w)
 		p.add_child(row)
 	button(p, "返回", back)
@@ -356,86 +617,101 @@ func fill_smith() -> void:
 # D-018 提議中 收容所：救回的人各開放一項強化; 還沒救到的只顯示怎麼救
 func fill_shelter() -> void:
 	var p := clear("shelter")
-	p.add_child(text("獸骨 %d　在野外救回的人會住在這裡，各自教你一招" % g.progress.bones, 18))
+	var head := text("獸骨 %d　　在野外救回的人會住在這裡，各自教你一招" % g.progress.bones, 16)
+	head.add_theme_color_override("font_color", UI.BRIGHT)
+	p.add_child(head)
 	for n in D.NPCS:
 		var info: Dictionary = D.NPCS[n]
-		var row := HBoxContainer.new()
 		var saved: bool = g.progress.rescued.has(n)
-		var label := text("%s　%s：%s" % [n, info.perk, info.perk_note] if saved else "？？？　%s" % info.how, 18)
-		label.custom_minimum_size.x = 520
-		row.add_child(label)
+		var row := line_of([[n, 56, UI.GOLD], ["%s：%s" % [info.perk, info.perk_note], 480, UI.INK]] if saved else [["？？？", 56, UI.DIM], [info.how, 480, UI.DIM]])
 		if saved:
 			var owned: bool = g.progress.perks.has(info.perk)
-			var b := button(row, "已學會" if owned else "%d 獸骨" % info.cost, func() -> void:
+			var b := small(row, "已學會" if owned else "%d 獸骨" % info.cost, func() -> void:
 				g.buy_perk(n)
-				fill_shelter())
-			b.custom_minimum_size.x = 140
+				fill_shelter()
+				focus_row(p, n))
+			b.set_meta("row", n)
 			b.disabled = owned or g.progress.bones < info.cost
 		p.add_child(row)
 	# D-020 提議中: 救回的國民派去工作
-	p.add_child(text("國民 %d 位（閒著 %d 位）　白天路邊被困的國民救回巨獸身邊就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 18))
+	var folk := text("國民 %d 位（閒著 %d 位）　　白天路邊被困的國民救回巨獸身邊就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 16)
+	folk.add_theme_color_override("font_color", UI.BRIGHT)
+	p.add_child(folk)
 	for job in D.JOBS:
-		var row := HBoxContainer.new()
-		var label := text("%s %d/%d：%s" % [job, g.progress.jobs.get(job, 0), D.JOB_MAX, D.JOBS[job]], 18)
-		label.custom_minimum_size.x = 520
-		row.add_child(label)
+		var row := line_of([[job, 56, UI.GOLD], ["%d/%d" % [g.progress.jobs.get(job, 0), D.JOB_MAX], 44, UI.INK], [D.JOBS[job], 300, UI.INK]])
+		row.get_child(2).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for change in [-1, 1]:
-			var b := button(row, "－" if change < 0 else "＋", func() -> void:
+			var b := small(row, "－" if change < 0 else "＋", func() -> void:
 				g.assign_job(job, change)
-				fill_shelter())
-			b.custom_minimum_size.x = 60
+				fill_shelter()
+				focus_row(p, "%s%d" % [job, change]), 60)
+			b.set_meta("row", "%s%d" % [job, change])
 			b.disabled = (Meta.idle(g.progress) <= 0 or g.progress.jobs.get(job, 0) >= D.JOB_MAX) if change > 0 else g.progress.jobs.get(job, 0) <= 0
 		p.add_child(row)
 	button(p, "返回", back)
 
 
-# 城門的選英雄：選中的打勾，沒解鎖的顯示價格
-func fill_heroes() -> void:
-	for c in hero_row.get_children():
-		hero_row.remove_child(c)
+# 城門的一排選項按鈕: 選中的那顆維持按下去的樣子 (金框)
+func option(row: HBoxContainer, label: String, chosen: bool, width: int, action: Callable) -> Button:
+	var b := button(row, label, action)
+	b.custom_minimum_size = Vector2(width, 40)
+	b.add_theme_font_size_override("font_size", 17)
+	b.toggle_mode = true
+	b.button_pressed = chosen
+	return b
+
+
+# 清掉一排按鈕; 回傳選取框原本是不是在這一排 (是的話重建後要放回選中的那顆, 手把才不會跳走)
+func empty(row: HBoxContainer) -> bool:
+	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var mine := held != null and row.is_ancestor_of(held)
+	for c in row.get_children():
+		row.remove_child(c)
 		c.queue_free()
+	return mine
+
+
+# 城門的選英雄：選中的亮起來，沒解鎖的顯示價格
+func fill_heroes() -> void:
+	var refocus := empty(hero_row)
 	for h in D.HEROES:
-		var label: String = "● " + h if g.progress.hero == h else h
-		if not Meta.has_hero(g.progress, h):
-			label = "%s（解鎖 %d 獸骨）" % [h, D.HEROES[h].cost]
-		var b := button(hero_row, label, func() -> void:
+		var has := Meta.has_hero(g.progress, h)
+		var b := option(hero_row, h if has else "%s（解鎖 %d 獸骨）" % [h, D.HEROES[h].cost], g.progress.hero == h, 200, func() -> void:
 			g.choose_hero(h)
 			fill_gate_note()
 			fill_heroes())
-		b.custom_minimum_size.x = 200
 		b.tooltip_text = D.HEROES[h].note
-		b.disabled = not Meta.has_hero(g.progress, h) and g.progress.bones < D.HEROES[h].cost
+		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
+		if refocus and g.progress.hero == h:
+			b.grab_focus()
 
 
-# 城門的選難度：困難要先過關一次
+# 城門的選地圖：黑潮沼澤要先過關一次
 func fill_map() -> void:
-	for c in map_row.get_children():
-		map_row.remove_child(c)
-		c.queue_free()
+	var refocus := empty(map_row)
 	for m in D.MAPS:
 		var open := Meta.has_map(g.progress, m)
-		var label: String = ("● " + m if g.progress.map == m else m) if open else m + "（過關一次後開放）"
-		var b := button(map_row, label, func() -> void:
+		var b := option(map_row, m if open else m + "（過關一次後開放）", g.progress.map == m, 304, func() -> void:
 			g.choose_map(m)
 			fill_gate_note()
 			fill_map())
-		b.custom_minimum_size.x = 300
 		b.disabled = not open
 		b.tooltip_text = D.MAPS[m].note
+		if refocus and g.progress.map == m:
+			b.grab_focus()
 
 
+# 城門的選難度：困難要先過關一次, 惡夢要先在困難過關
 func fill_difficulty() -> void:
-	for c in diff_row.get_children():
-		diff_row.remove_child(c)
-		c.queue_free()
+	var refocus := empty(diff_row)
 	for d in D.DIFFICULTIES:
 		var open := Meta.has_difficulty(g.progress, d)
-		var label: String = ("● " + d if g.progress.difficulty == d else d) if open else d + "（未開放）"
-		var b := button(diff_row, label, func() -> void:
+		var b := option(diff_row, d if open else d + "（未開放）", g.progress.difficulty == d, 148, func() -> void:
 			g.choose_difficulty(d)
 			fill_gate_note()
 			fill_difficulty())
-		b.custom_minimum_size.x = 150
 		b.disabled = not open
 		var after: String = D.DIFFICULTIES[d].after
 		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)
+		if refocus and g.progress.difficulty == d:
+			b.grab_focus()

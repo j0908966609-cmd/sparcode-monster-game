@@ -1,0 +1,175 @@
+extends RefCounted
+# 介面共用的顏色、小圖示、面板、條、按鈕樣式。戰鬥中的 HUD (view/hud.gd) 和選單 (view/menu.gd、view/cards.gd) 都用這一份, 看起來才一致
+
+const D := preload("res://data.gd")
+const Sprites := preload("res://view/sprites.gd")
+
+const INK := Color("f4ecd8")  # 一般文字
+const DIM := Color("a89f8c")  # 次要文字
+const GOLD := Color("e0a84e")  # 標題、重點
+const BRIGHT := Color("ffd45e")  # 選到的、共鳴、進化
+const BRONZE := Color("8a6a3a")  # 面板的細邊框
+const LINE := Color("4a3f36")  # 格子、按鈕平常的邊框
+const BG := Color(0.08, 0.06, 0.11)
+const WELL := Color("14101c")  # 條和格子的底
+const GOOD := Color("7dff6a")
+const BAD := Color("ff5a5a")
+const HP := Color("7dff6a")
+const BEAST := Color("ffb347")
+const XP := Color("6ab8ff")
+const FOOD := Color("5dffa0")
+const DAY := Color("ffd27a")
+const NIGHT := Color("b9a4ff")
+const DUSK := Color("ff9a4a")
+
+# 武器的小圖 (從素材圖裡挑的格子)。沒列的、或設定裡把素材圖關掉時, 用 MARK 的色塊加字
+const WEAPON_ICONS := {
+	"飛刀": {"sheet": "dungeon", "cell": Vector2i(7, 8)},  # 匕首
+	"旋斧": {"sheet": "dungeon", "cell": Vector2i(10, 9)},  # 雙面斧
+	"落雷": {"sheet": "dungeon", "cell": Vector2i(10, 10)},  # 藍色法杖
+	"火環": {"sheet": "creatures", "cell": Vector2i(5, 5)},  # 小火苗
+	"長矛": {"sheet": "dungeon", "cell": Vector2i(11, 10)},  # 細長的槍
+	"連鎖閃電": {"sheet": "dungeon", "cell": Vector2i(9, 10)},  # 紫色法杖
+	"毒池": {"sheet": "dungeon", "cell": Vector2i(6, 9)},  # 綠藥水 (和毒霧塔同一張)
+	"寒霜": {"sheet": "creatures", "cell": Vector2i(9, 5)},  # 小冰晶 (和冰霜塔同一張)
+	"血鐮": {"sheet": "town", "cell": Vector2i(9, 10), "tint": Color(1.0, 0.5, 0.55)},  # 鐮刀染紅
+	"隕石": {"sheet": "creatures", "cell": Vector2i(7, 5), "tint": Color(1.0, 0.7, 0.5)},  # 小石塊染橘
+	"聖光": {"sheet": "creatures", "cell": Vector2i(9, 8), "tint": Color(1.0, 0.92, 0.5)},  # 光球染金
+}
+# 沒有圖時畫的色塊: [一個字, 顏色]。被動一律用這個
+const MARK := {
+	"飛刀": ["刀", Color("d9d2c3")], "旋斧": ["斧", Color("c9a06a")], "落雷": ["雷", Color("b98cff")], "火環": ["火", Color("ff8a3d")],
+	"長矛": ["矛", Color("cfd6e0")], "連鎖閃電": ["電", Color("9f8cff")], "毒池": ["毒", Color("7fbf4a")], "寒霜": ["霜", Color("8fd8ff")],
+	"迴旋鏢": ["鏢", Color("d9b06a")], "血鐮": ["鐮", Color("e05a6a")], "隕石": ["隕", Color("e08a4a")], "聖光": ["聖", Color("ffe9a0")],
+	"力量": ["力", Color("e8744e")], "腳程": ["腳", Color("7fd0a0")], "磁力": ["磁", Color("d07ad0")], "護甲": ["甲", Color("aab4c4")],
+	"急速": ["速", Color("ffd45e")], "回復": ["回", Color("7dff6a")], "體魄": ["體", Color("ff8a8a")], "專注": ["專", Color("6ab8ff")],
+	"烤肉": ["肉", Color("c98a5a")], "養分包": ["養", Color("5dffa0")], "獸骨": ["骨", Color("f4ecd8")],
+	"箭塔": ["箭", Color("d9d2c3")], "砲塔": ["砲", Color("9a9fae")], "冰霜塔": ["冰", Color("8fd8ff")], "雷塔": ["雷", Color("b98cff")],
+	"毒霧塔": ["毒", Color("7fbf4a")], "修補塔": ["補", Color("f2f2f2")],
+	"獵人": ["獵", Color("4aa3ff")], "鬥士": ["鬥", Color("e0a84e")], "術士": ["術", Color("b07ae0")], "巨獸": ["獸", Color("ffb347")],
+}
+
+static var icons := {}  # 名字 -> 素材圖的哪一格 (第一次用到時從上面和 view/sprites.gd 的表整理出來)
+static var look: Theme
+
+
+static func font() -> Font:
+	return ThemeDB.fallback_font
+
+
+# 這個名字的小圖在素材圖的哪一格; 沒有 (或素材圖關掉) 回傳空字典
+static func sprite_of(id: String) -> Dictionary:
+	if icons.is_empty():
+		for w in WEAPON_ICONS:
+			icons[w] = WEAPON_ICONS[w]
+		for table: Dictionary in [Sprites.TOWERS, Sprites.HEROES]:
+			for k in table:
+				icons[k] = {"sheet": table[k].sheet, "cell": table[k].cell}  # 不要原本給戰場用的位移
+		if Sprites.PICKUPS.has("烤肉"):
+			icons["烤肉"] = {"sheet": Sprites.PICKUPS["烤肉"].sheet, "cell": Sprites.PICKUPS["烤肉"].cell}
+		if Sprites.ITEMS.has("養分"):
+			icons["養分包"] = {"sheet": Sprites.ITEMS["養分"].sheet, "cell": Sprites.ITEMS["養分"].cell, "tint": Sprites.ITEMS["養分"].get("tint", Color.WHITE)}
+	return Sprites.pick(icons, id)
+
+
+# 一格小圖示, 左上角在 at, 邊長 px。gold: 進化過的武器, 圖外面多一圈金邊
+static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE, gold := false) -> void:
+	var r := Rect2(at, Vector2(px, px))
+	c.draw_rect(r, WELL)
+	var img := sprite_of(id)
+	if not img.is_empty():
+		var scale := maxi(1, int((px - 2.0) / Sprites.CELL))
+		if gold:
+			Sprites.rim(c, img, r.get_center(), false, BRIGHT, float(maxi(1, scale / 2)), scale)
+		Sprites.put(c, img, r.get_center(), false, Color.WHITE, false, scale)
+	else:
+		var m: Array = MARK.get(id, [id.left(1), INK])
+		var color: Color = BRIGHT if gold else m[1]
+		c.draw_rect(r.grow(-2.0), Color(color, 0.16))
+		var size := int(px * 0.56)
+		c.draw_string(font(), at + Vector2(0, px * 0.5 + size * 0.36).round(), m[0], HORIZONTAL_ALIGNMENT_CENTER, px, size, color)
+	frame(c, r, rim)
+
+
+# 空心框: 用四條實心的邊畫, 細線才不會糊
+static func frame(c: CanvasItem, r: Rect2, color: Color, w := 1.0) -> void:
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, w)), color)
+	c.draw_rect(Rect2(r.position + Vector2(0, r.size.y - w), Vector2(r.size.x, w)), color)
+	c.draw_rect(Rect2(r.position + Vector2(0, w), Vector2(w, r.size.y - w * 2.0)), color)
+	c.draw_rect(Rect2(r.position + Vector2(r.size.x - w, w), Vector2(w, r.size.y - w * 2.0)), color)
+
+
+# 深色面板: 外面一圈暗邊, 裡面一條細的銅色線
+static func panel(c: CanvasItem, r: Rect2, border := BRONZE, alpha := 0.86) -> void:
+	c.draw_rect(r, Color(BG, alpha))
+	frame(c, r, Color(WELL, 0.9), 2.0)
+	frame(c, r.grow(-2.0), border)
+
+
+# 一條量表: 深色底、填色、上緣一條亮線 (看起來有厚度)、外框
+static func bar(c: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
+	c.draw_rect(r, WELL)
+	var w := floorf((r.size.x - 2.0) * clampf(ratio, 0.0, 1.0))
+	if w > 0.0:
+		c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(w, r.size.y - 2.0)), color)
+		c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(w, 2.0)), color.lightened(0.35))
+	frame(c, r, Color(0, 0, 0, 0.7))
+
+
+static func label(c: CanvasItem, at: Vector2, s: String, size: int, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	c.draw_string(font(), at, s, align, width, size, color)
+
+
+# 有深色描邊的字: 直接畫在戰場上面也看得清楚
+static func outlined(c: CanvasItem, at: Vector2, s: String, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	c.draw_string_outline(font(), at, s, align, width, size, maxi(4, size / 4), Color(0.07, 0.05, 0.1, color.a))
+	c.draw_string(font(), at, s, align, width, size, color)
+
+
+# ---- 選單的按鈕樣式 ----
+
+static func flat(bg: Color, border: Color, width := 2, pad := 10.0) -> StyleBoxFlat:  # 邊框 2 像素: 視窗縮小時 1 像素的線會斷掉
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(width)
+	s.set_content_margin_all(pad)
+	s.content_margin_top = pad * 0.6
+	s.content_margin_bottom = pad * 0.6
+	return s
+
+
+# 選單整體的樣式: 直角、細邊框; 滑鼠移上去邊框變金色, 鍵盤和手把選到的多一圈亮金框
+static func theme() -> Theme:
+	if look != null:
+		return look
+	look = Theme.new()
+	var ring := flat(Color(0, 0, 0, 0), BRIGHT, 2)
+	ring.draw_center = false
+	ring.set_expand_margin_all(4.0)
+	for kind in ["Button", "CheckButton"]:
+		look.set_stylebox("normal", kind, flat(Color("1d1826"), LINE))
+		look.set_stylebox("hover", kind, flat(Color("2c2333"), GOLD))
+		look.set_stylebox("pressed", kind, flat(Color("47341f"), BRIGHT))
+		look.set_stylebox("hover_pressed", kind, flat(Color("543d22"), BRIGHT))
+		look.set_stylebox("disabled", kind, flat(Color("15121b"), Color("2c2731")))
+		look.set_stylebox("focus", kind, ring)
+		look.set_color("font_color", kind, INK)
+		look.set_color("font_hover_color", kind, BRIGHT)
+		look.set_color("font_focus_color", kind, BRIGHT)
+		look.set_color("font_pressed_color", kind, BRIGHT)
+		look.set_color("font_hover_pressed_color", kind, BRIGHT)
+		look.set_color("font_disabled_color", kind, Color("6b6470"))
+	look.set_color("font_color", "Label", INK)
+	var tip := flat(Color("14101c"), BRONZE, 2, 8.0)
+	look.set_stylebox("panel", "TooltipPanel", tip)
+	look.set_color("font_color", "TooltipLabel", INK)
+	return look
+
+
+# 主要的按鈕 (出城、再來一局、繼續): 底色偏暖, 一眼看得出是下一步
+static func primary(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", flat(Color("3d2c1c"), GOLD))
+	b.add_theme_stylebox_override("hover", flat(Color("54391f"), BRIGHT))
+	b.add_theme_stylebox_override("pressed", flat(Color("6a4722"), BRIGHT))
+	b.add_theme_color_override("font_color", BRIGHT)
