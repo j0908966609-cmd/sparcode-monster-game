@@ -281,7 +281,7 @@ func dusk() -> void:
 	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
 		Enemies.add(self, boss_kind, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
-		sounds.append("dusk")
+		sounds.append("boss")
 
 
 func boss() -> Enemy:

@@ -17,14 +17,14 @@ static func open_near(s: Sim) -> void:
 
 # 有湊齊條件的武器就進化一把; 沒有就隨機升級身上已有的武器或被動 (有機率一次 3 個); 都滿了給養分
 static func open(s: Sim) -> void:
-	s.sounds.append("level")
+	s.sounds.append("chest")
 	var ready: Array = s.weapons.keys().filter(func(w: String) -> bool: return Weapons.can_evolve(s, w))
 	if not ready.is_empty():
 		var w: String = ready[s.rng.randi() % ready.size()]
 		Weapons.evolve(s, w)
 		s.bursts.append([s.hero, 320.0, Color(1.0, 0.83, 0.37), 0.7])
 		s.quake = maxf(s.quake, 10.0)
-		s.sounds.append("boom")
+		s.sounds.append("evolve")
 		s.loot.append("%s 進化成 %s" % [w, D.EVOLVED[w][0]])
 		return
 	s.bursts.append([s.hero, 160.0, Color(1.0, 0.83, 0.37), 0.5])
