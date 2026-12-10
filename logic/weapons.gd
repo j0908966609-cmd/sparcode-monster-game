@@ -74,6 +74,12 @@ static func attack(s: Sim, delta: float) -> void:
 			meteor(s, w, lv)
 		elif w == "聖光":
 			holy(s, w, lv)
+		elif w == "十字弩":
+			crossbow(s, w, lv)
+		elif w == "震地錘":
+			hammer(s, w, lv)
+		elif w == "旋風":
+			whirlwind(s, w, lv)
 		elif w == "旋斧":
 			s.weapon_cd[w] = 0.35
 			var reach := axe_reach(s)
@@ -333,3 +339,63 @@ static func holy(s: Sim, w: String, lv: int) -> void:
 			Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * power_of(s, w))
 	s.bursts.append([s.beast, reach, Color(1.0, 0.95, 0.6), 0.25, look(s, w)])
 	s.sounds.append("holy")
+
+
+# 十字弩: 朝上下左右 (不用瞄準) 射穿透的弩箭, 線上的怪全中; 進化 (八方弩) 八個方向
+static func crossbow(s: Sim, w: String, lv: int) -> void:
+	var length := 260.0 + 20.0 * lv
+	if Enemies.nearest(s, s.hero, length) == null:
+		return
+	s.weapon_cd[w] = 1.1
+	for i in (8 if evolved(s, w) else 4):
+		var dir := Vector2.RIGHT.rotated(TAU * i / (8.0 if evolved(s, w) else 4.0))
+		s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
+		for e in s.enemies.duplicate():
+			var off: Vector2 = e.pos - s.hero
+			var along := off.dot(dir)
+			if along > 0.0 and along < length and absf(off.cross(dir)) < 22.0:
+				Enemies.hurt(s, e, (10.0 + 3.0 * (lv - 1)) * power_of(s, w), s.hero)
+	s.sounds.append("spear")
+
+
+# 震地錘: 打身邊的怪並讓牠們停住一下 (頭目不會停); 進化 (地裂) 範圍更大、停更久、敲更快
+static func hammer(s: Sim, w: String, lv: int) -> void:
+	var big := evolved(s, w)
+	var reach := 90.0 + 8.0 * lv + (50.0 if big else 0.0)
+	if Enemies.nearest(s, s.hero, reach) == null:
+		return
+	s.weapon_cd[w] = 1.8 if big else 2.6
+	var stop := (0.4 + 0.05 * lv) * (2.0 if big else 1.0)
+	for e in s.enemies.duplicate():
+		if s.hero.distance_to(e.pos) < reach:
+			Enemies.hurt(s, e, (12.0 + 4.0 * (lv - 1)) * power_of(s, w))
+			if not D.BOSSES.has(e.kind):
+				e.freeze = maxf(e.freeze, stop)
+	s.bursts.append([s.hero, reach, Color(0.85, 0.75, 0.55), 0.25, look(s, w)])
+	s.quake = maxf(s.quake, 3.0)
+	s.sounds.append("nova")
+
+
+# 旋風: 在英雄附近 (380 以內) 怪最密集的地方颳旋風, 把範圍內的怪往中間捲 (精英、頭目不會被捲) 並打傷; 進化 (龍捲) 兩道、範圍更大
+static func whirlwind(s: Sim, w: String, lv: int) -> void:
+	var near := s.enemies.filter(func(e: Sim.Enemy) -> bool: return s.hero.distance_to(e.pos) < 380.0)
+	if near.is_empty():
+		return
+	var big := evolved(s, w)
+	var reach := 110.0 + 8.0 * lv + (40.0 if big else 0.0)
+	s.weapon_cd[w] = 3.0
+	var picked: Array = []
+	var crowd := Crowd.new(near, reach)
+	for i in (2 if big else 1):
+		var best: Sim.Enemy = crowd.densest(near, picked)
+		if best == null:
+			break
+		var at := best.pos
+		picked.append(at)
+		s.bursts.append([at, reach, Color(0.75, 0.9, 0.85), 0.35, look(s, w)])
+		for e in s.enemies.duplicate():
+			if e.pos.distance_to(at) < reach:
+				Enemies.hurt(s, e, (6.0 + 2.0 * (lv - 1)) * power_of(s, w))
+				if not e.elite and not D.BOSSES.has(e.kind) and e.pos.distance_to(at) > 8.0:
+					e.kb = e.pos.direction_to(at) * minf(260.0, e.pos.distance_to(at) * 4.0)
+	s.sounds.append("frost")

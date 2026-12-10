@@ -312,6 +312,35 @@ func _initialize() -> void:
 	var by_hero := add(s, "重甲", s.hero + Vector2(50, 0), 999.0)
 	s.attack(0.01)
 	check(s.beast_hp == 104.5 and by_beast.hp < 999.0 and by_hero.hp == 999.0, "聖光打巨獸身邊的怪、幫巨獸補血, 英雄走遠也照樣")
+	s = fresh()
+	s.weapons = {"十字弩": 1}
+	var bolt_up := add(s, "重甲", s.hero + Vector2(0, -150), 999.0)
+	var bolt_row := add(s, "重甲", s.hero + Vector2(250, 0), 999.0)
+	var bolt_slant := add(s, "重甲", s.hero + Vector2(150, 150), 999.0)
+	s.attack(0.01)
+	check(bolt_up.hp < 999.0 and bolt_row.hp < 999.0 and bolt_slant.hp == 999.0, "十字弩只射上下左右, 斜的打不到")
+	s.weapon_cd["十字弩"] = 0.0
+	s.evolved["十字弩"] = true
+	s.attack(0.01)
+	check(bolt_slant.hp < 999.0, "八方弩斜的也射得到")
+	s = fresh()
+	s.weapons = {"震地錘": 1}
+	var hammer_hit := add(s, "重甲", s.hero + Vector2(60, 0), 999.0)
+	var hammer_far := add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
+	s.attack(0.01)
+	check(hammer_hit.hp < 999.0 and hammer_hit.freeze > 0.0 and hammer_far.hp == 999.0 and hammer_far.freeze == 0.0, "震地錘打身邊的怪, 讓牠停住")
+	s = fresh()
+	s.weapons = {"旋風": 1}
+	var wind_mid := s.hero + Vector2(200, 0)
+	var wind_pack: Array = []
+	for i in 4:
+		wind_pack.append(add(s, "重甲", wind_mid + Vector2(0, 20 * i), 999.0))
+	var wind_edge := add(s, "重甲", wind_mid + Vector2(90, 30), 999.0)
+	var wind_gap := wind_edge.pos.distance_to(wind_mid)
+	s.attack(0.01)
+	for i in 3:
+		s.step(0.02, Vector2.ZERO)
+	check(wind_edge.hp < 999.0 and wind_edge.pos.distance_to(wind_mid) < wind_gap, "旋風颳在怪最密集的地方, 把旁邊的怪往中間捲")
 	# 連鎖閃電、毒池、寒霜
 	s = fresh()
 	s.weapons = {"連鎖閃電": 1}

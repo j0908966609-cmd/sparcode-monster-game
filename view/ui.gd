@@ -41,12 +41,15 @@ const WEAPON_ICONS := {
 	"血鐮": {"sheet": "town", "cell": Vector2i(9, 10), "tint": Color(1.0, 0.5, 0.55)},  # 鐮刀染紅
 	"隕石": {"sheet": "creatures", "cell": Vector2i(7, 5), "tint": Color(1.0, 0.7, 0.5)},  # 小石塊染橘
 	"聖光": {"sheet": "creatures", "cell": Vector2i(9, 8), "tint": Color(1.0, 0.92, 0.5)},  # 光球染金
+	"十字弩": {"sheet": "town", "cell": Vector2i(10, 9)},  # 弓
+	"震地錘": {"sheet": "dungeon", "cell": Vector2i(9, 9)},  # 大錘
+	"旋風": {"sheet": "creatures", "cell": Vector2i(8, 4)},  # 龍捲風
 }
 # 沒有圖時畫的色塊: [一個字, 顏色]。被動一律用這個
 const MARK := {
 	"飛刀": ["刀", Color("d9d2c3")], "旋斧": ["斧", Color("c9a06a")], "落雷": ["雷", Color("b98cff")], "火環": ["火", Color("ff8a3d")],
 	"長矛": ["矛", Color("cfd6e0")], "連鎖閃電": ["電", Color("9f8cff")], "毒池": ["毒", Color("7fbf4a")], "寒霜": ["霜", Color("8fd8ff")],
-	"迴旋鏢": ["鏢", Color("d9b06a")], "血鐮": ["鐮", Color("e05a6a")], "隕石": ["隕", Color("e08a4a")], "聖光": ["聖", Color("ffe9a0")],
+	"迴旋鏢": ["鏢", Color("d9b06a")], "血鐮": ["鐮", Color("e05a6a")], "隕石": ["隕", Color("e08a4a")], "聖光": ["聖", Color("ffe9a0")], "十字弩": ["弩", Color("c9a06a")], "震地錘": ["錘", Color("b0a080")], "旋風": ["風", Color("bfe6d8")],
 	"力量": ["力", Color("e8744e")], "腳程": ["腳", Color("7fd0a0")], "磁力": ["磁", Color("d07ad0")], "護甲": ["甲", Color("aab4c4")],
 	"急速": ["速", Color("ffd45e")], "回復": ["回", Color("7dff6a")], "體魄": ["體", Color("ff8a8a")], "專注": ["專", Color("6ab8ff")], "築塔": ["築", Color("c9a06a")], "守護": ["守", Color("ffb347")],
 	"烤肉": ["肉", Color("c98a5a")], "養分包": ["養", Color("5dffa0")], "獸骨": ["骨", Color("f4ecd8")],
