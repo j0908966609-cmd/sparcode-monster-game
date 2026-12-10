@@ -121,6 +121,9 @@ var stone := 0
 var map: String = D.MAP  # 這局的地圖 (遊戲出城時照城門選的; reset 回預設)
 var mud: Array[Vector2] = []  # 黑潮沼澤的泥沼中心, 照 x 排好
 var mud_x := 0.0  # 泥沼長到哪裡了
+var vents: Array[Vector2] = []  # 灰燼荒原的火裂縫中心, 照 x 排好
+var vent_x := 0.0
+var vent_clock := 0.0  # 這一輪過了幾秒 (logic/terrain.gd 的 vent_state)
 var gems: Array[Vector2] = []  # 經驗
 var orbs: Array[Vector2] = []  # 養分
 var zones: Array[Dictionary] = []  # 毒池 {pos, r, t, dps, tick}
@@ -220,6 +223,9 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	map = D.MAP
 	mud.clear()
 	mud_x = beast.x - 1600.0
+	vents.clear()
+	vent_x = beast.x - 1600.0
+	vent_clock = 0.0
 	zones = []
 	pickups = []
 	fill_cd = 0.0
@@ -249,6 +255,7 @@ func step(delta: float, move: Vector2) -> void:
 		beast.x += D.BEAST_PACE * delta
 		Gather.grow_ahead(self)
 	Terrain.grow(self)
+	Terrain.burn(self, delta)
 
 	Hero.move(self, delta, move)
 	for p in range(1, party()):
