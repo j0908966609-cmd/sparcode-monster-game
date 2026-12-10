@@ -6,6 +6,7 @@ const Sim := preload("res://sim.gd")
 const Sfx := preload("res://sfx.gd")
 const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
+const Night := preload("res://view/night.gd")
 const Meta := preload("res://logic/meta.gd")
 const Menu := preload("res://view/menu.gd")
 const Town := preload("res://view/town.gd")
@@ -57,7 +58,9 @@ func _ready() -> void:
 	add_child(back)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.color = Color(0.05, 0.03, 0.15, 0.0)
+	shade.color = Color(0.05, 0.03, 0.15, 1.0)
+	shade.visible = false
+	Night.setup(shade)
 	back.add_child(shade)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
@@ -373,10 +376,10 @@ func _process(delta: float) -> void:
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)).round() * sim.quake
 	var dark := 0.0
 	if sim.night:
-		dark = 0.45
+		dark = 1.0
 	elif sim.clock < 8.0:
-		dark = 0.45 * (1.0 - sim.clock / 8.0)  # 黃昏
-	shade.color.a = dark
+		dark = 1.0 - sim.clock / 8.0  # 黃昏
+	Night.update(self, shade, dark if started else 0.0, Time.get_ticks_msec() / 1000.0)
 	Hud.update(self)
 	hud.queue_redraw()
 	queue_redraw()
