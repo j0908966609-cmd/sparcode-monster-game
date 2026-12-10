@@ -48,7 +48,10 @@ static func world(g: Game) -> void:
 		if p.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 			continue
 		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
-		if c.get("kind", "") == "樹":  # D-025 提議中 (範本): 樹和石頭先用程式畫
+		var raw: Dictionary = Sprites.pick(Sprites.ITEMS, c.get("kind", "")) if c.has("kind") else {}
+		if not raw.is_empty():  # D-025 提議中: 樹、石頭用素材圖; 素材圖關著才畫下面的色塊
+			Sprites.put(g, raw, p)
+		elif c.get("kind", "") == "樹":
 			g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 			g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
 			g.draw_circle(p + Vector2(-9, -12), 13, Color("3a8f45"))

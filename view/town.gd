@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
+const Sprites := preload("res://view/sprites.gd")  # 建築、地面、國王用素材包的格子拼 (設定的「素材圖」關著才畫色塊)
 
 # 名稱, 位置 x, 牆色, 選單頁
 const MENUS := [
@@ -177,6 +178,23 @@ func paint() -> void:
 		var hx := i * 420.0 - fmod(view_x * 0.3, 420.0) - 200.0
 		scene.draw_colored_polygon(PackedVector2Array([Vector2(hx, gy), Vector2(hx + 210, s.y * 0.42), Vector2(hx + 420, gy)]), Color("3a3352"))
 	scene.draw_rect(Rect2(0, gy, s.x, s.y - gy), Color("4d5e38"))  # 地面
+	var use_art := art()
+	if use_art:
+		var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
+		var x0 := -fmod(view_x, px) + px / 2.0
+		var row := 0
+		while gy + row * px < s.y:  # 最上面一排是路, 下面鋪草地
+			var x := x0
+			while x < s.x + px:
+				prop("路" if row == 0 else "草地", Vector2(x, gy + (row + 0.5) * px))
+				x += px
+			row += 1
+		var tx := 120.0
+		while tx < D.TOWN_W:  # 背景的樹
+			if absf(tx - view_x - s.x / 2.0) < s.x:
+				prop("大樹", Vector2(tx - view_x, gy - 96))
+				prop("大樹幹", Vector2(tx - view_x, gy - 32))
+			tx += 330.0
 	var here := near()
 	for b in MENUS:
 		house(b[1] - view_x, b[2], shut(b[0]), b[0])
@@ -194,28 +212,51 @@ func paint() -> void:
 	scene.draw_rect(Rect2(-view_x, gy - 220, 8, 220), Color("1d1626"))
 	# 國王
 	var kx := king - view_x
+	if use_art:
+		Sprites.put(scene, Sprites.TOWN_PROPS["國王"], Vector2(kx, gy - 32), king_left)
+		scene.draw_colored_polygon(PackedVector2Array([Vector2(kx - 11, gy - 62), Vector2(kx - 11, gy - 74), Vector2(kx - 5, gy - 67), Vector2(kx, gy - 77), Vector2(kx + 5, gy - 67), Vector2(kx + 11, gy - 74), Vector2(kx + 11, gy - 62)]), Color("ffd45e"))  # 王冠 (素材包裡沒有國王)
+	else:
+		draw_king(kx, gy)
+	# 旁邊建築的提示
+	if here != "":
+		hint_box(here, s)
+
+
+func draw_king(kx: float, gy: float) -> void:
 	scene.draw_rect(Rect2(kx - 14, gy - 46, 28, 46), Color("6a3fb0"))  # 披風
 	scene.draw_circle(Vector2(kx, gy - 58), 13, Color("f0c9a0"))
 	scene.draw_colored_polygon(PackedVector2Array([Vector2(kx - 13, gy - 68), Vector2(kx - 13, gy - 82), Vector2(kx - 6, gy - 74), Vector2(kx, gy - 86), Vector2(kx + 6, gy - 74), Vector2(kx + 13, gy - 82), Vector2(kx + 13, gy - 68)]), Color("ffd45e"))  # 王冠
 	scene.draw_circle(Vector2(kx + (-5 if king_left else 5), gy - 60), 2.5, Color("1d1626"))
-	# 旁邊建築的提示
-	if here != "":
-		var x: float = (D.TOWN_BUILDS[here].x if D.TOWN_BUILDS.has(here) else MENUS.filter(func(b: Array) -> bool: return b[0] == here)[0][1]) - view_x
-		var red := Time.get_ticks_msec() < deny_until
-		var lines := prompt(here).split("\n")
-		var w := 0.0
-		for line in lines:
-			w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
-		var box := Rect2(x - w / 2.0 - 12, gy - SIZE.y - 130, w + 24, 14 + 24 * lines.size())
-		box.position.x = clampf(box.position.x, 8.0, s.x - box.size.x - 8.0)
-		scene.draw_rect(box, Color(0.08, 0.06, 0.11, 0.9))
-		scene.draw_rect(box, Color("ff6a6a") if red else Color("e0a84e"), false, 2.0)
-		for i in lines.size():
-			scene.draw_string(font, box.position + Vector2(12, 26 + 24 * i), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ff8a8a") if red and i == 0 else Color("f4ecd8"))
+
+
+func hint_box(here: String, s: Vector2) -> void:
+	var font := ThemeDB.fallback_font
+	var gy := ground_y()
+	var x: float = (D.TOWN_BUILDS[here].x if D.TOWN_BUILDS.has(here) else MENUS.filter(func(b: Array) -> bool: return b[0] == here)[0][1]) - view_x
+	var red := Time.get_ticks_msec() < deny_until
+	var lines := prompt(here).split("\n")
+	var w := 0.0
+	for line in lines:
+		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	var box := Rect2(x - w / 2.0 - 12, gy - SIZE.y - 130, w + 24, 14 + 24 * lines.size())
+	box.position.x = clampf(box.position.x, 8.0, s.x - box.size.x - 8.0)
+	scene.draw_rect(box, Color(0.08, 0.06, 0.11, 0.9))
+	scene.draw_rect(box, Color("ff6a6a") if red else Color("e0a84e"), false, 2.0)
+	for i in lines.size():
+		scene.draw_string(font, box.position + Vector2(12, 26 + 24 * i), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ff8a8a") if red and i == 0 else Color("f4ecd8"))
 
 
 func house(x: float, color: Color, locked: bool, name: String) -> void:
 	var gy := ground_y()
+	if art():
+		stack(Sprites.TOWN_HOUSES[name], x)
+		if name == "鐵匠鋪":
+			prop("鐵砧", Vector2(x + 100, gy - 24))
+		if locked:  # 還沒開放: 蓋一層暗色
+			var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
+			scene.draw_rect(Rect2(x - px * 1.5, gy - px * 4, px * 3, px * 4), Color(0.1, 0.08, 0.15, 0.6))
+		label(x, gy + 26, name)
+		return
 	var wall_color: Color = color.darkened(0.45) if locked else color
 	var body := Rect2(Vector2(x, gy) - Vector2(SIZE.x / 2, SIZE.y), SIZE)
 	scene.draw_rect(body, wall_color)
@@ -227,18 +268,32 @@ func house(x: float, color: Color, locked: bool, name: String) -> void:
 	label(x, gy + 26, name)
 
 
-# 還沒蓋的空地: 木樁和地基線
+# 還沒蓋的空地: 圍欄 (素材圖關著時畫木樁和地基線)
 func plot(x: float, id: String) -> void:
 	var gy := ground_y()
-	for i in 5:
-		scene.draw_rect(Rect2(x - 90 + i * 42, gy - 26, 8, 26), Color("8a6a46"))
-	scene.draw_line(Vector2(x - 90, gy - 18), Vector2(x + 90, gy - 18), Color("c9b48a"), 2.0)
+	if art():
+		prop("柵欄左", Vector2(x - 72, gy - 24))
+		prop("柵欄", Vector2(x - 24, gy - 24))
+		prop("柵欄", Vector2(x + 24, gy - 24))
+		prop("柵欄右", Vector2(x + 72, gy - 24))
+		prop("告示牌", Vector2(x, gy - 72))
+	else:
+		for i in 5:
+			scene.draw_rect(Rect2(x - 90 + i * 42, gy - 26, 8, 26), Color("8a6a46"))
+		scene.draw_line(Vector2(x - 90, gy - 18), Vector2(x + 90, gy - 18), Color("c9b48a"), 2.0)
 	label(x, gy + 26, "空地：" + id)
 
 
 # 伐木場、採石場: 等級越高堆得越多
 func yard(x: float, id: String, lv: int) -> void:
 	var gy := ground_y()
+	if art():
+		stack(Sprites.TOWN_HOUSES[id], x - 40)
+		prop("斧頭" if id == "伐木場" else "鎬", Vector2(x - 40, gy - 168))
+		for i in lv * 2:  # 木頭或石頭堆
+			prop("木頭" if id == "伐木場" else "石頭", Vector2(x + 50 + (i % 2) * 44, gy - 24 - (i / 2) * 40))
+		label(x, gy + 26, "%s Lv%d" % [id, lv])
+		return
 	scene.draw_rect(Rect2(x - 80, gy - 90, 110, 90), Color("7a5a3a") if id == "伐木場" else Color("6b6b74"))
 	scene.draw_colored_polygon(PackedVector2Array([Vector2(x - 92, gy - 90), Vector2(x - 25, gy - 130), Vector2(x + 42, gy - 90)]), Color("3a2a22"))
 	for i in lv * 2:  # 木頭或石頭堆
@@ -254,6 +309,13 @@ func yard(x: float, id: String, lv: int) -> void:
 # 城牆: 等級越高越高
 func wall(x: float, lv: int) -> void:
 	var gy := ground_y()
+	if art():
+		var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
+		for r in lv + 1:
+			for i in 4:
+				prop("城垛" if r == lv else "牆", Vector2(x + (i - 1.5) * px, gy - px * (r + 0.5)))
+		label(x, gy + 26, "城牆 Lv%d" % lv)
+		return
 	var h := 50.0 + 40.0 * lv
 	scene.draw_rect(Rect2(x - 100, gy - h, 200, h), Color("7a7a84"))
 	for i in 5:  # 城垛
@@ -264,4 +326,26 @@ func wall(x: float, lv: int) -> void:
 
 
 func label(x: float, y: float, text: String) -> void:
+	scene.draw_string_outline(ThemeDB.fallback_font, Vector2(x - 100, y), text, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, 6, Color("1d1626"))
 	scene.draw_string(ThemeDB.fallback_font, Vector2(x - 100, y), text, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color("f4ecd8"))
+
+
+# ---- 素材圖 ----
+
+func art() -> bool:
+	Sprites.on = g.settings.get("sprites", false)
+	return Sprites.sheet("town") != null
+
+
+func prop(id: String, at: Vector2, flip := false) -> void:
+	Sprites.put(scene, Sprites.TOWN_PROPS[id], at, flip)
+
+
+# 一列列格子由下往上疊, 最下面一列貼地, 以 x 為中心
+func stack(rows: Array, x: float, sheet := "town") -> void:
+	var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
+	var gy := ground_y()
+	for r in rows.size():
+		var row: Array = rows[rows.size() - 1 - r]
+		for i in row.size():
+			Sprites.put(scene, {"sheet": sheet, "cell": row[i], "scale": Sprites.TOWN_SCALE}, Vector2(x + (i - (row.size() - 1) / 2.0) * px, gy - px * (r + 0.5)))
