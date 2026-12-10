@@ -66,7 +66,7 @@ static func overlay(g: Game) -> void:
 	meter(c, font, Vector2(22, 52), "巨獸", sim.beast_hp, sim.beast_max, Color("ffb347"))
 	meter(c, font, Vector2(22, 82), "Lv%d" % sim.level, sim.xp, sim.need(), Color("6ab8ff"))
 	c.draw_string(font, Vector2(22, 128), "身上養分 %d　背上養分 %d" % [sim.carried, sim.stored], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("f4ecd8"))
-	c.draw_string(font, Vector2(22, 188), "擊殺 %d　重抽 %d" % [sim.kills, sim.rerolls], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4ecd8"))
+	c.draw_string(font, Vector2(22, 188), "擊殺 %d　重抽 %d　木頭 %d　石頭 %d" % [sim.kills, sim.rerolls, sim.wood, sim.stone], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f4ecd8"))
 	var gear := PackedStringArray()
 	for w in sim.weapons:
 		var mark := "◆" if Resonance.weapon_mul(sim, w) > 1.0 else ""  # 正在和塔共鳴

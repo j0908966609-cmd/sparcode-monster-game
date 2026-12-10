@@ -39,8 +39,9 @@ var was_night := false
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}}
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}}  # wood、stone、build: D-025 提議中
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
@@ -100,6 +101,9 @@ func start_run() -> void:
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
 	sim.stored += D.MINE_STORED * int(progress.jobs.get("礦工", 0))  # D-020 提議中: 礦工
+	var wall: int = progress.build.get("城牆", 0)  # D-025 提議中: 王城的城牆讓巨獸更耐打
+	sim.beast_max *= 1.0 + D.WALL_HP * wall
+	sim.beast_hp = sim.beast_max
 	if players > 1:
 		sim.add_mates(players - 1)
 	last_reward = -1
@@ -177,6 +181,11 @@ func load_progress() -> void:
 		var jobs = cfg.get_value("meta", "jobs", {})
 		if jobs is Dictionary:
 			progress.jobs = jobs
+		progress.wood = int(cfg.get_value("meta", "wood", 0))  # D-025 提議中
+		progress.stone = int(cfg.get_value("meta", "stone", 0))
+		var built = cfg.get_value("meta", "build", {})
+		if built is Dictionary:
+			progress.build = built
 		var level = str(cfg.get_value("meta", "difficulty", "普通"))
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
@@ -206,6 +215,9 @@ func save_progress() -> void:
 	cfg.set_value("meta", "cleared", progress.cleared)
 	cfg.set_value("meta", "citizens", progress.citizens)
 	cfg.set_value("meta", "jobs", progress.jobs)
+	cfg.set_value("meta", "wood", progress.wood)
+	cfg.set_value("meta", "stone", progress.stone)
+	cfg.set_value("meta", "build", progress.build)
 	cfg.set_value("settings", "volume", settings.volume)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.set_value("settings", "sprites", settings.sprites)
@@ -322,6 +334,9 @@ func _process(delta: float) -> void:
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.farmed(progress, Meta.reward(sim))  # D-020 提議中: 農夫
 		progress.bones += last_reward
+		last_haul = Meta.haul(progress, sim.wood, sim.stone)  # D-025 提議中: 木頭、石頭帶回王城
+		progress.wood += last_haul[0]
+		progress.stone += last_haul[1]
 		progress.runs += 1
 		for n in sim.rescued:  # D-018 提議中: 這局救到的人住進收容所
 			if not progress.rescued.has(n):
