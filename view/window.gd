@@ -4,6 +4,7 @@ extends CanvasLayer
 # (.github/workflows 的 play.yml、desktop.yml); 本機直接開沒有那個檔, 顯示「開發版」。
 
 const FILE := "res://version.txt"
+const UI := preload("res://view/ui.gd")
 const MIN_SIZE := Vector2i(640, 400)  # 和畫面同樣是 16:10; 再小字就看不清楚了
 
 var g: Node
@@ -17,9 +18,9 @@ func _init(game: Node) -> void:
 
 func _ready() -> void:
 	label.text = version()
-	label.add_theme_font_size_override("font_size", 13)
-	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	label.add_theme_font_size_override("font_size", UI.SMALL)
+	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	label.add_theme_constant_override("outline_size", 4)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)  # 釘在右下角, 字往左上長
