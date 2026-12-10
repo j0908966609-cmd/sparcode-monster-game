@@ -48,7 +48,7 @@ const MARK := {
 	"長矛": ["矛", Color("cfd6e0")], "連鎖閃電": ["電", Color("9f8cff")], "毒池": ["毒", Color("7fbf4a")], "寒霜": ["霜", Color("8fd8ff")],
 	"迴旋鏢": ["鏢", Color("d9b06a")], "血鐮": ["鐮", Color("e05a6a")], "隕石": ["隕", Color("e08a4a")], "聖光": ["聖", Color("ffe9a0")],
 	"力量": ["力", Color("e8744e")], "腳程": ["腳", Color("7fd0a0")], "磁力": ["磁", Color("d07ad0")], "護甲": ["甲", Color("aab4c4")],
-	"急速": ["速", Color("ffd45e")], "回復": ["回", Color("7dff6a")], "體魄": ["體", Color("ff8a8a")], "專注": ["專", Color("6ab8ff")],
+	"急速": ["速", Color("ffd45e")], "回復": ["回", Color("7dff6a")], "體魄": ["體", Color("ff8a8a")], "專注": ["專", Color("6ab8ff")], "築塔": ["築", Color("c9a06a")], "守護": ["守", Color("ffb347")],
 	"烤肉": ["肉", Color("c98a5a")], "養分包": ["養", Color("5dffa0")], "獸骨": ["骨", Color("f4ecd8")],
 	"箭塔": ["箭", Color("d9d2c3")], "砲塔": ["砲", Color("9a9fae")], "冰霜塔": ["冰", Color("8fd8ff")], "雷塔": ["雷", Color("b98cff")],
 	"毒霧塔": ["毒", Color("7fbf4a")], "修補塔": ["補", Color("f2f2f2")],
