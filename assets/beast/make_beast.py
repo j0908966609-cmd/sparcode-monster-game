@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """畫巨獸的像素圖 (自己畫的, 不是素材包)。改完跑一次: python3 assets/beast/make_beast.py
-輸出 beast.png: 身體 (0,0,144,80)、頭 (144,0,40,36)、腳 (144,40,14,22)。遊戲裡放大 3 倍畫 (view/draw.gd)。"""
+輸出 beast.png: 身體 (0,0,144,80)、頭 (144,0,40,36)、腳 (144,40,14,22)、空塔位的石座 (160,40,14,10)、
+休息時半閉眼的頭 (144,80,40,36)、受傷的裂痕兩層 (0,80,144,80) 和 (0,160,144,80, 疊在第一層上面)。
+遊戲裡放大 3 倍畫 (view/beast.gd)。"""
 import math, os, random
 from PIL import Image
 
@@ -12,7 +14,9 @@ SKIN_D, SKIN_M, SKIN_L = (64, 78, 58, 255), (90, 108, 78, 255), (120, 140, 100, 
 STONE, STONE_L = (112, 108, 104, 255), (150, 146, 140, 255)
 EYE, EYE_L, CLAW = (255, 212, 94, 255), (255, 240, 170, 255), (222, 210, 180, 255)
 
-img = Image.new("RGBA", (192, 80), (0, 0, 0, 0))
+EMBER, EMBER_L = (214, 84, 40, 255), (255, 170, 80, 255)
+
+img = Image.new("RGBA", (192, 240), (0, 0, 0, 0))
 px = img.load()
 rnd = random.Random(7)
 
@@ -110,43 +114,52 @@ for i in range(24):
         px[x, mid - thick - 1] = SHELL_H  # 尾巴上的骨刺
 outline(0, 0, 144, 80)
 
-# ---- 頭: 朝右, 有角和眼睛 ----
-HX, HY = 144, 0
-for y in range(36):
-    for x in range(40):
-        fx, fy = x - 17, y - 19
-        d = math.hypot(fx / 15.0, fy / 13.0)
-        snout = 14 <= x <= 36 and abs(fy - 2) <= 9 - max(0, x - 28) * 0.9
-        if d <= 1.0 or snout:
-            c = SKIN_M
-            if fy < -5:
-                c = SKIN_L
-            elif fy > 6:
-                c = SKIN_D
-            px[HX + x, HY + y] = c
-for i in range(14):  # 嘴的線
-    px[HX + 22 + i, HY + 26 - (1 if i > 9 else 0)] = SKIN_D
-for x, y in ((35, 17), (35, 18)):  # 鼻孔
-    px[HX + x, HY + y] = OUT
-for dy in range(5):  # 眼睛
-    for dx in range(5):
-        if (dx, dy) in ((0, 0), (4, 0), (0, 4), (4, 4)):
-            continue
-        px[HX + 22 + dx, HY + 12 + dy] = EYE
-px[HX + 23, HY + 13] = EYE_L
-for dy in range(3):
-    px[HX + 25, HY + 13 + dy] = OUT  # 直的瞳孔
-for i in range(8):  # 兩支角, 往後彎
-    for hx0 in (9, 17):
-        x, y = hx0 - i // 3, 8 - i
-        if y >= 0:
-            px[HX + x, HY + y] = CLAW
-            if i < 5:
-                px[HX + x + 1, HY + y] = SHELL_H
-for k in range(4):  # 後腦的鱗片
-    px[HX + 6 + k * 2, HY + 14 + k * 3] = SKIN_D
-    px[HX + 7 + k * 2, HY + 14 + k * 3] = SKIN_D
-outline(HX, HY, HX + 40, HY + 36)
+# ---- 頭: 朝右, 有角和眼睛。sleepy: 晚上趴著休息, 上眼皮蓋下來只剩一條縫 ----
+def head(HX, HY, sleepy):
+    for y in range(36):
+        for x in range(40):
+            fx, fy = x - 17, y - 19
+            d = math.hypot(fx / 15.0, fy / 13.0)
+            snout = 14 <= x <= 36 and abs(fy - 2) <= 9 - max(0, x - 28) * 0.9
+            if d <= 1.0 or snout:
+                c = SKIN_M
+                if fy < -5:
+                    c = SKIN_L
+                elif fy > 6:
+                    c = SKIN_D
+                px[HX + x, HY + y] = c
+    for i in range(14):  # 嘴的線
+        px[HX + 22 + i, HY + 26 - (1 if i > 9 else 0)] = SKIN_D
+    for x, y in ((35, 17), (35, 18)):  # 鼻孔
+        px[HX + x, HY + y] = OUT
+    for dy in range(5):  # 眼睛
+        for dx in range(5):
+            if (dx, dy) in ((0, 0), (4, 0), (0, 4), (4, 4)):
+                continue
+            px[HX + 22 + dx, HY + 12 + dy] = EYE
+    px[HX + 23, HY + 13] = EYE_L
+    for dy in range(3):
+        px[HX + 25, HY + 13 + dy] = OUT  # 直的瞳孔
+    for i in range(8):  # 兩支角, 往後彎
+        for hx0 in (9, 17):
+            x, y = hx0 - i // 3, 8 - i
+            if y >= 0:
+                px[HX + x, HY + y] = CLAW
+                if i < 5:
+                    px[HX + x + 1, HY + y] = SHELL_H
+    for k in range(4):  # 後腦的鱗片
+        px[HX + 6 + k * 2, HY + 14 + k * 3] = SKIN_D
+        px[HX + 7 + k * 2, HY + 14 + k * 3] = SKIN_D
+    if sleepy:
+        for dx in range(5):
+            for dy in range(3):
+                px[HX + 22 + dx, HY + 12 + dy] = SKIN_L if dy < 2 else SKIN_D  # 眼皮
+        px[HX + 25, HY + 15] = OUT
+    outline(HX, HY, HX + 40, HY + 36)
+
+
+head(144, 0, False)
+head(144, 80, True)
 
 # ---- 腳: 一根粗短的腿, 底下三個爪 ----
 LX, LY = 144, 40
@@ -162,5 +175,56 @@ for cx in (2, 6, 10):  # 爪
     px[LX + cx, LY + 19], px[LX + cx + 1, LY + 19] = CLAW, CLAW
     px[LX + cx, LY + 20] = CLAW
 outline(LX, LY, LX + 14, LY + 22)
+
+# ---- 空塔位的石座: 一塊方的石板, 中間有插塔的凹槽 ----
+PX, PY = 160, 40
+STONE_D, STONE_H = (78, 76, 80, 255), (192, 188, 180, 255)
+SLAB = [
+    ".hhhhhhhhhh.",
+    "hhhhhhhhhhhh",
+    "hhhddddddhhh",
+    "hhhddddddhhh",
+    "hhhhllllhhhh",
+    "llllllllllll",
+    "ssssssssssss",
+    ".ssssssssss.",
+]
+for y, row in enumerate(SLAB):
+    for x, ch in enumerate(row):
+        if ch != ".":
+            px[PX + 1 + x, PY + 1 + y] = {"h": STONE_H, "l": STONE_L, "s": STONE, "d": STONE_D}[ch]
+outline(PX, PY, PX + 14, PY + 10)
+
+
+# ---- 受傷的裂痕: 兩層透明的圖疊在殼上。第一層 (血量 60% 以下) 幾道黑縫; 第二層 (30% 以下) 更多, 縫裡透紅 ----
+def crack(oy, x, y, angle, length, glow):
+    for i in range(length):
+        angle += rnd.uniform(-0.7, 0.7)
+        x += math.cos(angle)
+        y += math.sin(angle) * 0.7
+        ix, iy = round(x), round(y)
+        if not (0 <= ix < 144 and 0 <= iy < 80) or math.hypot((ix - CX) / RX, (iy - CY) / RY) > 0.97:
+            break
+        px[ix, oy + iy] = OUT
+        if glow and i % 3 != 2 and iy + 1 < 80:
+            px[ix, oy + iy + 1] = EMBER_L if i % 4 == 0 else EMBER
+        elif iy + 1 < 80 and rnd.random() < 0.5:
+            px[ix, oy + iy + 1] = SHELL_D
+        if i == length // 2 and length > 12:  # 分岔
+            crack(oy, x, y, angle + rnd.choice((-1.0, 1.0)), length // 2, glow)
+
+
+rnd = random.Random(11)
+for a in (0.5, 1.7, 2.6, 3.6, 4.7, 5.6):  # 從殼的邊緣往裡裂 (避開正中間的塔位)
+    crack(80, CX + math.cos(a) * RX * 0.95, CY + math.sin(a) * RY * 0.95, a + math.pi + rnd.uniform(-0.4, 0.4), 30, False)
+for a in (1.2, 2.9, 4.4, 5.9, 0.1, 3.3):
+    crack(160, CX + math.cos(a) * RX * 0.95, CY + math.sin(a) * RY * 0.95, a + math.pi + rnd.uniform(-0.4, 0.4), 30, True)
+for a in (0.9, 2.0, 4.0, 5.0):  # 邊緣崩掉幾塊
+    bx, by = round(CX + math.cos(a) * RX * 0.9), round(CY + math.sin(a) * RY * 0.9)
+    for dx in range(-2, 3):
+        for dy in range(-1, 2):
+            if abs(dx) + abs(dy) < 3 and 0 <= bx + dx < 144 and 0 <= by + dy < 80:
+                px[bx + dx, 160 + by + dy] = OUT if (dx + dy) % 2 else SHELL_D
+
 
 img.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beast.png"))
