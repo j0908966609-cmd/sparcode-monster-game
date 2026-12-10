@@ -958,11 +958,6 @@ func draw_edge() -> void:
 		return
 	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * 0.55
 	var areas: Array[Rect2] = [Rect2(Vector2.ZERO, edge.size)]
-	if host.split.active():  # 2 人分割畫面: 誰受傷就閃誰那一半
-		areas.clear()
-		for who in 2:
-			if hurt_who & (1 << who):
-				areas.append(host.split.pane(host, who))
 	for area in areas:
 		var size := area.size
 		var w := minf(size.x, size.y) * 0.16

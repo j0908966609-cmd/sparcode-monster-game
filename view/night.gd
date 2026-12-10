@@ -9,7 +9,7 @@ const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 210.0
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
 const LIGHTS := 12  # 巨獸 + 最多 4 位英雄 + 畫面上的幾個晶簇
-const SPLIT_LIGHTS := 16  # 2 人分割畫面: 左右兩半各算各的光, 一半最多 8 個
+const SPLIT_LIGHTS := 16  # 2 人分割畫面: 兩個畫面各算各的光, 一個最多 8 個
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
 const DARKEN := 8.0  # 白天剩幾秒開始變暗
 const DAWN := 3.0  # 天亮的過場幾秒
@@ -25,22 +25,19 @@ uniform float reach[16];
 uniform float power[16];
 uniform float side[16];
 uniform float split = 0.0;
+uniform vec2 normal = vec2(1.0, 0.0);
 uniform float pulse = 0.0;
 
 void fragment() {
 	vec2 p = UV * view_size;
 	float lit = 0.0;
-	// 2 人分割畫面 (split 0 → 1): 光只照自己那一半 (side: -1 左半的光, 1 右半的光, 0 不分), 兩半各有自己的紫色邊緣
-	float mine = UV.x < 0.5 ? -1.0 : 1.0;
+	// 2 人分割畫面 (split > 0): 光只照自己那一側 (side: -1 是 1P 畫面的光, 1 是 2P 畫面的光, 0 不分; normal 是分隔線的法線, 指向 2P 那一側)
+	float mine = dot(p - view_size * 0.5, normal) < 0.0 ? -1.0 : 1.0;
 	for (int i = 0; i < count; i++) {
-		float own = side[i] * mine < 0.0 ? 1.0 - split : 1.0;
+		float own = split > 0.0 && side[i] * mine < 0.0 ? 0.0 : 1.0;
 		lit = max(lit, own * power[i] * (1.0 - smoothstep(reach[i] * 0.35, reach[i], distance(p, lights[i]))));
 	}
 	float edge = smoothstep(0.5, 1.0, length(UV - 0.5) * 1.5);
-	if (split > 0.0) {
-		vec2 half_uv = vec2(UV.x < 0.5 ? UV.x * 2.0 : UV.x * 2.0 - 1.0, UV.y);
-		edge = mix(edge, smoothstep(0.5, 1.0, length(half_uv - 0.5) * 1.5), split);
-	}
 	// 三層由下往上疊: 傍晚的橘、夜晚的暗、天亮的光
 	vec3 col = vec3(1.0, 0.4, 0.1);
 	float a = dusk * (0.26 + 0.1 * UV.y);
@@ -108,8 +105,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		var to_screen := g.get_viewport().get_canvas_transform()
 		if i > 0:
 			to_screen = Transform2D(0.0, parts[i][0].get_center() - parts[i][1] - g.camera.offset)
-		# 左半其實是整個主畫面 (右邊被右半蓋住), 過場時它的光還會照到右邊, 所以範圍用整個畫面
-		var area: Rect2 = Rect2(Vector2.ZERO, shade.size) if i == 0 else parts[i][0]
+		var area: Rect2 = Rect2(Vector2.ZERO, shade.size)  # 兩個畫面都是整個螢幕大, 各露出自己那一側
 		var tag := 0.0 if whole else -1.0 if i == 0 else 1.0
 		var room := LIGHTS if whole else SPLIT_LIGHTS * (i + 1) / 2
 		var big := PackedVector2Array([sim.beast])
@@ -152,5 +148,6 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	mat.set_shader_parameter("reach", reach)
 	mat.set_shader_parameter("power", power)
 	mat.set_shader_parameter("side", side)
-	mat.set_shader_parameter("split", g.split.mix())
+	mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
+	mat.set_shader_parameter("normal", g.split.toward())
 	mat.set_shader_parameter("pulse", 0.5 + 0.5 * sin(now * 1.3))
