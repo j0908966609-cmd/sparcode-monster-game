@@ -47,7 +47,7 @@ func bot_move(s: Sim) -> Vector2:
 		if best != null:
 			goal = best.pos
 	elif s.stored >= D.TOWERS["箭塔"].cost:
-		for i in D.SLOTS.size():
+		for i in s.slots:
 			if s.tower_at(i) == null:
 				goal = s.slot_pos(i)
 				break
@@ -1550,6 +1550,36 @@ func npc_tests() -> void:
 	for i in 5:
 		Meta.build(town, "城牆")
 	check(town.build["城牆"] == D.TOWN_BUILDS["城牆"].cost.size() and Meta.build_cost(town, "城牆").is_empty(), "城牆升到滿級就不能再升")
+	for i in 9:
+		Meta.build(town, "戰車工坊")
+	check(town.build["戰車工坊"] == 4, "戰車最高 Lv5 (戰車工坊升 4 次)")
+	var plain := fresh()
+	check(plain.slots == 6 and plain.beast_armor == 0.0, "沒蓋戰車工坊: 戰車 Lv1, 6 個塔位, 不減傷")
+	var counts := []
+	for lv in 5:
+		var car := fresh()
+		Meta.wagon(car, lv)
+		counts.append(car.slots)
+	check(counts == [6, 7, 7, 8, 8], "戰車 Lv2、Lv4 各多一個塔位")
+	var big := fresh()
+	Meta.wagon(big, 4)
+	check(is_equal_approx(big.beast_max, D.BEAST_HP * 1.4) and big.beast_hp == big.beast_max, "戰車 Lv5: 巨獸血量 +40%")
+	big.hero = big.slot_pos(7)
+	big.stored = 999
+	check(big.slot_near_hero() == 7 and big.build("箭塔"), "多出來的塔位可以蓋塔")
+	plain.hero = plain.beast + D.SLOTS[7]
+	check(plain.slot_near_hero() == -1, "戰車 Lv1 不能用還沒開的塔位")
+	var hurt := []
+	for lv in [0, 4]:
+		var car := fresh()
+		Meta.wagon(car, lv)
+		car.beast_hp = 1000.0
+		car.hero = Vector2(0, 2000)
+		add(car, "爬行者", car.beast + Vector2(0, D.BEAST_BODY[0].end.y + D.ENEMIES["爬行者"].size + 2.0))
+		for k in 10:
+			car.step(0.1, Vector2.ZERO)
+		hurt.append(1000.0 - car.beast_hp)
+	check(hurt[0] > 0.0 and is_equal_approx(hurt[1], hurt[0] * 0.8), "戰車 Lv5: 巨獸受到的傷害 -20%")
 
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小

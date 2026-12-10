@@ -131,7 +131,7 @@ func begin() -> void:
 			sim.weapons[w] = D.WEAPON_MAX_LV
 			sim.evolved[w] = true
 	var kinds: Array = D.TOWERS.keys()
-	for i in D.SLOTS.size():
+	for i in sim.slots:
 		var t := Sim.Tower.new()
 		t.kind = kinds[i % kinds.size()]
 		t.slot = i

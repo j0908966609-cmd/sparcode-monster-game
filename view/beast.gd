@@ -180,7 +180,7 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
-	for i in D.SLOTS.size():
+	for i in sim.slots:
 		var at := (sim.slot_pos(i) + shift).round()
 		var t: Sim.Tower = sim.tower_at(i)
 		if art != null:

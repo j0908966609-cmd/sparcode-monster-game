@@ -131,6 +131,7 @@ const TOWN_HOUSES := {
 	"收容所": [[Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4)], [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)], [Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6)], [Vector2i(4, 7), Vector2i(5, 7), Vector2i(6, 7)]],  # 灰屋頂石屋
 	"伐木場": [[Vector2i(0, 5), Vector2i(2, 5)], [Vector2i(0, 6), Vector2i(2, 6)], [Vector2i(0, 7), Vector2i(1, 7)]],  # 小木屋
 	"採石場": [[Vector2i(4, 5), Vector2i(6, 5)], [Vector2i(4, 6), Vector2i(6, 6)], [Vector2i(4, 7), Vector2i(5, 7)]],  # 小石屋
+	"戰車工坊": [[Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4)], [Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6)], [Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7)]],  # 紅屋頂木屋
 }
 const TOWN_PROPS := {
 	"鐵砧": {"sheet": "dungeon", "cell": Vector2i(2, 6), "scale": 3},  # 鐵匠鋪門口

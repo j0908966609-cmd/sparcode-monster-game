@@ -9,7 +9,8 @@ const BEAST_HP := 600.0
 const BEAST_PACE := 30.0  # 白天每秒前進的距離
 const BEAST_REACH := 170.0  # 英雄離巨獸多近會自動卸下資源
 # 巨獸背上的固定塔位 (相對巨獸中心)
-const SLOTS: Array[Vector2] = [Vector2(-96, -34), Vector2(-32, -46), Vector2(32, -46), Vector2(96, -34), Vector2(-60, 18), Vector2(60, 18)]
+const SLOTS: Array[Vector2] = [Vector2(-96, -34), Vector2(-32, -46), Vector2(32, -46), Vector2(96, -34), Vector2(-60, 18), Vector2(60, 18), Vector2(-150, -6), Vector2(150, -6)]  # 後兩格要升級戰車才有 (WAGON_SLOT_EVERY)
+const BASE_SLOTS := 6  # 戰車 Lv1 能用的塔位
 const SLOT_REACH := 34.0
 
 const HERO_HP := 100.0
@@ -278,12 +279,17 @@ const TREE_EVERY := 2  # 每幾個晶簇旁邊多長一棵樹、一塊石頭 (�
 const ROCK_EVERY := 4  # 和樹錯開: 第 1、5、9… 個晶簇旁邊是石頭
 const TREE_WOOD := 3  # 砍倒一棵樹得幾個木頭
 const ROCK_STONE := 2  # 敲碎一塊石頭得幾個石頭
-const TOWN_W := 2500.0  # 王城寬度 (像素, 比畫面寬, 要走動)
+const TOWN_W := 2830.0  # 王城寬度 (像素, 比畫面寬, 要走動)
 # 王城用木頭、石頭蓋的建築: 位置, 每一級的價格 [木頭, 石頭], 效果說明。沒蓋 = 0 級, 是一塊空地
 const TOWN_BUILDS := {
 	"伐木場": {"x": 1550.0, "cost": [[10, 0], [25, 10], [50, 25]], "note": "伐木工每局帶回的木頭 +2／級"},
 	"採石場": {"x": 1880.0, "cost": [[15, 5], [30, 15], [60, 30]], "note": "採石工每局帶回的石頭 +2／級"},
-	"城牆": {"x": 2250.0, "cost": [[20, 20], [40, 40], [80, 80]], "note": "出征時巨獸血量 +10%／級"},
+	"戰車工坊": {"x": 2230.0, "cost": [[30, 20], [60, 45], [100, 80], [160, 130]], "note": "戰車升一級（最高 Lv5）：巨獸血量 +10%、受到的傷害 -5%；升到 Lv2、Lv4 各多一個塔位"},
+	"城牆": {"x": 2580.0, "cost": [[20, 20], [40, 40], [80, 80]], "note": "出征時巨獸血量 +10%／級"},
 }
+# 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
+const WAGON_HP := 0.1  # 每級巨獸血量 +10%
+const WAGON_ARMOR := 0.05  # 每級巨獸受到的傷害 -5%
+const WAGON_SLOT_EVERY := 2  # 戰車 Lv2、Lv4 各多一個塔位
 const WORKER_YIELD := 2  # 每位伐木工、採石工每局, 建築每一級產幾個
 const WALL_HP := 0.1

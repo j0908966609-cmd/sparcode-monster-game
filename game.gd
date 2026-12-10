@@ -137,6 +137,7 @@ func start_run() -> void:
 	sim.stored += D.MINE_STORED * int(progress.jobs.get("礦工", 0))  # D-020 提議中: 礦工
 	var wall: int = progress.build.get("城牆", 0)  # D-025 提議中: 王城的城牆讓巨獸更耐打
 	sim.beast_max *= 1.0 + D.WALL_HP * wall
+	Meta.wagon(sim, progress.build.get("戰車工坊", 0))
 	sim.beast_hp = sim.beast_max
 	if players > 1:
 		sim.add_mates(players - 1)
