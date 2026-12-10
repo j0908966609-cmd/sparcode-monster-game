@@ -315,13 +315,14 @@ func yard(x: float, id: String, lv: int) -> void:
 # 戰車工坊: 紅屋頂木屋, 旁邊停一台戰車 (提議中, Issue #133)
 func workshop(x: float, lv: int) -> void:
 	var gy := ground_y()
-	var cart := Sprites.sheet("wagon")
+	var look := Sprites.wagon(lv + 1)
 	if art():
 		stack(Sprites.TOWN_HOUSES["戰車工坊"], x - 50)
 	else:
 		scene.draw_rect(Rect2(x - 110, gy - 100, 120, 100), Color("7a5a3a"))
-	if cart != null:
-		scene.draw_texture_rect(cart, Rect2(Vector2(x + 20, gy - cart.get_size().y), cart.get_size()), false)
+	if not look.is_empty():  # 停的是現在等級的戰車, 和舊戰車圖一樣大 (寬 152)
+		var size: Vector2 = look[0].get_size() * (152.0 / look[0].get_size().x)
+		scene.draw_texture_rect(look[0], Rect2(Vector2(x + 20, gy - size.y), size), false)
 	label(x, gy + 26, "戰車 Lv%d" % (lv + 1))
 
 

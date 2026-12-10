@@ -19,10 +19,17 @@ const SHEETS := {
 	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py); 格子的用法在 view/beast.gd
 	"cart": "res://assets/beast/cart.png",  # D-029 提議中: 戰車前面的馬車
 	"field": "res://assets/field/field.png",  # 野外的石頭、車上堆的木頭和石塊: 自己畫的 (assets/field/make_field.py)
-	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd)
+	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd); 下面 Lv 圖不見時才用
+	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): PixelLab 生成, 304×128 (來源見 docs/素材來源.md)
+	"wagon2": "res://assets/beast/wagon_lv2.png",
+	"wagon3": "res://assets/beast/wagon_lv3.png",
+	"wagon4": "res://assets/beast/wagon_lv4.png",
+	"wagon5": "res://assets/beast/wagon_lv5.png",
 }
-const WAGON_AT := Vector2(-216, -86)  # 戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
-const WAGON_SCALE := 3
+const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
+const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
+const WAGON_LV_AT := Vector2(-192, -76)  # Lv 戰車圖左上角離巨獸位置多遠 (放大 1.5 倍後): 甲板中心 (圖上約 128, 41) 對齊 SLOTS 中心, 上排塔位離後欄杆留一點空
+const WAGON_LV_SCALE := 1.5  # 放大 1.5 倍和舊戰車一樣寬 (456), 打巨獸的範圍 (data.gd 的 BEAST_BODY) 不用改
 
 const HEROES := {
 	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠
@@ -187,6 +194,8 @@ static func setup() -> void:
 		if tex == null:
 			continue
 		textures[id] = crisp(tex)
+		if id.begins_with("wagon"):
+			continue  # 戰車不用受傷閃白的剪影 (大圖逐點處理會拖慢開遊戲)
 		var image := tex.get_image()  # 無頭模式 (測試) 拿不到圖, 就不做剪影
 		if image == null or image.is_empty():
 			continue
@@ -195,6 +204,15 @@ static func setup() -> void:
 			for x in image.get_width():
 				image.set_pixel(x, y, Color(1, 1, 1, image.get_pixel(x, y).a))
 		whites[id] = crisp(ImageTexture.create_from_image(image))
+
+
+# 戰車等級 lv (1～5) 的圖和放在哪、放大幾倍: [圖, 左上角, 倍數]; Lv 圖不見就用舊的戰車圖, 都沒有 (或素材圖關掉) 回傳空陣列
+static func wagon(lv: int) -> Array:
+	var tex := sheet("wagon%d" % clampi(lv, 1, 5))
+	if tex != null:
+		return [tex, WAGON_LV_AT, WAGON_LV_SCALE]
+	tex = sheet("wagon")
+	return [tex, WAGON_AT, float(WAGON_SCALE)] if tex != null else []
 
 
 # 查對照表: 有圖回傳那一筆, 沒有 (或開關關掉、圖檔不見) 回傳空字典
