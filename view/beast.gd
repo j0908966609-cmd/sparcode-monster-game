@@ -57,15 +57,16 @@ static func draw(g: Game, now: float) -> void:
 	var stride := sin(now * 3.0) * 8.0 * (1.0 - lie)
 	# 身體的高低: 走路時每踏一步沉一下; 趴著時跟著呼吸慢慢起伏
 	var body := roundf(lie * DROP + (1.0 - lie) * absf(cos(now * 3.0)) * -3.0 + lie * sin(now * 1.4) * 1.5)
-	var wagon := Sprites.sheet("wagon")
+	var look := Sprites.wagon(int(g.progress.build.get("戰車工坊", 0)) + 1)  # 戰車工坊 0 級 = 戰車 Lv1
+	var wagon: Texture2D = look[0] if not look.is_empty() else null
 	var art := Sprites.sheet("beast")
 	var hurt := sim.beast_hp / sim.beast_max
 	var smoke := SMOKE
 	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
 		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
 		smoke = WAGON_SMOKE
-		Units.oval(g, b + Vector2(12, 125), 230.0, 69.0, Color(0, 0, 0, 0.25))
-		g.draw_texture_rect(wagon, Rect2((b + Sprites.WAGON_AT + Vector2(0, body)).round(), wagon.get_size() * Sprites.WAGON_SCALE), false)
+		Units.oval(g, b + Vector2(24, 112), 215.0, 40.0, Color(0, 0, 0, 0.25))
+		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
 		cart(g, b + Vector2(0, body), now, walking)
 	else:
 		Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
