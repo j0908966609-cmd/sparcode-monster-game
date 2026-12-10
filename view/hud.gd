@@ -179,6 +179,47 @@ static func overlay(g: Game) -> void:
 	c.draw_circle(to_map.call(sim.hero), 3.5, Color("7dff6a"))
 	for who in range(1, sim.party()):
 		c.draw_circle(to_map.call(sim.mates[who - 1].hero), 3.5, Draw.PLAYER_COLORS[who])
+	offers(g)
+
+
+# 多人升級 (D-019 提議中): 有選項在等的人, 角色右上方跟著一個小框, 邊打邊用自己的鍵選, 遊戲不暫停
+const PICK_KEYS := [["Z", "X", "C", "V"], ["J", "K", "L", ";"], ["A", "B", "X", "Y"], ["A", "B", "X", "Y"]]
+
+
+static func offers(g: Game) -> void:
+	var sim := g.sim
+	if sim.party() == 1:
+		return
+	var c := g.hud
+	var font := ThemeDB.fallback_font
+	var view := g.get_viewport().get_canvas_transform()  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠)
+	for who in sim.party():
+		var opts := sim.offer(who)
+		if opts.is_empty():
+			continue
+		var keys: Array = PICK_KEYS[who]
+		var lines := PackedStringArray()
+		sim.swap(who)
+		for i in opts.size():
+			var id: String = opts[i]
+			var tag := ""
+			if not D.SNACKS.has(id):
+				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
+				tag = "  新" if lv == 0 else "  Lv%d" % (lv + 1)
+			lines.append("%s  %s%s" % [keys[i], id, tag])
+		if sim.rerolls > 0 and not opts.all(func(x: String) -> bool: return D.SNACKS.has(x)):
+			lines.append("%s  重抽（%d）" % [keys[3], sim.rerolls])
+		sim.swap(who)
+		var more: int = sim.owed[who] - 1
+		var title := "%dP 升級" % (who + 1) + ("（再 %d 次）" % more if more > 0 else "")
+		var box := Rect2(Vector2.ZERO, Vector2(150, 24 + 17 * lines.size()))
+		var at: Vector2 = view * (sim.hero if who == 0 else sim.mates[who - 1].hero)
+		box.position = (at + Vector2(20, -box.size.y - 26)).clamp(Vector2(4, 4), c.size - box.size - Vector2(4, 4))
+		c.draw_rect(box, Color(0.08, 0.06, 0.11, 0.8))
+		c.draw_rect(box, Draw.PLAYER_COLORS[who], false, 2.0)
+		c.draw_string(font, box.position + Vector2(8, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Draw.PLAYER_COLORS[who])
+		for i in lines.size():
+			c.draw_string(font, box.position + Vector2(8, 34 + 17 * i), lines[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 12, 13, Color("f4ecd8"))
 
 
 static func panel(c: Control, r: Rect2) -> void:

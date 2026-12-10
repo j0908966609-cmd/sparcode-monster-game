@@ -482,6 +482,7 @@ func _initialize() -> void:
 	check(is_equal_approx(s.hero.x - start.x, s.hero_speed * 0.1), "搖桿推到底和按鍵盤一樣快")
 	check(Pad.action(JOY_BUTTON_START, "play") == "pause" and Pad.action(JOY_BUTTON_START, "pause") == "back", "Start 暫停, 再按一次繼續")
 	check(Pad.action(JOY_BUTTON_A, "play") == "build:箭塔" and Pad.action(JOY_BUTTON_Y, "play") == "build:雷塔", "戰鬥中 ABXY 蓋四種塔")
+	check(Pad.pick(JOY_BUTTON_A) == 0 and Pad.pick(JOY_BUTTON_X) == 2 and Pad.pick(JOY_BUTTON_Y) == -1 and Pad.pick(JOY_BUTTON_LEFT_SHOULDER) == Pad.NO_PICK, "多人升級: 手把 A B X 選、Y 重抽, 其他鍵不選")
 	for tower: String in Pad.BUILD.values():
 		check(D.TOWERS.has(tower), "手把蓋的塔存在: " + tower)
 	check(Pad.BUILD.size() == D.TOWERS.size(), "每種塔都有手把按鈕")
@@ -1280,17 +1281,24 @@ func _initialize() -> void:
 	s.xp = s.need()
 	load("res://logic/levelup.gd").gain(s, 0)
 	s.step(0.01, Vector2.ZERO)
-	check(s.picks_owner == 0, "第一次升級輪到 1P")
+	check(s.offer(0).size() == 3 and s.offer(1).size() == 3 and not s.paused(), "多人升級: 每人各有一組選項, 遊戲不暫停")
+	var clock_was := s.clock
+	s.step(0.5, Vector2.ZERO)
+	check(s.clock < clock_was, "多人升級時時間照走")
+	var only_axe: Array[String] = ["旋斧"]
+	s.mates[0].picks = only_axe
+	s.pick(0, 1)
+	check(s.mates[0].weapons["旋斧"] == 2 and not s.weapons.has("旋斧") and s.offer(1).is_empty() and s.offer(0).size() == 3, "2P 先選也可以: 選的給 2P, 1P 的選項還在")
 	s.picks = ["旋斧"]
 	s.pick(0)
-	check(s.weapons.get("旋斧", 0) == 1 and s.mates[0].weapons["旋斧"] == 1 and s.picks_owner == 1 and not s.picks.is_empty(), "1P 選的升級給 1P, 同一次升級接著換 2P 選")
-	s.picks = ["旋斧"]
-	s.pick(0)
-	check(s.mates[0].weapons["旋斧"] == 2 and s.weapons["旋斧"] == 1 and s.picks.is_empty(), "2P 選的升級給 2P, 兩人都選完就繼續")
-	s.xp = s.need()
-	load("res://logic/levelup.gd").gain(s, 0)
-	s.step(0.01, Vector2.ZERO)
-	check(s.picks_owner == 0, "下一次升級又從 1P 開始")
+	check(s.weapons.get("旋斧", 0) == 1 and s.offer(0).is_empty() and s.owed == [0, 0], "1P 選的給 1P, 兩人都選完就沒有欠")
+	for n in 2:
+		s.xp = s.need()
+		load("res://logic/levelup.gd").gain(s, 0)
+		s.step(0.01, Vector2.ZERO)
+	check(s.owed[1] == 2 and s.offer(1).size() == 3, "多人連升兩級: 每人欠兩次, 一次出一組")
+	s.pick(0, 1)
+	check(s.owed[1] == 1 and s.offer(1).size() == 3, "選完一組, 下一組接著出現")
 	# 效能量測的計算: 幾段怪數、平均、最慢 1%、判讀
 	check(Perf.stages(D.ENEMY_CAP).back() == D.ENEMY_CAP and Perf.stages(300) == [100, 200, 300], "效能量測分三段, 最後一段是怪物上限")
 	var ms := PackedFloat32Array()

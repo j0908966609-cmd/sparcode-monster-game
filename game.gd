@@ -18,6 +18,8 @@ var sim := Sim.new()
 var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
 const P2_BUILD := {KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵 (小鍵盤 1–6, 或 7 8 9 0 - =)
+const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_J: [1, 0], KEY_K: [1, 1], KEY_L: [1, 2], KEY_SEMICOLON: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
+var offer_at := [0, 0, 0, 0]  # 多人: 每人的升級選項出現的時間 (毫秒), 剛出現的一瞬間不收按鍵
 var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
@@ -245,6 +247,16 @@ func choose(i: int) -> void:  # 升級三選一
 	main_menu.visible = false  # 還有下一次升級或寶箱的話, _process 會接著顯示
 
 
+func choose_for(who: int, i: int) -> void:  # 多人升級: 第 who 位玩家選第 i 個 (-1 = 重抽), 遊戲不暫停
+	if sim.offer(who).is_empty() or Time.get_ticks_msec() < offer_at[who] + 350:
+		return
+	if i < 0:
+		sim.reroll(who)
+	else:
+		sim.pick(i, who)
+	offer_at[who] = Time.get_ticks_msec()  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
+
+
 func take_loot() -> void:  # 開箱畫面按「收下」
 	if locked():
 		return
@@ -333,9 +345,14 @@ func _process(delta: float) -> void:
 			loot_at = 0
 			main_menu.visible = true
 			main_menu.show_loot()
-	elif started and not main_menu.visible and not sim.picks.is_empty():
+	elif started and not main_menu.visible and not sim.picks.is_empty() and sim.party() == 1:  # 多人在角色旁邊選 (view/hud.gd offers)
 		main_menu.visible = true
 		main_menu.show_levelup()
+	for p in sim.party():
+		if sim.offer(p).is_empty():
+			offer_at[p] = 0
+		elif offer_at[p] == 0:
+			offer_at[p] = Time.get_ticks_msec()
 	take_events()
 	age_fx(delta)
 	if sim.night != was_night:
@@ -434,6 +451,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if code == KEY_ESCAPE:
 		pause_run()
 		return
+	if sim.party() > 1 and MATE_PICK_KEYS.has(code):
+		choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
+		return
 	if sim.party() > 1 and P2_BUILD.has(code):  # D-019 提議中: 2P 在自己站的塔位蓋塔
 		sim.swap(1)
 		try_build(P2_BUILD[code])
@@ -480,6 +500,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pad == null or not pad.pressed:
 		return
 	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
+	if where == "play" and sim.party() > 1:  # D-019 提議中: 多人時有升級選項在等, A B X 選、Y 重抽 (選完才能用這幾顆蓋塔)
+		var who := pad_player(pad.device)
+		var i := Pad.pick(pad.button_index)
+		if who >= 0 and i > Pad.NO_PICK and not sim.offer(who).is_empty():
+			choose_for(who, i)
+			return
 	var act := Pad.action(pad.button_index, where)
 	if act == "focus":
 		pad_focus()

@@ -221,11 +221,7 @@ func clear(id: String) -> VBoxContainer:
 
 func show_levelup() -> void:
 	var p := clear("levelup")
-	var sim = g.sim
-	var who: int = maxi(sim.picks_owner, 0)
-	sim.swap(who)  # D-019 提議中: 選項、等級顯示照輪到的人
-	if sim.party() > 1:
-		p.add_child(text("輪到 %dP 選（%s）" % [who + 1, sim.hero_kind], 20))
+	var sim = g.sim  # 只有單人會用這頁; 多人在角色旁邊選 (view/hud.gd offers)
 	for i in sim.picks.size():
 		var id: String = sim.picks[i]
 		var note: String = D.SNACKS[id] if D.SNACKS.has(id) else D.PASSIVES[id] if D.PASSIVES.has(id) else D.WEAPONS[id]
@@ -250,7 +246,6 @@ func show_levelup() -> void:
 	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
 	again.custom_minimum_size.x = 520
 	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
-	sim.swap(who)
 	show_page("levelup")
 
 

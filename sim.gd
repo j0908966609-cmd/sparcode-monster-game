@@ -130,7 +130,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	mates.clear()
 	party_hp = 1.0
 	party_count = 1.0
-	queue.clear()
+	owed = [0]
 	seen_level = 1
 	npc_on = false
 	known = []
@@ -207,7 +207,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 
 
 func paused() -> bool:
-	return state != "play" or not picks.is_empty() or not loot.is_empty()
+	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
 
 
 func step(delta: float, move: Vector2) -> void:
@@ -352,34 +352,33 @@ func need() -> int:
 	return Levelup.need(self)
 
 
-func pick(i: int) -> void:
+# who: 替第幾位玩家選 (0 = 1P)
+func pick(i: int, who := 0) -> void:
 	own_picks()
-	var valid := i >= 0 and i < picks.size()
-	var who := picks_owner
+	var valid := i >= 0 and i < offer(who).size()
 	swap(who)
 	Levelup.pick(self, i)
 	swap(who)
-	if party() > 1 and valid:  # D-019 提議中: 每次升級每人各選一個, 選完換下一位
-		queue.pop_front()
-		if not queue.is_empty() and picks.is_empty():
-			swap(queue[0])
-			Levelup.roll(self)
-			swap(queue[0])
-			picks_owner = queue[0]
+	if party() > 1 and valid:  # D-019 提議中: 每次升級每人各選一個, 各選各的, 不用等別人
+		owed[who] -= 1
 	own_picks()
+
+
+# 第 p 位玩家現在的三選一 (空 = 沒有要選的)
+func offer(p: int) -> Array[String]:
+	return picks if p <= 0 else mates[p - 1].picks
 
 
 # ---- 同螢幕多人 (D-019 提議中) ----
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
-const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind"]
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks"]
 const MAX_PARTY := 4
 const PARTY_HP := 0.5  # 每多一人, 怪的血量 +50%: 強化 2 的機器人 8 局, 1 人勝 3、2～4 人各勝 4 (+0.8 時 2 人只勝 1)
 const PARTY_COUNT := 0.0  # 不加數量: 1 人時最後幾晚同屏已經頂到 300 隻上限, 加了也生不出來
 var mates: Array[Dictionary] = []  # 空 = 單人
 var mate_moves: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-var queue: Array[int] = []  # 還沒選這次升級的人, 依序 (0 = 1P)
+var owed: Array[int] = [0]  # 每位玩家還有幾次升級沒選 (0 = 1P)
 var seen_level := 1  # own_picks 已經處理到第幾級
-var picks_owner := -1  # 現在的三選一是替誰抽的 (-1 = 還沒確認)
 var party_hp := 1.0  # 人數讓怪變硬的倍率
 var party_count := 1.0  # 人數讓怪變多的倍率
 
@@ -388,25 +387,20 @@ func party() -> int:
 	return 1 + mates.size()
 
 
-# 升級選項要照「輪到誰」的武器和被動來抽 (撿到經驗的人不一定是輪到的人)
+# 多人: 每升一級, 每個人都欠一次選擇; 沒有選項在等的人照自己的武器和被動抽 (撿到經驗的人不一定是要選的人)
+# 在 step 開頭和選完時呼叫 (沒有人被換進來的時候)
 func own_picks() -> void:
-	if picks.is_empty():
-		picks_owner = -1
-		return
 	if party() == 1:
-		picks_owner = 0
 		return
-	for lv in level - seen_level:  # 每升一級, 每個人都要選一次
+	for lv in level - seen_level:
 		for p in party():
-			queue.append(p)
+			owed[p] += 1
 	seen_level = level
-	var front := queue[0] if not queue.is_empty() else 0
-	if picks_owner == front:
-		return
-	swap(front)
-	Levelup.roll(self)
-	swap(front)
-	picks_owner = front
+	for p in party():
+		if owed[p] > 0 and offer(p).is_empty():
+			swap(p)
+			Levelup.roll(self)
+			swap(p)
 
 
 # 第 p 位玩家 (0 = 1P) 站在哪個塔位上
@@ -420,9 +414,8 @@ func slot_near(p: int) -> int:
 # 加入 n 位隊友, 用和 1P 不同的英雄 (畫面上分得出來); 局外強化大家都套
 func add_mates(n: int) -> void:
 	mates.clear()
-	queue.clear()
+	owed.assign(range(mini(n, MAX_PARTY - 1) + 1).map(func(_p: int) -> int: return 0))
 	seen_level = level
-	picks_owner = -1
 	var kinds := D.HEROES.keys()
 	for p in range(1, mini(n, MAX_PARTY - 1) + 1):
 		var kind: String = kinds[(kinds.find(hero_kind) + p) % kinds.size()]
@@ -438,6 +431,8 @@ func add_mates(n: int) -> void:
 		m.passives = {}
 		m.evolved = {}
 		m.weapon_cd = {}
+		var none: Array[String] = []
+		m.picks = none
 		mates.append(m)
 	party_hp = 1.0 + PARTY_HP * mates.size()
 	party_count = 1.0 + PARTY_COUNT * mates.size()
@@ -491,8 +486,7 @@ func move_enemies(delta: float) -> void:
 	enemies.assign(kept)
 
 
-func reroll() -> bool:
-	var who := picks_owner
+func reroll(who := 0) -> bool:
 	swap(who)
 	var ok := Levelup.reroll(self)
 	swap(who)
