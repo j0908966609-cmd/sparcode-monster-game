@@ -73,13 +73,13 @@ static func run(check: Callable) -> void:
 	check.call(card.tag == "Lv2 → Lv3" and card.body.contains("2 把") and not card.get("new", false), "升級卡片: 已有的武器寫升到幾級、這一級變什麼")
 	check.call(card.notes.size() == 2 and card.notes[0][0].contains("箭塔"), "升級卡片: 寫出和哪種塔共鳴、配哪個被動進化")
 	card = Cards.pick_info(s, "旋斧", "2")
-	check.call(card.tag == "新！" and card.new and card.body == D.WEAPONS["旋斧"], "升級卡片: 新武器標「新」、寫它是做什麼的")
+	check.call(card.tag == "新武器" and card.new and card.body == D.WEAPONS["旋斧"], "升級卡片: 新武器標「新武器」、寫它是做什麼的")
 	s.weapons["飛刀"] = D.WEAPON_MAX_LV - 1
 	check.call(Cards.pick_info(s, "飛刀", "1").tag.ends_with("滿級"), "升級卡片: 升到滿級會寫滿級")
 	s.towers.append(t)
 	check.call(Cards.pick_info(s, "飛刀", "1").notes[0][0].contains("+%d%%" % roundi(D.RESONANCE_WEAPON * 100)), "升級卡片: 背上有配對的塔就寫加多少傷害")
 	card = Cards.pick_info(s, "急速", "3")
-	check.call(card.kind == "被動" and card.body == D.PASSIVES["急速"] and card.notes.size() == 1 and card.notes[0][1] == UI.BRIGHT, "升級卡片: 被動寫效果; 武器進化要配的被動會標亮")
+	check.call(card.tag == "新被動" and card.body == D.PASSIVES["急速"] and card.notes.size() == 1 and card.notes[0][1] == UI.BRIGHT, "升級卡片: 新被動標「新被動」、寫效果; 武器進化要配的被動會標亮")
 	check.call(Cards.pick_info(s, "烤肉", "1").body == D.SNACKS["烤肉"], "升級卡片: 烤肉和養分包也有卡片")
 	for id in D.WEAPONS.keys() + D.PASSIVES.keys() + D.SNACKS.keys():
 		var any := Cards.pick_info(fresh(), id, "1")
@@ -90,7 +90,7 @@ static func run(check: Callable) -> void:
 	card = Cards.loot_info("飛刀 Lv3")
 	check.call(card.icon == "飛刀" and card.tag == "升到 Lv3" and card.body.contains("2 把"), "寶箱卡片: 武器升級")
 	card = Cards.loot_info("急速 Lv2")
-	check.call(card.icon == "急速" and card.kind == "被動" and card.body == D.PASSIVES["急速"], "寶箱卡片: 被動升級")
+	check.call(card.icon == "急速" and card.tag == "升到 Lv2" and card.body == D.PASSIVES["急速"], "寶箱卡片: 被動升級")
 	card = Cards.loot_info("飛刀 進化成 %s" % D.EVOLVED["飛刀"][0])
 	check.call(card.gold and card.title == D.EVOLVED["飛刀"][0] and card.body == D.EVOLVED["飛刀"][1], "寶箱卡片: 進化")
 	card = Cards.loot_info("2P：旋斧 Lv2")
@@ -115,3 +115,9 @@ static func run(check: Callable) -> void:
 	s.difficulty = "困難"
 	lines = Menu.bone_lines(s, 2)
 	check.call(int(lines.back()[1]) == Meta.farmed({"jobs": {"農夫": 2}}, Meta.reward(s)) and lines.size() == 8, "結算: 過關、頭目、難度、農夫都列出來, 合計和實際拿到的一樣")
+
+	# 字級: 介面只用 view/ui.gd 的四級, 最小 16 (畫面縮小後更小的中文字讀不清楚)
+	check.call(UI.SMALL >= 16 and UI.TEXT >= 20 and UI.TEXT < UI.HEAD and UI.HEAD < UI.HUGE, "字級: 最小 16、要看的數字 20 以上")
+	# 新手提示要短: 一句話一件事
+	for id: String in Tips.ALL:
+		check.call(Tips.ALL[id].length() <= 24, "新手提示: 「%s」那句不超過 24 個字 (%d 個)" % [id, Tips.ALL[id].length()])

@@ -22,6 +22,12 @@ const DAY := Color("ffd27a")
 const NIGHT := Color("b9a4ff")
 const DUSK := Color("ff9a4a")
 
+# 字級: 整個遊戲只用這四級。畫面會被縮小顯示, 小於 16 的中文字在筆電上讀不清楚
+const SMALL := 16  # 次要的說明、圖示角落的等級
+const TEXT := 20  # 內文、按鈕、要看的數字
+const HEAD := 28  # 標題、倒數、戰鬥中的警告
+const HUGE := 40  # 頭目出現、過關、巨獸倒下
+
 # 武器的小圖 (從素材圖裡挑的格子)。沒列的、或設定裡把素材圖關掉時, 用 MARK 的色塊加字
 const WEAPON_ICONS := {
 	"飛刀": {"sheet": "dungeon", "cell": Vector2i(7, 8)},  # 匕首
@@ -86,7 +92,7 @@ static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE,
 		var m: Array = MARK.get(id, [id.left(1), INK])
 		var color: Color = BRIGHT if gold else m[1]
 		c.draw_rect(r.grow(-2.0), Color(color, 0.16))
-		var size := int(px * 0.56)
+		var size := maxi(int(px * 0.56), mini(SMALL, int(px) - 8))  # 小格子裡的字也不要小於 16
 		c.draw_string(font(), at + Vector2(0, px * 0.5 + size * 0.36).round(), m[0], HORIZONTAL_ALIGNMENT_CENTER, px, size, color)
 	frame(c, r, rim)
 
@@ -118,6 +124,11 @@ static func bar(c: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
 
 static func label(c: CanvasItem, at: Vector2, s: String, size: int, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
 	c.draw_string(font(), at, s, align, width, size, color)
+
+
+# 量表上面直接寫數字 (血量): 靠左、有描邊, 壓在什麼顏色的條上都看得清楚
+static func bar_number(c: CanvasItem, r: Rect2, s: String, size: int, color := INK) -> void:
+	outlined(c, Vector2(r.position.x + 7.0, r.get_center().y + size * 0.36).round(), s, size, color)
 
 
 # 有深色描邊的字: 直接畫在戰場上面也看得清楚

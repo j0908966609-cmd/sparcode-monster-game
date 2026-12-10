@@ -58,9 +58,13 @@ func _ready() -> void:
 	info.position = Vector2(26, 66)
 	scene.add_child(info)
 	var tip := Label.new()
-	tip.text = "A D／← → 走動　W／↑／E 進去或蓋建築　Esc 選單（說明、設定、離開）　手把：搖桿走動、A 互動、Start 選單"
+	tip.text = "A D 走動　　W 進去、蓋建築　　Esc 選單　　手把：搖桿走動、A 互動"
 	tip.add_theme_font_size_override("font_size", 16)
 	tip.add_theme_color_override("font_color", Color("f4ecd8"))
+	var back := StyleBoxFlat.new()  # 字在亮綠色的草地上: 墊一塊深色底才看得清楚
+	back.bg_color = Color(0.08, 0.06, 0.11, 0.8)
+	back.set_content_margin_all(6)
+	tip.add_theme_stylebox_override("normal", back)
 	tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 20)
 	tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	scene.add_child(tip)
@@ -74,7 +78,7 @@ func open() -> void:
 func refresh() -> void:
 	var p: Dictionary = g.progress
 	info.visible = true
-	info.text = "獸骨 %d　木頭 %d　石頭 %d" % [p.bones, p.get("wood", 0), p.get("stone", 0)] + ("　威脅等級 %d" % p.threat if p.threat > 0 else "") + "\n人數：%d 人（按 F2 切換 1～4 人；1P 用 WASD，2P 用方向鍵，手把先給 3P、4P）\n%s" % [g.players, g.pad_text()]
+	info.text = "獸骨 %d　木頭 %d　石頭 %d" % [p.bones, p.get("wood", 0), p.get("stone", 0)] + ("　威脅等級 %d" % p.threat if p.threat > 0 else "") + "\n%d 人玩，按 F2 換人數" % g.players + ("\n" + g.pad_text() if g.players > 1 else "")  # 每個人的鍵在城門列
 	if not p.rescued.is_empty():  # D-018 提議中: 救回的人
 		info.text += "\n收容所住著：" + "、".join(PackedStringArray(p.rescued))
 	if p.citizens > 0:  # D-020 提議中
