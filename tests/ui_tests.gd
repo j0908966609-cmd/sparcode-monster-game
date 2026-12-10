@@ -1,0 +1,117 @@
+extends RefCounted
+# 介面的測試 (新手提示什麼時候出現、升級卡片寫什麼、結算的獸骨怎麼列)。由 tests/run_tests.gd 呼叫: run(check)
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+const Meta := preload("res://logic/meta.gd")
+const Tips := preload("res://view/tips.gd")
+const Cards := preload("res://view/cards.gd")
+const Menu := preload("res://view/menu.gd")
+const UI := preload("res://view/ui.gd")
+
+
+static func fresh() -> Sim:
+	var s := Sim.new()
+	s.reset(1234)
+	s.crystals = []
+	return s
+
+
+static func run(check: Callable) -> void:
+	# 新手提示: 照順序、符合條件才講、講過不再講
+	var s := fresh()
+	check.call(Tips.due(s, []) == "移動", "新手提示: 開局先講怎麼移動")
+	check.call(Tips.due(s, ["移動"]) == "", "新手提示: 沒有新的事就不講話")
+	s.crystals = [{"pos": s.hero + Vector2(Tips.SEE + 200, 0), "hp": D.CRYSTAL_HP}]
+	check.call(Tips.due(s, ["移動"]) == "", "新手提示: 晶簇還很遠不講")
+	s.crystals[0].pos = s.hero + Vector2(Tips.SEE - 50, 0)
+	check.call(Tips.due(s, ["移動"]) == "晶簇", "新手提示: 第一次看到晶簇")
+	s.carried = 3
+	check.call(Tips.due(s, ["移動", "晶簇"]) == "身上養分", "新手提示: 第一次身上有養分")
+	s.stored = Tips.cheapest()
+	check.call(Tips.due(s, ["移動", "晶簇", "身上養分"]) == "蓋塔", "新手提示: 背上的養分夠蓋最便宜的塔")
+	s.stored = Tips.cheapest() - 1
+	check.call(Tips.due(s, ["移動", "晶簇", "身上養分"]) == "", "新手提示: 養分還不夠蓋塔不講")
+	var t := Sim.Tower.new()
+	t.kind = "箭塔"
+	t.slot = 0
+	s.towers.append(t)
+	check.call(Tips.due(s, ["移動", "晶簇", "身上養分", "蓋塔"]) == "共鳴", "新手提示: 蓋了第一座塔講共鳴的金色圈")
+	s.clock = Tips.DUSK_WARN - 1.0
+	check.call(Tips.due(s, ["移動"]) == "黃昏", "新手提示: 快天黑比其他的優先")
+	s.night = true
+	check.call(Tips.due(s, []) == "夜晚", "新手提示: 第一個夜晚")
+	s.state = "lost"
+	check.call(Tips.due(s, []) == "", "新手提示: 一局結束後不講")
+	# 一句一句講: 講完隔一下才講下一句; 快天黑會插隊; 重置後全部重來
+	s = fresh()
+	var tips := Tips.new()
+	tips.keep = false  # 測試不寫存檔
+	tips.seen = []
+	tips.step(s, 0.1)
+	check.call(tips.text() == "", "新手提示: 開局先等一下")
+	tips.step(s, 2.0)
+	check.call(tips.showing == "移動" and tips.seen == ["移動"] and tips.text() != "", "新手提示: 講第一句並記成講過")
+	s.carried = 1
+	tips.step(s, Tips.SHOW - 1.0)
+	check.call(tips.showing == "移動", "新手提示: 一句還沒講完不換下一句")
+	s.clock = 5.0
+	tips.step(s, 0.1)
+	check.call(tips.showing == "黃昏", "新手提示: 快天黑直接插隊")
+	tips.step(s, Tips.SHOW + 0.1)
+	check.call(tips.text() == "", "新手提示: 講完就收起來")
+	tips.step(s, Tips.GAP + 0.1)
+	check.call(tips.showing == "身上養分", "新手提示: 隔一下再講下一句")
+	check.call(tips.take("升級") != "" and tips.take("升級") == "", "新手提示: 第一次升級的那句只給一次")
+	tips.reset()
+	check.call(tips.seen.is_empty() and tips.take("升級") != "", "新手提示: 重置後會重新出現")
+
+	# 升級卡片
+	s = fresh()
+	s.weapons = {"飛刀": 2}
+	var card := Cards.pick_info(s, "飛刀", "1")
+	check.call(card.tag == "Lv2 → Lv3" and card.body.contains("2 把") and not card.get("new", false), "升級卡片: 已有的武器寫升到幾級、這一級變什麼")
+	check.call(card.notes.size() == 2 and card.notes[0][0].contains("箭塔"), "升級卡片: 寫出和哪種塔共鳴、配哪個被動進化")
+	card = Cards.pick_info(s, "旋斧", "2")
+	check.call(card.tag == "新！" and card.new and card.body == D.WEAPONS["旋斧"], "升級卡片: 新武器標「新」、寫它是做什麼的")
+	s.weapons["飛刀"] = D.WEAPON_MAX_LV - 1
+	check.call(Cards.pick_info(s, "飛刀", "1").tag.ends_with("滿級"), "升級卡片: 升到滿級會寫滿級")
+	s.towers.append(t)
+	check.call(Cards.pick_info(s, "飛刀", "1").notes[0][0].contains("+%d%%" % roundi(D.RESONANCE_WEAPON * 100)), "升級卡片: 背上有配對的塔就寫加多少傷害")
+	card = Cards.pick_info(s, "急速", "3")
+	check.call(card.kind == "被動" and card.body == D.PASSIVES["急速"] and card.notes.size() == 1 and card.notes[0][1] == UI.BRIGHT, "升級卡片: 被動寫效果; 武器進化要配的被動會標亮")
+	check.call(Cards.pick_info(s, "烤肉", "1").body == D.SNACKS["烤肉"], "升級卡片: 烤肉和養分包也有卡片")
+	for id in D.WEAPONS.keys() + D.PASSIVES.keys() + D.SNACKS.keys():
+		var any := Cards.pick_info(fresh(), id, "1")
+		check.call(any.title == id and any.body != "" and UI.MARK.has(id), "升級卡片: %s 有名字、說明和小圖" % id)
+	for kind in D.TOWERS:
+		check.call(UI.MARK.has(kind), "蓋塔列: %s 有小圖" % kind)
+	# 寶箱卡片: 照 logic/chest.gd 寫的那一行字拆出來
+	card = Cards.loot_info("飛刀 Lv3")
+	check.call(card.icon == "飛刀" and card.tag == "升到 Lv3" and card.body.contains("2 把"), "寶箱卡片: 武器升級")
+	card = Cards.loot_info("急速 Lv2")
+	check.call(card.icon == "急速" and card.kind == "被動" and card.body == D.PASSIVES["急速"], "寶箱卡片: 被動升級")
+	card = Cards.loot_info("飛刀 進化成 %s" % D.EVOLVED["飛刀"][0])
+	check.call(card.gold and card.title == D.EVOLVED["飛刀"][0] and card.body == D.EVOLVED["飛刀"][1], "寶箱卡片: 進化")
+	card = Cards.loot_info("2P：旋斧 Lv2")
+	check.call(card.key == "2P" and card.icon == "旋斧", "寶箱卡片: 多人時標出是誰開的")
+	check.call(Cards.loot_info("獸骨 +%d（帶回城鎮）" % D.CHEST_BONES).title == "獸骨 +%d" % D.CHEST_BONES, "寶箱卡片: 獸骨")
+
+	# 結算畫面列的獸骨: 最後一列要和真的拿到的一樣
+	s = fresh()
+	s.day = 4
+	s.kills = 500
+	s.loot_bones = 6
+	s.state = "lost"
+	var lines := Menu.bone_lines(s, 0)
+	check.call(int(lines.back()[1]) == Meta.reward(s) and lines.size() == 4, "結算: 輸的時候列天數、擊殺、寶箱獸骨, 合計和實際拿到的一樣")
+	var sum := 0
+	for line: Array in lines.slice(0, lines.size() - 1):
+		sum += int(line[1])
+	check.call(sum == Meta.reward(s), "結算: 普通難度每一列加起來就是合計")
+	s.state = "won"
+	s.day = D.NIGHTS_TO_WIN
+	s.boss_killed = true
+	s.difficulty = "困難"
+	lines = Menu.bone_lines(s, 2)
+	check.call(int(lines.back()[1]) == Meta.farmed({"jobs": {"農夫": 2}}, Meta.reward(s)) and lines.size() == 8, "結算: 過關、頭目、難度、農夫都列出來, 合計和實際拿到的一樣")

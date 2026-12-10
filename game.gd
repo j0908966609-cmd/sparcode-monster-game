@@ -13,6 +13,7 @@ const Town := preload("res://view/town.gd")
 const Pad := preload("res://logic/pad.gd")
 const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
+const Tips := preload("res://view/tips.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -48,6 +49,7 @@ var main_menu: CanvasLayer
 var town: CanvasLayer
 var settings := {"volume": 80, "fullscreen": false, "sprites": true}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
+var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
 
 func _ready() -> void:
@@ -320,6 +322,7 @@ func _process(delta: float) -> void:
 		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
 	elif started and not main_menu.visible:
 		sim.step(delta, move)
+		tips.step(sim, delta)
 	if sim.paused():
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
@@ -440,6 +443,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				choose(code - KEY_1)
 			elif code == KEY_R:
 				reroll()
+			elif code in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D, KEY_ENTER, KEY_KP_ENTER]:  # 還沒選到任何一張卡: 先選到第一張, 之後方向鍵移動、Enter 確定
+				pad_focus()
 		elif main_menu.current == "loot":
 			if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1]:
 				take_loot()
