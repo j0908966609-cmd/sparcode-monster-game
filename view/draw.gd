@@ -51,6 +51,8 @@ static func world(g: Game) -> void:
 		var raw: Dictionary = Sprites.pick(Sprites.ITEMS, c.get("kind", "")) if c.has("kind") else {}
 		if not raw.is_empty():  # D-025 提議中: 樹、石頭用素材圖; 素材圖關著才畫下面的色塊
 			Sprites.put(g, raw, p)
+			if c.kind == "樹":
+				Sprites.put(g, Sprites.pick(Sprites.ITEMS, "樹頂"), p)
 		elif c.get("kind", "") == "樹":
 			g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 			g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
@@ -65,6 +67,10 @@ static func world(g: Game) -> void:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
 		if c.hp < D.CRYSTAL_HP:
 			bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
+		if c.has("kind"):  # 樹和石頭底下寫字, 和路邊裝飾分得出來
+			var label := "木頭" if c.kind == "樹" else "石頭"
+			g.draw_string_outline(ThemeDB.fallback_font, p + Vector2(-30, 40), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
+			g.draw_string(ThemeDB.fallback_font, p + Vector2(-30, 40), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
 	g.fx.zones(g, now)  # 毒池
 	beast(g, now)
 	resonance(g, now)
