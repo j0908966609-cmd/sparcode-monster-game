@@ -327,7 +327,7 @@ func gate_text() -> String:
 	t += "\n\n人數：%d（按 F2 切換 1～4 人）" % g.players
 	if g.players == 1:  # 單人不用看多人操作, 城門頁才不會太高
 		return t
-	t += "\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵，小鍵盤 1–6 或 7 8 9 0 - = 蓋塔\n手把：A B X Y LB RB 蓋塔、Start 暫停；手把先給 3P、4P，多的才給 2P\n%s\n隊友自動用和 1P 不同的英雄" % g.pad_text()
+	t += "\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵，Insert Home PageUp / Delete End PageDown 蓋塔（或 7 8 9 0 - =）\n手把：A B X Y LB RB 蓋塔、Start 暫停；手把先給 3P、4P，多的才給 2P\n%s\n隊友自動用和 1P 不同的英雄" % g.pad_text()
 	return t
 
 
