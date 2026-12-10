@@ -91,6 +91,8 @@ var bit_alive := 0
 var path := PackedVector2Array()  # 畫電用的暫存
 var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
 var hurt_t := 0.0
+var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
+var host: Game  # draw_edge 要問現在畫面怎麼分 (view/split.gd)
 var last_hit := 0.0
 var seen_level := 1
 var level_due := false
@@ -118,6 +120,7 @@ func _init() -> void:
 
 # 在 game._ready 呼叫一次: 加一層貼在螢幕上的畫布, 在夜晚的暗幕上面、血條文字下面
 func setup(g: Game) -> void:
+	host = g
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	g.add_child(layer)
@@ -136,6 +139,7 @@ func clear(sim: Sim) -> void:
 	bit_life.fill(0.0)
 	bit_alive = 0
 	hurt_t = 0.0
+	hurt_who = 0
 	last_hit = 0.0
 	seen_level = sim.level
 	level_due = false
@@ -181,7 +185,17 @@ func take(g: Game) -> void:
 			built(sim)
 		elif id == "down":
 			hurt_t = 0.7
+			hurt_who |= hurting(sim)
 	watch(sim)
+
+
+# 現在是哪幾位在受傷或剛倒下 (第 i 位 = 1 << i)
+static func hurting(sim: Sim) -> int:
+	var who := int(sim.hero_hit > 0.0 or sim.down > D.HERO_DOWN - 0.5)
+	for i in sim.mates.size():
+		if sim.mates[i].hero_hit > 0.0 or sim.mates[i].down > D.HERO_DOWN - 0.5:
+			who |= 2 << i
+	return who
 
 
 # 沒有事件可讀的變化: 升級、英雄受傷、巨獸被咬或被補血
@@ -198,6 +212,7 @@ func watch(sim: Sim) -> void:
 		hit = maxf(hit, m.hero_hit)
 	if hit > last_hit + 0.05:
 		hurt_t = maxf(hurt_t, 0.35)
+		hurt_who |= hurting(sim)
 	last_hit = hit
 	if sim.beast_hp < last_beast - 0.0001:
 		bite_t = 0.2
@@ -417,6 +432,8 @@ func age(delta: float, g: Game) -> void:
 		lag_beast = move_toward(lag_beast, sim.beast_hp, sim.beast_max * 0.3 * delta)
 	if hurt_t > 0.0:
 		hurt_t = maxf(0.0, hurt_t - delta)
+		if hurt_t <= 0.0:
+			hurt_who = 0
 		edge.queue_redraw()
 	var keep := 0
 	for s in flying:
@@ -940,13 +957,20 @@ func draw_edge() -> void:
 	if hurt_t <= 0.0:
 		return
 	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * 0.55
-	var size := edge.size
-	var w := minf(size.x, size.y) * 0.16
-	var red := Color(0.9, 0.08, 0.1, a)
-	var none := Color(0.9, 0.08, 0.1, 0.0)
-	var o := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
-	var i := [Vector2(w, w), Vector2(size.x - w, w), size - Vector2(w, w), Vector2(w, size.y - w)]
-	var colors := PackedColorArray([red, red, none, none])
-	for k in 4:
-		var n := (k + 1) % 4
-		edge.draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), colors)
+	var areas: Array[Rect2] = [Rect2(Vector2.ZERO, edge.size)]
+	if host.split.active():  # 2 人分割畫面: 誰受傷就閃誰那一半
+		areas.clear()
+		for who in 2:
+			if hurt_who & (1 << who):
+				areas.append(host.split.pane(host, who))
+	for area in areas:
+		var size := area.size
+		var w := minf(size.x, size.y) * 0.16
+		var red := Color(0.9, 0.08, 0.1, a)
+		var none := Color(0.9, 0.08, 0.1, 0.0)
+		var o := [area.position, area.position + Vector2(size.x, 0), area.end, area.position + Vector2(0, size.y)]
+		var i := [area.position + Vector2(w, w), area.position + Vector2(size.x - w, w), area.end - Vector2(w, w), area.position + Vector2(w, size.y - w)]
+		var colors := PackedColorArray([red, red, none, none])
+		for k in 4:
+			var n := (k + 1) % 4
+			edge.draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), colors)

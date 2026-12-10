@@ -45,9 +45,15 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	Units.begin(now)
+	# 2 人分割畫面時世界還是只畫一次, 兩半各看各的: 「畫面外不畫」改看一台涵蓋兩半的假鏡頭 (view/split.gd), 畫完換回來
+	var real := g.camera
+	for eye in g.split.grounds(g):
+		g.camera = eye
+		var part := g.get_viewport_rect().size / 2.0 / g.camera.zoom
+		if Ground.draw(g):  # 草地、路、泥沼 (view/ground.gd); 有素材圖才放野外的裝飾
+			decor(g, Rect2(g.camera.position - part, part * 2.0).grow(60.0))
+	g.camera = g.split.eye(g)
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
-	if Ground.draw(g):  # 草地、路、泥沼 (view/ground.gd); 有素材圖才放野外的裝飾
-		decor(g, Rect2(g.camera.position - half, half * 2.0).grow(60.0))
 	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
@@ -81,6 +87,7 @@ static func world(g: Game) -> void:
 				g.draw_string(ThemeDB.fallback_font, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PLAYER_COLORS[who])
 			g.sim.swap(who)
 	fx(g)
+	g.camera = real
 
 
 # D-018 提議中: 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
