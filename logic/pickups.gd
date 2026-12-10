@@ -48,7 +48,7 @@ static func use(s: Sim, kind: String) -> void:
 		"震波":  # 清掉附近的普通怪, 精英和頭目只扣血
 			s.bursts.append([s.hero, D.SHOCK_REACH, Color(1.0, 0.95, 0.6)])
 			s.quake = maxf(s.quake, 8.0)
-			s.sounds.append("boom")
+			s.sounds.append("shock")
 			var struck: Array = []  # 精英和頭目只扣一次
 			for sweep in 2:  # 掃兩次: 分裂者裂出來的爬行者也清掉
 				for e: Sim.Enemy in s.enemies.duplicate():

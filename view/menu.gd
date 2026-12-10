@@ -76,23 +76,26 @@ func _ready() -> void:
 	button(pause, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
-	var volume_row := HBoxContainer.new()
-	volume_row.add_child(text("音量", 20))
-	var volume := HSlider.new()
-	volume.min_value = 0
-	volume.max_value = 100
-	volume.step = 5
-	volume.value = g.settings.volume
-	volume.custom_minimum_size = Vector2(240, 30)
-	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	volume.value_changed.connect(func(v: float) -> void:
-		g.settings.volume = int(v)
-		g.apply_settings())  # 拖動中只改音量, 不存檔 (網頁版每次存檔都要同步)
-	volume.drag_ended.connect(func(changed: bool) -> void:
-		if changed:
-			g.save_progress())
-	volume_row.add_child(volume)
-	settings.add_child(volume_row)
+	for pair: Array in [["音效", "sfx"], ["音樂", "music"]]:
+		var volume_row := HBoxContainer.new()
+		volume_row.add_child(text(pair[0], 20))
+		var volume := HSlider.new()
+		volume.min_value = 0
+		volume.max_value = 100
+		volume.step = 5
+		volume.value = g.settings[pair[1]]
+		volume.custom_minimum_size = Vector2(240, 30)
+		volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		volume.value_changed.connect(func(v: float) -> void:
+			g.settings[pair[1]] = int(v)
+			g.apply_settings()  # 拖動中只改音量, 不存檔 (網頁版每次存檔都要同步)
+			if pair[1] == "sfx":
+				g.play("pick"))  # 調音效時響一聲, 聽得出現在多大聲
+		volume.drag_ended.connect(func(changed: bool) -> void:
+			if changed:
+				g.save_progress())
+		volume_row.add_child(volume)
+		settings.add_child(volume_row)
 	if not OS.has_feature("web"):
 		var full := CheckButton.new()
 		full.text = "全螢幕"
