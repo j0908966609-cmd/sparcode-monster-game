@@ -232,16 +232,9 @@ static func meteor(s: Sim, w: String, lv: int) -> void:
 	var reach := 70.0 + 6.0 * lv + (30.0 if big else 0.0)
 	s.weapon_cd[w] = 3.0
 	var picked: Array = []
+	var crowd := Crowd.new(near, reach)
 	for i in (3 if big else 1):
-		var best: Sim.Enemy = null
-		var best_count := -1
-		for e: Sim.Enemy in near:
-			if picked.any(func(at: Vector2) -> bool: return at.distance_to(e.pos) < reach):
-				continue  # 每顆砸不同的地方
-			var count := near.filter(func(o: Sim.Enemy) -> bool: return o.pos.distance_to(e.pos) < reach).size()
-			if count > best_count:
-				best = e
-				best_count = count
+		var best: Sim.Enemy = crowd.densest(near, picked)  # reach 內怪最多的那隻, 每顆砸不同的地方
 		if best == null:
 			break
 		var at := best.pos
@@ -253,6 +246,77 @@ static func meteor(s: Sim, w: String, lv: int) -> void:
 				Enemies.hurt(s, e, (22.0 + 7.0 * (lv - 1)) * power_of(s, w))
 	s.quake = maxf(s.quake, 4.0)
 	s.sounds.append("meteor")
+
+
+# 幫隕石找「reach 內怪最多」的那隻怪。
+# 原本是兩兩全比 (300 隻怪 = 9 萬次距離, 這一步會卡 20～40 毫秒); 這裡先用格子估每隻怪「最多可能有幾隻」,
+# 從最有希望的開始算真的數量, 不可能贏的就不算。挑出來的那隻和全部算完再挑一模一樣 (數量一樣多時, 都是清單裡排前面的贏)
+class Crowd:
+	var reach: float
+	var pos := PackedVector2Array()
+	var cell_of: Array[Vector2i] = []  # 每隻怪在哪一格
+	var hood := {}  # 格子 -> 這格和相鄰八格裡所有怪的位置 (這格的怪 reach 內最多就這些)
+	var order: Array[int] = []  # 照「最多可能幾隻」由多到少排, 一樣多的照清單順序; 編碼成 (n - 上限) * n + 第幾隻
+	var counts := PackedInt32Array()  # 算過的真正數量, -1 = 還沒算
+
+	func _init(near: Array, reach_: float) -> void:
+		reach = reach_
+		var size := reach + 1.0  # 格子比 reach 大一點, reach 內的怪一定落在自己這格或相鄰的八格
+		var n := near.size()
+		var cells := {}  # 格子 -> 裡面的怪的位置
+		for e: Sim.Enemy in near:
+			var key := Vector2i(floori(e.pos.x / size), floori(e.pos.y / size))
+			if not cells.has(key):
+				cells[key] = PackedVector2Array()
+			cells[key].append(e.pos)
+			pos.append(e.pos)
+			cell_of.append(key)
+		for key: Vector2i in cells:
+			var all := PackedVector2Array()
+			for dx in range(-1, 2):
+				for dy in range(-1, 2):
+					all.append_array(cells.get(key + Vector2i(dx, dy), PackedVector2Array()))
+			hood[key] = all
+		for i in n:
+			order.append((n - hood[cell_of[i]].size()) * n + i)
+			counts.append(-1)
+		order.sort()
+
+	# 第 i 隻怪 reach 內有幾隻怪 (含自己)
+	func count(i: int) -> int:
+		if counts[i] < 0:
+			var at := pos[i]
+			var total := 0
+			for p: Vector2 in hood[cell_of[i]]:
+				if p.distance_to(at) < reach:
+					total += 1
+			counts[i] = total
+		return counts[i]
+
+	# 不在 picked (已經砸過的落點) reach 內的怪裡, reach 內怪最多的那隻; 沒有回傳 null
+	func densest(near: Array, picked: Array) -> Sim.Enemy:
+		var n := pos.size()
+		var best := -1
+		var best_count := -1
+		for code in order:
+			var i := code % n
+			var most := n - code / n  # 這隻最多可能有幾隻
+			if most < best_count:
+				break  # 後面的上限只會更低
+			if most == best_count and i > best:
+				continue  # 最多打平, 但排在後面, 贏不了
+			var taken := false
+			for at: Vector2 in picked:
+				if at.distance_to(pos[i]) < reach:
+					taken = true
+					break
+			if taken:
+				continue
+			var c := count(i)
+			if c > best_count or (c == best_count and i < best):
+				best = i
+				best_count = c
+		return near[best] if best >= 0 else null
 
 
 # 聖光: 以巨獸為中心打傷周圍的怪、幫巨獸補血 (不管英雄在哪); 進化 (天使庇護) 範圍更大、補血加倍, 英雄在範圍內也補

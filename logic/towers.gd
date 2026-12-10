@@ -97,9 +97,7 @@ static func run(s: Sim, delta: float) -> void:
 			var targets := [e]
 			var many := 3 if t.kind == "冰霜塔" else 2  # 永凍塔 3 隻; 連弩塔 2 隻 (3 隻時機器人 4/6 局獲勝, 太簡單)
 			if top:
-				targets = s.enemies.filter(func(o: Sim.Enemy) -> bool: return o.pos.distance_to(from) < info.reach)
-				targets.sort_custom(func(a: Sim.Enemy, b: Sim.Enemy) -> bool: return a.pos.distance_to(from) < b.pos.distance_to(from))
-				targets = targets.slice(0, many)
+				targets = Enemies.nearest_few(s, from, info.reach, many)
 			for o: Sim.Enemy in targets:
 				s.shots.append([from, o.pos, look])
 				if t.kind == "冰霜塔":
