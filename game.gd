@@ -28,6 +28,10 @@ var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 �
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
 const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵); 小鍵盤 1–6、7 8 9 0 - = 備用
 const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
+var mate_pad := true  # 2P 最近用的是手把 (不是方向鍵): 畫面上的按鍵提示照這個顯示。有分到手把時先當作用手把
+var offer_nag := [0, 0, 0, 0]  # 多人: 每人下一次「還沒選升級」提醒聲的時間 (毫秒)
+const NAG_FIRST := 8000  # 選項出現後多久沒選就提醒一聲 (毫秒)
+const NAG_AGAIN := 12000  # 之後每隔多久再提醒
 var offer_at := [0, 0, 0, 0]  # 多人: 每人的升級選項出現的時間 (毫秒), 剛出現的一瞬間不收按鍵
 var started := false
 var camera := Camera2D.new()
@@ -324,6 +328,7 @@ func choose_for(who: int, i: int) -> void:  # 多人升級: 第 who 位玩家選
 		sim.pick(i, who)
 		play("pick")
 	offer_at[who] = Time.get_ticks_msec()  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
+	offer_nag[who] = offer_at[who] + NAG_FIRST
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」
@@ -367,10 +372,15 @@ func _process(delta: float) -> void:
 		var v := Vector2.ZERO
 		if p == 1:
 			v = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
+			if v != Vector2.ZERO:
+				mate_pad = false
 		for i in mini(pads.size(), owners.size()):
 			if owners[i] != p:
 				continue
-			v += pad_move(pads[i])
+			var stick := pad_move(pads[i])
+			if p == 1 and stick != Vector2.ZERO:
+				mate_pad = true
+			v += stick
 		sim.mate_moves[p - 1] = v.limit_length(1.0)
 		if v.x != 0.0:
 			mate_face[p - 1] = v.x < 0.0
@@ -431,6 +441,10 @@ func _process(delta: float) -> void:
 			offer_at[p] = 0
 		elif offer_at[p] == 0:
 			offer_at[p] = Time.get_ticks_msec()
+			offer_nag[p] = offer_at[p] + NAG_FIRST
+		elif sim.party() > 1 and started and not main_menu.visible and Time.get_ticks_msec() >= offer_nag[p]:  # 多人邊打邊選, 常常忘記: 隔一陣子提醒一聲 (view/hud.gd 的小框也會閃)
+			offer_nag[p] = Time.get_ticks_msec() + NAG_AGAIN
+			play("level")
 	take_events()
 	age_fx(delta)
 	if sim.night != was_night:
@@ -477,6 +491,15 @@ func pad_player(device: int) -> int:
 	var i := Input.get_connected_joypads().find(device)
 	var owners := pad_owners(sim.party())
 	return owners[i] if i >= 0 and i < owners.size() else -1
+
+
+# 第 who 位玩家 (0 = 1P) 現在是不是用手把: 畫面上的按鍵提示照這個寫。
+# 單人: 有接手把就算 (鍵盤和手把的鍵一起寫); 多人: 1P 一定是鍵盤, 3P、4P 一定是手把, 2P 兩種都能用, 看他最近按的是哪一種
+func uses_pad(who: int) -> bool:
+	var n := Input.get_connected_joypads().size()
+	if sim.party() == 1:
+		return n > 0
+	return pad_owners(sim.party()).slice(0, n).has(who) and (who != 1 or mate_pad)
 
 
 # 現在的手把分配, 給城鎮和城門顯示; 有人沒手把就提醒
@@ -531,9 +554,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		pause_run()
 		return
 	if sim.party() > 1 and MATE_PICK_KEYS.has(code) and (code != KEY_SHIFT or key.location == KEY_LOCATION_RIGHT):  # 左 Shift 在 1P 手邊, 不算 2P 重抽
+		if MATE_PICK_KEYS[code][0] == 1:
+			mate_pad = false
 		choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
 		return
 	if sim.party() > 1 and P2_BUILD.has(code):  # D-019 提議中: 2P 在自己站的塔位蓋塔
+		mate_pad = false
 		sim.swap(1)
 		try_build(P2_BUILD[code])
 		sim.swap(1)
@@ -579,6 +605,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pad == null or not pad.pressed:
 		return
 	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
+	if where == "play" and pad_player(pad.device) == 1:
+		mate_pad = true
 	if where == "play" and sim.party() > 1:  # D-019 提議中: 多人時有升級選項在等, A B X 選、Y 重抽 (選完才能用這幾顆蓋塔)
 		var who := pad_player(pad.device)
 		var i := Pad.pick(pad.button_index)
