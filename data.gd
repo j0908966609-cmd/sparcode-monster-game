@@ -291,5 +291,17 @@ const TOWN_BUILDS := {
 const WAGON_HP := 0.1  # 每級巨獸血量 +10%
 const WAGON_ARMOR := 0.05  # 每級巨獸受到的傷害 -5%
 const WAGON_SLOT_EVERY := 2  # 戰車 Lv2、Lv4 各多一個塔位
+# 局內工事 (D-028／D-033 提議中): 站在馬車上的木頭石頭堆旁, 用蓋塔的前三個鍵花這局採到的木頭、石頭強化戰車; 用掉的不帶回王城
+const WORKS := {
+	"修車": {"cost": [6, 0], "note": "巨獸回 20% 血"},
+	"護欄": {"cost": [8, 8], "note": "巨獸血量上限 +10%（這局最多 3 次）"},
+	"加塔位": {"cost": [12, 15], "note": "多一個塔位（這局，最多 8 格）"},
+}
+const WORK_KEYS := {"箭塔": "修車", "砲塔": "護欄", "冰霜塔": "加塔位"}  # 按蓋哪種塔的鍵 = 做哪一項工事
+const WORKBENCH := Vector2(292, 40)  # 工事的位置 (相對巨獸): 馬車後段的木頭石頭堆
+const WORK_REACH := 50.0
+const REPAIR := 0.2
+const RAIL_HP := 0.1
+const RAIL_MAX := 3
 const WORKER_YIELD := 2  # 每位伐木工、採石工每局, 建築每一級產幾個
 const WALL_HP := 0.1

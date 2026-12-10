@@ -1,0 +1,53 @@
+extends RefCounted
+# 局內工事 (D-028／D-033 提議中): 站在馬車上的木頭石頭堆旁, 按蓋塔的前三個鍵花木頭、石頭修車、加護欄、加塔位。價格和效果在 data.gd 的 WORKS
+
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
+
+
+static func near(s: Sim) -> bool:
+	return s.state == "play" and s.down <= 0.0 and s.hero.distance_to(s.beast + D.WORKBENCH) < D.WORK_REACH
+
+
+# 按了 kind 那座塔的鍵, 現在為什麼做不成; 做得成或這個鍵沒有工事回傳 ""
+static func block(s: Sim, kind: String) -> String:
+	var work: String = D.WORK_KEYS.get(kind, "")
+	if work == "":
+		return ""
+	if work == "修車" and s.beast_hp >= s.beast_max:
+		return "巨獸的血是滿的，不用修"
+	if work == "護欄" and s.rails >= D.RAIL_MAX:
+		return "護欄這局已經加滿 %d 次" % D.RAIL_MAX
+	if work == "加塔位" and s.slots >= D.SLOTS.size():
+		return "塔位已經滿了"
+	var cost: Array = D.WORKS[work].cost
+	if s.wood < cost[0]:
+		return "木頭不夠，%s還差 %d" % [work, cost[0] - s.wood]
+	if s.stone < cost[1]:
+		return "石頭不夠，%s還差 %d" % [work, cost[1] - s.stone]
+	return ""
+
+
+static func use(s: Sim, kind: String) -> bool:
+	var work: String = D.WORK_KEYS.get(kind, "")
+	if work == "" or block(s, kind) != "":
+		return false
+	var cost: Array = D.WORKS[work].cost
+	s.wood -= cost[0]
+	s.stone -= cost[1]
+	match work:
+		"修車":
+			s.beast_hp = minf(s.beast_max, s.beast_hp + s.beast_max * D.REPAIR)
+		"護欄":
+			s.rails += 1
+			s.beast_max += D.BEAST_HP * D.RAIL_HP
+			s.beast_hp += D.BEAST_HP * D.RAIL_HP
+		"加塔位":
+			s.slots += 1
+	s.sounds.append("build")
+	return true
+
+
+# 現在的木頭、石頭夠做至少一項 (新手提示用)
+static func affordable(s: Sim) -> bool:
+	return D.WORKS.values().any(func(w: Dictionary) -> bool: return s.wood >= w.cost[0] and s.stone >= w.cost[1])
