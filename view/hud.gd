@@ -7,11 +7,14 @@ const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Draw := preload("res://view/draw.gd")
 const UI := preload("res://view/ui.gd")
+const Cards := preload("res://view/cards.gd")
 const Tips := preload("res://view/tips.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
 const BUILD_KEYS := ["箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 鍵盤 1～6 (game.gd) 各蓋哪種塔
 const BUILD_PADS := ["A", "B", "X", "Y", "LB", "RB"]  # 手把 (logic/pad.gd)
+const BUILD_P2 := ["7", "8", "9", "0", "-", "="]  # 2P 用鍵盤時 (game.gd 的 P2_BUILD; Insert Home PageUp Delete End PageDown 和小鍵盤 1～6 也行, 畫面上只寫這一組)
+const NAG := 5.0  # 升級選項出現幾秒還沒選, 小框開始閃
 const BOSS_NOTE := 4.5  # 頭目出現的那行字顯示幾秒
 
 static var boss_at := -1  # 頭目是什麼時候出現的 (毫秒); -1 = 場上沒有頭目
@@ -75,9 +78,12 @@ static func overlay(g: Game) -> void:
 	minimap(g)
 
 	var bottom := size.y - 10.0
-	var slot := sim.slot_near_hero()
-	if slot >= 0 and sim.state == "play" and sim.down <= 0.0:
-		bottom = build_bar(g, slot, bottom)
+	for who in sim.party():  # 每個站在塔位上的人各一條蓋塔列 (寫他自己的按鍵), 由下往上疊
+		sim.swap(who)
+		var slot := sim.slot_near_hero()
+		if slot >= 0 and sim.state == "play" and sim.down <= 0.0:
+			bottom = build_bar(g, who, slot, bottom)
+		sim.swap(who)
 	lines(c, g.hint.text, Time.get_ticks_msec() < g.note_until)
 	tip(g, bottom)
 	offers(g)
@@ -200,7 +206,7 @@ static func marks(g: Game) -> void:
 		if absf(off.x) < half.x and absf(off.y) < half.y:
 			continue
 		var at: Vector2 = size / 2.0 + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
-		for box: Rect2 in [Rect2(0, 0, 250, 200), Rect2(size.x / 2 - 290, 0, 580, 150), Rect2(size.x - 250, size.y - 170, 250, 170), Rect2(size.x - 320, 0, 320, 20 + 86 * sim.mates.size()), Rect2(size.x / 2 - 320, size.y - 130, 640, 130)]:
+		for box: Rect2 in [Rect2(0, 0, 278, 234), Rect2(size.x / 2 - 290, 0, 580, 150), Rect2(size.x - 250, size.y - 170, 250, 170), Rect2(size.x - 320, 0, 320, 20 + 86 * sim.mates.size()), Rect2(size.x / 2 - 320, size.y - 130, 640, 130)]:
 			for i in 40:  # 會壓到左上面板、計時、小地圖、蓋塔列的話往畫面中間退
 				if not box.has_point(at):
 					break
@@ -338,31 +344,62 @@ static func minimap(g: Game) -> void:
 		c.draw_circle(to_map.call(sim.mates[who - 1].hero), 3.5, Draw.PLAYER_COLORS[who])
 
 
-# 下方中間：站在塔位上時的蓋塔列。空塔位列出六種塔 (按鍵、價格、買不起的壓暗、和身上武器共鳴的金框加 ◆); 有塔就寫升級要多少。回傳這一塊的上緣 y
-static func build_bar(g: Game, slot: int, bottom: float) -> float:
+# 第 who 位玩家蓋塔的六個鍵 (畫面上寫的字)
+static func build_keys(g: Game, who: int) -> Array:
+	if g.sim.party() == 1:
+		return ["1", "2", "3", "4", "5", "6"]
+	if g.uses_pad(who):
+		return BUILD_PADS
+	return ["1", "2", "3", "4", "5", "6"] if who == 0 else BUILD_P2
+
+
+# 第 who 位玩家選升級的鍵 [第一個, 第二個, 第三個, 重抽]
+static func pick_keys(g: Game, who: int) -> Array:
+	return PAD_PICKS if g.uses_pad(who) else PICK_KEYS[mini(who, 1)]
+
+
+# 一個按鍵的小方塊 (寬度照字的長短)。回傳方塊的寬
+static func keycap(c: Control, at: Vector2, text: String, color := UI.GOLD) -> float:
+	var w := maxf(20.0, UI.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 8.0)
+	var key := Rect2(at, Vector2(w, 22))
+	c.draw_rect(key, UI.WELL)
+	UI.frame(c, key, UI.BRONZE)
+	UI.label(c, key.position + Vector2(0, 17), text, UI.SMALL, color, HORIZONTAL_ALIGNMENT_CENTER, key.size.x)
+	return w
+
+
+# 下方中間：站在塔位上時的蓋塔列 (呼叫前 sim 已經換成第 who 位玩家)。空塔位列出六種塔 (他自己的按鍵、價格、買不起的壓暗、和身上武器共鳴的金框加 ◆);
+# 有塔就寫升級要多少。多人時每個站在塔位上的人各一條, 左邊標是誰的。回傳這一塊的上緣 y
+static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 	var c := g.hud
 	var sim := g.sim
 	var t: Sim.Tower = sim.tower_at(slot)
 	var w := 612.0
 	var x := c.size.x / 2 - w / 2
-	var pads := not Input.get_connected_joypads().is_empty() and sim.party() == 1
+	var many := sim.party() > 1
+	var keys := build_keys(g, who)
+	var pads := not many and g.uses_pad(0)  # 單人接了手把: 鍵盤的鍵之外再寫手把的鍵
+	var busy := many and g.uses_pad(who) and not sim.offer(who).is_empty()  # 手把: 有升級還沒選時 A B X Y 是選升級, 蓋不了塔
+	var mine: Color = Draw.PLAYER_COLORS[who] if many else UI.BRONZE
 	if t != null:
 		var box := Rect2(x, bottom - 76, w, 76)
-		UI.panel(c, box)
+		UI.panel(c, box, mine)
 		var top: bool = t.lv >= D.TOWER_MAX_LV
 		UI.icon(c, t.kind, box.position + Vector2(12, 12), 52, UI.BRIGHT if top else UI.BRONZE, top)
 		var tx := box.position.x + 76
 		var name: String = D.TOWER_EVOLVED[t.kind][0] if top else "%s Lv%d" % [t.kind, t.lv]
-		UI.label(c, Vector2(tx, box.position.y + 31), name, UI.TEXT, UI.BRIGHT if top else UI.INK)
+		UI.label(c, Vector2(tx, box.position.y + 31), ("%dP　" % (who + 1) if many else "") + name, UI.TEXT, UI.BRIGHT if top else UI.INK)
 		var has := Resonance.weapon_level(sim, t.kind) > 0  # 身上有配對的武器才亮
 		UI.label(c, Vector2(box.position.x, box.position.y + 30), "◆ 和%s共鳴" % "、".join(D.RESONANCE[t.kind]), UI.SMALL, UI.BRIGHT if has else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, w - 14)
 		if top:
 			UI.label(c, Vector2(tx, box.position.y + 59), "滿級：" + D.TOWER_EVOLVED[t.kind][1], UI.SMALL, UI.DIM)
+		elif busy:
+			UI.label(c, Vector2(tx, box.position.y + 60), "先選完升級，才能用 A B X Y", UI.TEXT, UI.BAD)
 		else:
 			var cost := sim.upgrade_cost(t)
 			var can := sim.stored >= cost
 			var what: String = "進化成" + D.TOWER_EVOLVED[t.kind][0] if t.lv + 1 >= D.TOWER_MAX_LV else "升級"
-			var ask := "按 1%s %s" % ["／A" if pads else "", what]
+			var ask := "按 %s%s %s" % [keys[0], "／A" if pads else "", what]
 			UI.label(c, Vector2(tx, box.position.y + 60), ask, UI.TEXT, UI.GOLD)
 			var cx := tx + UI.font().get_string_size(ask, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x + 22
 			orb(c, Vector2(cx, box.position.y + 53), 5.0)
@@ -370,8 +407,11 @@ static func build_bar(g: Game, slot: int, bottom: float) -> float:
 		return box.position.y - 8
 
 	var box := Rect2(x, bottom - 106, w, 106)
-	UI.panel(c, box)
-	UI.label(c, box.position + Vector2(14, 22), "按 1～6 蓋塔", UI.SMALL, UI.GOLD)
+	UI.panel(c, box, mine)
+	if busy:
+		UI.label(c, box.position + Vector2(14, 22), "%dP 先選完升級，才能用 A B X Y 蓋塔（LB RB 可以）" % (who + 1), UI.SMALL, UI.BAD)
+	else:
+		UI.label(c, box.position + Vector2(14, 22), ("%dP 蓋塔" % (who + 1)) if many else "按 1～6 蓋塔", UI.SMALL, mine if many else UI.GOLD)
 	var any := false
 	for i in BUILD_KEYS.size():
 		var kind: String = BUILD_KEYS[i]
@@ -383,12 +423,9 @@ static func build_bar(g: Game, slot: int, bottom: float) -> float:
 		any = any or tuned
 		var cell := Rect2(box.position.x + 10 + i * 99, box.position.y + 30, 96, 70)
 		c.draw_rect(cell, Color("1d1826"))
-		# 上面一行: 按鍵、名字、共鳴的 ◆; 下面: 小圖和價格 (接了手把再多一個手把的鍵)
-		var key := Rect2(cell.position + Vector2(4, 4), Vector2(20, 22))
-		c.draw_rect(key, UI.WELL)
-		UI.frame(c, key, UI.BRONZE)
-		UI.label(c, key.position + Vector2(0, 17), str(i + 1), UI.SMALL, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, key.size.x)
-		UI.label(c, cell.position + Vector2(29, 21), kind, UI.SMALL, UI.INK)
+		# 上面一行: 按鍵、名字、共鳴的 ◆; 下面: 小圖和價格 (單人接了手把再多一個手把的鍵)
+		var kw := keycap(c, cell.position + Vector2(4, 4), keys[i])
+		UI.label(c, cell.position + Vector2(9 + kw, 21), kind, UI.SMALL, UI.INK)
 		if tuned:
 			UI.label(c, cell.position + Vector2(0, 21), "◆", UI.SMALL, UI.BRIGHT, HORIZONTAL_ALIGNMENT_RIGHT, cell.size.x - 4)
 		UI.icon(c, kind, cell.position + Vector2(4, 28), 38, UI.LINE)
@@ -396,10 +433,10 @@ static func build_bar(g: Game, slot: int, bottom: float) -> float:
 		UI.label(c, cell.position + Vector2(63, 48 if pads else 54), str(cost), UI.TEXT, UI.BRIGHT if can else UI.BAD)
 		if pads:
 			UI.label(c, cell.position + Vector2(49, 66), BUILD_PADS[i], UI.SMALL, UI.GOLD)
-		if not can:  # 買不起: 整格壓暗
+		if not can or busy and i < 4:  # 買不起, 或手把這顆鍵現在是選升級: 整格壓暗
 			c.draw_rect(cell, Color(UI.BG, 0.55))
 		UI.frame(c, cell, UI.BRIGHT if tuned and can else UI.LINE)
-	if any:
+	if any and not busy:
 		UI.label(c, box.position + Vector2(0, 22), "◆ 和你的武器共鳴", UI.SMALL, UI.BRIGHT, HORIZONTAL_ALIGNMENT_RIGHT, w - 14)
 	return box.position.y - 8
 
@@ -435,8 +472,10 @@ static func tip(g: Game, bottom: float) -> void:
 	UI.label(c, box.position + Vector2(22, 29), text, UI.TEXT, Color(UI.INK, fade))
 
 
-# 多人升級 (D-019 提議中): 有選項在等的人, 角色右上方跟著一個小框, 邊打邊用自己的鍵選, 遊戲不暫停
-const PICK_KEYS := [["Z", "X", "C", "V"], [",", ".", "/", "右Shift"], ["A", "B", "X", "Y"], ["A", "B", "X", "Y"]]
+# 多人升級 (D-019 提議中): 有選項在等的人, 角色右上方跟著一個小框, 邊打邊用自己的鍵選, 遊戲不暫停。
+# 每個選項兩行: 按鍵、名字、新的還是升到幾級; 底下一行寫選了會怎樣。放著幾秒沒選, 小框會閃、角色頭上跳一個箭頭
+const PICK_KEYS := [["Z", "X", "C", "V"], [",", ".", "/", "右Shift"]]  # 1P、2P 用鍵盤時 (game.gd 的 MATE_PICK_KEYS)
+const PAD_PICKS := ["A", "B", "X", "Y"]  # 用手把時 (logic/pad.gd)
 
 
 static func offers(g: Game) -> void:
@@ -444,46 +483,60 @@ static func offers(g: Game) -> void:
 	if sim.party() == 1:
 		return
 	var c := g.hud
-	var taken: Array[Rect2] = [Rect2(0, 0, 352, 240), Rect2(c.size.x - 314, 0, 314, 14 + 86 * sim.mates.size())]  # 已經有東西的地方: 左上面板、右上隊友、前面幾個人的小框
+	var now := Time.get_ticks_msec()
+	var taken: Array[Rect2] = [Rect2(0, 0, 278, 234), Rect2(c.size.x - 314, 0, 314, 14 + 86 * sim.mates.size())]  # 已經有東西的地方: 左上面板、右上隊友、前面幾個人的小框
 	for who in sim.party():
 		var opts := sim.offer(who)
 		if opts.is_empty():
 			continue
-		var keys: Array = PICK_KEYS[who]
-		var rows: Array = []  # [按鍵, 名字, 新的還是升到幾級]
+		var keys: Array = pick_keys(g, who)
+		var rows: Array = []  # [按鍵, 名字, 新的還是升到幾級, 選了會怎樣]
 		sim.swap(who)
 		for i in opts.size():
 			var id: String = opts[i]
+			var card: Dictionary = Cards.pick_info(sim, id, "")
 			var tag := ""
 			if not D.SNACKS.has(id):
 				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
 				tag = "新" if lv == 0 else "Lv%d" % (lv + 1)
-			rows.append([keys[i], id, tag])
-		if sim.rerolls > 0 and not opts.all(func(x: String) -> bool: return D.SNACKS.has(x)):
-			rows.append([keys[3], "", "重抽 ×%d" % sim.rerolls])
+			rows.append([keys[i], id, tag, card.body])
+		var reroll := sim.rerolls > 0 and not opts.all(func(x: String) -> bool: return D.SNACKS.has(x))
+		var left: int = sim.rerolls
 		sim.swap(who)
 		var more: int = sim.owed[who] - 1
-		var title := "%dP 升級" % (who + 1) + (" ×%d" % (more + 1) if more > 0 else "")
+		var waited: float = (now - g.offer_at[who]) / 1000.0 if g.offer_at[who] > 0 else 0.0
+		var nag := waited > NAG
+		var blink := 0.5 + 0.5 * sin(now / 1000.0 * 7.0)
+		var title := "%dP 升級，選一個" % (who + 1) + ("（還有 %d 次）" % more if more > 0 else "")
 		var color: Color = Draw.PLAYER_COLORS[who]
-		var box := Rect2(Vector2.ZERO, Vector2(204, 28 + 22 * rows.size()))
-		var at: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己的鏡頭)
-		box.position = (at + Vector2(20, -box.size.y - 26)).clamp(Vector2(4, 12), c.size - box.size - Vector2(4, 4)).round()
+		var w := 250.0
+		for row: Array in rows:
+			w = maxf(w, 46.0 + UI.font().get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
+		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + 46 * rows.size() + (26 if reroll else 0)))
+		var hero: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己的鏡頭)
+		box.position = (hero + Vector2(24, -box.size.y - 30)).clamp(Vector2(4, 12), c.size - box.size - Vector2(4, 4)).round()
 		for i in 2:  # 大家站在一起時小框會疊住: 往下排開 (排兩輪, 挪開後可能又碰到另一個)
 			for other in taken:
 				if box.intersects(other):
 					box.position.y = minf(other.end.y + 4.0, c.size.y - box.size.y - 4.0)
 		taken.append(box)
-		c.draw_rect(box, Color(UI.BG, 0.88))
-		UI.frame(c, box, color, 2.0)
-		UI.label(c, box.position + Vector2(8, 20), title, UI.SMALL, color)
+		if nag:  # 放著沒選: 角色頭上一個上下跳的箭頭, 小框的外框變粗變亮
+			var tip := hero + Vector2(0, -52.0 - 6.0 * blink)
+			c.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 12), tip + Vector2(-9, 0), tip + Vector2(9, 0)]), UI.BRIGHT)
+			UI.outlined(c, tip + Vector2(-16, -6), "升級", UI.SMALL, UI.BRIGHT)
+		c.draw_rect(box, Color(UI.BG, 0.92))
+		UI.frame(c, box, color.lerp(UI.BRIGHT, blink) if nag else color, 4.0 if nag else 2.0)
+		UI.label(c, box.position + Vector2(8, 21), title, UI.SMALL, color)
 		for i in rows.size():
 			var row: Array = rows[i]
-			var ry := box.position.y + 26 + 22 * i
-			UI.label(c, Vector2(box.position.x + 8, ry + 16), row[0], UI.SMALL, color)
-			var tx := box.position.x + 8 + maxf(22.0, UI.font().get_string_size(row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 8.0)
-			if row[1] != "":
-				UI.icon(c, row[1], Vector2(tx, ry), 20, UI.LINE)
-				UI.label(c, Vector2(tx + 25, ry + 16), row[1], UI.SMALL, UI.INK)
-				UI.label(c, Vector2(box.position.x, ry + 16), row[2], UI.SMALL, UI.BRIGHT if row[2] == "新" else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
-			else:
-				UI.label(c, Vector2(tx, ry + 16), row[2], UI.SMALL, UI.DIM)
+			var ry := box.position.y + 30 + 46 * i
+			var kw := keycap(c, Vector2(box.position.x + 8, ry), row[0], color)
+			var tx := box.position.x + 14 + kw
+			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.LINE)
+			UI.label(c, Vector2(tx + 28, ry + 17), row[1], UI.SMALL, UI.INK)
+			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] == "新" else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
+			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.DIM)
+		if reroll:
+			var ry := box.position.y + 30 + 46 * rows.size()
+			var kw := keycap(c, Vector2(box.position.x + 8, ry), keys[3], color)
+			UI.label(c, Vector2(box.position.x + 14 + kw, ry + 17), "重抽（剩 %d 次）" % left, UI.SMALL, UI.DIM)

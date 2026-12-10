@@ -30,9 +30,25 @@ const HELP := [
 	["夜晚", "怪會來咬巨獸，守在牠身邊清怪。"],
 	["升級", "升級選一張卡。武器滿級加上配對的被動，開寶箱就進化。"],
 	["共鳴", "待在金色圈裡，有 ◆ 的塔和武器互相加強。"],
-	["鍵盤", "WASD 移動　　1～6 蓋塔　　Esc 暫停"],
-	["手把", "搖桿移動　　A B X Y LB RB 蓋塔　　Start 暫停"],
+	["按鍵", "每個人的鍵在「操作和按鍵」那一頁。"],
 	["王城", "獸骨拿去酒館和鐵匠鋪花。救回的人住進收容所。"],
+]
+
+
+# 操作和按鍵: 一列一種玩法, 每一欄一個動作。要和 game.gd (鍵盤)、logic/pad.gd (手把)、view/hud.gd (畫面上的提示) 寫的一樣
+const CONTROLS := [
+	["", "移動", "蓋塔、升級塔", "選升級", "重抽"],
+	["1 人", "WASD、方向鍵", "1 2 3 4 5 6", "1 2 3", "R"],
+	["多人 1P（鍵盤左邊）", "WASD", "1 2 3 4 5 6", "Z X C", "V"],
+	["多人 2P（鍵盤右邊）", "方向鍵", "7 8 9 0 - =", ", . /", "右 Shift"],
+	["手把", "左搖桿、十字鍵", "A B X Y LB RB", "A B X", "Y"],
+]
+const CONTROL_NOTES := [
+	"蓋塔的六個鍵依序是箭塔、砲塔、冰霜塔、雷塔、毒霧塔、修補塔。要站在塔位上才蓋得了。",
+	"站在蓋好的塔上，按任何一個蓋塔鍵都是升級這座塔。",
+	"手把有升級還沒選的時候，A B X Y 是選升級，選完才能用來蓋塔。",
+	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）；3、4 人時先給 3P、4P。",
+	"Esc 或手把 Start 暫停。按鍵目前不能自己改。",
 ]
 
 
@@ -63,6 +79,7 @@ func _ready() -> void:
 	var main := page("main", "巨獸背上")  # 城鎮裡按 Esc
 	button(main, "回到城鎮", back)
 	button(main, "說明", show_page.bind("help"))
+	button(main, "操作和按鍵", show_page.bind("controls"))
 	button(main, "設定", show_page.bind("settings"))
 	if not OS.has_feature("web"):
 		button(main, "離開遊戲", g.get_tree().quit)
@@ -89,7 +106,26 @@ func _ready() -> void:
 			body = body % D.NIGHTS_TO_WIN
 		grid.add_child(text(body, UI.TEXT))
 	help.add_child(grid)
+	button(help, "操作和按鍵", show_page.bind("controls"))
 	button(help, "返回", back)
+
+	var controls := page("controls", "操作和按鍵")
+	var table := GridContainer.new()
+	table.columns = CONTROLS[0].size()
+	table.add_theme_constant_override("h_separation", 26)
+	table.add_theme_constant_override("v_separation", 12)
+	for r in CONTROLS.size():
+		for col in CONTROLS[r].size():
+			var cell := text(CONTROLS[r][col], UI.TEXT)
+			if r == 0 or col == 0:
+				cell.add_theme_color_override("font_color", UI.GOLD)
+			table.add_child(cell)
+	controls.add_child(table)
+	for note: String in CONTROL_NOTES:
+		var row := text(note, UI.SMALL)
+		row.add_theme_color_override("font_color", UI.DIM)
+		controls.add_child(row)
+	button(controls, "返回", back)
 
 	page("smith", "鐵匠鋪")  # 內容在 fill_smith() 每次重建
 	page("shelter", "收容所")  # D-018 提議中, 內容在 fill_shelter() 每次重建
@@ -132,6 +168,7 @@ func _ready() -> void:
 	pause_note.add_theme_color_override("font_color", UI.DIM)
 	pause.add_child(pause_note)
 	UI.primary(button(pause, "繼續", g.resume_run))
+	button(pause, "操作和按鍵", show_page.bind("controls"))
 	button(pause, "設定", show_page.bind("settings"))
 	button(pause, "說明", show_page.bind("help"))
 	button(pause, "放棄這局，回城鎮", g.quit_run)
@@ -196,7 +233,7 @@ func back() -> void:
 	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
-	elif current in ["help", "settings"]:
+	elif current in ["help", "settings", "controls"]:
 		if current == "settings":  # 用鍵盤調音量不會有 drag_ended, 離開設定頁時存一次
 			g.save_progress()
 		show_page("pause" if g.started else "main")
