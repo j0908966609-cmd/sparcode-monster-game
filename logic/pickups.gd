@@ -30,13 +30,23 @@ static func roll_kind(s: Sim) -> String:
 static func run(s: Sim, delta: float) -> void:
 	for p in s.pickups:
 		p["left"] = p.get("left", D.PICKUP_LIFE) - delta
-	if s.down <= 0.0:
-		for p in s.pickups.duplicate():
-			if s.hero.distance_to(p.pos) < D.PICKUP_REACH:
-				s.pickups.erase(p)
-				use(s, p.kind)
-				s.sounds.append("pickup")
+	take(s)
+	for mate in range(1, s.party()):  # 多人 (D-019 提議中): 隊友走到也撿得到, 效果算在撿的人身上
+		s.swap(mate)
+		take(s)
+		s.swap(mate)
 	s.pickups = s.pickups.filter(func(p: Dictionary) -> bool: return p.left > 0.0 and p.pos.x > s.beast.x - 1500)
+
+
+# 現在這位英雄 (多人時是換進來的那位) 走到道具上就用掉
+static func take(s: Sim) -> void:
+	if s.down > 0.0:
+		return
+	for p in s.pickups.duplicate():
+		if s.hero.distance_to(p.pos) < D.PICKUP_REACH:
+			s.pickups.erase(p)
+			use(s, p.kind)
+			s.sounds.append("pickup")
 
 
 static func use(s: Sim, kind: String) -> void:

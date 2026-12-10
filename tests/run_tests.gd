@@ -1317,6 +1317,7 @@ func _initialize() -> void:
 	check_sprites()
 	npc_tests()
 	save_tests()
+	mate_pickup_tests()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
 
@@ -1525,3 +1526,32 @@ func save_tests() -> void:
 	check(Meta.cost(odd, "利爪") > 0 and Meta.unlock_cost(odd, "寒霜") > 0 and Meta.farmed(odd, 100) == 100, "整理過的進度可以算價格和獸骨")
 	check(Meta.whole(3.9, 0) == 3 and Meta.whole(NAN, 7) == 7 and Meta.whole("12", 7) == 7 and Meta.whole(true, 7) == 7, "存檔裡的數字只收真的數字")
 
+
+# 多人 (D-019 提議中): 地上的道具隊友走到也撿得到, 效果算在撿的人身上
+func mate_pickup_tests() -> void:
+	var Pickups = load("res://logic/pickups.gd")
+	var s := fresh()
+	s.add_mates(2)
+	var m: Dictionary = s.mates[1]
+	m.hero = s.beast + Vector2(600, 300)
+	m.hero_hp = 20.0
+	s.hero_hp = 50.0
+	s.pickups = [{"pos": m.hero + Vector2(5, 0), "kind": "烤肉", "left": D.PICKUP_LIFE}]
+	Pickups.run(s, 0.05)
+	check(s.pickups.is_empty() and is_equal_approx(m.hero_hp, 20.0 + D.PICKUP_HEAL), "多人: 隊友走到烤肉上會撿起來回自己的血 (剩 %d 個, 血 %.0f)" % [s.pickups.size(), m.hero_hp])
+	check(is_equal_approx(s.hero_hp, 50.0) and is_equal_approx(s.mates[0].hero_hp, s.mates[0].hero_max), "多人: 隊友撿烤肉不會補到別人")
+	check(s.hero == s.beast + Vector2(0, 140) and s.mates[1] == m, "多人: 撿完道具每個人都換回原位")
+	m.down = 3.0
+	s.pickups = [{"pos": m.hero, "kind": "烤肉", "left": D.PICKUP_LIFE}]
+	Pickups.run(s, 0.05)
+	check(s.pickups.size() == 1, "多人: 倒下的隊友撿不到道具")
+	m.down = 0.0
+	s.pickups = [{"pos": m.hero, "kind": "震波", "left": D.PICKUP_LIFE}]
+	var near := add(s, "爬行者", m.hero + Vector2(100, 0))
+	var far := add(s, "爬行者", m.hero + Vector2(D.SHOCK_REACH + 200, 0))
+	Pickups.run(s, 0.05)
+	check(not s.enemies.has(near) and s.enemies.has(far), "多人: 隊友撿的震波以隊友為中心")
+	s.pickups = [{"pos": s.hero, "kind": "烤肉", "left": D.PICKUP_LIFE}, {"pos": s.beast + Vector2(0, -900), "kind": "烤肉", "left": 1.0}]
+	Pickups.run(s, 0.25)
+	check(s.pickups.size() == 1 and is_equal_approx(s.hero_hp, 50.0 + D.PICKUP_HEAL), "多人: 1P 照樣撿得到")
+	check(is_equal_approx(s.pickups[0].left, 0.75), "多人: 道具一步只過一次時間 (剩 %.2f 秒)" % s.pickups[0].left)
