@@ -458,6 +458,37 @@ func _initialize() -> void:
 	s.weapons = {}
 	s.wave_cd = 99.0
 	s.fill_cd = 99.0
+	var front := add(s, "鑽地蟲", s.beast + Vector2(700, 0), 999.0)
+	var hp_was := s.beast_hp
+	for i in 600:
+		s.step(1.0 / 60.0, Vector2.ZERO)
+		if s.beast_hp < hp_was:
+			break
+	check(s.beast_hp < hp_was and not load("res://logic/enemies.gd").burrowed(s, front), "鑽地蟲從車頭方向來, 咬到巨獸時已經鑽出地面 (不會躲在地下咬)")
+	# 怪不生在玩家的畫面裡: 英雄跑到離巨獸很遠的地方, 白天和夜晚生出來的怪都不在他身邊
+	for dark in [false, true]:
+		s = fresh()
+		s.weapons = {}
+		s.night = dark
+		s.hero = s.beast + Vector2(520, -260)
+		s.wave_cd = 0.0
+		s.spawn_cd = 0.0
+		s.fill_cd = 0.0
+		var had := s.enemies.size()
+		load("res://logic/enemies.gd").spawn(s, 0.1)
+		var close := 0
+		for born in s.enemies:
+			if absf(born.pos.x - s.hero.x) < 640 and absf(born.pos.y - s.hero.y) < 400:
+				close += 1
+		check(s.enemies.size() > had and close == 0, "怪不會生在玩家的畫面裡 (%s)" % ("夜晚" if dark else "白天"))
+	s = fresh()
+	var off_screen := s.beast + Vector2(0, -900)
+	check(load("res://logic/enemies.gd").unseen(s, off_screen) == off_screen, "本來就在畫面外的位置不會被動到")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
 	var siege := add(s, "攻城蟲", s.beast + Vector2(200, 0), 999.0)
 	siege.cd = 0.0
 	var siege_was := s.beast_hp
@@ -1128,9 +1159,10 @@ func _initialize() -> void:
 	Enemies.spawn(s, 0.01)
 	check(s.enemies.is_empty() and s.alert_t == 0.0, "夜晚還沒過 1/3 沒有包圍")
 	s.clock = D.NIGHT_LEN * 2.0 / 3.0 - 0.1
+	s.hero = s.beast  # 英雄站在巨獸正中間: 落在畫面角落的那幾隻會對稱地往外推 (Enemies.unseen)
 	Enemies.spawn(s, 0.01)
 	var ring: int = D.RING_BASE + D.RING_GROWTH
-	check(s.enemies.size() == ring and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者" and is_equal_approx(x.pos.distance_to(s.beast), D.RING_REACH)), "包圍是一圈爬行者（%d 隻）" % s.enemies.size())
+	check(s.enemies.size() == ring and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者" and x.pos.distance_to(s.beast) > D.RING_REACH - 0.01 and x.pos.distance_to(s.beast) < D.RING_REACH + 200.0 and not Enemies.seen_by_someone(s, x.pos)), "包圍是一圈爬行者（%d 隻）" % s.enemies.size())
 	check(s.alert == "包圍！" and s.alert_t > 0.0 and s.sounds.has("alert"), "包圍有提示和音效")
 	var spread := Vector2.ZERO
 	for x in s.enemies:

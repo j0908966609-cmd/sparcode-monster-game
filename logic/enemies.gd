@@ -46,11 +46,11 @@ static func spawn_elite(s: Sim) -> void:
 	if s.night:
 		if s.clock > D.NIGHT_LEN / 2.0:
 			return
-		add_elite(s, kind, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * 700)
+		add_elite(s, kind, unseen(s, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * 700))
 	else:
 		if s.day < 2 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
 			return
-		add_elite(s, kind, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100)))
+		add_elite(s, kind, unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100))))
 	s.elite_done = true
 
 
@@ -65,7 +65,7 @@ static func spawn(s: Sim, delta: float) -> void:
 		var side := s.rng.randf() * TAU  # 每一波從一個方向湧來
 		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count * s.party_count)
 		for i in count:
-			var at := s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800)
+			var at := unseen(s, s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800))
 			add(s, night_kind(s), at)
 	else:
 		s.spawn_cd -= delta
@@ -74,11 +74,33 @@ static func spawn(s: Sim, delta: float) -> void:
 		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4)
 		# 白天的怪一小群一小群, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
 		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - 900)
-		var at := Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH))
+		var at := unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH)))
 		var spitter := s.rng.randf() < 0.2 and s.day >= 2  # 每群最多 1 隻吐酸者
 		for i in D.DAY_PACK_BASE + s.day:
 			var off := Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, D.DAY_PACK_SPREAD) if i > 0 else Vector2.ZERO
 			add(s, "吐酸者" if spitter and i == 0 else "爬行者", at + off)
+
+
+# 怪要生的位置如果落在某位玩家的畫面裡, 就沿著「離巨獸越來越遠」的方向往外推到畫面外 (不然會憑空出現在眼前)。
+# 玩家跑離巨獸越遠, 畫面就離巨獸越遠, 所以只看巨獸的距離不夠。不抽亂數, 位置在畫面外的話原樣回傳
+static func unseen(s: Sim, at: Vector2) -> Vector2:
+	var out := (at - s.beast).normalized()
+	if out == Vector2.ZERO:
+		out = Vector2.RIGHT
+	for i in D.SPAWN_PUSH_TRIES:
+		if not seen_by_someone(s, at):
+			break
+		at += out * D.SPAWN_PUSH
+	return at
+
+
+static func seen_by_someone(s: Sim, at: Vector2) -> bool:
+	if s.down <= 0.0 and absf(at.x - s.hero.x) < D.SPAWN_CLEAR.x and absf(at.y - s.hero.y) < D.SPAWN_CLEAR.y:
+		return true
+	for m in s.mates:
+		if m.down <= 0.0 and absf(at.x - m.hero.x) < D.SPAWN_CLEAR.x and absf(at.y - m.hero.y) < D.SPAWN_CLEAR.y:
+			return true
+	return false
 
 
 # 夜晚的怪是哪一種 (每波的怪和補進來的怪共用)
@@ -119,7 +141,7 @@ static func fill(s: Sim, delta: float) -> void:
 	if s.fill_cd > 0.0 or s.enemies.size() >= night_min(s):
 		return
 	s.fill_cd = D.NIGHT_FILL_EVERY
-	add(s, night_kind(s), s.beast + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(650, 800))
+	add(s, night_kind(s), unseen(s, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(650, 800)))
 
 
 # 夜晚事件, 每晚各一次: 過 1/3 時「包圍」, 第 CHARGE_FROM_DAY 天起過 2/3 時再加「衝鋒隊」
@@ -130,14 +152,14 @@ static func night_events(s: Sim) -> void:
 		var count: int = D.RING_BASE + D.RING_GROWTH * s.day
 		var turn := s.rng.randf() * TAU
 		for i in count:  # 一圈爬行者同時從四面八方出現
-			add(s, "爬行者", s.beast + Vector2.from_angle(turn + TAU * i / count) * D.RING_REACH)
+			add(s, "爬行者", unseen(s, s.beast + Vector2.from_angle(turn + TAU * i / count) * D.RING_REACH))
 		announce(s, "包圍！")
 	if s.day >= D.CHARGE_FROM_DAY and passed >= D.NIGHT_LEN * 2.0 / 3.0 and not s.events_done.has("衝鋒隊"):
 		s.events_done.append("衝鋒隊")
 		var count: int = D.CHARGE_BASE + D.CHARGE_GROWTH * s.day
 		var side := Vector2.from_angle(s.rng.randf() * TAU)
 		for i in count:  # 一排衝鋒者從同一側衝過來
-			add(s, "衝鋒者", s.beast + side * D.RING_REACH + side.orthogonal() * (i - (count - 1) / 2.0) * 36.0)
+			add(s, "衝鋒者", unseen(s, s.beast + side * D.RING_REACH + side.orthogonal() * (i - (count - 1) / 2.0) * 36.0))
 		announce(s, "衝鋒隊！")
 
 
@@ -263,7 +285,7 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 
 # 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
 static func burrowed(s: Sim, e: Sim.Enemy) -> bool:
-	return e.kind == "鑽地蟲" and e.pos.distance_to(s.beast) > D.BURROW_OUT
+	return e.kind == "鑽地蟲" and e.pos.distance_to(body_point(s, e.pos, 0.0)) > D.BURROW_OUT
 
 
 static func move_bolts(s: Sim, delta: float) -> void:

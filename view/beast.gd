@@ -85,6 +85,7 @@ static func draw(g: Game, now: float) -> void:
 		else:
 			g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
+	cargo(g, Vector2(0, body), wagon != null)
 	slots(g, now, Vector2(0, body), art)
 	if hurt < CRACKED:
 		for i in smoke.size() if hurt < BROKEN else 1:
@@ -96,6 +97,37 @@ static func draw(g: Game, now: float) -> void:
 
 
 # 塔位: 空的畫石座, 有人站在旁邊時亮起來、上面的加號跳動; 有塔的畫塔。shift: 跟著巨獸身體的起伏一起動
+const CARGO_WOOD := Vector2(-124, 22)  # 木頭堆、石頭堆在車上的位置 (相對巨獸; 甲板左右兩端, 不擋塔位)
+const CARGO_STONE := Vector2(126, 22)
+const CARGO_WIDE := 2  # 一排幾個
+const CARGO_ROWS := 7  # 最多疊幾排 (再多就不往上長了, 數字看左上角)
+const CARGO_PER := [3, 2]  # 多少木頭畫一根、多少石頭畫一塊 (一棵樹給 3、一塊石頭給 2: 每敲完一個就多一個)
+
+
+# 這局採到的木頭、石頭堆在車上, 拿越多疊越高 (只是畫面; 數字在左上角)。巨龜沒有甲板, 堆在背上兩側
+static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
+	var sim := g.sim
+	var sheet := Sprites.sheet("field")
+	for k in 2:
+		var have: int = sim.wood if k == 0 else sim.stone
+		if have <= 0:
+			continue
+		var at: Vector2 = (CARGO_WOOD if k == 0 else CARGO_STONE) * (Vector2.ONE if on_wagon else Vector2(0.62, 1.0) ) + sim.beast + shift
+		var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
+		var row := 0
+		while left > 0:
+			var n := mini(left, CARGO_WIDE)
+			for i in n:
+				var spot := (at + Vector2((i - (CARGO_WIDE - 1) / 2.0) * (26.0 if k == 0 else 22.0) + (4.0 if row % 2 == 1 else 0.0), -row * 8.0)).round()
+				if sheet != null:
+					var cut := Rect2(16, 10, 14, 5) if k == 0 else Rect2(32, 10, 12, 5)
+					g.draw_texture_rect_region(sheet, Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0), cut)
+				else:
+					g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
+			left -= n
+			row += 1
+
+
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
 	var night := sim.night
