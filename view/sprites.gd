@@ -85,9 +85,9 @@ const RUIN_DEBRIS := {"sheet": "town", "cell": Vector2i(10, 8), "scale": 2}  # �
 
 # D-029 提議中: 戰車前面的馬車 (assets/beast/cart.png, 由 make_wagon.gd 一起拼) 和拉車的馬
 const CART_AT := Vector2(236, -26)  # 馬車圖左上角離巨獸位置多遠 (放大 3 倍後): 輪子底和戰車的輪子對齊
-const CART_SEATS := [Vector2(336, 24), Vector2(368, 28), Vector2(400, 24), Vector2(428, 30), Vector2(352, 8), Vector2(384, 10)]  # 坐上馬車的人畫在哪 (前 6 位)
-const CART_WOOD := Vector2(276, 36)  # 有馬車時, 木頭、石頭堆 (view/beast.gd 的 cargo) 改堆在馬車後段
-const CART_STONE := Vector2(306, 36)
+const CART_SEATS := [Vector2(350, 24), Vector2(378, 28), Vector2(406, 24), Vector2(432, 30), Vector2(364, 8), Vector2(392, 10)]  # 坐上馬車的人畫在哪 (前 6 位)
+const CART_WOOD := Vector2(268, 36)  # 有馬車時, 木頭、石頭堆 (view/beast.gd 的 cargo) 改堆在馬車後段
+const CART_STONE := Vector2(316, 36)
 const HORSE := {"sheet": "creatures", "cell": Vector2i(0, 5), "scale": 3}  # 棕色的馬
 const HORSE_AT := Vector2(515, 92)
 
