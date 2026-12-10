@@ -183,19 +183,28 @@ static func beast(g: Game, now: float) -> void:
 	g.draw_set_transform(b + Vector2(0, 70), 0, Vector2(1, 0.3))
 	g.draw_circle(Vector2.ZERO, 170, Color(0, 0, 0, 0.25))
 	g.draw_set_transform(Vector2.ZERO)
-	var leg := Color("6b4a2f")
-	for i in 4:
-		var x := -110.0 + i * 70.0
-		var lift := stride * (1.0 if i % 2 == 0 else -1.0)
-		g.draw_rect(Rect2(b + Vector2(x - 14 + lift, 30 - maxf(0.0, lift)), Vector2(28, 50)), leg)
-	g.draw_set_transform(b, 0, Vector2(1, 0.62))
-	g.draw_circle(Vector2.ZERO, 150, Color("8a6a45"))
-	g.draw_circle(Vector2(0, -10), 128, Color("a2825a"))
-	g.draw_set_transform(Vector2.ZERO)
-	var head := b + Vector2(175, -10 + sin(now * 1.5) * 4.0)
-	g.draw_circle(head, 42, Color("8a6a45"))
-	g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
-	g.draw_rect(Rect2(b + Vector2(-210, -8), Vector2(60, 18)), Color("8a6a45"))
+	var art := Sprites.sheet("beast")
+	if art != null:  # 素材圖: 腳、頭、身體三塊, 放大 3 倍; 腳和頭照原本的節奏動 (圖的格子見 assets/beast/make_beast.py)
+		for i in 4:
+			var x := -116.0 + i * 76.0
+			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
+			g.draw_texture_rect_region(art, Rect2((b + Vector2(x - 21 + lift, 44 - maxf(0.0, lift))).round(), Vector2(42, 66)), Rect2(144, 40, 14, 22))
+		g.draw_texture_rect_region(art, Rect2((b + Vector2(119, -63 + sin(now * 1.5) * 4.0)).round(), Vector2(120, 108)), Rect2(144, 0, 40, 36))
+		g.draw_texture_rect_region(art, Rect2(b.round() - Vector2(240, 126), Vector2(432, 240)), Rect2(0, 0, 144, 80))
+	else:
+		var leg := Color("6b4a2f")
+		for i in 4:
+			var x := -110.0 + i * 70.0
+			var lift := stride * (1.0 if i % 2 == 0 else -1.0)
+			g.draw_rect(Rect2(b + Vector2(x - 14 + lift, 30 - maxf(0.0, lift)), Vector2(28, 50)), leg)
+		g.draw_set_transform(b, 0, Vector2(1, 0.62))
+		g.draw_circle(Vector2.ZERO, 150, Color("8a6a45"))
+		g.draw_circle(Vector2(0, -10), 128, Color("a2825a"))
+		g.draw_set_transform(Vector2.ZERO)
+		var head := b + Vector2(175, -10 + sin(now * 1.5) * 4.0)
+		g.draw_circle(head, 42, Color("8a6a45"))
+		g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
+		g.draw_rect(Rect2(b + Vector2(-210, -8), Vector2(60, 18)), Color("8a6a45"))
 	for i in D.SLOTS.size():
 		var at := sim.slot_pos(i)
 		var t: Sim.Tower = sim.tower_at(i)

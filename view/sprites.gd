@@ -15,6 +15,7 @@ const SHEETS := {
 	"dungeon": "res://assets/kenney_tiny_dungeon/tilemap_packed.png",
 	"town": "res://assets/kenney_tiny_town/tilemap_packed.png",
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
+	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py)
 }
 
 const HEROES := {
@@ -160,6 +161,15 @@ static func rim(g: CanvasItem, img: Dictionary, at: Vector2, flip: bool, color: 
 		for y in [-thick, 0.0, thick]:
 			if x != 0.0 or y != 0.0:
 				put(g, img, at + Vector2(x, y), flip, color, true, scale)
+
+
+# 整張圖 (巨獸這種不是一格一格的圖用); 開關關著或圖沒載到就回傳 null
+static func sheet(id: String) -> Texture2D:
+	if not on:
+		return null
+	if not loaded:
+		setup()
+	return textures.get(id)
 
 
 # 這一筆畫出來的邊長 (畫面像素)
