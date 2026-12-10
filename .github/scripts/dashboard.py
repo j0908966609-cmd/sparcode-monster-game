@@ -794,7 +794,7 @@ def render(data):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>巨獸背上｜開發進度</title>
+<title>暗潮紀元｜開發進度</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Manrope:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -805,7 +805,7 @@ def render(data):
 <body>
 <header class="topnav"><div class="in">
   {logo}<span class="sep"></span>
-  <span class="product">巨獸背上<span>開發進度</span></span>
+  <span class="product">暗潮紀元<span>開發進度</span></span>
   <span class="meta live" title="資料時間 {when_text(data["generated"])}"><i></i>每分鐘自動更新</span>
 </div></header>
 <main class="wrap">

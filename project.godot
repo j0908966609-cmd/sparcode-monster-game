@@ -2,7 +2,9 @@ config_version=5
 
 [application]
 
-config/name="巨獸背上（原型）"
+config/name="暗潮紀元（原型）"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="暗潮紀元"
 run/main_scene="res://main.tscn"
 config/icon="res://assets/icon/icon.png"
 boot_splash/bg_color=Color(0.078, 0.063, 0.11, 1)
