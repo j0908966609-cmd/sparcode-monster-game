@@ -1316,8 +1316,18 @@ func _initialize() -> void:
 	check_resonance()
 	check_sprites()
 	npc_tests()
+	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
+
+
+# 加速遊戲邏輯不能改到結果: 固定情境每一步的狀態都要和優化前一樣 (細節和怎麼更新見 tests/perf_golden.gd)
+func check_same_as_before() -> void:
+	var Golden := load("res://tests/perf_golden.gd")
+	for diff in Golden.mismatches():
+		check(false, "模擬結果和 tests/perf_golden.gd 記的不一樣 (故意改玩法或數值的話, 照那個檔案開頭說的更新) %s" % diff)
+	for diff in Golden.queries_differ():
+		check(false, "加速過的查詢和原本的寫法結果不一樣: %s" % diff)
 
 
 # D-018 提議中: 救 NPC 三種救法與收容所
