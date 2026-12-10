@@ -5,6 +5,7 @@ const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Pad := preload("res://logic/pad.gd")
@@ -289,6 +290,27 @@ func _initialize() -> void:
 	s.pick(0)
 	check(s.hero_max == max_before + 20.0 and s.rerolls == rr + 1, "體魄加血量上限、專注加重抽次數")
 
+	# 隕石、聖光
+	s = fresh()
+	s.weapons = {"隕石": 1}
+	var lone := add(s, "重甲", s.hero + Vector2(-200, 0), 999.0)
+	var pack: Array = []
+	for i in 3:
+		pack.append(add(s, "重甲", s.hero + Vector2(200, 20 * i), 999.0))
+	s.attack(0.01)
+	check(pack.all(func(e) -> bool: return e.hp < 999.0) and lone.hp == 999.0, "隕石砸怪最密集的地方")
+	s.weapon_cd["隕石"] = 0.0
+	s.evolved["隕石"] = true
+	s.attack(0.01)
+	check(lone.hp < 999.0, "流星雨一次砸好幾個地方")
+	s = fresh()
+	s.weapons = {"聖光": 1}
+	s.beast_hp = 100.0
+	s.hero = s.beast + Vector2(900, 0)
+	var by_beast := add(s, "重甲", s.beast + Vector2(100, 0), 999.0)
+	var by_hero := add(s, "重甲", s.hero + Vector2(50, 0), 999.0)
+	s.attack(0.01)
+	check(s.beast_hp == 104.5 and by_beast.hp < 999.0 and by_hero.hp == 999.0, "聖光打巨獸身邊的怪、幫巨獸補血, 英雄走遠也照樣")
 	# 連鎖閃電、毒池、寒霜
 	s = fresh()
 	s.weapons = {"連鎖閃電": 1}
@@ -389,6 +411,57 @@ func _initialize() -> void:
 	s.step(0.05, Vector2.ZERO)
 	check(patient.hp > patient.max_hp * 0.5, "治療者幫旁邊的怪回血")
 
+	# 黑潮沼澤: 泥沼讓英雄和怪變慢, 飛蝠不受影響
+	s = fresh()
+	s.step(0.01, Vector2.ZERO)
+	check(s.mud.is_empty(), "王國平原沒有泥沼")
+	s.map = "黑潮沼澤"
+	s.step(0.01, Vector2.ZERO)
+	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")
+	s.weapons = {}
+	s.hero = s.mud[2]
+	var mud_from := s.hero
+	s.step(0.1, Vector2.RIGHT)
+	check(is_equal_approx(s.hero.x - mud_from.x, s.hero_speed * D.MUD_SLOW * 0.1), "英雄在泥沼裡變慢")
+	check(Terrain.slow_at(s, s.mud[2]) == D.MUD_SLOW and Terrain.slow_at(s, s.beast) == 1.0, "泥沼外不會變慢")
+	check(Meta.has_map({"wins": 0}, D.MAP) and not Meta.has_map({"wins": 0}, "黑潮沼澤") and Meta.has_map({"wins": 1}, "黑潮沼澤"), "黑潮沼澤要先過關一次")
+
+	# 飛蝠、鑽地蟲、攻城蟲	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	s.hero = s.beast + Vector2(0, 600)
+	var bat := add(s, "飛蝠", s.hero + Vector2(300, 0))
+	var bat_was := bat.pos.distance_to(s.hero)
+	for i in 10:
+		s.step(0.05, Vector2.ZERO)
+	check(bat.pos.distance_to(s.hero) < bat_was - 30.0, "飛蝠在遠一點的地方也會追英雄")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	var digger := add(s, "鑽地蟲", s.beast + Vector2(700, 0), 999.0)
+	load("res://logic/enemies.gd").apply_slow(digger, 5.0, 0.2)
+	s.hurt(digger, 1.0, digger.pos + Vector2(-10, 0))
+	var dig_was := digger.pos.x
+	s.step(0.1, Vector2.ZERO)
+	check(dig_was - digger.pos.x > D.BURROW_SPEED * 0.1 * 0.9 and digger.slow == 0.0, "鑽地蟲在地下跑得快、不會被減速和擊退")
+	digger.pos = s.beast + Vector2(150, 0)
+	s.hurt(digger, 1.0, digger.pos + Vector2(-10, 0))
+	check(digger.kb != Vector2.ZERO, "鑽地蟲鑽出地面後會被擊退")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	var siege := add(s, "攻城蟲", s.beast + Vector2(200, 0), 999.0)
+	siege.cd = 0.0
+	var siege_was := s.beast_hp
+	var siege_at := siege.pos
+	s.step(0.05, Vector2.ZERO)
+	check(s.beast_hp < siege_was and siege.pos == siege_at, "攻城蟲停在遠處丟石頭砸巨獸")
 	# 擊退與閃白
 	s = fresh()
 	var tough := add(s, "重甲", s.hero + Vector2(40, 0), 999.0)
@@ -530,6 +603,7 @@ func _initialize() -> void:
 	hard.state = "lost"
 	check(Meta.reward(hard) > Meta.reward(easy), "困難拿比較多獸骨")
 	check(Meta.has_difficulty({"wins": 0}, "普通") and not Meta.has_difficulty({"wins": 0}, "困難") and Meta.has_difficulty({"wins": 1}, "困難"), "困難要先過關一次")
+	check(Meta.has_difficulty({"wins": 0}, "簡單") and not Meta.has_difficulty({"wins": 3, "cleared": ["普通"]}, "惡夢") and Meta.has_difficulty({"wins": 3, "cleared": ["困難"]}, "惡夢"), "簡單一開始就能選, 惡夢要先在困難過關")
 
 	# 鐵匠鋪解鎖武器
 	var shop := {"bones": 0, "unlocked": []}
@@ -551,6 +625,25 @@ func _initialize() -> void:
 
 	# 頭目戰與威脅等級
 	check(not Meta.boss_next({"runs": 0}) and Meta.boss_next({"runs": D.BOSS_EVERY - 1}), "每幾局才有頭目")
+	check(Meta.boss_kind({"runs": D.BOSS_EVERY - 1}) == D.BOSS and Meta.boss_kind({"runs": 2 * D.BOSS_EVERY - 1}) == D.BOSSES[1] and Meta.boss_kind({"runs": 4 * D.BOSS_EVERY - 1}) == D.BOSS, "頭目局輪流遇到不同頭目, 輪完再從頭")
+	var brood_s := fresh()
+	brood_s.night = true
+	brood_s.weapons = {}
+	brood_s.wave_cd = 99.0
+	brood_s.fill_cd = 99.0
+	var brood := add(brood_s, "深淵母巢", brood_s.beast + Vector2(600, 0))
+	brood.cd = 0.0
+	brood_s.step(0.05, Vector2.ZERO)
+	check(brood_s.boss() == brood and brood_s.enemies.filter(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者").size() == D.BROOD_COUNT, "深淵母巢是頭目, 會生出一圈爬行者")
+	var queen_s := fresh()
+	queen_s.night = true
+	queen_s.weapons = {}
+	queen_s.wave_cd = 99.0
+	queen_s.fill_cd = 99.0
+	var queen := add(queen_s, "酸霧女王", queen_s.beast + Vector2(600, 0))
+	queen.cd = 0.0
+	queen_s.step(0.05, Vector2.ZERO)
+	check(queen_s.bolts.size() == D.RING_BOLTS and queen.kb == Vector2.ZERO, "酸霧女王向四周放一圈酸液")
 	s = Sim.new()
 	s.reset(1234, {}, true)
 	s.day = D.NIGHTS_TO_WIN
@@ -1130,6 +1223,70 @@ func _initialize() -> void:
 		load("res://logic/enemies.gd").move(s, 1.0)
 		bites.append(beast_was - s.beast_hp)
 	check(is_equal_approx(bites[0], bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是後期的 %.1f 倍" % D.NIGHT_BITE_START)
+
+	# 同螢幕多人 (D-019 提議中)
+	var G = load("res://game.gd")
+	check(G.pad_owners(3) == [2, 1] and G.pad_owners(2) == [1] and G.pad_owners(4) == [2, 3, 1], "手把先給沒有鍵盤的 3P、4P, 多的才給 2P")
+	s = Sim.new()
+	s.reset(1234, {"堅韌": 2})
+	s.add_mates(1)
+	check(s.mates[0].hero_kind == "鬥士" and s.mates[0].hero_max == D.HEROES["鬥士"].hp + 2 * D.META["堅韌"].step and s.mates[0].weapons.has("旋斧"), "2P 是另一隻英雄, 也套局外強化")
+	s = Sim.new()
+	s.reset(1234)
+	s.add_mates(3)
+	check(s.party() == 4 and s.mates.size() == 3, "最多 4 人")
+	for i in 200:
+		s.step(0.05, Vector2.ZERO)
+	check(s.state == "play", "4 人跑 10 秒不會壞")
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.night = true
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.hero = s.beast + Vector2(0, -150)
+	s.mates[0].hero = s.beast + Vector2(600, 0)
+	var chaser := add(s, "爬行者", s.mates[0].hero + Vector2(100, 0), 999.0)
+	var p2_was: float = s.mates[0].hero_hp
+	for i in 40:
+		s.step(0.05, Vector2.ZERO)
+	check(chaser.pos.distance_to(s.mates[0].hero) < 40.0 and s.mates[0].hero_hp < p2_was, "怪會追離自己比較近的 2P 並打傷他")
+	s.enemies.clear()
+	var bolt := Sim.Bolt.new()
+	bolt.pos = s.mates[0].hero
+	bolt.t = 3.0
+	s.bolts.append(bolt)
+	p2_was = s.mates[0].hero_hp
+	s.step(0.01, Vector2.ZERO)
+	check(s.mates[0].hero_hp < p2_was, "酸液打得到 2P")
+	s = fresh()
+	s.add_mates(1)
+	s.stored = 999
+	s.mates[0].hero = s.slot_pos(2)
+	s.hero = s.beast + Vector2(0, 400)
+	s.swap(1)
+	s.build("砲塔")
+	s.swap(1)
+	check(s.tower_at(2) != null and s.tower_at(2).kind == "砲塔", "2P 可以在自己站的塔位蓋塔")
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {"飛刀": 1}
+	s.mates[0].weapons = {"旋斧": 1}
+	s.xp = s.need()
+	load("res://logic/levelup.gd").gain(s, 0)
+	s.step(0.01, Vector2.ZERO)
+	check(s.picks_owner == 0, "第一次升級輪到 1P")
+	s.picks = ["旋斧"]
+	s.pick(0)
+	check(s.weapons.get("旋斧", 0) == 1 and s.mates[0].weapons["旋斧"] == 1 and s.picks_owner == 1 and not s.picks.is_empty(), "1P 選的升級給 1P, 同一次升級接著換 2P 選")
+	s.picks = ["旋斧"]
+	s.pick(0)
+	check(s.mates[0].weapons["旋斧"] == 2 and s.weapons["旋斧"] == 1 and s.picks.is_empty(), "2P 選的升級給 2P, 兩人都選完就繼續")
+	s.xp = s.need()
+	load("res://logic/levelup.gd").gain(s, 0)
+	s.step(0.01, Vector2.ZERO)
+	check(s.picks_owner == 0, "下一次升級又從 1P 開始")
 	# 效能量測的計算: 幾段怪數、平均、最慢 1%、判讀
 	check(Perf.stages(D.ENEMY_CAP).back() == D.ENEMY_CAP and Perf.stages(300) == [100, 200, 300], "效能量測分三段, 最後一段是怪物上限")
 	var ms := PackedFloat32Array()
@@ -1146,8 +1303,101 @@ func _initialize() -> void:
 	check(Perf.capped([{"fps": 59.8}, {"fps": 60.1}], 60.0) and not Perf.capped([{"fps": 140.0}, {"fps": 60.0}], 60.0) and not Perf.capped([{"fps": 60.0}], 0.0), "效能量測: 每段都貼著螢幕更新率才提醒垂直同步")
 	check_resonance()
 	check_sprites()
+	npc_tests()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
+
+
+# D-018 提議中: 救 NPC 三種救法與收容所
+func npc_tests() -> void:
+	var s := fresh()
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.is_empty(), "沒開 NPC 時不會出現被困的人")
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	check(not s.trapped.is_empty() and not s.trapped.free, "第 1 天路邊出現被困的獵戶")
+	s.hero = s.trapped.pos
+	for i in 32:
+		s.enemies = []
+		s.step(0.1, Vector2.ZERO)
+	check(s.trapped.free, "站旁邊 3 秒救出獵戶")
+	check(not s.rescued.has("獵戶"), "還沒帶回巨獸不算")
+	for i in 100:
+		s.enemies = []
+		s.hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("獵戶") and s.trapped.is_empty(), "獵戶跟著英雄回到巨獸身邊才算救回")
+
+	s = fresh()
+	s.npc_on = true
+	s.known = ["獵戶"]
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.who == "國民", "救過獵戶之後, 路邊被困的是一般國民")
+	s.hero = s.trapped.pos
+	for i in 32:
+		s.enemies.clear()
+		s.step(0.1, Vector2.ZERO)
+	for i in 100:
+		s.enemies.clear()
+		s.hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.citizens == 1 and s.rescued.is_empty(), "救回一般國民記在國民人數, 不算 NPC")
+
+	s = fresh()
+	s.npc_on = true
+	s.add_mates(1)
+	s.step(0.1, Vector2.ZERO)
+	s.hero = s.beast + Vector2(0, 100)
+	for i in 32:
+		s.enemies.clear()
+		s.mates[0].hero = s.trapped.pos
+		s.step(0.1, Vector2.ZERO)
+	check(s.trapped.free, "多人: 2P 也能把被困的人救出來")
+	for i in 100:
+		s.enemies.clear()
+		s.mates[0].hero = s.beast
+		s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("獵戶"), "多人: 跟著 2P 回到巨獸身邊也算")
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	s.day = 2
+	s.step(0.1, Vector2.ZERO)
+	check(s.trapped.day == 2, "沒救出來的人隔天不見, 換一位新的")
+	s = fresh()
+	s.npc_on = true
+	s.known = ["獵戶"]
+	s.day = 2
+	s.step(0.1, Vector2.ZERO)
+	check(s.captor != null and s.captor.kind == D.CAPTOR, "第 2 天出現擄人怪")
+	s.hurt(s.captor, 99999.0)
+	s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("藥師") and s.captor == null, "打倒擄人怪救回藥師")
+	s.day = D.VETERAN_NIGHT + 1
+	s.step(0.1, Vector2.ZERO)
+	check(s.rescued.has("老兵"), "撐過第 3 晚老兵來投靠")
+
+	var progress := {"bones": 200, "rescued": ["藥師"], "perks": []}
+	check(not Meta.buy_perk(progress, "老兵"), "沒救回的人不能買")
+	check(Meta.buy_perk(progress, "藥師") and progress.bones == 150 and progress.perks == ["藥草"], "收容所買強化扣獸骨")
+	check(not Meta.buy_perk(progress, "藥師"), "同一項強化不能買兩次")
+
+	var town := {"citizens": 2, "jobs": {}}
+	check(Meta.assign(town, "農夫", 1) and Meta.assign(town, "農夫", 1) and Meta.idle(town) == 0, "派兩位國民去種田")
+	check(not Meta.assign(town, "礦工", 1), "沒有閒著的國民不能再派")
+	check(Meta.farmed(town, 100) == 120, "兩位農夫讓獸骨 +20%")
+	check(Meta.assign(town, "農夫", -1) and Meta.idle(town) == 1 and not Meta.assign(town, "礦工", -1), "叫回國民; 沒人的工作不能再減")
+	town = {"citizens": 9, "jobs": {"工匠": D.JOB_MAX}, "bones": 999, "lv": {}, "unlocked": []}
+	check(not Meta.assign(town, "工匠", 1), "每種工作有人數上限")
+	var w: String = D.UNLOCKS.keys()[0]
+	check(Meta.unlock_cost(town, w) == roundi(D.UNLOCKS[w] * 0.7) and Meta.unlock(town, w) and town.bones == 999 - roundi(D.UNLOCKS[w] * 0.7), "5 位工匠讓鐵匠鋪便宜 30%")
+	check(Meta.cost(town, "堅韌") == roundi(D.META["堅韌"].cost * 0.7) and Meta.cost({"lv": {}}, "堅韌") == D.META["堅韌"].cost, "工匠讓酒館強化變便宜; 沒派工照原價")
+
+	s = fresh()
+	load("res://logic/npc.gd").apply_perks(s, ["陷阱", "藥草", "操練"])
+	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")
+	check(s.weapon_slots == D.WEAPON_SLOTS + 1, "操練：武器欄 +1")
 
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小

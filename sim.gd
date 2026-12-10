@@ -7,11 +7,13 @@ const Hero := preload("res://logic/hero.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
 const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
+const Npc := preload("res://logic/npc.gd")
 
 class Enemy:
 	var kind: String
@@ -87,11 +89,26 @@ var loot: Array[String] = []  # 開寶箱拿到的東西, 非空代表開箱畫�
 var elite_done := false  # 這個白天／夜晚的精英已經出過
 var weapon_cd := {}
 var axe_tick := 0.0
+var boss_kind: String = D.BOSS  # 這局頭目是哪一隻 (遊戲出城時照進度輪流; 測試和機器人預設角獸王)
+var weapon_slots := 4  # 最多帶幾把武器 (收容所的「操練」+1)
+
+# 救 NPC (D-018 提議中), 規則在 logic/npc.gd
+var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機器人預設沒有)
+var known: Array = []  # 之前已經救回城鎮的
+var rescued: Array = []  # 這局救到的
+var trapped := {}  # 路邊被困的人 {pos, t, free, who, day}
+var trapped_day := 0  # 最後一次出現被困的人是第幾天
+var citizens := 0  # 這局救回的一般國民 (回城後可以派工, D-020 提議中)
+var captor: Enemy = null  # 抓著藥師的擄人怪
+var captor_done := false
 
 var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
 var crystals: Array[Dictionary] = []  # {pos, hp}
+var map: String = D.MAP  # 這局的地圖 (遊戲出城時照城門選的; reset 回預設)
+var mud: Array[Vector2] = []  # 黑潮沼澤的泥沼中心, 照 x 排好
+var mud_x := 0.0  # 泥沼長到哪裡了
 var gems: Array[Vector2] = []  # 經驗
 var orbs: Array[Vector2] = []  # 養分
 var zones: Array[Dictionary] = []  # 毒池 {pos, r, t, dps, tick}
@@ -110,6 +127,20 @@ var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒
 
 
 func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
+	mates.clear()
+	party_hp = 1.0
+	party_count = 1.0
+	queue.clear()
+	seen_level = 1
+	npc_on = false
+	known = []
+	rescued = []
+	trapped = {}
+	trapped_day = 0
+	citizens = 0
+	captor = null
+	captor_done = false
+	weapon_slots = D.WEAPON_SLOTS
 	if seed_value != 0:
 		rng.seed = seed_value
 	else:
@@ -139,6 +170,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	regen = 0.0
 	kills = 0
 	boss_run = boss
+	boss_kind = D.BOSS
 	threat = threat_level
 	boss_killed = false
 	locked = locked_weapons
@@ -160,6 +192,9 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	gems = []
 	orbs = []
 	crystals = []
+	map = D.MAP
+	mud.clear()
+	mud_x = beast.x - 1600.0
 	zones = []
 	pickups = []
 	fill_cd = 0.0
@@ -176,6 +211,7 @@ func paused() -> bool:
 
 
 func step(delta: float, move: Vector2) -> void:
+	own_picks()
 	if paused():
 		return
 	clock -= delta
@@ -187,26 +223,53 @@ func step(delta: float, move: Vector2) -> void:
 	if not night:
 		beast.x += D.BEAST_PACE * delta
 		Gather.grow_ahead(self)
+	Terrain.grow(self)
 
 	Hero.move(self, delta, move)
+	for p in range(1, party()):
+		swap(p)
+		Hero.move(self, delta, mate_moves[p - 1])
+		swap(p)
 	Enemies.spawn(self, delta)
 	Enemies.spawn_elite(self)
-	Enemies.move(self, delta)
+	move_enemies(delta)
 	Enemies.move_bolts(self, delta)
+	for p in range(1, party()):  # 酸液也打得到隊友
+		var m: Dictionary = mates[p - 1]
+		for b in bolts:
+			if m.down <= 0.0 and b.t > 0.0 and b.pos.distance_to(m.hero) < 16:
+				swap(p)
+				Hero.hurt(self, D.ENEMIES["吐酸者"].hit)
+				swap(p)
+				b.t = 0.0
 	if down <= 0.0:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
 		Chest.open_near(self)
+	for p in range(1, party()):
+		swap(p)
+		if down <= 0.0:
+			Weapons.attack(self, delta)
+			Gather.gather(self, delta)
+			Gather.collect(self, delta)
+			var seen := loot.size()
+			Chest.open_near(self)
+			for j in range(seen, loot.size()):
+				loot[j] = "%dP：" % (p + 1) + loot[j]
+		hero_hit = maxf(0.0, hero_hit - delta)
+		swap(p)
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
 	Pickups.run(self, delta)
+	Npc.run(self, delta)
 	alert_t = maxf(0.0, alert_t - delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
 	if beast_hp <= 0.0:
 		state = "lost"
+	own_picks()
 
 
 func dusk() -> void:
@@ -217,13 +280,13 @@ func dusk() -> void:
 	fill_cd = 0.0
 	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
-		Enemies.add(self, D.BOSS, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
+		Enemies.add(self, boss_kind, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("dusk")
 
 
 func boss() -> Enemy:
 	for e in enemies:
-		if e.kind == D.BOSS:
+		if Enemies.is_boss(e.kind):
 			return e
 	return null
 
@@ -290,11 +353,150 @@ func need() -> int:
 
 
 func pick(i: int) -> void:
+	own_picks()
+	var valid := i >= 0 and i < picks.size()
+	var who := picks_owner
+	swap(who)
 	Levelup.pick(self, i)
+	swap(who)
+	if party() > 1 and valid:  # D-019 提議中: 每次升級每人各選一個, 選完換下一位
+		queue.pop_front()
+		if not queue.is_empty() and picks.is_empty():
+			swap(queue[0])
+			Levelup.roll(self)
+			swap(queue[0])
+			picks_owner = queue[0]
+	own_picks()
+
+
+# ---- 同螢幕多人 (D-019 提議中) ----
+# 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind"]
+const MAX_PARTY := 4
+const PARTY_HP := 0.5  # 每多一人, 怪的血量 +50%: 強化 2 的機器人 8 局, 1 人勝 3、2～4 人各勝 4 (+0.8 時 2 人只勝 1)
+const PARTY_COUNT := 0.0  # 不加數量: 1 人時最後幾晚同屏已經頂到 300 隻上限, 加了也生不出來
+var mates: Array[Dictionary] = []  # 空 = 單人
+var mate_moves: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var queue: Array[int] = []  # 還沒選這次升級的人, 依序 (0 = 1P)
+var seen_level := 1  # own_picks 已經處理到第幾級
+var picks_owner := -1  # 現在的三選一是替誰抽的 (-1 = 還沒確認)
+var party_hp := 1.0  # 人數讓怪變硬的倍率
+var party_count := 1.0  # 人數讓怪變多的倍率
+
+
+func party() -> int:
+	return 1 + mates.size()
+
+
+# 升級選項要照「輪到誰」的武器和被動來抽 (撿到經驗的人不一定是輪到的人)
+func own_picks() -> void:
+	if picks.is_empty():
+		picks_owner = -1
+		return
+	if party() == 1:
+		picks_owner = 0
+		return
+	for lv in level - seen_level:  # 每升一級, 每個人都要選一次
+		for p in party():
+			queue.append(p)
+	seen_level = level
+	var front := queue[0] if not queue.is_empty() else 0
+	if picks_owner == front:
+		return
+	swap(front)
+	Levelup.roll(self)
+	swap(front)
+	picks_owner = front
+
+
+# 第 p 位玩家 (0 = 1P) 站在哪個塔位上
+func slot_near(p: int) -> int:
+	swap(p)
+	var i := slot_near_hero()
+	swap(p)
+	return i
+
+
+# 加入 n 位隊友, 用和 1P 不同的英雄 (畫面上分得出來); 局外強化大家都套
+func add_mates(n: int) -> void:
+	mates.clear()
+	queue.clear()
+	seen_level = level
+	picks_owner = -1
+	var kinds := D.HEROES.keys()
+	for p in range(1, mini(n, MAX_PARTY - 1) + 1):
+		var kind: String = kinds[(kinds.find(hero_kind) + p) % kinds.size()]
+		var m := {}
+		for k in MATE_KEYS:
+			m[k] = get(k)
+		m.hero = hero + Vector2.from_angle(TAU * p / (n + 1)) * 60.0
+		m.hero_kind = kind
+		m.hero_max = hero_max - D.HEROES[hero_kind].hp + D.HEROES[kind].hp  # 保留堅韌加的血量
+		m.hero_hp = m.hero_max
+		m.hero_speed = hero_speed * D.HEROES[kind].speed / D.HEROES[hero_kind].speed
+		m.weapons = {D.HEROES[kind].weapon: 1}
+		m.passives = {}
+		m.evolved = {}
+		m.weapon_cd = {}
+		mates.append(m)
+	party_hp = 1.0 + PARTY_HP * mates.size()
+	party_count = 1.0 + PARTY_COUNT * mates.size()
+
+
+# 把第 p 位玩家換到 hero 那組變數 (再呼叫一次換回來); p <= 0 不動
+func swap(p: int) -> void:
+	if p <= 0:
+		return
+	var m: Dictionary = mates[p - 1]
+	for k in MATE_KEYS:
+		var v = get(k)
+		set(k, m[k])
+		m[k] = v
+
+
+# 這隻怪這一步追誰 (0 = 1P)。只有真的會追隊友的才分給隊友, 打巨獸的都留在 1P 那群, 咬巨獸的嘴數上限才不會重複算
+func chaser(foe: Enemy) -> int:
+	var best := 0
+	var best_d := INF if down > 0.0 else foe.pos.distance_to(hero)
+	for p in range(1, party()):
+		var m: Dictionary = mates[p - 1]
+		var d: float = foe.pos.distance_to(m.hero)
+		if m.down <= 0.0 and d < best_d:
+			best = p
+			best_d = d
+	if best == 0:
+		return 0
+	if night:
+		return best if D.ENEMIES[foe.kind].chase and best_d < D.CHASE_RANGE else 0
+	return best if best_d < foe.pos.distance_to(beast) else 0
+
+
+# 怪依「追誰」分群, 每群把那位玩家換進來跑一次移動
+func move_enemies(delta: float) -> void:
+	if party() == 1:
+		Enemies.move(self, delta)
+		return
+	var groups: Array = []
+	for p in party():
+		groups.append([])
+	for e in enemies:
+		groups[chaser(e)].append(e)
+	var kept: Array[Enemy] = []
+	for p in party():
+		swap(p)
+		enemies.assign(groups[p])
+		Enemies.move(self, delta)
+		kept.append_array(enemies)
+		swap(p)
+	enemies.assign(kept)
 
 
 func reroll() -> bool:
-	return Levelup.reroll(self)
+	var who := picks_owner
+	swap(who)
+	var ok := Levelup.reroll(self)
+	swap(who)
+	return ok
 
 
 func slot_pos(i: int) -> Vector2:

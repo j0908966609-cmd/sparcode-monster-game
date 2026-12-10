@@ -4,20 +4,25 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Hero := preload("res://logic/hero.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Pickups := preload("res://logic/pickups.gd")
 
 
+static func is_boss(kind: String) -> bool:
+	return D.ENEMIES[kind].get("boss", false)
+
+
 static func scale(s: Sim) -> float:
-	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp
+	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp
 
 
 static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # force: 不受怪物上限限制 (精英)
-	if s.enemies.size() >= D.ENEMY_CAP and kind != D.BOSS and not force:
+	if s.enemies.size() >= D.ENEMY_CAP and not is_boss(kind) and not force:
 		return
 	var e := Sim.Enemy.new()
 	e.kind = kind
 	e.pos = pos
-	e.max_hp = D.ENEMIES[kind].hp * ((1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp if kind == D.BOSS else scale(s))  # 頭目不隨天數變強
+	e.max_hp = D.ENEMIES[kind].hp * ((1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp if is_boss(kind) else scale(s))  # 頭目不隨天數變強
 	e.hp = e.max_hp
 	e.cd = s.rng.randf_range(0.5, D.SPIT_EVERY)
 	s.enemies.append(e)
@@ -57,7 +62,7 @@ static func spawn(s: Sim, delta: float) -> void:
 			return
 		s.wave_cd = D.WAVE_EVERY
 		var side := s.rng.randf() * TAU  # 每一波從一個方向湧來
-		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count)
+		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count * s.party_count)
 		for i in count:
 			var at := s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800)
 			add(s, night_kind(s), at)
@@ -91,6 +96,12 @@ static func night_kind(s: Sim) -> String:
 		kind = "自爆蟲"
 	elif roll < 0.70 and s.day >= 3:
 		kind = "治療者"
+	elif roll < 0.75 and s.day >= 2:
+		kind = "飛蝠"
+	elif roll < 0.79 and s.day >= 3:
+		kind = "鑽地蟲"
+	elif roll < 0.82 and s.day >= 4:
+		kind = "攻城蟲"
 	if s.threat > 0 and s.rng.randf() < D.BOSS_MINION_CHANCE:
 		kind = D.BOSS_MINION
 	return kind
@@ -98,7 +109,7 @@ static func night_kind(s: Sim) -> String:
 
 # 夜晚場上的怪數下限
 static func night_min(s: Sim) -> int:
-	return roundi((D.NIGHT_MIN_BASE + D.NIGHT_MIN_GROWTH * s.day) * D.DIFFICULTIES[s.difficulty].count)
+	return roundi((D.NIGHT_MIN_BASE + D.NIGHT_MIN_GROWTH * s.day) * D.DIFFICULTIES[s.difficulty].count * s.party_count)
 
 
 # 夜晚場上的怪低於下限時, 每隔一下從隨機方向補一隻, 不讓場面空掉
@@ -156,7 +167,7 @@ static func move(s: Sim, delta: float) -> void:
 			continue  # 英雄倒下時白天的怪原地等
 		var chase: bool
 		if s.night:
-			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < D.CHASE_RANGE
+			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if e.kind == "飛蝠" else D.CHASE_RANGE)
 		else:
 			chase = e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個
 		var target := s.hero if chase else s.beast
@@ -177,18 +188,61 @@ static func move(s: Sim, delta: float) -> void:
 				e.cd = D.HEAL_EVERY
 				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6)])
 				for o in s.enemies:
-					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and o.kind != D.BOSS:  # 精英和頭目血太多, 照比例補會打不死
+					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and not is_boss(o.kind):  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
+		if e.kind == "深淵母巢" or e.kind == "酸霧女王":
+			e.cd -= delta
+			if e.cd <= 0.0:
+				boss_skill(s, e)
 		if e.kind == "自爆蟲" and dist < info.size + 30:
 			blast(s, e)
 			continue
-		e.pos += e.pos.direction_to(target) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * delta
+		if e.kind == "攻城蟲" and target == s.beast and dist < D.SIEGE_RANGE:
+			e.cd -= delta
+			if e.cd <= 0.0 and biting < D.BEAST_BITERS:  # 和咬巨獸的怪共用同時攻擊的上限
+				biting += 1
+				e.cd = D.SIEGE_EVERY
+				s.shots.append([e.pos, s.beast])
+				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+			continue  # 站在遠處丟, 不靠近
+		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if e.kind == "飛蝠" else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
+		if burrowed(s, e):
+			speed = D.BURROW_SPEED
+			e.slow = 0.0
+			e.kb = Vector2.ZERO
+		var dir := e.pos.direction_to(target)
+		if e.kind == "飛蝠":
+			e.cd += delta
+			dir = dir.rotated(sin(e.cd * 5.0) * 0.6)  # 左右晃著飛
+		e.pos += dir * speed * delta
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, hit * delta)
 		elif target == s.beast and dist < 90 and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
+
+
+# 深淵母巢: 在身邊生一圈爬行者; 酸霧女王: 向四周放一圈酸液 (只打英雄, 要閃)
+static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
+	if e.kind == "深淵母巢":
+		e.cd = D.BROOD_EVERY
+		for i in D.BROOD_COUNT:
+			add(s, "爬行者", e.pos + Vector2.from_angle(TAU * i / D.BROOD_COUNT) * 50.0)
+		s.bursts.append([e.pos, 70.0, Color(0.5, 0.3, 0.6)])
+	else:
+		e.cd = D.RING_EVERY
+		for i in D.RING_BOLTS:
+			var b := Sim.Bolt.new()
+			b.pos = e.pos
+			b.vel = Vector2.from_angle(TAU * i / D.RING_BOLTS + s.rng.randf()) * 170.0
+			s.bolts.append(b)
+	s.sounds.append("dusk")
+
+
+# 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
+static func burrowed(s: Sim, e: Sim.Enemy) -> bool:
+	return e.kind == "鑽地蟲" and e.pos.distance_to(s.beast) > D.BURROW_OUT
 
 
 static func move_bolts(s: Sim, delta: float) -> void:
@@ -220,7 +274,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if s.hits.size() < 80:
 		s.hits.append([e.pos, amount])
 	s.sounds.append("hit")
-	if from != null and from != e.pos and e.kind != D.BOSS and not e.elite:  # 頭目和精英不會被擊退
+	if from != null and from != e.pos and not is_boss(e.kind) and not e.elite and not burrowed(s, e):  # 頭目、精英、在地下的鑽地蟲不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
@@ -228,11 +282,11 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 		if e.kind == "分裂者":
 			for side in [-1.0, 1.0]:
 				add(s, "爬行者", e.pos + Vector2(side * 14, 0))
-		if e.kind == D.BOSS:
+		if is_boss(e.kind):
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0])
 			s.quake = 12.0
-		if e.elite or e.kind == D.BOSS:  # 精英和頭目死掉留下寶箱
+		if e.elite or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
 			s.chests.append(e.pos)
 		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))

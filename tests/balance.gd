@@ -157,6 +157,7 @@ func _initialize() -> void:
 	var started := Time.get_ticks_msec()
 	var rookie := scenario("新手 普通", n, {})
 	var fighter := scenario("新手 鬥士", n, {}, "鬥士")
+	var mage := scenario("新手 術士", n, {}, "術士")
 	var mid := scenario("強化2 普通", n, meta_at(2))
 	var full := scenario("強化5 普通", n, meta_at(5))
 	var hard := scenario("強化5 困難", n, meta_at(5), "獵人", "困難")
@@ -190,7 +191,7 @@ func _initialize() -> void:
 		["B3 強化5 勝率 ≥ 80%", full.win >= 0.8, "%d%%" % roundi(full.win * 100)],
 		["B4 強化5 困難 勝率 25–65%", hard.win >= 0.25 and hard.win <= 0.65, "%d%%" % roundi(hard.win * 100)],
 		["B5 頭目局 強化2 勝率 15–50%", boss.win >= 0.15 and boss.win <= 0.5, "%d%%" % roundi(boss.win * 100)],
-		["B6 鬥士和獵人勝率差 ≤ 20", absf(fighter.win - rookie.win) <= 0.2, "%d%% vs %d%%" % [roundi(fighter.win * 100), roundi(rookie.win * 100)]],
+		["B6 鬥士、術士和獵人勝率差 ≤ 20", absf(fighter.win - rookie.win) <= 0.2 and absf(mage.win - rookie.win) <= 0.2, "鬥士 %d%%、術士 %d%% vs 獵人 %d%%" % [roundi(fighter.win * 100), roundi(mage.win * 100), roundi(rookie.win * 100)]],
 		["C1 第一局獸骨 20–90", rookie.bones >= 20.0 and rookie.bones <= 90.0, "%d" % int(rookie.bones)],
 		["C2 全部買完 15–25 局", runs_needed >= 15.0 and runs_needed <= 25.0, "約 %.1f 局（共 %d 獸骨）" % [runs_needed, total]],
 	]

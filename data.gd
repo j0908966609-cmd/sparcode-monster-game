@@ -18,6 +18,7 @@ const HERO_SPEED := 210.0
 const HEROES := {
 	"獵人": {"hp": HERO_HP, "speed": HERO_SPEED, "weapon": "飛刀", "cost": 0, "note": "均衡，起始武器飛刀"},
 	"鬥士": {"hp": 150.0, "speed": 195.0, "weapon": "旋斧", "cost": 100, "note": "血多但比較慢，起始武器旋斧"},
+	"術士": {"hp": 90.0, "speed": 225.0, "weapon": "落雷", "cost": 150, "note": "血少但跑得快，起始武器落雷"},
 }
 const HERO_DOWN := 6.0
 const MAGNET := 70.0
@@ -32,7 +33,7 @@ const TOWERS := {
 }
 const TOWER_MAX_LV := 3
 # 共鳴 (實驗): 英雄待在巨獸附近時, 塔和配對的武器互相加強 (logic/resonance.gd)
-const RESONANCE := {"箭塔": ["飛刀", "長矛", "迴旋鏢"], "砲塔": ["旋斧", "火環"], "冰霜塔": ["寒霜"], "雷塔": ["落雷", "連鎖閃電"], "毒霧塔": ["毒池"], "修補塔": ["血鐮"]}
+const RESONANCE := {"箭塔": ["飛刀", "長矛", "迴旋鏢"], "砲塔": ["旋斧", "火環", "隕石"], "冰霜塔": ["寒霜"], "雷塔": ["落雷", "連鎖閃電"], "毒霧塔": ["毒池"], "修補塔": ["血鐮", "聖光"]}
 const RESONANCE_REACH := 300.0  # 英雄離巨獸多近才有共鳴
 const RESONANCE_WEAPON := 0.06  # 配的塔每一級, 武器傷害 +6%
 const RESONANCE_WEAPON_MAX := 0.36  # 武器最多加這麼多 (兩座滿級塔)
@@ -58,8 +59,14 @@ const ENEMIES := {
 	"分裂者": {"hp": 30.0, "speed": 60.0, "hit": 10.0, "xp": 2, "size": 16.0, "chase": true},  # 死掉裂成兩隻爬行者
 	"自爆蟲": {"hp": 10.0, "speed": 95.0, "hit": 0.0, "xp": 2, "size": 11.0, "chase": true},  # 衝到身邊爆炸
 	"治療者": {"hp": 25.0, "speed": 48.0, "hit": 6.0, "xp": 3, "size": 14.0, "chase": false},  # 幫附近的怪回血
-	"角獸王": {"hp": 16000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true},  # 頭目
+	"飛蝠": {"hp": 14.0, "speed": 125.0, "hit": 8.0, "xp": 2, "size": 11.0, "chase": true},  # 夜裡英雄離比較遠也會追, 飛起來左右晃
+	"鑽地蟲": {"hp": 35.0, "speed": 55.0, "hit": 14.0, "xp": 3, "size": 15.0, "chase": false},  # 離巨獸遠時鑽在地下: 跑很快、不會被減速和擊退
+	"攻城蟲": {"hp": 45.0, "speed": 40.0, "hit": 0.0, "xp": 4, "size": 18.0, "chase": false},  # 停在遠處丟石頭砸巨獸
+	"角獸王": {"hp": 12000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 頭目
+	"深淵母巢": {"hp": 12000.0, "speed": 30.0, "hit": 35.0, "xp": 30, "size": 40.0, "chase": false, "boss": true},  # 頭目: 一直生爬行者
+	"酸霧女王": {"hp": 12000.0, "speed": 40.0, "hit": 30.0, "xp": 30, "size": 34.0, "chase": false, "boss": true},  # 頭目: 向四周放一圈酸液
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
+	"擄人怪": {"hp": 100.0, "speed": 45.0, "hit": 15.0, "xp": 6, "size": 22.0, "chase": false},  # D-018 提議中: 抓著藥師, 打倒就救回來; 只由 logic/npc.gd 生出來
 }
 # 難度曲線 (docs/設計/數值與循環.md §3)
 const HP_DAY_MUL := 2.2  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
@@ -75,7 +82,12 @@ const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這�
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
 const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
 # 頭目戰: 每 BOSS_EVERY 局一次, 最後一晚出現, 沒打倒天不會亮
-const BOSS := "角獸王"
+const BOSS := "角獸王"  # 第一隻頭目 (之後輪流, 見 BOSSES)
+const BOSSES := ["角獸王", "深淵母巢", "酸霧女王"]  # 每次頭目局輪到下一隻
+const BROOD_EVERY := 5.0  # 深淵母巢幾秒生一次小怪
+const BROOD_COUNT := 4
+const RING_EVERY := 3.5  # 酸霧女王幾秒放一圈酸液
+const RING_BOLTS := 12
 const BOSS_MINION := "角獸"
 const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率
@@ -98,6 +110,12 @@ const HEAL_REACH := 120.0
 const HEAL_RATIO := 0.15  # 每次補最大血量的比例
 const SPIT_RANGE := 190.0
 const SPIT_EVERY := 2.4
+const FLYER_CHASE := 420.0  # 飛蝠: 夜裡英雄在這距離內就追英雄
+const BURROW_OUT := 240.0  # 鑽地蟲: 離巨獸這麼近才鑽出地面
+const BURROW_SPEED := 150.0
+const SIEGE_RANGE := 220.0  # 攻城蟲: 離巨獸這麼近就停下丟石頭 (塔打得到的距離)
+const SIEGE_EVERY := 3.0
+const SIEGE_DAMAGE := 6.0
 
 const WEAPONS := {
 	"飛刀": "射最近的怪",
@@ -110,15 +128,17 @@ const WEAPONS := {
 	"寒霜": "向外放出寒氣, 讓周圍的怪變慢",
 	"迴旋鏢": "朝最近的怪丟出再飛回來, 一直線上的怪來回各中一次",
 	"血鐮": "朝最近的怪揮出扇形斬擊, 每砍中一隻回一點血",
+	"隕石": "砸向附近怪最密集的地方, 落點範圍傷害",
+	"聖光": "以巨獸為中心放出聖光, 打傷周圍的怪並幫巨獸補血",
 }
 # 鐵匠鋪：要先用獸骨解鎖才會出現在升級選項的武器 (武器名稱 -> 價格)
-const UNLOCKS := {"連鎖閃電": 60, "毒池": 60, "寒霜": 80, "迴旋鏢": 80, "血鐮": 100}
+const UNLOCKS := {"連鎖閃電": 60, "毒池": 60, "寒霜": 80, "迴旋鏢": 80, "血鐮": 100, "隕石": 60, "聖光": 60}
 const PASSIVES := {"力量": "傷害 +15%", "腳程": "移動速度 +12%", "磁力": "撿東西的範圍 +40", "護甲": "受到的傷害 -12%（最多 -60%）", "急速": "武器冷卻 -10%", "回復": "每秒回 1 點血", "體魄": "血量上限 +20", "專注": "升級時可以多重抽 1 次"}
 const PASSIVE_MAX_LV := 5
 const PASSIVE_SLOTS := 4  # 一局最多帶幾種被動
 const WEAPON_MAX_LV := 5
 # 進化要配對: 武器滿級 + 身上有這個被動 (幾級都可以) + 打開一個寶箱 (docs/設計/數值與循環.md §4 F1)
-const EVOLVE_WITH := {"飛刀": "急速", "旋斧": "力量", "落雷": "磁力", "火環": "護甲", "長矛": "腳程", "連鎖閃電": "急速", "毒池": "回復", "寒霜": "護甲", "迴旋鏢": "腳程", "血鐮": "體魄"}
+const EVOLVE_WITH := {"飛刀": "急速", "旋斧": "力量", "落雷": "磁力", "火環": "護甲", "長矛": "腳程", "連鎖閃電": "急速", "毒池": "回復", "寒霜": "護甲", "迴旋鏢": "腳程", "血鐮": "體魄", "隕石": "力量", "聖光": "回復"}
 # 升級三選一沒東西可選時的替代選項
 const SNACKS := {"烤肉": "回 30 點血", "養分包": "背上養分 +10"}
 const SNACK_HEAL := 30.0
@@ -135,6 +155,8 @@ const EVOLVED := {
 	"寒霜": ["冰封", "怪幾乎動不了, 凍得更久"],
 	"迴旋鏢": ["雙月刃", "前後同時丟出兩支, 飛得更遠"],
 	"血鐮": ["血月鐮", "斬擊變成一整圈, 每隻回兩點血"],
+	"隕石": ["流星雨", "一次砸 3 顆, 落點更大"],
+	"聖光": ["天使庇護", "範圍更大、補血加倍, 也補英雄的血"],
 }
 const WEAPON_SLOTS := 4
 # 升到下一級需要的經驗 = XP_BASE + XP_STEP × 目前等級
@@ -152,10 +174,22 @@ const META := {
 	"嗅覺": {"note": "撿東西的範圍 +15", "step": 15.0, "cost": 15, "max": 5},
 	"重抽": {"note": "每局重抽升級選項的次數 +1", "step": 1.0, "cost": 30, "max": 3},
 }
-# 難度: 怪物血量倍率, 每波數量倍率, 獸骨倍率, 說明。困難要先在普通過關一次
+# 地圖. mud: 地上有泥沼; after 同難度 ("" = 一開始就能選, "任一" = 任何難度過關一次)
+const MAPS := {
+	"王國平原": {"note": "原本的地圖", "after": "", "mud": false},
+	"黑潮沼澤": {"note": "地上有泥沼，英雄和怪走進去都會變慢", "after": "任一", "mud": true},
+}
+const MAP := "王國平原"  # 預設地圖
+const MUD_REACH := 85.0  # 泥沼半徑
+const MUD_SLOW := 0.55  # 在泥沼裡的速度倍率
+const MUD_GAP := 260.0  # 泥沼平均間隔 (沿著路)
+
+# 難度: 怪物血量倍率, 每波數量倍率, 獸骨倍率, 說明。after: 要先在哪個難度過關才開放 ("" = 一開始就能選, "任一" = 任何難度過關一次)
 const DIFFICULTIES := {
-	"普通": {"hp": 1.0, "count": 1.0, "bones": 1.0, "note": "原本的難度"},
-	"困難": {"hp": 1.3, "count": 1.2, "bones": 1.5, "note": "怪血量 ×1.3、數量 ×1.2，獸骨 ×1.5"},  # ×1.5／×1.3 時沒強化的機器人第 2 天就輸
+	"簡單": {"hp": 0.75, "count": 0.85, "bones": 0.7, "note": "給第一次玩的人：怪血量 ×0.75、數量 ×0.85，獸骨 ×0.7", "after": ""},
+	"普通": {"hp": 1.0, "count": 1.0, "bones": 1.0, "note": "原本的難度", "after": ""},
+	"困難": {"hp": 1.3, "count": 1.2, "bones": 1.5, "note": "怪血量 ×1.3、數量 ×1.2，獸骨 ×1.5", "after": "任一"},  # ×1.5／×1.3 時沒強化的機器人第 2 天就輸
+	"惡夢": {"hp": 1.7, "count": 1.4, "bones": 2.0, "note": "怪血量 ×1.7、數量 ×1.4，獸骨 ×2", "after": "困難"},
 }
 const BONES_PER_DAY := 10  # 每撐過一天
 const BONES_PER_KILLS := 80  # 每殺幾隻怪給 1 (原本 5; 一局殺 500 隻以上, 獸骨太多)
@@ -196,3 +230,30 @@ const CHARGE_GROWTH := 3
 const ALERT_TIME := 3.0  # 事件提示顯示幾秒
 const DAY_PACK_BASE := 2  # 白天一群怪的數量 = DAY_PACK_BASE + 第幾天
 const DAY_PACK_SPREAD := 40.0  # 一群怪散開的半徑
+
+# ---- 救 NPC (D-018 提議中) ----
+# 三位 NPC 各用一種救法; 救回來住進收容所, 各開放一項用獸骨買的永久強化 (perk)
+const NPCS := {
+	"獵戶": {"how": "被困在路邊：走過去待 3 秒救出來，再帶回巨獸身邊", "perk": "陷阱", "perk_note": "開局巨獸背上就有一座箭塔", "cost": 60},
+	"藥師": {"how": "被擄人怪抓走：第 2 天出現，打倒牠就救回來", "perk": "藥草", "perk_note": "英雄每秒回 0.5 點血", "cost": 50},
+	"老兵": {"how": "撐過第 3 晚：天亮時會自己來投靠", "perk": "操練", "perk_note": "武器欄 +1（最多帶 5 把）", "cost": 120},
+}
+const TRAPPED_AHEAD := Vector2(900, 440)  # 獵戶在巨獸前方多遠、路線上下多遠 (比晶簇遠一點)
+const FREE_TIME := 3.0  # 站在被困的人旁邊幾秒才救得出來
+const FREE_REACH := 60.0
+const FOLLOW_SPEED := 200.0  # 救出來的人跟著英雄走的速度
+const CAPTOR := "擄人怪"
+const CAPTOR_DAY := 2
+const CAPTOR_AHEAD := Vector2(800, 300)
+const VETERAN_NIGHT := 3  # 撐過第幾晚老兵來投靠
+const PERK_REGEN := 0.5
+# D-020 提議中: 救回的一般國民在收容所派工
+const JOBS := {
+	"農夫": "每位讓每局獸骨 +10%",
+	"礦工": "每位讓開局巨獸背上多 8 養分",
+	"工匠": "每位讓酒館強化、鐵匠鋪解鎖便宜 6%",
+}
+const JOB_MAX := 5  # 每種工作最多幾位 (農夫最多 +50%、工匠最多 -30%)
+const CRAFT_DISCOUNT := 0.06
+const FARM_BONUS := 0.1
+const MINE_STORED := 8

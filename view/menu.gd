@@ -14,6 +14,8 @@ var rows := VBoxContainer.new()
 var gate_note: Label
 var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
+var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
+const GATE_NOTE_HEIGHT := 360.0  # 城門說明文字最多佔多高 (800 高的畫面扣掉標題、三排按鈕、出城)
 
 
 func _init(game: Node) -> void:
@@ -49,10 +51,11 @@ func _ready() -> void:
 	button(shop, "返回", back)
 
 	var help := page("help", "說明")
-	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 箭塔、2 砲塔、3 冰霜塔、4 雷塔、5 毒霧塔、6 修補塔，再按一次升級\n共鳴：英雄待在巨獸旁（金色圈內）時，塔和配對的武器互相加強\n升級時點選或按 1、2、3\n手把：左搖桿或十字鍵移動，塔位上 A 箭塔、B 砲塔、X 冰霜塔、Y 雷塔、LB 毒霧塔、RB 修補塔\n選單用十字鍵選、A 確定、B 返回，升級時 Y 重抽，Start 暫停\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化" % D.NIGHTS_TO_WIN, 18))
+	help.add_child(text("白天跟著巨獸出去打怪、敲晶簇收集養分\n回到巨獸身邊存養分，走到背上的塔位蓋塔\n晚上黑潮來襲，撐過 %d 個夜晚就贏，巨獸倒下就輸\n\nWASD 移動，武器自動攻擊\n塔位上按 1 箭塔、2 砲塔、3 冰霜塔、4 雷塔、5 毒霧塔、6 修補塔，再按一次升級\n共鳴：英雄待在巨獸旁（金色圈內）時，塔和配對的武器互相加強\n升級時點選或按 1、2、3\n手把：左搖桿或十字鍵移動，塔位上 A 箭塔、B 砲塔、X 冰霜塔、Y 雷塔、LB 毒霧塔、RB 修補塔\n選單用十字鍵選、A 確定、B 返回，升級時 Y 重抽，Start 暫停\n從城鎮的城門出城；每局結束拿獸骨，回城鎮在酒館買永久強化\n白天路邊被困的人走過去救、帶回巨獸身邊；救回的人住進收容所，國民可以派工" % D.NIGHTS_TO_WIN, 18))
 	button(help, "返回", back)
 
 	page("smith", "鐵匠鋪：解鎖武器")  # 內容在 show_smith() 每次重建
+	page("shelter", "收容所：救回的人")  # D-018 提議中, 內容在 fill_shelter() 每次重建
 
 	var gate := page("gate", "城門")
 	gate_note = text("", 20)
@@ -61,6 +64,8 @@ func _ready() -> void:
 	gate.add_child(hero_row)
 	diff_row.add_theme_constant_override("separation", 8)
 	gate.add_child(diff_row)
+	map_row.add_theme_constant_override("separation", 8)
+	gate.add_child(map_row)
 	button(gate, "出城", g.start_run)
 	button(gate, "留在城裡", back)
 
@@ -118,7 +123,7 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
-	elif current in ["main", "gate", "shop", "smith"]:  # 回到城鎮畫面
+	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
 	elif current in ["help", "settings"]:
@@ -164,11 +169,14 @@ func show_page(id: String) -> void:
 	if id == "shop":
 		refresh()
 	if id == "gate":
-		gate_note.text = gate_text()
+		fill_gate_note()
 		fill_heroes()
 		fill_difficulty()
+		fill_map()
 	if id == "smith":
 		fill_smith()
+	if id == "shelter":
+		fill_shelter()
 	if id in ["levelup", "loot"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
 		g.menu_lock = Time.get_ticks_msec() + 350
 		var held := get_viewport().gui_get_focus_owner()
@@ -214,6 +222,10 @@ func clear(id: String) -> VBoxContainer:
 func show_levelup() -> void:
 	var p := clear("levelup")
 	var sim = g.sim
+	var who: int = maxi(sim.picks_owner, 0)
+	sim.swap(who)  # D-019 提議中: 選項、等級顯示照輪到的人
+	if sim.party() > 1:
+		p.add_child(text("輪到 %dP 選（%s）" % [who + 1, sim.hero_kind], 20))
 	for i in sim.picks.size():
 		var id: String = sim.picks[i]
 		var note: String = D.SNACKS[id] if D.SNACKS.has(id) else D.PASSIVES[id] if D.PASSIVES.has(id) else D.WEAPONS[id]
@@ -238,6 +250,7 @@ func show_levelup() -> void:
 	var again := button(p, "R  重抽（這局還剩 %d 次）" % sim.rerolls, g.reroll)
 	again.custom_minimum_size.x = 520
 	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
+	sim.swap(who)
 	show_page("levelup")
 
 
@@ -291,20 +304,35 @@ func show_result() -> void:
 	var lines := "撐過 %d 天（目標 %d 天）\n殺了 %d 隻怪\n英雄等級 %d" % [days, D.NIGHTS_TO_WIN, sim.kills, sim.level]
 	if sim.boss_killed:
 		lines += "\n\n打倒頭目%s！威脅等級升到 %d
-之後夜裡會混進%s，怪物也會更強" % [D.BOSS, g.progress.threat, D.BOSS_MINION]
+之後夜裡會混進%s，怪物也會更強" % [sim.boss_kind, g.progress.threat, D.BOSS_MINION]
+	if not sim.rescued.is_empty():  # D-018 提議中
+		lines += "\n\n救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued))
+	if sim.citizens > 0:  # D-020 提議中
+		lines += "\n救回國民 %d 位，可以在收容所派工" % sim.citizens
 	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d" % [maxi(g.last_reward, 0), g.progress.bones], 20))
 	button(p, "回城鎮", g.enter_town)
 	show_page("result")
 
 
+# 城門說明: 行數多 (多人操作、頭目警告、威脅等級) 時字縮小, 城門頁才不會超出畫面
+func fill_gate_note() -> void:
+	gate_note.text = gate_text()
+	var lines := gate_note.text.count("\n") + 1
+	gate_note.add_theme_font_size_override("font_size", clampi(floori(GATE_NOTE_HEIGHT / (lines * 1.55)), 13, 20))
+
+
 func gate_text() -> String:
-	var t := "英雄：%s（%s）\n難度：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note] + "要出城嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n巨獸倒下就回到城鎮" % D.NIGHTS_TO_WIN
+	var t := "英雄：%s（%s）\n難度：%s（%s）\n地圖：%s（%s）\n\n" % [g.progress.hero, D.HEROES[g.progress.hero].note, g.progress.difficulty, D.DIFFICULTIES[g.progress.difficulty].note, g.progress.map, D.MAPS[g.progress.map].note] + "國王，要派英雄出征嗎？\n跟著巨獸上路，撐過 %d 個夜晚就贏\n路上救回流落的國民；巨獸倒下就回到王城" % D.NIGHTS_TO_WIN
 	if Meta.boss_next(g.progress):
-		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % D.BOSS
+		t += "\n\n！這次最後一晚會遇到頭目「%s」\n不打倒牠天不會亮" % Meta.boss_kind(g.progress)
 	else:
 		t += "\n\n再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
 	if g.progress.threat > 0:
 		t += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
+	t += "\n\n人數：%d（按 F2 切換 1～4 人）" % g.players
+	if g.players == 1:  # 單人不用看多人操作, 城門頁才不會太高
+		return t
+	t += "\n1P：WASD、數字 1–6 蓋塔\n2P：方向鍵，小鍵盤 1–6 或 7 8 9 0 - = 蓋塔\n手把：A B X Y LB RB 蓋塔、Start 暫停；手把先給 3P、4P，多的才給 2P\n%s\n隊友自動用和 1P 不同的英雄" % g.pad_text()
 	return t
 
 
@@ -318,11 +346,47 @@ func fill_smith() -> void:
 		info.custom_minimum_size.x = 440
 		row.add_child(info)
 		var owned: bool = g.progress.unlocked.has(w)
-		var b := button(row, "已解鎖" if owned else "%d 獸骨" % D.UNLOCKS[w], func() -> void:
+		var b := button(row, "已解鎖" if owned else "%d 獸骨" % Meta.unlock_cost(g.progress, w), func() -> void:
 			g.unlock(w)
 			fill_smith())
 		b.custom_minimum_size.x = 140
-		b.disabled = owned or g.progress.bones < D.UNLOCKS[w]
+		b.disabled = owned or g.progress.bones < Meta.unlock_cost(g.progress, w)
+		p.add_child(row)
+	button(p, "返回", back)
+
+
+# D-018 提議中 收容所：救回的人各開放一項強化; 還沒救到的只顯示怎麼救
+func fill_shelter() -> void:
+	var p := clear("shelter")
+	p.add_child(text("獸骨 %d　在野外救回的人會住在這裡，各自教你一招" % g.progress.bones, 18))
+	for n in D.NPCS:
+		var info: Dictionary = D.NPCS[n]
+		var row := HBoxContainer.new()
+		var saved: bool = g.progress.rescued.has(n)
+		var label := text("%s　%s：%s" % [n, info.perk, info.perk_note] if saved else "？？？　%s" % info.how, 18)
+		label.custom_minimum_size.x = 520
+		row.add_child(label)
+		if saved:
+			var owned: bool = g.progress.perks.has(info.perk)
+			var b := button(row, "已學會" if owned else "%d 獸骨" % info.cost, func() -> void:
+				g.buy_perk(n)
+				fill_shelter())
+			b.custom_minimum_size.x = 140
+			b.disabled = owned or g.progress.bones < info.cost
+		p.add_child(row)
+	# D-020 提議中: 救回的國民派去工作
+	p.add_child(text("國民 %d 位（閒著 %d 位）　白天路邊被困的國民救回巨獸身邊就會來王城" % [g.progress.citizens, Meta.idle(g.progress)], 18))
+	for job in D.JOBS:
+		var row := HBoxContainer.new()
+		var label := text("%s %d/%d：%s" % [job, g.progress.jobs.get(job, 0), D.JOB_MAX, D.JOBS[job]], 18)
+		label.custom_minimum_size.x = 520
+		row.add_child(label)
+		for change in [-1, 1]:
+			var b := button(row, "－" if change < 0 else "＋", func() -> void:
+				g.assign_job(job, change)
+				fill_shelter())
+			b.custom_minimum_size.x = 60
+			b.disabled = (Meta.idle(g.progress) <= 0 or g.progress.jobs.get(job, 0) >= D.JOB_MAX) if change > 0 else g.progress.jobs.get(job, 0) <= 0
 		p.add_child(row)
 	button(p, "返回", back)
 
@@ -338,7 +402,7 @@ func fill_heroes() -> void:
 			label = "%s（解鎖 %d 獸骨）" % [h, D.HEROES[h].cost]
 		var b := button(hero_row, label, func() -> void:
 			g.choose_hero(h)
-			gate_note.text = gate_text()
+			fill_gate_note()
 			fill_heroes())
 		b.custom_minimum_size.x = 200
 		b.tooltip_text = D.HEROES[h].note
@@ -346,16 +410,34 @@ func fill_heroes() -> void:
 
 
 # 城門的選難度：困難要先過關一次
+func fill_map() -> void:
+	for c in map_row.get_children():
+		map_row.remove_child(c)
+		c.queue_free()
+	for m in D.MAPS:
+		var open := Meta.has_map(g.progress, m)
+		var label: String = ("● " + m if g.progress.map == m else m) if open else m + "（過關一次後開放）"
+		var b := button(map_row, label, func() -> void:
+			g.choose_map(m)
+			fill_gate_note()
+			fill_map())
+		b.custom_minimum_size.x = 300
+		b.disabled = not open
+		b.tooltip_text = D.MAPS[m].note
+
+
 func fill_difficulty() -> void:
 	for c in diff_row.get_children():
 		diff_row.remove_child(c)
 		c.queue_free()
 	for d in D.DIFFICULTIES:
 		var open := Meta.has_difficulty(g.progress, d)
-		var label: String = ("● " + d if g.progress.difficulty == d else d) if open else d + "（過關一次後開放）"
+		var label: String = ("● " + d if g.progress.difficulty == d else d) if open else d + "（未開放）"
 		var b := button(diff_row, label, func() -> void:
 			g.choose_difficulty(d)
-			gate_note.text = gate_text()
+			fill_gate_note()
 			fill_difficulty())
-		b.custom_minimum_size.x = 200
+		b.custom_minimum_size.x = 150
 		b.disabled = not open
+		var after: String = D.DIFFICULTIES[d].after
+		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)

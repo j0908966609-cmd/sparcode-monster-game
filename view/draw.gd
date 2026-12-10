@@ -7,9 +7,9 @@ const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
-const ENEMY_COLORS := {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a")}
+const ENEMY_COLORS := {"爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
-const HERO_COLORS := {"獵人": Color("4aa3ff"), "鬥士": Color("e0a84e")}
+const HERO_COLORS := {"獵人": Color("4aa3ff"), "鬥士": Color("e0a84e"), "術士": Color("b07ae0")}
 
 
 # 半徑 1 的圓 (和 draw_circle 一樣切 64 片)。怪的身體、影子、眼睛共用這一個, 用變形放大搬到位置上:
@@ -41,10 +41,11 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	ground(g)
+	mud(g)
 	var crystal_img := Sprites.pick(Sprites.ITEMS, "晶簇")
 	for c in sim.crystals:
 		var p: Vector2 = c.pos
-		if p.distance_to(g.camera.position) > 1100:
+		if p.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 			continue
 		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
 		if not crystal_img.is_empty():
@@ -79,6 +80,8 @@ static func world(g: Game) -> void:
 				g.draw_rect(Rect2(gem - Vector2(5, 5), Vector2(10, 10)), Color("6ee7ff"))
 	for at in sim.chests:
 		chest(g, at, now)
+	if not sim.trapped.is_empty():
+		npc(g, sim.trapped, now)
 	for p in sim.pickups:
 		pickup(g, p, now)
 	for e in sim.enemies:
@@ -87,12 +90,39 @@ static func world(g: Game) -> void:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
 	hero(g, now)
+	if g.sim.party() > 1:  # D-019 提議中: 隊友借用同一個畫法, 頭上標 1P～4P
+		var face := g.face_left
+		for who in range(1, g.sim.party()):
+			g.face_left = g.mate_face[who - 1]
+			g.sim.swap(who)
+			hero(g, now)
+			g.sim.swap(who)
+		g.face_left = face
+		for who in g.sim.party():
+			g.sim.swap(who)
+			if g.sim.down <= 0.0:
+				g.draw_string(ThemeDB.fallback_font, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PLAYER_COLORS[who])
+			g.sim.swap(who)
 	fx(g)
+
+
+# D-018 提議中: 路邊被困的人 (獵戶或國民)。被困時畫籠子和救援進度圈, 救出來後跟著英雄走
+static func npc(g: Game, t: Dictionary, now: float) -> void:
+	var at: Vector2 = t.pos
+	g.draw_circle(at + Vector2(0, -6), 8, Color("e8c39e"))  # 頭
+	g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
+	if not t.free:
+		for x in [-16, -6, 6, 16]:
+			g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子
+		g.draw_arc(at, 34, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
+		g.draw_string(ThemeDB.fallback_font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
+	else:
+		g.draw_string(ThemeDB.fallback_font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
 
 
 static func ground(g: Game) -> void:
 	var sim := g.sim
-	var view := Rect2(g.camera.position - Vector2(1000, 700), Vector2(2000, 1400))
+	var view := Rect2(g.camera.position - Vector2(1000, 700) / g.camera.zoom, Vector2(2000, 1400) / g.camera.zoom)
 	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom
 	if Sprites.ground(g, Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(8.0)):  # 有地面圖: 只鋪鏡頭看得到的範圍
 		g.draw_rect(Rect2(Vector2(view.position.x, sim.beast.y + 40), Vector2(view.size.x, 70)), Color(0.42, 0.35, 0.25, 0.35))  # 巨獸走過的路
@@ -127,6 +157,17 @@ static func resonance(g: Game, now: float) -> void:
 		g.draw_circle(from.lerp(sim.hero, fmod(now * 0.8 + t.slot * 0.17, 1.0)), 4, Color(1, 1, 1, 0.8))  # 沿著線跑的光點
 
 
+# 黑潮沼澤: 整片地面偏暗, 泥沼畫成深色的圓 (大小就是會變慢的範圍)
+static func mud(g: Game) -> void:
+	var sim := g.sim
+	if not D.MAPS[sim.map].mud:
+		return
+	g.draw_rect(Rect2(g.camera.position - Vector2(1200, 900) / g.camera.zoom, Vector2(2400, 1800) / g.camera.zoom), Color(0.1, 0.15, 0.2, 0.3))
+	for m in sim.mud:
+		g.draw_circle(m, D.MUD_REACH, Color(0.16, 0.2, 0.14, 0.85))
+		g.draw_circle(m + Vector2(-14, -10), D.MUD_REACH * 0.5, Color(0.22, 0.28, 0.2, 0.9))
+
+
 static func beast(g: Game, now: float) -> void:
 	var sim := g.sim
 	var b := sim.beast
@@ -152,7 +193,7 @@ static func beast(g: Game, now: float) -> void:
 		var at := sim.slot_pos(i)
 		var t: Sim.Tower = sim.tower_at(i)
 		if t == null:
-			var near := sim.slot_near_hero() == i
+			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)
 			g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 		else:
 			var img := Sprites.pick(Sprites.TOWERS, t.kind)
@@ -241,7 +282,7 @@ static func enemy_sprite(g: Game, e: Sim.Enemy, img: Dictionary, size: float) ->
 
 # 寶箱: 金色箱子, 會一閃一閃
 static func chest(g: Game, at: Vector2, now: float) -> void:
-	if at.distance_to(g.camera.position) > 1100:
+	if at.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 		return
 	var glow := 0.5 + 0.5 * sin(now * 5.0)
 	g.draw_circle(at, 30 + glow * 6, Color(1.0, 0.85, 0.3, 0.18 + 0.12 * glow))
@@ -256,7 +297,7 @@ static func chest(g: Game, at: Vector2, now: float) -> void:
 # 地上道具: 各一個小圖示加名字, 上下浮動讓人注意到
 static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	var base: Vector2 = item.pos
-	if base.distance_to(g.camera.position) > 1100:
+	if base.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 		return
 	if item.get("left", D.PICKUP_LIFE) < D.PICKUP_BLINK and fmod(now, 0.3) < 0.12:  # 快消失了: 閃
 		return
@@ -293,6 +334,9 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 	var font := ThemeDB.fallback_font
 	g.draw_string_outline(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0.07, 0.05, 0.1))
 	g.draw_string(font, base + Vector2(-30, 30), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color("f4ecd8"))
+
+
+const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色
 
 
 static func hero(g: Game, now: float) -> void:

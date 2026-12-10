@@ -20,6 +20,7 @@ const SHEETS := {
 const HEROES := {
 	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠
 	"鬥士": {"sheet": "dungeon", "cell": Vector2i(3, 7), "scale": 2},  # 戴角盔的戰士
+	"術士": {"sheet": "dungeon", "cell": Vector2i(0, 7), "scale": 2},  # 紫袍白鬍子的法師
 }
 
 const ENEMIES := {
@@ -32,6 +33,11 @@ const ENEMIES := {
 	"治療者": {"sheet": "creatures", "cell": Vector2i(3, 1), "scale": 2},  # 蘑菇人
 	"角獸": {"sheet": "creatures", "cell": Vector2i(0, 2), "scale": 3},  # 牛頭人
 	"角獸王": {"sheet": "creatures", "cell": Vector2i(3, 12), "scale": 5},  # 紅色有角的食人魔
+	"飛蝠": {"sheet": "creatures", "cell": Vector2i(8, 13), "scale": 2},  # 棕色蝙蝠
+	"鑽地蟲": {"sheet": "creatures", "cell": Vector2i(4, 14), "scale": 2},  # 棕色長蟲
+	"攻城蟲": {"sheet": "creatures", "cell": Vector2i(5, 14), "scale": 3},  # 橘色蠍子
+	"深淵母巢": {"sheet": "creatures", "cell": Vector2i(1, 12), "scale": 5},  # 深綠色觸手團
+	"酸霧女王": {"sheet": "creatures", "cell": Vector2i(5, 2), "scale": 5},  # 綠色蛇髮女妖
 }
 
 # 塔 = 塔身 (每種塔共用) + 頂上一個代表這種塔的圖。滿級: 底下多墊一層 TOWER_RAISE、頂上的圖加金邊

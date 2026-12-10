@@ -38,7 +38,7 @@ static func roll(s: Sim) -> void:
 		if s.locked.has(w):
 			continue
 		var owned: bool = s.weapons.has(w)
-		if (owned and s.weapons[w] < D.WEAPON_MAX_LV) or (not owned and s.weapons.size() < D.WEAPON_SLOTS):
+		if (owned and s.weapons[w] < D.WEAPON_MAX_LV) or (not owned and s.weapons.size() < s.weapon_slots):
 			pool.append(w)
 	# 洗牌 (用自己的亂數, 測試才能重現)
 	for i in range(pool.size() - 1, 0, -1):
