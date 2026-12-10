@@ -35,14 +35,19 @@ def make_grass(seed=3):
 G=make_grass()
 V=raw[(0,0)][HI//2-D:HI//2+D]; H=raw[(0,1)][:,HI//2-D:HI//2+D]
 ramp=np.clip(1-np.arange(D)/D,0,1); ramp=ramp*ramp*(3-2*ramp)
-def fix(a,conn):
+def fix(a,conn,dc=D):
+    # dc: 沒路口那一邊蓋成草地的深度。十字路口改成直路時用深一點, 把岔出去的路整段蓋掉
     a=a.copy()
-    top=V[D:] if 'N' in conn else G[0:D]; bot=V[:D] if 'S' in conn else G[HI-D:]
-    a[:D]=a[:D]*(1-ramp[:,None,None])+top*ramp[:,None,None]
-    a[HI-D:]=a[HI-D:]*(1-ramp[::-1,None,None])+bot*ramp[::-1,None,None]
-    lef=H[:,D:] if 'W' in conn else G[:,0:D]; rig=H[:,:D] if 'E' in conn else G[:,HI-D:]
-    a[:,:D]=a[:,:D]*(1-ramp[None,:,None])+lef*ramp[None,:,None]
-    a[:,HI-D:]=a[:,HI-D:]*(1-ramp[None,::-1,None])+rig*ramp[None,::-1,None]
+    def side(n,edge_strip,grass_strip,flip,axis):
+        d=D if n else dc
+        r=np.clip(1-np.arange(d)/d,0,1); r=r*r*(3-2*r)
+        if flip: r=r[::-1]
+        w=r[:,None,None] if axis==0 else r[None,:,None]
+        return w,(edge_strip if n else grass_strip)
+    w,t=side('N' in conn,V[D:],G[0:dc],False,0); a[:t.shape[0]]=a[:t.shape[0]]*(1-w)+t*w
+    w,t=side('S' in conn,V[:D],G[HI-dc:],True,0); a[HI-t.shape[0]:]=a[HI-t.shape[0]:]*(1-w)+t*w
+    w,t=side('W' in conn,H[:,D:],G[:,0:dc],False,1); a[:,:t.shape[1]]=a[:,:t.shape[1]]*(1-w)+t*w
+    w,t=side('E' in conn,H[:,:D],G[:,HI-dc:],True,1); a[:,HI-t.shape[1]:]=a[:,HI-t.shape[1]:]*(1-w)+t*w
     return a
 order=lambda c:''.join(sorted(set(c),key='NESW'.index))
 fh=lambda c:order(c.translate(str.maketrans('EW','WE')))   # 左右翻
@@ -52,7 +57,15 @@ for n,(k,conn) in TILES.items():
     a=raw[k]
     fixed[n]=(a,conn); fixed[n+'_h']=(a[:,::-1],fh(conn))
     if conn not in ('NESW',): fixed[n+'_v']=(a[::-1],fv(conn))
-fixed={n:(fix(a,c),c) for n,(a,c) in fixed.items()}
+    if n.startswith('c_'): fixed[n+'_hv']=(a[::-1,::-1],fv(fh(conn)))  # 轉角上下左右都翻
+fixed={n:(fix(a,c),c) for n,(a,c) in fixed.items() if not n.startswith(('x_','t_'))}
+# 只走一條路, 不需要十字和 T 字: 把它們的岔口蓋成草地, 當直路的變化款
+for n,(k,conn) in TILES.items():
+    if not n.startswith(('x_','t_')): continue
+    a=raw[k]
+    base='from_'+n  # 例: h_from_x_gravel = 碎石十字路口改成的橫路
+    if 'E' in conn and 'W' in conn: fixed['h_'+base]=(fix(a,'EW',96),'EW'); fixed['h_'+base+'_h']=(fix(a[:,::-1],'EW',96),'EW')
+    if 'N' in conn and 'S' in conn: fixed['v_'+base]=(fix(a,'NS',96),'NS'); fixed['v_'+base+'_v']=(fix(a[::-1],'NS',96),'NS')
 fixed['grass']=(G,'')
 small={n:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((OUT,OUT),Image.BOX) for n,(a,c) in fixed.items()}
 mosaic=Image.new('RGB',(OUT*len(small),OUT))
@@ -74,7 +87,7 @@ def road_map(seed,cols=16,rows=10):
             link((x,y),(x+1,y),'E','W'); x+=1
         first=False
         d=rnd.choice([-1,1]); 
-        for _ in range(rnd.randint(1,2)):
+        for _ in range(1 if rnd.random()<0.7 else 2):  # 大多只錯開一格, 彎得緩
             if not (1<=y+d<rows-1): break
             link((x,y),(x,y+d),'S' if d>0 else 'N','N' if d>0 else 'S'); y+=d
 def add_branches(cells,rnd,cols,rows):
@@ -87,14 +100,14 @@ def add_branches(cells,rnd,cols,rows):
             if yy==cy: cells[(cx,yy)]+='NS'
             else: cells[(cx,yy)]=('N' if yy>0 else 'N')+('S' if yy<rows-1 else 'S')
 def render(seed,cols=16,rows=10):
-    cells,rnd=road_map(seed,cols,rows); add_branches(cells,rnd,cols,rows)
+    cells,rnd=road_map(seed,cols,rows)  # 只有一條路給戰車走, 不加岔路
     rnd=random.Random(seed+100); out=Image.new('RGB',(cols*OUT,rows*OUT)); byc={}
     for n,c in conns.items(): byc.setdefault(c,[]).append(n)
     for yy in range(rows):
         for xx in range(cols):
             c=order(cells.get((xx,yy),''))
             ch=byc.get(c,['grass'])
-            if c in ('NS','EW'): ch=ch+[n for n in ch if 'plain' in n]*2
+            if c in ('NS','EW'): ch=ch+[n for n in ch if n.endswith(('plain','plain_h','plain_v')) or 'ruts' in n]*2  # 一般的多一點, 碎石/石板/草島偶爾出現
             out.paste(tiles[rnd.choice(ch)],(xx*OUT,yy*OUT))
     P='../props_2026-12-11/'; deco=[]
     for _ in range(int(cols*rows*0.9)):
@@ -108,6 +121,6 @@ def render(seed,cols=16,rows=10):
     return out,cells
 if __name__=='__main__':
     for s in (1,2):
-        m,cells=render(s); m.save(f'road_demo_{s}.png')
+        m,cells=render(s,24,8); m.save(f'road_demo_{s}.png')  # 橫長條, 像戰車往右一路走
         missing={order(v) for v in cells.values()}-set(conns.values()); assert not missing,missing
     print(sorted(set(conns.values())))
