@@ -61,6 +61,7 @@ var stored := 0  # 巨獸身上的養分
 var slots := D.BASE_SLOTS  # 能蓋塔的格子數 (戰車等級, logic/meta.gd 的 wagon)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
 var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
+var cargo_cap := D.CARGO_CAP  # 馬車能裝的木頭、石頭各幾個 (戰車等級)
 
 var hero := Vector2.ZERO
 var hero_hp := 0.0
@@ -170,6 +171,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	slots = D.BASE_SLOTS
 	beast_armor = 0.0
 	rails = 0
+	cargo_cap = D.CARGO_CAP
 	beast_hp = beast_max
 	stored = 0
 	hero = Vector2(0, 140)
