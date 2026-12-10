@@ -9,6 +9,11 @@ done
 if command -v godot >/dev/null 2>&1; then
 	exec godot --path .
 fi
-echo "找不到 Godot。請先安裝：brew install --cask godot"
-echo "或到 https://godotengine.org/download/macos/ 下載，拖進「應用程式」資料夾。"
+echo "找不到 Godot 4.7.2，要先安裝才能開遊戲。"
+echo
+echo "1. 到 https://godotengine.org/download/macos/ 下載"
+echo "2. 把下載的 Godot 拖進「應用程式」資料夾"
+echo "3. 再雙擊一次「開始遊戲」"
+echo
+echo "（有裝 Homebrew 的話也可以：brew install --cask godot）"
 read -r -p "按 Enter 關閉"

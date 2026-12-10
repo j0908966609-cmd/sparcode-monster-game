@@ -2,3 +2,5 @@
 *.tmp
 build/
 __pycache__/
+version.txt
+web_font/
