@@ -310,6 +310,30 @@ static func nearest(s: Sim, from: Vector2, reach: float) -> Sim.Enemy:
 	return best
 
 
+# reach 內離 from 最近的 many 隻, 由近到遠 (滿級的箭塔、冰霜塔一次打好幾隻)。
+# 結果和「reach 內的全部照距離排序, 再取前 many 隻」一樣, 只是掃一遍就好, 不用每次排 300 隻
+static func nearest_few(s: Sim, from: Vector2, reach: float, many: int) -> Array:
+	var found: Array = []  # 目前最近的 many + 1 隻, 由近到遠 (多留一隻是為了看有沒有距離一樣的)
+	var dist: Array[float] = []
+	for o in s.enemies:
+		var d := o.pos.distance_to(from)
+		if d < reach and (found.size() <= many or d < dist[many]):
+			var at := found.size()
+			while at > 0 and d < dist[at - 1]:
+				at -= 1
+			found.insert(at, o)
+			dist.insert(at, d)
+			if found.size() > many + 1:
+				found.pop_back()
+				dist.pop_back()
+	for i in range(1, dist.size()):
+		if dist[i] == dist[i - 1]:  # 有兩隻距離完全一樣: 誰先誰後要看排序怎麼排, 照原本的做法才會一樣
+			var all := s.enemies.filter(func(o: Sim.Enemy) -> bool: return o.pos.distance_to(from) < reach)
+			all.sort_custom(func(a: Sim.Enemy, b: Sim.Enemy) -> bool: return a.pos.distance_to(from) < b.pos.distance_to(from))
+			return all.slice(0, many)
+	return found.slice(0, many)
+
+
 # 從 first 開始打, 再跳到 jump 距離內最近、還沒打過的怪, 共 hops 隻。連鎖閃電和雷塔共用
 static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: float, amount: float, look := "") -> void:  # look: 給畫面挑特效用的名字
 	var e := first
@@ -320,9 +344,12 @@ static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: floa
 		from = e.pos
 		hurt(s, e, amount)
 		var next: Sim.Enemy = null
+		var next_d := jump
 		for o in s.enemies:
-			if not hit.has(o) and o.pos.distance_to(from) < jump and (next == null or o.pos.distance_to(from) < next.pos.distance_to(from)):
+			var d := o.pos.distance_to(from)  # 每隻只量一次距離, 比現在最近的還近才去查打過沒
+			if d < next_d and not hit.has(o):
 				next = o
+				next_d = d
 		e = next
 
 
