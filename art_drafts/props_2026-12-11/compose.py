@@ -66,13 +66,13 @@ for _ in range(600):
     fx,fy=random.uniform(0,W*T),random.uniform(0,H*T); c=cell(fx,fy-4)
     near_h=any(inside(fx,fy,(r[0]-60,r[1],r[2]+60,r[3]+50)) for r in houses)
     near_p=any(cell(fx,fy+dy*T)=='p' for dy in (-1,1))
-    if c not in 'mo' or not (near_h or near_p or random.random()<0.05): continue
+    if c not in 'mo' or not (near_h or near_p or random.random()<0.05) or random.random()<0.5: continue
     n=random.choice(['stones_s','stones_m','mossy_rock']+(['pillar_broken','amphora','stones_m'] if near_h else []))
     if in_house(fx,fy) or not ok_ground(n,fx,fy,'mo',6) or not free(fx,fy,60,['stones','mossy','pillar','amphora']) or not free(fx,fy,30): continue
     add(n,fx,fy)
 for fx,fy in [(8*T,21.5*T),(12*T,22.3*T),(7*T,24.6*T)]: add('flagstones',fx,fy,True)
 # 5. 草叢: 能多就多。草地上到處都有, 林邊、水邊、廢墟旁更密
-grass=['grass_xs','grass_s','grass_low','grass_flower']  # 小草
+grass=['grass_xs','grass_s','grass_low','grass_xs','grass_s']  # 小草 (不含帶花的)
 big_grass=['grass_big','grass_patch','grass_tall','grass_weeds']  # 大草叢: 少量
 flowers=['daisies','poppies','lavender','buttercups','wildflowers','clover']
 for _ in range(30000):
@@ -81,23 +81,23 @@ for _ in range(30000):
     near_w=any(cell(fx+dx*T,fy+dy*T)=='t' for dx in (-1,0,1) for dy in (-1,0,1))
     near_f=any(cell(fx+dx*T,fy+dy*T)=='f' for dx in (-1,0,1) for dy in (-1,0,1))
     near_h=any(inside(fx,fy,(r[0]-40,r[1]+r[3]-r[1],r[2]+40,r[3]+40)) or inside(fx,fy,(r[0]-40,r[1],r[2]+40,r[3])) for r in houses)
-    dens=0.10 if c=='m' else (0.05 if c=='f' else 0.04)
-    if near_w or near_f or near_h: dens*=4
+    dens=0.06 if c=='m' else (0.04 if c=='f' else 0.03)
+    if near_w or near_f or near_h: dens*=2.5
     if random.random()>dens: continue
     if random.random()<0.12: n=random.choice(big_grass)
     elif near_w: n=random.choice(['grass_s','grass_xs','grass_flower'])
-    elif c=='o' or near_h: n=random.choice(['grass_s','grass_xs','grass_flower','clover'])
-    elif random.random()<0.14:
+    elif c=='o' or near_h: n=random.choice(['grass_s','grass_xs','grass_xs','clover'])
+    elif random.random()<0.02:
         n=random.choice(flowers)
     else: n=random.choice(grass)
     if in_house(fx,fy) or not ok_ground(n,fx,fy,'mfo',4): continue
     if any(cell(fx+dx,fy-2) in 'tp' for dx in (-spr(n).width/2,spr(n).width/2)): continue
-    if not free(fx,fy,24): continue
+    if not free(fx,fy,30): continue
     add(n,fx,fy, n in ('grass_low','grass_patch','clover'))
 # 花叢成片: 幾個草原上的小花圃
-for cx,cy in [(6,7),(14,11),(36,21),(23,30),(44,14),(30,4)]:
+for cx,cy in [(6,7),(36,21)]:  # 只留兩片花圃
     k=random.choice(flowers[:5])
-    for _ in range(14):
+    for _ in range(7):
         fx,fy=(cx+random.uniform(-1.6,1.6))*T,(cy+random.uniform(-1.2,1.2))*T
         if cell(fx,fy-3)=='m' and not in_house(fx,fy) and free(fx,fy,20): add(k,fx,fy)
 # 畫: 先平的 (貼地), 再其他依腳底 y 排序
