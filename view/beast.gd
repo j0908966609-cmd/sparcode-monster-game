@@ -16,7 +16,8 @@ const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
 const LIE_DOWN := 1.2  # 趴下 (或站起來) 要幾秒
 const DROP := 12.0  # 趴下時身體往下沉多少
 const SMOKE := [Vector2(-150, -40), Vector2(60, -76), Vector2(118, 24)]  # 現在只用中間那一處  # 冒煙的地方 (相對巨獸中心)
-const WAGON_SMOKE := [Vector2(-170, 10), Vector2(40, -70), Vector2(170, 20)]  # 戰車冒煙的地方
+const WAGON_SMOKE := [Vector2(-170, 10), Vector2(40, -70), Vector2(170, 20)]  # 戰車冒煙的地方 (Lv5; 小車照比例往車頭縮)
+const FRONT := 259.0  # 每一級戰車的車頭 (拉桿) 都在這 (相對巨獸位置, view/sprites.gd 的 WAGON_LV_AT)
 const BUILT := &"built"  # 記在塔身上: 畫面第一次看到它的時間 (剛蓋好時從上面落下來)
 
 static var rest := 0.0  # 0 = 站著走, 1 = 趴著
@@ -57,15 +58,16 @@ static func draw(g: Game, now: float) -> void:
 	var stride := sin(now * 3.0) * 8.0 * (1.0 - lie)
 	# 身體的高低: 走路時每踏一步沉一下; 趴著時跟著呼吸慢慢起伏
 	var body := roundf(lie * DROP + (1.0 - lie) * absf(cos(now * 3.0)) * -3.0 + lie * sin(now * 1.4) * 1.5)
-	var look := Sprites.wagon(int(g.progress.build.get("戰車工坊", 0)) + 1)  # 戰車工坊 0 級 = 戰車 Lv1
+	var look := Sprites.wagon(sim.wagon_lv + 1)  # 戰車工坊 0 級 = 戰車 Lv1
 	var wagon: Texture2D = look[0] if not look.is_empty() else null
 	var art := Sprites.sheet("beast")
 	var hurt := sim.beast_hp / sim.beast_max
 	var smoke := SMOKE
 	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
 		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
-		smoke = WAGON_SMOKE
-		Units.oval(g, b + Vector2(24, 112), 215.0, 40.0, Color(0, 0, 0, 0.25))
+		var long := wagon.get_size().x / 304.0  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
+		smoke = WAGON_SMOKE.map(func(p: Vector2) -> Vector2: return Vector2(FRONT - (FRONT - p.x) * long, p.y))
+		Units.oval(g, b + Vector2(FRONT - (FRONT - 24.0) * long, 112), 215.0 * long, 40.0, Color(0, 0, 0, 0.25))
 		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
 		cart(g, b + Vector2(0, body), now, walking)
 	else:

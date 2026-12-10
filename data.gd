@@ -8,8 +8,16 @@ const NIGHTS_TO_WIN := 5
 const BEAST_HP := 600.0
 const BEAST_PACE := 30.0  # 白天每秒前進的距離
 const BEAST_REACH := 170.0  # 英雄離巨獸多近會自動卸下資源
-# 巨獸背上的固定塔位 (相對巨獸中心)
-const SLOTS: Array[Vector2] = [Vector2(-96, -34), Vector2(-32, -46), Vector2(32, -46), Vector2(96, -34), Vector2(-60, 18), Vector2(60, 18), Vector2(-150, -6), Vector2(150, -6)]  # 後兩格要升級戰車才有 (WAGON_SLOT_EVERY)
+# 戰車上的塔位 (相對巨獸位置), 每一級戰車一組, 都在該級的甲板上 (圖見 view/sprites.gd 的 WAGON_LV_AT)
+# 前 BASE_SLOTS 格一開始就有, 後面的靠戰車等級 (WAGON_SLOT_EVERY) 或局內加塔位 (logic/works.gd) 打開; 一組有幾格就是那一級的上限
+# 小車甲板短: Lv1 排三排、最多 7 格; Lv2 起最多 8 格 (提議中, 沙子軒定的)
+const WAGON_SLOTS: Array = [
+	[Vector2(66, -40), Vector2(110, -40), Vector2(154, -40), Vector2(88, -12), Vector2(132, -12), Vector2(66, 14), Vector2(110, 14)],  # Lv1
+	[Vector2(21, -40), Vector2(65, -40), Vector2(109, -40), Vector2(153, -40), Vector2(43, -12), Vector2(131, -12), Vector2(87, -12), Vector2(65, 14)],  # Lv2
+	[Vector2(16, -40), Vector2(60, -40), Vector2(104, -40), Vector2(-6, 10), Vector2(38, 10), Vector2(82, 10), Vector2(-28, -40), Vector2(148, -40)],  # Lv3
+	[Vector2(-46, -34), Vector2(7, -46), Vector2(59, -46), Vector2(112, -34), Vector2(-60, 10), Vector2(70, 10), Vector2(-91, -6), Vector2(150, -6)],  # Lv4
+	[Vector2(-96, -34), Vector2(-32, -46), Vector2(32, -46), Vector2(96, -34), Vector2(-60, 18), Vector2(60, 18), Vector2(-150, -6), Vector2(150, -6)],  # Lv5
+]
 const BASE_SLOTS := 6  # 戰車 Lv1 能用的塔位
 const SLOT_REACH := 34.0
 
@@ -82,7 +90,9 @@ const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 4
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
-const BEAST_BODY: Array[Rect2] = [Rect2(-205, -70, 445, 200), Rect2(250, 5, 290, 120)]  # 戰車和車頭的馬車 (D-029), 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去 (圖見 view/sprites.gd 的 WAGON_AT、CART_AT)
+# 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (車頭都對齊馬車, 小車往後短), 加上車頭的馬車 (D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT、CART_AT)
+const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
+const CART_BODY := Rect2(250, 5, 290, 120)
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)

@@ -47,7 +47,8 @@ static func wagon(s: Sim, lv: int) -> void:
 	s.beast_hp = s.beast_max
 	s.beast_armor = D.WAGON_ARMOR * lv
 	s.cargo_cap = D.CARGO_CAP + D.CARGO_CAP_STEP * lv
-	s.slots = mini(D.SLOTS.size(), D.BASE_SLOTS + (lv + 1) / D.WAGON_SLOT_EVERY)
+	s.wagon_lv = clampi(lv, 0, D.WAGON_SLOTS.size() - 1)
+	s.slots = mini(D.WAGON_SLOTS[s.wagon_lv].size(), D.BASE_SLOTS + (lv + 1) / D.WAGON_SLOT_EVERY)
 
 
 static func boss_next(progress: Dictionary) -> bool:  # 下一次出城有沒有頭目

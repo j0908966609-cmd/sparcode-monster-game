@@ -8,16 +8,26 @@ const Resonance := preload("res://logic/resonance.gd")
 
 
 static func slot_pos(s: Sim, i: int) -> Vector2:
-	return s.beast + D.SLOTS[i]
+	return s.beast + D.WAGON_SLOTS[s.wagon_lv][i]
 
 
+# 這一級戰車最多幾個塔位 (戰車等級和局內加塔位都不能超過)
+static func slot_max(s: Sim) -> int:
+	return D.WAGON_SLOTS[s.wagon_lv].size()
+
+
+# 英雄站在哪個塔位上; 小車的塔位排得近, 兩格都夠近時選最近的那格
 static func slot_near_hero(s: Sim) -> int:
 	if s.down > 0.0:
 		return -1
+	var best := -1
+	var gap := D.SLOT_REACH
 	for i in s.slots:
-		if s.hero.distance_to(slot_pos(s, i)) < D.SLOT_REACH:
-			return i
-	return -1
+		var d := s.hero.distance_to(slot_pos(s, i))
+		if d < gap:
+			best = i
+			gap = d
+	return best
 
 
 static func tower_at(s: Sim, slot: int) -> Sim.Tower:

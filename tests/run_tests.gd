@@ -1362,7 +1362,7 @@ func _initialize() -> void:
 		s.wave_cd = 999.0
 		s.fill_cd = 999.0
 		s.hero = s.beast + Vector2(0, 2000)
-		add(s, "爬行者", s.beast + Vector2(0, D.BEAST_BODY[0].end.y + D.ENEMIES["爬行者"].size + 2.0))  # 貼在車身下緣外面
+		add(s, "爬行者", s.beast + Vector2(D.WAGON_BODY[0].get_center().x, D.WAGON_BODY[0].end.y + D.ENEMIES["爬行者"].size + 2.0))  # 貼在車身下緣外面
 		var beast_was := s.beast_hp
 		load("res://logic/enemies.gd").move(s, 1.0)
 		bites.append(beast_was - s.beast_hp)
@@ -1381,7 +1381,7 @@ func _initialize() -> void:
 	var beast_was := s.beast_hp
 	for k in 400:
 		load("res://logic/enemies.gd").move(s, 0.05)
-	var overlaps := func(e: Sim.Enemy) -> bool: return D.BEAST_BODY.any(func(part: Rect2) -> bool: return part.grow(D.ENEMIES[e.kind].size - 1.0).has_point(e.pos - s.beast))
+	var overlaps := func(e: Sim.Enemy) -> bool: return Enemies.body(s).any(func(part: Rect2) -> bool: return part.grow(D.ENEMIES[e.kind].size - 1.0).has_point(e.pos - s.beast))
 	check(not crowd.any(overlaps), "打巨獸的怪停在車身 (戰車和馬車) 外面, 不疊到車上")
 	check(not overlaps.call(inside), "在車身裡面的怪會走到車身外面")
 	check(s.beast_hp < beast_was, "停在車身外面的怪咬得到巨獸")
@@ -1665,15 +1665,16 @@ func npc_tests() -> void:
 	big.hero = big.slot_pos(7)
 	big.stored = 999
 	check(big.slot_near_hero() == 7 and big.build("箭塔"), "多出來的塔位可以蓋塔")
-	plain.hero = plain.beast + D.SLOTS[7]
+	plain.hero = plain.beast + D.WAGON_SLOTS[0][6]
 	check(plain.slot_near_hero() == -1, "戰車 Lv1 不能用還沒開的塔位")
+	check_wagon_slots()
 	var hurt := []
 	for lv in [0, 4]:
 		var car := fresh()
 		Meta.wagon(car, lv)
 		car.beast_hp = 1000.0
 		car.hero = Vector2(0, 2000)
-		add(car, "爬行者", car.beast + Vector2(0, D.BEAST_BODY[0].end.y + D.ENEMIES["爬行者"].size + 2.0))
+		add(car, "爬行者", car.beast + Vector2(D.WAGON_BODY[lv].get_center().x, D.WAGON_BODY[lv].end.y + D.ENEMIES["爬行者"].size + 2.0))
 		for k in 10:
 			car.step(0.1, Vector2.ZERO)
 		hurt.append(1000.0 - car.beast_hp)
@@ -1687,7 +1688,7 @@ func npc_tests() -> void:
 	check(job.build("箭塔") and is_equal_approx(job.beast_hp, 100.0 + D.BEAST_HP * D.REPAIR) and job.wood == 34 and job.towers.is_empty(), "站在馬車的木頭堆旁按 1: 花 6 木頭修車, 不會蓋塔")
 	check(job.build("砲塔") and job.rails == 1 and is_equal_approx(job.beast_max, D.BEAST_HP * 1.1) and job.wood == 26 and job.stone == 22, "按 2: 花木頭石頭加護欄, 巨獸血量上限 +10%")
 	check(job.build("冰霜塔") and job.slots == 7 and job.wood == 14 and job.stone == 7, "按 3: 加一個塔位")
-	check(not job.build("冰霜塔") and job.slots == 7 and Game.build_block(job, "冰霜塔").contains("石頭不夠"), "木頭石頭不夠就做不成, 會講還差多少")
+	check(not job.build("砲塔") and job.rails == 1 and Game.build_block(job, "砲塔").contains("石頭不夠"), "木頭石頭不夠就做不成, 會講還差多少")
 	check(not job.build("雷塔") and Game.build_block(job, "雷塔") == "", "4～6 鍵沒有工事")
 	job.wood = 999
 	job.stone = 999
@@ -1695,8 +1696,8 @@ func npc_tests() -> void:
 		job.build("砲塔")
 	check(job.rails == D.RAIL_MAX, "護欄一局最多加 %d 次" % D.RAIL_MAX)
 	job.build("冰霜塔")
-	check(job.slots == D.SLOTS.size() and not job.build("冰霜塔"), "塔位最多 8 格")
-	job.hero = job.slot_pos(7)
+	check(job.slots == 7 and not job.build("冰霜塔") and Game.build_block(job, "冰霜塔").contains("最多 7 格"), "戰車 Lv1 甲板小, 加塔位最多到 7 格")
+	job.hero = job.slot_pos(6)
 	check(job.build("箭塔") and job.towers.size() == 1, "工事加的塔位可以蓋塔")
 	job.hero = job.beast + D.WORKBENCH + Vector2(D.WORK_REACH + 5.0, 0)
 	check(not job.build("箭塔"), "離木頭堆太遠就不是工事")
@@ -1711,6 +1712,48 @@ func npc_tests() -> void:
 	check(load_up.stone == D.ROCK_STONE and load_up.alert == "", "石頭還沒滿就照撿, 不提醒")
 	Meta.wagon(load_up, 4)
 	check(load_up.cargo_cap == 180, "戰車 Lv5 的馬車各裝 180")
+
+
+# 戰車 Lv1～Lv5 由小變大 (D-032 提議中): 每一級的塔位都在那一級的甲板上, 車身跟著車長, 小車塔位上限比較少
+func check_wagon_slots() -> void:
+	var Sprites = load("res://view/sprites.gd")
+	var Enemies = load("res://logic/enemies.gd")
+	check(D.WAGON_SLOTS.size() == 5 and D.WAGON_BODY.size() == 5 and Sprites.WAGON_LV_AT.size() == 5, "戰車五級各有一組塔位、車身、圖的位置")
+	check(D.WAGON_SLOTS.map(func(row: Array) -> int: return row.size()) == [7, 8, 8, 8, 8], "塔位上限: 戰車 Lv1 7 格, Lv2 起 8 格")
+	var fronts := []
+	for lv in 5:
+		var image := Image.load_from_file(ProjectSettings.globalize_path(Sprites.SHEETS["wagon%d" % (lv + 1)]))
+		var at: Vector2 = Sprites.WAGON_LV_AT[lv]
+		var used := image.get_used_rect()
+		fronts.append(at.x + used.end.x * Sprites.WAGON_LV_SCALE)
+		var row: Array = D.WAGON_SLOTS[lv]
+		var bad := []
+		for i in row.size():
+			for dx in [-16.0, 0.0, 16.0]:  # 塔位的石座 (寬 42) 左右兩邊和中間都要踩在車上
+				var px: Vector2 = ((row[i] + Vector2(dx, 0) - at) / Sprites.WAGON_LV_SCALE).floor()
+				if px.x < 0 or px.y < 0 or px.x >= image.get_width() or px.y >= image.get_height() or image.get_pixelv(Vector2i(px)).a < 0.5:
+					bad.append(i)
+			if not D.WAGON_BODY[lv].has_point(row[i]):
+				bad.append(i)
+			for k in i:
+				if row[i].distance_to(row[k]) < 32.0:
+					bad.append(i)
+		check(bad.is_empty(), "戰車 Lv%d 的塔位都在車上, 彼此不疊在一起 (有問題的: %s)" % [lv + 1, str(bad)])
+		var car := fresh()
+		Meta.wagon(car, lv)
+		check(car.wagon_lv == lv and car.slots <= row.size() and Enemies.body(car)[0] == D.WAGON_BODY[lv], "戰車 Lv%d: 塔位和車身用這一級的" % (lv + 1))
+		car.hero = car.slot_pos(car.slots - 1)
+		check(car.slot_near_hero() == car.slots - 1, "戰車 Lv%d: 站在最後一格塔位上選得到那一格" % (lv + 1))
+		car.wood = 999
+		car.stone = 999
+		car.hero = car.beast + D.WORKBENCH
+		for k in 3:
+			car.build("冰霜塔")
+		check(car.slots == row.size(), "戰車 Lv%d: 局內加塔位加到 %d 格就停" % [lv + 1, row.size()])
+	check(fronts.all(func(x: float) -> bool: return absf(x - fronts[4]) <= 3.0), "每一級戰車的車頭都對到同一處接馬車: %s" % str(fronts))
+	var near := fresh()
+	near.hero = near.slot_pos(1).lerp(near.slot_pos(3), 0.6)  # 兩格中間偏 3
+	check(near.slot_near_hero() == 3, "小車塔位排得近: 兩格都夠近時選最近的那格")
 
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小

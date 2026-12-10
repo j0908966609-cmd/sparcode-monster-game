@@ -336,8 +336,9 @@ def tower_note(stats):
 
 
 def slot_count(text):
-    m = re.search(r"const SLOTS[^=]*=\s*\[(.*?)\]\s*$", text, re.M)
-    return len(re.findall(r"Vector2\(", m.group(1))) if m else 0
+    """塔位最多幾格: data.gd 的 WAGON_SLOTS 每一級戰車一行, 取最多的那一級。"""
+    m = re.search(r"const WAGON_SLOTS[^=]*=\s*\[(.*?)\n\]", text, re.S)
+    return max((len(re.findall(r"Vector2\(", row)) for row in m.group(1).splitlines()), default=0) if m else 0
 
 
 def string_const(text, name):
