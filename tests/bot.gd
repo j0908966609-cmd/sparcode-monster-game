@@ -52,9 +52,15 @@ func move(s: Sim) -> Vector2:
 				biter = e
 	if biter != null and ((s.night and goal == s.beast + Vector2(40, 120)) or (not s.night and biters >= 4)):
 		goal = biter.pos
-	if rescue and not s.night:  # D-018 提議中: 被困的人救出來就帶回巨獸, 擄人怪就去打
-		if not s.trapped.is_empty():
-			goal = s.beast if s.trapped.free else s.trapped.pos
+	if rescue and not s.night:  # D-018／D-029 提議中: 救出來的人帶回馬車, 還關著的就去開, 擄人怪就去打
+		var site = null
+		for x in s.sites:
+			if x.state == "follow" or site == null or s.hero.distance_to(x.pos) < s.hero.distance_to(site.pos):
+				site = x
+			if x.state == "follow":
+				break
+		if site != null and (site.state == "follow" or site.pos.distance_to(s.beast) < 1300):
+			goal = s.beast + Vector2(360, 60) if site.state == "follow" else site.pos
 		elif s.captor != null and s.captor.pos.distance_to(s.beast) < 1000:
 			goal = s.captor.pos
 	var chest = null  # 地上有寶箱而且離巨獸不遠就去撿

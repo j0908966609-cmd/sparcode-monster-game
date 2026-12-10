@@ -25,6 +25,23 @@ static var last_hp := 0.0
 static var alarm := 0.0  # 剛被咬: 眼睛睜開幾秒
 
 
+# D-029 提議中: 戰車前面的馬車和拉車的馬; 車上坐著這局救回來的人 (木頭、石頭堆由 cargo() 畫在馬車後段)
+static func cart(g: Game, b: Vector2, now: float, walking: bool) -> void:
+	var sim := g.sim
+	var tex := Sprites.sheet("cart")
+	if tex == null:
+		return
+	Units.oval(g, b + Vector2(Sprites.HORSE_AT.x - 150.0, 122), 170.0, 30.0, Color(0, 0, 0, 0.22))
+	var trot := Vector2(0, -2.0 if walking and sin(now * 9.0) > 0.0 else 0.0)
+	Sprites.put(g, Sprites.HORSE, b + Sprites.HORSE_AT + trot, true)
+	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.WAGON_SCALE), false)
+	for i in mini(sim.riders.size(), Sprites.CART_SEATS.size()):
+		var who: String = sim.riders[i]
+		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
+		var bob := Vector2(0, -1.0 if walking and sin(now * 9.0 + i) > 0.0 else 0.0)
+		Sprites.put(g, img, b + Sprites.CART_SEATS[i] + bob, false)
+
+
 static func draw(g: Game, now: float) -> void:
 	var sim := g.sim
 	var b := sim.beast
@@ -49,6 +66,7 @@ static func draw(g: Game, now: float) -> void:
 		smoke = WAGON_SMOKE
 		Units.oval(g, b + Vector2(12, 125), 230.0, 69.0, Color(0, 0, 0, 0.25))
 		g.draw_texture_rect(wagon, Rect2((b + Sprites.WAGON_AT + Vector2(0, body)).round(), wagon.get_size() * Sprites.WAGON_SCALE), false)
+		cart(g, b + Vector2(0, body), now, walking)
 	else:
 		Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
 	if wagon != null:
@@ -141,6 +159,8 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 		if have <= 0:
 			continue
 		var at: Vector2 = (CARGO_WOOD if k == 0 else CARGO_STONE) * (Vector2.ONE if on_wagon else Vector2(0.62, 1.0) ) + sim.beast + shift
+		if on_wagon and Sprites.sheet("cart") != null:  # D-029 提議中: 有馬車就堆在馬車上
+			at = (Sprites.CART_WOOD if k == 0 else Sprites.CART_STONE) + sim.beast + shift
 		var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
 		var row := 0
 		while left > 0:

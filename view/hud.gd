@@ -186,10 +186,7 @@ static func marks(g: Game) -> void:
 	var sim := g.sim
 	var size := c.size
 	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, "寶箱", UI.BRIGHT])
-	if not sim.trapped.is_empty():  # D-018 提議中
-		list.append([sim.trapped.pos, sim.trapped.who, Color("7fe0ff")])
-	if sim.captor != null:
-		list.append([sim.captor.pos, "藥師", Color("7fe0ff")])
+	# D-029 提議中: 破屋、牢籠、被抓走的人都不標箭頭, 要玩家自己找
 	if g.split.active():  # 2 人分割畫面 (view/split.gd): 沒有固定的「自己那一塊的邊緣」, 改成在每個人身邊指方向
 		for who in 2:
 			var me: Vector2 = sim.hero if who == 0 else sim.mates[0].hero
@@ -324,10 +321,9 @@ static func minimap(g: Game) -> void:
 		c.draw_rect(Rect2(to_map.call(cr.pos) - Vector2(1.5, 1.5), Vector2(3, 3)), UI.FOOD)
 	for chest in sim.chests:
 		c.draw_rect(Rect2(to_map.call(chest) - Vector2(4, 4), Vector2(8, 8)), UI.BRIGHT, false, 2.0)  # 空心框, 和實心的精英分開
-	if not sim.trapped.is_empty():  # D-018 提議中: 可以救的人
-		c.draw_circle(to_map.call(sim.trapped.pos), 4.5, Color("7fe0ff"))
-	if sim.captor != null:
-		c.draw_circle(to_map.call(sim.captor.pos), 4.5, Color("7fe0ff"))
+	for site in sim.sites:  # D-029 提議中: 只標已經救出來、跟著走的人 (還沒找到的不標)
+		if site.state == "follow":
+			c.draw_circle(to_map.call(site.pos), 4.5, Color("7fe0ff"))
 	var center := map.get_center()  # 怪最多: 不經過 to_map, 同一個算式直接寫在迴圈裡
 	var low := map.position + Vector2(4, 4)
 	var high := map.end - Vector2(4, 4)

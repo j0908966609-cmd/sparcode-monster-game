@@ -96,8 +96,10 @@ var weapon_slots := 4  # 最多帶幾把武器 (收容所的「操練」+1)
 var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機器人預設沒有)
 var known: Array = []  # 之前已經救回城鎮的
 var rescued: Array = []  # 這局救到的
-var trapped := {}  # 路邊被困的人 {pos, t, free, who, day}
-var trapped_day := 0  # 最後一次出現被困的人是第幾天
+var sites: Array[Dictionary] = []  # D-029 提議中: 野外的破屋和牢籠 {pos, kind, who, t, state ("closed" 還關著 / "follow" 救出來跟著走), guarded}
+var site_next := 0.0  # 下一處出現在哪個 x (0 = 還沒開始)
+var site_count := 0  # 這局出現過幾處 (破屋、牢籠輪流)
+var riders: Array[String] = []  # 這局坐上馬車的人 (畫在馬車上; 士兵讓塔變強)
 var citizens := 0  # 這局救回的一般國民 (回城後可以派工, D-020 提議中)
 var captor: Enemy = null  # 抓著藥師的擄人怪
 var captor_done := false
@@ -139,8 +141,10 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	npc_on = false
 	known = []
 	rescued = []
-	trapped = {}
-	trapped_day = 0
+	sites = []
+	site_next = 0.0
+	site_count = 0
+	riders = []
 	citizens = 0
 	captor = null
 	captor_done = false
