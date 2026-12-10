@@ -50,6 +50,8 @@ func frames(n: int) -> void:
 func boot() -> void:
 	g = load("res://main.tscn").instantiate()
 	g.save_path = SAVE
+	g.tips.keep = false  # 新手提示自己讀寫玩家的存檔 (view/tips.gd): 測試裡不寫回去, 也不管玩家看過哪些
+	g.tips.seen = []
 	root.add_child(g)
 	await frames(3)
 
@@ -219,9 +221,54 @@ func play(until: float, every := 20, knock_down := false) -> void:
 func back_to_town(label: String) -> void:
 	await frames(3)
 	check(page() == "result" and not g.started and g.last_reward >= 0, "%s: 結束後進結算畫面 (在 %s)" % [label, page()])
-	check(press(g.main_menu, "回城鎮"), "%s: 結算畫面有「回城鎮」" % label)
+	var until := Time.get_ticks_msec() + 3000  # 結算剛跳出來的 0.8 秒按鈕先鎖著 (怕手還按著就跳走)
+	var home_ok := false
+	while not home_ok and Time.get_ticks_msec() < until:
+		await process_frame
+		home_ok = press(g.main_menu, "回城鎮")
+	check(home_ok, "%s: 結算畫面有「回城鎮」, 鎖一下之後按得下去" % label)
 	await frames(2)
 	check(page() == "town", "%s: 回到城鎮 (在 %s)" % [label, page()])
+
+
+# 王城: 國王走到每棟建築前按互動鍵。沒開放、材料不夠、蓋得起、滿級都不能出錯
+func town_tests() -> void:
+	var town: Node = g.town
+	var sound_at := Time.get_ticks_msec()
+	for b in town.MENUS:
+		town.king = b[1]
+		check(town.near() == b[0], "王城: 走到%s前" % b[0])
+		town.use()
+		await frames(1)
+		var shut: bool = b[0] == "收容所"  # 還沒救到人, 進不去
+		check(page() == ("town" if shut else b[3]), "王城: %s%s (在 %s)" % [b[0], "還沒開放" if shut else "進得去", page()])
+		check(not shut or town.deny_until > sound_at, "王城: 進不去會閃紅字提示")
+		if not shut:
+			await key(KEY_ESCAPE)
+			check(page() == "town", "王城: Esc 從%s回王城 (在 %s)" % [b[0], page()])
+	for id in D.TOWN_BUILDS:
+		town.king = D.TOWN_BUILDS[id].x
+		check(town.near() == id, "王城: 走到%s前" % id)
+		g.progress.wood = 0
+		g.progress.stone = 0
+		town.deny_until = 0
+		town.use()
+		check(g.progress.build.get(id, 0) == 0 and town.deny_until > 0, "王城: 材料不夠蓋不了%s, 會閃紅字提示" % id)
+		g.progress.wood = 999
+		g.progress.stone = 999
+		var top: int = D.TOWN_BUILDS[id].cost.size()
+		for i in top:
+			town.use()
+		check(g.progress.build.get(id, 0) == top and town.info.text.contains("木頭 %d" % g.progress.wood), "王城: %s蓋到滿級, 左上的材料數跟著變 (%s)" % [id, town.info.text.get_slice("\n", 0)])
+		town.deny_until = 0
+		town.use()
+		check(g.progress.build[id] == top and town.deny_until > 0, "王城: %s滿級後不能再升" % id)
+	no_errors("王城走一圈")
+	g.progress.wood = 0
+	g.progress.stone = 0
+	g.progress.build = {}
+	g.save_progress()
+	town.king = town.MENUS[0][1]
 
 
 func _initialize() -> void:
@@ -239,6 +286,7 @@ func run() -> void:
 	check(page() == "town" and g.progress.bones == 0, "第一次打開在城鎮, 沒有獸骨")
 	await tour_pages()
 	no_errors("空白存檔逛選單")
+	await town_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)
@@ -252,9 +300,9 @@ func run() -> void:
 	check(press(g.main_menu, "設定") and page() == "settings", "暫停 → 設定")
 	var slider: HSlider = g.main_menu.pages["settings"].find_children("*", "HSlider", true, false)[0]
 	slider.value = 0
-	check(g.settings.volume == 0 and AudioServer.is_bus_mute(0), "音量拉到 0 靜音")
+	check(g.settings.sfx == 0, "音效音量拉到 0")
 	slider.value = 55
-	check(g.settings.volume == 55 and not AudioServer.is_bus_mute(0), "音量調回來")
+	check(g.settings.sfx == 55, "音效音量調回來")
 	for toggle: CheckButton in g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false):
 		if toggle.text == "素材圖":
 			toggle.button_pressed = false  # 接下來這一局用色塊畫
@@ -305,7 +353,7 @@ func run() -> void:
 	var before: Dictionary = g.progress.duplicate(true)
 	await reboot()
 	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
-	check(g.settings.volume == 55 and g.settings.sprites, "重開遊戲設定還在 %s" % [g.settings])
+	check(g.settings.sfx == 55 and g.settings.sprites, "重開遊戲設定還在 %s" % [g.settings])
 	no_errors("存檔再載入")
 	var good := FileAccess.get_file_as_string(SAVE)
 	var broken := {

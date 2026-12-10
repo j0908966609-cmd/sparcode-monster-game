@@ -105,7 +105,9 @@ var captor_done := false
 var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
-var crystals: Array[Dictionary] = []  # {pos, hp}
+var crystals: Array[Dictionary] = []  # {pos, hp, kind}; kind: 沒有 = 養分晶簇, "樹"、"石" (D-025 提議中)
+var wood := 0  # 這局採到的木頭、石頭, 結束時帶回王城 (D-025 提議中)
+var stone := 0
 var map: String = D.MAP  # 這局的地圖 (遊戲出城時照城門選的; reset 回預設)
 var mud: Array[Vector2] = []  # 黑潮沼澤的泥沼中心, 照 x 排好
 var mud_x := 0.0  # 泥沼長到哪裡了
@@ -116,10 +118,11 @@ var chests: Array[Vector2] = []  # 地上的寶箱
 var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
-var shots: Array = []  # [起點, 終點]
+var shots: Array = []  # [起點, 終點, 誰打的 (武器或塔的名字, 進化／滿級多一個「+」; 可省略)]
 var hits: Array = []  # [位置, 傷害]
 var pops: Array[Vector2] = []  # 怪死掉的位置
-var bursts: Array = []  # [位置, 半徑]
+var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英], 畫面照這個決定碎片的顏色和大小
+var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (後四格可省略)
 var sounds: Array[String] = []
 var quake := 0.0
 var hero_hit := 0.0
@@ -192,6 +195,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	gems = []
 	orbs = []
 	crystals = []
+	wood = 0
+	stone = 0
 	map = D.MAP
 	mud.clear()
 	mud_x = beast.x - 1600.0
@@ -281,7 +286,7 @@ func dusk() -> void:
 	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
 		Enemies.add(self, boss_kind, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
-		sounds.append("dusk")
+		sounds.append("boss")
 
 
 func boss() -> Enemy:
@@ -314,6 +319,7 @@ func clear_events() -> void:
 	shots = []
 	hits = []
 	pops = []
+	deaths = []
 	bursts = []
 	sounds = []
 

@@ -14,6 +14,11 @@ static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 		var y := s.beast.y + side * s.rng.randf_range(160, 520)  # 離路越遠越多
 		s.crystals.append({"pos": Vector2(x, y), "hp": D.CRYSTAL_HP})
+		var n := s.crystals.size()  # D-025 提議中: 照數量決定旁邊要不要多一棵樹或一塊石頭 (不多抽亂數)
+		if n % D.TREE_EVERY == 0:
+			s.crystals.append({"pos": Vector2(x + 50, y + side * 70), "hp": D.CRYSTAL_HP, "kind": "樹"})
+		elif n % D.ROCK_EVERY == 3:
+			s.crystals.append({"pos": Vector2(x - 50, y + side * 70), "hp": D.CRYSTAL_HP, "kind": "石"})
 
 
 # 前方持續長出養分晶簇
@@ -30,11 +35,17 @@ static func gather(s: Sim, delta: float) -> void:
 			c.hp -= 30.0 * delta
 			if c.hp <= 0.0:
 				s.crystals.erase(c)
+				s.sounds.append("crack")
+				if c.get("kind", "") == "樹":  # D-025 提議中: 樹和石頭只給木頭、石頭 (這局結束帶回王城)
+					s.wood += D.TREE_WOOD
+					continue
+				if c.get("kind", "") == "石":
+					s.stone += D.ROCK_STONE
+					continue
 				for i in D.CRYSTAL_XP:
 					s.gems.append(c.pos + Vector2(s.rng.randf_range(-12, 12), s.rng.randf_range(-12, 12)))
 				for i in D.CRYSTAL_VALUE:
 					s.orbs.append(c.pos + Vector2(s.rng.randf_range(-20, 20), s.rng.randf_range(-20, 20)))
-				s.sounds.append("crack")
 				Pickups.drop(s, c.pos, D.PICKUP_FROM_CRYSTAL)
 	# 被甩在後面太遠的晶簇清掉
 	s.crystals = s.crystals.filter(func(c: Dictionary) -> bool: return c.pos.x > s.beast.x - 1500)

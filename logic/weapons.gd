@@ -36,6 +36,11 @@ static func power_of(s: Sim, w: String) -> float:
 	return s.power * Resonance.weapon_mul(s, w)
 
 
+# 給畫面認的名字: 武器名, 進化後多一個「+」(只給畫面挑特效用, 不影響結果)
+static func look(s: Sim, w: String) -> String:
+	return w + "+" if evolved(s, w) else w
+
+
 static func attack(s: Sim, delta: float) -> void:
 	for w in s.weapons:
 		var lv: int = s.weapons[w]
@@ -49,7 +54,7 @@ static func attack(s: Sim, delta: float) -> void:
 				var e := Enemies.nearest(s, s.hero, 280)
 				if e == null:
 					break
-				s.shots.append([s.hero, e.pos])
+				s.shots.append([s.hero, e.pos, look(s, w)])
 				Enemies.hurt(s, e, (12.0 + 4.0 * (lv - 1)) * power_of(s, w), s.hero)
 				done = true
 			if done:
@@ -72,10 +77,14 @@ static func attack(s: Sim, delta: float) -> void:
 		elif w == "旋斧":
 			s.weapon_cd[w] = 0.35
 			var reach := axe_reach(s)
+			var cut := false  # 只給聲音用: 砍到才響
 			for e in s.enemies.duplicate():
 				var d := s.hero.distance_to(e.pos)
 				if d < reach + 18 and d > reach - 30:
 					Enemies.hurt(s, e, (5.0 + 2.5 * lv) * (1.5 if evolved(s, w) else 1.0) * power_of(s, w), s.hero)
+					cut = true
+			if cut:
+				s.sounds.append("axe")
 		elif w == "落雷":
 			var near := s.enemies.filter(func(e: Sim.Enemy) -> bool: return s.hero.distance_to(e.pos) < 420)
 			if near.is_empty():
@@ -85,22 +94,22 @@ static func attack(s: Sim, delta: float) -> void:
 			for i in mini(8 if storm else lv, near.size()):
 				var e: Sim.Enemy = near[s.rng.randi() % near.size()]
 				var at := e.pos
-				s.shots.append([at + Vector2(0, -320), at])
+				s.shots.append([at + Vector2(0, -320), at, look(s, w)])
 				Enemies.hurt(s, e, 26.0 * power_of(s, w))
 				if storm:  # 落點爆開
-					s.bursts.append([at, 50.0])
+					s.bursts.append([at, 50.0, Color(1.0, 0.6, 0.2), 0.25, look(s, w)])
 					for o in s.enemies.duplicate():
 						if o != e and o.pos.distance_to(at) < 50.0:
 							Enemies.hurt(s, o, 13.0 * power_of(s, w))
 			s.quake = maxf(s.quake, 3.0)
-			s.sounds.append("zap")
+			s.sounds.append("thunder")
 		elif w == "火環":
 			s.weapon_cd[w] = 1.5 if evolved(s, w) else 3.0
-			s.bursts.append([s.hero, nova_reach(s)])
+			s.bursts.append([s.hero, nova_reach(s), Color(1.0, 0.6, 0.2), 0.25, look(s, w)])
 			for e in s.enemies.duplicate():
 				if s.hero.distance_to(e.pos) < nova_reach(s):
 					Enemies.hurt(s, e, (10.0 + 5.0 * lv) * power_of(s, w), s.hero)
-			s.sounds.append("boom")
+			s.sounds.append("nova")
 		elif w == "長矛":
 			var first := Enemies.nearest(s, s.hero, 320)
 			if first == null:
@@ -110,13 +119,13 @@ static func attack(s: Sim, delta: float) -> void:
 			var length := 320.0 + 30.0 * lv
 			var dirs := [aim.rotated(-0.45), aim, aim.rotated(0.45)] if evolved(s, w) else [aim]
 			for dir: Vector2 in dirs:
-				s.shots.append([s.hero, s.hero + dir * length])
+				s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 				for e in s.enemies.duplicate():
 					var off: Vector2 = e.pos - s.hero
 					var along := off.dot(dir)
 					if along > 0.0 and along < length and absf(off.cross(dir)) < 24.0:
 						Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * power_of(s, w), s.hero)
-			s.sounds.append("knife")
+			s.sounds.append("spear")
 
 
 # 打最近的怪, 再跳到附近還沒打過的怪
@@ -126,7 +135,7 @@ static func chain(s: Sim, w: String, lv: int) -> void:
 		return
 	var big := evolved(s, w)
 	s.weapon_cd[w] = 1.6
-	Enemies.chain(s, e, s.hero, 12 if big else 2 + lv, 200.0 if big else 140.0, (10.0 + 3.0 * lv) * power_of(s, w))
+	Enemies.chain(s, e, s.hero, 12 if big else 2 + lv, 200.0 if big else 140.0, (10.0 + 3.0 * lv) * power_of(s, w), look(s, w))
 	s.sounds.append("zap")
 
 
@@ -139,6 +148,7 @@ static func poison(s: Sim, w: String, lv: int) -> void:
 	s.weapon_cd[w] = 2.0 if big else 3.0
 	var e: Sim.Enemy = near[s.rng.randi() % near.size()]
 	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": 5.0 if big else 3.0, "dps": (6.0 + 3.0 * lv) * power_of(s, w), "tick": 0.0})
+	s.sounds.append("poison")
 
 
 # 毒池每 0.5 秒傷一次裡面的怪, 時間到消失
@@ -168,8 +178,8 @@ static func frost(s: Sim, w: String, lv: int) -> void:
 	if not any:
 		return
 	s.weapon_cd[w] = 2.5
-	s.bursts.append([s.hero, reach, Color(0.55, 0.85, 1.0)])
-	s.sounds.append("crack")
+	s.bursts.append([s.hero, reach, Color(0.55, 0.85, 1.0), 0.25, look(s, w)])
+	s.sounds.append("frost")
 
 
 # 迴旋鏢: 一直線飛出去再飛回來, 線上的怪來回各中一次; 進化 (雙月刃) 前後各丟一支
@@ -182,14 +192,14 @@ static func boomerang(s: Sim, w: String, lv: int) -> void:
 	var aim := s.hero.direction_to(first.pos)
 	var length := 240.0 + 20.0 * lv + (80.0 if big else 0.0)
 	for dir: Vector2 in ([aim, -aim] if big else [aim]):
-		s.shots.append([s.hero, s.hero + dir * length])
+		s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 		for e in s.enemies.duplicate():
 			var off: Vector2 = e.pos - s.hero
 			var along := off.dot(dir)
 			if along > 0.0 and along < length and absf(off.cross(dir)) < 26.0:
 				for pass_ in 2:  # 去一次、回一次
 					Enemies.hurt(s, e, (9.0 + 3.0 * (lv - 1)) * power_of(s, w))
-	s.sounds.append("knife")
+	s.sounds.append("boomerang")
 
 
 # 血鐮: 朝最近的怪揮出 120 度扇形, 每砍中一隻回血 (每次最多回 5 隻份); 進化 (血月鐮) 變一整圈、每隻回 2
@@ -209,8 +219,8 @@ static func scythe(s: Sim, w: String, lv: int) -> void:
 			hit += 1
 	if s.hero_hp > 0.0:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + mini(hit, 5) * (2.0 if big else 1.0))
-	s.bursts.append([s.hero, reach, Color(0.85, 0.2, 0.3)])
-	s.sounds.append("knife")
+	s.bursts.append([s.hero, reach, Color(0.85, 0.2, 0.3), 0.25, look(s, w), aim.angle()])  # 最後一格: 揮的方向
+	s.sounds.append("scythe")
 
 
 # 隕石: 砸向英雄附近 (450 以內) 怪最密集的地方, 落點範圍傷害; 進化 (流星雨) 一次 3 顆、落點更大
@@ -222,27 +232,91 @@ static func meteor(s: Sim, w: String, lv: int) -> void:
 	var reach := 70.0 + 6.0 * lv + (30.0 if big else 0.0)
 	s.weapon_cd[w] = 3.0
 	var picked: Array = []
+	var crowd := Crowd.new(near, reach)
 	for i in (3 if big else 1):
-		var best: Sim.Enemy = null
-		var best_count := -1
-		for e: Sim.Enemy in near:
-			if picked.any(func(at: Vector2) -> bool: return at.distance_to(e.pos) < reach):
-				continue  # 每顆砸不同的地方
-			var count := near.filter(func(o: Sim.Enemy) -> bool: return o.pos.distance_to(e.pos) < reach).size()
-			if count > best_count:
-				best = e
-				best_count = count
+		var best: Sim.Enemy = crowd.densest(near, picked)  # reach 內怪最多的那隻, 每顆砸不同的地方
 		if best == null:
 			break
 		var at := best.pos
 		picked.append(at)
-		s.shots.append([at + Vector2(-120, -320), at])
-		s.bursts.append([at, reach, Color(1.0, 0.55, 0.2)])
+		s.shots.append([at + Vector2(-120, -320), at, look(s, w)])
+		s.bursts.append([at, reach, Color(1.0, 0.55, 0.2), 0.25, look(s, w)])
 		for e in s.enemies.duplicate():
 			if e.pos.distance_to(at) < reach:
 				Enemies.hurt(s, e, (22.0 + 7.0 * (lv - 1)) * power_of(s, w))
 	s.quake = maxf(s.quake, 4.0)
-	s.sounds.append("boom")
+	s.sounds.append("meteor")
+
+
+# 幫隕石找「reach 內怪最多」的那隻怪。
+# 原本是兩兩全比 (300 隻怪 = 9 萬次距離, 這一步會卡 20～40 毫秒); 這裡先用格子估每隻怪「最多可能有幾隻」,
+# 從最有希望的開始算真的數量, 不可能贏的就不算。挑出來的那隻和全部算完再挑一模一樣 (數量一樣多時, 都是清單裡排前面的贏)
+class Crowd:
+	var reach: float
+	var pos := PackedVector2Array()
+	var cell_of: Array[Vector2i] = []  # 每隻怪在哪一格
+	var hood := {}  # 格子 -> 這格和相鄰八格裡所有怪的位置 (這格的怪 reach 內最多就這些)
+	var order: Array[int] = []  # 照「最多可能幾隻」由多到少排, 一樣多的照清單順序; 編碼成 (n - 上限) * n + 第幾隻
+	var counts := PackedInt32Array()  # 算過的真正數量, -1 = 還沒算
+
+	func _init(near: Array, reach_: float) -> void:
+		reach = reach_
+		var size := reach + 1.0  # 格子比 reach 大一點, reach 內的怪一定落在自己這格或相鄰的八格
+		var n := near.size()
+		var cells := {}  # 格子 -> 裡面的怪的位置
+		for e: Sim.Enemy in near:
+			var key := Vector2i(floori(e.pos.x / size), floori(e.pos.y / size))
+			if not cells.has(key):
+				cells[key] = PackedVector2Array()
+			cells[key].append(e.pos)
+			pos.append(e.pos)
+			cell_of.append(key)
+		for key: Vector2i in cells:
+			var all := PackedVector2Array()
+			for dx in range(-1, 2):
+				for dy in range(-1, 2):
+					all.append_array(cells.get(key + Vector2i(dx, dy), PackedVector2Array()))
+			hood[key] = all
+		for i in n:
+			order.append((n - hood[cell_of[i]].size()) * n + i)
+			counts.append(-1)
+		order.sort()
+
+	# 第 i 隻怪 reach 內有幾隻怪 (含自己)
+	func count(i: int) -> int:
+		if counts[i] < 0:
+			var at := pos[i]
+			var total := 0
+			for p: Vector2 in hood[cell_of[i]]:
+				if p.distance_to(at) < reach:
+					total += 1
+			counts[i] = total
+		return counts[i]
+
+	# 不在 picked (已經砸過的落點) reach 內的怪裡, reach 內怪最多的那隻; 沒有回傳 null
+	func densest(near: Array, picked: Array) -> Sim.Enemy:
+		var n := pos.size()
+		var best := -1
+		var best_count := -1
+		for code in order:
+			var i := code % n
+			var most := n - code / n  # 這隻最多可能有幾隻
+			if most < best_count:
+				break  # 後面的上限只會更低
+			if most == best_count and i > best:
+				continue  # 最多打平, 但排在後面, 贏不了
+			var taken := false
+			for at: Vector2 in picked:
+				if at.distance_to(pos[i]) < reach:
+					taken = true
+					break
+			if taken:
+				continue
+			var c := count(i)
+			if c > best_count or (c == best_count and i < best):
+				best = i
+				best_count = c
+		return near[best] if best >= 0 else null
 
 
 # 聖光: 以巨獸為中心打傷周圍的怪、幫巨獸補血 (不管英雄在哪); 進化 (天使庇護) 範圍更大、補血加倍, 英雄在範圍內也補
@@ -257,5 +331,5 @@ static func holy(s: Sim, w: String, lv: int) -> void:
 	for e in s.enemies.duplicate():
 		if e.pos.distance_to(s.beast) < reach:
 			Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * power_of(s, w))
-	s.bursts.append([s.beast, reach, Color(1.0, 0.95, 0.6)])
-	s.sounds.append("orb")
+	s.bursts.append([s.beast, reach, Color(1.0, 0.95, 0.6), 0.25, look(s, w)])
+	s.sounds.append("holy")

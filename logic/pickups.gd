@@ -26,27 +26,20 @@ static func roll_kind(s: Sim) -> String:
 	return D.PICKUP_WEIGHTS.keys()[0]
 
 
-# 英雄走到道具上就用掉 (道具不受磁力吸引); 放太久或被甩在後面太遠的清掉
+# 任何一位沒倒下的玩家走到道具上就用掉 (道具不受磁力吸引; 回血回給撿到的人); 放太久或被甩在後面太遠的清掉
 static func run(s: Sim, delta: float) -> void:
 	for p in s.pickups:
 		p["left"] = p.get("left", D.PICKUP_LIFE) - delta
-	take(s)
-	for mate in range(1, s.party()):  # 多人 (D-019 提議中): 隊友走到也撿得到, 效果算在撿的人身上
-		s.swap(mate)
-		take(s)
-		s.swap(mate)
+	for who in s.party():
+		s.swap(who)
+		if s.down <= 0.0:
+			for p in s.pickups.duplicate():
+				if s.hero.distance_to(p.pos) < D.PICKUP_REACH:
+					s.pickups.erase(p)
+					use(s, p.kind)
+					s.sounds.append("pickup")
+		s.swap(who)
 	s.pickups = s.pickups.filter(func(p: Dictionary) -> bool: return p.left > 0.0 and p.pos.x > s.beast.x - 1500)
-
-
-# 現在這位英雄 (多人時是換進來的那位) 走到道具上就用掉
-static func take(s: Sim) -> void:
-	if s.down > 0.0:
-		return
-	for p in s.pickups.duplicate():
-		if s.hero.distance_to(p.pos) < D.PICKUP_REACH:
-			s.pickups.erase(p)
-			use(s, p.kind)
-			s.sounds.append("pickup")
 
 
 static func use(s: Sim, kind: String) -> void:
@@ -58,7 +51,7 @@ static func use(s: Sim, kind: String) -> void:
 		"震波":  # 清掉附近的普通怪, 精英和頭目只扣血
 			s.bursts.append([s.hero, D.SHOCK_REACH, Color(1.0, 0.95, 0.6)])
 			s.quake = maxf(s.quake, 8.0)
-			s.sounds.append("boom")
+			s.sounds.append("shock")
 			var struck: Array = []  # 精英和頭目只扣一次
 			for sweep in 2:  # 掃兩次: 分裂者裂出來的爬行者也清掉
 				for e: Sim.Enemy in s.enemies.duplicate():

@@ -372,6 +372,8 @@ func _initialize() -> void:
 	add(s, "爬行者", s.hero + Vector2(230, 0), 1.0)
 	s.attack(0.01)
 	check(s.enemies.size() == 1 and not s.bursts.is_empty(), "雷暴落點爆開打到旁邊的怪")
+	check(s.shots[0].size() == 3 and s.shots[0][2] == "落雷+" and s.bursts[0][4] == "落雷+", "事件帶著是哪把武器打的 (進化多一個 +), 給畫面挑特效")
+	check(s.deaths.size() == s.pops.size() and s.deaths[0][1] == "爬行者" and s.deaths[0][2] == false, "死亡事件帶著怪的種類和是不是精英")
 	s = fresh()
 	s.weapons = {"火環": D.WEAPON_MAX_LV}
 	s.evolved = {"火環": true}
@@ -970,6 +972,13 @@ func _initialize() -> void:
 	s.step(0.01, Vector2.ZERO)
 	check(s.pickups.size() == 1, "倒下時撿不到道具")
 	s = fresh()
+	s.add_mates(1)
+	s.mates[0].hero = s.hero + Vector2(400, 0)
+	s.mates[0].hero_hp = 50.0
+	s.pickups = [{"pos": s.mates[0].hero, "kind": "烤肉"}]
+	s.step(0.01, Vector2.ZERO)
+	check(s.pickups.is_empty() and is_equal_approx(s.mates[0].hero_hp, 50.0 + D.PICKUP_HEAL) and s.hero_hp == s.hero_max, "2P 也撿得到道具, 烤肉回給 2P")
+	s = fresh()
 	s.pickups = [{"pos": s.beast + Vector2(-1600, 0), "kind": "烤肉"}]
 	s.step(0.01, Vector2.ZERO)
 	check(s.pickups.is_empty(), "被甩在後面太遠的道具清掉")
@@ -1122,7 +1131,7 @@ func _initialize() -> void:
 	Enemies.spawn(s, 0.01)
 	var ring: int = D.RING_BASE + D.RING_GROWTH
 	check(s.enemies.size() == ring and s.enemies.all(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者" and is_equal_approx(x.pos.distance_to(s.beast), D.RING_REACH)), "包圍是一圈爬行者（%d 隻）" % s.enemies.size())
-	check(s.alert == "包圍！" and s.alert_t > 0.0 and s.sounds.has("dusk"), "包圍有提示和音效")
+	check(s.alert == "包圍！" and s.alert_t > 0.0 and s.sounds.has("alert"), "包圍有提示和音效")
 	var spread := Vector2.ZERO
 	for x in s.enemies:
 		spread += x.pos - s.beast
@@ -1313,13 +1322,25 @@ func _initialize() -> void:
 	check(is_equal_approx(Perf.stats(PackedFloat32Array([8.0])).low_ms, 8.0) and Perf.stats(PackedFloat32Array()).fps == 0.0, "效能量測: 只有一幀或沒有幀也算得出來")
 	check(Perf.verdict(300, 16.0).contains("有達到") and Perf.verdict(300, 20.0).contains("沒有達到"), "效能量測: 最慢 1% 在 16.7 毫秒以內才算達到 60 FPS")
 	check(Perf.capped([{"fps": 59.8}, {"fps": 60.1}], 60.0) and not Perf.capped([{"fps": 140.0}, {"fps": 60.0}], 60.0) and not Perf.capped([{"fps": 60.0}], 0.0), "效能量測: 每段都貼著螢幕更新率才提醒垂直同步")
+	load("res://tests/ui_tests.gd").run(check)  # 介面: 新手提示、升級卡片、結算的獸骨
 	check_resonance()
+	check_audio()
 	check_sprites()
 	npc_tests()
 	save_tests()
 	mate_pickup_tests()
+	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
+
+
+# 加速遊戲邏輯不能改到結果: 固定情境每一步的狀態都要和優化前一樣 (細節和怎麼更新見 tests/perf_golden.gd)
+func check_same_as_before() -> void:
+	var Golden := load("res://tests/perf_golden.gd")
+	for diff in Golden.mismatches():
+		check(false, "模擬結果和 tests/perf_golden.gd 記的不一樣 (故意改玩法或數值的話, 照那個檔案開頭說的更新) %s" % diff)
+	for diff in Golden.queries_differ():
+		check(false, "加速過的查詢和原本的寫法結果不一樣: %s" % diff)
 
 
 # D-018 提議中: 救 NPC 三種救法與收容所
@@ -1413,6 +1434,26 @@ func npc_tests() -> void:
 	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")
 	check(s.weapon_slots == D.WEAPON_SLOTS + 1, "操練：武器欄 +1")
 
+	# D-025 提議中 (範本): 木頭、石頭和王城建築
+	s = fresh()
+	s.hero += Vector2(0, 400)
+	s.crystals = [{"pos": s.hero + Vector2(20, 0), "hp": 0.01, "kind": "樹"}, {"pos": s.hero + Vector2(-20, 0), "hp": 0.01, "kind": "石"}]
+	s.step(0.1, Vector2.ZERO)
+	check(s.wood == D.TREE_WOOD and s.stone == D.ROCK_STONE and s.carried == 0 and s.orbs.is_empty(), "砍樹得木頭、敲石頭得石頭, 不掉養分")
+	s = fresh()
+	load("res://logic/gather.gd").spawn_crystals(s, 0.0, 3000.0)
+	check(s.crystals.any(func(c: Dictionary) -> bool: return c.get("kind", "") == "樹") and s.crystals.any(func(c: Dictionary) -> bool: return c.get("kind", "") == "石"), "野外有樹也有石頭")
+	town = {"wood": 12, "stone": 0, "build": {}, "jobs": {"伐木工": 2, "採石工": 1}}
+	check(Meta.haul(town, 5, 1) == [5, 1], "沒蓋伐木場、採石場, 工人不產")
+	check(Meta.build(town, "伐木場") and town.wood == 2 and town.build["伐木場"] == 1, "用木頭蓋伐木場")
+	check(not Meta.build(town, "伐木場") and town.build["伐木場"] == 1, "木頭、石頭不夠不能升級")
+	check(Meta.haul(town, 5, 1) == [5 + 2 * D.WORKER_YIELD, 1], "伐木工每局多帶回木頭")
+	town.wood = 999
+	town.stone = 999
+	for i in 5:
+		Meta.build(town, "城牆")
+	check(town.build["城牆"] == D.TOWN_BUILDS["城牆"].cost.size() and Meta.build_cost(town, "城牆").is_empty(), "城牆升到滿級就不能再升")
+
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小
 func check_sprites() -> void:
@@ -1423,8 +1464,11 @@ func check_sprites() -> void:
 		check(image != null and not image.is_empty(), "素材圖檔讀得到 " + id)
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
-	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS}
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}}
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
+	var decor := {}
+	for i in Sprites.DECOR.size():
+		decor[i] = Sprites.DECOR[i]
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "旋斧": {"旋斧": Sprites.AXE}, "裝飾": decor}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
@@ -1434,14 +1478,41 @@ func check_sprites() -> void:
 	for id in Sprites.ENEMIES:
 		var across: float = Sprites.side(Sprites.ENEMIES[id])
 		check(across >= D.ENEMIES[id].size * 2.0 and across <= D.ENEMIES[id].size * 2.0 + Sprites.CELL, "%s的圖和碰撞大小相稱" % id)
-	for c in Sprites.GROUND.cells:
-		check(sizes.has(Sprites.GROUND.sheet) and c[0].x < sizes[Sprites.GROUND.sheet].x and c[0].y < sizes[Sprites.GROUND.sheet].y, "地面的格子在圖裡面")
+	var Ground = load("res://view/ground.gd")
+	for m in D.MAPS:
+		check(Ground.LOOKS.has(m), "%s有自己的地面樣子" % m)
+	for look in Ground.LOOKS.values():
+		for c in look.cells + look.extra:
+			check(c[0].x < sizes["town"].x and c[0].y < sizes["town"].y, "地面的格子在圖裡面")
 	Sprites.on = true
 	check(not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty(), "素材圖開著時查得到爬行者的圖")
 	check(Sprites.pick(Sprites.ENEMIES, "沒有這種怪").is_empty(), "對照表沒有的名字查不到圖 (畫色塊)")
 	Sprites.on = false
 	check(Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty(), "素材圖關掉時一律查不到圖 (全部畫色塊)")
 	Sprites.on = true
+	check(is_equal_approx(Ground.wave(0, 37), Ground.wave(Ground.SIZE, 37)) and is_equal_approx(Ground.wave(81, 0), Ground.wave(81, Ground.SIZE)), "草地的深淺一大塊接得起來 (左右、上下邊一樣)")
+	var Units = load("res://view/units.gd")
+	for kind in Units.MOVES:
+		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
+	# 一天的光線 (view/night.gd): [暗, 橘, 天亮的光]
+	var Night = load("res://view/night.gd")
+	check(Night.phase(false, D.DAY_LEN * 0.5, 100.0) == [0.0, 0.0, 0.0], "白天中午: 不暗、不橘")
+	var dusk: Array = Night.phase(false, 10.0, 100.0)
+	check(dusk[1] > 0.3 and dusk[0] == 0.0, "傍晚先偏橘, 還沒變暗")
+	check(Night.phase(false, 0.0, 100.0)[0] == 1.0 and Night.phase(true, D.NIGHT_LEN, 0.0)[0] == 1.0, "白天結束時已經全暗, 接上夜晚")
+	check(Night.phase(true, D.NIGHT_LEN, 0.0)[1] == 1.0 and Night.phase(true, D.NIGHT_LEN - 10.0, 0.0)[1] == 0.0, "入夜後橘色幾秒內退掉")
+	check(Night.phase(false, D.DAY_LEN, 0.0)[0] == 1.0, "天亮的第一瞬間還是暗的 (接著夜晚, 不會跳一下)")
+	var dawn: Array = Night.phase(false, D.DAY_LEN - 0.75, Night.DAWN * 0.25)
+	check(dawn[2] > 0.9 and dawn[0] < 0.5, "天亮沒多久: 亮一下, 暗的退掉大半")
+	check(Night.phase(false, D.DAY_LEN - Night.DAWN, Night.DAWN) == [0.0, 0.0, 0.0], "天亮的過場結束: 回到一般的白天")
+	# 鏡頭震動 (view/cam.gd): 有上限, 沒震動時不動
+	var Cam = load("res://view/cam.gd")
+	check(Cam.offset(0.0, 1.23) == Vector2.ZERO, "沒有震動時鏡頭不晃")
+	var most := 0.0
+	for i in 200:
+		most = maxf(most, Cam.offset(12.0, i * 0.016).length())
+		most = maxf(most, Cam.offset(999.0, i * 0.016).length())
+	check(most > 2.0 and most <= Cam.SHAKE_MAX * 1.3, "震動再大, 鏡頭也只晃幾個像素")
 
 
 # 共鳴 (實驗): 英雄在巨獸旁時, 塔和配對的武器互相加強
@@ -1503,22 +1574,24 @@ func check_resonance() -> void:
 # 存檔整理 (logic/meta.gd clean): 空白、舊版、型別不對、名字已經不存在的存檔都要整理成能用的進度
 func save_tests() -> void:
 	var blank := Meta.clean({})
-	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}}, "空白存檔整理成全新的進度 %s" % [blank])
+	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}}, "空白存檔整理成全新的進度 %s" % [blank])
 	var old := Meta.clean({"bones": 50, "lv": {"堅韌": 1}, "runs": 3})
 	check(old.bones == 50 and old.lv == {"堅韌": 1} and old.runs == 3 and old.hero == "獵人" and old.jobs == {} and old.rescued == [], "舊版存檔少的欄位補預設值")
 	# 完整、正常的進度整理後一模一樣
-	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 5}}
+	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 3, "伐木工": 2}, "wood": 12, "stone": 7, "build": {"伐木場": 2, "城牆": 3}}
 	check(Meta.clean(full.duplicate(true)) == full, "正常的存檔整理後不變 %s" % [Meta.clean(full.duplicate(true))])
 	# 每一欄都放錯型別: 不能出錯, 當成沒有這一欄
-	var wrong := Meta.clean({"bones": "abc", "lv": [1, 2], "runs": [], "threat": null, "unlocked": "飛刀", "heroes": 5, "hero": 5, "wins": {}, "difficulty": 3, "map": ["a"], "rescued": {}, "perks": 7, "cleared": "困難", "citizens": Vector2(1, 2), "jobs": []})
+	var wrong := Meta.clean({"bones": "abc", "lv": [1, 2], "runs": [], "threat": null, "unlocked": "飛刀", "heroes": 5, "hero": 5, "wins": {}, "difficulty": 3, "map": ["a"], "rescued": {}, "perks": 7, "cleared": "困難", "citizens": Vector2(1, 2), "jobs": [], "wood": "many", "stone": [], "build": 3})
 	check(wrong == blank, "型別全錯的存檔當成空白 %s" % [wrong])
 	# 型別對但內容不合理: 不存在的名字丟掉, 數字拉回範圍, 沒解鎖的選擇退回預設
-	var odd := Meta.clean({"bones": -50, "lv": {"堅韌": 99, "舊強化": 3, "利爪": "高", "厚甲": -4, "存糧": 2.0}, "runs": -7, "threat": -2, "unlocked": ["不存在的武器", 5, "毒池", "毒池"], "heroes": ["不存在", 3, "鬥士"], "hero": "術士", "wins": 0, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["不存在", 4, "獵戶", "獵戶"], "perks": ["不存在", "陷阱", "陷阱"], "cleared": ["不存在"], "citizens": 4, "jobs": {"不存在": 2, "農夫": "x", "礦工": 99, "工匠": 40}})
+	var odd := Meta.clean({"bones": -50, "lv": {"堅韌": 99, "舊強化": 3, "利爪": "高", "厚甲": -4, "存糧": 2.0}, "runs": -7, "threat": -2, "unlocked": ["不存在的武器", 5, "毒池", "毒池"], "heroes": ["不存在", 3, "鬥士"], "hero": "術士", "wins": 0, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["不存在", 4, "獵戶", "獵戶"], "perks": ["不存在", "陷阱", "陷阱"], "cleared": ["不存在"], "citizens": 4, "jobs": {"不存在": 2, "農夫": "x", "礦工": 99, "工匠": 40}, "wood": -3, "stone": 5.0, "build": {"伐木場": 99, "不存在": 2, "城牆": "高", "採石場": 1}})
 	check(odd.bones == 0 and odd.runs == 0 and odd.threat == 0, "負的獸骨、次數歸零")
 	check(odd.lv == {"堅韌": D.META["堅韌"].max, "存糧": 2}, "強化等級拉回 0 到上限, 不存在的強化丟掉 %s" % [odd.lv])
 	check(odd.unlocked == ["毒池"] and odd.heroes == ["鬥士"] and odd.rescued == ["獵戶"] and odd.perks == ["陷阱"] and odd.cleared == [], "不存在或重複的名字丟掉 %s %s %s %s" % [odd.unlocked, odd.heroes, odd.rescued, odd.perks])
 	check(odd.hero == "獵人" and odd.difficulty == "普通" and odd.map == D.MAP, "沒解鎖的英雄、難度、地圖退回預設")
 	check(odd.jobs == {"礦工": 4} and Meta.idle(odd) == 0, "派工不超過每種上限和國民人數 %s" % [odd.jobs])
+	check(odd.wood == 0 and odd.stone == 5 and odd.build == {"伐木場": D.TOWN_BUILDS["伐木場"].cost.size(), "採石場": 1}, "木頭、石頭不為負, 建築等級拉回範圍 %s" % [odd.build])
+	check(Meta.build_cost(odd, "伐木場").is_empty() and Meta.haul(odd, 1, 1).size() == 2, "整理過的進度可以算建築價格和帶回的木頭石頭")
 	# 整理過的進度拿去開一局、逛每個商店都不會出錯
 	var s := Sim.new()
 	s.reset(1, odd.lv)
@@ -1555,3 +1628,69 @@ func mate_pickup_tests() -> void:
 	Pickups.run(s, 0.25)
 	check(s.pickups.size() == 1 and is_equal_approx(s.hero_hp, 50.0 + D.PICKUP_HEAL), "多人: 1P 照樣撿得到")
 	check(is_equal_approx(s.pickups[0].left, 0.75), "多人: 道具一步只過一次時間 (剩 %.2f 秒)" % s.pickups[0].left)
+
+
+# 聲音: 程式裡用到的每個聲音都有做出來; 音樂每段都排得出音符; 舊存檔的音量讀得進來
+func check_audio() -> void:
+	var Sfx = load("res://sfx.gd")
+	var Music = load("res://music.gd")
+	var defs: Dictionary = Sfx.defs()
+	var find := RegEx.new()
+	find.compile("(?:sounds\\.append|play)\\(([^)]*)\\)")
+	var word := RegEx.new()
+	word.compile("\"([a-z_]+)\"")
+	var missing: Array = []
+	var files := ["res://sim.gd", "res://game.gd", "res://view/menu.gd"]
+	for f in DirAccess.get_files_at("res://logic"):
+		if f.ends_with(".gd"):
+			files.append("res://logic/" + f)
+	for path: String in files:
+		for call in find.search_all(FileAccess.get_file_as_string(path)):
+			for m in word.search_all(call.get_string(1)):
+				if not defs.has(m.get_string(1)) and not missing.has(m.get_string(1)):
+					missing.append(m.get_string(1))
+	check(missing.is_empty(), "程式裡用到的聲音都有做出來: 缺 %s" % str(missing))
+	for id: String in Sfx.RULES:
+		check(defs.has(id), "混音規則裡的 %s 有這個聲音" % id)
+	for kind: String in D.TOWERS:
+		check(kind == "修補塔" or tower_sound(kind) != "", "%s 開火有自己的聲音" % kind)
+	check(tower_sound("箭塔") != tower_sound("砲塔") and tower_sound("冰霜塔") != tower_sound("雷塔") and tower_sound("毒霧塔") != tower_sound("箭塔"), "不同的塔聲音不一樣")
+	for id: String in Music.ORDER:
+		var t: Dictionary = Music.TRACKS[id]
+		var n: int = Music.begin(id).n
+		var notes: Array = Music.score(id)
+		var ok: bool = t.lead.size() == t.chords.size() * 8 and not notes.is_empty()
+		for note in notes:
+			ok = ok and note[0] >= 0 and note[0] < n and note[1] > 0 and note[1] < n
+		check(ok, "音樂 %s 的音符都排在循環裡" % id)
+	var cfg := ConfigFile.new()
+	check(Game.read_volumes(cfg) == [80, 60], "沒有存檔: 音效 80、音樂 60")
+	cfg.set_value("settings", "volume", 35)
+	check(Game.read_volumes(cfg) == [35, 35], "舊存檔只有一個音量: 音效和音樂都用它")
+	cfg.set_value("settings", "sfx", 90)
+	cfg.set_value("settings", "music", 0)
+	check(Game.read_volumes(cfg) == [90, 0], "新存檔: 音效和音樂分開")
+	var s := fresh()
+	s.stored = 999
+	s.hero = s.slot_pos(0)
+	s.build("箭塔")
+	var first: Array = s.sounds.duplicate()
+	s.clear_events()
+	s.build("箭塔")
+	check(first.has("build") and s.sounds.has("upgrade") and not s.sounds.has("build"), "蓋塔和升級塔的聲音不一樣")
+
+
+# 蓋一座塔讓它打一隻怪, 回傳它開火的聲音
+func tower_sound(kind: String) -> String:
+	var s := fresh()
+	s.weapons = {}
+	s.stored = 999
+	s.hero = s.slot_pos(0)
+	s.build(kind)
+	add(s, "爬行者", s.slot_pos(0) + Vector2(60, 0), 9999.0)
+	s.clear_events()
+	s.run_towers(0.01)
+	for id in s.sounds:
+		if id.begins_with("t_"):
+			return id
+	return ""

@@ -121,13 +121,44 @@ static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要
 	return D.MAPS[m].after == "" or progress.wins > 0
 
 
+# ---- D-025 提議中 (範本): 木頭、石頭和王城建築 ----
+
+# 這局帶回王城的 [木頭, 石頭]: 局內採到的, 加上伐木工、採石工 (要有伐木場、採石場, 等級越高產越多)
+static func haul(progress: Dictionary, wood: int, stone: int) -> Array:
+	var built: Dictionary = progress.get("build", {})
+	var jobs: Dictionary = progress.get("jobs", {})
+	wood += int(jobs.get("伐木工", 0)) * D.WORKER_YIELD * int(built.get("伐木場", 0))
+	stone += int(jobs.get("採石工", 0)) * D.WORKER_YIELD * int(built.get("採石場", 0))
+	return [wood, stone]
+
+
+# 王城建築下一級的價格 [木頭, 石頭]; 已滿級回傳空陣列
+static func build_cost(progress: Dictionary, id: String) -> Array:
+	var lv: int = progress.get("build", {}).get(id, 0)
+	var costs: Array = D.TOWN_BUILDS[id].cost
+	return costs[lv] if lv < costs.size() else []
+
+
+# 蓋或升級一棟王城建築; 木頭、石頭不夠或滿級回傳 false
+static func build(progress: Dictionary, id: String) -> bool:
+	var cost := build_cost(progress, id)
+	if cost.is_empty() or progress.get("wood", 0) < cost[0] or progress.get("stone", 0) < cost[1]:
+		return false
+	progress.wood -= cost[0]
+	progress.stone -= cost[1]
+	if not progress.has("build"):
+		progress.build = {}
+	progress.build[id] = progress.build.get(id, 0) + 1
+	return true
+
+
 # ---- 存檔整理 ----
 # 存檔讀進來的東西 (raw) 整理成能用的進度: 少的欄位補預設值; 型別不對、名字已經不存在、數字超出範圍的丟掉或拉回來
 # 舊版存檔、手動改過或壞掉的存檔都走這裡, 之後的程式才能放心直接用
 static func clean(raw: Dictionary) -> Dictionary:
 	var p := raw.duplicate()  # 這裡不認得的欄位原樣留著 (之後新加的欄位不會被丟掉)
-	p.merge({"lv": {}, "hero": "獵人", "difficulty": "普通", "map": D.MAP, "jobs": {}}, true)
-	for key in ["bones", "runs", "threat", "wins", "citizens"]:
+	p.merge({"lv": {}, "hero": "獵人", "difficulty": "普通", "map": D.MAP, "jobs": {}, "build": {}}, true)
+	for key in ["bones", "runs", "threat", "wins", "citizens", "wood", "stone"]:
 		p[key] = maxi(0, whole(raw.get(key), 0))
 	var lv = raw.get("lv")
 	if lv is Dictionary:
@@ -148,6 +179,12 @@ static func clean(raw: Dictionary) -> Dictionary:
 			free -= n
 			if n > 0:
 				p.jobs[job] = n
+	var built = raw.get("build")  # D-025 提議中: 王城建築的等級
+	if built is Dictionary:
+		for id in D.TOWN_BUILDS:
+			var n := clampi(whole(built.get(id), 0), 0, D.TOWN_BUILDS[id].cost.size())
+			if n > 0:
+				p.build[id] = n
 	# 選的英雄、難度、地圖要真的存在而且已經開放, 不然退回預設
 	var hero = raw.get("hero")
 	if hero is String and D.HEROES.has(hero) and has_hero(p, hero):
