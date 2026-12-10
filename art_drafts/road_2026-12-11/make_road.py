@@ -1,0 +1,113 @@
+# Gemini 泥土路 12 格 -> 邊緣統一、32x32 粗細 (96x96 = 3x3 格) 的路圖塊 + 隨機道路示範圖
+# 做法和 ../river_2026-12-11/make_river.py 一樣
+import json, random
+from PIL import Image
+import numpy as np
+SRC='source/gemini_road.jpg'; HI=288; D=48; F=3; OUT=HI//F
+im=Image.open(SRC).convert('RGB')
+xs=[(6,333),(340,668),(676,1003),(1010,1338)]; ys=[(6,249),(257,500),(507,750)]
+def cut(j,i):
+    return np.asarray(im.crop((xs[i][0]+4,ys[j][0]+4,xs[i][1]-4,ys[j][1]-4)).resize((HI,HI),Image.LANCZOS)).astype(float)
+raw={(j,i):cut(j,i) for j in range(3) for i in range(4)}
+TILES={'v_plain':((0,0),'NS'),'h_plain':((0,1),'EW'),'c_ws_a':((0,2),'SW'),'c_es_a':((0,3),'ES'),'c_es_b':((1,0),'ES'),
+       'c_ws_b':((1,1),'SW'),'t_nes':((1,2),'NES'),'x_ruts':((1,3),'NESW'),'x_gravel':((2,0),'NESW'),'x_island':((2,1),'NESW'),
+       'x_cobble':((2,2),'NESW'),'x_plain':((2,3),'NESW')}
+GRASS_SRC=raw
+# 無縫草地 G (週期 HI): 用 Gemini 圖裡草的顏色, 生成能無縫重複的草地 (週期雜訊 + 小草葉)
+def make_grass(seed=3):
+    rnd=np.random.default_rng(seed)
+    px=np.concatenate([GRASS_SRC[k].reshape(-1,3) for k in GRASS_SRC]); 
+    g=px[(px[:,1]>px[:,0]+18)&(px[:,1]>px[:,2]+35)]          # 草的像素
+    g=g[np.argsort(g.sum(1))]; shades=[g[int(len(g)*q)] for q in (0.15,0.35,0.55,0.75,0.92)]
+    def pnoise(cells):  # 週期性的平滑雜訊
+        n=rnd.random((cells,cells)); n=np.tile(n,(3,3))
+        im_=Image.fromarray((n*255).astype(np.uint8)).resize((HI*3,HI*3),Image.BICUBIC)
+        return np.asarray(im_)[HI:2*HI,HI:2*HI]/255.0
+    v=0.6*pnoise(6)+0.4*pnoise(18)
+    idx=np.clip((v-v.min())/(v.max()-v.min())*2.2+1.0,0,4).astype(int)  # 中間三種草色, 紋路淡一點
+    G=np.array(shades)[np.clip(idx,0,4)].astype(float)
+    for _ in range(900):  # 小草葉: 2~3 像素寬的短斜線, 超出邊界就繞回另一邊
+        x,y=rnd.integers(0,HI,2); L=rnd.integers(6,13); c=shades[4] if rnd.random()<0.5 else shades[0]; dx=rnd.choice([-1,0,1])
+        for t in range(L):
+            for w in range(2):
+                G[(y-t)%HI,(x+w+dx*t//4)%HI]=c
+    return G
+G=make_grass()
+V=raw[(0,0)][HI//2-D:HI//2+D]; H=raw[(0,1)][:,HI//2-D:HI//2+D]
+ramp=np.clip(1-np.arange(D)/D,0,1); ramp=ramp*ramp*(3-2*ramp)
+def fix(a,conn):
+    a=a.copy()
+    top=V[D:] if 'N' in conn else G[0:D]; bot=V[:D] if 'S' in conn else G[HI-D:]
+    a[:D]=a[:D]*(1-ramp[:,None,None])+top*ramp[:,None,None]
+    a[HI-D:]=a[HI-D:]*(1-ramp[::-1,None,None])+bot*ramp[::-1,None,None]
+    lef=H[:,D:] if 'W' in conn else G[:,0:D]; rig=H[:,:D] if 'E' in conn else G[:,HI-D:]
+    a[:,:D]=a[:,:D]*(1-ramp[None,:,None])+lef*ramp[None,:,None]
+    a[:,HI-D:]=a[:,HI-D:]*(1-ramp[None,::-1,None])+rig*ramp[None,::-1,None]
+    return a
+order=lambda c:''.join(sorted(set(c),key='NESW'.index))
+fh=lambda c:order(c.translate(str.maketrans('EW','WE')))   # 左右翻
+fv=lambda c:order(c.translate(str.maketrans('NS','SN')))   # 上下翻 (路是平的, 上下翻看不太出來)
+fixed={}
+for n,(k,conn) in TILES.items():
+    a=raw[k]
+    fixed[n]=(a,conn); fixed[n+'_h']=(a[:,::-1],fh(conn))
+    if conn not in ('NESW',): fixed[n+'_v']=(a[::-1],fv(conn))
+fixed={n:(fix(a,c),c) for n,(a,c) in fixed.items()}
+fixed['grass']=(G,'')
+small={n:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((OUT,OUT),Image.BOX) for n,(a,c) in fixed.items()}
+mosaic=Image.new('RGB',(OUT*len(small),OUT))
+for k,(n,s) in enumerate(small.items()): mosaic.paste(s,(k*OUT,0))
+pal=mosaic.quantize(40,method=Image.Quantize.MEDIANCUT)
+tiles={n:s.quantize(palette=pal,dither=Image.Dither.NONE).convert('RGB') for n,s in small.items()}
+conns={n:order(fixed[n][1]) for n in tiles}
+import os; os.makedirs('tiles',exist_ok=True)
+for n,t in tiles.items(): t.save(f'tiles/{n}.png')
+json.dump(conns,open('tiles/connections.json','w'),indent=1,ensure_ascii=False)
+def road_map(seed,cols=16,rows=10):
+    # 主路從左往右, 中間隨機上下彎; 之後加 1~2 條上下貫穿的岔路, 交會處變十字路口
+    rnd=random.Random(seed); cells={}
+    def link(a,b,d1,d2): cells[a]=cells.get(a,'')+d1; cells[b]=cells.get(b,'')+d2
+    x,y=0,rnd.randrange(3,rows-3); cells[(x,y)]='W'; first=True
+    while True:
+        for _ in range(rnd.randint(1,3) if first else rnd.randint(3,5)):  # 直線長一點, 彎少一點
+            if x+1>=cols: cells[(x,y)]+='E'; return cells,rnd
+            link((x,y),(x+1,y),'E','W'); x+=1
+        first=False
+        d=rnd.choice([-1,1]); 
+        for _ in range(rnd.randint(1,2)):
+            if not (1<=y+d<rows-1): break
+            link((x,y),(x,y+d),'S' if d>0 else 'N','N' if d>0 else 'S'); y+=d
+def add_branches(cells,rnd,cols,rows):
+    for _ in range(2):
+        cand=[c for c,v in cells.items() if order(v)=='EW' and 2<c[0]<cols-2 and all((c[0],yy) not in cells or yy==c[1] for yy in range(rows))
+              and all((c[0]+dx,yy) not in cells for dx in (-1,1) for yy in range(rows) if abs(yy-c[1])>1)]
+        if not cand: return
+        cx,cy=rnd.choice(cand)
+        for yy in range(rows):
+            if yy==cy: cells[(cx,yy)]+='NS'
+            else: cells[(cx,yy)]=('N' if yy>0 else 'N')+('S' if yy<rows-1 else 'S')
+def render(seed,cols=16,rows=10):
+    cells,rnd=road_map(seed,cols,rows); add_branches(cells,rnd,cols,rows)
+    rnd=random.Random(seed+100); out=Image.new('RGB',(cols*OUT,rows*OUT)); byc={}
+    for n,c in conns.items(): byc.setdefault(c,[]).append(n)
+    for yy in range(rows):
+        for xx in range(cols):
+            c=order(cells.get((xx,yy),''))
+            ch=byc.get(c,['grass'])
+            if c in ('NS','EW'): ch=ch+[n for n in ch if 'plain' in n]*2
+            out.paste(tiles[rnd.choice(ch)],(xx*OUT,yy*OUT))
+    P='../props_2026-12-11/'; deco=[]
+    for _ in range(int(cols*rows*0.9)):
+        fx,fy=rnd.uniform(0,cols*OUT),rnd.uniform(0,rows*OUT)
+        if any(abs(fx-(cx+0.5)*OUT)<OUT*0.95 and abs(fy-(cy+0.5)*OUT)<OUT*0.8 for cx,cy in cells): continue
+        r=rnd.random(); n='grass_xs' if r<0.55 else 'grass_s' if r<0.85 else 'bush_leafy' if r<0.92 else rnd.choice(['tree_m','tree_s','tree_tall'])
+        if n.startswith('tree') and any(abs(fx-x)<90 and abs(fy-y)<60 for m_,x,y in deco if m_.startswith('tree')): continue
+        deco.append((n,fx,fy))
+    for n,fx,fy in sorted(deco,key=lambda d:d[2]):
+        sp=Image.open(P+n+'.png'); out.paste(sp,(int(fx-sp.width/2),int(fy-sp.height)),sp)
+    return out,cells
+if __name__=='__main__':
+    for s in (1,2):
+        m,cells=render(s); m.save(f'road_demo_{s}.png')
+        missing={order(v) for v in cells.values()}-set(conns.values()); assert not missing,missing
+    print(sorted(set(conns.values())))
