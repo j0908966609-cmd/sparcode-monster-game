@@ -79,7 +79,10 @@ static func overlay(g: Game) -> void:
 	var slot := sim.slot_near_hero()
 	if slot >= 0 and sim.state == "play" and sim.down <= 0.0:
 		bottom = build_bar(g, slot, bottom)
-	lines(c, g.hint.text, Time.get_ticks_msec() < g.note_until)
+	var bar_left := size.x / 2 - 316  # 蓋塔列的左緣; 2 人分割畫面時蓋塔列在 1P 那一半 (view/split.gd), 有顯示才需要讓
+	if g.split.active():
+		bar_left = g.split.pane(g, 0).get_center().x - 316 if bottom < size.y - 10.0 else INF
+	lines(c, g.hint.text, Time.get_ticks_msec() < g.note_until, bar_left)
 	tip(g, bottom)
 	offers(g)
 
@@ -184,25 +187,36 @@ static func marks(g: Game) -> void:
 	var c := g.hud
 	var sim := g.sim
 	var size := c.size
-	var half := size / 2.0 - Vector2(40, 40)
 	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, "寶箱", UI.BRIGHT])
 	if not sim.trapped.is_empty():  # D-018 提議中
 		list.append([sim.trapped.pos, sim.trapped.who, Color("7fe0ff")])
 	if sim.captor != null:
 		list.append([sim.captor.pos, "藥師", Color("7fe0ff")])
-	for mark: Array in list:
-		var off: Vector2 = mark[0] - g.camera.position
+	for pair: Array in pairs(list, g.split.sights(g)):  # 2 人分割畫面時左右兩半各指各的 (view/split.gd)
+		var mark: Array = pair[0]
+		var area: Rect2 = pair[1][0]
+		var half := area.size / 2.0 - Vector2(40, 40)
+		var off: Vector2 = mark[0] - pair[1][1]
 		if absf(off.x) < half.x and absf(off.y) < half.y:
 			continue
-		var at: Vector2 = size / 2.0 + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
+		var at: Vector2 = area.get_center() + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
 		for box: Rect2 in [Rect2(0, 0, 360, 246), Rect2(size.x / 2 - 290, 0, 580, 150), Rect2(size.x - 250, size.y - 170, 250, 170), Rect2(size.x - 320, 0, 320, 20 + 86 * sim.mates.size()), Rect2(size.x / 2 - 320, size.y - 130, 640, 130)]:
 			for i in 40:  # 會壓到左上面板、計時、小地圖、蓋塔列的話往畫面中間退
 				if not box.has_point(at):
 					break
-				at = at.move_toward(size / 2.0, 12.0)
+				at = at.move_toward(area.get_center(), 12.0)
 		var dir := off.normalized()
 		c.draw_colored_polygon(PackedVector2Array([at + dir * 16, at + dir.orthogonal() * 9, at - dir.orthogonal() * 9]), mark[2])
 		UI.outlined(c, at - dir * 22 + Vector2(-16, 5), mark[1], 14, mark[2])
+
+
+# 每個要指的東西配上螢幕上的每一塊畫面 [東西, 畫面]
+static func pairs(list: Array, sights: Array) -> Array:
+	var out := []
+	for sight in sights:
+		for mark in list:
+			out.append([mark, sight])
+	return out
 
 
 # 上方中間：第幾天、白天還是夜晚、倒數。快天黑時整塊變橘色閃。回傳下面可以接著畫的 y
@@ -332,7 +346,7 @@ static func build_bar(g: Game, slot: int, bottom: float) -> float:
 	var sim := g.sim
 	var t: Sim.Tower = sim.tower_at(slot)
 	var w := 612.0
-	var x := c.size.x / 2 - w / 2
+	var x := g.split.pane(g, 0).get_center().x - w / 2  # 2 人分割畫面時放在 1P 那一半的中間 (view/split.gd)
 	var pads := not Input.get_connected_joypads().is_empty() and sim.party() == 1
 	if t != null:
 		var box := Rect2(x, bottom - 76, w, 76)
@@ -386,7 +400,7 @@ static func build_bar(g: Game, slot: int, bottom: float) -> float:
 
 
 # 左下：倒下、隊友的塔位、蓋塔失敗的原因
-static func lines(c: Control, text: String, warn: bool) -> void:
+static func lines(c: Control, text: String, warn: bool, bar_left: float) -> void:
 	if text == "":
 		return
 	var rows := text.split("\n")
@@ -394,7 +408,7 @@ static func lines(c: Control, text: String, warn: bool) -> void:
 	for row in rows:
 		w = maxf(w, UI.font().get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
 	var box := Rect2(10, c.size.y - 10 - (14 + 21 * rows.size()), w + 24, 14 + 21 * rows.size())
-	if box.end.x > c.size.x / 2 - 316:  # 會壓到蓋塔列: 往上移
+	if box.end.x > bar_left:  # 會壓到蓋塔列: 往上移
 		box.position.y -= 116
 	UI.panel(c, box, UI.BAD if warn else UI.BRONZE)
 	for i in rows.size():
@@ -426,7 +440,6 @@ static func offers(g: Game) -> void:
 	if sim.party() == 1:
 		return
 	var c := g.hud
-	var view := g.get_viewport().get_canvas_transform()  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠)
 	var taken: Array[Rect2] = [Rect2(0, 0, 352, 240), Rect2(c.size.x - 314, 0, 314, 14 + 86 * sim.mates.size())]  # 已經有東西的地方: 左上面板、右上隊友、前面幾個人的小框
 	for who in sim.party():
 		var opts := sim.offer(who)
@@ -449,8 +462,9 @@ static func offers(g: Game) -> void:
 		var title := "%dP 升級" % (who + 1) + ("（再 %d 次）" % more if more > 0 else "")
 		var color: Color = Draw.PLAYER_COLORS[who]
 		var box := Rect2(Vector2.ZERO, Vector2(176, 28 + 22 * rows.size()))
-		var at: Vector2 = view * (sim.hero if who == 0 else sim.mates[who - 1].hero)
-		box.position = (at + Vector2(20, -box.size.y - 26)).clamp(Vector2(4, 12), c.size - box.size - Vector2(4, 4)).round()
+		var at: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己那一半的鏡頭)
+		var area: Rect2 = g.split.pane(g, who)  # 小框留在自己那一半裡面
+		box.position = (at + Vector2(20, -box.size.y - 26)).clamp(area.position + Vector2(4, 12), area.end - box.size - Vector2(4, 4)).round()
 		for i in 2:  # 大家站在一起時小框會疊住: 往下排開 (排兩輪, 挪開後可能又碰到另一個)
 			for other in taken:
 				if box.intersects(other):

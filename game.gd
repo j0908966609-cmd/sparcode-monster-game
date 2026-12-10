@@ -18,6 +18,7 @@ const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
 const Fx := preload("res://view/fx.gd")
 const Tips := preload("res://view/tips.gd")
+const Split := preload("res://view/split.gd")
 const SAVE := "user://meta.cfg"
 var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
@@ -35,6 +36,7 @@ var hint := Label.new()
 var shade := ColorRect.new()
 
 var fx := Fx.new()  # 戰鬥特效 (view/fx.gd): 讀 sim 的事件, 自己計時
+var split := Split.new()  # 2 人的鏡頭 (view/split.gd): 靠近共用一個畫面, 離遠切成左右兩半
 
 var sounds := {}
 var speakers: Array[AudioStreamPlayer] = []
@@ -75,6 +77,7 @@ func _ready() -> void:
 	shade.visible = false
 	Night.setup(shade)
 	back.add_child(shade)
+	split.setup(self, back)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)

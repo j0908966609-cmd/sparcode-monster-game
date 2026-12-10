@@ -1,5 +1,5 @@
 extends RefCounted
-# 鏡頭: 平順地跟著英雄 (偏向巨獸一點); 多人時放在所有人中間、拉遠到大家都裝得下。
+# 鏡頭: 平順地跟著英雄 (偏向巨獸一點); 3～4 人時放在所有人中間、拉遠到大家都裝得下; 2 人另外在 view/split.gd。
 # 震動是來回晃幾下再停, 幅度有上限, 不是每幀亂跳 (那樣看久了會頭暈)。只管畫面, 不影響玩法
 
 const Game := preload("res://game.gd")
@@ -35,6 +35,11 @@ static func offset(quake: float, phase: float) -> Vector2:
 
 
 static func follow(g: Game, delta: float) -> void:
+	shake += delta
+	if g.split.follow(g, delta, offset(g.sim.quake, shake)):  # 2 人: 靠近共用一個畫面、離遠切成兩半, 都不拉遠 (view/split.gd)
+		at = g.camera.position
+		zoom = 1.0
+		return
 	var want := goal(g)
 	var target: Vector2 = want[0]
 	if not g.started or at.distance_to(target) > SNAP:
@@ -45,5 +50,4 @@ static func follow(g: Game, delta: float) -> void:
 		zoom = lerpf(zoom, want[1], 1.0 - exp(-ZOOM_PACE * delta))
 	g.camera.position = at.round()
 	g.camera.zoom = Vector2(zoom, zoom)
-	shake += delta
 	g.camera.offset = offset(g.sim.quake, shake)
