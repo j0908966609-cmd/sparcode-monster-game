@@ -36,6 +36,11 @@ static func power_of(s: Sim, w: String) -> float:
 	return s.power * Resonance.weapon_mul(s, w)
 
 
+# 給畫面認的名字: 武器名, 進化後多一個「+」(只給畫面挑特效用, 不影響結果)
+static func look(s: Sim, w: String) -> String:
+	return w + "+" if evolved(s, w) else w
+
+
 static func attack(s: Sim, delta: float) -> void:
 	for w in s.weapons:
 		var lv: int = s.weapons[w]
@@ -49,7 +54,7 @@ static func attack(s: Sim, delta: float) -> void:
 				var e := Enemies.nearest(s, s.hero, 280)
 				if e == null:
 					break
-				s.shots.append([s.hero, e.pos])
+				s.shots.append([s.hero, e.pos, look(s, w)])
 				Enemies.hurt(s, e, (12.0 + 4.0 * (lv - 1)) * power_of(s, w), s.hero)
 				done = true
 			if done:
@@ -85,10 +90,10 @@ static func attack(s: Sim, delta: float) -> void:
 			for i in mini(8 if storm else lv, near.size()):
 				var e: Sim.Enemy = near[s.rng.randi() % near.size()]
 				var at := e.pos
-				s.shots.append([at + Vector2(0, -320), at])
+				s.shots.append([at + Vector2(0, -320), at, look(s, w)])
 				Enemies.hurt(s, e, 26.0 * power_of(s, w))
 				if storm:  # 落點爆開
-					s.bursts.append([at, 50.0])
+					s.bursts.append([at, 50.0, Color(1.0, 0.6, 0.2), 0.25, look(s, w)])
 					for o in s.enemies.duplicate():
 						if o != e and o.pos.distance_to(at) < 50.0:
 							Enemies.hurt(s, o, 13.0 * power_of(s, w))
@@ -96,7 +101,7 @@ static func attack(s: Sim, delta: float) -> void:
 			s.sounds.append("zap")
 		elif w == "火環":
 			s.weapon_cd[w] = 1.5 if evolved(s, w) else 3.0
-			s.bursts.append([s.hero, nova_reach(s)])
+			s.bursts.append([s.hero, nova_reach(s), Color(1.0, 0.6, 0.2), 0.25, look(s, w)])
 			for e in s.enemies.duplicate():
 				if s.hero.distance_to(e.pos) < nova_reach(s):
 					Enemies.hurt(s, e, (10.0 + 5.0 * lv) * power_of(s, w), s.hero)
@@ -110,7 +115,7 @@ static func attack(s: Sim, delta: float) -> void:
 			var length := 320.0 + 30.0 * lv
 			var dirs := [aim.rotated(-0.45), aim, aim.rotated(0.45)] if evolved(s, w) else [aim]
 			for dir: Vector2 in dirs:
-				s.shots.append([s.hero, s.hero + dir * length])
+				s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 				for e in s.enemies.duplicate():
 					var off: Vector2 = e.pos - s.hero
 					var along := off.dot(dir)
@@ -126,7 +131,7 @@ static func chain(s: Sim, w: String, lv: int) -> void:
 		return
 	var big := evolved(s, w)
 	s.weapon_cd[w] = 1.6
-	Enemies.chain(s, e, s.hero, 12 if big else 2 + lv, 200.0 if big else 140.0, (10.0 + 3.0 * lv) * power_of(s, w))
+	Enemies.chain(s, e, s.hero, 12 if big else 2 + lv, 200.0 if big else 140.0, (10.0 + 3.0 * lv) * power_of(s, w), look(s, w))
 	s.sounds.append("zap")
 
 
@@ -168,7 +173,7 @@ static func frost(s: Sim, w: String, lv: int) -> void:
 	if not any:
 		return
 	s.weapon_cd[w] = 2.5
-	s.bursts.append([s.hero, reach, Color(0.55, 0.85, 1.0)])
+	s.bursts.append([s.hero, reach, Color(0.55, 0.85, 1.0), 0.25, look(s, w)])
 	s.sounds.append("crack")
 
 
@@ -182,7 +187,7 @@ static func boomerang(s: Sim, w: String, lv: int) -> void:
 	var aim := s.hero.direction_to(first.pos)
 	var length := 240.0 + 20.0 * lv + (80.0 if big else 0.0)
 	for dir: Vector2 in ([aim, -aim] if big else [aim]):
-		s.shots.append([s.hero, s.hero + dir * length])
+		s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 		for e in s.enemies.duplicate():
 			var off: Vector2 = e.pos - s.hero
 			var along := off.dot(dir)
@@ -209,7 +214,7 @@ static func scythe(s: Sim, w: String, lv: int) -> void:
 			hit += 1
 	if s.hero_hp > 0.0:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + mini(hit, 5) * (2.0 if big else 1.0))
-	s.bursts.append([s.hero, reach, Color(0.85, 0.2, 0.3)])
+	s.bursts.append([s.hero, reach, Color(0.85, 0.2, 0.3), 0.25, look(s, w), aim.angle()])  # 最後一格: 揮的方向
 	s.sounds.append("knife")
 
 
@@ -236,8 +241,8 @@ static func meteor(s: Sim, w: String, lv: int) -> void:
 			break
 		var at := best.pos
 		picked.append(at)
-		s.shots.append([at + Vector2(-120, -320), at])
-		s.bursts.append([at, reach, Color(1.0, 0.55, 0.2)])
+		s.shots.append([at + Vector2(-120, -320), at, look(s, w)])
+		s.bursts.append([at, reach, Color(1.0, 0.55, 0.2), 0.25, look(s, w)])
 		for e in s.enemies.duplicate():
 			if e.pos.distance_to(at) < reach:
 				Enemies.hurt(s, e, (22.0 + 7.0 * (lv - 1)) * power_of(s, w))
@@ -257,5 +262,5 @@ static func holy(s: Sim, w: String, lv: int) -> void:
 	for e in s.enemies.duplicate():
 		if e.pos.distance_to(s.beast) < reach:
 			Enemies.hurt(s, e, (14.0 + 5.0 * (lv - 1)) * power_of(s, w))
-	s.bursts.append([s.beast, reach, Color(1.0, 0.95, 0.6)])
+	s.bursts.append([s.beast, reach, Color(1.0, 0.95, 0.6), 0.25, look(s, w)])
 	s.sounds.append("orb")

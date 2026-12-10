@@ -13,6 +13,7 @@ const Town := preload("res://view/town.gd")
 const Pad := preload("res://logic/pad.gd")
 const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
+const Fx := preload("res://view/fx.gd")
 const SAVE := "user://meta.cfg"
 
 var sim := Sim.new()
@@ -27,11 +28,7 @@ var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud
 var hint := Label.new()
 var shade := ColorRect.new()
 
-# 畫面效果 (有自己的存活時間)
-var fx_shots: Array = []  # [起點, 終點, 剩餘秒數]
-var fx_hits: Array = []  # [位置, 文字, 剩餘秒數]
-var fx_pops: Array = []  # [位置, 剩餘秒數]
-var fx_bursts: Array = []  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
+var fx := Fx.new()  # 戰鬥特效 (view/fx.gd): 讀 sim 的事件, 自己計時
 
 var sounds := {}
 var speakers: Array[AudioStreamPlayer] = []
@@ -69,6 +66,7 @@ func _ready() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(func() -> void: Hud.overlay(self))
 	layer.add_child(hud)
+	fx.setup(self)
 	frame(layer, PanelContainer.new(), hint, 15, Control.PRESET_BOTTOM_LEFT)
 	sounds = Sfx.all()
 	for i in 12:
@@ -546,35 +544,18 @@ func pad_focus() -> void:
 # ---- 效果與聲音 ----
 
 func take_events() -> void:
-	for s in sim.shots:
-		fx_shots.append([s[0], s[1], 0.08])
-	for h in sim.hits:
-		if fx_hits.size() < 80:
-			fx_hits.append([h[0] + Vector2(randf_range(-12, 12), -20), str(roundi(h[1])), 0.5])
-	for p in sim.pops:
-		fx_pops.append([p, 0.35])
-	for b in sim.bursts:
-		fx_bursts.append([b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), b[3] if b.size() > 3 else 0.25, b[3] if b.size() > 3 else 0.25])  # [位置, 半徑, 顏色, 總秒數, 剩餘秒數]
+	fx.take(self)
 	for id in sim.sounds:
 		play(id)
 	sim.clear_events()
 
 
 func age_fx(delta: float) -> void:
-	for list in [fx_shots, fx_hits, fx_pops, fx_bursts]:
-		for item in list:
-			item[item.size() - 1] -= delta
-	fx_shots = fx_shots.filter(func(x: Array) -> bool: return x[2] > 0.0)
-	fx_hits = fx_hits.filter(func(x: Array) -> bool: return x[2] > 0.0)
-	fx_pops = fx_pops.filter(func(x: Array) -> bool: return x[1] > 0.0)
-	fx_bursts = fx_bursts.filter(func(x: Array) -> bool: return x[4] > 0.0)
+	fx.age(delta, self)
 
 
 func clear_fx() -> void:
-	fx_shots = []
-	fx_hits = []
-	fx_pops = []
-	fx_bursts = []
+	fx.clear(sim)
 
 
 # ---- 蓋塔失敗的回饋 ----

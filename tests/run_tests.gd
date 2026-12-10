@@ -372,6 +372,8 @@ func _initialize() -> void:
 	add(s, "爬行者", s.hero + Vector2(230, 0), 1.0)
 	s.attack(0.01)
 	check(s.enemies.size() == 1 and not s.bursts.is_empty(), "雷暴落點爆開打到旁邊的怪")
+	check(s.shots[0].size() == 3 and s.shots[0][2] == "落雷+" and s.bursts[0][4] == "落雷+", "事件帶著是哪把武器打的 (進化多一個 +), 給畫面挑特效")
+	check(s.deaths.size() == s.pops.size() and s.deaths[0][1] == "爬行者" and s.deaths[0][2] == false, "死亡事件帶著怪的種類和是不是精英")
 	s = fresh()
 	s.weapons = {"火環": D.WEAPON_MAX_LV}
 	s.evolved = {"火環": true}

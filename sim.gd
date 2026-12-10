@@ -116,10 +116,11 @@ var chests: Array[Vector2] = []  # 地上的寶箱
 var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
-var shots: Array = []  # [起點, 終點]
+var shots: Array = []  # [起點, 終點, 誰打的 (武器或塔的名字, 進化／滿級多一個「+」; 可省略)]
 var hits: Array = []  # [位置, 傷害]
 var pops: Array[Vector2] = []  # 怪死掉的位置
-var bursts: Array = []  # [位置, 半徑]
+var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英], 畫面照這個決定碎片的顏色和大小
+var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (後四格可省略)
 var sounds: Array[String] = []
 var quake := 0.0
 var hero_hit := 0.0
@@ -314,6 +315,7 @@ func clear_events() -> void:
 	shots = []
 	hits = []
 	pops = []
+	deaths = []
 	bursts = []
 	sounds = []
 

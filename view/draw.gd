@@ -55,9 +55,7 @@ static func world(g: Game) -> void:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
 		if c.hp < D.CRYSTAL_HP:
 			bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
-	for z in sim.zones:  # 毒池
-		g.draw_circle(z.pos, z.r, Color(0.45, 0.9, 0.25, 0.25 * minf(1.0, z.t)))
-		g.draw_arc(z.pos, z.r, 0, TAU, 32, Color(0.55, 1.0, 0.3, 0.6 * minf(1.0, z.t)), 2)
+	g.fx.zones(g, now)  # 毒池
 	beast(g, now)
 	resonance(g, now)
 	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
@@ -365,34 +363,11 @@ static func hero(g: Game, now: float) -> void:
 		g.draw_circle(p, 15, color)
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4), 4, Color.WHITE)
 	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / sim.hero_max, Color("7dff6a"))
-	if sim.weapons.has("旋斧"):
-		var n: int = sim.weapons["旋斧"]
-		for i in n:
-			var at := p + Vector2.from_angle(now * 6.0 + TAU * i / n) * sim.axe_reach()
-			var big: bool = sim.evolved.has("旋斧")  # 進化成風暴斧
-			g.draw_rect(Rect2(at - Vector2(12, 12) if big else at - Vector2(8, 8), Vector2(24, 24) if big else Vector2(16, 16)), Color("ff8a5c") if big else Color("c9ced8"))
 
 
+# 特效 (武器和塔的攻擊、碎片、傷害數字) 都在 view/fx.gd
 static func fx(g: Game) -> void:
-	for s in g.fx_shots:
-		g.draw_line(s[0], s[1], Color("ffd45e"), 3)
-	for b in g.fx_bursts:
-		var grow: float = 1.0 - b[4] / b[3]
-		var tint: Color = b[2]
-		g.draw_circle(b[0], b[1] * (0.4 + 0.6 * grow), Color(tint.lightened(0.3), 0.45 * (1.0 - grow)))  # 爆炸範圍內整片閃亮
-		g.draw_arc(b[0], b[1] * (0.4 + 0.6 * grow), 0, TAU, 40, Color(tint, 1.0 - grow), 6)
-	for p in g.fx_pops:
-		var spread: float = (0.35 - p[1]) / 0.35
-		for i in 8:
-			var at: Vector2 = p[0] + Vector2.from_angle(i * TAU / 8 + p[0].x) * (8 + spread * 46) + Vector2(0, spread * spread * 30)
-			var size: float = 10.0 * (1.0 - spread) + 2.0
-			g.draw_rect(Rect2(at - Vector2.ONE * size / 2, Vector2.ONE * size), Color("6a3c8e") if i % 2 == 0 else Color("8ff0ff"))
-	var font := ThemeDB.fallback_font
-	for h in g.fx_hits:
-		var alpha: float = clampf(h[2] / 0.5 * 2.0, 0.0, 1.0)
-		var at: Vector2 = h[0] + Vector2(-8, -(0.5 - h[2]) * 60)
-		g.draw_string_outline(font, at, h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.07, 0.05, 0.1, alpha))
-		g.draw_string(font, at, h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, alpha))
+	g.fx.draw(g, Time.get_ticks_msec() / 1000.0)
 
 
 static func bar(g: Game, at: Vector2, width: float, ratio: float, color: Color) -> void:

@@ -186,7 +186,7 @@ static func move(s: Sim, delta: float) -> void:
 			e.cd -= delta
 			if e.cd <= 0.0:
 				e.cd = D.HEAL_EVERY
-				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6)])
+				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6), 0.25, "治療者"])
 				for o in s.enemies:
 					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and not is_boss(o.kind):  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
@@ -202,7 +202,7 @@ static func move(s: Sim, delta: float) -> void:
 			if e.cd <= 0.0 and biting < D.BEAST_BITERS:  # 和咬巨獸的怪共用同時攻擊的上限
 				biting += 1
 				e.cd = D.SIEGE_EVERY
-				s.shots.append([e.pos, s.beast])
+				s.shots.append([e.pos, s.beast, "攻城蟲"])
 				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT)
 			continue  # 站在遠處丟, 不靠近
 		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if e.kind == "飛蝠" else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
@@ -284,13 +284,14 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 				add(s, "爬行者", e.pos + Vector2(side * 14, 0))
 		if is_boss(e.kind):
 			s.boss_killed = true
-			s.bursts.append([e.pos, 160.0])
+			s.bursts.append([e.pos, 160.0, Color(1.0, 0.6, 0.2), 0.25, "頭目"])
 			s.quake = 12.0
 		if e.elite or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
 			s.chests.append(e.pos)
 		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
+		s.deaths.append([e.pos, e.kind, e.elite])
 		s.sounds.append("kill")
 		Pickups.drop(s, e.pos, D.PICKUP_FROM_KILL)
 		if e.pos.distance_to(s.hero) < 320:
@@ -309,12 +310,12 @@ static func nearest(s: Sim, from: Vector2, reach: float) -> Sim.Enemy:
 
 
 # 從 first 開始打, 再跳到 jump 距離內最近、還沒打過的怪, 共 hops 隻。連鎖閃電和雷塔共用
-static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: float, amount: float) -> void:
+static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: float, amount: float, look := "") -> void:  # look: 給畫面挑特效用的名字
 	var e := first
 	var hit: Array = []
 	while e != null and hit.size() < hops:
 		hit.append(e)
-		s.shots.append([from, e.pos])
+		s.shots.append([from, e.pos, look])
 		from = e.pos
 		hurt(s, e, amount)
 		var next: Sim.Enemy = null
@@ -327,7 +328,7 @@ static func chain(s: Sim, first: Sim.Enemy, from: Vector2, hops: int, jump: floa
 # 自爆蟲爆炸: 炸到範圍內的英雄和巨獸, 自己消失 (不算擊殺、不掉經驗)
 static func blast(s: Sim, e: Sim.Enemy) -> void:
 	s.enemies.erase(e)
-	s.bursts.append([e.pos, D.BLAST_REACH, Color(1.0, 0.35, 0.25)])
+	s.bursts.append([e.pos, D.BLAST_REACH, Color(1.0, 0.35, 0.25), 0.25, "自爆蟲"])
 	s.sounds.append("boom")
 	s.quake = maxf(s.quake, 5.0)
 	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
