@@ -65,7 +65,6 @@ const PEOPLE := {
 
 # 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
 const DECOR := [
-	{"sheet": "town", "cell": Vector2i(4, 2), "scale": 3},  # 綠色小樹
 	{"sheet": "town", "cell": Vector2i(3, 2), "scale": 3},  # 秋天的小樹
 	{"sheet": "town", "cell": Vector2i(5, 0), "scale": 3},  # 灌木
 	{"sheet": "town", "cell": Vector2i(5, 2), "scale": 2},  # 紅蘑菇
@@ -91,6 +90,38 @@ const ITEMS := {
 	"養分": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2, "tint": Color(0.55, 1.0, 0.45)},  # 小冰晶染綠
 	"經驗": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色小火苗
 	"寶箱": {"sheet": "dungeon", "cell": Vector2i(5, 7), "scale": 3, "offset": Vector2(0, -4)},
+	"樹": {"sheet": "town", "cell": Vector2i(4, 2), "scale": 3, "offset": Vector2(0, -12)},  # D-025 提議中: 綠色小樹
+	"石": {"sheet": "town", "cell": Vector2i(7, 3), "scale": 3},  # 草地上的一堆石頭
+}
+
+# ---- 王城 (D-025 提議中, 範本): 建築用 Tiny Town／Tiny Dungeon 的格子拼, 每一格放大 TOWN_SCALE 倍 ----
+# 每棟是由上到下的幾列格子 (欄, 列), 最下面一列貼著地面、以建築位置為中心
+const TOWN_SCALE := 3
+const TOWN_HOUSES := {
+	"城門": [[Vector2i(3, 8), Vector2i(4, 8)], [Vector2i(3, 9), Vector2i(4, 9)], [Vector2i(3, 10), Vector2i(4, 10)]],  # 有城垛的拱門
+	"酒館": [[Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4)], [Vector2i(4, 5), Vector2i(5, 5), Vector2i(6, 5)], [Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6)], [Vector2i(4, 7), Vector2i(5, 7), Vector2i(6, 7)]],  # 紅屋頂石屋
+	"鐵匠鋪": [[Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4)], [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)], [Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6)], [Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7)]],  # 灰屋頂木屋
+	"收容所": [[Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4)], [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)], [Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6)], [Vector2i(4, 7), Vector2i(5, 7), Vector2i(6, 7)]],  # 灰屋頂石屋
+	"伐木場": [[Vector2i(0, 5), Vector2i(2, 5)], [Vector2i(0, 6), Vector2i(2, 6)], [Vector2i(0, 7), Vector2i(1, 7)]],  # 小木屋
+	"採石場": [[Vector2i(4, 5), Vector2i(6, 5)], [Vector2i(4, 6), Vector2i(6, 6)], [Vector2i(4, 7), Vector2i(5, 7)]],  # 小石屋
+}
+const TOWN_PROPS := {
+	"鐵砧": {"sheet": "dungeon", "cell": Vector2i(2, 6), "scale": 3},  # 鐵匠鋪門口
+	"木頭": {"sheet": "town", "cell": Vector2i(10, 8), "scale": 3},  # 伐木場旁的木頭堆
+	"石頭": {"sheet": "town", "cell": Vector2i(7, 3), "scale": 3},  # 採石場旁的石頭堆
+	"斧頭": {"sheet": "town", "cell": Vector2i(7, 10), "scale": 3},
+	"鎬": {"sheet": "town", "cell": Vector2i(7, 9), "scale": 3},
+	"國王": {"sheet": "dungeon", "cell": Vector2i(4, 8), "scale": 4},  # 白髮長者 (頭上的王冠是程式畫的)
+	"大樹": {"sheet": "town", "cell": Vector2i(4, 0), "scale": 4},  # 背景的樹: (4,0) 樹冠 + (4,1) 樹幹
+	"大樹幹": {"sheet": "town", "cell": Vector2i(4, 1), "scale": 4},
+	"草地": {"sheet": "town", "cell": Vector2i(0, 0), "scale": 3},
+	"路": {"sheet": "town", "cell": Vector2i(4, 3), "scale": 3},
+	"城垛": {"sheet": "town", "cell": Vector2i(4, 8), "scale": 3},  # 城牆頂
+	"牆": {"sheet": "town", "cell": Vector2i(6, 10), "scale": 3},  # 城牆身
+	"柵欄左": {"sheet": "town", "cell": Vector2i(8, 6), "scale": 3},  # 空地的圍欄
+	"柵欄": {"sheet": "town", "cell": Vector2i(9, 6), "scale": 3},
+	"柵欄右": {"sheet": "town", "cell": Vector2i(10, 6), "scale": 3},
+	"告示牌": {"sheet": "town", "cell": Vector2i(11, 6), "scale": 3},
 }
 
 # 地上道具。磁石、沙漏在這三包裡找不到像的圖, 沒列就照舊畫色塊

@@ -304,7 +304,7 @@ func show_result() -> void:
 		lines += "\n\n救回了：%s（回城鎮後住進收容所）" % "、".join(PackedStringArray(sim.rescued))
 	if sim.citizens > 0:  # D-020 提議中
 		lines += "\n救回國民 %d 位，可以在收容所派工" % sim.citizens
-	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d" % [maxi(g.last_reward, 0), g.progress.bones], 20))
+	p.add_child(text(lines + "\n\n獲得獸骨 %d，共有 %d\n帶回木頭 %d、石頭 %d（含伐木工、採石工）" % [maxi(g.last_reward, 0), g.progress.bones, g.last_haul[0], g.last_haul[1]], 20))
 	button(p, "回城鎮", g.enter_town)
 	show_page("result")
 

@@ -48,7 +48,17 @@ static func world(g: Game) -> void:
 		if p.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 			continue
 		var glow := 0.75 + 0.25 * sin(now * 3.0 + p.x)
-		if not crystal_img.is_empty():
+		var raw: Dictionary = Sprites.pick(Sprites.ITEMS, c.get("kind", "")) if c.has("kind") else {}
+		if not raw.is_empty():  # D-025 提議中: 樹、石頭用素材圖; 素材圖關著才畫下面的色塊
+			Sprites.put(g, raw, p)
+		elif c.get("kind", "") == "樹":
+			g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
+			g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
+			g.draw_circle(p + Vector2(-9, -12), 13, Color("3a8f45"))
+		elif c.get("kind", "") == "石":
+			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 12), p + Vector2(-14, -8), p + Vector2(2, -16), p + Vector2(18, -4), p + Vector2(20, 12)]), Color("8a8a94"))
+			g.draw_line(p + Vector2(-6, -6), p + Vector2(4, 6), Color("5c5c66"), 2.0)
+		elif not crystal_img.is_empty():
 			var shine := 0.9 + 0.2 * glow
 			Sprites.put(g, crystal_img, p, false, Color(shine, shine, shine))
 		else:
@@ -118,7 +128,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		g.draw_rect(Rect2(at + Vector2(-7, 2), Vector2(14, 18)), Color("7fe0ff"))  # 身體
 	if not t.free:
 		if not cage.is_empty():
-			Sprites.put(g, cage, at)
+			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.55))  # 半透明: 看得到籠子裡的人
 		else:
 			for x in [-16, -6, 6, 16]:
 				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)  # 籠子

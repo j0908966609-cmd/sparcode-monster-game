@@ -119,3 +119,34 @@ static func boss_kind(progress: Dictionary) -> String:  # 這次頭目局遇到�
 
 static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要先過關一次
 	return D.MAPS[m].after == "" or progress.wins > 0
+
+
+# ---- D-025 提議中 (範本): 木頭、石頭和王城建築 ----
+
+# 這局帶回王城的 [木頭, 石頭]: 局內採到的, 加上伐木工、採石工 (要有伐木場、採石場, 等級越高產越多)
+static func haul(progress: Dictionary, wood: int, stone: int) -> Array:
+	var built: Dictionary = progress.get("build", {})
+	var jobs: Dictionary = progress.get("jobs", {})
+	wood += int(jobs.get("伐木工", 0)) * D.WORKER_YIELD * int(built.get("伐木場", 0))
+	stone += int(jobs.get("採石工", 0)) * D.WORKER_YIELD * int(built.get("採石場", 0))
+	return [wood, stone]
+
+
+# 王城建築下一級的價格 [木頭, 石頭]; 已滿級回傳空陣列
+static func build_cost(progress: Dictionary, id: String) -> Array:
+	var lv: int = progress.get("build", {}).get(id, 0)
+	var costs: Array = D.TOWN_BUILDS[id].cost
+	return costs[lv] if lv < costs.size() else []
+
+
+# 蓋或升級一棟王城建築; 木頭、石頭不夠或滿級回傳 false
+static func build(progress: Dictionary, id: String) -> bool:
+	var cost := build_cost(progress, id)
+	if cost.is_empty() or progress.get("wood", 0) < cost[0] or progress.get("stone", 0) < cost[1]:
+		return false
+	progress.wood -= cost[0]
+	progress.stone -= cost[1]
+	if not progress.has("build"):
+		progress.build = {}
+	progress.build[id] = progress.build.get(id, 0) + 1
+	return true

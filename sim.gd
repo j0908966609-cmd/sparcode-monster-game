@@ -105,7 +105,9 @@ var captor_done := false
 var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
-var crystals: Array[Dictionary] = []  # {pos, hp}
+var crystals: Array[Dictionary] = []  # {pos, hp, kind}; kind: 沒有 = 養分晶簇, "樹"、"石" (D-025 提議中)
+var wood := 0  # 這局採到的木頭、石頭, 結束時帶回王城 (D-025 提議中)
+var stone := 0
 var map: String = D.MAP  # 這局的地圖 (遊戲出城時照城門選的; reset 回預設)
 var mud: Array[Vector2] = []  # 黑潮沼澤的泥沼中心, 照 x 排好
 var mud_x := 0.0  # 泥沼長到哪裡了
@@ -192,6 +194,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	gems = []
 	orbs = []
 	crystals = []
+	wood = 0
+	stone = 0
 	map = D.MAP
 	mud.clear()
 	mud_x = beast.x - 1600.0

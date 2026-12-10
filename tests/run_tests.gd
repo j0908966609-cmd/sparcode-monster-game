@@ -1411,6 +1411,26 @@ func npc_tests() -> void:
 	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "陷阱：開局有一座箭塔")
 	check(s.weapon_slots == D.WEAPON_SLOTS + 1, "操練：武器欄 +1")
 
+	# D-025 提議中 (範本): 木頭、石頭和王城建築
+	s = fresh()
+	s.hero += Vector2(0, 400)
+	s.crystals = [{"pos": s.hero + Vector2(20, 0), "hp": 0.01, "kind": "樹"}, {"pos": s.hero + Vector2(-20, 0), "hp": 0.01, "kind": "石"}]
+	s.step(0.1, Vector2.ZERO)
+	check(s.wood == D.TREE_WOOD and s.stone == D.ROCK_STONE and s.carried == 0 and s.orbs.is_empty(), "砍樹得木頭、敲石頭得石頭, 不掉養分")
+	s = fresh()
+	load("res://logic/gather.gd").spawn_crystals(s, 0.0, 3000.0)
+	check(s.crystals.any(func(c: Dictionary) -> bool: return c.get("kind", "") == "樹") and s.crystals.any(func(c: Dictionary) -> bool: return c.get("kind", "") == "石"), "野外有樹也有石頭")
+	town = {"wood": 12, "stone": 0, "build": {}, "jobs": {"伐木工": 2, "採石工": 1}}
+	check(Meta.haul(town, 5, 1) == [5, 1], "沒蓋伐木場、採石場, 工人不產")
+	check(Meta.build(town, "伐木場") and town.wood == 2 and town.build["伐木場"] == 1, "用木頭蓋伐木場")
+	check(not Meta.build(town, "伐木場") and town.build["伐木場"] == 1, "木頭、石頭不夠不能升級")
+	check(Meta.haul(town, 5, 1) == [5 + 2 * D.WORKER_YIELD, 1], "伐木工每局多帶回木頭")
+	town.wood = 999
+	town.stone = 999
+	for i in 5:
+		Meta.build(town, "城牆")
+	check(town.build["城牆"] == D.TOWN_BUILDS["城牆"].cost.size() and Meta.build_cost(town, "城牆").is_empty(), "城牆升到滿級就不能再升")
+
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小
 func check_sprites() -> void:

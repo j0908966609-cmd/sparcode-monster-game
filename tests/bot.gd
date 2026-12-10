@@ -34,7 +34,7 @@ func move(s: Sim) -> Vector2:
 	if not s.night and s.clock > 12.0 and s.carried < 20:
 		var best = null
 		for c in s.crystals:
-			if c.pos.distance_to(s.beast) < 700 and (best == null or s.hero.distance_to(c.pos) < s.hero.distance_to(best.pos)):
+			if not c.has("kind") and c.pos.distance_to(s.beast) < 700 and (best == null or s.hero.distance_to(c.pos) < s.hero.distance_to(best.pos)):
 				best = c
 		if best != null:
 			goal = best.pos
