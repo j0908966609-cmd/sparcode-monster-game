@@ -3,6 +3,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Sprites := preload("res://view/sprites.gd")
+const PixelBox := preload("res://view/pixelbox.gd")
 
 const INK := Color("f4ecd8")  # 一般文字
 const DIM := Color("a89f8c")  # 次要文字
@@ -99,7 +100,7 @@ static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE,
 		c.draw_rect(r.grow(-2.0), Color(color, 0.16))
 		var size := maxi(int(px * 0.56), mini(SMALL, int(px) - 8))  # 小格子裡的字也不要小於 16
 		c.draw_string(font(), at + Vector2(0, px * 0.5 + size * 0.36).round(), m[0], HORIZONTAL_ALIGNMENT_CENTER, px, size, color)
-	frame(c, r, rim)
+	frame(c, r, rim, PixelBox.P)  # 和面板、按鈕一樣粗的一格
 
 
 # 空心框: 用四條實心的邊畫, 細線才不會糊
@@ -110,21 +111,24 @@ static func frame(c: CanvasItem, r: Rect2, color: Color, w := 1.0) -> void:
 	c.draw_rect(Rect2(r.position + Vector2(r.size.x - w, w), Vector2(w, r.size.y - w * 2.0)), color)
 
 
-# 深色面板: 外面一圈暗邊, 裡面一條細的銅色線
+# 深色面板: 像素風的框 (黑邊、方角、一圈邊框色、上亮下暗), 畫法和選單的按鈕同一個 (view/pixelbox.gd)
 static func panel(c: CanvasItem, r: Rect2, border := BRONZE, alpha := 0.86) -> void:
-	c.draw_rect(r, Color(BG, alpha))
-	frame(c, r, Color(WELL, 0.9), 2.0)
-	frame(c, r.grow(-2.0), border)
+	PixelBox.paint(c.get_canvas_item(), r, Color(BG, alpha), border)
 
 
-# 一條量表: 深色底、填色、上緣一條亮線 (看起來有厚度)、外框
+# 一條量表: 黑框、深色底、填色; 填色上緣亮一格、下緣暗一格 (看起來有厚度)。一格 = PixelBox.P, 寬度也對齊到整格
 static func bar(c: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
-	c.draw_rect(r, WELL)
-	var w := floorf((r.size.x - 2.0) * clampf(ratio, 0.0, 1.0))
+	var p := PixelBox.P
+	var box := Rect2(r.position.round(), r.size.round())
+	c.draw_rect(box, PixelBox.OUT)
+	var well := box.grow(-p)
+	c.draw_rect(well, WELL)
+	var w := floorf(well.size.x * clampf(ratio, 0.0, 1.0) / p) * p
 	if w > 0.0:
-		c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(w, r.size.y - 2.0)), color)
-		c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(w, 2.0)), color.lightened(0.35))
-	frame(c, r, Color(0, 0, 0, 0.7))
+		c.draw_rect(Rect2(well.position, Vector2(w, well.size.y)), color)
+		if well.size.y >= p * 3.0:
+			c.draw_rect(Rect2(well.position, Vector2(w, p)), color.lightened(0.35))
+			c.draw_rect(Rect2(well.position + Vector2(0, well.size.y - p), Vector2(w, p)), color.darkened(0.3))
 
 
 static func label(c: CanvasItem, at: Vector2, s: String, size: int, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -149,11 +153,13 @@ static func outlined(c: CanvasItem, at: Vector2, s: String, size: int, color: Co
 
 # ---- 選單的按鈕樣式 ----
 
-static func flat(bg: Color, border: Color, width := 2, pad := 10.0) -> StyleBoxFlat:  # 邊框 2 像素: 視窗縮小時 1 像素的線會斷掉
-	var s := StyleBoxFlat.new()
+# 選單用的像素框 (view/pixelbox.gd)。button: 下面多一條影子; sunk: 按下去的樣子
+static func flat(bg: Color, border: Color, pad := 10.0, button := false, sunk := false) -> StyleBox:
+	var s := PixelBox.new()
 	s.bg_color = bg
 	s.border_color = border
-	s.set_border_width_all(width)
+	s.shadow = button
+	s.sunk = sunk
 	s.set_content_margin_all(pad)
 	s.content_margin_top = pad * 0.6
 	s.content_margin_bottom = pad * 0.6
@@ -165,14 +171,15 @@ static func theme() -> Theme:
 	if look != null:
 		return look
 	look = Theme.new()
-	var ring := flat(Color(0, 0, 0, 0), BRIGHT, 2)
-	ring.draw_center = false
-	ring.set_expand_margin_all(4.0)
+	var ring := PixelBox.new()
+	ring.ring = true
+	ring.border_color = BRIGHT
+	ring.outset = Vector4(4, 4, 4, 8)  # 下面多一點, 框在按鈕的影子外面
 	for kind in ["Button", "CheckButton"]:
-		look.set_stylebox("normal", kind, flat(Color("1d1826"), LINE))
-		look.set_stylebox("hover", kind, flat(Color("2c2333"), GOLD))
-		look.set_stylebox("pressed", kind, flat(Color("47341f"), BRIGHT))
-		look.set_stylebox("hover_pressed", kind, flat(Color("543d22"), BRIGHT))
+		look.set_stylebox("normal", kind, flat(Color("1d1826"), LINE, 10.0, true))
+		look.set_stylebox("hover", kind, flat(Color("2c2333"), GOLD, 10.0, true))
+		look.set_stylebox("pressed", kind, flat(Color("47341f"), BRIGHT, 10.0, true, true))
+		look.set_stylebox("hover_pressed", kind, flat(Color("543d22"), BRIGHT, 10.0, true, true))
 		look.set_stylebox("disabled", kind, flat(Color("15121b"), Color("2c2731")))
 		look.set_stylebox("focus", kind, ring)
 		look.set_color("font_color", kind, INK)
@@ -182,7 +189,7 @@ static func theme() -> Theme:
 		look.set_color("font_hover_pressed_color", kind, BRIGHT)
 		look.set_color("font_disabled_color", kind, Color("6b6470"))
 	look.set_color("font_color", "Label", INK)
-	var tip := flat(Color("14101c"), BRONZE, 2, 8.0)
+	var tip := flat(Color("14101c"), BRONZE, 8.0)
 	look.set_stylebox("panel", "TooltipPanel", tip)
 	look.set_color("font_color", "TooltipLabel", INK)
 	return look
@@ -190,7 +197,7 @@ static func theme() -> Theme:
 
 # 主要的按鈕 (出城、再來一局、繼續): 底色偏暖, 一眼看得出是下一步
 static func primary(b: Button) -> void:
-	b.add_theme_stylebox_override("normal", flat(Color("3d2c1c"), GOLD))
-	b.add_theme_stylebox_override("hover", flat(Color("54391f"), BRIGHT))
-	b.add_theme_stylebox_override("pressed", flat(Color("6a4722"), BRIGHT))
+	b.add_theme_stylebox_override("normal", flat(Color("3d2c1c"), GOLD, 10.0, true))
+	b.add_theme_stylebox_override("hover", flat(Color("54391f"), BRIGHT, 10.0, true))
+	b.add_theme_stylebox_override("pressed", flat(Color("6a4722"), BRIGHT, 10.0, true, true))
 	b.add_theme_color_override("font_color", BRIGHT)

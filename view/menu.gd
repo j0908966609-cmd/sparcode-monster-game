@@ -12,7 +12,7 @@ var pages := {}
 var current := "main"
 var stack := VBoxContainer.new()
 var veil := ColorRect.new()  # 選單後面壓暗的一層; 結算時贏偏金、輸偏紅
-var box_style := StyleBoxFlat.new()  # 選單外框; 結算時跟著換顏色
+var box_style: StyleBox = UI.flat(Color(UI.BG, 0.95), UI.BRONZE, 24.0)  # 選單外框; 結算時跟著換顏色
 var bones := Label.new()
 var rows := VBoxContainer.new()
 var gate_head: Label  # 城門最上面: 獸骨、這次有沒有頭目、威脅等級
@@ -67,11 +67,8 @@ func _ready() -> void:
 	middle.theme = UI.theme()
 	add_child(middle)
 	var box := PanelContainer.new()
-	box_style.bg_color = Color(UI.BG, 0.95)
-	box_style.border_color = UI.BRONZE
-	box_style.set_border_width_all(2)
-	box_style.set_content_margin_all(24)
 	box_style.content_margin_top = 16
+	box_style.content_margin_bottom = 24
 	box.add_theme_stylebox_override("panel", box_style)
 	middle.add_child(box)
 	box.add_child(stack)
@@ -483,7 +480,7 @@ func show_result() -> void:
 	stats.add_theme_constant_override("separation", 12)
 	for part: Array in [["%d / %d" % [days, D.NIGHTS_TO_WIN], "撐過幾天"], [str(sim.kills), "擊殺"], ["Lv %d" % sim.level, "英雄等級"]]:
 		var cell := PanelContainer.new()
-		cell.add_theme_stylebox_override("panel", UI.flat(Color("1d1826"), UI.LINE, 2, 12.0))
+		cell.add_theme_stylebox_override("panel", UI.flat(Color("1d1826"), UI.LINE, 12.0))
 		cell.custom_minimum_size.x = 150
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
