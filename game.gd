@@ -21,6 +21,8 @@ const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
 const Fx := preload("res://view/fx.gd")
 const Tips := preload("res://view/tips.gd")
+const Terrain := preload("res://logic/terrain.gd")
+const Resonance := preload("res://logic/resonance.gd")
 const Split := preload("res://view/split.gd")
 const SaveDir := preload("res://logic/save_dir.gd")
 const SAVE := "user://meta.cfg"
@@ -59,7 +61,10 @@ var heard := not OS.has_feature("web")  # 網頁版: 玩家按過鍵或點過畫
 var beast_was := 0.0  # 上一幀巨獸的血量 (被咬的聲音用)
 var bitten_at := -100.0  # 戰車上一次掉血的時間 (秒): 畫面邊緣指出戰車在哪、血條閃一下 (view/hud.gd)
 var down_was := false
+var vent_was := "idle"  # 火裂縫上一幀的狀態: 發紅、噴火時各響一聲
+var link_was := false  # 上一幀有沒有塔在共鳴: 接上時響一聲
 var was_night := false
+const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
@@ -311,8 +316,21 @@ func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回
 
 
 func pause_run() -> void:
+	play("pause")
 	main_menu.visible = true
 	main_menu.show_page("pause")
+
+
+# 火裂縫的聲音只在有人站得夠近 (看得到) 時響, 免得整張地圖的裂縫一起吵
+func vent_near() -> bool:
+	var spots: Array[Vector2] = [sim.hero]
+	for m in sim.mates:
+		spots.append(m.hero)
+	for at in spots:
+		for v in sim.vents:
+			if at.distance_to(v) < VENT_HEAR:
+				return true
+	return false
 
 
 func resume_run() -> void:
@@ -466,8 +484,16 @@ func _process(delta: float) -> void:
 			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來
 		if down_was and sim.down <= 0.0:
 			play("revive")
+		var vent := Terrain.vent_state(sim) if vent_near() else "idle"
+		if vent != vent_was and vent != "idle":
+			play("vent_warn" if vent == "warn" else "vent_on")
+		var link := not Resonance.linked(sim).is_empty()
+		if link and not link_was:
+			play("link")
 		beast_was = sim.beast_hp
 		down_was = sim.down > 0.0
+		vent_was = vent
+		link_was = link
 	var track := "town"
 	if started:
 		track = "day" if not sim.night else "boss" if sim.boss() != null else "night"
