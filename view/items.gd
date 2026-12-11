@@ -30,7 +30,10 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		var kind: String = c.get("kind", "")
 		if kind != "":  # D-025 提議中: 樹、石頭 (不是晶簇, 不發光): 有素材圖畫圖, 沒有畫色塊
 			var raw := Sprites.pick(Sprites.ITEMS, kind)
-			if not raw.is_empty():
+			var art: String = (Sprites.TREES[absi(int(p.x * 7.0 + p.y * 13.0)) % Sprites.TREES.size()] if kind == "樹" else "stone_node") if g.sim.map == "王國平原" else ""
+			if art != "" and Sprites.put_art(g, art, p + Vector2(0, 18)):
+				pass  # 王國平原: 示範地圖的樹和石頭 (影子在圖裡)
+			elif not raw.is_empty():
 				Units.oval(g, p + Vector2(0, 18), 20.0, 6.0, Color(0, 0, 0, 0.22))
 				var tint := Ground.plants(g.sim.map) if kind == "樹" else Color.WHITE
 				Sprites.put(g, raw, p, false, tint)

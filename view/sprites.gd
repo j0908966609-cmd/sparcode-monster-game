@@ -111,6 +111,20 @@ const DECOR := [
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
 ]
 const DECOR_GAP := 220.0
+# 王國平原的美術 (凱昀 12/11, 示範地圖那一套; assets/field/make_plains.py 產生 assets/field/wild/*.png)。
+# 每張圖的正中央是腳底, 白天的影子已經畫在圖裡; 原圖 1 像素 = 畫面 WILD_SCALE 像素
+const WILD_SCALE := 2.0
+const WILD := ["grass_s", "grass_big", "grass_tall", "grass_weeds", "grass_flower", "grass_low", "grass_patch", "grass_s", "bush_round", "bush_leafy",
+		"bush_berry", "bush_big", "bush_wide", "daisies", "poppies", "buttercups", "wildflowers", "clover", "lavender", "herb", "stones_s", "stones_m",
+		"mossy_rock", "stump", "log_fallen", "mushrooms", "rocks_small", "grass_tall"]  # 小的野外裝飾 (取代 DECOR)
+const LANDMARKS := ["well", "cart_broken", "signpost", "barrels", "crates", "fence_broken", "ore_node", "tree_dead", "graves", "statue_broken",
+		"woodpile", "haystack", "scarecrow", "shrine", "camp_abandoned", "beast_bones", "gold_node", "crystal_node", "berry_basket", "campfire_out",
+		"pillar_broken", "amphora", "corrupt_tree", "corrupt_rock", "corrupt_crystal", "corrupt_bush", "corrupt_totem", "corrupt_pool"]  # 比較大、比較少的地標 (只是畫面)
+const LANDMARK_GAP := 700.0  # 沿著路每這麼長一格
+const LANDMARK_CHANCE := 55  # 每格有幾 % 放一個地標
+const TREES := ["tree_m", "tree_l", "tree_tall", "tree_s", "tree_pine"]  # 可以砍的樹
+const RUINS := ["ruin_hut", "ruin_chapel", "ruin_gatehouse"]  # D-029 提議中的破屋
+static var art_tex := {}
 const DECOR_CHANCE := 16  # 每格有幾 % 放東西 (原本 30, 還有紅蘑菇: 太密, 而且紅色和怪、道具搶)
 
 # 塔 = 塔身 (每種塔共用) + 頂上一個代表這種塔的圖。滿級: 底下多墊一層 TOWER_RAISE、頂上的圖加金邊
@@ -250,6 +264,21 @@ static func rim(g: CanvasItem, img: Dictionary, at: Vector2, flip: bool, color: 
 		for y in [-thick, 0.0, thick]:
 			if x != 0.0 or y != 0.0:
 				put(g, img, at + Vector2(x, y), flip, color, true, scale)
+
+
+# 畫王國平原的一張圖, 腳底在 foot。開關關著或圖不在回傳 false, 呼叫的人照舊畫原本的
+static func put_art(g: CanvasItem, id: String, foot: Vector2) -> bool:
+	if not on:
+		return false
+	if not art_tex.has(id):
+		var file := "res://assets/field/wild/%s.png" % id
+		art_tex[id] = crisp(load(file)) if ResourceLoader.exists(file) else null
+	var tex: Texture2D = art_tex[id]
+	if tex == null:
+		return false
+	var size := Vector2(tex.get_width(), tex.get_height()) * WILD_SCALE
+	g.draw_texture_rect(tex, Rect2((foot - size / 2.0).round(), size), false)
+	return true
 
 
 # 整張圖 (巨獸這種不是一格一格的圖用); 開關關著或圖沒載到就回傳 null

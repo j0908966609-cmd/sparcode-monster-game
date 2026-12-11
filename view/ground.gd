@@ -15,6 +15,18 @@ const SIZE := TILES * CELL  # 草地一大塊的邊長 (圖上的像素); 路也
 const PATH_H := 54  # 路的寬度 (圖上的像素)
 const PATH_Y := 22.0  # 路的上緣在巨獸中心下面多遠 (畫面像素); 巨獸的腳踩在路中間
 const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
+# 王國平原的草地和泥土路 (凱昀 12/11: 示範地圖的美術, assets/field/make_plains.py 產生); 圖不在就照舊自己拼
+const PLAINS_GRASS := "res://assets/field/plains_grass.png"  # SIZE x SIZE, 四邊接得起來
+const PLAINS_PATH := "res://assets/field/plains_path.png"  # SIZE x PATH_H, 左右接得起來
+# 王國平原的河 (只是畫面, 不擋路): 每 RIVER_EVERY 一條直的河, 路過河的地方有橋; 另外零星幾個小水塘
+const RIVER_EVERY := 4096.0
+const RIVER_AT := 1800.0  # 第一條河在 x 多少 (開局不要正好在河上)
+const RIVER_HALF := 96.0  # 河的半寬 (畫面像素)
+const POND_GAP := 1500.0
+const POND_CHANCE := 35
+static var river_tex: Texture2D
+static var bridge_tex: Texture2D
+static var pond_tex: Texture2D
 
 # 每張地圖的樣子。cells: [素材圖的哪一格, 比重]; tint: 整片草地染的顏色; path: 路染的顏色
 const LOOKS := {
@@ -77,6 +89,14 @@ static func ready(map: String) -> bool:
 	grass = Sprites.crisp(ImageTexture.create_from_image(make_grass(sheet, look)))
 	path = Sprites.crisp(ImageTexture.create_from_image(make_path(sheet, look)))
 	mud_tex = Sprites.crisp(ImageTexture.create_from_image(make_mud()))
+	river_tex = null
+	if map == "王國平原" and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH):
+		grass = Sprites.crisp(load(PLAINS_GRASS))
+		path = Sprites.crisp(load(PLAINS_PATH))
+		if ResourceLoader.exists("res://assets/field/plains_river.png"):
+			river_tex = Sprites.crisp(load("res://assets/field/plains_river.png"))
+			bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
+			pond_tex = Sprites.crisp(load("res://assets/field/plains_pond.png"))
 	return true
 
 
@@ -281,10 +301,68 @@ static func draw(g: Game) -> bool:
 		while x < view.end.x:
 			g.draw_texture_rect(path, Rect2(x, top, block, PATH_H * SCALE), false)
 			x += block
+	if river_tex != null:
+		water(g, view, top)
 	if D.MAPS[sim.map].mud:
 		mud(g, view)
 	vents(g, view)
 	return true
+
+
+# 離 x 最近的那條河的中心
+static func river_x(x: float) -> float:
+	return roundf((x - RIVER_AT) / RIVER_EVERY) * RIVER_EVERY + RIVER_AT
+
+
+# 沿著路第 cx 格的水塘中心 (在路的上面或下面, 鏡頭看得到的地方); 這格沒有水塘或太靠近河回傳 INF (road: 路中間的 y)
+static func pond(cx: int, road: float) -> Vector2:
+	var h := absi(hash(Vector2i(cx, 5)))
+	if h % 100 >= POND_CHANCE:
+		return Vector2.INF
+	var side := 1.0 if h / 7 % 2 == 0 else -1.0
+	var at := Vector2((cx + 0.3 + 0.4 * float(h / 100 % 97) / 97.0) * POND_GAP, road + side * (260.0 + 60.0 * float(h / 9700 % 89) / 89.0))
+	if absf(at.x - river_x(at.x)) < RIVER_HALF + 260.0:
+		return Vector2.INF
+	return at
+
+
+# at 是不是在河或水塘上 (多留 margin): 野外裝飾不要放在水裡
+static func in_water(at: Vector2, margin: float) -> bool:
+	if river_tex == null:
+		return false
+	if absf(at.x - river_x(at.x)) < RIVER_HALF + margin:
+		return true
+	var c := floori(at.x / POND_GAP)
+	for dx in [-1, 0, 1]:
+		if pond(c + dx, last_road).distance_to(at) < 90.0 + margin:
+			return true
+	return false
+
+
+static var last_road := 0.0
+
+
+# 王國平原的河、橋、水塘 (畫在路後面: 河蓋過路, 橋再蓋在河上)
+static func water(g: Game, view: Rect2, top: float) -> void:
+	var road := top + PATH_H * SCALE / 2.0
+	last_road = road
+	var ps := Vector2(pond_tex.get_width(), pond_tex.get_height()) * SCALE
+	for cx in range(floori((view.position.x - 200.0) / POND_GAP), ceili((view.end.x + 200.0) / POND_GAP)):
+		var at := pond(cx, road)
+		if at != Vector2.INF:
+			g.draw_texture_rect(pond_tex, Rect2((at - ps / 2.0).round(), ps), false)
+	var tall := river_tex.get_height() * SCALE
+	var x := river_x(view.position.x)
+	if x + RIVER_HALF < view.position.x:
+		x += RIVER_EVERY
+	while x - RIVER_HALF < view.end.x:
+		var y := floorf(view.position.y / tall) * tall
+		while y < view.end.y:
+			g.draw_texture_rect(river_tex, Rect2(x - RIVER_HALF, y, RIVER_HALF * 2.0, tall), false)
+			y += tall
+		var bs := Vector2(bridge_tex.get_width(), bridge_tex.get_height()) * SCALE
+		g.draw_texture_rect(bridge_tex, Rect2((Vector2(x, road) - bs / 2.0).round(), bs), false)
+		x += RIVER_EVERY
 
 
 # 灰燼荒原的火裂縫: 平常是黑色裂口, 快噴時發紅, 噴的時候整圈火光
