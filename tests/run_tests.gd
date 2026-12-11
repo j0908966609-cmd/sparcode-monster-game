@@ -2042,6 +2042,10 @@ func check_audio() -> void:
 	for kind: String in D.TOWERS:
 		check(kind == "修補塔" or tower_sound(kind) != "", "%s 開火有自己的聲音" % kind)
 	check(tower_sound("箭塔") != tower_sound("砲塔") and tower_sound("冰霜塔") != tower_sound("雷塔") and tower_sound("毒霧塔") != tower_sound("箭塔"), "不同的塔聲音不一樣")
+	var songs: Dictionary = Music.files()
+	for id: String in Music.FILES:
+		check(Music.ORDER.has(id), "音樂音檔 %s 是有用到的一段" % id)
+		check(songs.has(id) and songs[id].get("loop") == true and songs[id].get_length() > 30.0, "音樂音檔 %s 讀得到、會循環、夠長 (不會很快就重複)" % id)
 	for id: String in Music.ORDER:
 		var t: Dictionary = Music.TRACKS[id]
 		var n: int = Music.begin(id).n
