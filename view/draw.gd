@@ -137,6 +137,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 # 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
 # 畫得淡、偏草地的顏色: 它們是背景, 不能和可以敲的樹、石頭、晶簇搶
 static func decor(g: Game, view: Rect2) -> void:
+	landmarks(g, view.grow(160.0))
 	var gap := Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
 	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
@@ -154,6 +155,30 @@ static func decor(g: Game, view: Rect2) -> void:
 			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
 
 
+# 野外地標 (V2 的廢墟、木桶、墓地、骸骨…): 比裝飾稀疏很多, 離路遠, 照位置決定放不放、放哪個, 每次都一樣
+static func landmarks(g: Game, view: Rect2) -> void:
+	var set: Array = Sprites.LANDMARKS.get(g.sim.map, [])
+	if set.is_empty():
+		return
+	var gap := Sprites.LANDMARK_GAP
+	var road := g.sim.beast.y + 75.0
+	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
+		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
+			var h := absi(hash(Vector2i(cx * 31 + 7, cy * 17 + 3)))
+			if h % 100 >= Sprites.LANDMARK_CHANCE:
+				continue
+			var at := (Vector2(cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0, cy + 0.25 + 0.5 * float(h / 9700 % 89) / 89.0) * gap).round()
+			if absf(at.y - road) < Sprites.LANDMARK_ROAD or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < (D.MUD_REACH + 90.0) ** 2):
+				continue
+			var img := Sprites.pick({"d": set[h / 13 % set.size()]}, "d")
+			if img.is_empty():
+				continue
+			var size := Sprites.dims(img)
+			Units.oval(g, at + Vector2(0, -2), size.x * 0.42, size.x * 0.1, Color(0, 0, 0, 0.18))
+			Sprites.put(g, img, at, h / 7 % 2 == 0, LANDMARK_TINT)
+
+
+const LANDMARK_TINT := Color(0.88, 0.88, 0.86)  # 稍微暗一點, 退到背景
 const DECOR_TINT := Color(0.72, 0.9, 0.7, 0.5)
 const DECOR_V2_TINT := Color(0.9, 0.92, 0.88, 0.85)
 

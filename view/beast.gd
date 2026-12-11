@@ -178,7 +178,12 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 			left -= n
 			row += 1
 		# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
-		UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+		var icon := Sprites.pick(Sprites.RESOURCE_ICONS, "木頭" if k == 0 else "石頭")
+		if not icon.is_empty():  # V2 的木頭、石頭小圖加數字
+			Sprites.put(g, icon, (at + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)
+			UI.outlined(g, (at + Vector2(-2.0, 16.0)).round(), str(have), UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+		else:
+			UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 
 
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
