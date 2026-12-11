@@ -51,20 +51,6 @@ float noise(vec2 q) {
 	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// 4×4 的棋盤式抖動 (像素遊戲常用的那種網點): 光影分成幾階, 階和階之間用網點過渡, 對齊世界的像素格子
-float bayer(vec2 q) {
-	int x = int(mod(q.x, 4.0));
-	int y = int(mod(q.y, 4.0));
-	int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-	return (float(m[y * 4 + x]) + 0.5) / 16.0;
-}
-
-// 一階一階的平塊, 只在階和階交界的窄窄一條用網點過渡 (整片都是網點會像紗窗)
-float steps(float v, float n, vec2 q) {
-	float x = v * n;
-	float f = clamp((fract(x) - 0.5) * 3.0 + 0.5, 0.0, 1.0);
-	return (floor(x) + step(bayer(q), f)) / n;
-}
 
 void fragment() {
 	vec2 p = UV * view_size;
@@ -123,7 +109,7 @@ void fragment() {
 		float corner = smoothstep(0.25, 0.92, r) * 0.74;  // 四周暗下去, 視線集中在中間
 		float shade_amt = cloud + corner - cloud * corner;
 		shade_amt = shade_amt + (1.0 - beam) * 0.1 * (1.0 - shade_amt) + smoothstep(0.62, 0.8, dapple) * 0.06;
-		float shadow = steps(clamp(shade_amt, 0.0, 0.85), 5.0, w) * sun;  // 分成幾階 + 網點, 看起來是像素的影子
+		float shadow = clamp(shade_amt, 0.0, 0.85) * sun;  // 不分階不加網點 (凱昀 12/12: 草地上不要有奇怪的格子)
 		both = shadow + a * (1.0 - shadow);
 		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));
 		a = both;
@@ -175,20 +161,6 @@ float noise(vec2 q) {
 	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// 4×4 的棋盤式抖動 (像素遊戲常用的那種網點): 光影分成幾階, 階和階之間用網點過渡, 對齊世界的像素格子
-float bayer(vec2 q) {
-	int x = int(mod(q.x, 4.0));
-	int y = int(mod(q.y, 4.0));
-	int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-	return (float(m[y * 4 + x]) + 0.5) / 16.0;
-}
-
-// 一階一階的平塊, 只在階和階交界的窄窄一條用網點過渡 (整片都是網點會像紗窗)
-float steps(float v, float n, vec2 q) {
-	float x = v * n;
-	float f = clamp((fract(x) - 0.5) * 3.0 + 0.5, 0.0, 1.0);
-	return (floor(x) + step(bayer(q), f)) / n;
-}
 
 void fragment() {
 	vec2 w = floor(cam + UV * view_size / zoom);
@@ -200,7 +172,7 @@ void fragment() {
 	float pool = 1.0 - smoothstep(0.0, 0.62, length((UV - vec2(0.42, 0.42)) * vec2(1.1, 1.0)));  // 畫面中間偏左上一大圈暖光
 	float dapple = smoothstep(0.24, 0.08, noise(w / 38.0 + vec2(TIME * 0.05, TIME * 0.02)));
 	float sky = 1.0 - smoothstep(0.0, 1.0, length((UV - vec2(0.05, -0.1)) * vec2(1.0, 1.3)));
-	float light = steps((beam * 0.22 + pool * 0.14 + sky * 0.08 + dapple * beam * 0.1) * clear, 14.0, w) * sun;  // 一階 1/14
+	float light = (beam * 0.22 + pool * 0.14 + sky * 0.08 + dapple * beam * 0.1) * clear * sun;
 	COLOR = vec4(vec3(1.0, 0.72, 0.36) * light, 1.0);
 }
 """

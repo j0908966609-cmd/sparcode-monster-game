@@ -478,6 +478,22 @@ const FOREST_GAP := 1000.0  # 沿著路每這麼長, 路的上下各最多一片
 const FOREST_CHANCE := 75
 const MIX_DECOR_CHANCE := 70  # 王國平原的路邊裝飾比別張地圖密 (凱昀 12/12: 畫面豐富一點)
 const MIX_DECOR_GAP := 105.0
+const GRASS_GAP := 46.0  # 王國平原的小草一格多大 (view/draw.gd 的 grass)
+# 王國平原地上的小草 (前 5 種是最小、最不搶眼的, 樹腳下用)
+const GRASS_V2 := [
+	{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_grass_low", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_grass_s", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_clover", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_grass_flower", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_grass_patch", "frame": Vector2i(48, 48), "scale": 1},
+	{"sheet": "v2_grass_weeds", "frame": Vector2i(48, 48), "scale": 1},
+	{"sheet": "v2_grass_big", "frame": Vector2i(48, 48), "scale": 1},
+	{"sheet": "v2_wildflowers", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_flowers_yellow", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
+	{"sheet": "v2_grass_low", "frame": Vector2i(32, 32), "scale": 1},
+]
 const MIX_LANDMARK_GAP := 540.0
 const MIX_LANDMARK_ROAD := 200.0  # 王國平原的地標可以離路近一點, 鏡頭才看得到
 const G_DECOR := [
@@ -762,8 +778,7 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool) -> Array:
 				var q := Vector2i(x, y) + d
 				if q.x < 0 or q.y < 0 or q.x >= out_w or q.y >= out_h or hit[q.y * out_w + q.x] == 0:
 					edge = true
-			if not edge or (x + y) % 2 == 0:
-				out.set_pixel(x, y, Color.WHITE)
+			out.set_pixel(x, y, Color.WHITE)
 	return [crisp(ImageTexture.create_from_image(out)), Vector2.ZERO]
 
 
