@@ -9,9 +9,19 @@ def cell(px,py):
     x,y=int(px//T),int(py//T)
     return grid[y][x] if 0<=x<W and 0<=y<H else '.'
 img=lambda n:Image.open(n+'.png') if not n.startswith('ruin_') else Image.open('../ruins_2026-12-11/'+n+'.png')
+# 比房子大太多的東西縮小 (凱昀 12/11: 碎瓶罐、倒塌的柱子太大)。縮完顏色用原圖自己的色, 邊緣不半透明, 保持像素風
+SHRINK={'amphora':0.45,'pillar_broken':0.55}
+def load(n):
+    im=img(n).convert('RGBA')
+    if n not in SHRINK: return im
+    k=SHRINK[n]; w,h=max(1,round(im.width*k)),max(1,round(im.height*k))
+    sm=im.resize((w,h),Image.BOX); pal=im.convert('RGB').quantize(32)
+    rgb=sm.convert('RGB').quantize(palette=pal,dither=Image.Dither.NONE).convert('RGB')
+    al=sm.split()[3].point(lambda v:255 if v>110 else 0)
+    rgb.putalpha(al); return rgb
 S={}
 def spr(n):
-    if n not in S: S[n]=img(n)
+    if n not in S: S[n]=load(n)
     return S[n]
 placed=[]   # (name, foot_x, foot_y, flat)
 houses=[]   # 房子畫出來的範圍, 樹和草叢的腳不能落在裡面
