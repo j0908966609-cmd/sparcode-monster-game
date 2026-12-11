@@ -77,8 +77,26 @@ static func stamp(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, f
 	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-w if flip != img.get("faces_left", false) else w, h * show)), src, color)
 
 
+# 實心橢圓 (影子、光圈、眼睛): 一格一格的像素橢圓 (凱昀 12/12: 影子要看得出是像素的), 每種大小算一次存起來
+static var ovals := {}
+
+
 static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> void:
-	g.draw_mesh(Draw.disc, null, Transform2D(0.0, Vector2(rx, ry), 0.0, at), color)
+	var r := Vector2i(roundi(rx), roundi(ry))
+	if r.x < 1 or r.y < 1:
+		return
+	var tex: Texture2D = ovals.get(r)
+	if tex == null:
+		if ovals.size() > 1500:  # 一直變大小的 (爆開的光圈) 會一直多出新的, 太多就清掉重算
+			ovals.clear()
+		var img := Image.create(r.x * 2, r.y * 2, false, Image.FORMAT_RGBA8)
+		for y in r.y * 2:
+			for x in r.x * 2:
+				if ((x + 0.5 - r.x) / r.x) ** 2 + ((y + 0.5 - r.y) / r.y) ** 2 <= 1.0:
+					img.set_pixel(x, y, Color.WHITE)
+		tex = Sprites.crisp(ImageTexture.create_from_image(img))
+		ovals[r] = tex
+	g.draw_texture(tex, (at - Vector2(r)).round(), color)
 
 
 # 每種怪畫的時候要查的東西, 第一次遇到時查好存起來 (每隻怪每幀都查好幾張表太花時間)

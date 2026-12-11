@@ -180,7 +180,9 @@ static func grass(g: Game, view: Rect2) -> void:
 			var at := (Vector2(cx + 0.15 + 0.7 * float(h / 100 % 97) / 97.0, cy + 0.15 + 0.7 * float(h / 9700 % 89) / 89.0) * gap).round()
 			if absf(at.y - road) < 80.0 or Ground.in_water(at, 16.0):
 				continue
-			Sprites.put(g, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at)
+			var img := Sprites.pick({"d": set[h / 13 % set.size()]}, "d")
+			Sprites.cast(g, img, at, false, Units.dark)  # 每個東西都有影子 (凱昀 12/12)
+			Sprites.put(g, img, at)
 
 
 # 樹腳下長一兩叢草, 樹看起來是長在地上的, 不是貼上去的
@@ -188,7 +190,10 @@ static func tufts(g: Game, foot: Vector2, k: int) -> void:
 	var set := Sprites.GRASS_V2
 	for i in 1 + k / 3 % 2:
 		var side := -1.0 if (k / 5 + i) % 2 == 0 else 1.0
-		Sprites.put(g, Sprites.pick({"d": set[(k / 11 + i * 3) % 5]}, "d"), foot + Vector2(side * (14.0 + float(k / 17 % 10)), 2.0 + i * 4.0))
+		var img := Sprites.pick({"d": set[(k / 11 + i * 3) % 5]}, "d")
+		var at := foot + Vector2(side * (14.0 + float(k / 17 % 10)), 2.0 + i * 4.0)
+		Sprites.cast(g, img, at, false, Units.dark)
+		Sprites.put(g, img, at)
 
 
 # 野外地標 (V2 的廢墟、木桶、墓地、骸骨…): 比裝飾稀疏很多, 離路遠, 照位置決定放不放、放哪個, 每次都一樣
