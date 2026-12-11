@@ -42,9 +42,9 @@ static func offset(quake: float, phase: float) -> Vector2:
 
 static func follow(g: Game, delta: float) -> void:
 	shake += delta
-	if g.split.follow(g, delta, offset(g.sim.quake, shake)):  # 2 人: 靠近共用一個畫面、離遠切成兩半, 都不拉遠 (view/split.gd)
+	if g.split.follow(g, delta, offset(g.sim.quake, shake)):  # 2 人: 靠近共用一個畫面、走遠先拉遠、再遠切成兩半 (view/split.gd)
 		at = g.camera.position
-		zoom = 1.0
+		zoom = g.camera.zoom.x
 		return
 	var want := goal(g)
 	var target: Vector2 = want[0]
