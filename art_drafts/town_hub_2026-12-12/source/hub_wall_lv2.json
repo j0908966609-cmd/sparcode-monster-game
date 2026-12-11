@@ -1,0 +1,19 @@
+{
+  "name": "hub_wall_lv2",
+  "target_size": [
+    256,
+    144
+  ],
+  "reference": "source/hub_master.png",
+  "reference_version": 7,
+  "generation_prompt": "Use the supplied APPROVED v7 town master as the sole design and camera reference. Generate one isolated production-ready 2D hand-painted game sprite of the specified exact asset, not an entire town view and not pixel art. Preserve its own perspective, orientation, materials, relative prop scale, dark grey slate roof colour and crimson dusk lighting from the master. Grey slate roofs throughout; no red or orange roofs. Warm amber restrained highlights, muted natural wood and stone, crisp dark outlines, clear organised working details. No labels, no text, no characters or people, no external cast ground shadow, no halo, no UI, no border. Background is uniformly perfectly flat pure magenta RGB(255,0,255), edge to edge, with no ground plane or surrounding scenery (except the specifically required view INSIDE the gate arch). Keep the entire asset inside the canvas with a modest magenta margin on all sides; never crop off its roof or footprint. Match the stated output aspect ratio. Do not rotate to an isometric diamond, do not adopt an orthographic camera, do not move the camera to a new position. This isolated sprite will later be converted to the stated small pixel dimensions; prioritize readable silhouettes and organized details. Reconstruct ONLY the left-side DIAGONALLY RECEDING TOWN WALL RUN of the reference, as level 2: plain solid grey stone defensive wall with a modest stone coping, no fancy battlements, following exactly the same wall run angle as the left wall in the reference, near end to the left/foreground, far end receding toward back-right and becoming smaller. IMPORTANT exclude the entire big FOREGROUND ARCHED GATEHOUSE and both gateway piers, its arch and adjacent gatehouse tower: the gate is a separate always-present asset. No openings, no doorway, no arch, no gate, no separate gatehouse tower, no castle, no houses, no ground patch. Output intended pixel size 256×144; generate high-resolution illustration at aspect ratio 256:144.",
+  "generated_file": "exec-d15fb95c-aa83-4010-919f-a566f47580d2.png",
+  "tool": "image_gen",
+  "stage": "raw approved-v7 isolated sprite; not pixel converted or integrated",
+  "size": [
+    1672,
+    941
+  ],
+  "sha256": "45b77fc8a9d1b56c91c21371ec4a38f1af7ed056cb31d8fb28b5ccbcf627afb2",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c"
+}

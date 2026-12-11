@@ -1,0 +1,41 @@
+{
+  "name": "hub_tavern",
+  "tool": "image_gen",
+  "prompt": "Use the attached approved v7 town panorama as the exact architecture, perspective, proportions and light reference. Extract ONE existing building as an isolated reusable game asset; do not redesign it. Ordinary high resolution hand-painted 2D illustration, NOT pixel art. Match the panorama's grey slate roofs, warm brown timber, weathered grey sandstone, strong near-black contours, exactly three broad tones per material. No texture noise, tiny hatching, blur, glow haze. Dusk lighting, amber openings, warm rim light from upper left behind the town, dark front faces. Pure solid flat #FF00FF magenta background over the WHOLE canvas and holes. Absolutely no ground plane, paving island, cast ground shadow, terrain, vegetation, people, unrelated buildings, sky, words, UI or labels. Keep the complete silhouette with modest margins. Same camera vanishing directions and object scale as the panorama.\nSUBJECT: the two-storey TAVERN directly beside and just to the RIGHT of the LEFT EXIT GATE in the master panorama, in the lower-left-middle of the composition. This is the compact warm half-timbered inn with a small triangular roof dormer, warm square windows, a tall square stone chimney, grey slate pitched roof, and a little projecting covered porch along its front. It is NOT the larger front-most smith with the open orange forge, and not any distant stone cottage. Preserve its specific stepped roof silhouette: short front-left gable with lit upper attic window, main grey roof running toward the right and a single small dormer on its right plane, chimney near the roof centre-left. Stone lower walls with brown timber framing and timber upper fascia; an arched wooden front door, a small blank hanging wooden tavern sign embossed with a simple mug shape, one modest barrel next to the door. The windows glow amber but no light haze. No forge, no fire outside, no weapon rack. Remove the surrounding fence, wall, street and plants. The inn alone must match the architecture and perspective of the approved town reference. Target conversion 128x104 pixels, output aspect ratio 16:13, keep details chunky and readable.",
+  "reference": "source/hub_master.png",
+  "generated_file": "/workspace/generated_images/exec-9cdea0aa-cf17-4c3a-b6c0-0080f2003ab6.png",
+  "target_pixel_size": [
+    128,
+    104
+  ],
+  "stage": "Approved v7 building extraction; high resolution source only, not converted",
+  "size": [
+    1391,
+    1131
+  ],
+  "sha256": "30d6050f73154e48b7896decf676d12d0e98e6772baa43ebb23d098b68bb93ef",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c",
+  "inspection": "Viewed generated source. Complete isolated grey-roof building on magenta, no people, UI or rendered ground shadow. Raw background has slight RGB variation despite flat #FF00FF request; converter chroma key tolerance should be used. Shelter closed variant references open version to preserve structure.",
+  "corner_rgb": [
+    [
+      236,
+      16,
+      240
+    ],
+    [
+      243,
+      19,
+      243
+    ],
+    [
+      232,
+      35,
+      235
+    ],
+    [
+      237,
+      32,
+      238
+    ]
+  ]
+}

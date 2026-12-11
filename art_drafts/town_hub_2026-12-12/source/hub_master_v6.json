@@ -1,0 +1,21 @@
+{
+  "version": 6,
+  "generation_prompt": "Perform ONLY a restrained final-detail edit on the attached town-hub illustration. The user explicitly approves this current layout. Preserve the EXACT composition, camera, castle position/scale, all building locations and silhouettes, street and alley paths, market well/stalls, open left exit gate and its continuous outdoor terrain, working watercourse and bridge. Do not redesign, move, add or remove buildings. Keep the dark-fantasy hand-painted 2D style and approx 16:10 framing.\nEDIT 1 — UNIFY THE ROOFS: Recolor EVERY red/terracotta tiled or shingled roof to the SAME slate-grey / charcoal-grey family already present on the foreground blacksmith and wagon workshop. This includes residential cottages, the tavern, small roofed structures such as the well cover, the left gate watchtower roof and castle tower roofs. Preserve each roof's tile shapes, texture, light/mid/shadow structure, with subtle variations within the coherent neutral grey family. Small amber sunset rim highlights are fine, but no roof should remain red. Do NOT desaturate the red sunset sky, the warm forge, warm windows, wooden walls, or banners: this is roof-color unification, not an overall greyscale/color-grade change.\nEDIT 2 — NATURAL BUT TIDY ENVIRONMENTAL DRESSING: The town should feel a little older and less freshly swept. Add modest clumps of wild grass and weeds at wall bases, fence posts, street margins and small cracks between stones; a little moss on low retaining stones; a few naturally grouped small rocks beside grassy patches and the stream. Add two or three restrained small leafy trees or saplings at quiet edges near residential yards and the woodland/mill margin. Preserve the large existing woodland. Add subtle worn earth and uneven grass edging rather than litter or ruin. Keep this controlled and deliberately clustered: no blanket of tiny weeds, no busy scatter across every surface, no excessive bushes, no forest in the marketplace. Main streets, the open gate passage, building doors, stairs, forge work court and cart access remain clear and easy to read. Keep existing low light count. No new lamps, people, labels, text, UI or road wagon. Ordinary illustration, NOT pixel art. The result should be recognisably the very same approved town, with consistent grey roofs and just enough grass, trees and rocks to feel natural without becoming messy.",
+  "feedback": [
+    "User says the version 5 layout is OK; details only",
+    "Interpret speech transcription as red roofs unified to existing slate-grey",
+    "Natural but restrained weeds, shrubs, trees and stone clusters",
+    "Keep paths, gate and entrances readable"
+  ],
+  "generated_file": "exec-0361f097-bc1d-4650-947c-1e684970149c.png",
+  "stage": "Detail refinement of accepted layout; awaiting final composition confirmation; no game integration",
+  "file": "source/hub_master_v6.png",
+  "size": [
+    1586,
+    992
+  ],
+  "sha256": "bdf15de3ab6b815aa8e4074135cce5f6fbba0663ab19d9dac60ea37b3be59708",
+  "reference": "source/hub_master_v5.png",
+  "reference_sha256": "c70f43d090f0bff7b5230a94794e5cb4814e1fa7a015464fc067c777f4103e51",
+  "tool": "image_gen"
+}

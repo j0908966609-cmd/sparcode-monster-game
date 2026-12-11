@@ -1,0 +1,19 @@
+{
+  "name": "hub_wall_lv3",
+  "target_size": [
+    256,
+    144
+  ],
+  "reference": "source/hub_master.png",
+  "reference_version": 7,
+  "generation_prompt": "Use the supplied APPROVED v7 town master as the sole design and camera reference. Generate one isolated production-ready 2D hand-painted game sprite of the specified exact asset, not an entire town view and not pixel art. Preserve its own perspective, orientation, materials, relative prop scale, dark grey slate roof colour and crimson dusk lighting from the master. Grey slate roofs throughout; no red or orange roofs. Warm amber restrained highlights, muted natural wood and stone, crisp dark outlines, clear organised working details. No labels, no text, no characters or people, no external cast ground shadow, no halo, no UI, no border. Background is uniformly perfectly flat pure magenta RGB(255,0,255), edge to edge, with no ground plane or surrounding scenery (except the specifically required view INSIDE the gate arch). Keep the entire asset inside the canvas with a modest magenta margin on all sides; never crop off its roof or footprint. Match the stated output aspect ratio. Do not rotate to an isometric diamond, do not adopt an orthographic camera, do not move the camera to a new position. This isolated sprite will later be converted to the stated small pixel dimensions; prioritize readable silhouettes and organized details. Extract and faithfully reconstruct ONLY the mature left-side DIAGONALLY RECEDING TOWN WALL RUN of the reference, level 3: a thick grey stone wall with crenellated battlements, narrow wall walk, one small square watchtower integral to the middle/far part of the wall (NOT a gateway tower), one restrained amber torch, following the same left-foreground to right-background angle and decreasing perspective. IMPORTANT the large FOREGROUND ARCHED GATEHOUSE, its arch, both gateway piers, all structures immediately flanking that arch, and flags are EXCLUDED because they form a separate always-present gate asset. No doorway, no arch, no gate, no new gatehouse. Do not include castle or houses or horizon. Output intended pixel size 256×144; generate high-resolution illustration at aspect ratio 256:144.",
+  "generated_file": "exec-5b747595-083b-4974-81ea-7da15667d1cb.png",
+  "tool": "image_gen",
+  "stage": "raw approved-v7 isolated sprite; not pixel converted or integrated",
+  "size": [
+    1672,
+    941
+  ],
+  "sha256": "ce6503e054c187bd1d38b333d838ca75fc4d45f17845d9ef195dffeb61b20045",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c"
+}

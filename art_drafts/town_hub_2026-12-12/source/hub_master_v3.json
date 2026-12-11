@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "generation_prompt": "Recompose the attached royal-town hub illustration into a MUCH SIMPLER, ASYMMETRICAL layout following the user's latest feedback. Keep its original dark-fantasy hand-painted 2D game-art style, bold readable silhouettes, earthy materials, red-orange dusk, roughly 16:10 landscape canvas. Use the reference for the art style and architectural identity, NOT for its old centered geometry. This is ordinary concept illustration, not pixel art. No interface, labels, lettering or people.\nPRIORITY 1 — MOVE THE CASTLE TO THE UPPER RIGHT: The castle's center must be around 78 percent across the canvas, firmly in the upper-right quadrant, NOT the center. Keep it near, substantial and readable (as large as the previous nearer castle), with the whole main silhouette mostly within the upper-right third. Do not center a castle, gate, sun or avenue on the middle of the image. Place the sunset glow off-center toward the left.\nPRIORITY 2 — BREAK ALL OVERALL SYMMETRY: Replace the straight centered avenue and paired building rows with an irregular road that enters from the lower-left/low-middle area and bends DIAGONALLY up toward the castle on the right. Stagger buildings at different depths and angles, unequal spacing, unequal masses on each side. No mirrored buildings or balanced opposing rows. The road should have a natural diagonal/S-bend, never a central straight boulevard or a triangular corridor to a centered vanishing point.\nPRIORITY 3 — OPEN TOWN EXIT IN THE WALL: The town wall runs along the LEFT/background side and has a clearly visible OPEN arched gate, with an unobstructed path branching from the town road through it to the countryside. Locate this exit distinctly at mid-left, separate from the castle at upper right. Make the opening readable, open and inviting as the future clickable departure point. No closed portcullis. Do not confuse the town exit gate with the castle entrance.\nREMOVE THE ARMORED WAGON FROM THE ROAD ENTIRELY. Leave its former central area as simple empty ground/road. No standalone cart, vehicle or statue replacing it. The departure interaction belongs to the OPEN WALL GATE now.\nPRIORITY 4 — REDUCE DENSITY AND VISUAL COMPLEXITY: Remove most added civilian cottages from the last version. Retain only TWO or THREE modest decorative homes, irregularly grouped, plus the six identifiable functional landmarks: blacksmith, tavern, shelter, lumberyard, quarry and wagon workshop. Keep meaningful patches of quiet open ground and greenery between them. Fewer crates, barrels, fences, banners, stones and tiny clutter. Buildings should read as a handful of calm, distinct masses, with spacious entrances for later clicking. Do not pack the scene full of small roofs.\nMUCH FEWER LIGHTS: Most windows dark; only the blacksmith forge and a small handful of warm windows/lamps lit. Remove the repeated street lanterns, rows of glowing windows, torches and luminous castle windows. Keep warm dusk ambience through the sky and rim light, not dozens of light sources.\nKeep a restrained forest grove next to/behind the lumberyard and a simple rocky mountain/outcrop behind the quarry. Reposition them as needed to support the off-center composition without hiding the upper-right castle. A few tiny bird silhouettes in open sky, not a distracting flock. Maintain the identity of the recognizable buildings while changing their layout radically. Result: a quieter, simpler, asymmetrical town, nearby castle upper right, diagonal road, clear open wall exit left, NO central wagon.",
+  "feedback": [
+    "Move nearby castle to upper-right",
+    "Asymmetric, diagonal/curved road and staggered buildings",
+    "Open town-wall exit gate becomes future departure target",
+    "Remove standalone central war wagon",
+    "Reduce houses, lights and clutter; calmer open spaces",
+    "Keep restrained woodland by lumberyard and rocky mountain by quarry"
+  ],
+  "generated_file": "exec-389ede78-b545-4f63-9bc8-b46e5b64bdc3.png",
+  "stage": "Revised composition awaiting both members approval; no pixel conversion or game integration",
+  "file": "source/hub_master_v3.png",
+  "size": [
+    1586,
+    992
+  ],
+  "sha256": "6035da12968ab22b9fef9f5f408a3f2018d40dd3dabb4335fca53f1add4bea18",
+  "reference": "source/hub_master_v2.png",
+  "reference_sha256": "745bee96dfbc506b25c76874dd1a37a7185c59854c7b6cca3239d6a52f73b61a",
+  "tool": "image_gen"
+}

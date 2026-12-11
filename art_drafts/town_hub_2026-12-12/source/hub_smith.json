@@ -1,0 +1,41 @@
+{
+  "name": "hub_smith",
+  "tool": "image_gen",
+  "prompt": "Use the attached approved v7 town panorama as the exact architecture, perspective, proportions and light reference. This task extracts ONE existing building as an isolated reusable game asset; do not redesign the building. Ordinary high resolution hand-painted 2D illustration, NOT pixel art. Match the panorama's grey slate roofs, warm brown timber, weathered grey sandstone, strong near-black contours and exactly three broad tones per material, no texture noise, no tiny hatching, no blur, no glow haze. Dusk lighting, amber openings, warm rim light from upper left behind the town, dark front faces. Pure solid flat #FF00FF magenta background over the WHOLE canvas, including all holes. Absolutely no ground plane, no paving island, no cast ground shadow, no terrain, vegetation, people, other buildings, sky, words, UI, labels. Keep complete silhouette with a modest margin on all sides; preserve the exact vanishing directions of this building in the reference. Only the requested building with its directly attached fixtures.\nSUBJECT: the foreground BLACKSMITH in the lower central-left of the reference, NOT the large wagon barn to its right. Preserve its modest low one-storey massing and horizontal proportions. In the panorama the smith has a broad grey slate main roof and a square tall stone chimney near the centre-left; an attached low lean-to at the left with a little timber workbench/tool storage; a right-facing gabled open forge bay whose orange arched stone furnace is visible from the front; dark timber rafters, a tiny iron weapon/tool rack and a single dark anvil directly in front of the forge. Keep the smith's stepped roof silhouette, warm masonry, side lean-to and forge arch just like the reference. Do not turn it into a tall church, do not add a second storey, huge weapon racks or extra roofs. Remove surrounding boundary walls and all ground paving so only the building and the small attached smith equipment remain. Target conversion is 176x120 pixels (aspect ratio 22:15); generate a large ordinary illustration in that aspect ratio with large readable details.",
+  "reference": "source/hub_master.png",
+  "generated_file": "/workspace/generated_images/exec-2c3c420a-ea43-4639-84f6-4e616d0e7b7b.png",
+  "target_pixel_size": [
+    176,
+    120
+  ],
+  "stage": "Approved v7 building extraction; high resolution source only, not converted",
+  "size": [
+    1518,
+    1036
+  ],
+  "sha256": "d52a341fc9afcc799e080d1d0ed19ca426ca160d8166377f37be9ac9db33dc2c",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c",
+  "inspection": "Viewed generated source. Complete isolated grey-roof building on magenta, no people, UI or rendered ground shadow. Raw background has slight RGB variation despite flat #FF00FF request; converter chroma key tolerance should be used. Shelter closed variant references open version to preserve structure.",
+  "corner_rgb": [
+    [
+      240,
+      18,
+      239
+    ],
+    [
+      242,
+      24,
+      238
+    ],
+    [
+      238,
+      36,
+      233
+    ],
+    [
+      239,
+      31,
+      235
+    ]
+  ]
+}

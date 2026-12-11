@@ -5,6 +5,70 @@
 - 草稿圖：同資料夾的 `sketch.jpg`（子軒手畫）。**照這張的構圖做。**
 - 氣氛參考：子軒給的 Darkest Dungeon 城鎮畫面。只參考「一張畫面就是整個城鎮、建築直接點」的做法和黃昏、陰暗的氣氛；**不照抄它的建築、角色、介面、配色和構圖**，那張圖有版權，所以不放進 repo。
 
+### 總圖第二版：成員本輪回饋
+
+第 1 版生成後，成員要求：**最重要是城堡離得近一點**；建築更密，加入民房，
+木材廠旁加森林造景、採石場後加山，天空可有飛鳥。
+第 2 版依此修訂，保存在 `source/hub_master_v2.png`；第 1 版保存在 `source/hub_master_v1.png`。
+下方原始說明的「很遠的城堡」以較新的回饋為準，其他主要建築功能沿用。
+新增民房先作裝飾，不新增建築功能或數值。兩位確認新版構圖後，才依總圖更新位置表並拆圖。
+
+### 總圖第三版：最新成員回饋（優先於原始構圖）
+
+- 城堡仍要近且清楚，但主體移到右上方；道路斜向彎曲，建築位置錯落，取消置中與左右對稱。
+- 第二版太密、太複雜：減少民房、燈光和雜物，保留安靜的開放地面與主要建築入口。
+- 城牆開一個清楚的出城門口；後續點這個入口開原本 `gate` 頁，不再點路中央戰車。
+- 移除路中央獨立戰車。工坊內的半成品車只是建築內容，不是出征點。
+- 保留木材廠旁適量森林、採石場後的山體及少量飛鳥。
+
+第 3 版保存在 `source/hub_master_v3.png`，前兩版與來源資料均保留。
+下方原始提示詞、位置表與 `hub_wagon` 項目僅保留歷史參考；新版構圖兩位確認後，
+需依此更新背景、城牆／出城入口的拆圖與位置表。此階段還沒有改遊戲互動或建築數值。
+
+### 總圖第四版：目前最新回饋
+
+第 3 版太稀疏；民房不用像第 2 版那麼密，但仍要形成合理的住家區。
+在主要建築之間沿道路、小巷與平坦地面補回適量民房，保持入口與路線可通行。
+城堡保持右上方，只稍微後退縮小，避免太貼近住家；不回到第一版的遠方小剪影。
+保留不對稱配置、斜向道路、左側出城門、較少燈光與中央道路無戰車。
+第 4 版保存在 `source/hub_master_v4.png`，前三版均保留。
+
+### 總圖第五版：地景一致與城鎮功能布局
+
+成員指出門洞裡外的景觀不一致，並授權保留城堡位置、其餘房屋全部重新安排。
+第 5 版保存在 `source/hub_master_v5.png`：右上城堡位置保留；城門接主街與小市集、住宅沿街成塊、
+工坊留作業與運輸空間、水輪接連續下流水道，採石場避開城堡基礎。
+門洞只顯示同一片山坡、樹林與道路的延續，不新增一組山峰或地平線。
+公共井與攤位目前是造景，不新增功能。布局推論和官方資料無法連線核對的限制記錄在
+`layout_rationale_v5.md`。構圖仍待兩位確認後再拆圖與實作。
+
+### 總圖第六版：保留配置，只微調細節
+
+成員表示「這個配置是 OK 的」，本輪只調整屋頂與自然造景。
+將紅色屋頂統一改為現有灰色石板色；城堡、塔樓、民房與小型屋蓋都沿用同一灰色系，
+天空、旗幟與火光不去色。牆根、路緣、石縫和空地邊緣增加適量雜草、灌木、小樹與石頭，
+不堵住出城門、建築入口、道路與工坊作業空間，不讓場景變雜亂。
+第 6 版保存在 `source/hub_master_v6.png`，前五版保留。此項記錄本輪成員的配置認可與細節回饋，
+不代替工作流程要求的兩位成員最終確認；本輪未拆圖、轉像素或修改遊戲。
+
+### 總圖第七版：生產細節、溪流連續與尺度
+
+最新回饋要求採石場等作業區更豐富，修正溪流中途消失，以及棚子、物件間比例不協調。
+保持主要配置與灰色屋頂，將生產細節集中在各自工作區：採石切面、材料堆、起重／切石工具、
+小工棚、手推車，木材場與車坊則補分類材料、工作台與車輪架，不把雜物散滿道路。
+溪流要能一路從上游林地、水輪、石橋追到工坊外側、採石場邊的小橋與畫面右下方出口。
+以一般門高作美術尺度參照，檢查同一景深的攤棚、井、工棚、石材與手工具大小，再依遠近縮小。
+目前 `source/hub_master.png` 為第 7 版，前六版保留；仍是總圖細節確認階段，尚未接入遊戲。
+
+### 第七版定稿與執行紀錄（優先於下方歷史說明）
+
+成員在本輪明確表示「這版可以直接完成後續工作」，構圖確認完成，開始拆圖與程式接線。
+以 `source/hub_master_v7.png` 為共同參考；出征點採左側城門，取消 `hub_wagon`。
+城堡保持右上方，只作背景；各建築位置、大小以 `layout.json` 為準（640×400、底部中間座標）。
+城門獨立於可升級城牆，Lv0 仍能出城；水道及橋留在背景，所有屋頂採灰色。
+本清單實際是 **23 張**（含背景），原文「26張」是加總筆誤。12個新增顏色僅用黃昏紅橘紫與暖黃。
+以下舊版構圖、原始表格和提示詞保留歷史脈絡；執行用各張實際提示另存 `source/*.json`。
+
 ---
 
 ## 一、要做成什麼樣子（給 Codex 讀）
@@ -64,15 +128,14 @@
 
 | 建築 | id | 圖檔 | 每張大小 | 底部中間位置 | 幾張 |
 |---|---|---|---|---|---|
-| 城牆 | 城牆 | `hub_wall_lv0`～`lv3` | 256×72 | (150, 190) | 4 |
-| 戰車（出征） | 城門 | `hub_wagon` | 112×72 | (325, 345) | 1 |
-| 鐵匠鋪 | 鐵匠鋪 | `hub_smith` | 176×160 | (95, 398) | 1 |
-| 酒館 | 酒館 | `hub_tavern` | 144×128 | (190, 300) | 1 |
-| 收容所 | 收容所 | `hub_shelter_shut`、`hub_shelter` | 112×104 | (240, 228) | 2 |
-| 戰車工坊 | 戰車工坊 | `hub_workshop_lv0`～`lv4` | 192×160 | (540, 398) | 5 |
-| 採石場 | 採石場 | `hub_quarry_lv0`～`lv3` | 144×120 | (455, 300) | 4 |
-| 伐木場 | 伐木場 | `hub_lumberyard_lv0`～`lv3` | 112×104 | (405, 228) | 4 |
-
+| 城牆 | 城牆 | `hub_wall_lv0～3` | 256×144 | (128, 310) | 4 |
+| 收容所 | 收容所 | `hub_shelter / hub_shelter_shut` | 96×88 | (247, 226) | 2 |
+| 伐木場 | 伐木場 | `hub_lumberyard_lv0～3` | 192×120 | (526, 249) | 4 |
+| 酒館 | 酒館 | `hub_tavern` | 128×104 | (189, 299) | 1 |
+| 城門 | 城門 | `hub_gate` | 112×128 | (72, 312) | 1 |
+| 戰車工坊 | 戰車工坊 | `hub_workshop_lv0～4` | 128×104 | (396, 326) | 5 |
+| 鐵匠鋪 | 鐵匠鋪 | `hub_smith` | 176×120 | (251, 377) | 1 |
+| 採石場 | 採石場 | `hub_quarry_lv0～3` | 176×144 | (548, 387) | 4 |
 （戰車工坊價格有 4 級，所以 Lv0～Lv4 共 5 張；其他照 `TOWN_BUILDS` 的價格數量 +1。）
 
 ---
@@ -111,91 +174,91 @@ The exact same scene, camera and lighting as the reference image, but with every
 
 以下每條結尾都要加：`[共用風格] Drawn from exactly the same camera position, perspective and lighting as this building has in the reference image, the building alone, nothing else. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image. It will be shrunk to W×H pixels: every detail must still be at least one thirtieth of the image wide.`（W×H 換成那條的大小。Codex 實際下提示詞時把 `[共用風格]` 換成上面那段英文。）
 
-hub_wall_lv0｜城牆 Lv0（還沒蓋）｜轉成 256×72 像素｜32:9
+hub_wall_lv0｜城牆 Lv0（還沒蓋）｜轉成 256×144 像素｜依第七版輪廓
 ```
 The left-horizon town wall position from the reference image, not built yet: a line of broken old foundation stones, a few wooden stakes and a rope, running diagonally toward the castle.
 ```
-hub_wall_lv1｜城牆 Lv1｜轉成 256×72 像素｜32:9
+hub_wall_lv1｜城牆 Lv1｜轉成 256×144 像素｜依第七版輪廓
 ```
 The left-horizon town wall from the reference image at level 1: a simple sharpened wooden palisade running diagonally toward the castle.
 ```
-hub_wall_lv2｜城牆 Lv2｜轉成 256×72 像素｜32:9
+hub_wall_lv2｜城牆 Lv2｜轉成 256×144 像素｜依第七版輪廓
 ```
 The left-horizon town wall from the reference image at level 2: a plain grey stone wall running diagonally toward the castle.
 ```
-hub_wall_lv3｜城牆 Lv3｜轉成 256×72 像素｜32:9
+hub_wall_lv3｜城牆 Lv3｜轉成 256×144 像素｜依第七版輪廓
 ```
 The left-horizon town wall from the reference image at level 3: a thick stone wall with battlements and one small watch tower with a torch, running diagonally toward the castle.
 ```
-hub_wagon｜出征的戰車｜轉成 112×72 像素｜14:9
+hub_gate｜出城門（獨立於城牆等級）｜轉成 112×128 像素｜依第七版輪廓
 ```
 The armored war wagon parked in the middle of the road from the reference image, seen from behind and a little above, a lantern hanging on it, ready to leave.
 ```
-hub_smith｜鐵匠鋪｜轉成 176×160 像素｜11:10
+hub_smith｜鐵匠鋪｜轉成 176×120 像素｜依第七版輪廓
 ```
 The blacksmith at the bottom left corner of the reference image: a timber and stone building with an open front, a glowing orange forge, an anvil and a rack of weapons, a chimney with a red glow.
 ```
-hub_tavern｜酒館｜轉成 144×128 像素｜9:8
+hub_tavern｜酒館｜轉成 128×104 像素｜依第七版輪廓
 ```
 The two-storey tavern on the left side of the road from the reference image, warm lit windows, a hanging wooden sign with a mug shape and no letters, a barrel by the door.
 ```
-hub_shelter_shut｜收容所（還沒開放）｜轉成 112×104 像素｜14:13
+hub_shelter_shut｜收容所（還沒開放）｜轉成 96×88 像素｜依第七版輪廓
 ```
 The small stone shelter with an arched door on the left side of the road from the reference image, closed and abandoned: the door and windows boarded up with planks, no light inside.
 ```
-hub_shelter｜收容所（開放）｜轉成 112×104 像素｜14:13
+hub_shelter｜收容所（開放）｜轉成 96×88 像素｜依第七版輪廓
 ```
 The small stone shelter with an arched door on the left side of the road from the reference image, open and lived in: door open with warm light inside, a small cooking fire and bedrolls in front.
 ```
-hub_workshop_lv0｜戰車工坊 Lv0（還沒蓋）｜轉成 192×160 像素｜6:5
+hub_workshop_lv0｜戰車工坊 Lv0（還沒蓋）｜轉成 128×104 像素｜依第七版輪廓
 ```
 The wagon workshop position at the bottom right corner of the reference image, not built yet: an empty muddy plot with wooden stakes, a rope, a broken wagon wheel and a small pile of planks.
 ```
-hub_workshop_lv1｜戰車工坊 Lv1｜轉成 192×160 像素｜6:5
+hub_workshop_lv1｜戰車工坊 Lv1｜轉成 128×104 像素｜依第七版輪廓
 ```
 The wagon workshop at the bottom right corner of the reference image at level 1: a small open timber shed with a wagon wheel and tools.
 ```
-hub_workshop_lv2｜戰車工坊 Lv2｜轉成 192×160 像素｜6:5
+hub_workshop_lv2｜戰車工坊 Lv2｜轉成 128×104 像素｜依第七版輪廓
 ```
 The wagon workshop at the bottom right corner of the reference image at level 2: a bigger timber shed with a small forge and a wagon frame.
 ```
-hub_workshop_lv3｜戰車工坊 Lv3｜轉成 192×160 像素｜6:5
+hub_workshop_lv3｜戰車工坊 Lv3｜轉成 128×104 像素｜依第七版輪廓
 ```
 The wagon workshop at the bottom right corner of the reference image at level 3: a barn-like workshop with a stone base, a forge and a half-built armored wagon inside.
 ```
-hub_workshop_lv4｜戰車工坊 Lv4｜轉成 192×160 像素｜6:5
+hub_workshop_lv4｜戰車工坊 Lv4｜轉成 128×104 像素｜依第七版輪廓
 ```
 The wagon workshop at the bottom right corner of the reference image at level 4: a large fortified workshop with iron-banded doors, a crane, banners without symbols, and a finished armored wagon inside.
 ```
-hub_quarry_lv0｜採石場 Lv0（還沒蓋）｜轉成 144×120 像素｜6:5
+hub_quarry_lv0｜採石場 Lv0（還沒蓋）｜轉成 176×144 像素｜依第七版輪廓
 ```
 The stone quarry position on the right side of the road from the reference image, not built yet: a bare rock outcrop with wooden stakes and a rope.
 ```
-hub_quarry_lv1｜採石場 Lv1｜轉成 144×120 像素｜6:5
+hub_quarry_lv1｜採石場 Lv1｜轉成 176×144 像素｜依第七版輪廓
 ```
 The stone quarry on the right side of the road from the reference image at level 1: a shallow cut in a rock face with a few stone blocks and a pickaxe.
 ```
-hub_quarry_lv2｜採石場 Lv2｜轉成 144×120 像素｜6:5
+hub_quarry_lv2｜採石場 Lv2｜轉成 176×144 像素｜依第七版輪廓
 ```
 The stone quarry on the right side of the road from the reference image at level 2: a deeper cut with a wooden crane lifting a stone block.
 ```
-hub_quarry_lv3｜採石場 Lv3｜轉成 144×120 像素｜6:5
+hub_quarry_lv3｜採石場 Lv3｜轉成 176×144 像素｜依第七版輪廓
 ```
 The stone quarry on the right side of the road from the reference image at level 3: a big stepped quarry with a wooden crane, a stone yard and a loaded cart, a lantern on a post.
 ```
-hub_lumberyard_lv0｜伐木場 Lv0（還沒蓋）｜轉成 112×104 像素｜14:13
+hub_lumberyard_lv0｜伐木場 Lv0（還沒蓋）｜轉成 192×120 像素｜依第七版輪廓
 ```
 The lumber yard position on the right side of the road from the reference image, not built yet: tree stumps, wooden stakes and a rope.
 ```
-hub_lumberyard_lv1｜伐木場 Lv1｜轉成 112×104 像素｜14:13
+hub_lumberyard_lv1｜伐木場 Lv1｜轉成 192×120 像素｜依第七版輪廓
 ```
 The lumber yard on the right side of the road from the reference image at level 1: a sawhorse, a small pile of logs and an axe in a stump.
 ```
-hub_lumberyard_lv2｜伐木場 Lv2｜轉成 112×104 像素｜14:13
+hub_lumberyard_lv2｜伐木場 Lv2｜轉成 192×120 像素｜依第七版輪廓
 ```
 The lumber yard on the right side of the road from the reference image at level 2: a small open shed, a saw pit and bigger log piles.
 ```
-hub_lumberyard_lv3｜伐木場 Lv3｜轉成 112×104 像素｜14:13
+hub_lumberyard_lv3｜伐木場 Lv3｜轉成 192×120 像素｜依第七版輪廓
 ```
 The lumber yard on the right side of the road from the reference image at level 3: a water-powered saw building with a wheel, stacked planks and log piles.
 ```

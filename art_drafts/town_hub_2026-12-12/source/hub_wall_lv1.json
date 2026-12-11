@@ -1,0 +1,19 @@
+{
+  "name": "hub_wall_lv1",
+  "target_size": [
+    256,
+    144
+  ],
+  "reference": "source/hub_master.png",
+  "reference_version": 7,
+  "generation_prompt": "Use the supplied APPROVED v7 town master as the sole design and camera reference. Generate one isolated production-ready 2D hand-painted game sprite of the specified exact asset, not an entire town view and not pixel art. Preserve its own perspective, orientation, materials, relative prop scale, dark grey slate roof colour and crimson dusk lighting from the master. Grey slate roofs throughout; no red or orange roofs. Warm amber restrained highlights, muted natural wood and stone, crisp dark outlines, clear organised working details. No labels, no text, no characters or people, no external cast ground shadow, no halo, no UI, no border. Background is uniformly perfectly flat pure magenta RGB(255,0,255), edge to edge, with no ground plane or surrounding scenery (except the specifically required view INSIDE the gate arch). Keep the entire asset inside the canvas with a modest magenta margin on all sides; never crop off its roof or footprint. Match the stated output aspect ratio. Do not rotate to an isometric diamond, do not adopt an orthographic camera, do not move the camera to a new position. This isolated sprite will later be converted to the stated small pixel dimensions; prioritize readable silhouettes and organized details. Reconstruct ONLY the left-side DIAGONALLY RECEDING TOWN WALL RUN of the reference, as level 1: simple sharpened timber palisade with stout posts and two horizontal bracing rails in a continuous run, following exactly the receding angle and diminishing perspective toward the back-right shown by the reference left town wall. Weathered warm brown timber. IMPORTANT exclude the entire big FOREGROUND ARCHED GATEHOUSE, both gateway piers, the arch and adjacent gate tower and flags: the gatehouse is a separate always-present asset. No openings, no gate, no arch, no separate gatehouse tower, no castle, no houses, no road. Output intended pixel size 256×144; generate high-resolution illustration at aspect ratio 256:144.",
+  "generated_file": "exec-01f8c933-906e-4ba1-a15c-0bf2c1ca6f3d.png",
+  "tool": "image_gen",
+  "stage": "raw approved-v7 isolated sprite; not pixel converted or integrated",
+  "size": [
+    1672,
+    941
+  ],
+  "sha256": "f54879a517564711e651a34670b8a2be6753b29a2791f5cf6667d66c17224f37",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c"
+}
