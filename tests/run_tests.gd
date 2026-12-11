@@ -78,8 +78,16 @@ func _initialize() -> void:
 	for i in 50:
 		s.step(0.1, Vector2.ZERO)
 	check(s.beast.x > x0 + 100, "白天巨獸往前走")
+	# D-038 休整: 白天時鐘走完先備戰 DUSK_REST 秒 (戰車停、不生新怪) 才入夜; 天亮後整頓 DAWN_REST 秒才出發
 	s.clock = 0.0
 	s.step(0.01, Vector2.ZERO)
+	check(not s.night and s.resting() == "dusk", "白天走完: 先備戰, 還沒入夜")
+	x0 = s.beast.x
+	var packs := s.enemies.size()
+	s.spawn_cd = 0.0
+	s.step(D.DUSK_REST - 1.0, Vector2.ZERO)
+	check(not s.night and s.beast.x == x0 and s.enemies.size() == packs, "備戰時戰車停著、不生新怪")
+	s.step(1.0, Vector2.ZERO)
 	check(s.night, "天黑")
 	x0 = s.beast.x
 	s.step(1.5, Vector2.ZERO)
@@ -235,6 +243,7 @@ func _initialize() -> void:
 	e = add(s, "爬行者", s.beast + Vector2(1500, 0))
 	gap = e.pos.distance_to(s.beast)
 	s.clock = 0.0
+	s.rest = 0.001  # 跳過入夜前的備戰 (D-038), 下一步直接入夜
 	s.step(0.5, Vector2.ZERO)
 	check(s.night and e.pos.distance_to(s.beast) < gap, "晚上路上的怪衝向巨獸")
 	s = fresh()
@@ -784,6 +793,7 @@ func _initialize() -> void:
 	s.reset(1234, {}, true)
 	s.day = D.NIGHTS_TO_WIN
 	s.clock = 0.0
+	s.rest = 0.001  # 跳過入夜前的備戰 (D-038), 下一步直接入夜
 	s.step(0.01, Vector2.ZERO)
 	var king := s.boss()
 	check(king != null, "頭目局最後一晚頭目出現")
@@ -1060,6 +1070,12 @@ func _initialize() -> void:
 	s.beast_hp = 99999.0
 	s.dawn()
 	check(elites.call(s) == 1, "天亮時沒打倒的精英留著")
+	check(s.resting() == "dawn" and s.rest == D.DAWN_REST, "天亮後先整頓")
+	x0 = s.beast.x
+	s.step(D.DAWN_REST - 0.5, Vector2.ZERO)
+	check(s.beast.x == x0 and s.clock == D.DAY_LEN, "整頓時戰車停著、時鐘停著")
+	s.step(0.5, Vector2.ZERO)
+	check(s.resting() == "", "整頓完出發")
 	s.enemies = []
 	s.step(D.ELITE_DAY_AFTER + 0.1, Vector2.ZERO)
 	s.step(0.1, Vector2.ZERO)
@@ -1276,6 +1292,7 @@ func _initialize() -> void:
 	check(s.alert_t == 0.0, "事件提示過幾秒會消失")
 	s = fresh()
 	s.clock = 0.0
+	s.rest = 0.001  # 跳過入夜前的備戰 (D-038), 下一步直接入夜
 	s.step(0.01, Vector2.ZERO)
 	s.events_done.append("包圍")
 	s.dawn()

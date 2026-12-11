@@ -48,6 +48,7 @@ var state := "play"  # play / won / lost
 var night := false
 var day := 1
 var clock := 0.0
+var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
 var wave_cd := 0.0
 var spawn_cd := 0.0
 var fill_cd := 0.0  # 夜晚怪太少時, 多久後補下一隻
@@ -234,6 +235,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	events_done = []
 	alert = ""
 	alert_t = 0.0
+	rest = 0.0
 	vacuum = 0.0
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 	Meta.apply(self, upgrades)
@@ -247,13 +249,8 @@ func step(delta: float, move: Vector2) -> void:
 	own_picks()
 	if paused():
 		return
-	clock -= delta
-	if clock <= 0.0:
-		if night:
-			dawn()
-		else:
-			dusk()
-	if not night:
+	tick_clock(delta)
+	if not night and rest <= 0.0:  # 休整時戰車停著
 		beast.x += D.BEAST_PACE * delta
 		Gather.grow_ahead(self)
 	Terrain.grow(self)
@@ -306,6 +303,33 @@ func step(delta: float, move: Vector2) -> void:
 	own_picks()
 
 
+# 時鐘: 休整中時鐘停著; 白天走完先備戰 DUSK_REST 秒才入夜
+func tick_clock(delta: float) -> void:
+	if rest > 0.0:
+		rest -= delta
+		if rest <= 0.0:
+			rest = 0.0
+			if clock <= 0.0:  # 備戰結束
+				dusk()
+		return
+	clock -= delta
+	if clock <= 0.0:
+		if night:
+			dawn()
+		elif D.DUSK_REST > 0.0:
+			clock = 0.0
+			rest = D.DUSK_REST
+		else:
+			dusk()
+
+
+# 現在是哪一種休整: "dusk" 入夜前的備戰、"dawn" 天亮後的整頓、"" 沒有
+func resting() -> String:
+	if rest <= 0.0 or night:
+		return ""
+	return "dusk" if clock <= 0.0 else "dawn"
+
+
 func dusk() -> void:
 	night = true
 	clock = D.NIGHT_LEN
@@ -336,6 +360,7 @@ func dawn() -> void:
 	day += 1
 	vacuum = D.DAWN_VACUUM  # 黑潮退去, 塔在夜裡打下的經驗全部收回來
 	clock = D.DAY_LEN
+	rest = D.DAWN_REST
 	elite_done = false
 	enemies = enemies.filter(func(e: Enemy) -> bool: return e.elite or e.pos.distance_to(hero) < 400)  # 黑潮退去, 只留身邊的和精英
 	for e in enemies:
