@@ -95,17 +95,22 @@ void fragment() {
 	both = glow + a * (1.0 - glow);
 	col = mix(col, vec3(1.0, 0.93, 0.68), glow / max(both, 0.0001));
 	if (sun > 0.0) {  // 疊在最上面, 晚上 (sun 變 0) 就沒有
-		vec2 w = cam + p / zoom;
+		vec2 w = cam + p / zoom;  // 這個像素在世界的哪裡: 光斑、雲影跟著地面走
+		// 陽光從左上斜斜照下來 (和影子同一個方向 SUN): 沿著光的方向是一道一道的光束, 慢慢飄動
+		vec2 across = vec2(-0.45, 0.89);
+		float beam = noise(vec2(dot(w, across) / 150.0 + TIME * 0.04, 0.5)) * 0.7 + noise(vec2(dot(w, across) / 55.0 - TIME * 0.03, 3.5)) * 0.3;
+		beam = smoothstep(0.5, 0.82, beam);
+		// 樹蔭灑下來的光斑: 細碎的亮點和暗點
+		float dapple = noise(w / 38.0 + vec2(TIME * 0.05, TIME * 0.02));
 		float n = noise(w / 640.0 + vec2(TIME * 0.018, TIME * 0.007)) * 0.65 + noise(w / 260.0 + vec2(TIME * 0.03, -TIME * 0.01)) * 0.35;
-		float cloud = smoothstep(0.52, 0.78, n) * 0.2;
-		float corner = smoothstep(0.42, 1.05, length(UV - 0.5) * 1.4) * 0.3;
-		float shadow = (cloud + corner - cloud * corner) * sun;
+		float cloud = smoothstep(0.5, 0.78, n) * 0.26;
+		float r = length((UV - vec2(0.5, 0.47)) * vec2(1.15, 1.0));
+		float corner = smoothstep(0.25, 0.92, r) * 0.74;  // 四周暗下去, 視線集中在中間
+		float shade_amt = cloud + corner - cloud * corner;
+		shade_amt = shade_amt + (1.0 - beam) * 0.1 * (1.0 - shade_amt) + smoothstep(0.62, 0.8, dapple) * 0.06;
+		float shadow = clamp(shade_amt, 0.0, 0.85) * sun;
 		both = shadow + a * (1.0 - shadow);
-		col = mix(col, vec3(0.06, 0.08, 0.2), shadow / max(both, 0.0001));
-		a = both;
-		float warm = (1.0 - smoothstep(0.0, 1.15, length((UV - vec2(0.1, -0.05)) * vec2(1.0, 1.3)))) * 0.13 * sun * (1.0 - cloud * 3.0);
-		both = warm + a * (1.0 - warm);
-		col = mix(col, vec3(1.0, 0.86, 0.55), warm / max(both, 0.0001));
+		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));
 		a = both;
 	}
 	COLOR = vec4(col, a);
@@ -123,6 +128,52 @@ static func setup(shade: ColorRect) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	shade.material = mat
+	# 白天的陽光另外一層, 用「加亮」疊上去 (蓋上一層顏色只會變灰, 加亮才會真的發光): 光束、中間一圈暖光、光斑
+	sunlight = ColorRect.new()
+	sunlight.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sunlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glow := Shader.new()
+	glow.code = SUN_CODE
+	var glow_mat := ShaderMaterial.new()
+	glow_mat.shader = glow
+	sunlight.material = glow_mat
+	shade.add_child(sunlight)
+
+
+static var sunlight: ColorRect
+const SUN_CODE := """
+shader_type canvas_item;
+render_mode blend_add;
+uniform float sun = 0.0;
+uniform vec2 cam = vec2(0.0);
+uniform float zoom = 1.0;
+uniform vec2 view_size = vec2(1280.0, 800.0);
+
+float hash21(vec2 q) {
+	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void fragment() {
+	vec2 w = cam + UV * view_size / zoom;
+	vec2 across = vec2(-0.45, 0.89);  // 和光的方向垂直: 光束沿著光的方向拉長
+	float beam = noise(vec2(dot(w, across) / 150.0 + TIME * 0.04, 0.5)) * 0.7 + noise(vec2(dot(w, across) / 55.0 - TIME * 0.03, 3.5)) * 0.3;
+	beam = smoothstep(0.5, 0.82, beam);
+	float n = noise(w / 640.0 + vec2(TIME * 0.018, TIME * 0.007)) * 0.65 + noise(w / 260.0 + vec2(TIME * 0.03, -TIME * 0.01)) * 0.35;
+	float clear = 1.0 - smoothstep(0.5, 0.78, n);  // 雲影底下沒有陽光
+	float pool = 1.0 - smoothstep(0.0, 0.62, length((UV - vec2(0.42, 0.42)) * vec2(1.1, 1.0)));  // 畫面中間偏左上一大圈暖光
+	float dapple = smoothstep(0.24, 0.08, noise(w / 38.0 + vec2(TIME * 0.05, TIME * 0.02)));
+	float sky = 1.0 - smoothstep(0.0, 1.0, length((UV - vec2(0.05, -0.1)) * vec2(1.0, 1.3)));
+	float light = (beam * 0.22 + pool * 0.14 + sky * 0.08 + dapple * beam * 0.1) * clear * sun;
+	COLOR = vec4(vec3(1.0, 0.72, 0.36) * light, 1.0);
+}
+"""
 
 
 # 現在的光線 [暗 0～1, 橘 0～1, 天亮的光 0～1]。night: 現在是晚上; clock: 這個白天／夜晚還剩幾秒; since_dawn: 天亮後過了幾秒
@@ -232,6 +283,13 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	side.resize(SPLIT_LIGHTS)
 	tints.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("sun", sun)
+	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
+	if glow_mat != null:
+		sunlight.visible = sun > 0.0
+		glow_mat.set_shader_parameter("sun", sun)
+		glow_mat.set_shader_parameter("zoom", zoom)
+		glow_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+		glow_mat.set_shader_parameter("view_size", shade.size)
 	mat.set_shader_parameter("zoom", zoom)
 	mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 	mat.set_shader_parameter("dark", light[0])
