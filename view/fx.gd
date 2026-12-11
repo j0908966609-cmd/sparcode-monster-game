@@ -7,6 +7,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
+const UI := preload("res://view/ui.gd")
 const Draw := preload("res://view/draw.gd")
 const Sprites := preload("res://view/sprites.gd")
 
@@ -1017,22 +1018,20 @@ func beast_bar(g: Game) -> void:
 
 # 傷害數字: 一般的小而淡, 只有大傷害 (100 以上) 又大又紅; 往上飄一小段, 最後淡掉
 func draw_nums(g: Game) -> void:
-	var font := ThemeDB.fallback_font
 	for n in nums:
 		var t := n.age / NUM_LIFE
 		var alpha := clampf((1.0 - t) * 2.5, 0.0, 1.0)
-		var size := 16
+		var size := UI.PIXEL  # 像素字: 字級用一個字的格數 (12) 的倍數, 數字才清楚
 		var color := Color(1, 1, 1, 0.7)  # 一般的傷害: 小而淡, 不搶怪和角色
 		if n.amount >= 100.0:  # 只有大傷害醒目, 跳出來時放大一下
-			size = 22 if n.bump <= 0.0 else 25
+			size = UI.TEXT if n.bump <= 0.0 else UI.HEAD
 			color = Color("ff7a3a")
 		elif n.amount >= 40.0:
-			size = 18
+			size = UI.SMALL
 			color = Color(1.0, 0.82, 0.45, 0.85)
 		alpha *= color.a
 		var at := n.pos + Vector2(-size * 0.3 * n.text.length(), -24.0 * ease_out(t))
-		g.draw_string_outline(font, at, n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0.07, 0.05, 0.1, alpha))
-		g.draw_string(font, at, n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(color, alpha))
+		UI.outlined(g, at, n.text, size, Color(color, alpha))
 
 
 # 英雄受傷: 畫面四邊往內淡掉的紅
