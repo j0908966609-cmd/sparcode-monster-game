@@ -193,13 +193,14 @@ func play(until: float, every := 20, knock_down := false) -> void:
 			s.swap(p)
 			s.mate_moves[p - 1] = dir
 		var clock := s.clock
+		var rest := s.rest
 		var phase := [s.day, s.night]
 		s.step(DT, bots[0].move(s))
 		t += DT
 		steps += 1
 		if problem == "":
 			problem = sim_problem(s)
-			if problem == "" and s.state == "play" and not s.paused() and phase == [s.day, s.night] and s.clock >= clock and clock > 5.0:
+			if problem == "" and s.state == "play" and not s.paused() and phase == [s.day, s.night] and s.clock >= clock and clock > 5.0 and not (s.rest < rest):  # 休整時時鐘停著 (D-037)
 				problem = "時間沒有前進"
 			if problem != "":
 				problem += " (第 %d 秒)" % int(t)

@@ -161,11 +161,12 @@ func bot_run(label: String, seed_value: int, boss := false, threat := 0, difficu
 		var day_before := s.day
 		var night_before := s.night
 		var clock_before := s.clock
+		var rest_before := s.rest
 		s.step(DT, bot.move(s))
 		if with_checks and problem == "":
 			problem = broken(s, before, kills_before, level_before, day_before)
-			if problem == "" and s.state == "play" and s.day == day_before and s.night == night_before and s.clock >= clock_before and not (s.night and s.boss() != null):
-				problem = "時間沒有前進 (%.2f → %.2f)" % [clock_before, s.clock]  # 頭目還活著的最後一晚會一直延長, 不算
+			if problem == "" and s.state == "play" and s.day == day_before and s.night == night_before and s.clock >= clock_before and not (s.rest < rest_before) and not (s.night and s.boss() != null):
+				problem = "時間沒有前進 (%.2f → %.2f)" % [clock_before, s.clock]  # 頭目還活著的最後一晚會一直延長, 不算; 休整時時鐘停著、改算休整倒數 (D-037)
 			if problem != "":
 				problem += " (第 %d 秒)" % int(steps * DT)
 		if not s.loot.is_empty():  # 寶箱開著的時候遊戲暫停, 要收下才會繼續
