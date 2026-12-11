@@ -1,0 +1,17 @@
+{
+  "name": "orb_nutrient",
+  "original_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    16,
+    16
+  ],
+  "frames": 1,
+  "raw_sha256": "0a1ba56972f9f0965531b032f95d65db7bb7211ae09ebd4e104547aacc2a837f",
+  "pixel_sha256": "b58b1baed33ab1e1d26018ba18f174ec3644ee79e7e60e59b75fed4a26d33c6c",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A small glowing green droplet-shaped orb. Seen from above at about 45 degrees like the rest of the game, the item lies diagonally from bottom-left to top-right, centered. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to only 16×16 pixels: draw one bold silhouette with 2 or 3 big color areas and no small details. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

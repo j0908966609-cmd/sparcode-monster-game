@@ -1,0 +1,17 @@
+{
+  "name": "ruin_burnt",
+  "original_size": [
+    1341,
+    1173
+  ],
+  "target_size": [
+    128,
+    112
+  ],
+  "frames": 1,
+  "raw_sha256": "5944e04fe3ecd7dcf3ca4cf5d8960413059957b459836005604d15bec718f707",
+  "pixel_sha256": "c1f68ac0df51de616ea58690f01d1659ce681b6c25de0fa84c1491c6451f5b59",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A burnt-down village house. The roof is burned away so we look down into the house from above and see charred black beams, ash and burnt debris on the floor inside the soot-blackened stone walls; the front wall faces the bottom of the image with an empty doorway; a thin wisp of grey smoke. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 128×112 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

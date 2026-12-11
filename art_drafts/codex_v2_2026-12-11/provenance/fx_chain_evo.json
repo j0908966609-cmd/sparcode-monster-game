@@ -1,0 +1,17 @@
+{
+  "name": "fx_chain_evo",
+  "original_size": [
+    1774,
+    887
+  ],
+  "target_size": [
+    64,
+    32
+  ],
+  "frames": 1,
+  "raw_sha256": "92cf099a1a1b24d3823c6efb4d118871a9513502e13218c57151fa30c9e9ace5",
+  "pixel_sha256": "6e927f84061adc84d3148986857b42adceb8e957c52621c3d81931bdfc55ab4e",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A thick crackling chain of lightning from left to right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×32 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

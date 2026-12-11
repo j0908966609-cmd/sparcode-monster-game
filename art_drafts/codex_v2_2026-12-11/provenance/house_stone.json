@@ -1,0 +1,17 @@
+{
+  "name": "house_stone",
+  "original_size": [
+    1341,
+    1173
+  ],
+  "target_size": [
+    128,
+    112
+  ],
+  "frames": 1,
+  "raw_sha256": "4293390211da0602af4a1a89f17b8834dbba0c6e8df94fdfe8f678adcb6c4e85",
+  "pixel_sha256": "7c006844a125cf48acd5c1c364aaa0b78a5d60a50064e45bb09758bdd496178a",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A small intact stone house. The dark wooden shingle roof is clearly seen from above and fills the top two thirds of the house, a stone chimney on the right of the roof; below the roof only the grey fieldstone front wall is visible, facing the bottom of the image, with an arched wooden door in the center, two small windows and a lantern beside the door. No side walls visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 128×112 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

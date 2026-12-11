@@ -1,0 +1,17 @@
+{
+  "name": "corrupt_pool",
+  "original_size": [
+    1536,
+    1024
+  ],
+  "target_size": [
+    48,
+    32
+  ],
+  "frames": 1,
+  "raw_sha256": "4dbb1658da7c2dd1bf2f5fdb0f9045b6e96b3482897e122f3bb9d47164c4ca9e",
+  "pixel_sha256": "71fa0d1a857317c828d930af1cacda1953fb3d87e64c2c01f83a67ddd9c7b489",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A small pool of bubbling black ooze with a purple sheen, flat on the ground. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×32 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

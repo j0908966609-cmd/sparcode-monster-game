@@ -1,0 +1,17 @@
+{
+  "name": "corrupt_rock",
+  "original_size": [
+    1536,
+    1024
+  ],
+  "target_size": [
+    48,
+    32
+  ],
+  "frames": 1,
+  "raw_sha256": "c8a1f9c9512dcbd10db69469d6fe3655274d89f2a87e59a823212ec4b0ba2fcb",
+  "pixel_sha256": "4ce069b3155cab57278757ad1ea463d974c49a6d188cb1a5ac74a8d833d88280",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A rock half swallowed by black tar-like ooze with purple veins. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×32 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "ruin_wall_window",
+  "original_size": [
+    1374,
+    1145
+  ],
+  "target_size": [
+    96,
+    80
+  ],
+  "frames": 1,
+  "raw_sha256": "2c2a6ed19d1615d324525021fcc6beaa95de13d4c35dccb5c8cb9c7c31343f4a",
+  "pixel_sha256": "6294b35aec376e71264ced220bc48bd78bd7170ca5dac26a90fa560ef476c655",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A crumbling section of old stone wall with an empty window opening, running left to right. The thick top surface of the wall is clearly seen from above with a broken uneven edge; the front face with the cracked window frame faces the bottom of the image; ivy hanging over one side, rubble at the base. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×80 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

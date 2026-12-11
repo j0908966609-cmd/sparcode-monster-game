@@ -1,0 +1,17 @@
+{
+  "name": "hero_hunter",
+  "original_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    192,
+    48
+  ],
+  "frames": 6,
+  "raw_sha256": "f1d0d7228265be9225c3f20aeea6cdfde779950dff5b0defb12c066f9653292b",
+  "pixel_sha256": "2b364e49f889dc15e45e7e4ea1159f458f33ddf36c574abf2051164b9b61654e",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "Character sprite of a nimble hunter in a green hooded cloak and leather armor, a bandolier of throwing knives across the chest. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 6 poses of the same character side by side in 6 equal columns, left to right: standing idle, walk 1, walk 2, walk 3, walk 4, knocked down lying on the ground. Every column is the same size, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

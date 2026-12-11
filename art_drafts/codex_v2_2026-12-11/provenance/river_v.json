@@ -1,0 +1,17 @@
+{
+  "name": "river_v",
+  "original_size": [
+    724,
+    2172
+  ],
+  "target_size": [
+    96,
+    32
+  ],
+  "frames": 1,
+  "raw_sha256": "2f8cc5f75e77597aa43c11509b48ff5a77f16ebe1bdf40e22e161f42053fb12a",
+  "pixel_sha256": "175fd8ba387ee97ae0e81cb107e3915bc7cfaf780c9c9e8cafc8c4126c5f35c7",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A vertical river segment seen from above: clear blue water flowing down the middle with soft ripples, muddy banks and short grass on the left and right edges. Seen from straight above. The texture fills the whole canvas edge to edge and repeats seamlessly top and bottom, no border, no outline, fully opaque. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×32 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

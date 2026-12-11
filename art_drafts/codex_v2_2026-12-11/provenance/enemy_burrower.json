@@ -1,0 +1,17 @@
+{
+  "name": "enemy_burrower",
+  "original_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    192,
+    48
+  ],
+  "frames": 4,
+  "raw_sha256": "c7ca5b09da4c60d0baa08cb2e2b7e5366548074cc72d35964cc257a564e65309",
+  "pixel_sha256": "13fc2b8e83c44ab182c21307e02fe69c9aab85b1e23c67064235990f549df919",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "Monster sprite of a segmented worm with a drill-like head, half out of a hole in the ground, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 4 poses of the same character side by side in 4 equal columns, left to right: move 1, move 2, move 3, move 4. Every column is the same size, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

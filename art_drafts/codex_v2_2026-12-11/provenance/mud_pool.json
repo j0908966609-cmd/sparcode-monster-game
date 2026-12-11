@@ -1,0 +1,17 @@
+{
+  "name": "mud_pool",
+  "original_size": [
+    1448,
+    1086
+  ],
+  "target_size": [
+    96,
+    96
+  ],
+  "frames": 1,
+  "raw_sha256": "5c894720246b8ed4638d1f9cbdadf3be6bd6d01f2d70a63adc5a6280e0b3bbf8",
+  "pixel_sha256": "5f2a4253a2e57d7daf46628fbcc302d09bd850895b6691138ba60d03844a1ad3",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A sunken pool of thick dark mud with ripples and floating green duckweed, the upper edge in shadow and the lower edge catching light. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×96 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

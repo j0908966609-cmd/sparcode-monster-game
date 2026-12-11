@@ -1,0 +1,17 @@
+{
+  "name": "house_small",
+  "original_size": [
+    1354,
+    1161
+  ],
+  "target_size": [
+    112,
+    96
+  ],
+  "frames": 1,
+  "raw_sha256": "4604c9835c8c9ba715e840d2e69ed243c48ae3c96f2c9f2f07e1f47d62b4d3c5",
+  "pixel_sha256": "2a13121b190d33862e8be91aea680e9d50a287f572f535e2903e3371227211f9",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A small intact wooden cottage. The thick thatched roof is clearly seen from above and fills the top two thirds of the cottage, with a small stone chimney on top; below the roof only the front wall is visible, facing the bottom of the image, with a wooden door in the center, one window with a warm glow on each side and a wooden step. No side walls visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 112×96 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

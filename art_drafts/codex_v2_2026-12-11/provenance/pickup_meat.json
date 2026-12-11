@@ -1,0 +1,17 @@
+{
+  "name": "pickup_meat",
+  "original_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    16,
+    16
+  ],
+  "frames": 1,
+  "raw_sha256": "c218403e9084da0c1057d578ac31c03d73e556146786496665266e01e6c1817f",
+  "pixel_sha256": "db1de7d861ac6ea3ea388dcc56343700e90a92323c067a467050c237b2559863",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A roasted meat drumstick. Seen from above at about 45 degrees like the rest of the game, the item lies diagonally from bottom-left to top-right, centered. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to only 16×16 pixels: draw one bold silhouette with 2 or 3 big color areas and no small details. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

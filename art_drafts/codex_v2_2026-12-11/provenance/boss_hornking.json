@@ -1,0 +1,17 @@
+{
+  "name": "boss_hornking",
+  "original_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    384,
+    96
+  ],
+  "frames": 4,
+  "raw_sha256": "91f2061cd57be2a08de9fda78f6015ba21636665902db4a2188d020fb59343f0",
+  "pixel_sha256": "91c9f8a1fbcb1d1e5138ea9c3d7b1a95fe349f8dd76f2200faf9d6fbccce6469",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "Boss monster sprite of a huge horned beast king with massive curved horns, black hide and glowing teal cracks, a creature of the dark tide. The top of its body is visible, it faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 4 poses of the same character side by side in 4 equal columns, left to right: idle or move 1, 2, 3, 4. Every column is the same size, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×96 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

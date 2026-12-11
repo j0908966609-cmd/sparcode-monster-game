@@ -1,0 +1,30 @@
+name: V2 素材檢查
+on:
+  pull_request:
+    paths:
+      - 'art_drafts/codex_v2_2026-12-11/**'
+      - 'art_drafts/codex_convert.py'
+      - 'art_drafts/codex_prompts_v2_2026-12-11.md'
+      - '.github/workflows/codex-v2-assets.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'art_drafts/codex_v2_2026-12-11/**'
+      - 'art_drafts/codex_convert.py'
+      - 'art_drafts/codex_prompts_v2_2026-12-11.md'
+      - '.github/workflows/codex-v2-assets.yml'
+jobs:
+  v2-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安裝轉像素依賴
+        run: python -m pip install -r art_drafts/codex_v2_2026-12-11/tools/requirements.txt
+      - name: 原圖、像素圖與轉換重現
+        run: python art_drafts/codex_v2_2026-12-11/tools/check.py --reproduce
+      - name: 地面透明與分欄回歸測試
+        run: python art_drafts/codex_v2_2026-12-11/tools/test_converter.py
