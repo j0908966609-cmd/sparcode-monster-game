@@ -141,7 +141,7 @@ var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (�
 var sounds: Array[String] = []
 var quake := 0.0
 var hero_hit := 0.0
-var guard := 0.0  # 復活後還剩幾秒不會受傷 (D-042 提議中)
+var guard := 0.0  # 復活後還剩幾秒不會受傷 (D-043 提議中)
 var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒數
 
 
