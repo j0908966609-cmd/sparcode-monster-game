@@ -8,59 +8,50 @@ xs=[(5,333),(340,668),(675,1003),(1009,1338)]; ys=[(5,249),(256,500),(506,750)]
 def cut(j,i):  # 往內縮 4 像素避開洋紅格線, 拉成正方形
     return np.asarray(im.crop((xs[i][0]+4,ys[j][0]+4,xs[i][1]-4,ys[j][1]-4)).resize((HI,HI),Image.LANCZOS)).astype(float)
 raw={(j,i):cut(j,i) for j in range(3) for i in range(4)}
-# 連通: 上右下左 (N E S W)
-TILES={'v_plain':((0,0),'NS'),'h_plain':((0,1),'EW'),'c_ws_a':((0,2),'SW'),'c_ne':((0,3),'NE'),'c_es_a':((1,0),'ES'),
-       'c_ws_b':((1,1),'SW'),'t_new':((1,2),'NEW'),'t_esw':((1,3),'ESW'),'v_ford':((2,0),'NS'),'v_island':((2,1),'NS'),
-       'v_bridge':((2,2),'NS'),'x_cross':((2,3),'NESW')}
-# 無縫草地 G (週期 HI): 用 Gemini 圖裡草的顏色, 生成能無縫重複的草地 (週期雜訊 + 小草葉)
-def make_grass(seed=3):
-    rnd=np.random.default_rng(seed)
-    px=np.concatenate([raw[k].reshape(-1,3) for k in raw]); 
-    g=px[(px[:,1]>px[:,0]+18)&(px[:,1]>px[:,2]+35)]          # 草的像素
-    g=g[np.argsort(g.sum(1))]; shades=[g[int(len(g)*q)] for q in (0.15,0.35,0.55,0.75,0.92)]
-    def pnoise(cells):  # 週期性的平滑雜訊
-        n=rnd.random((cells,cells)); n=np.tile(n,(3,3))
-        im_=Image.fromarray((n*255).astype(np.uint8)).resize((HI*3,HI*3),Image.BICUBIC)
-        return np.asarray(im_)[HI:2*HI,HI:2*HI]/255.0
-    v=0.6*pnoise(6)+0.4*pnoise(18)
-    idx=np.clip((v-v.min())/(v.max()-v.min())*2.2+1.0,0,4).astype(int)  # 中間三種草色, 紋路淡一點
-    G=np.array(shades)[np.clip(idx,0,4)].astype(float)
-    for _ in range(900):  # 小草葉: 2~3 像素寬的短斜線, 超出邊界就繞回另一邊
-        x,y=rnd.integers(0,HI,2); L=rnd.integers(6,13); c=shades[4] if rnd.random()<0.5 else shades[0]; dx=rnd.choice([-1,0,1])
-        for t in range(L):
-            for w in range(2):
-                G[(y-t)%HI,(x+w+dx*t//4)%HI]=c
-    return G
-G=make_grass()
-# 三組共用同一張無縫基準草地 (../grass_2026-12-11/make_grass.py 產生), 河/路沒開口的邊融進它, 才接得起來
+# 河道拉直: Gemini 直河那格本身寬窄不一, 一直重複會變成波浪 (凱昀 12/11)
+# -> 每一列找出水邊和岸邊, 拉到固定位置, 河寬、岸寬全程一樣; 轉角用同一條拉直的河彎成四分之一圓
+from scipy.ndimage import map_coordinates, uniform_filter1d
 GROUND='../grass_2026-12-11/'
-G=np.asarray(Image.open(GROUND+'tiles/G_hi.png').convert('RGB')).astype(float)
-# 河口邊條: 直河中間 96 列 / 橫河中間 96 欄, 下(右)邊用前半, 上(左)邊用後半 -> 相鄰兩格接縫處剛好是原圖連續的兩列
-V=raw[(0,0)][HI//2-D:HI//2+D]; H=raw[(0,1)][:,HI//2-D:HI//2+D]
-ramp=np.clip(1-np.arange(D)/D,0,1); ramp=ramp*ramp*(3-2*ramp)  # 邊上 1, 往內 0
-def fix(a,conn):
-    a=a.copy()
-    top=V[D:] if 'N' in conn else G[0:D]; bot=V[:D] if 'S' in conn else G[HI-D:]
-    a[:D]=a[:D]*(1-ramp[:,None,None])+top*ramp[:,None,None]
-    a[HI-D:]=a[HI-D:]*(1-ramp[::-1,None,None])+bot*ramp[::-1,None,None]
-    lef=H[:,D:] if 'W' in conn else G[:,0:D]; rig=H[:,:D] if 'E' in conn else G[:,HI-D:]
-    a[:,:D]=a[:,:D]*(1-ramp[None,:,None])+lef*ramp[None,:,None]
-    a[:,HI-D:]=a[:,HI-D:]*(1-ramp[None,::-1,None])+rig*ramp[None,::-1,None]
-    return a
-fixed={}
-for n,(k,conn) in TILES.items(): fixed[n]=(fix(raw[k],conn),conn)
-# 左右翻: 補左上轉角, 也多幾種變化 (光從左上會變右上, 差異小)
-flipc=lambda c:c.translate(str.maketrans('EW','WE'))
-for n,(k,conn) in list(TILES.items()):
-    if n in ('t_new','t_esw','x_cross'): continue
-    fixed[n+'_f']=(fix(raw[k][:,::-1],flipc(conn)),''.join(sorted(flipc(conn),key='NESW'.index)))
-fixed['grass']=(G,'')
-# 縮成 96 + 全部共用一組調色盤
-small={n:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((OUT,OUT),Image.BOX) for n,(a,c) in fixed.items()}
-mosaic=Image.new('RGB',(OUT*len(small),OUT))
-for k,(n,s) in enumerate(small.items()): mosaic.paste(s,(k*OUT,0))
-pal=Image.open(GROUND+'palette.png')  # 三組共用調色盤
-tiles={n:s.quantize(palette=pal,dither=Image.Dither.NONE).convert('RGB') for n,s in small.items()}
+G=np.asarray(Image.open(GROUND+'tiles/G_hi.png').convert('RGB')).astype(float)  # 三組共用的無縫基準草地
+BL0,WL0,WR0,BR0=42,88,202,250        # 拉直後: 左岸外緣、左水邊、右水邊、右岸外緣 (288 上的位置)
+def edges(m):
+    L=[];R=[]
+    for row in m:
+        i=np.where(np.convolve(row,np.ones(5),'same')>=5)[0]; L.append(i[0]); R.append(i[-1])
+    return [uniform_filter1d(np.array(v,float),21,mode='wrap') for v in (L,R)]
+def straighten(a):  # a: [沿河, 橫跨] -> 拉直、沿河方向無縫的 RGBA 河道層 (草的部分透明)
+    r,g,b=a[...,0],a[...,1],a[...,2]
+    wl,wr=edges(b>r+15); bl,br=edges((r>g+12)&(r>b+30))
+    x=np.arange(HI,dtype=float); out=np.zeros_like(a)
+    for y in range(HI):
+        src=np.interp(x,[0,BL0,WL0,WR0,BR0,HI-1],[0,min(bl[y],wl[y]-8),wl[y],wr[y],max(br[y],wr[y]+8),HI-1])
+        for c in range(3): out[y,:,c]=np.interp(src,x,a[y,:,c])
+    t=np.abs(np.arange(HI)-(HI-1)/2)/((HI-1)/2); w=np.clip(1.4-1.4*t,0,1); w=(w*w*(3-2*w))[:,None,None]
+    out=out*w+np.roll(out,HI//2,0)*(1-w)   # 沿河方向頭尾接得起來 (邊緣用錯開半格的版本)
+    al=np.clip(np.minimum(x-(BL0-14),(BR0+14)-x)/14,0,1); al=al*al*(3-2*al)   # 岸外 14 像素淡進草地
+    return np.dstack([out,np.broadcast_to(al,(HI,HI))])
+Vt=straighten(raw[(0,0)])                   # 直河 [沿 y, 橫 x]
+Ht=straighten(raw[(0,1)].transpose(1,0,2))  # 橫河 [沿 x, 橫 y] (保留原圖上岸看得到岸壁的透視)
+def over(layer): return layer[...,:3]*layer[...,3:]+G*(1-layer[...,3:])
+def samp(T,along,acr):
+    ok=(acr>=0)&(acr<=HI-1)
+    ch=[map_coordinates(T[...,c],[along%HI,np.clip(acr,0,HI-1)],order=1,mode='grid-wrap') for c in range(4)]
+    out=np.dstack(ch); out[...,3]*=ok; return out
+def corner(ev,eh):  # ev: N/S, eh: E/W; 圓心在兩個河口共用的那個角, 半徑半格
+    Cx=HI if eh=='E' else 0; Cy=0 if ev=='N' else HI
+    yy,xx=np.mgrid[0:HI,0:HI]+0.5
+    dx,dy=np.abs(xx-Cx),np.abs(yy-Cy); th=np.arctan2(dy,dx); off=np.hypot(dx,dy)-HI/2
+    sv=th*HI/2; sh=(np.pi/2-th)*HI/2
+    v=samp(Vt,(sv if ev=='N' else HI-sv)-0.5,HI/2+off*(1 if Cx==0 else -1)-0.5)
+    h=samp(Ht,(sh if eh=='W' else HI-sh)-0.5,HI/2+off*(1 if Cy==0 else -1)-0.5)
+    u=np.clip((th/(np.pi/2)-0.25)/0.5,0,1); wh=(u*u*(3-2*u))[...,None]
+    return over(v*(1-wh)+h*wh)
+fixed={'v_plain':(over(Vt),'NS'),'h_plain':(over(Ht.transpose(1,0,2)),'EW'),'grass':(G,'')}
+for ev in 'NS':
+    for eh in 'EW': fixed['c_'+ev.lower()+eh.lower()]=(corner(ev,eh),ev+eh)
+# 縮成 96 + 三組共用調色盤
+pal=Image.open(GROUND+'palette.png')
+tiles={n:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((OUT,OUT),Image.BOX).quantize(palette=pal,dither=Image.Dither.NONE).convert('RGB') for n,(a,c) in fixed.items()}
 conns={n:''.join(sorted(fixed[n][1],key='NESW'.index)) for n in tiles}
 for n,t in tiles.items(): t.save(f'tiles/{n}.png')
 json.dump(conns,open('tiles/connections.json','w'),indent=1,ensure_ascii=False)
@@ -86,7 +77,6 @@ def render(seed,cols=16,rows=10):
         for xx in range(cols):
             c=''.join(sorted(set(cells.get((xx,yy),'')),key='NESW'.index))
             choices=byc.get(c,['grass'])
-            if c=='NS': choices=choices+['v_plain','v_plain_f']*2  # 一般的直河出現多一點
             out.paste(tiles[rnd.choice(choices)],(xx*OUT,yy*OUT))
     # 少量點綴: 小草、偶爾一棵樹或灌木, 不放在河的格子上 (前後關係: 依腳底 y 畫)
     # 空地: 疊草地貼片 (隨機位置, 不壓到河/路的格子)

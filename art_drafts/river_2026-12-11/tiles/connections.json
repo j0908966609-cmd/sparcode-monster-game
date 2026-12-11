@@ -1,24 +1,9 @@
 {
  "v_plain": "NS",
  "h_plain": "EW",
- "c_ws_a": "SW",
+ "grass": "",
  "c_ne": "NE",
- "c_es_a": "ES",
- "c_ws_b": "SW",
- "t_new": "NEW",
- "t_esw": "ESW",
- "v_ford": "NS",
- "v_island": "NS",
- "v_bridge": "NS",
- "x_cross": "NESW",
- "v_plain_f": "NS",
- "h_plain_f": "EW",
- "c_ws_a_f": "ES",
- "c_ne_f": "NW",
- "c_es_a_f": "SW",
- "c_ws_b_f": "ES",
- "v_ford_f": "NS",
- "v_island_f": "NS",
- "v_bridge_f": "NS",
- "grass": ""
+ "c_nw": "NW",
+ "c_se": "ES",
+ "c_sw": "SW"
 }
