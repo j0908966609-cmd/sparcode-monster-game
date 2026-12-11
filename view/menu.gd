@@ -24,10 +24,10 @@ var notes := {}  # 城門每一排按鈕底下的說明 (Label)
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
 const HELP := [
-	["目標", "撐過 %d 個夜晚就贏，巨獸倒下就輸。"],
-	["白天", "跟著巨獸走，敲碎綠色晶簇撿養分，帶回巨獸身邊。"],
-	["蓋塔", "站上巨獸背上的方格，按 1～6 蓋塔，再按一次升級。"],
-	["夜晚", "怪會來咬巨獸，守在牠身邊清怪。"],
+	["目標", "撐過 %d 個夜晚就贏，戰車被攻破就輸。"],
+	["白天", "跟著戰車走，敲碎綠色晶簇撿養分，帶回戰車旁邊。"],
+	["蓋塔", "站上戰車上的方格，按 1～6 蓋塔，再按一次升級。"],
+	["夜晚", "怪會來攻擊戰車，守在旁邊清怪。"],
 	["升級", "升級選一張卡。武器滿級加上配對的被動，開寶箱就進化。"],
 	["共鳴", "待在金色圈裡，有 ◆ 的塔和武器互相加強。"],
 	["按鍵", "每個人的鍵在「操作和按鍵」那一頁。"],
@@ -468,11 +468,11 @@ func show_result() -> void:
 	var days: int = sim.day if won else sim.day - 1
 	var tone: Color = UI.BRIGHT if won else UI.BAD
 	var title: Label = p.get_child(0)
-	title.text = "過關！" if won else "巨獸倒下了"
+	title.text = "過關！" if won else "戰車被攻破了"
 	title.add_theme_color_override("font_color", tone)
 	title.add_theme_font_size_override("font_size", UI.HUGE)
 	p.get_child(1).color = tone
-	var sub := text("巨獸撐過了 %d 個夜晚，天亮了" % D.NIGHTS_TO_WIN if won else "倒在第 %d %s，離過關還差 %d 晚" % [sim.day, "晚" if sim.night else "天的白天", D.NIGHTS_TO_WIN - days], UI.TEXT)
+	var sub := text("戰車撐過了 %d 個夜晚，天亮了" % D.NIGHTS_TO_WIN if won else "倒在第 %d %s，離過關還差 %d 晚" % [sim.day, "晚" if sim.night else "天的白天", D.NIGHTS_TO_WIN - days], UI.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", UI.INK if won else UI.DIM)
 	p.add_child(sub)
@@ -525,7 +525,7 @@ func show_result() -> void:
 		none.add_theme_color_override("font_color", UI.DIM)
 		p.add_child(none)
 	else:
-		p.add_child(strip("背上的塔", built))
+		p.add_child(strip("車上的塔", built))
 
 	# 獸骨怎麼算的
 	var rule := ColorRect.new()
