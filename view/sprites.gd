@@ -219,6 +219,57 @@ const SHEETS := {
 	"v2_fx_hammer_evo": "res://assets/v2/fx_hammer_evo.png",
 	"v2_fx_whirlwind": "res://assets/v2/fx_whirlwind.png",
 	"v2_fx_whirlwind_evo": "res://assets/v2/fx_whirlwind_evo.png",
+	# 王國平原的 Gemini 美術 (示範地圖那套, assets/field/make_plains.py 烤好影子; 腳底在圖的正中間)
+	"g_amphora": "res://assets/field/wild/amphora.png",
+	"g_barrels": "res://assets/field/wild/barrels.png",
+	"g_beast_bones": "res://assets/field/wild/beast_bones.png",
+	"g_berry_basket": "res://assets/field/wild/berry_basket.png",
+	"g_bush_berry": "res://assets/field/wild/bush_berry.png",
+	"g_bush_big": "res://assets/field/wild/bush_big.png",
+	"g_bush_leafy": "res://assets/field/wild/bush_leafy.png",
+	"g_bush_round": "res://assets/field/wild/bush_round.png",
+	"g_bush_wide": "res://assets/field/wild/bush_wide.png",
+	"g_buttercups": "res://assets/field/wild/buttercups.png",
+	"g_camp_abandoned": "res://assets/field/wild/camp_abandoned.png",
+	"g_campfire_out": "res://assets/field/wild/campfire_out.png",
+	"g_cart_broken": "res://assets/field/wild/cart_broken.png",
+	"g_clover": "res://assets/field/wild/clover.png",
+	"g_crates": "res://assets/field/wild/crates.png",
+	"g_daisies": "res://assets/field/wild/daisies.png",
+	"g_fence_broken": "res://assets/field/wild/fence_broken.png",
+	"g_grass_big": "res://assets/field/wild/grass_big.png",
+	"g_grass_flower": "res://assets/field/wild/grass_flower.png",
+	"g_grass_low": "res://assets/field/wild/grass_low.png",
+	"g_grass_patch": "res://assets/field/wild/grass_patch.png",
+	"g_grass_s": "res://assets/field/wild/grass_s.png",
+	"g_grass_tall": "res://assets/field/wild/grass_tall.png",
+	"g_grass_weeds": "res://assets/field/wild/grass_weeds.png",
+	"g_graves": "res://assets/field/wild/graves.png",
+	"g_haystack": "res://assets/field/wild/haystack.png",
+	"g_herb": "res://assets/field/wild/herb.png",
+	"g_lavender": "res://assets/field/wild/lavender.png",
+	"g_log_fallen": "res://assets/field/wild/log_fallen.png",
+	"g_mossy_rock": "res://assets/field/wild/mossy_rock.png",
+	"g_mushrooms": "res://assets/field/wild/mushrooms.png",
+	"g_pillar_broken": "res://assets/field/wild/pillar_broken.png",
+	"g_poppies": "res://assets/field/wild/poppies.png",
+	"g_rocks_small": "res://assets/field/wild/rocks_small.png",
+	"g_scarecrow": "res://assets/field/wild/scarecrow.png",
+	"g_shrine": "res://assets/field/wild/shrine.png",
+	"g_signpost": "res://assets/field/wild/signpost.png",
+	"g_statue_broken": "res://assets/field/wild/statue_broken.png",
+	"g_stones_m": "res://assets/field/wild/stones_m.png",
+	"g_stones_s": "res://assets/field/wild/stones_s.png",
+	"g_stump": "res://assets/field/wild/stump.png",
+	"g_tree_dead": "res://assets/field/wild/tree_dead.png",
+	"g_tree_l": "res://assets/field/wild/tree_l.png",
+	"g_tree_m": "res://assets/field/wild/tree_m.png",
+	"g_tree_pine": "res://assets/field/wild/tree_pine.png",
+	"g_tree_s": "res://assets/field/wild/tree_s.png",
+	"g_tree_tall": "res://assets/field/wild/tree_tall.png",
+	"g_well": "res://assets/field/wild/well.png",
+	"g_wildflowers": "res://assets/field/wild/wildflowers.png",
+	"g_woodpile": "res://assets/field/wild/woodpile.png",
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
@@ -417,6 +468,74 @@ const LANDMARKS := {
 const LANDMARK_GAP := 760.0
 const LANDMARK_CHANCE := 45  # 每格幾 % 放一個
 const LANDMARK_ROAD := 330.0  # 離路至少這麼遠 (不和戰車、塔位搶)
+
+# 王國平原 (凱昀 12/12): 示範地圖那套 Gemini 的草、花、樹、小東西和 V2 混著放。建築、廢墟只用 V2,
+# 而且另外一層放得很開 (BUILDING_GAP), 房子才不會擠在一起; 樹另外長成一片一片的森林 (view/draw.gd 的 forests)
+const MIX_MAP := "王國平原"
+const BUILDING_GAP := 1500.0  # 沿著路每這麼長最多一棟
+const BUILDING_CHANCE := 55
+const FOREST_GAP := 900.0  # 沿著路每這麼長, 路的上下各最多一片森林
+const FOREST_CHANCE := 65
+const MIX_DECOR_CHANCE := 42  # 王國平原的路邊裝飾比別張地圖密 (凱昀 12/12: 畫面豐富一點)
+const MIX_DECOR_GAP := 150.0
+const MIX_LANDMARK_GAP := 540.0
+const MIX_LANDMARK_ROAD := 200.0  # 王國平原的地標可以離路近一點, 鏡頭才看得到
+const G_DECOR := [
+	{"sheet": "g_grass_s", "frame": Vector2i(54, 46), "scale": 1, "baked": true},
+	{"sheet": "g_grass_big", "frame": Vector2i(82, 68), "scale": 1, "baked": true},
+	{"sheet": "g_grass_tall", "frame": Vector2i(82, 68), "scale": 1, "baked": true},
+	{"sheet": "g_grass_weeds", "frame": Vector2i(82, 62), "scale": 1, "baked": true},
+	{"sheet": "g_grass_flower", "frame": Vector2i(52, 44), "scale": 1, "baked": true},
+	{"sheet": "g_grass_low", "frame": Vector2i(56, 42), "scale": 1, "baked": true},
+	{"sheet": "g_grass_patch", "frame": Vector2i(86, 62), "scale": 1, "baked": true},
+	{"sheet": "g_bush_round", "frame": Vector2i(88, 78), "scale": 1, "baked": true},
+	{"sheet": "g_bush_leafy", "frame": Vector2i(72, 62), "scale": 1, "baked": true},
+	{"sheet": "g_bush_berry", "frame": Vector2i(72, 66), "scale": 1, "baked": true},
+	{"sheet": "g_bush_big", "frame": Vector2i(94, 80), "scale": 1, "baked": true},
+	{"sheet": "g_bush_wide", "frame": Vector2i(88, 66), "scale": 1, "baked": true},
+	{"sheet": "g_daisies", "frame": Vector2i(60, 52), "scale": 1, "baked": true},
+	{"sheet": "g_poppies", "frame": Vector2i(60, 52), "scale": 1, "baked": true},
+	{"sheet": "g_buttercups", "frame": Vector2i(58, 50), "scale": 1, "baked": true},
+	{"sheet": "g_wildflowers", "frame": Vector2i(64, 56), "scale": 1, "baked": true},
+	{"sheet": "g_clover", "frame": Vector2i(60, 46), "scale": 1, "baked": true},
+	{"sheet": "g_lavender", "frame": Vector2i(58, 52), "scale": 1, "baked": true},
+	{"sheet": "g_herb", "frame": Vector2i(36, 34), "scale": 1, "baked": true},
+	{"sheet": "g_stones_s", "frame": Vector2i(48, 38), "scale": 1, "baked": true},
+	{"sheet": "g_stones_m", "frame": Vector2i(58, 46), "scale": 1, "baked": true},
+	{"sheet": "g_mossy_rock", "frame": Vector2i(66, 54), "scale": 1, "baked": true},
+	{"sheet": "g_stump", "frame": Vector2i(48, 44), "scale": 1, "baked": true},
+	{"sheet": "g_log_fallen", "frame": Vector2i(76, 50), "scale": 1, "baked": true},
+	{"sheet": "g_mushrooms", "frame": Vector2i(36, 36), "scale": 1, "baked": true},
+	{"sheet": "g_rocks_small", "frame": Vector2i(50, 42), "scale": 1, "baked": true},
+]
+const G_LANDMARKS := [
+	{"sheet": "g_amphora", "frame": Vector2i(46, 44), "scale": 1, "baked": true},
+	{"sheet": "g_barrels", "frame": Vector2i(64, 62), "scale": 1, "baked": true},
+	{"sheet": "g_beast_bones", "frame": Vector2i(204, 164), "scale": 1, "baked": true},
+	{"sheet": "g_berry_basket", "frame": Vector2i(42, 44), "scale": 1, "baked": true},
+	{"sheet": "g_camp_abandoned", "frame": Vector2i(134, 118), "scale": 1, "baked": true},
+	{"sheet": "g_campfire_out", "frame": Vector2i(56, 48), "scale": 1, "baked": true},
+	{"sheet": "g_cart_broken", "frame": Vector2i(116, 100), "scale": 1, "baked": true},
+	{"sheet": "g_crates", "frame": Vector2i(68, 66), "scale": 1, "baked": true},
+	{"sheet": "g_fence_broken", "frame": Vector2i(84, 58), "scale": 1, "baked": true},
+	{"sheet": "g_graves", "frame": Vector2i(106, 92), "scale": 1, "baked": true},
+	{"sheet": "g_haystack", "frame": Vector2i(92, 86), "scale": 1, "baked": true},
+	{"sheet": "g_pillar_broken", "frame": Vector2i(54, 50), "scale": 1, "baked": true},
+	{"sheet": "g_scarecrow", "frame": Vector2i(92, 96), "scale": 1, "baked": true},
+	{"sheet": "g_shrine", "frame": Vector2i(94, 108), "scale": 1, "baked": true},
+	{"sheet": "g_signpost", "frame": Vector2i(62, 70), "scale": 1, "baked": true},
+	{"sheet": "g_statue_broken", "frame": Vector2i(102, 130), "scale": 1, "baked": true},
+	{"sheet": "g_well", "frame": Vector2i(90, 94), "scale": 1, "baked": true},
+	{"sheet": "g_woodpile", "frame": Vector2i(82, 72), "scale": 1, "baked": true},
+	{"sheet": "g_tree_dead", "frame": Vector2i(170, 176), "scale": 1, "baked": true},
+]
+const G_TREES := [
+	{"sheet": "g_tree_m", "frame": Vector2i(256, 246), "scale": 1, "baked": true},
+	{"sheet": "g_tree_l", "frame": Vector2i(302, 276), "scale": 1, "baked": true},
+	{"sheet": "g_tree_tall", "frame": Vector2i(174, 208), "scale": 1, "baked": true},
+	{"sheet": "g_tree_s", "frame": Vector2i(144, 152), "scale": 1, "baked": true},
+	{"sheet": "g_tree_pine", "frame": Vector2i(160, 180), "scale": 1, "baked": true},
+]
 
 # 介面上資源的小圖 (16×16)
 const RESOURCE_ICONS := {

@@ -137,22 +137,30 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 # 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
 # 畫得淡、偏草地的顏色: 它們是背景, 不能和可以敲的樹、石頭、晶簇搶
 static func decor(g: Game, view: Rect2) -> void:
+	var mix := g.sim.map == Sprites.MIX_MAP
+	if mix:
+		buildings(g, view.grow(200.0))
 	landmarks(g, view.grow(160.0))
-	var gap := Sprites.DECOR_GAP
+	var gap := Sprites.MIX_DECOR_GAP if mix else Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
 	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
 		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 			var h := absi(hash(Vector2i(cx, cy)))
-			if h % 100 >= Sprites.DECOR_CHANCE:
+			if h % 100 >= (Sprites.MIX_DECOR_CHANCE if mix else Sprites.DECOR_CHANCE):
 				continue
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
-			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
+			if absf(at.y - road) < 110.0 or Ground.in_water(at, 30.0) or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
+				continue
+			if mix and h / 3 % 2 == 0:  # 王國平原: 一半用 Gemini 的 (影子已經烤在圖上, 照原色畫)
+				Sprites.put(g, Sprites.pick({"d": Sprites.G_DECOR[h / 13 % Sprites.G_DECOR.size()]}, "d"), at, h / 7 % 2 == 0)
 				continue
 			var set: Array = Sprites.DECOR_BY_MAP.get(g.sim.map, [])
 			if not set.is_empty():  # V2: 每張地圖自己的一組, 照原色畫 (稍微淡一點, 不和怪、道具搶)
 				Sprites.put(g, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at, h / 7 % 2 == 0, DECOR_V2_TINT)
 				continue
 			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
+	if mix:
+		forests(g, view.grow(240.0))
 
 
 # 野外地標 (V2 的廢墟、木桶、墓地、骸骨…): 比裝飾稀疏很多, 離路遠, 照位置決定放不放、放哪個, 每次都一樣
@@ -160,7 +168,7 @@ static func landmarks(g: Game, view: Rect2) -> void:
 	var set: Array = Sprites.LANDMARKS.get(g.sim.map, [])
 	if set.is_empty():
 		return
-	var gap := Sprites.LANDMARK_GAP
+	var gap := Sprites.MIX_LANDMARK_GAP if g.sim.map == Sprites.MIX_MAP else Sprites.LANDMARK_GAP
 	var road := g.sim.beast.y + 75.0
 	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
 		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
@@ -168,14 +176,95 @@ static func landmarks(g: Game, view: Rect2) -> void:
 			if h % 100 >= Sprites.LANDMARK_CHANCE:
 				continue
 			var at := (Vector2(cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0, cy + 0.25 + 0.5 * float(h / 9700 % 89) / 89.0) * gap).round()
-			if absf(at.y - road) < Sprites.LANDMARK_ROAD or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < (D.MUD_REACH + 90.0) ** 2):
+			if absf(at.y - road) < (Sprites.MIX_LANDMARK_ROAD if g.sim.map == Sprites.MIX_MAP else Sprites.LANDMARK_ROAD) or Ground.in_water(at, 120.0) or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < (D.MUD_REACH + 90.0) ** 2):
 				continue
-			var img := Sprites.pick({"d": set[h / 13 % set.size()]}, "d")
+			var entry: Dictionary = set[h / 13 % set.size()]
+			if g.sim.map == Sprites.MIX_MAP:  # 王國平原: 建築另外放 (buildings), 其他的一半換成 Gemini 的
+				if h / 3 % 2 == 0:
+					Sprites.put(g, Sprites.pick({"d": Sprites.G_LANDMARKS[h / 13 % Sprites.G_LANDMARKS.size()]}, "d"), at, h / 7 % 2 == 0)
+					continue
+				if building(entry):
+					continue
+			var img := Sprites.pick({"d": entry}, "d")
 			if img.is_empty():
 				continue
 			var size := Sprites.dims(img)
 			Units.oval(g, at + Vector2(0, -2), size.x * 0.42, size.x * 0.1, Color(0, 0, 0, 0.18))
 			Sprites.put(g, img, at, h / 7 % 2 == 0, LANDMARK_TINT)
+
+
+static func building(entry: Dictionary) -> bool:
+	return String(entry.sheet).contains("ruin")
+
+
+# 王國平原的路邊第 cx 段有沒有建築 (V2 的廢墟): 每 BUILDING_GAP 最多一棟, 房子才不會擠在一起; 沒有回傳 INF
+static func building_at(cx: int, road: float) -> Vector2:
+	var h := absi(hash(Vector2i(cx, 41)))
+	if h % 100 >= Sprites.BUILDING_CHANCE:
+		return Vector2.INF
+	var side := 1.0 if h / 7 % 2 == 0 else -1.0
+	var at := Vector2((cx + 0.3 + 0.4 * float(h / 100 % 97) / 97.0) * Sprites.BUILDING_GAP, road + side * (240.0 + 70.0 * float(h / 9700 % 89) / 89.0)).round()
+	return Vector2.INF if Ground.in_water(at, 150.0) else at
+
+
+static var ruins: Array = []  # LANDMARKS 王國平原裡的建築 (第一次用到時挑出來)
+
+
+static func buildings(g: Game, view: Rect2) -> void:
+	if ruins.is_empty():
+		ruins = Sprites.LANDMARKS.get(Sprites.MIX_MAP, []).filter(building)
+		if ruins.is_empty():
+			return
+	var road := g.sim.beast.y + 75.0
+	for cx in range(floori(view.position.x / Sprites.BUILDING_GAP), ceili(view.end.x / Sprites.BUILDING_GAP)):
+		var at := building_at(cx, road)
+		if at == Vector2.INF:
+			continue
+		var h := absi(hash(Vector2i(cx, 43)))
+		var img := Sprites.pick({"d": ruins[h % ruins.size()]}, "d")
+		if img.is_empty():
+			continue
+		var size := Sprites.dims(img)
+		Units.oval(g, at + Vector2(0, -2), size.x * 0.42, size.x * 0.1, Color(0, 0, 0, 0.18))
+		Sprites.put(g, img, at, h / 7 % 2 == 0, LANDMARK_TINT)
+
+
+# 王國平原的森林: 路的上下每 FOREST_GAP 一段, 有一半會長一片 (幾棵到十來棵擠在一起), 有的只是一棵;
+# 離路至少 FOREST_ROAD, 不長在水裡、建築旁邊。樹照腳底由上往下畫, 前面的才蓋得住後面的
+const FOREST_ROAD := 160.0
+
+
+static func forests(g: Game, view: Rect2) -> void:
+	var road := g.sim.beast.y + 75.0
+	var gap := Sprites.FOREST_GAP
+	var kinds: Array = Sprites.G_TREES + Sprites.TREES.get(Sprites.MIX_MAP, [])
+	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
+		for side in [-1, 1]:
+			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 53)))
+			if h % 100 >= Sprites.FOREST_CHANCE:
+				continue
+			var center := Vector2((cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0) * gap, road + side * (250.0 + 80.0 * float(h / 9700 % 89) / 89.0))
+			var count := 1 if h / 11 % 4 == 0 else 5 + h / 13 % 7
+			var spots: Array[Vector2] = []
+			for i in count * 2:  # 多試幾次, 太擠、在水裡、在路上、在建築旁的不要
+				if spots.size() >= count:
+					break
+				var k := absi(hash(Vector2i(h, i)))
+				var r := 170.0 * sqrt(float(k % 1000) / 1000.0)
+				var at := (center + Vector2.from_angle(float(k / 1000 % 628) / 100.0) * Vector2(r * 1.3, r * 0.7)).round()
+				if absf(at.y - road) < FOREST_ROAD or Ground.in_water(at, 60.0) or spots.any(func(o: Vector2) -> bool: return o.distance_to(at) < 62.0):
+					continue
+				var c := floori(at.x / Sprites.BUILDING_GAP)
+				if [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
+					continue
+				spots.append(at)
+			spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
+			for at in spots:
+				var k := absi(hash(Vector2i(at)))
+				var img := Sprites.pick({"d": kinds[k % kinds.size()]}, "d")
+				if not img.is_empty() and not img.get("baked", false):  # V2 的樹沒有烤影子, 腳底在 at 下面 18
+					Units.oval(g, at + Vector2(0, 18), 26.0, 7.0, Color(0, 0, 0, 0.22))
+				Sprites.put(g, img, at, k / 7 % 2 == 0)
 
 
 const LANDMARK_TINT := Color(0.88, 0.88, 0.86)  # 稍微暗一點, 退到背景
