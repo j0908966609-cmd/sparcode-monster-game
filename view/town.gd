@@ -48,7 +48,7 @@ func _ready() -> void:
 	title.position = Vector2(24, 16)
 	scene.add_child(title)
 	var lore := Label.new()
-	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著巨獸出征，帶回國民和木頭、石頭，重建王城。"
+	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著戰車出征，帶回國民和木頭、石頭，重建王城。"
 	lore.add_theme_font_size_override("font_size", 16)
 	lore.add_theme_color_override("font_color", Color("b8b0c8"))
 	lore.position = Vector2(120, 30)
@@ -177,10 +177,7 @@ func paint() -> void:
 	var s := scene.size
 	var font := ThemeDB.fallback_font
 	var gy := ground_y()
-	scene.draw_rect(Rect2(Vector2.ZERO, s), Color("2b2540"))  # 天空
-	for i in 8:  # 遠山: 跟著走的速度慢一點, 看起來比較遠
-		var hx := i * 420.0 - fmod(view_x * 0.3, 420.0) - 200.0
-		scene.draw_colored_polygon(PackedVector2Array([Vector2(hx, gy), Vector2(hx + 210, s.y * 0.42), Vector2(hx + 420, gy)]), Color("3a3352"))
+	sky(s, gy)
 	scene.draw_rect(Rect2(0, gy, s.x, s.y - gy), Color("4d5e38"))  # 地面
 	var use_art := art()
 	if use_art:
@@ -193,6 +190,7 @@ func paint() -> void:
 				prop("路" if row == 0 else "草地", Vector2(x, gy + (row + 0.5) * px))
 				x += px
 			row += 1
+		lawn(s, gy + px)
 		var tx := 120.0
 		while tx < D.TOWN_W:  # 背景的樹
 			if absf(tx - view_x - s.x / 2.0) < s.x:
@@ -226,6 +224,107 @@ func paint() -> void:
 	# 旁邊建築的提示
 	if here != "":
 		hint_box(here, s)
+
+
+# 天空和遠景: 由上往下變亮的夜空、星星、月亮、飄過的雲, 再來是兩層剪影 (遠山、失落王國的廢墟城牆)。
+# 越遠的層跟著國王走得越慢, 看起來有深度。全部用程式畫, 不用素材圖
+const SKY_TOP := Color("120e22")
+const SKY_LOW := Color("3a2d55")
+const FAR_HILLS := Color("2a2342")
+const RUINS := Color("1d182f")
+const WINDOW := Color("ffb347")
+
+
+func sky(s: Vector2, gy: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var bands := 14
+	for i in bands:  # 一條一條的色帶 (像素風, 不做平滑漸層)
+		var y0 := gy * i / bands
+		scene.draw_rect(Rect2(0, y0, s.x, gy / bands + 1.0), SKY_TOP.lerp(SKY_LOW, pow(float(i) / (bands - 1), 1.4)))
+	for i in 90:  # 星星: 固定位置 (跟著走得很慢), 有的一閃一閃
+		var h := absi(hash(i * 7919))
+		var x := fposmod(float(h % 4000) - view_x * 0.05, 4000.0) * s.x / 1600.0 - s.x * 0.1
+		var y := float(h / 4000 % 1000) / 1000.0 * gy * 0.62
+		var twinkle := 0.55 + 0.45 * sin(now * (1.0 + (h % 7) * 0.4) + h % 100)
+		var size := 3.0 if h % 11 == 0 else 2.0
+		scene.draw_rect(Rect2(x, y, size, size), Color(1.0, 0.95, 0.85, twinkle * (0.5 + 0.5 * (1.0 - y / gy))))
+	var moon := Vector2(s.x * 0.78 - view_x * 0.02, gy * 0.2)  # 月亮: 外面兩圈光暈, 右上角缺一塊 (上弦月)
+	scene.draw_circle(moon, 70.0, Color(1.0, 0.9, 0.7, 0.05))
+	scene.draw_circle(moon, 48.0, Color(1.0, 0.9, 0.7, 0.08))
+	scene.draw_circle(moon, 30.0, Color("f4e6c4"))
+	scene.draw_circle(moon + Vector2(12, -8), 26.0, SKY_TOP.lerp(SKY_LOW, 0.25))
+	scene.draw_rect(Rect2(moon + Vector2(-14, 4), Vector2(6, 6)), Color("d8c8a4"))  # 坑
+	scene.draw_rect(Rect2(moon + Vector2(-20, -8), Vector2(4, 4)), Color("d8c8a4"))
+	for i in 5:  # 雲: 細長的幾段, 慢慢往左飄
+		var w := 180.0 + (i * 53) % 120
+		var x := fposmod(i * 470.0 - now * (6.0 + i) - view_x * 0.1, s.x + 600.0) - 300.0
+		var y := gy * (0.12 + 0.09 * i)
+		scene.draw_rect(Rect2(x, y, w, 8), Color(0.55, 0.45, 0.7, 0.16))
+		scene.draw_rect(Rect2(x + w * 0.2, y - 6, w * 0.5, 6), Color(0.55, 0.45, 0.7, 0.12))
+	var far := PackedVector2Array([Vector2(0, gy)])  # 遠山: 鋸齒的稜線
+	var step := 60.0
+	var x0 := -fposmod(view_x * 0.15, step) - step
+	var k := floori(view_x * 0.15 / step) - 1
+	var x := x0
+	while x < s.x + step * 2.0:
+		var h := absi(hash(k * 31))
+		far.append(Vector2(x, gy * (0.42 + 0.14 * float(h % 100) / 100.0 + 0.06 * sin(k * 0.7))))
+		x += step
+		k += 1
+	far.append(Vector2(x, gy))
+	scene.draw_colored_polygon(far, FAR_HILLS)
+	var w0 := 70.0  # 失落王國的廢墟: 高低不一的塔和斷掉的城牆, 有幾扇窗還亮著
+	var j := floori(view_x * 0.35 / w0) - 1
+	var bx := -fposmod(view_x * 0.35, w0) - w0
+	while bx < s.x + w0:
+		var h := absi(hash(j * 131 + 17))
+		var wide := w0 * (0.55 + 0.4 * float(h % 10) / 10.0)
+		var tall := gy * (0.1 + 0.22 * float(h / 10 % 100) / 100.0)
+		if h % 5 == 0:
+			tall *= 0.45  # 斷牆
+		var top := gy - tall
+		scene.draw_rect(Rect2(bx, top, wide, tall), RUINS)
+		if h % 3 == 0:  # 尖頂
+			scene.draw_colored_polygon(PackedVector2Array([Vector2(bx - 4, top), Vector2(bx + wide / 2.0, top - wide * 0.7), Vector2(bx + wide + 4, top)]), RUINS)
+		elif h % 3 == 1:  # 城垛
+			for c in int(wide / 14.0):
+				scene.draw_rect(Rect2(bx + c * 14.0, top - 8, 8, 8), RUINS)
+		else:  # 塌了一角
+			scene.draw_colored_polygon(PackedVector2Array([Vector2(bx, top), Vector2(bx + wide * 0.6, top), Vector2(bx, top - 18)]), RUINS)
+		if h % 4 == 0 and tall > 60.0:
+			var lit := 0.7 + 0.3 * sin(now * 1.7 + j)
+			scene.draw_rect(Rect2(bx + wide * 0.4, top + tall * 0.3, 6, 8), Color(WINDOW, 0.55 * lit))
+		bx += wide + w0 * 0.15
+		j += 1
+	scene.draw_rect(Rect2(0, gy - 14, s.x, 14), Color(0.11, 0.08, 0.16, 0.6))  # 地平線上一層霧
+
+
+# 路下面的草地: 夜裡越往下越暗, 撒草叢、小花、小石頭 (跟著國王走, 和建築同速)
+func lawn(s: Vector2, top: float) -> void:
+	var rows := 6
+	for i in rows:
+		var y0 := top + (s.y - top) * i / rows
+		scene.draw_rect(Rect2(0, y0, s.x, (s.y - top) / rows + 1.0), Color(0.06, 0.04, 0.12, 0.25 + 0.08 * i))
+	var cell := 46.0
+	var c0 := floori(view_x / cell) - 1
+	for c in range(c0, c0 + int(s.x / cell) + 3):
+		for r in 4:
+			var h := absi(hash(Vector2i(c, r)))
+			if h % 3 != 0:
+				continue
+			var at := Vector2(c * cell - view_x + float(h % 37), top + 18.0 + r * (s.y - top - 30.0) / 4.0 + float(h / 37 % 17))
+			if at.y > s.y - 6.0:
+				continue
+			match h / 7 % 4:
+				0, 1:  # 草叢: 三根往上的短線
+					for k in 3:
+						scene.draw_rect(Rect2(at + Vector2(k * 4 - 4, -6 + absi(k - 1) * 2), Vector2(2, 6 - absi(k - 1) * 2)), Color("2f5a2a"))
+				2:  # 小花
+					scene.draw_rect(Rect2(at, Vector2(3, 3)), Color("d8b8e8") if h % 2 == 0 else Color("f0d890"))
+					scene.draw_rect(Rect2(at + Vector2(1, 3), Vector2(1, 3)), Color("2f5a2a"))
+				3:  # 小石頭
+					scene.draw_rect(Rect2(at, Vector2(6, 4)), Color("5a5a66"))
+					scene.draw_rect(Rect2(at, Vector2(3, 2)), Color("7a7a88"))
 
 
 func draw_king(kx: float, gy: float) -> void:

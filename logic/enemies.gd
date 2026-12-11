@@ -257,6 +257,8 @@ static func move(s: Sim, delta: float) -> void:
 			if e.kind == "竊食蟲" and s.carried > 0:
 				e.loot = mini(s.carried, D.THIEF_TAKE)
 				s.carried -= e.loot
+				s.bursts.append([e.pos, 40.0, Color(0.55, 1.0, 0.6), 0.5, "偷"])  # 畫面: 養分從英雄身上飛到牠身上
+				s.sounds.append("steal")
 		elif target == s.beast and e.pos.distance_to(aim) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
@@ -339,6 +341,9 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if e.hp <= 0.0:
 		return  # 已經死了 (同一次攻擊打到兩次), 不要再算一次擊殺和掉落
 	if e.kind == "鐵殼蟲":
+		if amount < D.SHELL_ARMOR * 1.5 and e.flash <= 0.0:  # 小傷害被殼擋掉: 冒火花、鏗一聲 (同一隻剛被打過就不再冒)
+			s.bursts.append([e.pos, 18.0, Color(0.9, 0.9, 1.0), 0.2, "鐵殼"])
+			s.sounds.append("clank")
 		amount = maxf(1.0, amount - D.SHELL_ARMOR)
 	e.hp -= amount
 	e.flash = 0.1
@@ -356,6 +361,8 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 		for i in e.loot:  # 竊食蟲偷的養分掉回地上
 			s.orbs.append(e.pos + Vector2(s.rng.randf_range(-16, 16), s.rng.randf_range(-16, 16)))
 		if e.kind == "爆囊蟲":
+			s.bursts.append([e.pos, 60.0, Color(0.6, 0.9, 0.3), 0.4, "爆囊"])
+			s.sounds.append("splat")
 			for i in D.POD_BOLTS:
 				var b := Sim.Bolt.new()
 				b.pos = e.pos

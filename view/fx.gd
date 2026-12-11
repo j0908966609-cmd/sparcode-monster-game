@@ -7,6 +7,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
+const UI := preload("res://view/ui.gd")
 const Draw := preload("res://view/draw.gd")
 const Sprites := preload("res://view/sprites.gd")
 
@@ -89,6 +90,7 @@ var bit_next := 0
 var bit_alive := 0
 
 var path := PackedVector2Array()  # 畫電用的暫存
+var hero_at := Vector2.INF  # 這一幀英雄在哪 (竊食蟲偷東西的光從這裡飛出去)
 var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
 var hurt_t := 0.0
 var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
@@ -155,6 +157,7 @@ func clear(sim: Sim) -> void:
 
 func take(g: Game) -> void:
 	var sim := g.sim
+	hero_at = sim.hero
 	for s in sim.shots:
 		add_shot(s[0], s[1], s[2] if s.size() > 2 else "")
 	for b in sim.bursts:
@@ -241,6 +244,8 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 			s.life = clampf(dist / 1500.0, 0.07, 0.2)
 		"冰霜塔":
 			s.life = clampf(dist / 1100.0, 0.08, 0.25)
+		"十字弩":
+			s.life = clampf(dist / 1500.0, 0.12, 0.24)
 		"長矛":
 			s.life = 0.24
 		"迴旋鏢":
@@ -325,6 +330,31 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			b.life = 0.7
 		"落雷":
 			b.life = 0.3
+		"偷":  # 竊食蟲偷到養分: 一串綠光從英雄身上飛到牠身上
+			b.life = 0.5
+			if hero_at != Vector2.INF:
+				for i in 6:
+					emit(GLINT, hero_at + Vector2(randf_range(-10, 10), randf_range(-24, 0)), (pos - hero_at) / 0.35 + Vector2(randf_range(-40, 40), randf_range(-40, 40)), 0.35, 7.0, Color("8cff7a"))
+		"鐵殼":  # 小傷害被殼擋掉: 一小撮白色火花
+			b.life = 0.2
+			for i in 3:
+				emit(GLINT, pos + Vector2(randf_range(-6, 6), randf_range(-14, -4)), Vector2(randf_range(-110, 110), randf_range(-150, -60)), 0.22, 4.0, Color("fff3c8"))
+		"爆囊":  # 爆囊蟲爆開: 一灘黃綠的濺液
+			b.life = 0.4
+			for i in 8:
+				var a := TAU * i / 8.0 + randf_range(-0.2, 0.2)
+				emit(SHARD, pos, Vector2.from_angle(a) * randf_range(90, 170), randf_range(0.25, 0.4), 6.0, VENOM if i % 2 == 0 else Color("c8ff6a"))
+		"震地錘":  # 揚起的土和碎石往外噴
+			b.life = 0.5 if b.big else 0.4
+			for i in (10 if b.big else 6):
+				var a := b.seed + TAU * i / (10.0 if b.big else 6.0) + randf_range(-0.2, 0.2)
+				emit(SHARD if i % 2 == 0 else SMOKE, pos + Vector2.from_angle(a) * r * 0.3, Vector2.from_angle(a) * randf_range(120, 220) + Vector2(0, -60), randf_range(0.3, 0.5), 6.0 if i % 2 == 0 else 14.0, Color("8a7258") if i % 2 == 0 else Color(0.6, 0.52, 0.42, 0.5))
+		"旋風":  # 葉子和沙塵被捲進中間
+			b.life = 0.7 if b.big else 0.55
+			for i in (9 if b.big else 6):
+				var a := b.seed + TAU * i / (9.0 if b.big else 6.0)
+				var from := pos + Vector2.from_angle(a) * r * randf_range(0.7, 1.0)
+				emit(GLINT if i % 3 > 0 else SHARD, from, (pos - from) / 0.45 + Vector2.from_angle(a + PI / 2.0) * 160.0, 0.45, 5.0, Color("bfe6d8") if i % 3 > 0 else Color("7fae5a"))
 	rings.append(b)
 
 
@@ -642,6 +672,14 @@ func draw_fly(g: Game, s: Shot) -> void:
 				g.draw_line(at - dir * 24.0, at + dir * 2.0, WOOD, 3.0)
 				g.draw_line(at - dir * 27.0, at - dir * 19.0, Color("e8e2d0"), 7.0)
 				spike(g, at, angle, 12.0, 6.0, GOLD if s.big else STEEL)
+		"十字弩":  # 弩箭: 粗短的木桿、鐵頭、後面兩片尾羽; 八方弩多一道金色的拖尾
+			var trail := 70.0 if s.big else 40.0
+			g.draw_line(at - dir * trail, at - dir * 8.0, Color(GOLD if s.big else Color("e8e2d0"), 0.4 * (1.0 - t * 0.5)), 4.0 if s.big else 3.0)
+			g.draw_line(at - dir * 26.0, at, Color("3a2416"), 7.0)  # 素材包的箭不會轉向, 弩箭一律用程式畫才看得出往哪飛
+			g.draw_line(at - dir * 26.0, at, WOOD, 4.0)
+			for side: float in [-1.0, 1.0]:
+				g.draw_line(at - dir * 26.0, at - dir * 18.0 + dir.orthogonal() * side * 7.0, Color("c8402a") if s.big else Color("e8e2d0"), 3.0)
+			spike(g, at + dir * 4.0, angle, 13.0, 8.0, GOLD if s.big else STEEL)
 		"冰霜塔":
 			g.draw_line(at - dir * 34.0, at - dir * 4.0, Color(ICE, 0.45), 6.0)
 			if not sprite_shot(g, s.tag, at, dir):
@@ -831,6 +869,51 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 			dot(g, at, r, Color(0.8, 0.7, 1.0, 0.16 * fade))
 			g.draw_arc(at, r, 0, TAU, 9, Color(1, 1, 1, fade), 3.0)
 			g.draw_arc(at, r * 0.8, b.seed, b.seed + TAU, 7, Color(Color("b98cff"), fade), 3.0)
+		"震地錘":  # 錘子敲地: 貼地壓扁的土色震波, 中間一圈亮白; 地裂多兩圈和往外裂開的地縫
+			g.draw_set_transform(at + Vector2(0, 10), 0, Vector2(1, 0.5))
+			var r := b.r * (0.25 + 0.75 * grow)
+			g.draw_circle(Vector2.ZERO, r, Color(0.45, 0.33, 0.2, 0.22 * fade))
+			g.draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(Color("d8c49a"), 0.85 * fade), 6.0)
+			if t < 0.3:
+				g.draw_circle(Vector2.ZERO, b.r * 0.35, Color(1.0, 0.96, 0.85, 0.5 * (1.0 - t / 0.3)))
+			if b.big:
+				for i in 2:
+					var lag := clampf(t * 1.3 - 0.15 * (i + 1), 0.0, 1.0)
+					g.draw_arc(Vector2.ZERO, b.r * (0.2 + 0.9 * ease_out(lag)), 0, TAU, 40, Color(Color("b08a5a"), 0.7 * (1.0 - lag)), 4.0)
+			g.draw_set_transform(Vector2.ZERO)
+			if b.big:
+				for i in 6:
+					var a := b.seed + TAU * i / 6.0
+					var tip := Vector2.from_angle(a) * Vector2(1, 0.5) * b.r * (0.4 + 0.6 * grow)
+					jag(at + Vector2(0, 10), at + Vector2(0, 10) + tip, b.seed + i, 7.0)
+					g.draw_polyline(path, Color(0.22, 0.14, 0.08, 0.85 * fade), 3.0)
+					g.draw_polyline(path, Color(1.0, 0.6, 0.25, 0.5 * fade), 1.0)
+		"旋風":  # 三四道轉著往中間收的弧, 中間一團淡綠的風; 龍捲多一道往上的漏斗
+			var spin := now * (14.0 if b.big else 11.0) + b.seed
+			var r := b.r * (1.0 - 0.35 * grow)
+			dot(g, at, r, Color(0.75, 0.92, 0.85, 0.08 * fade))
+			for i in (4 if b.big else 3):
+				var a := spin + TAU * i / (4.0 if b.big else 3.0)
+				var rr := r * (0.45 + 0.18 * i)
+				g.draw_arc(at, rr, a, a + 2.2, 16, Color(Color("dff5ec"), 0.75 * fade), 4.0 - i * 0.6)
+				g.draw_arc(at, rr * 0.85, a + 0.6, a + 1.8, 12, Color(Color("8fc9b4"), 0.6 * fade), 3.0)
+			if b.big:
+				for k in 5:
+					var y := -k * 22.0
+					var w := r * (0.25 + 0.12 * k)
+					var a := spin * 1.3 + k
+					g.draw_set_transform(at + Vector2(sin(now * 6.0 + k) * 4.0, y), 0, Vector2(1, 0.35))
+					g.draw_arc(Vector2.ZERO, w, a, a + 4.0, 18, Color(Color("dff5ec"), 0.55 * fade), 4.0)
+					g.draw_set_transform(Vector2.ZERO)
+		"偷":  # 牠頭上亮一圈綠光
+			g.draw_arc(at + Vector2(0, -10), b.r * (0.5 + 0.5 * grow), 0, TAU, 20, Color(Color("8cff7a"), fade), 3.0)
+		"鐵殼":
+			g.draw_arc(at + Vector2(0, -8), b.r * (0.4 + 0.6 * grow), 0, TAU, 12, Color(1, 1, 1, 0.8 * fade), 2.0)
+		"爆囊":  # 地上一灘濺開的酸液, 慢慢褪掉
+			g.draw_set_transform(at + Vector2(0, 8), 0, Vector2(1, 0.5))
+			g.draw_circle(Vector2.ZERO, b.r * (0.4 + 0.6 * grow), Color(0.45, 0.75, 0.2, 0.35 * fade))
+			g.draw_arc(Vector2.ZERO, b.r * (0.5 + 0.7 * grow), 0, TAU, 24, Color(Color("c8ff6a"), 0.8 * fade), 3.0)
+			g.draw_set_transform(Vector2.ZERO)
 		"落點":  # 雷打到地上的那一下
 			g.draw_set_transform(at + Vector2(0, 6), 0, Vector2(1, 0.45))
 			g.draw_circle(Vector2.ZERO, b.r * (0.5 + 0.5 * grow), Color(b.color, 0.6 * fade))
@@ -935,22 +1018,20 @@ func beast_bar(g: Game) -> void:
 
 # 傷害數字: 一般的小而淡, 只有大傷害 (100 以上) 又大又紅; 往上飄一小段, 最後淡掉
 func draw_nums(g: Game) -> void:
-	var font := ThemeDB.fallback_font
 	for n in nums:
 		var t := n.age / NUM_LIFE
 		var alpha := clampf((1.0 - t) * 2.5, 0.0, 1.0)
-		var size := 16
+		var size := UI.PIXEL  # 像素字: 字級用一個字的格數 (12) 的倍數, 數字才清楚
 		var color := Color(1, 1, 1, 0.7)  # 一般的傷害: 小而淡, 不搶怪和角色
 		if n.amount >= 100.0:  # 只有大傷害醒目, 跳出來時放大一下
-			size = 22 if n.bump <= 0.0 else 25
+			size = UI.TEXT if n.bump <= 0.0 else UI.HEAD
 			color = Color("ff7a3a")
 		elif n.amount >= 40.0:
-			size = 18
+			size = UI.SMALL
 			color = Color(1.0, 0.82, 0.45, 0.85)
 		alpha *= color.a
 		var at := n.pos + Vector2(-size * 0.3 * n.text.length(), -24.0 * ease_out(t))
-		g.draw_string_outline(font, at, n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0.07, 0.05, 0.1, alpha))
-		g.draw_string(font, at, n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(color, alpha))
+		UI.outlined(g, at, n.text, size, Color(color, alpha))
 
 
 # 英雄受傷: 畫面四邊往內淡掉的紅

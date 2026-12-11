@@ -140,7 +140,7 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	UI.label(c, Vector2(x + 20, ny + 23), "身上", UI.SMALL, UI.DIM)
 	UI.label(c, Vector2(x + 58, ny + 24), str(sim.carried), UI.TEXT, UI.FOOD if sim.carried > 0 else UI.DIM)
 	UI.label(c, Vector2(x + 108, ny + 23), "→", UI.SMALL, UI.DIM)
-	UI.label(c, Vector2(x + 138, ny + 23), "背上", UI.SMALL, UI.DIM)
+	UI.label(c, Vector2(x + 138, ny + 23), "車上", UI.SMALL, UI.DIM)
 	UI.label(c, Vector2(x + 176, ny + 24), str(sim.stored), UI.TEXT, UI.BRIGHT)
 
 
@@ -297,10 +297,10 @@ static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float
 		return
 	if not sim.night and sim.clock < Tips.DUSK_WARN:
 		y += 34
-		UI.outlined(c, Vector2(0, y), "快天黑了，回巨獸身邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		UI.outlined(c, Vector2(0, y), "快天黑了，回戰車旁邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if low:
 		y += 34
-		UI.outlined(c, Vector2(0, y), "巨獸快倒了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		UI.outlined(c, Vector2(0, y), "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	# 頭目出現的瞬間講一次
 	if boss == null:
 		boss_at = -1

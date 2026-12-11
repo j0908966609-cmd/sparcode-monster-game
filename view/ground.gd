@@ -33,10 +33,17 @@ const LOOKS := {
 	"灰燼荒原": {
 		"cells": [[Vector2i(0, 0), 60], [Vector2i(1, 0), 40]],
 		"extra": [[Vector2i(5, 1), 1]],
-		"tint": Color(0.62, 0.5, 0.42), "path": Color(0.55, 0.45, 0.4), "dark": 0.82, "light": 1.04,
-		"flowers": [Color("ff8a3d"), Color("ffd45e")], "flower_count": 14, "pebbles": 70,
+		"tint": Color(0.62, 0.5, 0.42), "path": Color(0.5, 0.4, 0.36), "dark": 0.82, "light": 1.06,
+		"flowers": [Color("ff8a3d"), Color("ffd45e")], "flower_count": 0, "pebbles": 70,
+		"ash": [Color("231e20"), Color("6a5f5a")], "embers": 46, "cracks": 16,  # 焦土: 草地換成灰黑的灰燼, 撒餘燼和發紅的地縫
+		"plants": Color(0.62, 0.5, 0.42),  # 樹和草叢枯成褐色
 	},
 }
+
+# 這張地圖上的樹、草叢要染什麼顏色 (灰燼荒原的植物是枯的)
+static func plants(map: String) -> Color:
+	return (LOOKS.get(map, {}) as Dictionary).get("plants", Color.WHITE)
+
 
 static var made := ""  # 現在拼好的是哪張地圖的圖
 static var grass: Texture2D
@@ -110,8 +117,30 @@ static func make_grass(sheet: Image, look: Dictionary) -> Image:
 			elif n < -0.8:
 				k = dark
 			var c := out.get_pixel(x, y)
+			if look.has("ash"):  # 焦土: 照草地的明暗換成灰燼的顏色 (草的紋理留著, 看起來像一層灰)
+				var ash: Array = look.ash
+				var c2: Color = (ash[0] as Color).lerp(ash[1], clampf(c.get_luminance() * 1.7 - 0.25, 0.0, 1.0)) * k
+				out.set_pixel(x, y, Color(c2.r, c2.g, c2.b))
+				continue
 			out.set_pixel(x, y, Color(c.r * tint.r * k, c.g * tint.g * k, c.b * tint.b * k))
 	var ink := Color(0.16, 0.3, 0.14) * tint
+	if look.has("ash"):
+		ink = Color(0.1, 0.08, 0.08)
+		for i in int(look.cracks):  # 地縫: 歪歪的一條黑線, 有的中間透出紅光
+			var at := Vector2(rng.randi() % SIZE, rng.randi() % SIZE)
+			var dir := Vector2.from_angle(rng.randf() * TAU)
+			var hot := rng.randf() < 0.5
+			for k in rng.randi_range(8, 22):
+				dir = dir.rotated(rng.randf_range(-0.6, 0.6))
+				at += dir
+				dot(out, Vector2i(at), ink)
+				if hot and k % 3 != 0:
+					dot(out, Vector2i(at) + Vector2i(0, 1), Color("b8401e"))
+		for i in int(look.embers):  # 餘燼: 一個亮橘點, 旁邊暗紅
+			var at := Vector2i(rng.randi() % SIZE, rng.randi() % SIZE)
+			dot(out, at, Color("ffb347") if rng.randf() < 0.5 else Color("ff7a2a"))
+			dot(out, at + Vector2i(1, 0), Color("8a2a16"))
+			dot(out, at + Vector2i(0, 1), Color("5a1a10"))
 	for i in int(look.flower_count):  # 小花: 十字形的 5 個點
 		var at := Vector2i(rng.randi() % SIZE, rng.randi() % SIZE)
 		if wave(at.x * 2.0 + 90.0, at.y * 2.0) < 0.0:
@@ -262,18 +291,46 @@ static func draw(g: Game) -> bool:
 static func vents(g: Game, view: Rect2) -> void:
 	var sim := g.sim
 	var state := Terrain.vent_state(sim)
+	var now := Time.get_ticks_msec() / 1000.0
+	var t := sim.vent_clock - (D.VENT_EVERY - D.VENT_ON - D.VENT_WARN)  # 發紅開始後幾秒
 	var near := view.grow(D.VENT_REACH + 8.0)
 	for v: Vector2 in sim.vents:
 		if not near.has_point(v):
 			continue
-		g.draw_circle(v, D.VENT_REACH, Color(0.12, 0.08, 0.07, 0.55))
-		g.draw_line(v + Vector2(-34, -6), v + Vector2(30, 8), Color(0.05, 0.03, 0.03), 4.0)  # 裂口
-		g.draw_line(v + Vector2(-6, -20), v + Vector2(4, 22), Color(0.05, 0.03, 0.03), 3.0)
+		var seed := v.x * 0.013 + v.y * 0.007
+		g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
+		g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
+		g.draw_arc(Vector2.ZERO, D.VENT_REACH, 0, TAU, 32, Color(0.35, 0.3, 0.28, 0.5), 3.0)
+		g.draw_set_transform(Vector2.ZERO)
+		var glow := 0.35 + 0.15 * sin(now * 2.0 + seed * 9.0)  # 平常: 縫裡暗暗發紅
+		var lava := Color(0.85, 0.25, 0.1)
 		if state == "warn":
-			g.draw_arc(v, D.VENT_REACH, 0, TAU, 32, Color(1.0, 0.35, 0.15, 0.8), 3.0)
+			glow = 0.6 + 0.4 * absf(sin(now * 14.0))  # 快噴了: 縫裡一閃一閃
+			lava = Color(1.0, 0.55, 0.2)
+			g.draw_set_transform(v, 0, Vector2(1, 0.6))
+			g.draw_arc(Vector2.ZERO, D.VENT_REACH * (0.6 + 0.4 * clampf(t / D.VENT_WARN, 0.0, 1.0)), 0, TAU, 32, Color(1.0, 0.4, 0.15, 0.8), 3.0)
+			g.draw_set_transform(Vector2.ZERO)
 		elif state == "on":
-			g.draw_circle(v, D.VENT_REACH, Color(1.0, 0.45, 0.1, 0.55))
-			g.draw_circle(v, D.VENT_REACH * 0.55, Color(1.0, 0.85, 0.4, 0.7))
+			glow = 1.0
+			lava = Color(1.0, 0.8, 0.35)
+		for i in 5:  # 從中間往外裂開的縫
+			var a := seed * 5.0 + TAU * i / 5.0
+			var tip := Vector2.from_angle(a) * Vector2(1, 0.6) * D.VENT_REACH * (0.65 + 0.25 * sin(seed * 3.0 + i))
+			var mid := tip * 0.5 + Vector2.from_angle(a + 1.4) * 6.0
+			g.draw_polyline(PackedVector2Array([v, v + mid, v + tip]), Color(0.04, 0.02, 0.02), 5.0)
+			g.draw_polyline(PackedVector2Array([v, v + mid, v + tip]), Color(lava, glow), 2.0)
+		if state == "on":  # 噴火: 地上一圈火光, 中間一根根往上竄的火舌
+			var up := 1.0 - absf((sim.vent_clock - (D.VENT_EVERY - D.VENT_ON)) / D.VENT_ON - 0.5) * 2.0  # 中段最高
+			g.draw_set_transform(v, 0, Vector2(1, 0.6))
+			g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(1.0, 0.45, 0.1, 0.4))
+			g.draw_circle(Vector2.ZERO, D.VENT_REACH * 0.5, Color(1.0, 0.85, 0.4, 0.55))
+			g.draw_set_transform(Vector2.ZERO)
+			for i in 7:
+				var x := (float(i) / 6.0 - 0.5) * D.VENT_REACH * 1.3
+				var tall := (40.0 + 30.0 * absf(sin(now * 11.0 + i * 1.9))) * (0.4 + 0.6 * up) * (1.0 - absf(x) / D.VENT_REACH * 0.7)
+				var base := v + Vector2(x, absf(x) * 0.2)
+				g.draw_colored_polygon(PackedVector2Array([base + Vector2(-9, 0), base + Vector2(9, 0), base + Vector2(sin(now * 9.0 + i) * 6.0, -tall)]), Color(1.0, 0.5, 0.12, 0.75))
+				g.draw_colored_polygon(PackedVector2Array([base + Vector2(-4, 0), base + Vector2(4, 0), base + Vector2(sin(now * 9.0 + i) * 4.0, -tall * 0.6)]), Color(1.0, 0.92, 0.5, 0.85))
 
 
 # 泥沼: 一攤一攤鋪上去 (大小就是會變慢的範圍), 每攤輪流左右翻面才不會都長一樣; 上面冒兩個泡泡

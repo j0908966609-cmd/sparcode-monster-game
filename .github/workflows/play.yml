@@ -51,13 +51,6 @@ jobs:
             -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           rm templates.tpz
 
-      # 網頁版借不到電腦的中文字型，做一個只含遊戲用到的字的小字型（只在這裡用，不提交）
-      - name: 準備中文字型
-        run: |
-          pip install -q fonttools
-          curl -sSfL -o "$RUNNER_TEMP/NotoSansTC.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf"
-          python3 .github/scripts/web_font.py "$RUNNER_TEMP/NotoSansTC.ttf"
-
       - name: 匯出網頁版
         run: |
           timeout 300 ~/godot/godot --headless --path . --import || true

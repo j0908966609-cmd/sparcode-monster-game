@@ -4,9 +4,11 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
+const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Units := preload("res://view/units.gd")
+const Ground := preload("res://view/ground.gd")
 
 
 # 一顆十字形的小亮點 (晶簇和寶箱旁邊一閃一閃的)
@@ -31,9 +33,10 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			var raw := Sprites.pick(Sprites.ITEMS, kind)
 			if not raw.is_empty():
 				Units.oval(g, p + Vector2(0, 18), 20.0, 6.0, Color(0, 0, 0, 0.22))
-				Sprites.put(g, raw, p)
+				var tint := Ground.plants(g.sim.map) if kind == "樹" else Color.WHITE
+				Sprites.put(g, raw, p, false, tint)
 				if kind == "樹":  # 高的樹分上下兩格
-					Sprites.put(g, Sprites.pick(Sprites.ITEMS, "樹頂"), p)
+					Sprites.put(g, Sprites.pick(Sprites.ITEMS, "樹頂"), p, false, tint)
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
@@ -55,8 +58,7 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			Draw.bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
 		if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
 			var label := "木頭" if kind == "樹" else "石頭"
-			g.draw_string_outline(ThemeDB.fallback_font, p + Vector2(-40, 44), label, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, 5, Color(0.07, 0.05, 0.1))
-			g.draw_string(ThemeDB.fallback_font, p + Vector2(-40, 44), label, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("f4ecd8"))
+			UI.outlined(g, p + Vector2(-40, 44), label, UI.SMALL, Color("f4ecd8"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 
 
 const ORBS_MANY := 120  # 地上的養分加經驗超過這麼多顆: 畫小一半
@@ -155,6 +157,4 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 12), p + Vector2(9, 12), p]), Color(Color("8a4be0"), fade))
 			g.draw_line(p + Vector2(-11, -12), p + Vector2(11, -12), Color(Color("f1e3c4"), fade), 3)
 			g.draw_line(p + Vector2(-11, 12), p + Vector2(11, 12), Color(Color("f1e3c4"), fade), 3)
-	var font := ThemeDB.fallback_font
-	g.draw_string_outline(font, base + Vector2(-40, 34), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, 5, Color(0.07, 0.05, 0.1, fade))
-	g.draw_string(font, base + Vector2(-40, 34), item.kind, HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color(Color("f4ecd8"), fade))
+	UI.outlined(g, base + Vector2(-40, 34), item.kind, UI.SMALL, Color(Color("f4ecd8"), fade), HORIZONTAL_ALIGNMENT_CENTER, 80)

@@ -22,11 +22,13 @@ const DAY := Color("ffd27a")
 const NIGHT := Color("b9a4ff")
 const DUSK := Color("ff9a4a")
 
-# 字級: 整個遊戲只用這四級。畫面會被縮小顯示, 小於 16 的中文字在筆電上讀不清楚
-const SMALL := 16  # 次要的說明、圖示角落的等級
-const TEXT := 20  # 內文、按鈕、要看的數字
-const HEAD := 28  # 標題、倒數、戰鬥中的警告
-const HUGE := 40  # 頭目出現、過關、巨獸倒下
+# 字級: 整個遊戲只用這四級。字型是像素字「俐方體11號」(assets/fonts/cubic_11), 一個字 12 格,
+# 字級要是 6 的倍數: Retina 螢幕 (放大 2 倍) 上每一格剛好是整數個螢幕像素, 筆畫才不會粗細不一
+const PIXEL := 12  # 字型一個字幾格
+const SMALL := 18  # 次要的說明、圖示角落的等級
+const TEXT := 24  # 內文、按鈕、要看的數字
+const HEAD := 30  # 標題、倒數、戰鬥中的警告
+const HUGE := 42  # 頭目出現、過關、巨獸倒下
 
 # 武器的小圖 (從素材圖裡挑的格子)。沒列的、或設定裡把素材圖關掉時, 用 MARK 的色塊加字
 const WEAPON_ICONS := {
@@ -55,7 +57,7 @@ const MARK := {
 	"烤肉": ["肉", Color("c98a5a")], "養分包": ["養", Color("5dffa0")], "獸骨": ["骨", Color("f4ecd8")],
 	"箭塔": ["箭", Color("d9d2c3")], "砲塔": ["砲", Color("9a9fae")], "冰霜塔": ["冰", Color("8fd8ff")], "雷塔": ["雷", Color("b98cff")],
 	"毒霧塔": ["毒", Color("7fbf4a")], "修補塔": ["補", Color("f2f2f2")],
-	"獵人": ["獵", Color("4aa3ff")], "鬥士": ["鬥", Color("e0a84e")], "術士": ["術", Color("b07ae0")], "工兵": ["工", Color("c9a06a")], "巨獸": ["獸", Color("ffb347")],
+	"獵人": ["獵", Color("4aa3ff")], "鬥士": ["鬥", Color("e0a84e")], "術士": ["術", Color("b07ae0")], "工兵": ["工", Color("c9a06a")], "巨獸": ["車", Color("ffb347")],
 }
 
 static var icons := {}  # 名字 -> 素材圖的哪一格 (第一次用到時從上面和 view/sprites.gd 的表整理出來)
@@ -134,10 +136,15 @@ static func bar_number(c: CanvasItem, r: Rect2, s: String, size: int, color := I
 	outlined(c, Vector2(r.position.x + 7.0, r.get_center().y + size * 0.36).round(), s, size, color)
 
 
-# 有深色描邊的字: 直接畫在戰場上面也看得清楚
-static func outlined(c: CanvasItem, at: Vector2, s: String, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	c.draw_string_outline(font(), at, s, align, width, size, maxi(4, size / 4), Color(0.07, 0.05, 0.1, color.a))
-	c.draw_string(font(), at, s, align, width, size, color)
+# 有深色描邊的字: 直接畫在戰場上面也看得清楚。
+# 像素字的描邊: 把字往八個方向各挪「字型的一格」先畫一次深色, 邊才是方的 (引擎內建的描邊是圓的, 和像素圖不搭)
+static func outlined(c: CanvasItem, at: Vector2, s: String, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, edge := Color(0.07, 0.05, 0.1)) -> void:
+	var step := maxf(1.0, roundf(size / float(PIXEL)))
+	var base := at.round()
+	var dark := Color(edge, edge.a * color.a)
+	for d in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]:
+		c.draw_string(font(), base + d * step, s, align, width, size, dark)
+	c.draw_string(font(), base, s, align, width, size, color)
 
 
 # ---- 選單的按鈕樣式 ----
