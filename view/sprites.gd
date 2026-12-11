@@ -108,6 +108,37 @@ const SHEETS := {
 	"v2_chest": "res://assets/v2/chest.png",
 	"v2_cage": "res://assets/v2/cage.png",
 	"v2_crystal_node": "res://assets/v2/crystal_node.png",
+	# 武器特效 (view/fx.gd 的 art() 照原尺寸或拉成要的大小畫, 不是一格一格的表)
+	"v2_fx_knife": "res://assets/v2/fx_knife.png",
+	"v2_fx_knife_evo": "res://assets/v2/fx_knife_evo.png",
+	"v2_fx_axe": "res://assets/v2/fx_axe.png",
+	"v2_fx_axe_evo": "res://assets/v2/fx_axe_evo.png",
+	"v2_fx_thunder": "res://assets/v2/fx_thunder.png",
+	"v2_fx_thunder_evo": "res://assets/v2/fx_thunder_evo.png",
+	"v2_fx_firering": "res://assets/v2/fx_firering.png",
+	"v2_fx_firering_evo": "res://assets/v2/fx_firering_evo.png",
+	"v2_fx_spear": "res://assets/v2/fx_spear.png",
+	"v2_fx_spear_evo": "res://assets/v2/fx_spear_evo.png",
+	"v2_fx_chain": "res://assets/v2/fx_chain.png",
+	"v2_fx_chain_evo": "res://assets/v2/fx_chain_evo.png",
+	"v2_fx_poison": "res://assets/v2/fx_poison.png",
+	"v2_fx_poison_evo": "res://assets/v2/fx_poison_evo.png",
+	"v2_fx_frost": "res://assets/v2/fx_frost.png",
+	"v2_fx_frost_evo": "res://assets/v2/fx_frost_evo.png",
+	"v2_fx_boomerang": "res://assets/v2/fx_boomerang.png",
+	"v2_fx_boomerang_evo": "res://assets/v2/fx_boomerang_evo.png",
+	"v2_fx_scythe": "res://assets/v2/fx_scythe.png",
+	"v2_fx_scythe_evo": "res://assets/v2/fx_scythe_evo.png",
+	"v2_fx_meteor": "res://assets/v2/fx_meteor.png",
+	"v2_fx_meteor_evo": "res://assets/v2/fx_meteor_evo.png",
+	"v2_fx_holy": "res://assets/v2/fx_holy.png",
+	"v2_fx_holy_evo": "res://assets/v2/fx_holy_evo.png",
+	"v2_fx_crossbow": "res://assets/v2/fx_crossbow.png",
+	"v2_fx_crossbow_evo": "res://assets/v2/fx_crossbow_evo.png",
+	"v2_fx_hammer": "res://assets/v2/fx_hammer.png",
+	"v2_fx_hammer_evo": "res://assets/v2/fx_hammer_evo.png",
+	"v2_fx_whirlwind": "res://assets/v2/fx_whirlwind.png",
+	"v2_fx_whirlwind_evo": "res://assets/v2/fx_whirlwind_evo.png",
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
@@ -146,18 +177,10 @@ const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96�
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
 const SHOTS := {
-	"飛刀": {"sheet": "dungeon", "cell": Vector2i(7, 8), "scale": 2},  # 短刀
-	"長矛": {"sheet": "dungeon", "cell": Vector2i(11, 10), "scale": 2},  # 長矛
-	"迴旋鏢": {"sheet": "dungeon", "cell": Vector2i(11, 9), "scale": 2},  # 單手斧 (三包裡沒有迴旋鏢)
-	"落雷": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色火苗
-	"隕石": {"sheet": "creatures", "cell": Vector2i(5, 5), "scale": 3},  # 橘色火苗
-	"十字弩": {"sheet": "town", "cell": Vector2i(11, 9), "scale": 2},  # 箭
-	"箭塔": {"sheet": "town", "cell": Vector2i(11, 9), "scale": 2},  # 箭
 	"砲塔": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
 	"冰霜塔": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2},  # 小冰晶
 	"毒霧塔": {"sheet": "dungeon", "cell": Vector2i(6, 10), "scale": 2},  # 綠色小瓶
 }
-const AXE := {"sheet": "dungeon", "cell": Vector2i(10, 9), "scale": 2}  # 旋斧: 繞著英雄轉的雙刃斧 (進化成風暴斧時放大、染橘)
 
 # 路邊被困的人 (D-018 提議中) 和籠子
 const PEOPLE := {  # V2 人物: 4 格走路, 每格 32×48; 籠子還是舊圖
