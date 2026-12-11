@@ -18,15 +18,20 @@ const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
 # 王國平原的草地和泥土路 (凱昀: 示範地圖的美術, assets/field/make_plains.py 產生); 圖不在就照舊用 V2 拼
 const PLAINS_GRASS := "res://assets/field/plains_grass.png"  # SIZE x SIZE, 四邊接得起來, 原尺寸畫 (和 V2 一樣)
 const PLAINS_PATH := "res://assets/field/plains_path.png"  # SIZE x PATH_H, 左右接得起來, 放大 SCALE 倍 (戰車的輪子才踩得在路上)
-# 王國平原的河 (只是畫面, 不擋路): 每 RIVER_EVERY 一條直的河, 路過河的地方有橋; 另外零星幾個小水塘。都放大 SCALE 倍
+# 王國平原的河和湖 (只是畫面, 不擋路; assets/field/make_water.py 產生, 原尺寸畫):
+# 每 RIVER_EVERY 一條彎來彎去的河 (3 種輪流, 有的左右翻), 路過河的地方有橋 (放大 SCALE 倍); 路邊零星大大小小的湖
 const RIVER_EVERY := 4096.0
 const RIVER_AT := 1800.0  # 第一條河在 x 多少 (開局不要正好在河上)
-const RIVER_HALF := 96.0  # 河的半寬 (畫面像素)
-const POND_GAP := 1500.0
-const POND_CHANCE := 35
-static var river_tex: Texture2D
+const RIVERS := 3
+const LAKES := 8  # plains_lake_0 (最小) ～ 7 (最大)
+const LAKE_GAP := 1100.0
+const LAKE_CHANCE := 55
+const LAKE_ROAD := 90.0  # 湖邊離路中間至少這麼遠
+static var river_tex: Array[Texture2D] = []
+static var river_img: Array[Image] = []  # 拿來查哪裡是水 (透明度)
+static var lake_tex: Array[Texture2D] = []
+static var lake_img: Array[Image] = []
 static var bridge_tex: Texture2D
-static var pond_tex: Texture2D
 static var last_road := 0.0
 
 # 每張地圖的樣子。cells: [素材圖的哪一格, 比重]; tint: 整片草地染的顏色; path: 路染的顏色
@@ -86,7 +91,7 @@ static func ready(map: String) -> bool:
 		return grass != null
 	made = map
 	grass = null
-	river_tex = null
+	river_tex.clear()
 	var look: Dictionary = LOOKS.get(map, LOOKS["王國平原"])
 	var tiles := image_of(V2_GROUND.get(map, "v2_ground_plains"))
 	var town := image_of("town")
@@ -101,10 +106,18 @@ static func ready(map: String) -> bool:
 		if map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH):
 			grass = Sprites.crisp(load(PLAINS_GRASS))
 			path = Sprites.crisp(load(PLAINS_PATH))
-			if ResourceLoader.exists("res://assets/field/plains_river.png"):
-				river_tex = Sprites.crisp(load("res://assets/field/plains_river.png"))
+			var rivers := []
+			var lakes := []
+			for i in RIVERS:
+				rivers.append(image_at("res://assets/field/plains_river_%d.png" % i))
+			for i in LAKES:
+				lakes.append(image_at("res://assets/field/plains_lake_%d.png" % i))
+			if not (rivers + lakes).has(null):  # 少一張就不畫水 (無頭模式拿不到圖)
+				river_img.assign(rivers)
+				lake_img.assign(lakes)
+				river_tex.assign(rivers.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
+				lake_tex.assign(lakes.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
 				bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
-				pond_tex = Sprites.crisp(load("res://assets/field/plains_pond.png"))
 		return true
 	grass_px = SIZE * SCALE
 	vent_tex = null
@@ -124,7 +137,10 @@ static func ready(map: String) -> bool:
 
 # SHEETS 裡這張圖的像素 (無頭模式、圖不見回傳 null)
 static func image_of(id: String) -> Image:
-	var file: String = Sprites.SHEETS.get(id, "")
+	return image_at(Sprites.SHEETS.get(id, ""))
+
+
+static func image_at(file: String) -> Image:
 	if file == "" or not ResourceLoader.exists(file):
 		return null
 	var tex: Texture2D = load(file)
@@ -379,7 +395,7 @@ static func draw(g: Game) -> bool:
 		while x < view.end.x:
 			g.draw_texture_rect(path, Rect2(x, top, block, tall), false)
 			x += block
-	if river_tex != null:
+	if not river_tex.is_empty():
 		water(g, view, top + tall / 2.0)
 	if D.MAPS[sim.map].mud:
 		mud(g, view)
@@ -387,56 +403,88 @@ static func draw(g: Game) -> bool:
 	return true
 
 
-# 離 x 最近的那條河的中心
-static func river_x(x: float) -> float:
-	return roundf((x - RIVER_AT) / RIVER_EVERY) * RIVER_EVERY + RIVER_AT
+# 離 x 最近的那條河: [第幾條, 中心 x]
+static func river_at(x: float) -> Array:
+	var n := roundi((x - RIVER_AT) / RIVER_EVERY)
+	return [n, n * RIVER_EVERY + RIVER_AT]
 
 
-# 沿著路第 cx 格的水塘中心 (在路的上面或下面, 鏡頭看得到的地方); 這格沒有水塘或太靠近河回傳 INF (road: 路中間的 y)
-static func pond(cx: int, road: float) -> Vector2:
+# 第 n 條河用哪張圖、要不要左右翻 (翻了還是從橋那裡過路)
+static func river_kind(n: int) -> Vector2i:
+	var h := absi(hash(Vector2i(n, 71)))
+	return Vector2i(h % RIVERS, h / 7 % 2)
+
+
+# 沿著路第 cx 格的湖: [第幾張, 中心]; 這格沒有湖或太靠近河回傳 [] (road: 路中間的 y)
+static func lake(cx: int, road: float) -> Array:
 	var h := absi(hash(Vector2i(cx, 5)))
-	if h % 100 >= POND_CHANCE:
-		return Vector2.INF
-	var side := 1.0 if h / 7 % 2 == 0 else -1.0
-	var at := Vector2((cx + 0.3 + 0.4 * float(h / 100 % 97) / 97.0) * POND_GAP, road + side * (260.0 + 60.0 * float(h / 9700 % 89) / 89.0))
-	if absf(at.x - river_x(at.x)) < RIVER_HALF + 260.0:
-		return Vector2.INF
-	return at
+	if h % 100 >= LAKE_CHANCE or lake_img.is_empty():
+		return []
+	var k := mini(h / 100 % 11, LAKES - 1) if h / 7 % 3 != 0 else h / 100 % 4  # 大的湖多一點, 也有小水塘
+	var size := Vector2(lake_img[k].get_size())
+	var side := 1.0 if h / 13 % 2 == 0 else -1.0
+	var at := Vector2((cx + 0.3 + 0.4 * float(h / 1100 % 97) / 97.0) * LAKE_GAP, road + side * (LAKE_ROAD + size.y / 2.0 + 90.0 * float(h / 9700 % 89) / 89.0)).round()
+	if absf(at.x - river_at(at.x)[1]) < size.x / 2.0 + Vector2(river_img[0].get_size()).x / 2.0 + 60.0:
+		return []
+	return [k, at]
 
 
-# at 是不是在河或水塘上 (多留 margin): 野外的裝飾、樹、建築不要放在水裡
-static func in_water(at: Vector2, margin: float) -> bool:
-	if river_tex == null:
-		return false
-	if absf(at.x - river_x(at.x)) < RIVER_HALF + margin:
-		return true
-	var c := floori(at.x / POND_GAP)
-	for dx in [-1, 0, 1]:
-		if pond(c + dx, last_road).distance_to(at) < 90.0 + margin:
+# 圖上 local 這一點 (以圖的左上角為原點) 附近 margin 內是不是水 (看透明度)
+static func wet(img: Image, local: Vector2, margin: float) -> bool:
+	for off: Vector2 in [Vector2.ZERO, Vector2(margin, 0), Vector2(-margin, 0), Vector2(0, margin), Vector2(0, -margin)]:
+		var p := Vector2i((local + off).floor())
+		if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height() and img.get_pixel(p.x, p.y).a > 0.5:
 			return true
 	return false
 
 
-# 王國平原的河、橋、水塘 (畫在路後面: 河蓋過路, 橋再蓋在河上); road: 路中間的 y
+# at 是不是在河或湖上 (多留 margin): 野外的裝飾、樹、建築不要放在水裡
+static func in_water(at: Vector2, margin: float) -> bool:
+	if river_img.is_empty():
+		return false
+	var r := river_at(at.x)
+	var kind := river_kind(r[0])
+	var img := river_img[kind.x]
+	var local := Vector2(at.x - r[1] + img.get_width() / 2.0, posmod(roundi(at.y - last_road) + img.get_height() / 2, img.get_height()))
+	if kind.y == 1:
+		local.x = img.get_width() - local.x
+	if wet(img, local, margin):
+		return true
+	var c := floori(at.x / LAKE_GAP)
+	for dx in [-1, 0, 1]:
+		var l := lake(c + dx, last_road)
+		if not l.is_empty() and wet(lake_img[l[0]], at - l[1] + Vector2(lake_img[l[0]].get_size()) / 2.0, margin):
+			return true
+	return false
+
+
+# 王國平原的河、橋、湖 (畫在路後面: 河蓋過路, 橋再蓋在河上); road: 路中間的 y
 static func water(g: Game, view: Rect2, road: float) -> void:
 	last_road = road
-	var ps := Vector2(pond_tex.get_width(), pond_tex.get_height()) * SCALE
-	for cx in range(floori((view.position.x - 200.0) / POND_GAP), ceili((view.end.x + 200.0) / POND_GAP)):
-		var at := pond(cx, road)
-		if at != Vector2.INF:
-			g.draw_texture_rect(pond_tex, Rect2((at - ps / 2.0).round(), ps), false)
-	var tall := river_tex.get_height() * SCALE
-	var x := river_x(view.position.x)
-	if x + RIVER_HALF < view.position.x:
+	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
+		var l := lake(cx, road)
+		if not l.is_empty():
+			var tex := lake_tex[l[0]]
+			g.draw_texture(tex, (l[1] - tex.get_size() / 2.0).round())
+	var half := Vector2(river_img[0].get_size()).x / 2.0
+	var r := river_at(view.position.x - half)
+	var x: float = r[1]
+	var n: int = r[0]
+	if x + half < view.position.x:
 		x += RIVER_EVERY
-	while x - RIVER_HALF < view.end.x:
-		var y := floorf(view.position.y / tall) * tall
-		while y < view.end.y:
-			g.draw_texture_rect(river_tex, Rect2(x - RIVER_HALF, y, RIVER_HALF * 2.0, tall), false)
-			y += tall
+		n += 1
+	while x - half < view.end.x:
+		var kind := river_kind(n)
+		var tex := river_tex[kind.x]
+		var size := tex.get_size()
+		var y := road - size.y / 2.0 + floorf((view.position.y - (road - size.y / 2.0)) / size.y) * size.y
+		while y < view.end.y:  # 上下接著畫 (圖的頭尾都在中線上, 接得起來)
+			g.draw_texture_rect(tex, Rect2(roundf(x - size.x / 2.0), y, -size.x if kind.y == 1 else size.x, size.y), false)
+			y += size.y
 		var bs := Vector2(bridge_tex.get_width(), bridge_tex.get_height()) * SCALE
 		g.draw_texture_rect(bridge_tex, Rect2((Vector2(x, road) - bs / 2.0).round(), bs), false)
 		x += RIVER_EVERY
+		n += 1
 
 
 # 灰燼荒原的火裂縫: 平常是黑色裂口, 快噴時發紅, 噴的時候整圈火光

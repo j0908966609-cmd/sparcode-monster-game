@@ -5,6 +5,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
 const Terrain := preload("res://logic/terrain.gd")
+const Sprites := preload("res://view/sprites.gd")
 
 const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 210.0
@@ -34,6 +35,21 @@ uniform float side[24];
 uniform vec3 tints[24];
 uniform float split = 0.0;
 uniform vec2 normal = vec2(1.0, 0.0);
+// 白天的光影 (凱昀 12/12: 光影做到極致): 雲影在地上慢慢飄過、左上來的暖色陽光、四個角暗一點
+uniform float sun = 0.0;  // 0 不畫 ～ 1 大白天
+uniform vec2 cam = vec2(0.0);  // 螢幕左上角在世界的哪裡 (雲影跟著地面走, 不是黏在螢幕上)
+uniform float zoom = 1.0;
+
+float hash21(vec2 q) {
+	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void fragment() {
 	vec2 p = UV * view_size;
@@ -78,6 +94,20 @@ void fragment() {
 	float glow = dawn * (0.34 - 0.16 * UV.y);
 	both = glow + a * (1.0 - glow);
 	col = mix(col, vec3(1.0, 0.93, 0.68), glow / max(both, 0.0001));
+	if (sun > 0.0) {  // 疊在最上面, 晚上 (sun 變 0) 就沒有
+		vec2 w = cam + p / zoom;
+		float n = noise(w / 640.0 + vec2(TIME * 0.018, TIME * 0.007)) * 0.65 + noise(w / 260.0 + vec2(TIME * 0.03, -TIME * 0.01)) * 0.35;
+		float cloud = smoothstep(0.52, 0.78, n) * 0.2;
+		float corner = smoothstep(0.42, 1.05, length(UV - 0.5) * 1.4) * 0.3;
+		float shadow = (cloud + corner - cloud * corner) * sun;
+		both = shadow + a * (1.0 - shadow);
+		col = mix(col, vec3(0.06, 0.08, 0.2), shadow / max(both, 0.0001));
+		a = both;
+		float warm = (1.0 - smoothstep(0.0, 1.15, length((UV - vec2(0.1, -0.05)) * vec2(1.0, 1.3)))) * 0.13 * sun * (1.0 - cloud * 3.0);
+		both = warm + a * (1.0 - warm);
+		col = mix(col, vec3(1.0, 0.86, 0.55), warm / max(both, 0.0001));
+		a = both;
+	}
 	COLOR = vec4(col, a);
 }
 """
@@ -121,7 +151,8 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 			dawn_at = now
 	var light := phase(sim.night, sim.clock, now - dawn_at) if g.started else [0.0, 0.0, 0.0]
 	dark_now = light[0]
-	shade.visible = light[0] > 0.0 or light[1] > 0.0 or light[2] > 0.0
+	var sun: float = (1.0 - light[0]) if g.started and Sprites.on else 0.0
+	shade.visible = light[0] > 0.0 or light[1] > 0.0 or light[2] > 0.0 or sun > 0.0
 	if mat == null or not shade.visible:
 		return
 	var zoom := g.camera.zoom.x
@@ -200,6 +231,9 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	power.resize(SPLIT_LIGHTS)
 	side.resize(SPLIT_LIGHTS)
 	tints.resize(SPLIT_LIGHTS)
+	mat.set_shader_parameter("sun", sun)
+	mat.set_shader_parameter("zoom", zoom)
+	mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 	mat.set_shader_parameter("dark", light[0])
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
