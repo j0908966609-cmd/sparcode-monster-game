@@ -9,7 +9,7 @@ const DUSK_REST := 15.0  # 白天結束後、黑潮來之前
 const DAWN_REST := 8.0  # 天亮後、戰車出發前
 
 const BEAST_HP := 600.0
-const BEAST_PACE := 30.0  # 白天每秒前進的距離
+const BEAST_PACE := 36.0  # 白天每秒前進的距離 (D-044 提議中: 原本 30, 試玩時大家都跑到前面採集, 要走很久才回到戰車)
 const BEAST_REACH := 170.0  # 英雄離巨獸多近會自動卸下資源
 # 戰車上的塔位 (相對巨獸位置), 每一級戰車一組, 都在該級的甲板上 (圖見 view/sprites.gd 的 WAGON_LV_AT)
 # 前 BASE_SLOTS 格一開始就有, 後面的靠戰車等級 (WAGON_SLOT_EVERY) 或局內加塔位 (logic/works.gd) 打開; 一組有幾格就是那一級的上限
@@ -34,6 +34,7 @@ const HEROES := {
 	"工兵": {"hp": 110.0, "speed": 205.0, "weapon": "十字弩", "passive": "築塔", "cost": 200, "note": "會蓋塔：一開始就有被動築塔，起始武器十字弩"},  # passive: 開局就有 1 級的被動 (佔一格被動欄)
 }
 const HERO_DOWN := 6.0
+const REVIVE_GUARD := 3.0  # D-043 提議中: 倒下後回到戰車旁邊, 這幾秒不會受傷 (不然一出來就被圍著的怪咬倒)
 const MAGNET := 70.0
 
 const TOWERS := {
@@ -91,7 +92,7 @@ const SHELL_ARMOR := 6.0  # 鐵殼蟲每一下少受的傷害 (最少還是受 1
 const HP_DAY_MUL := 2.3  # 怪物血量每天乘上這個倍率 (固定倍率: 後期才跟得上玩家變強的速度)
 const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
-const WAVE_GROWTH := 4
+const WAVE_GROWTH := 3  # D-044 提議中: 原本 4 (第 3 晚每波 41 隻 → 32 隻)
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 # 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (車頭都對齊馬車, 小車往後短), 加上車頭的馬車 (D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT、CART_AT)
 const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
@@ -99,7 +100,7 @@ const CART_BODY := Rect2(250, 5, 290, 120)
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
-const NIGHT_BITE_STEP := 0.3
+const NIGHT_BITE_STEP := 0.2  # D-044 提議中: 原本 0.3 (第 3 晚 0.75、第 4 晚起 1); 現在第 3 晚 0.55、第 4 晚 0.75、第 5 晚 0.95
 const DAY_BEAST_HIT := 0.06  # 白天的怪咬巨獸的傷害倍率 (巨獸醒著在走; 一小群怪趁英雄去採集時不該很快咬死牠)
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)

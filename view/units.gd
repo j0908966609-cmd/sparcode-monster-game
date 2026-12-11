@@ -317,6 +317,8 @@ static func hero(g: Game) -> void:
 	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
 	oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
 	var hurt := sim.hero_hit > 0.15
+	if sim.guard > 0.0 and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
+		return
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
 	if not img.is_empty():
 		var px := Sprites.side(img)

@@ -21,9 +21,13 @@ const Npc := preload("res://logic/npc.gd")
 const Perf := preload("res://view/perf.gd")
 const Fx := preload("res://view/fx.gd")
 const Tips := preload("res://view/tips.gd")
+const Terrain := preload("res://logic/terrain.gd")
+const Resonance := preload("res://logic/resonance.gd")
 const Split := preload("res://view/split.gd")
 const SaveDir := preload("res://logic/save_dir.gd")
 const SAVE := "user://meta.cfg"
+const SPEAKER_DB := -8.0  # 每個音效喇叭的音量; 個別聲音再加 sfx.gd 的 GAIN
+
 var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
 
@@ -59,7 +63,10 @@ var heard := not OS.has_feature("web")  # 網頁版: 玩家按過鍵或點過畫
 var beast_was := 0.0  # 上一幀巨獸的血量 (被咬的聲音用)
 var bitten_at := -100.0  # 戰車上一次掉血的時間 (秒): 畫面邊緣指出戰車在哪、血條閃一下 (view/hud.gd)
 var down_was := false
+var vent_was := "idle"  # 火裂縫上一幀的狀態: 發紅、噴火時各響一聲
+var link_was := false  # 上一幀有沒有塔在共鳴: 接上時響一聲
 var was_night := false
+const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
@@ -107,7 +114,7 @@ func _ready() -> void:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # 保險: 很多大聲的同時響也不會破音 (網頁版不支援效果器, 靠上面的規則)
 	for i in SPEAKERS:
 		var speaker := AudioStreamPlayer.new()
-		speaker.volume_db = -8.0
+		speaker.volume_db = SPEAKER_DB
 		speaker.bus = "Sfx"
 		add_child(speaker)
 		speakers.append(speaker)
@@ -311,8 +318,21 @@ func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回
 
 
 func pause_run() -> void:
+	play("pause")
 	main_menu.visible = true
 	main_menu.show_page("pause")
+
+
+# 火裂縫的聲音只在有人站得夠近 (看得到) 時響, 免得整張地圖的裂縫一起吵
+func vent_near() -> bool:
+	var spots: Array[Vector2] = [sim.hero]
+	for m in sim.mates:
+		spots.append(m.hero)
+	for at in spots:
+		for v in sim.vents:
+			if at.distance_to(v) < VENT_HEAR:
+				return true
+	return false
 
 
 func resume_run() -> void:
@@ -466,8 +486,16 @@ func _process(delta: float) -> void:
 			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來
 		if down_was and sim.down <= 0.0:
 			play("revive")
+		var vent := Terrain.vent_state(sim) if vent_near() else "idle"
+		if vent != vent_was and vent != "idle":
+			play("vent_warn" if vent == "warn" else "vent_on")
+		var link := not Resonance.linked(sim).is_empty()
+		if link and not link_was:
+			play("link")
 		beast_was = sim.beast_hp
 		down_was = sim.down > 0.0
+		vent_was = vent
+		link_was = link
 	var track := "town"
 	if started:
 		track = "day" if not sim.night else "boss" if sim.boss() != null else "night"
@@ -745,6 +773,7 @@ func play(id: String, _gap := 0.0) -> void:  # _gap 沒有用 (間隔改看 sfx.
 	speaker_id[free] = id
 	speaker_at[free] = now
 	speakers[free].stream = sounds[id]
+	speakers[free].volume_db = SPEAKER_DB + Sfx.gain(id)
 	speakers[free].pitch_scale = 1.0 + randf_range(-rule[3], rule[3])
 	speakers[free].play()
 

@@ -12,7 +12,9 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 		if s.down <= 0.0:
 			s.hero = s.beast + Vector2(0, 140)
 			s.hero_hp = s.hero_max
+			s.guard = D.REVIVE_GUARD
 		return
+	s.guard = maxf(0.0, s.guard - delta)
 	s.hero += dir.limit_length(1.0) * s.hero_speed * Terrain.slow_at(s, s.hero) * delta
 	if s.hero_hp > 0.0:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + s.regen * delta)
@@ -27,6 +29,8 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 
 
 static func hurt(s: Sim, amount: float) -> void:
+	if s.guard > 0.0:  # 剛復活
+		return
 	s.hero_hp -= amount * (1.0 - s.armor)
 	if s.hero_hit <= 0.0:
 		s.hero_hit = 0.25
