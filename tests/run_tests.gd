@@ -1385,6 +1385,30 @@ func _initialize() -> void:
 	check(not crowd.any(overlaps), "打巨獸的怪停在車身 (戰車和馬車) 外面, 不疊到車上")
 	check(not overlaps.call(inside), "在車身裡面的怪會走到車身外面")
 	check(s.beast_hp < beast_was, "停在車身外面的怪咬得到巨獸")
+	# D-036 提議中: 只有蓋塔的戰車會被咬, 前面的馬車不會; 從馬車那頭來的怪繞過馬車, 不踩上去
+	s = fresh()
+	s.weapons = {}
+	s.night = true
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.hero = s.beast + Vector2(0, 2000)
+	var cart_size: float = D.ENEMIES["爬行者"].size
+	var at_cart := add(s, "爬行者", s.beast + Vector2(D.CART_BODY.get_center().x, D.CART_BODY.end.y + cart_size + 2.0))  # 貼在馬車下緣外面
+	var cart_was := s.beast_hp
+	Enemies.move(s, 0.05)
+	check(s.beast_hp == cart_was, "貼在馬車旁的怪咬不到 (只有戰車會被咬)")
+	s.enemies.erase(at_cart)
+	var ahead := add(s, "爬行者", s.beast + Vector2(D.CART_BODY.end.x + 200.0, D.CART_BODY.get_center().y))  # 在馬車正前方
+	var stepped := false
+	for k in 400:
+		Enemies.move(s, 0.05)
+		stepped = stepped or D.CART_BODY.grow(cart_size - 1.0).has_point(ahead.pos - s.beast)
+	check(not stepped, "從馬車那頭來的怪繞過馬車, 不踩上去")
+	check(s.beast_hp < cart_was and ahead.pos.distance_to(Enemies.body_point(s, ahead.pos, 0.0, Enemies.bite_body(s))) < cart_size + D.BEAST_BITE_GAP, "繞過馬車的怪走到戰車旁邊咬")
+	var boom := add(s, "自爆蟲", s.beast + Vector2(D.CART_BODY.end.x - 10.0, D.CART_BODY.get_center().y))
+	var boom_was := s.beast_hp
+	Enemies.blast(s, boom)
+	check(s.beast_hp == boom_was, "自爆蟲在馬車上炸開不傷戰車")
 
 	# 同螢幕多人 (D-019 提議中)
 	var G = load("res://game.gd")
