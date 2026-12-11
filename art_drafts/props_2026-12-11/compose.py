@@ -101,13 +101,109 @@ for cx,cy in [(6,7),(36,21)]:  # 只留兩片花圃
     k=random.choice(flowers[:5])
     for _ in range(7):
         fx,fy=(cx+random.uniform(-1.6,1.6))*T,(cy+random.uniform(-1.2,1.2))*T
-        if cell(fx,fy-3)=='m' and not in_house(fx,fy) or in_tree(fx,fy) and free(fx,fy,20): add(k,fx,fy)
-# 畫: 先平的 (貼地), 再其他依腳底 y 排序
-base=Image.open('source/terrain.png').convert('RGBA')
-for n,fx,fy,flat in sorted(placed,key=lambda p:(not p[3],p[2],p[1])):
-    s=spr(n); base.alpha_composite(s,(int(fx-s.width/2),int(fy-s.height)))
-base=base.crop((0,0,1520,1024))  # 最右半格是地圖外的空白
-base.save('village_map.png')
+        if cell(fx,fy-3)=='m' and not in_house(fx,fy) and not in_tree(fx,fy) and free(fx,fy,20): add(k,fx,fy)
+# 營火: 兩堆 (夜晚版的光源)。小圖用程式畫, 存成 campfire.png
+def make_campfire():
+    im=Image.new('RGBA',(30,24)); px=im.load()
+    for i in range(22):  # 兩根交叉的木頭 (2 像素粗, 上緣亮一點)
+        y=19-i*5//22
+        px[3+i,y]=(124,80,46,255); px[3+i,y+1]=(84,52,30,255)
+        px[26-i,y]=(132,86,50,255); px[26-i,y+1]=(90,56,32,255)
+    for x,y in [(2,20),(27,20),(6,22),(23,22),(14,22)]:   # 圍一圈石頭
+        px[x,y]=(150,148,140,255); px[x+1,y]=(118,116,110,255); px[x,y+1]=(96,94,90,255); px[x+1,y+1]=(96,94,90,255)
+    flame={0:[(14,15)],1:[(13,15)],2:[(12,16)],3:[(12,17)],4:[(11,18)],5:[(11,18)],6:[(10,19)],7:[(10,19)],8:[(10,19)],9:[(11,18)],10:[(12,17)]}
+    for dy,spans in flame.items():   # 火焰: 外紅、中橘、內黃
+        y=7+dy
+        for x0,x1 in spans:
+            for x in range(x0,x1+1):
+                c=abs(x-(x0+x1)/2)/max(1,(x1-x0)/2)
+                px[x,y]=((255,236,150) if c<0.35 and dy>2 else (255,176,62) if c<0.7 else (228,92,36))+(255,)
+    px[16,4]=(255,200,90,255); px[12,5]=(240,120,40,255)   # 火星
+    im.save('campfire.png')
+make_campfire()
+FIRES=[(17.2*T,29.3*T),(43.9*T,28.6*T)]
+for fx,fy in FIRES: add('campfire',fx,fy)
+# 光影 (只改示範圖的畫法, 遊戲裡的打光在 view/)
+import numpy as np
+from PIL import ImageFilter
+SUN_DX,SUN_DY=0.55,0.28        # 太陽在左上後方: 每高 1 像素, 影子往右 0.55、往下 0.28
+def band(m,steps=4): return np.ceil(np.clip(m,0,1)*steps-0.15).clip(0,steps)/steps  # 分成幾階, 像素風不要平滑漸層
+def shadow_mask(Wd,Hd):
+    m=np.zeros((Hd,Wd))
+    for n,fx,fy,flat in placed:
+        sp=spr(n); a=np.asarray(sp.split()[3]).astype(float)/255
+        h,w=a.shape
+        if flat or h<22 or n.startswith(('grass','daisies','poppies','buttercups','wildflowers','clover','lavender','campfire')): continue
+        # 投影: 圖上第 y 列的高度 H-y, 投到腳底右下方
+        cw,ch=int(w+SUN_DX*h)+2,int(SUN_DY*h)+2
+        sh=Image.fromarray((a*255).astype(np.uint8)).transform((cw,ch),Image.AFFINE,
+            (1,-SUN_DX/SUN_DY,0, 0,-1/SUN_DY,h),resample=Image.BILINEAR)
+        sh=np.asarray(sh).astype(float)/255*0.85
+        # 接地陰影: 腳下的扁橢圓, 寬度看底部 25% 的實心寬度
+        cols=np.where(a[int(h*0.75):].max(0)>0.5)[0]; bw=max(10,(cols[-1]-cols[0]) if len(cols) else w*0.5)
+        ox,oy=int(fx-w/2),int(fy)
+        x0,y0=max(ox,0),max(oy,0); x1,y1=min(ox+cw,Wd),min(oy+ch,Hd)
+        if x1>x0 and y1>y0: m[y0:y1,x0:x1]=np.maximum(m[y0:y1,x0:x1],sh[y0-oy:y1-oy,x0-ox:x1-ox])
+        yy,xx=np.mgrid[0:Hd,0:Wd]; 
+        cx=fx+(cols[0]+cols[-1])/2-w/2 if len(cols) else fx
+        e=((xx-cx)/(bw*0.62))**2+((yy-fy+1)/(bw*0.2+2))**2
+        m=np.maximum(m,np.clip(1.15-e,0,1))
+    m=np.asarray(Image.fromarray((m*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2))).astype(float)/255
+    return band(m)
+def draw(objs_from):
+    ground=Image.open('source/terrain.png').convert('RGBA')
+    for n,fx,fy,flat in placed:
+        if flat: s_=spr(n); ground.alpha_composite(s_,(int(fx-s_.width/2),int(fy-s_.height)))
+    g=np.asarray(ground).astype(float)
+    m=SHADOW[...,None]*0.55
+    g[...,:3]=g[...,:3]*(1-m)+np.array([30,38,72])*m          # 影子偏冷藍, 不是純黑
+    img=Image.fromarray(g.astype(np.uint8),'RGBA')
+    for n,fx,fy,flat in sorted(placed,key=lambda p:(p[2],p[1])):
+        if flat: continue
+        s_=spr(n); img.alpha_composite(s_,(int(fx-s_.width/2),int(fy-s_.height)))
+    return np.asarray(img.convert('RGB')).astype(float)
+def grade_day(a):
+    Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
+    lum=a.mean(2,keepdims=True)/255
+    a=a*(1+0.10*(lum-0.45)[...,:]*np.array([1.2,1.0,0.6]))           # 亮的地方偏暖、暗的地方偏冷
+    a=lum*255+(a-lum*255)*1.12                                           # 飽和度 +12%
+    sun=1.06-0.10*((xx/Wd)*0.6+(yy/Hd)*0.4)                              # 左上的陽光
+    vig=1-0.22*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.25,0,1),5)   # 暗角
+    a=a*(sun*vig)[...,None]
+    a=a*(1-0.25*(1-vig))[...,None]+np.array([20,28,60])*0.25*(1-vig)[...,None]
+    return a
+def grade_night(a):
+    Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
+    light=np.zeros((Hd,Wd,3))+np.array([0.26,0.32,0.55])                 # 月光: 很暗的藍
+    lights=[(fx,fy-6,170,(1.25,0.78,0.42)) for fx,fy in FIRES]
+    rnd=random.Random(5); flies=[]
+    while len(flies)<30:                                                 # 螢火蟲: 河邊和林邊
+        fx,fy=rnd.uniform(0,Wd),rnd.uniform(0,Hd)
+        if any(cell(fx+dx*T,fy+dy*T) in 'tf' for dx in (-1,1) for dy in (-1,1)) and cell(fx,fy) not in 't': flies.append((fx,fy))
+    lights+=[(fx,fy,26,(0.55,0.75,0.25)) for fx,fy in flies]
+    for lx,ly,r,c in lights:
+        d=np.hypot(xx-lx,(yy-ly)*1.15)/r
+        f=np.clip(1-d,0,1)**1.8
+        light+=(band(f,10)*0.7+f*0.3)[...,None]*np.array(c)   # 大致分階 (像素風) 但邊緣不硬
+    a=a*light
+    for fx,fy in flies:                                                  # 螢火蟲本體: 2 像素亮點
+        x,y=int(fx),int(fy); a[y:y+2,x:x+2]=[235,255,150]
+    for fx,fy in FIRES:                                                  # 火焰本身不受月光影響
+        s_=np.asarray(spr('campfire')).astype(float); h,w=s_.shape[:2]; x0,y0=int(fx-w/2),int(fy-h)
+        hot=(s_[...,0]>190)&(s_[...,3]>0); a[y0:y0+h,x0:x0+w][hot]=s_[...,:3][hot]
+    glow=np.zeros((Hd,Wd,3))                                             # 火光的柔光 (疊加)
+    for lx,ly,r,c in lights[:len(FIRES)]:
+        d=np.hypot(xx-lx,(yy-ly)*1.15)/60; glow+=(np.clip(1-d,0,1)**2)[...,None]*np.array([90,48,14])
+    a=a+glow
+    vig=1-0.35*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.2,0,1),5)
+    return a*vig[...,None]
+TW,TH=Image.open('source/terrain.png').size
+SHADOW=shadow_mask(TW,TH)
+Wd,Hd=1520,1024
+base=draw(None)[:Hd,:Wd]   # 和之前的示範圖一樣大
+Image.fromarray(np.clip(grade_day(base),0,255).astype(np.uint8)).save('village_map.png')
+Image.fromarray(np.clip(grade_night(base),0,255).astype(np.uint8)).save('village_map_night.png')
+Image.fromarray(base.astype(np.uint8)).save('source/village_map_flat.png')   # 沒有光影的版本, 比較用
 from collections import Counter
 print(len(placed),Counter(n.split('_')[0] for n,*_ in placed))
 # 自我檢查: 沒有樹的腳落在房子畫出來的範圍裡
