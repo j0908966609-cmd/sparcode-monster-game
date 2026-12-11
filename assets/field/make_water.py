@@ -1,4 +1,4 @@
-# 王國平原的彎曲河流和各種形狀、大小的湖 (凱昀 12/12: 河要有彎折、湖有大有小、不同形狀)
+# 王國平原的河流和各種形狀、大小的湖 (凱昀 12/12: 河要有彎折但規整, 直的加 45 度斜的轉折; 湖有大有小、不同形狀)
 # 用 art_drafts 裡做示範地圖的兩支程式: river_2026-12-11/natural.py (沿曲線彎拉直的河道)、
 # lake_2026-12-11/make_lake.py (任何形狀的湖, 套拉直的湖岸)。在 3 倍大上算, 再 3×3 合 1、用共用調色盤。
 # 用法: python assets/field/make_water.py   (在專案資料夾執行; 要先有 art_drafts 那兩組的 tiles/)
@@ -30,17 +30,35 @@ def shrink(L, size=None):
     alpha = np.where(al[..., 0] > 0.92, 255, np.round(al[..., 0] * 4) / 4 * 255)  # 邊緣只留 4 階淡出, 不要一堆半透明
     return Image.fromarray(np.dstack([q, alpha]).astype(np.uint8), 'RGBA')
 
+def terraces(rng, y0, y1, cx):
+    """y0 到 y1 這段 (兩頭都在 cx): 直直的一段一段, 中間用 45 度斜的接起來 (像梯形), 回傳折線的轉角"""
+    xs = [cx] + [cx + rng.choice([-1, 1]) * rng.uniform(50, RIVER_W / 2 - 120) for _ in range(rng.integers(1, 3))] + [cx]
+    slant = sum(abs(b - a) for a, b in zip(xs, xs[1:]))
+    runs = rng.dirichlet(np.ones(len(xs))) * (y1 - y0 - slant)  # 剩下的長度分給直的那幾段
+    assert runs.min() > 0, '這段太短, 斜不下'
+    pts, y = [(cx, y0)], y0
+    for i, x in enumerate(xs):
+        y += runs[i]
+        pts.append((x, y))
+        if i + 1 < len(xs):
+            y += abs(xs[i + 1] - x)
+            pts.append((xs[i + 1], y))
+    return pts
+
+def dense(pts, step=12):
+    """折線每 step 像素取一點: 曲線穿過很密的點, 轉角只會圓一點點, 其他都是直的"""
+    out = []
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        n = max(1, int(np.hypot(bx - ax, by - ay) // step))
+        out += [(ax + (bx - ax) * t / n, ay + (by - ay) * t / n) for t in range(n)]
+    return out + [pts[-1]]
+
 def river(seed):
+    """凱昀 12/12: 河規整一點, 不要太多弧形, 有一點直角、梯形: 直的河道 + 45 度斜的轉折"""
     rng = np.random.default_rng(seed)
     mid, cx = RIVER_H / 2, RIVER_W / 2
-    pts = [(cx, -150)]
-    for y in np.arange(150, RIVER_H - 100, 260):
-        if abs(y - mid) < 200:
-            continue
-        pts.append((cx + rng.uniform(-1, 1) * (RIVER_W / 2 - 110), y))
-    pts += [(cx, mid - 110), (cx, mid + 110)]  # 過路的地方直直的 (橋)
-    pts = sorted(pts, key=lambda p: p[1]) + [(cx, RIVER_H + 150)]
-    L, _ = river_layer([(x / WIDE, y / WIDE) for x, y in pts], round(RIVER_W / WIDE), round(RIVER_H / WIDE), seed=seed)
+    pts = terraces(rng, -150, mid - 120, cx) + terraces(rng, mid + 120, RIVER_H + 150, cx)  # 過路的地方 (mid ± 120) 直直的, 搭橋
+    L, _ = river_layer([(x / WIDE, y / WIDE) for x, y in dense(pts)], round(RIVER_W / WIDE), round(RIVER_H / WIDE), seed=seed)
     return shrink(L, (RIVER_W, RIVER_H))
 
 def lake(seed, w, h):

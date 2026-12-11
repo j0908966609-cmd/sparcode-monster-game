@@ -139,6 +139,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 static func decor(g: Game, view: Rect2) -> void:
 	var mix := g.sim.map == Sprites.MIX_MAP
 	if mix:
+		grass(g, view.grow(40.0))
 		buildings(g, view.grow(200.0))
 	landmarks(g, view.grow(160.0))
 	var gap := Sprites.MIX_DECOR_GAP if mix else Sprites.DECOR_GAP
@@ -152,17 +153,42 @@ static func decor(g: Game, view: Rect2) -> void:
 			if absf(at.y - road) < 110.0 or Ground.in_water(at, 30.0) or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
 			if mix and h / 3 % 2 == 0:  # 王國平原: 一半用 Gemini 的 (影子已經烤在圖上, 照原色畫)
-				Sprites.put(g, Sprites.pick({"d": Sprites.G_DECOR[h / 13 % Sprites.G_DECOR.size()]}, "d"), at, h / 7 % 2 == 0)
+				Sprites.put(g, Sprites.pick({"d": Sprites.G_DECOR[h / 13 % Sprites.G_DECOR.size()]}, "d"), at)  # 不翻面: 烤好的影子固定往右
 				continue
 			var set: Array = Sprites.DECOR_BY_MAP.get(g.sim.map, [])
 			if not set.is_empty():  # V2: 每張地圖自己的一組, 照原色畫 (稍微淡一點, 不和怪、道具搶)
 				var img := Sprites.pick({"d": set[h / 13 % set.size()]}, "d")
-				Sprites.cast(g, img, at, h / 7 % 2 == 0, Units.dark)
-				Sprites.put(g, img, at, h / 7 % 2 == 0, DECOR_V2_TINT)
+				Sprites.cast(g, img, at, false, Units.dark)  # 不翻面: 圖的高光在左上, 影子固定往右下 (凱昀 12/12)
+				Sprites.put(g, img, at, false, DECOR_V2_TINT)
 				continue
 			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
 	if mix:
 		forests(g, view.grow(240.0))
+
+
+# 王國平原地上一叢一叢的草和小花 (凱昀 12/12: 草還太少): Codex V2 的小草圖, 很密, 一塊多一塊少 (照大格子決定這一帶的密度)
+static func grass(g: Game, view: Rect2) -> void:
+	var gap := Sprites.GRASS_GAP
+	var road := g.sim.beast.y + 75.0
+	var set := Sprites.GRASS_V2
+	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
+		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
+			var h := absi(hash(Vector2i(cx * 3 + 1, cy * 5 + 2)))
+			var patch := absi(hash(Vector2i(floori(cx / 5.0), floori(cy / 4.0)))) % 100  # 這一帶多密
+			if h % 100 >= 18 + patch * 6 / 10:
+				continue
+			var at := (Vector2(cx + 0.15 + 0.7 * float(h / 100 % 97) / 97.0, cy + 0.15 + 0.7 * float(h / 9700 % 89) / 89.0) * gap).round()
+			if absf(at.y - road) < 80.0 or Ground.in_water(at, 16.0):
+				continue
+			Sprites.put(g, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at)
+
+
+# 樹腳下長一兩叢草, 樹看起來是長在地上的, 不是貼上去的
+static func tufts(g: Game, foot: Vector2, k: int) -> void:
+	var set := Sprites.GRASS_V2
+	for i in 1 + k / 3 % 2:
+		var side := -1.0 if (k / 5 + i) % 2 == 0 else 1.0
+		Sprites.put(g, Sprites.pick({"d": set[(k / 11 + i * 3) % 5]}, "d"), foot + Vector2(side * (14.0 + float(k / 17 % 10)), 2.0 + i * 4.0))
 
 
 # 野外地標 (V2 的廢墟、木桶、墓地、骸骨…): 比裝飾稀疏很多, 離路遠, 照位置決定放不放、放哪個, 每次都一樣
@@ -183,15 +209,15 @@ static func landmarks(g: Game, view: Rect2) -> void:
 			var entry: Dictionary = set[h / 13 % set.size()]
 			if g.sim.map == Sprites.MIX_MAP:  # 王國平原: 建築另外放 (buildings), 其他的一半換成 Gemini 的
 				if h / 3 % 2 == 0:
-					Sprites.put(g, Sprites.pick({"d": Sprites.G_LANDMARKS[h / 13 % Sprites.G_LANDMARKS.size()]}, "d"), at, h / 7 % 2 == 0)
+					Sprites.put(g, Sprites.pick({"d": Sprites.G_LANDMARKS[h / 13 % Sprites.G_LANDMARKS.size()]}, "d"), at)
 					continue
 				if building(entry):
 					continue
 			var img := Sprites.pick({"d": entry}, "d")
 			if img.is_empty():
 				continue
-			Sprites.cast(g, img, at, h / 7 % 2 == 0, Units.dark)
-			Sprites.put(g, img, at, h / 7 % 2 == 0, LANDMARK_TINT)
+			Sprites.cast(g, img, at, false, Units.dark)
+			Sprites.put(g, img, at, false, LANDMARK_TINT)
 
 
 static func building(entry: Dictionary) -> bool:
@@ -225,8 +251,8 @@ static func buildings(g: Game, view: Rect2) -> void:
 		var img := Sprites.pick({"d": ruins[h % ruins.size()]}, "d")
 		if img.is_empty():
 			continue
-		Sprites.cast(g, img, at, h / 7 % 2 == 0, Units.dark)
-		Sprites.put(g, img, at, h / 7 % 2 == 0, LANDMARK_TINT)
+		Sprites.cast(g, img, at, false, Units.dark)
+		Sprites.put(g, img, at, false, LANDMARK_TINT)
 
 
 # 王國平原的森林: 路的上下每 FOREST_GAP 一段, 有一半會長一片 (幾棵到十來棵擠在一起), 有的只是一棵;
@@ -262,8 +288,9 @@ static func forests(g: Game, view: Rect2) -> void:
 			for at in spots:
 				var k := absi(hash(Vector2i(at)))
 				var img := Sprites.pick({"d": kinds[k % kinds.size()]}, "d")
-				Sprites.cast(g, img, at, k / 7 % 2 == 0, Units.dark)  # V2 的樹 (Gemini 的影子烤在圖上)
-				Sprites.put(g, img, at, k / 7 % 2 == 0)
+				Sprites.cast(g, img, at, false, Units.dark)  # 樹不翻面: 葉子的高光在左上, 影子才會在右下 (凱昀 12/12)
+				Sprites.put(g, img, at)
+				tufts(g, at + Vector2(0, 18), k)
 
 
 const LANDMARK_TINT := Color(0.88, 0.88, 0.86)  # 稍微暗一點, 退到背景

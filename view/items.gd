@@ -37,7 +37,6 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 					var kinds: Array = Sprites.TREES.get(g.sim.map, Sprites.TREES["王國平原"])
 					var h := absi(hash(Vector2i(p)))
 					raw = Sprites.pick({"樹": kinds[h % kinds.size()]}, "樹")
-					flip = h / 7 % 2 == 0
 				if raw.get("baked", false):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
 					Sprites.put(g, raw, p + Vector2(0, 18), flip)
 				else:
