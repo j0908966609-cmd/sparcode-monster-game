@@ -1,0 +1,41 @@
+{
+  "name": "hub_shelter",
+  "tool": "image_gen",
+  "prompt": "Use the attached approved v7 town panorama as the exact architecture, perspective, proportions and light reference. Extract ONE existing building as an isolated reusable game asset; do not redesign it. Ordinary high resolution hand-painted 2D illustration, NOT pixel art. Match the panorama's grey slate roofs, warm brown timber, weathered grey sandstone, strong near-black contours, exactly three broad tones per material. No texture noise, tiny hatching, blur, glow haze. Dusk lighting, amber openings, warm rim light from upper left behind the town, dark front faces. Pure solid flat #FF00FF magenta background over the WHOLE canvas and holes. Absolutely no ground plane, paving island, cast ground shadow, terrain, vegetation, people, unrelated buildings, sky, words, UI or labels. Keep the complete silhouette with modest margins. Same camera vanishing directions and object scale as the panorama.\nSUBJECT: the SHELTER is the nearer grey-stone roadside house immediately BEHIND the tavern on the LEFT street, visible around x500–660,y450–580 in the supplied 1586x992 panorama. It is NOT the taller house one step farther back, not the smith, and not any castle. Match this one-storey stone house's exact compact proportions, front-facing left timber gable, broad grey-slate roof extending right toward the back, square stone chimney near its roof ridge, small warm square window on the left part of its front wall, and the characteristic arched plank door at the RIGHT half of its front wall. Only a small amount of timber shows in the triangular gable; lower walls are mostly big grey stone blocks. Retain the left street perspective in the reference, with the door/front facade facing toward the central road at lower-right. This is the OPEN AND INHABITED version: arched door open with amber light inside, shutter open at the small left window, one neatly rolled bedroll beside the entrance and a modest stone-ring cooking fire immediately outside the entry; the fire and bedroll sit as isolated pieces on the magenta with NO rendered ground, dirt patch, paving or cast shadow. Do not add people, beds indoors, huge porch, second storey or oversized objects. Target conversion 96x88 pixels, image aspect 12:11; prioritize bold readable shapes. Leave enough magenta margin to keep the whole building, chimney, bedroll and small fire complete.",
+  "reference": "source/hub_master.png",
+  "generated_file": "/workspace/generated_images/exec-90468271-76b3-4ca1-aaba-09f88783ffac.png",
+  "target_pixel_size": [
+    96,
+    88
+  ],
+  "stage": "Approved v7 building extraction; high resolution source only, not converted",
+  "size": [
+    1310,
+    1200
+  ],
+  "sha256": "821fb008cf1073ef4b4fa4109415dc28d36f2847d4c0b1839e26d246650098b3",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c",
+  "inspection": "Viewed generated source. Complete isolated grey-roof building on magenta, no people, UI or rendered ground shadow. Raw background has slight RGB variation despite flat #FF00FF request; converter chroma key tolerance should be used. Shelter closed variant references open version to preserve structure.",
+  "corner_rgb": [
+    [
+      236,
+      16,
+      239
+    ],
+    [
+      244,
+      18,
+      242
+    ],
+    [
+      235,
+      39,
+      236
+    ],
+    [
+      238,
+      33,
+      236
+    ]
+  ]
+}

@@ -1,6 +1,6 @@
 """Regression tests for actual V2 terrain and sprite-sheet conversion failures."""
 from pathlib import Path
-import contextlib,io,sys,tempfile,unittest
+import contextlib,io,json,subprocess,sys,tempfile,unittest
 import numpy as np
 from PIL import Image
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
@@ -31,5 +31,52 @@ class ConversionTests(unittest.TestCase):
                 with Image.open(out/(name+'.png')) as image:
                     self.assertEqual(image.size,size)
                     self.assertEqual(set(image.getchannel('A').get_flattened_data()),{255})
+
+    def test_cli_custom_prompt_backdrop_and_extra_color(self):
+        """An alternate-sized backdrop keeps magenta pixels opaque and new dusk hues."""
+        dusk = (71,19,33)
+        self.assertNotIn(dusk,c.palette_cols())
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp)
+            source=tmp/'raw';source.mkdir();out=tmp/'pixel'
+            prompts=tmp/'town.md'
+            prompts.write_text('hub_backdrop｜王城背景｜轉成 8×4 像素｜2:1\n',encoding='utf-8')
+            palette=tmp/'palette.json'
+            palette.write_text(json.dumps({'colors':['#471321']}),encoding='utf-8')
+            image=Image.new('RGB',(16,8),(255,0,255))
+            image.paste(dusk,(8,0,16,8));image.save(source/'hub_backdrop.png')
+            result=subprocess.run([sys.executable,str(Path(c.__file__).resolve()),str(source),str(out),
+                '--prompts',str(prompts),'--extra-palette',str(palette)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            with Image.open(out/'hub_backdrop.png') as converted:
+                self.assertEqual(converted.size,(8,4))
+                self.assertEqual(set(converted.getchannel('A').get_flattened_data()),{255})
+                self.assertEqual(converted.getpixel((6,2)),dusk+(255,))
+                c.check(converted,8,4,1,True,set(c.palette_cols(palette)))
+
+    def test_custom_specs_and_both_extra_palette_formats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp)
+            prompts=tmp/'town.md'
+            prompts.write_text('hub_master｜總圖｜不轉，只給人看｜16:10\n'
+                'hub_wall_lv0｜城牆｜轉成 256×72 像素｜32:9\n'
+                'test_levels｜等級｜轉成 30×12（3 格）像素｜5:2\n',encoding='utf-8')
+            self.assertEqual(c.specs(prompts),{'hub_wall_lv0':(256,72,1),'test_levels':(10,12,3)})
+            self.assertEqual(len(c.specs()),209)
+            for shape in (['#471321','#ad5F36'],{'colors':['#471321','#ad5F36']}):
+                palette=tmp/'palette.json'
+                palette.write_text(json.dumps(shape),encoding='utf-8')
+                self.assertEqual(c.extra_palette_cols(palette),[(71,19,33),(173,95,54)])
+                self.assertEqual(set(c.palette_cols(palette)),set(c.palette_cols())|{(71,19,33),(173,95,54)})
+
+    def test_rejects_invalid_extra_palettes(self):
+        invalid=[{},'not a palette',{'colors':'#471321'},['#123'],['#12345678'],[42],
+                 [f'#{n:06x}' for n in range(25)]]
+        with tempfile.TemporaryDirectory() as tmp:
+            palette=Path(tmp)/'palette.json'
+            for value in invalid:
+                with self.subTest(value=value):
+                    palette.write_text(json.dumps(value),encoding='utf-8')
+                    with self.assertRaises(ValueError):c.palette_img(palette)
 
 if __name__=='__main__':unittest.main()

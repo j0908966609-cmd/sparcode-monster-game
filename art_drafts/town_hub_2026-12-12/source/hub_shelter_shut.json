@@ -1,0 +1,44 @@
+{
+  "name": "hub_shelter_shut",
+  "tool": "image_gen",
+  "prompt": "Create the CLOSED / LOCKED variant of the isolated stone shelter in the FIRST reference image (the magenta background building). Use the SECOND reference only to maintain the approved v7 town style and lighting. This is a small state edit, not a redesign. Preserve exactly the first image's canvas size/aspect ratio, building placement, footprint, chimney, grey slate roof, roof outline, stone block wall, timber gable, arched doorway on the right, left window, camera perspective, scale, margins and warm rim lighting. Change ONLY the inhabited state: close the right arched wooden door, nail three worn brown planks across it; close the left window shutters and board them with two brown planks; no amber light inside the door or window. Remove the little cooking fire and the rolled bedroll in front, filling their old space with the SAME perfectly uniform solid #FF00FF magenta background. No ground plane, paving, cast shadow, vegetation, people, other buildings, letters, UI or labels. Keep the outside stone/wood/roof colours and silhouette identical to the first image so the two sprites can swap without visibly jumping. Ordinary high resolution hand-painted 2D illustration, not pixel art. Exactly three broad flat tones per material, thick crisp near-black outlines, grey slate roofs; no extra texture noise, fine hatching, soft gradients or glow. Target conversion 96x88 pixels, aspect ratio12:11.",
+  "references": [
+    "source/hub_shelter.png",
+    "source/hub_master.png"
+  ],
+  "generated_file": "/workspace/generated_images/exec-364b10b8-5ac5-47f4-a6de-7e01554a5417.png",
+  "target_pixel_size": [
+    96,
+    88
+  ],
+  "stage": "Approved v7 building extraction; high resolution source only, not converted",
+  "size": [
+    1310,
+    1200
+  ],
+  "sha256": "d3f10522310c1f5985a5a30e5a04f84c7c3f20711c32ec5422ff79d751594d27",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c",
+  "inspection": "Viewed generated source. Complete isolated grey-roof building on magenta, no people, UI or rendered ground shadow. Raw background has slight RGB variation despite flat #FF00FF request; converter chroma key tolerance should be used. Shelter closed variant references open version to preserve structure.",
+  "corner_rgb": [
+    [
+      238,
+      21,
+      239
+    ],
+    [
+      243,
+      33,
+      239
+    ],
+    [
+      236,
+      47,
+      233
+    ],
+    [
+      240,
+      43,
+      235
+    ]
+  ]
+}

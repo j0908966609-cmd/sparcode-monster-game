@@ -1,0 +1,17 @@
+{
+  "tool": "image_gen",
+  "master": "hub_master_v7.png",
+  "attempt1": {
+    "original": "/workspace/generated_images/exec-9d08a382-3690-4be8-9b0f-e7de84536c22.png",
+    "prompt": "Edit this approved royal town master into a clean layering backdrop for a fixed game scene. Preserve EXACT camera, composition, 16:10 canvas, right-upper castle position and size, slate gray roofs of decorative residences, crimson dusk sky, sun at left, mountain horizon, winding asymmetrical roads, restrained weeds, rocks, woods, market well and two little market stalls. REMOVE these interactive structures completely and replace ONLY their footprints with plausible empty dirt/stone ground: foreground blacksmith with forge in lower-left-center, tavern immediately right of left gate, small stone shelter immediately behind tavern, ALL left town wall and its gate/towers, wagon workshop in lower-middle-right, waterwheel sawmill and log yard at upper-right below castle, quarry crane/shed/stacks/cart at lower-right. The bare stepped quarry rock face may be reduced to a natural rocky slope with a level worksite. Do not leave building ghosts, forges, beams or foundation edges from removed structures. Decorative houses in upper-middle remain, but the shelter site directly behind tavern must be empty. Maintain creek CONTINUOUSLY visible from upper-right woodland through former mill site to stone bridge, past outside of removed workshop, under small wooden bridge then out lower-right frame edge. Preserve both bridges and their scale. Where left gate was, retain winding road leading to same outside mountain landscape; do not add different horizon inside a portal. All future buildings will be layered later. Whole canvas opaque, no magenta, no text, people, UI, central wagon. Hand-painted dark fantasy game art, large readable silhouettes, bold crisp outlines, flat simplified shading, muted earthy material colors, sparse amber lights, no photographic noise. This is the SAME approved image with specified building removals, not a redesign."
+  },
+  "final": {
+    "original": "/workspace/generated_images/exec-e5d8e35d-268d-4d80-aaa6-9226768415d4.png",
+    "prompt": "In this exact image remove ONLY the large double-gabled stone and timber residence with two chimneys and glowing amber windows in the middle-left (the entire house group centered at x620,y490, spanning approximately x455..779,y380..580 of this1586x992 canvas). It is the future clickable shelter position and must be empty dirt/cobble ground surrounded by low shrubs, with the road flowing past it. Remove house, roof, chimney and garden walls of that group; leave adjacent decorative residences at x800 and beyond unchanged. Preserve EVERYTHING else: exact upper-right castle, left sun, mountains, remaining houses, empty building plots, market stalls and well, BOTH bridges and unbroken creek. Do not introduce new houses there, people, text or UI. Canvas opaque. Same hand-painted simplified dusk lighting and gray roofs."
+  },
+  "sha256": "331ecb8fc5981e97b7d21257f57c6409f73ac3b2eb8723c1f09841179a8a77a9",
+  "size": [
+    1586,
+    992
+  ]
+}

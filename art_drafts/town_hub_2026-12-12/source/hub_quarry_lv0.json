@@ -1,0 +1,32 @@
+{
+  "name": "hub_quarry_lv0",
+  "tool": "image_gen",
+  "target_size": [
+    176,
+    144
+  ],
+  "generation_prompt": "Use the approved royal-town reference and the second attached finished production-site cutout. Make ONE isolated lower-level version of this SAME work area, preserving exactly its orientation, camera elevation, layout footprint and front baseline. Canvas and work terrace occupy the same bounds as the second reference: keep the dry terrace spanning about 88% of canvas width centred horizontally, with its front edge at 94% of canvas height; do not zoom in or enlarge the smaller building to fill the canvas. Buildings in the master have SLATE GREY roofs, warm brown timber, grey stone, yellow-amber dusk highlights from upper left with dark front faces, thick crisp dark outlines and broad simple readable material planes. Match that original dark-fantasy hand-painted 2D game art. This is a plain game sprite, NOT pixel art. Entire backdrop is pure flat solid MAGENTA (#FF00FF). No shadow on the ground, no sky, no castle, no town, no people, no text or labels. No creek, water, bridges, road or forest because those belong to the separate background. Only the dry bounded work terrace and specifically described equipment. Full subject uncropped with thin magenta margins. One site, one level, never a sprite sheet.\nLEVEL 0 unbuilt quarry plot: the same site as reference 2, 11:9 canvas. Bare unworked low grey rock outcrop on the same rear-right part of the dry plot, several rough wooden survey stakes linked by simple rope around the front terrace, a few small uncut stones. NO cut extraction steps, NO squared stone stacks, NO crane, NO pulley, NO tool shed, NO roof and NO cart. Clearly not developed yet. Keep the same whole terrace width and front baseline and do NOT zoom. Pure magenta fills the vacant upper region.",
+  "references": [
+    "source/hub_master.png",
+    "source/hub_quarry_lv3.png"
+  ],
+  "generated_file": "/workspace/generated_images/exec-bb31365b-9426-4435-9550-e2828b7fcfcd.png",
+  "file": "source/hub_quarry_lv0.png",
+  "stage": "Building cutout generation; not yet pixel converted",
+  "original_size": [
+    1386,
+    1135
+  ],
+  "sha256": "dd0594c41064abf249a1fc4387d948ec99fd53d3b68c06d4b03a5436ef3b3c19",
+  "reference_sha256": {
+    "source/hub_master.png": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c",
+    "source/hub_quarry_lv3.png": "68fb76db3cc2ac01d676b6c9061e9db826132df7aef50d587d174f972816b9a7"
+  },
+  "foreground_bbox_analysis": [
+    23,
+    82,
+    1361,
+    1070
+  ],
+  "alignment_note": "Raw canvas retained in full; low levels deliberately contain unused magenta above work area. Use master-level alignment rather than auto-fit each level independently."
+}

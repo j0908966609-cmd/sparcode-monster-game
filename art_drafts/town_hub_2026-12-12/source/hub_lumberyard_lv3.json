@@ -1,0 +1,30 @@
+{
+  "name": "hub_lumberyard_lv3",
+  "tool": "image_gen",
+  "target_size": [
+    192,
+    120
+  ],
+  "generation_prompt": "Match the attached approved v7 royal-town master image: original dark-fantasy hand-painted 2D game building, muted earthy warm timber and grey stone, SLATE GREY ROOFS throughout, crisp strong dark contours, broad clearly readable shapes with three main tones per material, no tiny texture noise, no text, no labels, no people. Keep the same moderately elevated camera, orientation and dusk lighting that this work area has in the reference image: roofs seen from above, warm upper-left sunset-facing edges, darker front surfaces. This is a game sprite cutout, not a new scene.\nExtract ONE isolated production work area from the reference image onto a completely flat pure solid magenta (#FF00FF) canvas. No ground shadows, no sky, no castle, no neighbouring buildings, no road, no creek, no water, no bridge, no forest backdrop. The creek and bridges belong to a separate background and MUST NOT be included. Include only a compact dry work terrace immediately under the equipment, organised materials, and the structures themselves. Frame the whole work area, do not cut off roofs or equipment. Its entire dry work-terrace footprint should span 88% of canvas width, centred horizontally, with its bottom/front baseline at 94% of canvas height. Keep that footprint and baseline identical across upgrade levels. Leave a thin pure magenta margin. Use clear large shapes suitable for later pixel conversion; do NOT draw pixel art. No floating diagram, no side-by-side level sheet.\nThe fully upgraded WATER-POWERED SAWMILL at the UPPER RIGHT of the master image. Preserve the master mill's horizontal open timber shed with broad SLATE GREY roof, saw bench inside, large wooden WATERWHEEL attached to the RIGHT wall, simple upper wooden millrace trough attached to wheel but NO WATER AND NO STREAM. To the LEFT of the mill show the organised log-sorting rack with round log ends, stacked sawn planks, and a modest loading area. A low timber rail marks the front terrace. This is the entire lumberyard work area, not the central wagon workshop. Building and equipment are proportionate to the master. Generate approximately 8:5 canvas aspect ratio.",
+  "references": [
+    "source/hub_master.png"
+  ],
+  "generated_file": "/workspace/generated_images/exec-842a35a3-dfc9-4855-b34f-a423e1adbca0.png",
+  "file": "source/hub_lumberyard_lv3.png",
+  "stage": "Building cutout generation; not yet pixel converted",
+  "original_size": [
+    1586,
+    992
+  ],
+  "sha256": "3a412d547c8d85aa1707fe545049565125860886e96f375588cdfdc4ea84af05",
+  "reference_sha256": {
+    "source/hub_master.png": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c"
+  },
+  "foreground_bbox_analysis": [
+    25,
+    217,
+    1553,
+    841
+  ],
+  "alignment_note": "Raw canvas retained in full; low levels deliberately contain unused magenta above work area. Use master-level alignment rather than auto-fit each level independently."
+}

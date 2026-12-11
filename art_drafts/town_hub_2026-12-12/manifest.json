@@ -1,0 +1,191 @@
+{
+  "count": 23,
+  "base_palette": 95,
+  "extra_palette": 12,
+  "assets": {
+    "hub_backdrop": {
+      "size": [
+        640,
+        400
+      ],
+      "source_sha256": "331ecb8fc5981e97b7d21257f57c6409f73ac3b2eb8723c1f09841179a8a77a9",
+      "pixel_sha256": "61f554c855f292e659e13090592f9b0caefbdb3b05031b9f47fc13d9a5127278"
+    },
+    "hub_wall_lv0": {
+      "size": [
+        256,
+        144
+      ],
+      "source_sha256": "44538e05e616a8df6e79da3f4b6265b2cd13fafbfc1407c1db2c926840c742cc",
+      "pixel_sha256": "a2a1e121c3cd150a46043a66df9d5b6ac40637b28010f2409ad549d7f340e66a"
+    },
+    "hub_wall_lv1": {
+      "size": [
+        256,
+        144
+      ],
+      "source_sha256": "f54879a517564711e651a34670b8a2be6753b29a2791f5cf6667d66c17224f37",
+      "pixel_sha256": "a916a72e571034b11ee6c0518348574ccc502ea96b15df556250292429bd994d"
+    },
+    "hub_wall_lv2": {
+      "size": [
+        256,
+        144
+      ],
+      "source_sha256": "45b77fc8a9d1b56c91c21371ec4a38f1af7ed056cb31d8fb28b5ccbcf627afb2",
+      "pixel_sha256": "823c4d3b9cfffa5b4fc8a6860c08acb5c50f040f2b409dd7d7f78322e31a7298"
+    },
+    "hub_wall_lv3": {
+      "size": [
+        256,
+        144
+      ],
+      "source_sha256": "ce6503e054c187bd1d38b333d838ca75fc4d45f17845d9ef195dffeb61b20045",
+      "pixel_sha256": "10e80bc4d4fbb11f41fcda084bfeb3ea07021343254962fdbd825cf2b502aacb"
+    },
+    "hub_shelter_shut": {
+      "size": [
+        96,
+        88
+      ],
+      "source_sha256": "d3f10522310c1f5985a5a30e5a04f84c7c3f20711c32ec5422ff79d751594d27",
+      "pixel_sha256": "3bd7fbd9faddc58afd6354f11f50c903db44f2369807b72ffb578a66930e3b63"
+    },
+    "hub_shelter": {
+      "size": [
+        96,
+        88
+      ],
+      "source_sha256": "821fb008cf1073ef4b4fa4109415dc28d36f2847d4c0b1839e26d246650098b3",
+      "pixel_sha256": "05fa5694a9fd7d3bb488896f8ce0b979e8fe553e80175a1ac46e08fc1d1c8b3b"
+    },
+    "hub_lumberyard_lv0": {
+      "size": [
+        192,
+        120
+      ],
+      "source_sha256": "88c0f9b0ea7216a1672188f0f47c9cef16876bab5546e18aebf15a473219ea7a",
+      "pixel_sha256": "93974de803edc2c36397595fffd008d8b48aabfcee609e6dc07313e6638f46f1"
+    },
+    "hub_lumberyard_lv1": {
+      "size": [
+        192,
+        120
+      ],
+      "source_sha256": "2f2ec039febc279785403dedddb07445ac430491a8d8b2aaf79d9007434d3a2e",
+      "pixel_sha256": "5b56031e89d1d60f276dcc04590c2c077adf81cac3d0426ca32223b37544fc59"
+    },
+    "hub_lumberyard_lv2": {
+      "size": [
+        192,
+        120
+      ],
+      "source_sha256": "b8db99ac418f6affe26ba6c96c9f78407926ffa245ab85dc8d5f87e6c8d715c7",
+      "pixel_sha256": "30669f316233eeb32684c4b53f50f7d44ad6a0204f950c9367e31291de23d48d"
+    },
+    "hub_lumberyard_lv3": {
+      "size": [
+        192,
+        120
+      ],
+      "source_sha256": "3a412d547c8d85aa1707fe545049565125860886e96f375588cdfdc4ea84af05",
+      "pixel_sha256": "133591e13e54dc0735c94119fc43c455668ec93055f77cf062a326ce9d8bf74c"
+    },
+    "hub_tavern": {
+      "size": [
+        128,
+        104
+      ],
+      "source_sha256": "30d6050f73154e48b7896decf676d12d0e98e6772baa43ebb23d098b68bb93ef",
+      "pixel_sha256": "733213f43b3fa9dae13e26f4ab7eec33abd2471daf142b321104b268d00e36d2"
+    },
+    "hub_gate": {
+      "size": [
+        112,
+        128
+      ],
+      "source_sha256": "6f55dcda4f60b9ccf7a66ebe5871848d35d97b8d608f66d207552a7fb97884e5",
+      "pixel_sha256": "5627d5f011bd46f05a9c894b31bedf021f4842478096493acc2340e6db3cf3c0"
+    },
+    "hub_workshop_lv0": {
+      "size": [
+        128,
+        104
+      ],
+      "source_sha256": "43d4acd7cb0ccb9e47c7dbb919dbd9595cd372c295a4104ca609f0661f97cdbe",
+      "pixel_sha256": "75c86830f4c10906295d7ade618433f5b6923b26eb6fec064fd0f98ec92a3b6a"
+    },
+    "hub_workshop_lv1": {
+      "size": [
+        128,
+        104
+      ],
+      "source_sha256": "0427515fc22c2632344585cdf89aeeb8dcfd6eabc2d7e195f5da084e277c8349",
+      "pixel_sha256": "9688619ef72c2c6232dbf3909ae855c67c8c40c1ff2d1c56cbc58b7e077e12e2"
+    },
+    "hub_workshop_lv2": {
+      "size": [
+        128,
+        104
+      ],
+      "source_sha256": "550d5b7bbb6701fae4f2d181b6f0be56062cafbb4293aaa9887a332100d7d99f",
+      "pixel_sha256": "50f9b13d519acd428a2c15bee42b483160ec2a7e9d6fe7a49d303ccdea201beb"
+    },
+    "hub_workshop_lv3": {
+      "size": [
+        128,
+        104
+      ],
+      "source_sha256": "6dd63bee6b79607cf472aa77b3a7fbeb3babee532ac7952533cb74c526f45a66",
+      "pixel_sha256": "fa1165e1861cd708b11bd58538885feb6f13b6141c0981bda2bb22bb7729db77"
+    },
+    "hub_workshop_lv4": {
+      "size": [
+        128,
+        104
+      ],
+      "source_sha256": "5a1775eab35cc0304839f3f5ed9566e09da055e65f9d9fd9f3b80a649c5bdb0c",
+      "pixel_sha256": "9ebcadc3599389e7313c5a44ed2caed5aa76957177dac1bfda0aee2dfc6f7998"
+    },
+    "hub_smith": {
+      "size": [
+        176,
+        120
+      ],
+      "source_sha256": "d52a341fc9afcc799e080d1d0ed19ca426ca160d8166377f37be9ac9db33dc2c",
+      "pixel_sha256": "396974836e44ea2b29d52d41f50839a530c61c347d68d71c9c2bd5a108ad0f48"
+    },
+    "hub_quarry_lv0": {
+      "size": [
+        176,
+        144
+      ],
+      "source_sha256": "dd0594c41064abf249a1fc4387d948ec99fd53d3b68c06d4b03a5436ef3b3c19",
+      "pixel_sha256": "2d28457e4cbf5678cc2ffa031acfe99bf85da54dac36dd1372ba2b6aa4b1f270"
+    },
+    "hub_quarry_lv1": {
+      "size": [
+        176,
+        144
+      ],
+      "source_sha256": "2724440ae04bef6c3a23465d8443406501bd4592c21fe01b3a3f40658a9dd5ea",
+      "pixel_sha256": "b4933601ce400e1f16ca5fafaa6786ef7de6569e46f2a011efb50bb9ddf801c0"
+    },
+    "hub_quarry_lv2": {
+      "size": [
+        176,
+        144
+      ],
+      "source_sha256": "9e72eac95a17fd723d1a118bbb991dbc716c1c2300a8bc7b0d33cf6525fcf4d3",
+      "pixel_sha256": "e5393d51068979aadfb811ed1ba7d7a5a4c9f8bb6e8d0da2f917c24aa4d21dba"
+    },
+    "hub_quarry_lv3": {
+      "size": [
+        176,
+        144
+      ],
+      "source_sha256": "68fb76db3cc2ac01d676b6c9061e9db826132df7aef50d587d174f972816b9a7",
+      "pixel_sha256": "92d734405770e8b8c90206d8094f00aac96c95c1863bd9950ebc1155094c4daa"
+    }
+  }
+}

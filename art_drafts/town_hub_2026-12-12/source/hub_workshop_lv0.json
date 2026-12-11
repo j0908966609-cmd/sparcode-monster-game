@@ -1,0 +1,19 @@
+{
+  "name": "hub_workshop_lv0",
+  "target_size": [
+    128,
+    104
+  ],
+  "reference": "source/hub_master.png",
+  "reference_version": 7,
+  "generation_prompt": "Use the supplied APPROVED v7 town master as the sole design and camera reference. Generate one isolated production-ready 2D hand-painted game sprite of the specified exact asset, not an entire town view and not pixel art. Preserve its own perspective, orientation, materials, relative prop scale, dark grey slate roof colour and crimson dusk lighting from the master. Grey slate roofs throughout; no red or orange roofs. Warm amber restrained highlights, muted natural wood and stone, crisp dark outlines, clear organised working details. No labels, no text, no characters or people, no external cast ground shadow, no halo, no UI, no border. Background is uniformly perfectly flat pure magenta RGB(255,0,255), edge to edge, with no ground plane or surrounding scenery (except the specifically required view INSIDE the gate arch). Keep the entire asset inside the canvas with a modest magenta margin on all sides; never crop off its roof or footprint. Match the stated output aspect ratio. Do not rotate to an isometric diamond, do not adopt an orthographic camera, do not move the camera to a new position. This isolated sprite will later be converted to the stated small pixel dimensions; prioritize readable silhouettes and organized details. The wagon workshop site in the lower middle-right of the reference town, just left of the downstream creek, at level 0 UNBUILT: ONLY a few low wooden survey stakes connected by rope outlining its same rectangular footprint, neatly stacked planks and beams, one broken wagon wheel leaning on the materials. No roof, no standing building, no forge. Keep the same view direction as the reference workshop. The minimum necessary footings/materials only; no land patch, no creek, no vegetation and no nearby smithy. Output intended pixel size 128×104; generate high-resolution illustration at aspect ratio 128:104.",
+  "generated_file": "exec-2c9b708a-380f-4790-bd82-2af37fcfdcbb.png",
+  "tool": "image_gen",
+  "stage": "raw approved-v7 isolated sprite; not pixel converted or integrated",
+  "size": [
+    1391,
+    1131
+  ],
+  "sha256": "43d4acd7cb0ccb9e47c7dbb919dbd9595cd372c295a4104ca609f0661f97cdbe",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c"
+}

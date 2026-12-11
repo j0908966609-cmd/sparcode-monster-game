@@ -1,0 +1,32 @@
+{
+  "name": "hub_lumberyard_lv0",
+  "tool": "image_gen",
+  "target_size": [
+    192,
+    120
+  ],
+  "generation_prompt": "Use the approved royal-town reference and the second attached finished production-site cutout. Make ONE isolated lower-level version of this SAME work area, preserving exactly its orientation, camera elevation, layout footprint and front baseline. Canvas and work terrace occupy the same bounds as the second reference: keep the dry terrace spanning about 88% of canvas width centred horizontally, with its front edge at 94% of canvas height; do not zoom in or enlarge the smaller building to fill the canvas. Buildings in the master have SLATE GREY roofs, warm brown timber, grey stone, yellow-amber dusk highlights from upper left with dark front faces, thick crisp dark outlines and broad simple readable material planes. Match that original dark-fantasy hand-painted 2D game art. This is a plain game sprite, NOT pixel art. Entire backdrop is pure flat solid MAGENTA (#FF00FF). No shadow on the ground, no sky, no castle, no town, no people, no text or labels. No creek, water, bridges, road or forest because those belong to the separate background. Only the dry bounded work terrace and specifically described equipment. Full subject uncropped with thin magenta margins. One site, one level, never a sprite sheet.\nLEVEL 0 unbuilt lumberyard plot: the same site as reference 2, horizontal 8:5 canvas. EMPTY dry work plot in exactly the same footprint, marked by several short rough wooden survey stakes connected by rope. Only two cut tree stumps and a little timber foundation material lying on the LEFT. No structures, no roof, no log rack, no sawhorse, no mill, no wheel and no machinery. Keep the future production area visibly vacant. Same work terrace front baseline, same overall ground width. Leave the upper canvas pure magenta; do not magnify the stakes or stumps.",
+  "references": [
+    "source/hub_master.png",
+    "source/hub_lumberyard_lv3.png"
+  ],
+  "generated_file": "/workspace/generated_images/exec-c25dfb26-978e-4781-98b7-09937bc82e91.png",
+  "file": "source/hub_lumberyard_lv0.png",
+  "stage": "Building cutout generation; not yet pixel converted",
+  "original_size": [
+    1585,
+    992
+  ],
+  "sha256": "88c0f9b0ea7216a1672188f0f47c9cef16876bab5546e18aebf15a473219ea7a",
+  "reference_sha256": {
+    "source/hub_master.png": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c",
+    "source/hub_lumberyard_lv3.png": "3a412d547c8d85aa1707fe545049565125860886e96f375588cdfdc4ea84af05"
+  },
+  "foreground_bbox_analysis": [
+    26,
+    513,
+    1551,
+    876
+  ],
+  "alignment_note": "Raw canvas retained in full; low levels deliberately contain unused magenta above work area. Use master-level alignment rather than auto-fit each level independently."
+}

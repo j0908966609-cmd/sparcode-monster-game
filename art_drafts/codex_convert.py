@@ -1,10 +1,11 @@
 # Codex 生的一般圖 -> 像素圖。大小照 codex_prompts_v2_2026-12-11.md 每條的「轉成 W×H 像素」。
 # 用法: python codex_convert.py <Codex 圖的資料夾> <輸出資料夾>
+#   --prompts <md> 改用另一份尺寸清單; --extra-palette <json> 額外加入最多 24 色。
 #   Codex 圖的檔名 = 提示詞的英文檔名 (例如 well.png)。提示詞裡沒有的檔名會跳過並列出來。
 # 做的事: 去洋紅底 -> 裁到物件 -> 縮到格子大小 (腳底置中對齊格子底部) -> 只留全透明/全不透明 -> 套共用調色盤 (草地 64 色 + 子軒的 31 色)。
 #   有「N 格」的先按平均欄寬定位, 再用附近的完整洋紅間隙校正切點, 避免切到鄰格。
-#   ground_*、road_dirt、river_v 是地面圖塊: 不去背、整張填滿、全不透明。
-import json, re, sys
+#   ground_*、road_dirt、river_v、hub_backdrop 是不透明背景: 不去背、整張填滿。
+import argparse, json, re
 from pathlib import Path
 from PIL import Image
 import numpy as np
@@ -15,23 +16,39 @@ PROMPTS = HERE / 'codex_prompts_v2_2026-12-11.md'
 PALETTE = HERE / 'grass_2026-12-11/palette.png'          # 草地、河、路的 64 色 (地面要和已接進遊戲的平原一樣)
 NATIVE = HERE / 'codex_native_2026-12-11/palette.json'   # 子軒 #170 的 31 色 (有灰石頭、紫、青, 草地那組沒有)
 
-def palette_cols():
+def extra_palette_cols(path):
+    """Read at most 24 RGB hex colours from a list or {"colors": [...]} JSON."""
+    if path is None:
+        return []
+    values = json.loads(Path(path).read_text(encoding='utf-8'))
+    if isinstance(values, dict):
+        values = values.get('colors')
+    if not isinstance(values, list) or len(values) > 24:
+        raise ValueError('額外調色盤必須是最多 24 個 #RRGGBB 的 list 或 {"colors": list}')
+    if any(not isinstance(v, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', v) for v in values):
+        raise ValueError('額外調色盤每一色必須使用 #RRGGBB，不含透明度')
+    return [tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for v in values]
+
+def palette_cols(extra_palette=None):
     cols = {c for _, c in Image.open(PALETTE).convert('RGB').getcolors(1 << 16)}
     for v in json.loads(NATIVE.read_text(encoding='utf-8')).values():
         cols.add(tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)))
+    cols.update(extra_palette_cols(extra_palette))
+    if len(cols) > 256:
+        raise ValueError('合併後的調色盤超過 256 色')
     return sorted(cols)
 
-def specs():
+def specs(prompts=None):
     out = {}
-    for line in PROMPTS.read_text(encoding='utf-8').splitlines():
+    for line in Path(prompts if prompts is not None else PROMPTS).read_text(encoding='utf-8').splitlines():
         m = re.match(r'^(\w+)｜[^｜]+｜轉成 (\d+)×(\d+)(?:（(\d+) 格)?', line)
         if m:
             n = int(m[4] or 1)
             out[m[1]] = (int(m[2]) // n, int(m[3]), n)  # 每格 w, h, 格數
     return out
 
-def palette_img():
-    cols = palette_cols()
+def palette_img(extra_palette=None):
+    cols = palette_cols(extra_palette)
     p = Image.new('P', (1, 1)); flat = [v for c in cols for v in c]
     p.putpalette(flat + flat[:3] * (256 - len(cols)))  # 補滿 256 色用第一色, 不會多出新顏色
     return p
@@ -94,9 +111,9 @@ def check(img, w, h, n, ground, pal_cols):
     used = {tuple(p) for p in a[a[..., 3] > 0][:, :3]}
     assert used <= pal_cols, '有調色盤以外的顏色'
 
-def main(src_dir, out_dir):
-    sp, pal = specs(), palette_img()
-    pal_cols = set(palette_cols())
+def main(src_dir, out_dir, prompts=None, extra_palette=None):
+    sp, pal = specs(prompts), palette_img(extra_palette)
+    pal_cols = set(palette_cols(extra_palette))
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     skipped = []
     for f in sorted(Path(src_dir).iterdir()):
@@ -105,7 +122,7 @@ def main(src_dir, out_dir):
         if f.stem not in sp:
             skipped.append(f.name); continue
         w, h, n = sp[f.stem]
-        ground = f.stem.startswith('ground_') or f.stem in {'road_dirt', 'river_v'}
+        ground = f.stem.startswith('ground_') or f.stem in {'road_dirt', 'river_v', 'hub_backdrop'}
         img = convert(f, w, h, n, ground, pal)
         check(img, w, h, n, ground, pal_cols)
         img.save(Path(out_dir) / (f.stem + '.png')); print(f.stem, img.size)
@@ -113,6 +130,10 @@ def main(src_dir, out_dir):
         print('提示詞裡沒有、跳過:', ', '.join(skipped))
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        sys.exit('用法: python codex_convert.py <Codex 圖的資料夾> <輸出資料夾>')
-    main(sys.argv[1], sys.argv[2])
+    parser = argparse.ArgumentParser(description='Codex 一般圖轉成專案共用色盤的像素素材')
+    parser.add_argument('src_dir', type=Path, help='Codex 圖的資料夾')
+    parser.add_argument('out_dir', type=Path, help='輸出資料夾')
+    parser.add_argument('--prompts', type=Path, help='尺寸清單 Markdown; 預設使用原 V2 提示詞')
+    parser.add_argument('--extra-palette', type=Path, help='最多 24 個 #RRGGBB 的 JSON 額外調色盤')
+    args = parser.parse_args()
+    main(args.src_dir, args.out_dir, args.prompts, args.extra_palette)

@@ -1,0 +1,19 @@
+{
+  "name": "hub_gate",
+  "target_size": [
+    112,
+    128
+  ],
+  "reference": "source/hub_master.png",
+  "reference_version": 7,
+  "generation_prompt": "Use the supplied APPROVED v7 town master as the sole design and camera reference. Generate one isolated production-ready 2D hand-painted game sprite of the specified exact asset, not an entire town view and not pixel art. Preserve its own perspective, orientation, materials, relative prop scale, dark grey slate roof colour and crimson dusk lighting from the master. Grey slate roofs throughout; no red or orange roofs. Warm amber restrained highlights, muted natural wood and stone, crisp dark outlines, clear organised working details. No labels, no text, no characters or people, no external cast ground shadow, no halo, no UI, no border. Background is uniformly perfectly flat pure magenta RGB(255,0,255), edge to edge, with no ground plane or surrounding scenery (except the specifically required view INSIDE the gate arch). Keep the entire asset inside the canvas with a modest magenta margin on all sides; never crop off its roof or footprint. Match the stated output aspect ratio. Do not rotate to an isometric diamond, do not adopt an orthographic camera, do not move the camera to a new position. This isolated sprite will later be converted to the stated small pixel dimensions; prioritize readable silhouettes and organized details. Extract and faithfully reconstruct ONLY the LEFT FOREGROUND ARCHED EXIT GATEHOUSE visible at the left of the reference: its two heavy grey-stone gate piers, open round arch, modest battlements and the short adjacent grey-slate-roof gate watchtower as visible in that immediate gateway structure, with the same narrow ochre-red hanging banners and same dusk lighting. It is an always-present independent entrance asset. Stop the stone structure a short distance to either side of the gateway piers; do NOT add the long diagonal upgradeable wall run. Keep exactly the original perspective, shape and elevation. The OPEN ARCHWAY MUST show the same immediate exterior sunlit dirt road and wooded hillside CONTINUOUS with the landscape immediately OUTSIDE that arch in the supplied reference. Never invent a different mountain range or a second distant horizon within the doorway. The door is OPEN with no dark void. Outside the masonry silhouette use pure magenta, and within the arch opening retain only the directly visible contiguous exterior road and low hillside, bounded by the arch. No people, no wagon anywhere, no street wagon, no town houses, no new buildings, no landscape beyond the arch cutout. Output intended pixel size 112×128; generate high-resolution illustration at aspect ratio 112:128.",
+  "generated_file": "exec-012edacf-3fde-4127-a069-72f6bd142fcf.png",
+  "tool": "image_gen",
+  "stage": "raw approved-v7 isolated sprite; not pixel converted or integrated",
+  "size": [
+    1173,
+    1341
+  ],
+  "sha256": "6f55dcda4f60b9ccf7a66ebe5871848d35d97b8d608f66d207552a7fb97884e5",
+  "reference_sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c"
+}
