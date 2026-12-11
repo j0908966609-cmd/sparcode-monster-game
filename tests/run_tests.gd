@@ -1873,7 +1873,7 @@ func check_sprites() -> void:
 	var decor := {}
 	for i in Sprites.DECOR.size():
 		decor[i] = Sprites.DECOR[i]
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "旋斧": {"旋斧": Sprites.AXE}, "裝飾": decor}
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
