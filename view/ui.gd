@@ -90,7 +90,9 @@ static func sprite_of(id: String) -> Dictionary:
 				icons[k] = table[k]
 		for table: Dictionary in [Sprites.TOWERS, Sprites.HEROES]:
 			for k in table:
-				icons[k] = {"sheet": table[k].sheet, "cell": table[k].cell}  # 不要原本給戰場用的位移
+				var img: Dictionary = table[k].duplicate()
+				img.erase("offset")  # 不要原本給戰場用的位移
+				icons[k] = img
 		if Sprites.PICKUPS.has("烤肉"):
 			icons["烤肉"] = {"sheet": Sprites.PICKUPS["烤肉"].sheet, "cell": Sprites.PICKUPS["烤肉"].cell}
 		if Sprites.ITEMS.has("養分"):

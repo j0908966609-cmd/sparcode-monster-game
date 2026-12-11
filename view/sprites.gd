@@ -10,6 +10,8 @@ extends RefCounted
 #   tint    染色 (可省略)
 #   offset  畫的位置往哪邊移幾個畫面像素 (可省略)
 #   faces_left  原圖朝左就寫 true (可省略; 沒寫當作朝右或正面)
+#   frame   一格多大 (像素, 可以不是正方形)。有寫就是「一張圖一個角色, 動畫格由左往右排」的 V2 素材, cell 不用
+#   frames  有幾格動畫 (配 frame)。英雄 6 格: 站、走 4 格、倒地; 人物、怪 4 格 (走路)
 
 const CELL := 16
 const SHEETS := {
@@ -25,6 +27,35 @@ const SHEETS := {
 	"wagon3": "res://assets/beast/wagon_lv3.png",
 	"wagon4": "res://assets/beast/wagon_lv4.png",
 	"wagon5": "res://assets/beast/wagon_lv5.png",
+	# V2 像素素材 (art_drafts/codex_v2_2026-12-11, 來源見 docs/素材來源.md): 一張圖一個角色, 動畫格橫排, 原尺寸畫 (scale 1)
+	"v2_hero_hunter": "res://assets/v2/hero_hunter.png",
+	"v2_hero_warrior": "res://assets/v2/hero_warrior.png",
+	"v2_hero_warlock": "res://assets/v2/hero_warlock.png",
+	"v2_hero_engineer": "res://assets/v2/hero_engineer.png",
+	"v2_npc_trapper": "res://assets/v2/npc_trapper.png",
+	"v2_npc_herbalist": "res://assets/v2/npc_herbalist.png",
+	"v2_npc_veteran": "res://assets/v2/npc_veteran.png",
+	"v2_npc_wanderer": "res://assets/v2/npc_wanderer.png",
+	"v2_npc_soldier": "res://assets/v2/npc_soldier.png",
+	"v2_npc_villager": "res://assets/v2/npc_villager.png",
+	"v2_enemy_crawler": "res://assets/v2/enemy_crawler.png",
+	"v2_enemy_armored": "res://assets/v2/enemy_armored.png",
+	"v2_enemy_charger": "res://assets/v2/enemy_charger.png",
+	"v2_enemy_spitter": "res://assets/v2/enemy_spitter.png",
+	"v2_enemy_splitter": "res://assets/v2/enemy_splitter.png",
+	"v2_enemy_bomber": "res://assets/v2/enemy_bomber.png",
+	"v2_enemy_healer": "res://assets/v2/enemy_healer.png",
+	"v2_enemy_bat": "res://assets/v2/enemy_bat.png",
+	"v2_enemy_burrower": "res://assets/v2/enemy_burrower.png",
+	"v2_enemy_siege": "res://assets/v2/enemy_siege.png",
+	"v2_enemy_horned": "res://assets/v2/enemy_horned.png",
+	"v2_enemy_thief": "res://assets/v2/enemy_thief.png",
+	"v2_enemy_pod": "res://assets/v2/enemy_pod.png",
+	"v2_enemy_shell": "res://assets/v2/enemy_shell.png",
+	"v2_enemy_kidnapper": "res://assets/v2/enemy_kidnapper.png",
+	"v2_boss_hornking": "res://assets/v2/boss_hornking.png",
+	"v2_boss_broodmother": "res://assets/v2/boss_broodmother.png",
+	"v2_boss_acidqueen": "res://assets/v2/boss_acidqueen.png",
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
@@ -33,32 +64,32 @@ const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
 const WAGON_LV_AT: Array[Vector2] = [Vector2(14, -76), Vector2(-34, -76), Vector2(-82, -76), Vector2(-130, -76), Vector2(-192, -76)]
 const WAGON_LV_SCALE := 1.5  # Lv5 放大後和舊戰車一樣寬 (456); 每一級都用同一個倍數, 大小差別才看得出來
 
-const HEROES := {
-	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠
-	"鬥士": {"sheet": "dungeon", "cell": Vector2i(3, 7), "scale": 2},  # 戴角盔的戰士
-	"術士": {"sheet": "dungeon", "cell": Vector2i(0, 7), "scale": 2},  # 紫袍白鬍子的法師
-	"工兵": {"sheet": "dungeon", "cell": Vector2i(3, 8), "scale": 2},  # 紅髮的人
+const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
+	"獵人": {"sheet": "v2_hero_hunter", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
+	"鬥士": {"sheet": "v2_hero_warrior", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
+	"術士": {"sheet": "v2_hero_warlock", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
+	"工兵": {"sheet": "v2_hero_engineer", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
 }
 
-const ENEMIES := {
-	"爬行者": {"sheet": "dungeon", "cell": Vector2i(2, 10), "scale": 2},  # 蜘蛛
-	"重甲": {"sheet": "creatures", "cell": Vector2i(8, 12), "scale": 3},  # 鐵魔像
-	"衝鋒者": {"sheet": "creatures", "cell": Vector2i(0, 16), "scale": 2},  # 山豬
-	"吐酸者": {"sheet": "creatures", "cell": Vector2i(0, 4), "scale": 2},  # 綠蛇
-	"分裂者": {"sheet": "creatures", "cell": Vector2i(5, 7), "scale": 2},  # 紫色大蟲
-	"自爆蟲": {"sheet": "creatures", "cell": Vector2i(3, 0), "scale": 2},  # 火焰骷髏頭
-	"治療者": {"sheet": "creatures", "cell": Vector2i(3, 1), "scale": 2},  # 蘑菇人
-	"角獸": {"sheet": "creatures", "cell": Vector2i(0, 2), "scale": 3},  # 牛頭人
-	"角獸王": {"sheet": "creatures", "cell": Vector2i(3, 12), "scale": 5},  # 紅色有角的食人魔
-	"飛蝠": {"sheet": "creatures", "cell": Vector2i(8, 13), "scale": 2},  # 棕色蝙蝠
-	"鑽地蟲": {"sheet": "creatures", "cell": Vector2i(4, 14), "scale": 2},  # 棕色長蟲
-	"攻城蟲": {"sheet": "creatures", "cell": Vector2i(5, 14), "scale": 3},  # 橘色蠍子
-	"深淵母巢": {"sheet": "creatures", "cell": Vector2i(1, 12), "scale": 5},  # 深綠色觸手團
-	"酸霧女王": {"sheet": "creatures", "cell": Vector2i(5, 2), "scale": 5},  # 綠色蛇髮女妖
-	"擄人怪": {"sheet": "creatures", "cell": Vector2i(0, 1), "scale": 3},  # 紫衣綠皮哥布林
-	"竊食蟲": {"sheet": "creatures", "cell": Vector2i(8, 17), "scale": 2},  # 灰色浣熊
-	"爆囊蟲": {"sheet": "creatures", "cell": Vector2i(7, 14), "scale": 2},  # 綠色蛙
-	"鐵殼蟲": {"sheet": "creatures", "cell": Vector2i(9, 14), "scale": 3},  # 綠殼烏龜
+const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96、128)
+	"爬行者": {"sheet": "v2_enemy_crawler", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"重甲": {"sheet": "v2_enemy_armored", "frame": Vector2i(64, 64), "frames": 4, "scale": 1},
+	"衝鋒者": {"sheet": "v2_enemy_charger", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"吐酸者": {"sheet": "v2_enemy_spitter", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"分裂者": {"sheet": "v2_enemy_splitter", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"自爆蟲": {"sheet": "v2_enemy_bomber", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"治療者": {"sheet": "v2_enemy_healer", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"角獸": {"sheet": "v2_enemy_horned", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"角獸王": {"sheet": "v2_boss_hornking", "frame": Vector2i(96, 96), "frames": 4, "scale": 1},
+	"飛蝠": {"sheet": "v2_enemy_bat", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"鑽地蟲": {"sheet": "v2_enemy_burrower", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"攻城蟲": {"sheet": "v2_enemy_siege", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"深淵母巢": {"sheet": "v2_boss_broodmother", "frame": Vector2i(128, 128), "frames": 4, "scale": 1},
+	"酸霧女王": {"sheet": "v2_boss_acidqueen", "frame": Vector2i(96, 96), "frames": 4, "scale": 1},
+	"擄人怪": {"sheet": "v2_enemy_kidnapper", "frame": Vector2i(64, 64), "frames": 4, "scale": 1},
+	"竊食蟲": {"sheet": "v2_enemy_thief", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"爆囊蟲": {"sheet": "v2_enemy_pod", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"鐵殼蟲": {"sheet": "v2_enemy_shell", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
 }
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
@@ -77,13 +108,13 @@ const SHOTS := {
 const AXE := {"sheet": "dungeon", "cell": Vector2i(10, 9), "scale": 2}  # 旋斧: 繞著英雄轉的雙刃斧 (進化成風暴斧時放大、染橘)
 
 # 路邊被困的人 (D-018 提議中) 和籠子
-const PEOPLE := {
-	"獵戶": {"sheet": "dungeon", "cell": Vector2i(4, 7), "scale": 2},  # 棕髮的人
-	"國民": {"sheet": "dungeon", "cell": Vector2i(1, 7), "scale": 2},  # 村民
-	"遊民": {"sheet": "dungeon", "cell": Vector2i(3, 9), "scale": 2},  # 戴兜帽的人 (D-029 提議中)
-	"士兵": {"sheet": "dungeon", "cell": Vector2i(0, 8), "scale": 2},  # 騎士
-	"老兵": {"sheet": "dungeon", "cell": Vector2i(1, 8), "scale": 2},  # 灰盔騎士
-	"藥師": {"sheet": "dungeon", "cell": Vector2i(4, 8), "scale": 2},  # 白髮長者
+const PEOPLE := {  # V2 人物: 4 格走路, 每格 32×48; 籠子還是舊圖
+	"獵戶": {"sheet": "v2_npc_trapper", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"國民": {"sheet": "v2_npc_villager", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"遊民": {"sheet": "v2_npc_wanderer", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"士兵": {"sheet": "v2_npc_soldier", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"老兵": {"sheet": "v2_npc_veteran", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"藥師": {"sheet": "v2_npc_herbalist", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
 	"籠子": {"sheet": "dungeon", "cell": Vector2i(5, 6), "scale": 3},  # 鐵柵
 }
 
@@ -229,17 +260,35 @@ static func pick(table: Dictionary, name: String) -> Dictionary:
 	return img
 
 
-# 畫一格圖, 中心在 at。flip: 左右翻面; white: 畫全白剪影 (再用 tint 染成想要的顏色); scale: 0 = 照對照表
-static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint := Color.WHITE, white := false, scale := 0) -> void:
+# 畫出來的寬高 (畫面像素)。scale > 0: 塞進邊長 CELL × scale 的正方形 (小圖示用; V2 的長方形圖照比例縮)
+static func dims(img: Dictionary, scale := 0) -> Vector2:
+	if img.has("frame"):
+		var raw := Vector2(img.frame)
+		if scale > 0:
+			return raw * (CELL * scale / maxf(raw.x, raw.y))
+		return raw * float(img.scale)
+	var px: float = CELL * (scale if scale > 0 else int(img.scale))
+	return Vector2(px, px)
+
+
+# 第 f 格動畫在圖上的範圍 (舊的格子圖只有一格)
+static func region(img: Dictionary, f := 0) -> Rect2:
+	if img.has("frame"):
+		var size := Vector2(img.frame)
+		return Rect2(Vector2(size.x * posmod(f, int(img.get("frames", 1))), 0.0), size)
+	return Rect2(Vector2(img.cell) * CELL, Vector2(CELL, CELL))
+
+
+# 畫一格圖, 中心在 at。flip: 左右翻面; white: 畫全白剪影 (再用 tint 染成想要的顏色); scale: 0 = 照對照表; f: 第幾格動畫
+static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint := Color.WHITE, white := false, scale := 0, f := 0) -> void:
 	if img.is_empty() or not textures.has(img.sheet):
 		return
-	var px: float = CELL * (scale if scale > 0 else int(img.scale))
-	var cell: Vector2i = img.cell
-	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - Vector2(px, px) / 2.0
+	var size := dims(img, scale)
+	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round()
 	var color: Color = tint if white else tint * img.get("tint", Color.WHITE)
 	var tex: Texture2D = whites.get(img.sheet, textures[img.sheet]) if white else textures[img.sheet]
 	# 寬度給負的就是左右翻面
-	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-px if flip != img.get("faces_left", false) else px, px)), Rect2(cell * CELL, Vector2(CELL, CELL)), color)
+	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-size.x if flip != img.get("faces_left", false) else size.x, size.y)), region(img, f), color)
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面
@@ -261,6 +310,6 @@ static func sheet(id: String) -> Texture2D:
 	return textures.get(id)
 
 
-# 這一筆畫出來的邊長 (畫面像素)
+# 這一筆畫出來的邊長 (畫面像素; 長方形的取寬)
 static func side(img: Dictionary, scale := 0) -> float:
-	return CELL * (scale if scale > 0 else int(img.scale))
+	return dims(img, scale).x
