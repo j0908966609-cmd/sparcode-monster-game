@@ -433,7 +433,8 @@ func offer(p: int) -> Array[String]:
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
 const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks"]
 const MAX_PARTY := 4
-const PARTY_HP := 0.5  # 每多一人, 怪的血量 +50%: 強化 2 的機器人 8 局, 1 人勝 3、2～4 人各勝 4 (+0.8 時 2 人只勝 1)
+const PARTY_HP := 0.25  # 每多一人, 怪的血量 +25% (D-041 提議中, 原本 +50%: 兩人簡單的機器人 8 局全輸在第 3 晚)
+const PARTY_BEAST := 0.5  # D-041 提議中: 每多一人, 戰車血量 +50% (怪還是會一起咬同一台戰車)
 const PARTY_COUNT := 0.0  # 不加數量: 1 人時最後幾晚同屏已經頂到 300 隻上限, 加了也生不出來
 var mates: Array[Dictionary] = []  # 空 = 單人
 var mate_moves: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
@@ -500,6 +501,9 @@ func add_mates(n: int) -> void:
 			swap(p)
 	party_hp = 1.0 + PARTY_HP * mates.size()
 	party_count = 1.0 + PARTY_COUNT * mates.size()
+	var sturdy := 1.0 + PARTY_BEAST * mates.size()  # 戰車血量照人數放大 (王城城牆、戰車工坊的加成在這之前已經算好)
+	beast_max *= sturdy
+	beast_hp *= sturdy
 	if not mates.is_empty():  # 開局那一段的晶簇照人數重長一次 (D-039 提議中: 多人時比較密)
 		crystals = []
 		grown = 0
