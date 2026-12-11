@@ -714,7 +714,7 @@ static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint
 # 斜斜的影子 (和 Gemini 圖烤好的影子同一個方向: 太陽在左上後方, 每高 1 像素影子往右 SUN.x、往下 SUN.y):
 # 把剪影從腳底往右下壓扁、推斜畫一次。V2 的樹、建築、裝飾用 (Gemini 的圖影子已經畫在圖上, baked 的不用)
 const SUN := Vector2(0.55, 0.28)
-const SHADOW := Color(0.1, 0.13, 0.26, 0.34)
+const SHADOW := Color(0.06, 0.08, 0.2, 0.42)
 
 
 static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0) -> void:

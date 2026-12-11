@@ -11,6 +11,8 @@ const ASH_COLOR := Color(0.86, 0.83, 0.8)
 const EMBER_COLOR := Color(1.0, 0.55, 0.2)
 const MIST_COLOR := Color(0.62, 0.78, 0.76)
 const GLOW_COLOR := Color(0.7, 1.0, 0.62)
+const MOTES := 48  # 王國平原白天陽光裡飄的金色光點 (凱昀 12/12: 光影)
+const MOTE_COLOR := Color(1.0, 0.88, 0.5)
 
 
 static func rnd(i: int, k: int) -> float:
@@ -34,6 +36,24 @@ static func draw(g: CanvasItem, map: String, now: float, view: Rect2, night: flo
 			ash(g, now, area, crowd, lit)
 		"黑潮沼澤":
 			swamp(g, now, area, crowd, night, lit)
+		"王國平原":
+			if lit < 0.0:
+				motes(g, now, area, crowd, night)
+
+
+# 陽光裡慢慢往右上飄的小光點 (一格一格的小方塊, 外面一圈很淡的光), 忽明忽暗; 天黑就沒有
+static func motes(g: CanvasItem, now: float, area: Rect2, crowd: float, night: float) -> void:
+	var day := 1.0 - night
+	if day <= 0.0:
+		return
+	for i in int(MOTES * crowd):
+		var at := loop_in(Vector2(rnd(i, 21), rnd(i, 22)), Vector2(6.0 + 8.0 * rnd(i, 23), -5.0 - 6.0 * rnd(i, 24)), now, area)
+		at += Vector2(sin(now * (0.4 + 0.5 * rnd(i, 25)) + i), cos(now * (0.3 + 0.4 * rnd(i, 26)) + i * 1.3)) * 9.0
+		var twinkle := 0.5 + 0.5 * sin(now * (1.2 + rnd(i, 27)) + i * 2.1)
+		var a := day * twinkle * (0.35 + 0.5 * rnd(i, 28))
+		var s := 3.0 if rnd(i, 29) < 0.7 else 4.0
+		g.draw_circle(at, s * 2.5, Color(MOTE_COLOR, 0.12 * a))
+		g.draw_rect(Rect2(at.floor() - Vector2(s, s) / 2.0, Vector2(s, s)), Color(MOTE_COLOR, 0.9 * a))
 
 
 # 夜色上面那一層 (game.gd 的 sparks): 用世界的座標轉換畫, 位置和世界裡那一份完全一樣。
