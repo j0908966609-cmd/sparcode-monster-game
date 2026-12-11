@@ -126,8 +126,10 @@ func _initialize() -> void:
 	check(absf(counts[1] / float(counts[0]) - (1.0 + D.PARTY_CRYSTALS)) < 0.1 and absf(counts[2] / float(counts[0]) - (1.0 + 3.0 * D.PARTY_CRYSTALS)) < 0.15, "多人時晶簇比較密: 1、2、4 人 %s" % [counts])
 	var duo := Sim.new()
 	duo.reset(1234)
+	var solo_hp := duo.beast_max
 	var solo_start := duo.crystals.size()
 	duo.add_mates(1)
+	check(is_equal_approx(duo.beast_max, solo_hp * (1.0 + Sim.PARTY_BEAST)) and duo.beast_hp == duo.beast_max, "2 人時戰車血量變多 (%.0f → %.0f)" % [solo_hp, duo.beast_max])
 	check(duo.crystals.size() > solo_start * 1.3, "2 人開局那一段的晶簇也比較多 (%d → %d)" % [solo_start, duo.crystals.size()])
 
 	# 蓋塔與升級

@@ -4,7 +4,7 @@
 
 ## 轉換（沒有用 AI）
 
-`python convert_sheet.py`：和 `../ruins_2026-12-11/` 同一套。去洋紅背景、把靠近的小石子算同一個物件、每 3×3 原圖像素合成 1 像素（32×32 粗細，D-041）、每個減到 24 色、去洋紅邊。
+`python convert_sheet.py`：和 `../ruins_2026-12-11/` 同一套。去洋紅背景、把靠近的小石子算同一個物件、每 3×3 原圖像素合成 1 像素（32×32 粗細，D-042）、每個減到 24 色、去洋紅邊。
 
 - 樹：`tree_s` 小、`tree_tall` 高瘦、`tree_m` 中、`tree_l` 大
 - 草：`grass_xs`、`grass_s`、`grass_low`、`grass_flower`、`grass_big`、`grass_patch`、`grass_tall`、`grass_weeds`
