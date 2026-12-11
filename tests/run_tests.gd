@@ -1576,6 +1576,7 @@ func _initialize() -> void:
 	check_resonance()
 	check_audio()
 	check_sprites()
+	check_town_hub()
 	npc_tests()
 	save_tests()
 	mate_pickup_tests()
@@ -2220,3 +2221,56 @@ func tower_sound(kind: String) -> String:
 		if id.begins_with("t_"):
 			return id
 	return ""
+
+
+# 位置表必須涵蓋既有功能，且每個等級真的有可用、可點的像素圖。
+func check_town_hub() -> void:
+	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter"}
+	var ids: Array[String] = []
+	var navs: Array[int] = []
+	check(D.TOWN_HUB_LAYOUT.size() == D.TOWN_BUILDS.size() + expected.size(), "王城一覽: 四個選單與所有建造功能各有一個位置")
+	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+		var id: String = entry.id
+		check(not ids.has(id) and not navs.has(entry.nav), "王城一覽: id、巡覽次序不重複 " + id)
+		ids.append(id)
+		navs.append(entry.nav)
+		check(entry.pos is Vector2 and entry.size is Vector2 and entry.size.x > 0 and entry.size.y > 0, "王城一覽: 有位置和非零尺寸 " + id)
+		var rect := Rect2(entry.pos - Vector2(entry.size.x / 2.0, entry.size.y), entry.size)
+		check(Rect2(Vector2.ZERO, Vector2(640, 400)).encloses(rect), "王城一覽: 建築完整位於原生畫面內 " + id)
+		if D.TOWN_BUILDS.has(id):
+			check(entry.levels == D.TOWN_BUILDS[id].cost.size() + 1 and entry.page == "", "王城一覽: 圖張數包含 Lv0 並沿用原本升級上限 " + id)
+		else:
+			check(expected.get(id, "") == entry.page and entry.levels == (2 if id == "收容所" else 1), "王城一覽: 選單建築沿用原頁面 " + id)
+		var files: Array[String] = []
+		for lv in (entry.levels if D.TOWN_BUILDS.has(id) else 1):
+			files.append("res://assets/town_hub/" + entry.prefix + (str(lv) if D.TOWN_BUILDS.has(id) else "") + ".png")
+		if id == "收容所":
+			files.append("res://assets/town_hub/" + entry.prefix + "_shut.png")
+		for path: String in files:
+			if not FileAccess.file_exists(path):
+				check(false, "王城一覽: 圖檔存在 " + path)
+				continue
+			var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+			if image == null or image.is_empty():
+				check(false, "王城一覽: 圖檔可讀取 " + path)
+				continue
+			check(image.get_size() == Vector2i(entry.size), "王城一覽: 像素圖尺寸與點擊座標相符 " + path)
+			var opaque := 0
+			var clear := 0
+			var fractional := 0
+			for y in image.get_height():
+				for x in image.get_width():
+					var alpha := image.get_pixel(x, y).a
+					if alpha == 1.0:
+						opaque += 1
+					elif alpha == 0.0:
+						clear += 1
+					else:
+						fractional += 1
+			check(opaque > 0 and clear > 0 and fractional == 0, "王城一覽: 前景非空、保留透明空白、沒有半透明像素 " + path)
+	for id: String in D.TOWN_BUILDS:
+		check(ids.has(id), "王城一覽: 沿用建築 " + id)
+	for id: String in expected:
+		check(ids.has(id), "王城一覽: 沿用選單 " + id)
+	navs.sort()
+	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
