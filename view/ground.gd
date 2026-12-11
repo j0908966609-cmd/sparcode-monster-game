@@ -45,7 +45,14 @@ static func plants(map: String) -> Color:
 	return (LOOKS.get(map, {}) as Dictionary).get("plants", Color.WHITE)
 
 
+# V2 地面 (assets/v2/ground_*.png: 一排 4 格 32×32): 每張地圖用哪張、4 格各佔多少比重。有這些圖就用 V2 拼, 沒有才用上面 Tiny Town 的格子
+const V2_GROUND := {"王國平原": "v2_ground_plains", "黑潮沼澤": "v2_ground_swamp", "灰燼荒原": "v2_ground_ash"}
+const V2_WEIGHTS := [88, 4, 4, 4]  # 第 1 格是素的草 (轉向、翻面當 8 種用), 其他 3 格有石頭、木頭這些東西, 少放才不會一格一格看得出來
+const V2_TILE := 32
+
 static var made := ""  # 現在拼好的是哪張地圖的圖
+static var grass_px := SIZE * SCALE  # 一大塊草地畫在畫面上多大 (V2 原尺寸畫, 是舊的一半)
+static var vent_tex: Texture2D  # V2 的火裂縫 (沒有就照舊用程式畫的坑)
 static var grass: Texture2D
 static var path: Texture2D
 static var mud_tex: Texture2D
@@ -65,6 +72,20 @@ static func ready(map: String) -> bool:
 		return grass != null
 	made = map
 	grass = null
+	var look: Dictionary = LOOKS.get(map, LOOKS["王國平原"])
+	var tiles := image_of(V2_GROUND.get(map, "v2_ground_plains"))
+	var town := image_of("town")
+	if tiles != null and town != null:  # 路照舊用程式畫的 (V2 那格路偏粉紅、接起來一條一條, 不如原本的)
+		grass = Sprites.crisp(ImageTexture.create_from_image(make_grass_v2(tiles)))
+		path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
+		var pool := image_of("v2_mud_pool")
+		mud_tex = Sprites.crisp(ImageTexture.create_from_image(pool)) if pool != null else Sprites.crisp(ImageTexture.create_from_image(make_mud()))
+		var vent := image_of("v2_ash_vent")
+		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
+		grass_px = SIZE
+		return true
+	grass_px = SIZE * SCALE
+	vent_tex = null
 	var path_id: String = Sprites.SHEETS["town"]
 	if not ResourceLoader.exists(path_id):
 		return false
@@ -73,11 +94,65 @@ static func ready(map: String) -> bool:
 	if sheet == null or sheet.is_empty():
 		return false
 	sheet.convert(Image.FORMAT_RGBA8)
-	var look: Dictionary = LOOKS.get(map, LOOKS["王國平原"])
 	grass = Sprites.crisp(ImageTexture.create_from_image(make_grass(sheet, look)))
 	path = Sprites.crisp(ImageTexture.create_from_image(make_path(sheet, look)))
 	mud_tex = Sprites.crisp(ImageTexture.create_from_image(make_mud()))
 	return true
+
+
+# SHEETS 裡這張圖的像素 (無頭模式、圖不見回傳 null)
+static func image_of(id: String) -> Image:
+	var file: String = Sprites.SHEETS.get(id, "")
+	if file == "" or not ResourceLoader.exists(file):
+		return null
+	var tex: Texture2D = load(file)
+	var img := tex.get_image() if tex != null else null
+	if img == null or img.is_empty():
+		return null
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+# V2 草地: 一大塊 SIZE 見方, 照比重鋪 4 種格子 (有東西的格子長成一片一片, 不是平均撒), 再整片做一點深淺
+static func make_grass_v2(tiles: Image) -> Image:
+	var out := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var n := SIZE / V2_TILE
+	var total := 0
+	for w: int in V2_WEIGHTS:
+		total += w
+	for ty in n:
+		for tx in n:
+			var roll := rng.randi() % total
+			var pick := 0
+			for i in V2_WEIGHTS.size():
+				roll -= V2_WEIGHTS[i]
+				if roll < 0:
+					pick = i
+					break
+			if pick != 0 and wave(tx * V2_TILE + 90.0, ty * V2_TILE) < -0.5:
+				pick = 0
+			var turn := rng.randi() % 4 if pick == 0 else 0  # 素的草隨便轉、翻; 有東西的格子只翻面 (光從左上來, 轉了影子會錯)
+			var flip := rng.randf() < 0.5
+			var last := V2_TILE - 1
+			for y in V2_TILE:
+				for x in V2_TILE:
+					var sx := last - x if flip else x
+					var sy := y
+					for r in turn:
+						var t := sx
+						sx = last - sy
+						sy = t
+					out.set_pixel(tx * V2_TILE + x, ty * V2_TILE + y, tiles.get_pixel(pick * V2_TILE + sx, sy))
+	for y in SIZE:
+		for x in SIZE:
+			var k := wave(x, y)
+			var mul := 1.04 if k > 1.1 else (0.93 if k < -1.0 else 1.0)
+			if mul != 1.0:
+				var c := out.get_pixel(x, y)
+				out.set_pixel(x, y, Color(c.r * mul, c.g * mul, c.b * mul))
+	return out
 
 
 # 草地: 先照比重鋪格子, 再整片做深淺 (一塊一塊比較深或比較亮的草), 最後撒小花和小碎石 (不對齊格子, 看不出格線)
@@ -266,20 +341,21 @@ static func draw(g: Game) -> bool:
 		blocks(g)
 		return false
 	var view := seen(g, 8.0)
-	var block := SIZE * SCALE
-	var start := (view.position / block).floor() * block
+	var start := (view.position / grass_px).floor() * grass_px
 	var y := start.y
 	while y < view.end.y:
 		var x := start.x
 		while x < view.end.x:
-			g.draw_texture_rect(grass, Rect2(x, y, block, block), false)
-			x += block
-		y += block
-	var top := roundf(sim.beast.y + PATH_Y)
-	if top < view.end.y and top + PATH_H * SCALE > view.position.y:
-		var x := start.x
+			g.draw_texture_rect(grass, Rect2(x, y, grass_px, grass_px), false)
+			x += grass_px
+		y += grass_px
+	var block := SIZE * SCALE  # 路一段的長度 (V2 的路也放大 2 倍: 戰車的輪子才踩得在路上)
+	var tall := path.get_height() * SCALE
+	var top := roundf(sim.beast.y + PATH_Y + (PATH_H * SCALE - tall) / 2.0)  # 不管哪種路, 中線都在同一個地方
+	if top < view.end.y and top + tall > view.position.y:
+		var x := floorf(view.position.x / block) * block
 		while x < view.end.x:
-			g.draw_texture_rect(path, Rect2(x, top, block, PATH_H * SCALE), false)
+			g.draw_texture_rect(path, Rect2(x, top, block, tall), false)
 			x += block
 	if D.MAPS[sim.map].mud:
 		mud(g, view)
@@ -298,10 +374,14 @@ static func vents(g: Game, view: Rect2) -> void:
 		if not near.has_point(v):
 			continue
 		var seed := v.x * 0.013 + v.y * 0.007
-		g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
-		g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
-		g.draw_arc(Vector2.ZERO, D.VENT_REACH, 0, TAU, 32, Color(0.35, 0.3, 0.28, 0.5), 3.0)
-		g.draw_set_transform(Vector2.ZERO)
+		if vent_tex != null:  # V2 的火裂縫圖, 拉成範圍那麼大; 上面的紅光、火舌照畫
+			var size := Vector2(D.VENT_REACH * 2.4, D.VENT_REACH * 1.6)
+			g.draw_texture_rect(vent_tex, Rect2((v - size / 2.0).round(), size), false)
+		else:
+			g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
+			g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
+			g.draw_arc(Vector2.ZERO, D.VENT_REACH, 0, TAU, 32, Color(0.35, 0.3, 0.28, 0.5), 3.0)
+			g.draw_set_transform(Vector2.ZERO)
 		var glow := 0.35 + 0.15 * sin(now * 2.0 + seed * 9.0)  # 平常: 縫裡暗暗發紅
 		var lava := Color(0.85, 0.25, 0.1)
 		if state == "warn":

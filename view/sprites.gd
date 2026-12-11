@@ -10,6 +10,8 @@ extends RefCounted
 #   tint    染色 (可省略)
 #   offset  畫的位置往哪邊移幾個畫面像素 (可省略)
 #   faces_left  原圖朝左就寫 true (可省略; 沒寫當作朝右或正面)
+#   frame   一格多大 (像素, 可以不是正方形)。有寫就是「一張圖一個角色, 動畫格由左往右排」的 V2 素材, cell 不用
+#   frames  有幾格動畫 (配 frame)。英雄 6 格: 站、走 4 格、倒地; 人物、怪 4 格 (走路)
 
 const CELL := 16
 const SHEETS := {
@@ -25,6 +27,158 @@ const SHEETS := {
 	"wagon3": "res://assets/beast/wagon_lv3.png",
 	"wagon4": "res://assets/beast/wagon_lv4.png",
 	"wagon5": "res://assets/beast/wagon_lv5.png",
+	# V2 像素素材 (art_drafts/codex_v2_2026-12-11, 來源見 docs/素材來源.md): 一張圖一個角色, 動畫格橫排, 原尺寸畫 (scale 1)
+	"v2_hero_hunter": "res://assets/v2/hero_hunter.png",
+	"v2_hero_warrior": "res://assets/v2/hero_warrior.png",
+	"v2_hero_warlock": "res://assets/v2/hero_warlock.png",
+	"v2_hero_engineer": "res://assets/v2/hero_engineer.png",
+	"v2_npc_trapper": "res://assets/v2/npc_trapper.png",
+	"v2_npc_herbalist": "res://assets/v2/npc_herbalist.png",
+	"v2_npc_veteran": "res://assets/v2/npc_veteran.png",
+	"v2_npc_wanderer": "res://assets/v2/npc_wanderer.png",
+	"v2_npc_soldier": "res://assets/v2/npc_soldier.png",
+	"v2_npc_villager": "res://assets/v2/npc_villager.png",
+	"v2_enemy_crawler": "res://assets/v2/enemy_crawler.png",
+	"v2_enemy_armored": "res://assets/v2/enemy_armored.png",
+	"v2_enemy_charger": "res://assets/v2/enemy_charger.png",
+	"v2_enemy_spitter": "res://assets/v2/enemy_spitter.png",
+	"v2_enemy_splitter": "res://assets/v2/enemy_splitter.png",
+	"v2_enemy_bomber": "res://assets/v2/enemy_bomber.png",
+	"v2_enemy_healer": "res://assets/v2/enemy_healer.png",
+	"v2_enemy_bat": "res://assets/v2/enemy_bat.png",
+	"v2_enemy_burrower": "res://assets/v2/enemy_burrower.png",
+	"v2_enemy_siege": "res://assets/v2/enemy_siege.png",
+	"v2_enemy_horned": "res://assets/v2/enemy_horned.png",
+	"v2_enemy_thief": "res://assets/v2/enemy_thief.png",
+	"v2_enemy_pod": "res://assets/v2/enemy_pod.png",
+	"v2_enemy_shell": "res://assets/v2/enemy_shell.png",
+	"v2_enemy_kidnapper": "res://assets/v2/enemy_kidnapper.png",
+	"v2_boss_hornking": "res://assets/v2/boss_hornking.png",
+	"v2_boss_broodmother": "res://assets/v2/boss_broodmother.png",
+	"v2_boss_acidqueen": "res://assets/v2/boss_acidqueen.png",
+	"v2_tower_arrow": "res://assets/v2/tower_arrow.png",
+	"v2_tower_arrow_evo": "res://assets/v2/tower_arrow_evo.png",
+	"v2_tower_cannon": "res://assets/v2/tower_cannon.png",
+	"v2_tower_cannon_evo": "res://assets/v2/tower_cannon_evo.png",
+	"v2_tower_frost": "res://assets/v2/tower_frost.png",
+	"v2_tower_frost_evo": "res://assets/v2/tower_frost_evo.png",
+	"v2_tower_lightning": "res://assets/v2/tower_lightning.png",
+	"v2_tower_lightning_evo": "res://assets/v2/tower_lightning_evo.png",
+	"v2_tower_poison": "res://assets/v2/tower_poison.png",
+	"v2_tower_poison_evo": "res://assets/v2/tower_poison_evo.png",
+	"v2_tower_repair": "res://assets/v2/tower_repair.png",
+	"v2_tower_repair_evo": "res://assets/v2/tower_repair_evo.png",
+	"v2_icon_knife": "res://assets/v2/icon_knife.png",
+	"v2_icon_knife_evo": "res://assets/v2/icon_knife_evo.png",
+	"v2_icon_axe": "res://assets/v2/icon_axe.png",
+	"v2_icon_axe_evo": "res://assets/v2/icon_axe_evo.png",
+	"v2_icon_thunder": "res://assets/v2/icon_thunder.png",
+	"v2_icon_thunder_evo": "res://assets/v2/icon_thunder_evo.png",
+	"v2_icon_firering": "res://assets/v2/icon_firering.png",
+	"v2_icon_firering_evo": "res://assets/v2/icon_firering_evo.png",
+	"v2_icon_spear": "res://assets/v2/icon_spear.png",
+	"v2_icon_spear_evo": "res://assets/v2/icon_spear_evo.png",
+	"v2_icon_chain": "res://assets/v2/icon_chain.png",
+	"v2_icon_chain_evo": "res://assets/v2/icon_chain_evo.png",
+	"v2_icon_poison": "res://assets/v2/icon_poison.png",
+	"v2_icon_poison_evo": "res://assets/v2/icon_poison_evo.png",
+	"v2_icon_frost": "res://assets/v2/icon_frost.png",
+	"v2_icon_frost_evo": "res://assets/v2/icon_frost_evo.png",
+	"v2_icon_boomerang": "res://assets/v2/icon_boomerang.png",
+	"v2_icon_boomerang_evo": "res://assets/v2/icon_boomerang_evo.png",
+	"v2_icon_scythe": "res://assets/v2/icon_scythe.png",
+	"v2_icon_scythe_evo": "res://assets/v2/icon_scythe_evo.png",
+	"v2_icon_meteor": "res://assets/v2/icon_meteor.png",
+	"v2_icon_meteor_evo": "res://assets/v2/icon_meteor_evo.png",
+	"v2_icon_holy": "res://assets/v2/icon_holy.png",
+	"v2_icon_holy_evo": "res://assets/v2/icon_holy_evo.png",
+	"v2_icon_crossbow": "res://assets/v2/icon_crossbow.png",
+	"v2_icon_crossbow_evo": "res://assets/v2/icon_crossbow_evo.png",
+	"v2_icon_hammer": "res://assets/v2/icon_hammer.png",
+	"v2_icon_hammer_evo": "res://assets/v2/icon_hammer_evo.png",
+	"v2_icon_whirlwind": "res://assets/v2/icon_whirlwind.png",
+	"v2_icon_whirlwind_evo": "res://assets/v2/icon_whirlwind_evo.png",
+	"v2_pickup_meat": "res://assets/v2/pickup_meat.png",
+	"v2_pickup_magnet": "res://assets/v2/pickup_magnet.png",
+	"v2_pickup_shockwave": "res://assets/v2/pickup_shockwave.png",
+	"v2_pickup_hourglass": "res://assets/v2/pickup_hourglass.png",
+	"v2_orb_nutrient": "res://assets/v2/orb_nutrient.png",
+	"v2_orb_xp": "res://assets/v2/orb_xp.png",
+	"v2_icon_nutrient_pack": "res://assets/v2/icon_nutrient_pack.png",
+	"v2_chest": "res://assets/v2/chest.png",
+	"v2_cage": "res://assets/v2/cage.png",
+	"v2_crystal_node": "res://assets/v2/crystal_node.png",
+	# 野外: 地面 (view/ground.gd 拼)、樹和石頭、破屋、路邊裝飾
+	"v2_ground_plains": "res://assets/v2/ground_plains.png",
+	"v2_ground_swamp": "res://assets/v2/ground_swamp.png",
+	"v2_ground_ash": "res://assets/v2/ground_ash.png",
+	"v2_mud_pool": "res://assets/v2/mud_pool.png",
+	"v2_ash_vent": "res://assets/v2/ash_vent.png",
+	"v2_ruin_hut": "res://assets/v2/ruin_hut.png",
+	"v2_tree_pine": "res://assets/v2/tree_pine.png",
+	"v2_tree_tall": "res://assets/v2/tree_tall.png",
+	"v2_tree_s": "res://assets/v2/tree_s.png",
+	"v2_tree_m": "res://assets/v2/tree_m.png",
+	"v2_tree_dead": "res://assets/v2/tree_dead.png",
+	"v2_corrupt_tree": "res://assets/v2/corrupt_tree.png",
+	"v2_stone_node": "res://assets/v2/stone_node.png",
+	"v2_corrupt_rock": "res://assets/v2/corrupt_rock.png",
+	"v2_bush_round": "res://assets/v2/bush_round.png",
+	"v2_bush_leafy": "res://assets/v2/bush_leafy.png",
+	"v2_bush_big": "res://assets/v2/bush_big.png",
+	"v2_bush_wide": "res://assets/v2/bush_wide.png",
+	"v2_grass_tuft": "res://assets/v2/grass_tuft.png",
+	"v2_grass_tall": "res://assets/v2/grass_tall.png",
+	"v2_grass_big": "res://assets/v2/grass_big.png",
+	"v2_flowers_red": "res://assets/v2/flowers_red.png",
+	"v2_flowers_yellow": "res://assets/v2/flowers_yellow.png",
+	"v2_daisies": "res://assets/v2/daisies.png",
+	"v2_wildflowers": "res://assets/v2/wildflowers.png",
+	"v2_mushrooms": "res://assets/v2/mushrooms.png",
+	"v2_clover": "res://assets/v2/clover.png",
+	"v2_lavender": "res://assets/v2/lavender.png",
+	"v2_stones_s": "res://assets/v2/stones_s.png",
+	"v2_stones_m": "res://assets/v2/stones_m.png",
+	"v2_rocks_small": "res://assets/v2/rocks_small.png",
+	"v2_mossy_rock": "res://assets/v2/mossy_rock.png",
+	"v2_reeds": "res://assets/v2/reeds.png",
+	"v2_lilypad": "res://assets/v2/lilypad.png",
+	"v2_corrupt_bush": "res://assets/v2/corrupt_bush.png",
+	"v2_corrupt_crystal": "res://assets/v2/corrupt_crystal.png",
+	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
+	"v2_stump": "res://assets/v2/stump.png",
+	"v2_log_fallen": "res://assets/v2/log_fallen.png",
+	# 武器特效 (view/fx.gd 的 art() 照原尺寸或拉成要的大小畫, 不是一格一格的表)
+	"v2_fx_knife": "res://assets/v2/fx_knife.png",
+	"v2_fx_knife_evo": "res://assets/v2/fx_knife_evo.png",
+	"v2_fx_axe": "res://assets/v2/fx_axe.png",
+	"v2_fx_axe_evo": "res://assets/v2/fx_axe_evo.png",
+	"v2_fx_thunder": "res://assets/v2/fx_thunder.png",
+	"v2_fx_thunder_evo": "res://assets/v2/fx_thunder_evo.png",
+	"v2_fx_firering": "res://assets/v2/fx_firering.png",
+	"v2_fx_firering_evo": "res://assets/v2/fx_firering_evo.png",
+	"v2_fx_spear": "res://assets/v2/fx_spear.png",
+	"v2_fx_spear_evo": "res://assets/v2/fx_spear_evo.png",
+	"v2_fx_chain": "res://assets/v2/fx_chain.png",
+	"v2_fx_chain_evo": "res://assets/v2/fx_chain_evo.png",
+	"v2_fx_poison": "res://assets/v2/fx_poison.png",
+	"v2_fx_poison_evo": "res://assets/v2/fx_poison_evo.png",
+	"v2_fx_frost": "res://assets/v2/fx_frost.png",
+	"v2_fx_frost_evo": "res://assets/v2/fx_frost_evo.png",
+	"v2_fx_boomerang": "res://assets/v2/fx_boomerang.png",
+	"v2_fx_boomerang_evo": "res://assets/v2/fx_boomerang_evo.png",
+	"v2_fx_scythe": "res://assets/v2/fx_scythe.png",
+	"v2_fx_scythe_evo": "res://assets/v2/fx_scythe_evo.png",
+	"v2_fx_meteor": "res://assets/v2/fx_meteor.png",
+	"v2_fx_meteor_evo": "res://assets/v2/fx_meteor_evo.png",
+	"v2_fx_holy": "res://assets/v2/fx_holy.png",
+	"v2_fx_holy_evo": "res://assets/v2/fx_holy_evo.png",
+	"v2_fx_crossbow": "res://assets/v2/fx_crossbow.png",
+	"v2_fx_crossbow_evo": "res://assets/v2/fx_crossbow_evo.png",
+	"v2_fx_hammer": "res://assets/v2/fx_hammer.png",
+	"v2_fx_hammer_evo": "res://assets/v2/fx_hammer_evo.png",
+	"v2_fx_whirlwind": "res://assets/v2/fx_whirlwind.png",
+	"v2_fx_whirlwind_evo": "res://assets/v2/fx_whirlwind_evo.png",
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
@@ -33,61 +187,55 @@ const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
 const WAGON_LV_AT: Array[Vector2] = [Vector2(14, -76), Vector2(-34, -76), Vector2(-82, -76), Vector2(-130, -76), Vector2(-192, -76)]
 const WAGON_LV_SCALE := 1.5  # Lv5 放大後和舊戰車一樣寬 (456); 每一級都用同一個倍數, 大小差別才看得出來
 
-const HEROES := {
-	"獵人": {"sheet": "dungeon", "cell": Vector2i(4, 9), "scale": 2},  # 綠頭巾的遊俠
-	"鬥士": {"sheet": "dungeon", "cell": Vector2i(3, 7), "scale": 2},  # 戴角盔的戰士
-	"術士": {"sheet": "dungeon", "cell": Vector2i(0, 7), "scale": 2},  # 紫袍白鬍子的法師
-	"工兵": {"sheet": "dungeon", "cell": Vector2i(3, 8), "scale": 2},  # 紅髮的人
+const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
+	"獵人": {"sheet": "v2_hero_hunter", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
+	"鬥士": {"sheet": "v2_hero_warrior", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
+	"術士": {"sheet": "v2_hero_warlock", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
+	"工兵": {"sheet": "v2_hero_engineer", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
 }
 
-const ENEMIES := {
-	"爬行者": {"sheet": "dungeon", "cell": Vector2i(2, 10), "scale": 2},  # 蜘蛛
-	"重甲": {"sheet": "creatures", "cell": Vector2i(8, 12), "scale": 3},  # 鐵魔像
-	"衝鋒者": {"sheet": "creatures", "cell": Vector2i(0, 16), "scale": 2},  # 山豬
-	"吐酸者": {"sheet": "creatures", "cell": Vector2i(0, 4), "scale": 2},  # 綠蛇
-	"分裂者": {"sheet": "creatures", "cell": Vector2i(5, 7), "scale": 2},  # 紫色大蟲
-	"自爆蟲": {"sheet": "creatures", "cell": Vector2i(3, 0), "scale": 2},  # 火焰骷髏頭
-	"治療者": {"sheet": "creatures", "cell": Vector2i(3, 1), "scale": 2},  # 蘑菇人
-	"角獸": {"sheet": "creatures", "cell": Vector2i(0, 2), "scale": 3},  # 牛頭人
-	"角獸王": {"sheet": "creatures", "cell": Vector2i(3, 12), "scale": 5},  # 紅色有角的食人魔
-	"飛蝠": {"sheet": "creatures", "cell": Vector2i(8, 13), "scale": 2},  # 棕色蝙蝠
-	"鑽地蟲": {"sheet": "creatures", "cell": Vector2i(4, 14), "scale": 2},  # 棕色長蟲
-	"攻城蟲": {"sheet": "creatures", "cell": Vector2i(5, 14), "scale": 3},  # 橘色蠍子
-	"深淵母巢": {"sheet": "creatures", "cell": Vector2i(1, 12), "scale": 5},  # 深綠色觸手團
-	"酸霧女王": {"sheet": "creatures", "cell": Vector2i(5, 2), "scale": 5},  # 綠色蛇髮女妖
-	"擄人怪": {"sheet": "creatures", "cell": Vector2i(0, 1), "scale": 3},  # 紫衣綠皮哥布林
-	"竊食蟲": {"sheet": "creatures", "cell": Vector2i(8, 17), "scale": 2},  # 灰色浣熊
-	"爆囊蟲": {"sheet": "creatures", "cell": Vector2i(7, 14), "scale": 2},  # 綠色蛙
-	"鐵殼蟲": {"sheet": "creatures", "cell": Vector2i(9, 14), "scale": 3},  # 綠殼烏龜
+const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96、128)
+	"爬行者": {"sheet": "v2_enemy_crawler", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"重甲": {"sheet": "v2_enemy_armored", "frame": Vector2i(64, 64), "frames": 4, "scale": 1},
+	"衝鋒者": {"sheet": "v2_enemy_charger", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"吐酸者": {"sheet": "v2_enemy_spitter", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"分裂者": {"sheet": "v2_enemy_splitter", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"自爆蟲": {"sheet": "v2_enemy_bomber", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"治療者": {"sheet": "v2_enemy_healer", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"角獸": {"sheet": "v2_enemy_horned", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"角獸王": {"sheet": "v2_boss_hornking", "frame": Vector2i(96, 96), "frames": 4, "scale": 1},
+	"飛蝠": {"sheet": "v2_enemy_bat", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"鑽地蟲": {"sheet": "v2_enemy_burrower", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"攻城蟲": {"sheet": "v2_enemy_siege", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"深淵母巢": {"sheet": "v2_boss_broodmother", "frame": Vector2i(128, 128), "frames": 4, "scale": 1},
+	"酸霧女王": {"sheet": "v2_boss_acidqueen", "frame": Vector2i(96, 96), "frames": 4, "scale": 1},
+	"擄人怪": {"sheet": "v2_enemy_kidnapper", "frame": Vector2i(64, 64), "frames": 4, "scale": 1},
+	"竊食蟲": {"sheet": "v2_enemy_thief", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"爆囊蟲": {"sheet": "v2_enemy_pod", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
+	"鐵殼蟲": {"sheet": "v2_enemy_shell", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
 }
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
 const SHOTS := {
-	"飛刀": {"sheet": "dungeon", "cell": Vector2i(7, 8), "scale": 2},  # 短刀
-	"長矛": {"sheet": "dungeon", "cell": Vector2i(11, 10), "scale": 2},  # 長矛
-	"迴旋鏢": {"sheet": "dungeon", "cell": Vector2i(11, 9), "scale": 2},  # 單手斧 (三包裡沒有迴旋鏢)
-	"落雷": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色火苗
-	"隕石": {"sheet": "creatures", "cell": Vector2i(5, 5), "scale": 3},  # 橘色火苗
-	"十字弩": {"sheet": "town", "cell": Vector2i(11, 9), "scale": 2},  # 箭
-	"箭塔": {"sheet": "town", "cell": Vector2i(11, 9), "scale": 2},  # 箭
 	"砲塔": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
 	"冰霜塔": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2},  # 小冰晶
 	"毒霧塔": {"sheet": "dungeon", "cell": Vector2i(6, 10), "scale": 2},  # 綠色小瓶
 }
-const AXE := {"sheet": "dungeon", "cell": Vector2i(10, 9), "scale": 2}  # 旋斧: 繞著英雄轉的雙刃斧 (進化成風暴斧時放大、染橘)
 
 # 路邊被困的人 (D-018 提議中) 和籠子
-const PEOPLE := {
-	"獵戶": {"sheet": "dungeon", "cell": Vector2i(4, 7), "scale": 2},  # 棕髮的人
-	"國民": {"sheet": "dungeon", "cell": Vector2i(1, 7), "scale": 2},  # 村民
-	"遊民": {"sheet": "dungeon", "cell": Vector2i(3, 9), "scale": 2},  # 戴兜帽的人 (D-029 提議中)
-	"士兵": {"sheet": "dungeon", "cell": Vector2i(0, 8), "scale": 2},  # 騎士
-	"老兵": {"sheet": "dungeon", "cell": Vector2i(1, 8), "scale": 2},  # 灰盔騎士
-	"藥師": {"sheet": "dungeon", "cell": Vector2i(4, 8), "scale": 2},  # 白髮長者
-	"籠子": {"sheet": "dungeon", "cell": Vector2i(5, 6), "scale": 3},  # 鐵柵
+const PEOPLE := {  # V2 人物: 4 格走路, 每格 32×48; 籠子還是舊圖
+	"獵戶": {"sheet": "v2_npc_trapper", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"國民": {"sheet": "v2_npc_villager", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"遊民": {"sheet": "v2_npc_wanderer", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"士兵": {"sheet": "v2_npc_soldier", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"老兵": {"sheet": "v2_npc_veteran", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"藥師": {"sheet": "v2_npc_herbalist", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"籠子": {"sheet": "v2_cage", "frame": Vector2i(48, 64), "scale": 1, "offset": Vector2(0, -8)},  # 鐵柵
 }
 
-# D-029 提議中: 野外的破屋 (Tiny Town 的屋頂只剩一半、牆上破洞, 整間調暗) [格子, 相對位置]
+# D-029 提議中: 野外的破屋 (V2 一張圖; 底對齊在人站的位置下面)。圖不見時才用下面的 Tiny Town 格子拼
+const RUIN_V2 := {"sheet": "v2_ruin_hut", "frame": Vector2i(112, 96), "scale": 1, "offset": Vector2(0, -24)}
+# 舊的拼法 (Tiny Town 的屋頂只剩一半、牆上破洞, 整間調暗) [格子, 相對位置]
 const RUIN := [
 	[Vector2i(1, 6), Vector2(-24, 0)],  # 木牆
 	[Vector2i(2, 6), Vector2(24, 0)],  # 破掉的門洞
@@ -110,29 +258,88 @@ const DECOR := [
 	{"sheet": "town", "cell": Vector2i(5, 0), "scale": 3},  # 灌木
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
 ]
+# V2 野外裝飾: 每張地圖一組, 照位置挑 (view/draw.gd 的 decor); 沒列的地圖用上面的 DECOR
+const DECOR_BY_MAP := {
+	"王國平原": [
+		{"sheet": "v2_bush_round", "frame": Vector2i(64, 56), "scale": 1},
+		{"sheet": "v2_bush_leafy", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_bush_big", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_bush_wide", "frame": Vector2i(64, 48), "scale": 1},
+		{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_grass_tall", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_grass_big", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_flowers_red", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_flowers_yellow", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_daisies", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_wildflowers", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_mushrooms", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_clover", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_lavender", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
+		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
+	],
+	"黑潮沼澤": [
+		{"sheet": "v2_reeds", "frame": Vector2i(32, 48), "scale": 1},
+		{"sheet": "v2_lilypad", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_grass_tall", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
+		{"sheet": "v2_corrupt_bush", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_corrupt_totem", "frame": Vector2i(16, 32), "scale": 1},
+		{"sheet": "v2_mushrooms", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_bush_leafy", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
+		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
+	],
+	"灰燼荒原": [
+		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_corrupt_rock", "frame": Vector2i(48, 32), "scale": 1},
+		{"sheet": "v2_corrupt_crystal", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
+		{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
+	],
+}
 const DECOR_GAP := 220.0
 const DECOR_CHANCE := 16  # 每格有幾 % 放東西 (原本 30, 還有紅蘑菇: 太密, 而且紅色和怪、道具搶)
 
-# 塔 = 塔身 (每種塔共用) + 頂上一個代表這種塔的圖。滿級: 底下多墊一層 TOWER_RAISE、頂上的圖加金邊
-const TOWER_BASE := {"sheet": "town", "cell": Vector2i(6, 8), "scale": 2, "offset": Vector2(0, -6)}  # 有城垛的塔頂
-const TOWER_RAISE := {"sheet": "town", "cell": Vector2i(5, 10), "scale": 2, "offset": Vector2(0, -6)}  # 有窗的石牆
+# 塔: 一張圖就是整座塔 (V2), 腳對齊塔位。滿級進化換成 TOWERS_EVO 的圖、描金邊
 const TOWERS := {
-	"箭塔": {"sheet": "town", "cell": Vector2i(10, 9), "scale": 2, "offset": Vector2(0, -28)},  # 弓
-	"砲塔": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2, "offset": Vector2(0, -28)},  # 炸彈
-	"冰霜塔": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2, "offset": Vector2(0, -28)},  # 小冰晶
-	"雷塔": {"sheet": "creatures", "cell": Vector2i(9, 8), "scale": 2, "offset": Vector2(0, -28)},  # 藍色光球
-	"毒霧塔": {"sheet": "dungeon", "cell": Vector2i(6, 9), "scale": 2, "offset": Vector2(0, -28)},  # 綠藥水
-	"修補塔": {"sheet": "dungeon", "cell": Vector2i(7, 9), "scale": 2, "offset": Vector2(0, -28)},  # 紅藥水
+	"箭塔": {"sheet": "v2_tower_arrow", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"砲塔": {"sheet": "v2_tower_cannon", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"冰霜塔": {"sheet": "v2_tower_frost", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"雷塔": {"sheet": "v2_tower_lightning", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"毒霧塔": {"sheet": "v2_tower_poison", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"修補塔": {"sheet": "v2_tower_repair", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+}
+const TOWERS_EVO := {
+	"箭塔": {"sheet": "v2_tower_arrow_evo", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"砲塔": {"sheet": "v2_tower_cannon_evo", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"冰霜塔": {"sheet": "v2_tower_frost_evo", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"雷塔": {"sheet": "v2_tower_lightning_evo", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"毒霧塔": {"sheet": "v2_tower_poison_evo", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
+	"修補塔": {"sheet": "v2_tower_repair_evo", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -14)},
 }
 
 const ITEMS := {
-	"晶簇": {"sheet": "creatures", "cell": Vector2i(9, 8), "scale": 3, "tint": Color(0.45, 1.0, 0.55), "offset": Vector2(0, -6)},  # 藍色光球染綠
-	"養分": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2, "tint": Color(0.55, 1.0, 0.45)},  # 小冰晶染綠
-	"經驗": {"sheet": "creatures", "cell": Vector2i(6, 5), "scale": 2},  # 藍色小火苗
-	"寶箱": {"sheet": "dungeon", "cell": Vector2i(5, 7), "scale": 3, "offset": Vector2(0, -4)},
-	"樹": {"sheet": "town", "cell": Vector2i(4, 1), "scale": 3, "offset": Vector2(0, -12)},  # D-025 提議中: 高的綠樹下半 (樹幹)
-	"樹頂": {"sheet": "town", "cell": Vector2i(4, 0), "scale": 3, "offset": Vector2(0, -60)},  # 高的綠樹上半, 疊在「樹」上面
-	"石": {"sheet": "field", "cell": Vector2i(0, 0), "scale": 4, "offset": Vector2(0, -6)},  # 一顆大石頭 (自己畫的; 素材包那格是鋪在地上的石板, 看起來像地板)
+	"晶簇": {"sheet": "v2_crystal_node", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -8)},
+	"養分": {"sheet": "v2_orb_nutrient", "frame": Vector2i(16, 16), "scale": 2},  # 地上很多顆時 view/items.gd 畫小一半
+	"經驗": {"sheet": "v2_orb_xp", "frame": Vector2i(16, 16), "scale": 2},
+	"寶箱": {"sheet": "v2_chest", "frame": Vector2i(32, 32), "scale": 1, "offset": Vector2(0, -4)},
+	"樹": {"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)},  # D-025 提議中: 可以砍的樹 (每棵長怎樣照地圖和位置挑, 見 TREES)
+	"石": {"sheet": "v2_stone_node", "frame": Vector2i(80, 64), "scale": 1, "offset": Vector2(0, -12)},  # 可以敲的大石頭
+}
+
+# 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
+const TREES := {
+	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}],
+	"黑潮沼澤": [{"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}],
+	"灰燼荒原": [{"sheet": "v2_tree_dead", "frame": Vector2i(80, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}],
 }
 
 # ---- 王城 (D-025 提議中, 範本): 建築用 Tiny Town／Tiny Dungeon 的格子拼, 每一格放大 TOWN_SCALE 倍 ----
@@ -166,11 +373,17 @@ const TOWN_PROPS := {
 	"告示牌": {"sheet": "town", "cell": Vector2i(11, 6), "scale": 3},
 }
 
-# 地上道具。磁石、沙漏在這三包裡找不到像的圖, 沒列就照舊畫色塊
+# 地上道具 (V2 16×16, 放大 2 倍才看得清楚)
 const PICKUPS := {
-	"烤肉": {"sheet": "dungeon", "cell": Vector2i(6, 5), "scale": 2},  # 棕色的一塊肉
-	"震波": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
+	"烤肉": {"sheet": "v2_pickup_meat", "frame": Vector2i(16, 16), "scale": 2},
+	"磁石": {"sheet": "v2_pickup_magnet", "frame": Vector2i(16, 16), "scale": 2},
+	"震波": {"sheet": "v2_pickup_shockwave", "frame": Vector2i(16, 16), "scale": 2},
+	"沙漏": {"sheet": "v2_pickup_hourglass", "frame": Vector2i(16, 16), "scale": 2},
 }
+const NUTRIENT_PACK := {"sheet": "v2_icon_nutrient_pack", "frame": Vector2i(16, 16), "scale": 1}  # 介面上的養分包
+
+# 武器的小圖示 (V2 32×32): 名字 -> 檔名; 進化後的圖示是 檔名_evo。介面上的圖示表在 view/ui.gd
+const WEAPON_ICON_FILES := {"飛刀": "knife", "旋斧": "axe", "落雷": "thunder", "火環": "firering", "長矛": "spear", "連鎖閃電": "chain", "毒池": "poison", "寒霜": "frost", "迴旋鏢": "boomerang", "血鐮": "scythe", "隕石": "meteor", "聖光": "holy", "十字弩": "crossbow", "震地錘": "hammer", "旋風": "whirlwind"}
 
 static var on := true  # 設定頁的「素材圖」開關; 關掉時 pick() 一律回傳空的, 畫面就全部是色塊
 static var loaded := false
@@ -229,17 +442,35 @@ static func pick(table: Dictionary, name: String) -> Dictionary:
 	return img
 
 
-# 畫一格圖, 中心在 at。flip: 左右翻面; white: 畫全白剪影 (再用 tint 染成想要的顏色); scale: 0 = 照對照表
-static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint := Color.WHITE, white := false, scale := 0) -> void:
+# 畫出來的寬高 (畫面像素)。scale > 0: 塞進邊長 CELL × scale 的正方形 (小圖示用; V2 的長方形圖照比例縮)
+static func dims(img: Dictionary, scale := 0) -> Vector2:
+	if img.has("frame"):
+		var raw := Vector2(img.frame)
+		if scale > 0:
+			return raw * (CELL * scale / maxf(raw.x, raw.y))
+		return raw * float(img.scale)
+	var px: float = CELL * (scale if scale > 0 else int(img.scale))
+	return Vector2(px, px)
+
+
+# 第 f 格動畫在圖上的範圍 (舊的格子圖只有一格)
+static func region(img: Dictionary, f := 0) -> Rect2:
+	if img.has("frame"):
+		var size := Vector2(img.frame)
+		return Rect2(Vector2(size.x * posmod(f, int(img.get("frames", 1))), 0.0), size)
+	return Rect2(Vector2(img.cell) * CELL, Vector2(CELL, CELL))
+
+
+# 畫一格圖, 中心在 at。flip: 左右翻面; white: 畫全白剪影 (再用 tint 染成想要的顏色); scale: 0 = 照對照表; f: 第幾格動畫
+static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint := Color.WHITE, white := false, scale := 0, f := 0) -> void:
 	if img.is_empty() or not textures.has(img.sheet):
 		return
-	var px: float = CELL * (scale if scale > 0 else int(img.scale))
-	var cell: Vector2i = img.cell
-	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - Vector2(px, px) / 2.0
+	var size := dims(img, scale)
+	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round()
 	var color: Color = tint if white else tint * img.get("tint", Color.WHITE)
 	var tex: Texture2D = whites.get(img.sheet, textures[img.sheet]) if white else textures[img.sheet]
 	# 寬度給負的就是左右翻面
-	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-px if flip != img.get("faces_left", false) else px, px)), Rect2(cell * CELL, Vector2(CELL, CELL)), color)
+	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-size.x if flip != img.get("faces_left", false) else size.x, size.y)), region(img, f), color)
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面
@@ -261,6 +492,6 @@ static func sheet(id: String) -> Texture2D:
 	return textures.get(id)
 
 
-# 這一筆畫出來的邊長 (畫面像素)
+# 這一筆畫出來的邊長 (畫面像素; 長方形的取寬)
 static func side(img: Dictionary, scale := 0) -> float:
-	return CELL * (scale if scale > 0 else int(img.scale))
+	return dims(img, scale).x

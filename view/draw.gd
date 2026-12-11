@@ -110,7 +110,10 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		UI.outlined(g, at + Vector2(-40, -26), t.who, UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 		return
 	if t.kind == "破屋":
-		if Sprites.sheet("town") != null:
+		var ruin := Sprites.pick({"破屋": Sprites.RUIN_V2}, "破屋")
+		if not ruin.is_empty():
+			Sprites.put(g, ruin, at)
+		elif Sprites.sheet("town") != null:
 			for part: Array in Sprites.RUIN:
 				Sprites.put(g, {"sheet": "town", "cell": part[0], "scale": 3}, at + part[1], false, Sprites.RUIN_TINT)
 			Sprites.put(g, Sprites.RUIN_DEBRIS, at + Vector2(62, 18))
@@ -144,10 +147,15 @@ static func decor(g: Game, view: Rect2) -> void:
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
 			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
+			var set: Array = Sprites.DECOR_BY_MAP.get(g.sim.map, [])
+			if not set.is_empty():  # V2: 每張地圖自己的一組, 照原色畫 (稍微淡一點, 不和怪、道具搶)
+				Sprites.put(g, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at, h / 7 % 2 == 0, DECOR_V2_TINT)
+				continue
 			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
 
 
 const DECOR_TINT := Color(0.72, 0.9, 0.7, 0.5)
+const DECOR_V2_TINT := Color(0.9, 0.92, 0.88, 0.85)
 
 
 # 共鳴 (實驗): 巨獸周圍一圈是範圍, 英雄在圈外時才畫 (提示要走回去; 在圈內左上角已經寫「共鳴中」)。

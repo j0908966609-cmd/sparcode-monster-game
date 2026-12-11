@@ -209,16 +209,13 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 		var base := at  # 塔腳 (等級的小黃點畫在這, 不跟著落下)
 		at.y -= roundf((1.0 - fall) * (1.0 - fall) * 26.0)  # 剛蓋好: 從上面落下來
 		var img := Sprites.pick(Sprites.TOWERS, t.kind)
-		if not img.is_empty():  # 素材圖: 塔身加頂上的圖; 滿級進化多墊一層、頂上的圖描金邊; 等級的小黃點在塔腳
-			var top := at
+		if not img.is_empty():  # 素材圖: 一張圖一座塔; 滿級進化換進化的圖、描金邊; 等級的小黃點在塔腳
 			if t.lv >= D.TOWER_MAX_LV:
-				Sprites.put(g, Sprites.TOWER_RAISE, at)
-				top = at - Vector2(0, Sprites.side(Sprites.TOWER_RAISE))
-				Sprites.put(g, Sprites.TOWER_BASE, top)
-				Sprites.rim(g, img, top, false, Color("ffd45e"), 2.0)
-			else:
-				Sprites.put(g, Sprites.TOWER_BASE, top)
-			Sprites.put(g, img, top)
+				var evo := Sprites.pick(Sprites.TOWERS_EVO, t.kind)
+				if not evo.is_empty():
+					img = evo
+				Sprites.rim(g, img, at, false, Color("ffd45e"), 2.0)
+			Sprites.put(g, img, at)
 			for l in t.lv:
 				g.draw_rect(Rect2(base + Vector2(-15 + l * 11, 12), Vector2(8, 8)), Color("14101c"))
 				g.draw_rect(Rect2(base + Vector2(-14 + l * 11, 13), Vector2(6, 6)), Color("ffd45e"))

@@ -1862,25 +1862,46 @@ func check_wagon_slots() -> void:
 func check_sprites() -> void:
 	var Sprites = load("res://view/sprites.gd")
 	var sizes := {}
+	var pixels := {}  # 整張圖幾個像素 (V2 一格一格的動畫圖用)
 	for id in Sprites.SHEETS:
 		var image := Image.load_from_file(ProjectSettings.globalize_path(Sprites.SHEETS[id]))
 		check(image != null and not image.is_empty(), "素材圖檔讀得到 " + id)
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
-	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
+			pixels[id] = image.get_size()
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "進化塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
 	var decor := {}
 	for i in Sprites.DECOR.size():
 		decor[i] = Sprites.DECOR[i]
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "旋斧": {"旋斧": Sprites.AXE}, "裝飾": decor}
+	var field := {"破屋": Sprites.RUIN_V2}  # V2 野外: 每張地圖的樹、裝飾都要在圖裡面
+	for m in D.MAPS:
+		check(Sprites.TREES.has(m) and Sprites.DECOR_BY_MAP.has(m), "%s有自己的樹和路邊裝飾" % m)
+		for i in Sprites.TREES.get(m, []).size():
+			field["%s樹%d" % [m, i]] = Sprites.TREES[m][i]
+		for i in Sprites.DECOR_BY_MAP.get(m, []).size():
+			field["%s裝飾%d" % [m, i]] = Sprites.DECOR_BY_MAP[m][i]
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor, "野外": field}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
 			check(not names.has(group) or names[group].has(id), "素材對照表的名字遊戲裡有: %s %s" % [group, id])
-			var inside: bool = sizes.has(img.sheet) and img.cell.x >= 0 and img.cell.y >= 0 and img.cell.x < sizes[img.sheet].x and img.cell.y < sizes[img.sheet].y
+			var inside: bool
+			if img.has("frame"):  # V2: 一排 frames 格, 每格 frame 大
+				var strip := Vector2i(img.frame.x * int(img.get("frames", 1)), img.frame.y)
+				inside = pixels.has(img.sheet) and strip.x <= pixels[img.sheet].x and strip.y <= pixels[img.sheet].y
+			else:
+				inside = sizes.has(img.sheet) and img.cell.x >= 0 and img.cell.y >= 0 and img.cell.x < sizes[img.sheet].x and img.cell.y < sizes[img.sheet].y
 			check(inside and int(img.scale) >= 1, "素材對照表的格子在圖裡面: %s %s" % [group, id])
+	for w in D.WEAPONS:
+		check(Sprites.WEAPON_ICON_FILES.has(w), "%s有 V2 圖示" % w)
+	for w in Sprites.WEAPON_ICON_FILES:
+		for end in ["", "_evo"]:
+			check(Sprites.SHEETS.has("v2_icon_" + Sprites.WEAPON_ICON_FILES[w] + end), "%s的圖示檔有登記 %s" % [w, end])
 	for id in Sprites.ENEMIES:
-		var across: float = Sprites.side(Sprites.ENEMIES[id])
-		check(across >= D.ENEMIES[id].size * 2.0 and across <= D.ENEMIES[id].size * 2.0 + Sprites.CELL, "%s的圖和碰撞大小相稱" % id)
+		var img: Dictionary = Sprites.ENEMIES[id]
+		var across: float = Sprites.side(img)
+		var most: float = D.ENEMIES[id].size * 2.0 * 1.7 if img.has("frame") else D.ENEMIES[id].size * 2.0 + Sprites.CELL  # V2 的圖畫得比較飽滿, 可以大一點
+		check(across >= D.ENEMIES[id].size * 2.0 and across <= most, "%s的圖和碰撞大小相稱" % id)
 	var Ground = load("res://view/ground.gd")
 	for m in D.MAPS:
 		check(Ground.LOOKS.has(m), "%s有自己的地面樣子" % m)

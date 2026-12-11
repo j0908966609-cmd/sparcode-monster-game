@@ -90,11 +90,19 @@ static func sprite_of(id: String) -> Dictionary:
 				icons[k] = table[k]
 		for table: Dictionary in [Sprites.TOWERS, Sprites.HEROES]:
 			for k in table:
-				icons[k] = {"sheet": table[k].sheet, "cell": table[k].cell}  # 不要原本給戰場用的位移
-		if Sprites.PICKUPS.has("烤肉"):
-			icons["烤肉"] = {"sheet": Sprites.PICKUPS["烤肉"].sheet, "cell": Sprites.PICKUPS["烤肉"].cell}
-		if Sprites.ITEMS.has("養分"):
-			icons["養分包"] = {"sheet": Sprites.ITEMS["養分"].sheet, "cell": Sprites.ITEMS["養分"].cell, "tint": Sprites.ITEMS["養分"].get("tint", Color.WHITE)}
+				var img: Dictionary = table[k].duplicate()
+				img.erase("offset")  # 不要原本給戰場用的位移
+				icons[k] = img
+		for k in Sprites.TOWERS_EVO:  # 滿級的塔: 名字後面加 ★
+			var img: Dictionary = Sprites.TOWERS_EVO[k].duplicate()
+			img.erase("offset")
+			icons[k + "★"] = img
+		for k in Sprites.WEAPON_ICON_FILES:  # V2 的武器圖示 (蓋掉上面從素材包挑的格子); 進化過的: 名字後面加 ★
+			var f: String = Sprites.WEAPON_ICON_FILES[k]
+			icons[k] = {"sheet": "v2_icon_" + f, "frame": Vector2i(32, 32), "scale": 1}
+			icons[k + "★"] = {"sheet": "v2_icon_" + f + "_evo", "frame": Vector2i(32, 32), "scale": 1}
+		icons["烤肉"] = Sprites.PICKUPS["烤肉"]
+		icons["養分包"] = Sprites.NUTRIENT_PACK
 	return Sprites.pick(icons, id)
 
 
@@ -102,7 +110,9 @@ static func sprite_of(id: String) -> Dictionary:
 static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE, gold := false) -> void:
 	var r := Rect2(at, Vector2(px, px))
 	c.draw_rect(r, WELL)
-	var img := sprite_of(id)
+	var img := sprite_of(id + "★") if gold else Sprites.nothing  # 進化過的武器、滿級的塔有自己的圖
+	if img.is_empty():
+		img = sprite_of(id)
 	if not img.is_empty():
 		var scale := maxi(1, int((px - 2.0) / Sprites.CELL))
 		if gold:
