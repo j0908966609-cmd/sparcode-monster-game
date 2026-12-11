@@ -4,6 +4,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
+const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const Ground := preload("res://view/ground.gd")
@@ -88,7 +89,7 @@ static func world(g: Game) -> void:
 		for who in g.sim.party():
 			g.sim.swap(who)
 			if g.sim.down <= 0.0:
-				g.draw_string(ThemeDB.fallback_font, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PLAYER_COLORS[who])
+				UI.outlined(g, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
 			g.sim.swap(who)
 	fx(g)
 	g.camera = real
@@ -98,15 +99,13 @@ static func world(g: Game) -> void:
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
-	var font := ThemeDB.fallback_font
 	if t.state == "follow":
 		Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
 		if not who.is_empty():
 			Sprites.put(g, who, at + Vector2(0, -1.0 if sin(now * 10.0) > 0.0 else 0.0))
 		else:
 			g.draw_circle(at, 10, Color("7fe0ff"))
-		g.draw_string_outline(font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, 4, Color(0.07, 0.05, 0.1))
-		g.draw_string(font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
+		UI.outlined(g, at + Vector2(-40, -26), t.who, UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 		return
 	if t.kind == "破屋":
 		if Sprites.sheet("town") != null:
@@ -125,8 +124,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		else:
 			for x in [-16, -6, 6, 16]:
 				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)
-		g.draw_string_outline(font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, 4, Color(0.07, 0.05, 0.1))
-		g.draw_string(font, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", HORIZONTAL_ALIGNMENT_CENTER, 80, 16, Color("7fe0ff"))
+		UI.outlined(g, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 	if t.t > 0.0:
 		g.draw_arc(at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
 
