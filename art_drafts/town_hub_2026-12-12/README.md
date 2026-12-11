@@ -23,7 +23,7 @@
 - [第 5 版](source/hub_master_v5.png)：本輪成員認可其布局，保留作細節調整前比較。
 - [第 6 版](source/hub_master_v6.png)：灰色屋頂與適量自然造景，目前版本。
 
-- `source/hub_master.png`：目前生成原圖 1585×992，接近 16:10，尚未縮圖或轉像素。
+- `source/hub_master.png`：目前生成原圖 1586×992，接近 16:10，尚未縮圖或轉像素。
 - `source/hub_master.json`：目前版本的生圖指令、參考圖及總圖 SHA256、尺寸與目前階段。
 - `source/hub_master_v1.json`～`source/hub_master_v6.json`：各版來源紀錄。
 - 本輪確認重點：灰色屋頂是否統一、自然造景是否適量，同時保持原配置和道路可讀性。
