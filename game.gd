@@ -7,6 +7,7 @@ const Sfx := preload("res://sfx.gd")
 const Music := preload("res://music.gd")
 const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
+const UI := preload("res://view/ui.gd")
 const Night := preload("res://view/night.gd")
 const Cam := preload("res://view/cam.gd")
 const Meta := preload("res://logic/meta.gd")
@@ -92,7 +93,7 @@ func _ready() -> void:
 	hud.draw.connect(func() -> void: Hud.overlay(self))
 	layer.add_child(hud)
 	fx.setup(self)
-	frame(layer, PanelContainer.new(), hint, 15, Control.PRESET_BOTTOM_LEFT)
+	frame(layer, PanelContainer.new(), hint, UI.SMALL, Control.PRESET_BOTTOM_LEFT)
 	sounds = Sfx.all()
 	Music.bus("Sfx", "Master")
 	if not OS.has_feature("web") and AudioServer.get_bus_effect_count(0) == 0:
@@ -355,12 +356,7 @@ func quit_run() -> void:  # 放棄這局, 不給獸骨
 
 
 func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, where: int) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.08, 0.06, 0.11, 0.85)
-	box.border_color = Color("e0a84e")
-	box.set_border_width_all(2)
-	box.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", box)
+	panel.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.85), UI.GOLD, 10.0))
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", Color("f4ecd8"))
 	panel.add_child(label)
