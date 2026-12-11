@@ -215,6 +215,23 @@ def draw(mode):
                 else: s_=rim(n,0,-1,(150,175,255),0.18)                   # 其他: 月光從上面
         img.alpha_composite(s_,(int(fx-s_.width/2),int(fy-s_.height)))
     return np.asarray(img.convert('RGB')).astype(float)
+from scipy import ndimage
+def water_info(a):  # 畫好的圖上還看得到水的地方 (被樹、橋擋住的不算), 和離岸距離
+    r,g,b=a[...,0],a[...,1],a[...,2]
+    W=(b>r+30)&(b>g-5); W=ndimage.binary_opening(W,iterations=1)
+    return W,ndimage.distance_transform_edt(W),ndimage.distance_transform_edt(~W)
+def caustic(Wd,Hd,seed,cells=16,thr=0.80):  # 水紋: 兩層雜訊等高線交織成的細網, 分 3 階
+    n1=noise(Wd,Hd,(Wd//cells,Hd//cells),seed); n2=noise(Wd,Hd,(Wd//(cells+7),Hd//(cells+7)),seed+1)
+    r1=1-np.abs(n1-0.5)*2; r2=1-np.abs(n2-0.5)*2
+    return band(np.clip((np.maximum(r1,r2)-thr)/(1-thr),0,1),3)
+def bloom(a,thr,k,col=None):  # 泛光: 亮的地方往外暈開 (分 4 階, 保持像素風)
+    br=np.clip(a.max(2)-thr,0,255)/(255-thr)
+    out=np.zeros_like(a)
+    for sg,w in ((3,0.6),(10,0.4)):
+        b_=ndimage.gaussian_filter(br,sg); b_=band(np.clip(b_*2.2,0,1),4)
+        src=ndimage.gaussian_filter(a*(br>0)[...,None],(sg,sg,0))/np.maximum(ndimage.gaussian_filter((br>0).astype(float),sg),1e-3)[...,None]
+        out+=b_[...,None]*(src if col is None else np.array(col))*w
+    return a+out*k
 def grade_day(a):
     Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
     cloud=band(np.clip((noise(Wd,Hd,(7,5),21)-0.58)/0.14,0,1),3)           # 雲影: 大片、淡、分 3 階
@@ -222,6 +239,12 @@ def grade_day(a):
     t=(xx*0.8-yy*0.6)/Wd                                                  # 光束: 從左上斜下來的幾道暖光
     rays=np.clip(np.sin(t*38+noise(Wd,Hd,(4,3),22)*3)*1.4-0.6,0,1)*np.clip(1.1-(xx/Wd*0.7+yy/Hd*0.9),0,1)
     a=a+band(rays,3)[...,None]*np.array([11,8,2])   # 光束淡一點 (凱昀 12/11: 太明顯)
+    W,din,dout=water_info(a)                                              # 水: 水面光紋、岸邊白浪、岸上濕痕
+    cs=caustic(Wd,Hd,41,22,0.92)*W*(din>2)                                 # 白天的水紋要很淡, 不然像一張網
+    a=a+cs[...,None]*np.array([70,90,95])*0.30
+    foam=W&(din<=1.5); a[foam]=a[foam]*0.55+np.array([215,235,235])*0.45
+    wet=(~W)&(dout<=3); a[wet]*=0.82
+    a=bloom(a,225,0.35)                                                   # 水面亮點、高光微微暈開
     lum=a.mean(2,keepdims=True)/255
     a=a*(1+0.10*(lum-0.45)[...,:]*np.array([1.2,1.0,0.6]))           # 亮的地方偏暖、暗的地方偏冷
     a=lum*255+(a-lum*255)*1.12                                           # 飽和度 +12%
@@ -232,7 +255,9 @@ def grade_day(a):
     return a
 def grade_night(a):
     Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
-    light=np.zeros((Hd,Wd,3))+np.array([0.26,0.32,0.55])                 # 月光: 很暗的藍
+    W,din,dout=water_info(a)
+    light=np.zeros((Hd,Wd,3))+np.array([0.24,0.29,0.50])                 # 月光: 很暗的藍
+    light[W]=[0.22,0.36,0.52]                                            # 水面偏青
     lights=[(cx*T+(6 if n=='lantern_post' else 0),cy*T-spr(n).height*h,r,(1.25,0.78,0.42) if n!='lantern_post' else (1.15,0.85,0.5)) for n,cx,cy,r,h in LIGHTS]
     rnd=random.Random(5); flies=[]
     while len(flies)<30:                                                 # 螢火蟲: 河邊和林邊
@@ -243,17 +268,40 @@ def grade_night(a):
         d=np.hypot(xx-lx,(yy-ly)*1.15)/r
         f=np.clip(1-d,0,1)**1.8
         light+=band(f,10)[...,None]*np.array(c)   # 分 10 階 (像素風)
+    for lx,ly,r,c in lights[:len(LIGHTS)]:                               # 火光倒映在水面: 拉長的直條光, 只在水上
+        d=np.hypot((xx-lx)/0.35,(yy-ly-60)/1.3)/r
+        a_=band(np.clip(1-d,0,1)**1.5,5)*(W&(np.abs(yy-ly)<r*1.4))
+        a_*=(0.6+0.4*(noise(Wd,Hd,(Wd//6,Hd//2),7)>0.5))                  # 倒影被水波切成一段一段
+        light+=a_[...,None]*np.array(c)*0.9
     a=a*light
+    # 水的磷光: 水紋發青光、零星的光點、岸邊一圈光帶, 光再往岸上暈一點
+    cs=caustic(Wd,Hd,41,22,0.90)*W                                      # 細一點、淡一點 (太亮像霓虹)
+    a+=cs[...,None]*np.array([30,150,150])*0.45
+    rng=np.random.default_rng(12); sp=W&(rng.random((Hd,Wd))<0.002)
+    a[sp]=[150,255,230]; a[ndimage.binary_dilation(sp)&W&~sp]+=np.array([20,80,70])
+    shore=W&(din<=1); a[shore]=a[shore]*0.65+np.array([60,200,185])*0.35
+    spill=band(np.clip(1-dout/6,0,1),3)*(~W); a+=spill[...,None]*np.array([6,34,32])
+    spores=[]                                                            # 發光孢子: 水邊飄著的青色小光點
+    rnd2=random.Random(8)
+    while len(spores)<45:
+        x,y=rnd2.randrange(Wd),rnd2.randrange(Hd)
+        if 2<dout[y,x]<45: spores.append((x,y))
+    for x,y in spores:
+        d=np.hypot(xx[y-8:y+9,x-8:x+9]-x,yy[y-8:y+9,x-8:x+9]-y) if 8<=x<Wd-8 and 8<=y<Hd-8 else None
+        if d is None: continue
+        a[y-8:y+9,x-8:x+9]+=band(np.clip(1-d/8,0,1)**2,3)[...,None]*np.array([30,110,100])
+        a[y,x]=[190,255,240]
     for fx,fy in flies:                                                  # 螢火蟲本體: 2 像素亮點
         x,y=int(fx),int(fy); a[y:y+2,x:x+2]=[235,255,150]
-    for n,cx,cy,r,hh in LIGHTS:                                          # 火焰、燈本身不受月光影響
-        fx,fy=cx*T,cy*T; s_=np.asarray(spr(n)).astype(float); h,w=s_.shape[:2]; x0,y0=int(fx-w/2),int(fy-h)
-        hot=(s_[...,0]>190)&(s_[...,0]-s_[...,2]>60)&(s_[...,3]>0); a[y0:y0+h,x0:x0+w][hot]=s_[...,:3][hot]
     glow=np.zeros((Hd,Wd,3))                                             # 火光的柔光 (疊加)
     for lx,ly,r,c in lights[:len(LIGHTS)]:
         d=np.hypot(xx-lx,(yy-ly)*1.15)/60; glow+=band(np.clip(1-d,0,1)**2,4)[...,None]*np.array([90,48,14])
     a=a+glow
-    vig=1-0.35*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.2,0,1),5)
+    a=bloom(a,215,0.45)                                                   # 泛光: 火、燈、磷光往外暈
+    for n,cx,cy,r,hh in LIGHTS:                                          # 火焰、燈本身最後蓋回去 (不受月光影響, 也不被泛光糊掉)
+        fx,fy=cx*T,cy*T; s_=np.asarray(spr(n)).astype(float); h,w=s_.shape[:2]; x0,y0=int(fx-w/2),int(fy-h)
+        hot=(s_[...,0]>190)&(s_[...,0]-s_[...,2]>60)&(s_[...,3]>0); a[y0:y0+h,x0:x0+w][hot]=s_[...,:3][hot]
+    vig=1-0.45*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.2,0,1),5)
     return a*vig[...,None]
 TW,TH=Image.open('source/terrain.png').size
 SHADOW={k:shadow_mask(TW,TH,k) for k in ('day','night')}
