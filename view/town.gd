@@ -7,6 +7,8 @@ extends CanvasLayer
 
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
+const UI := preload("res://view/ui.gd")
+const PixelBox := preload("res://view/pixelbox.gd")
 const Sprites := preload("res://view/sprites.gd")  # 建築、地面、國王用素材包的格子拼 (設定的「素材圖」關著才畫色塊)
 
 # 名稱, 位置 x, 牆色, 選單頁
@@ -43,28 +45,26 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "王城"  # D-020 提議中: 失落的王國
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", UI.HUGE)
 	title.add_theme_color_override("font_color", Color("e0a84e"))
 	title.position = Vector2(24, 16)
 	scene.add_child(title)
 	var lore := Label.new()
 	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著戰車出征，帶回國民和木頭、石頭，重建王城。"
-	lore.add_theme_font_size_override("font_size", 16)
+	lore.add_theme_font_size_override("font_size", UI.SMALL)
 	lore.add_theme_color_override("font_color", Color("b8b0c8"))
-	lore.position = Vector2(120, 30)
+	lore.position = Vector2(124, 32)
 	scene.add_child(lore)
-	info.add_theme_font_size_override("font_size", 20)
+	info.add_theme_font_size_override("font_size", UI.TEXT)
+	info.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.8), UI.BRONZE, 10.0))  # 像素框: 和戰鬥介面的面板一樣
 	info.add_theme_color_override("font_color", Color("f4ecd8"))
-	info.position = Vector2(26, 66)
+	info.position = Vector2(20, 70)
 	scene.add_child(info)
 	var tip := Label.new()
 	tip.text = "A D 走動　　W 進去、蓋建築　　Esc 選單　　手把：搖桿走動、A 互動"
-	tip.add_theme_font_size_override("font_size", 16)
+	tip.add_theme_font_size_override("font_size", UI.SMALL)
 	tip.add_theme_color_override("font_color", Color("f4ecd8"))
-	var back := StyleBoxFlat.new()  # 字在亮綠色的草地上: 墊一塊深色底才看得清楚
-	back.bg_color = Color(0.08, 0.06, 0.11, 0.8)
-	back.set_content_margin_all(6)
-	tip.add_theme_stylebox_override("normal", back)
+	tip.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.85), UI.LINE, 10.0))  # 字在草地上: 墊一塊深色的像素框才看得清楚
 	tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 20)
 	tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	scene.add_child(tip)
@@ -342,13 +342,13 @@ func hint_box(here: String, s: Vector2) -> void:
 	var lines := prompt(here).split("\n")
 	var w := 0.0
 	for line in lines:
-		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
-	var box := Rect2(x - w / 2.0 - 12, gy - SIZE.y - 130, w + 24, 14 + 24 * lines.size())
+		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x)
+	var row := 26.0
+	var box := Rect2(x - w / 2.0 - 16, gy - SIZE.y - 130, w + 32, 18 + row * lines.size())
 	box.position.x = clampf(box.position.x, 8.0, s.x - box.size.x - 8.0)
-	scene.draw_rect(box, Color(0.08, 0.06, 0.11, 0.9))
-	scene.draw_rect(box, Color("ff6a6a") if red else Color("e0a84e"), false, 2.0)
+	PixelBox.paint(scene.get_canvas_item(), box, Color(UI.BG, 0.92), Color("ff6a6a") if red else UI.GOLD)
 	for i in lines.size():
-		scene.draw_string(font, box.position + Vector2(12, 26 + 24 * i), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ff8a8a") if red and i == 0 else Color("f4ecd8"))
+		UI.label(scene, (box.position + Vector2(16, 28 + row * i)).round(), lines[i], UI.SMALL, Color("ff8a8a") if red and i == 0 else UI.INK)
 
 
 func house(x: float, color: Color, locked: bool, name: String) -> void:
@@ -445,8 +445,7 @@ func wall(x: float, lv: int) -> void:
 
 
 func label(x: float, y: float, text: String) -> void:
-	scene.draw_string_outline(ThemeDB.fallback_font, Vector2(x - 100, y), text, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, 6, Color("1d1626"))
-	scene.draw_string(ThemeDB.fallback_font, Vector2(x - 100, y), text, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color("f4ecd8"))
+	UI.outlined(scene, Vector2(x - 100, y), text, UI.SMALL, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, 200, Color("1d1626"))
 
 
 # ---- 素材圖 ----
