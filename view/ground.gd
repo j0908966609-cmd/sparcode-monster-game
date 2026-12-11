@@ -47,6 +47,7 @@ static func plants(map: String) -> Color:
 
 # V2 地面 (assets/v2/ground_*.png: 一排 4 格 32×32): 每張地圖用哪張、4 格各佔多少比重。有這些圖就用 V2 拼, 沒有才用上面 Tiny Town 的格子
 const V2_GROUND := {"王國平原": "v2_ground_plains", "黑潮沼澤": "v2_ground_swamp", "灰燼荒原": "v2_ground_ash"}
+const V2_TURN := {"王國平原": true}  # 素的草格子可以轉向 (沒有方向性); 沼澤、焦土的格子有水紋、裂縫, 轉了會連成一格一格的紋路, 只翻面
 const V2_WEIGHTS := [88, 4, 4, 4]  # 第 1 格是素的草 (轉向、翻面當 8 種用), 其他 3 格有石頭、木頭這些東西, 少放才不會一格一格看得出來
 const V2_TILE := 32
 
@@ -76,7 +77,7 @@ static func ready(map: String) -> bool:
 	var tiles := image_of(V2_GROUND.get(map, "v2_ground_plains"))
 	var town := image_of("town")
 	if tiles != null and town != null:  # 路照舊用程式畫的 (V2 那格路偏粉紅、接起來一條一條, 不如原本的)
-		grass = Sprites.crisp(ImageTexture.create_from_image(make_grass_v2(tiles)))
+		grass = Sprites.crisp(ImageTexture.create_from_image(make_grass_v2(tiles, V2_TURN.get(map, false))))
 		path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
 		var pool := image_of("v2_mud_pool")
 		mud_tex = Sprites.crisp(ImageTexture.create_from_image(pool)) if pool != null else Sprites.crisp(ImageTexture.create_from_image(make_mud()))
@@ -114,7 +115,7 @@ static func image_of(id: String) -> Image:
 
 
 # V2 草地: 一大塊 SIZE 見方, 照比重鋪 4 種格子 (有東西的格子長成一片一片, 不是平均撒), 再整片做一點深淺
-static func make_grass_v2(tiles: Image) -> Image:
+static func make_grass_v2(tiles: Image, turns: bool) -> Image:
 	var out := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -133,7 +134,7 @@ static func make_grass_v2(tiles: Image) -> Image:
 					break
 			if pick != 0 and wave(tx * V2_TILE + 90.0, ty * V2_TILE) < -0.5:
 				pick = 0
-			var turn := rng.randi() % 4 if pick == 0 else 0  # 素的草隨便轉、翻; 有東西的格子只翻面 (光從左上來, 轉了影子會錯)
+			var turn := rng.randi() % 4 if pick == 0 and turns else 0  # 素的草隨便轉、翻; 有東西的格子只翻面 (光從左上來, 轉了影子會錯)
 			var flip := rng.randf() < 0.5
 			var last := V2_TILE - 1
 			for y in V2_TILE:

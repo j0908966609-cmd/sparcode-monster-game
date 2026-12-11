@@ -1881,6 +1881,10 @@ func check_sprites() -> void:
 			field["%s樹%d" % [m, i]] = Sprites.TREES[m][i]
 		for i in Sprites.DECOR_BY_MAP.get(m, []).size():
 			field["%s裝飾%d" % [m, i]] = Sprites.DECOR_BY_MAP[m][i]
+		for i in Sprites.LANDMARKS.get(m, []).size():
+			field["%s地標%d" % [m, i]] = Sprites.LANDMARKS[m][i]
+	for k in Sprites.RESOURCE_ICONS:
+		field[k] = Sprites.RESOURCE_ICONS[k]
 	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor, "野外": field}
 	for group in tables:
 		for id in tables[group]:

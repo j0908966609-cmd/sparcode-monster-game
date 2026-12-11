@@ -101,6 +101,8 @@ static func sprite_of(id: String) -> Dictionary:
 			var f: String = Sprites.WEAPON_ICON_FILES[k]
 			icons[k] = {"sheet": "v2_icon_" + f, "frame": Vector2i(32, 32), "scale": 1}
 			icons[k + "★"] = {"sheet": "v2_icon_" + f + "_evo", "frame": Vector2i(32, 32), "scale": 1}
+		for k in Sprites.RESOURCE_ICONS:
+			icons[k] = Sprites.RESOURCE_ICONS[k]
 		icons["烤肉"] = Sprites.PICKUPS["烤肉"]
 		icons["養分包"] = Sprites.NUTRIENT_PACK
 	return Sprites.pick(icons, id)
