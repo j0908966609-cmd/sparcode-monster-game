@@ -241,6 +241,8 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 			s.life = clampf(dist / 1500.0, 0.07, 0.2)
 		"冰霜塔":
 			s.life = clampf(dist / 1100.0, 0.08, 0.25)
+		"十字弩":
+			s.life = clampf(dist / 1500.0, 0.12, 0.24)
 		"長矛":
 			s.life = 0.24
 		"迴旋鏢":
@@ -325,6 +327,17 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			b.life = 0.7
 		"落雷":
 			b.life = 0.3
+		"震地錘":  # 揚起的土和碎石往外噴
+			b.life = 0.5 if b.big else 0.4
+			for i in (10 if b.big else 6):
+				var a := b.seed + TAU * i / (10.0 if b.big else 6.0) + randf_range(-0.2, 0.2)
+				emit(SHARD if i % 2 == 0 else SMOKE, pos + Vector2.from_angle(a) * r * 0.3, Vector2.from_angle(a) * randf_range(120, 220) + Vector2(0, -60), randf_range(0.3, 0.5), 6.0 if i % 2 == 0 else 14.0, Color("8a7258") if i % 2 == 0 else Color(0.6, 0.52, 0.42, 0.5))
+		"旋風":  # 葉子和沙塵被捲進中間
+			b.life = 0.7 if b.big else 0.55
+			for i in (9 if b.big else 6):
+				var a := b.seed + TAU * i / (9.0 if b.big else 6.0)
+				var from := pos + Vector2.from_angle(a) * r * randf_range(0.7, 1.0)
+				emit(GLINT if i % 3 > 0 else SHARD, from, (pos - from) / 0.45 + Vector2.from_angle(a + PI / 2.0) * 160.0, 0.45, 5.0, Color("bfe6d8") if i % 3 > 0 else Color("7fae5a"))
 	rings.append(b)
 
 
@@ -642,6 +655,14 @@ func draw_fly(g: Game, s: Shot) -> void:
 				g.draw_line(at - dir * 24.0, at + dir * 2.0, WOOD, 3.0)
 				g.draw_line(at - dir * 27.0, at - dir * 19.0, Color("e8e2d0"), 7.0)
 				spike(g, at, angle, 12.0, 6.0, GOLD if s.big else STEEL)
+		"十字弩":  # 弩箭: 粗短的木桿、鐵頭、後面兩片尾羽; 八方弩多一道金色的拖尾
+			var trail := 70.0 if s.big else 40.0
+			g.draw_line(at - dir * trail, at - dir * 8.0, Color(GOLD if s.big else Color("e8e2d0"), 0.4 * (1.0 - t * 0.5)), 4.0 if s.big else 3.0)
+			g.draw_line(at - dir * 26.0, at, Color("3a2416"), 7.0)  # 素材包的箭不會轉向, 弩箭一律用程式畫才看得出往哪飛
+			g.draw_line(at - dir * 26.0, at, WOOD, 4.0)
+			for side: float in [-1.0, 1.0]:
+				g.draw_line(at - dir * 26.0, at - dir * 18.0 + dir.orthogonal() * side * 7.0, Color("c8402a") if s.big else Color("e8e2d0"), 3.0)
+			spike(g, at + dir * 4.0, angle, 13.0, 8.0, GOLD if s.big else STEEL)
 		"冰霜塔":
 			g.draw_line(at - dir * 34.0, at - dir * 4.0, Color(ICE, 0.45), 6.0)
 			if not sprite_shot(g, s.tag, at, dir):
@@ -831,6 +852,42 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 			dot(g, at, r, Color(0.8, 0.7, 1.0, 0.16 * fade))
 			g.draw_arc(at, r, 0, TAU, 9, Color(1, 1, 1, fade), 3.0)
 			g.draw_arc(at, r * 0.8, b.seed, b.seed + TAU, 7, Color(Color("b98cff"), fade), 3.0)
+		"震地錘":  # 錘子敲地: 貼地壓扁的土色震波, 中間一圈亮白; 地裂多兩圈和往外裂開的地縫
+			g.draw_set_transform(at + Vector2(0, 10), 0, Vector2(1, 0.5))
+			var r := b.r * (0.25 + 0.75 * grow)
+			g.draw_circle(Vector2.ZERO, r, Color(0.45, 0.33, 0.2, 0.22 * fade))
+			g.draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(Color("d8c49a"), 0.85 * fade), 6.0)
+			if t < 0.3:
+				g.draw_circle(Vector2.ZERO, b.r * 0.35, Color(1.0, 0.96, 0.85, 0.5 * (1.0 - t / 0.3)))
+			if b.big:
+				for i in 2:
+					var lag := clampf(t * 1.3 - 0.15 * (i + 1), 0.0, 1.0)
+					g.draw_arc(Vector2.ZERO, b.r * (0.2 + 0.9 * ease_out(lag)), 0, TAU, 40, Color(Color("b08a5a"), 0.7 * (1.0 - lag)), 4.0)
+			g.draw_set_transform(Vector2.ZERO)
+			if b.big:
+				for i in 6:
+					var a := b.seed + TAU * i / 6.0
+					var tip := Vector2.from_angle(a) * Vector2(1, 0.5) * b.r * (0.4 + 0.6 * grow)
+					jag(at + Vector2(0, 10), at + Vector2(0, 10) + tip, b.seed + i, 7.0)
+					g.draw_polyline(path, Color(0.22, 0.14, 0.08, 0.85 * fade), 3.0)
+					g.draw_polyline(path, Color(1.0, 0.6, 0.25, 0.5 * fade), 1.0)
+		"旋風":  # 三四道轉著往中間收的弧, 中間一團淡綠的風; 龍捲多一道往上的漏斗
+			var spin := now * (14.0 if b.big else 11.0) + b.seed
+			var r := b.r * (1.0 - 0.35 * grow)
+			dot(g, at, r, Color(0.75, 0.92, 0.85, 0.08 * fade))
+			for i in (4 if b.big else 3):
+				var a := spin + TAU * i / (4.0 if b.big else 3.0)
+				var rr := r * (0.45 + 0.18 * i)
+				g.draw_arc(at, rr, a, a + 2.2, 16, Color(Color("dff5ec"), 0.75 * fade), 4.0 - i * 0.6)
+				g.draw_arc(at, rr * 0.85, a + 0.6, a + 1.8, 12, Color(Color("8fc9b4"), 0.6 * fade), 3.0)
+			if b.big:
+				for k in 5:
+					var y := -k * 22.0
+					var w := r * (0.25 + 0.12 * k)
+					var a := spin * 1.3 + k
+					g.draw_set_transform(at + Vector2(sin(now * 6.0 + k) * 4.0, y), 0, Vector2(1, 0.35))
+					g.draw_arc(Vector2.ZERO, w, a, a + 4.0, 18, Color(Color("dff5ec"), 0.55 * fade), 4.0)
+					g.draw_set_transform(Vector2.ZERO)
 		"落點":  # 雷打到地上的那一下
 			g.draw_set_transform(at + Vector2(0, 6), 0, Vector2(1, 0.45))
 			g.draw_circle(Vector2.ZERO, b.r * (0.5 + 0.5 * grow), Color(b.color, 0.6 * fade))
