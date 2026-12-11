@@ -1385,6 +1385,50 @@ func _initialize() -> void:
 	check(not crowd.any(overlaps), "打巨獸的怪停在車身 (戰車和馬車) 外面, 不疊到車上")
 	check(not overlaps.call(inside), "在車身裡面的怪會走到車身外面")
 	check(s.beast_hp < beast_was, "停在車身外面的怪咬得到巨獸")
+	# D-036 提議中: 只有蓋塔的戰車會被咬, 前面的馬車不會; 從馬車那頭來的怪繞過馬車, 不踩上去
+	s = fresh()
+	s.weapons = {}
+	s.night = true
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.hero = s.beast + Vector2(0, 2000)
+	var cart_size: float = D.ENEMIES["爬行者"].size
+	var at_cart := add(s, "爬行者", s.beast + Vector2(D.CART_BODY.get_center().x, D.CART_BODY.end.y + cart_size + 2.0))  # 貼在馬車下緣外面
+	var cart_was := s.beast_hp
+	Enemies.move(s, 0.05)
+	check(s.beast_hp == cart_was, "貼在馬車旁的怪咬不到 (只有戰車會被咬)")
+	s.enemies.erase(at_cart)
+	var ahead := add(s, "爬行者", s.beast + Vector2(D.CART_BODY.end.x + 200.0, D.CART_BODY.get_center().y))  # 在馬車正前方
+	var stepped := false
+	for k in 400:
+		Enemies.move(s, 0.05)
+		stepped = stepped or D.CART_BODY.grow(cart_size - 1.0).has_point(ahead.pos - s.beast)
+	check(not stepped, "從馬車那頭來的怪繞過馬車, 不踩上去")
+	check(s.beast_hp < cart_was and ahead.pos.distance_to(Enemies.body_point(s, ahead.pos, 0.0, Enemies.bite_body(s))) < cart_size + D.BEAST_BITE_GAP, "繞過馬車的怪走到戰車旁邊咬")
+	var boom := add(s, "自爆蟲", s.beast + Vector2(D.CART_BODY.end.x - 10.0, D.CART_BODY.get_center().y))
+	var boom_was := s.beast_hp
+	Enemies.blast(s, boom)
+	check(s.beast_hp == boom_was, "自爆蟲在馬車上炸開不傷戰車")
+	# 多人: 經驗只往最近的那位飛, 不會被兩人輪流拉著抖
+	s = fresh()
+	s.add_mates(1)
+	s.hero = s.beast + Vector2(0, 600)
+	s.mates[0].hero = s.hero + Vector2(120, 0)
+	s.magnet = 400.0
+	s.mates[0].magnet = 400.0
+	s.gems = [s.hero + Vector2(50, 0)]  # 離 1P 50、離 2P 70
+	var gem_path: Array[float] = []
+	for k in 6:
+		load("res://logic/gather.gd").collect(s, 0.016)
+		s.swap(1)
+		load("res://logic/gather.gd").collect(s, 0.016)
+		s.swap(1)
+		if not s.gems.is_empty():
+			gem_path.append(s.gems[0].distance_to(s.hero))
+	var steady := true
+	for k in range(1, gem_path.size()):
+		steady = steady and gem_path[k] < gem_path[k - 1]
+	check(gem_path.size() >= 2 and steady, "兩人中間的經驗一路飛向比較近的 1P, 不會來回抖 (%s)" % [gem_path])
 
 	# 同螢幕多人 (D-019 提議中)
 	var G = load("res://game.gd")
@@ -1869,7 +1913,19 @@ func check_split() -> void:
 		was = now
 	check(sp.active() and sp.mix() > 0.0, "走遠: 分割")
 	check(jump < 60.0, "分開的過程鏡頭是滑過去的 (一幀最多移 %.1f)" % jump)
-	check(Split.place(a, was[0], screen).distance_to(screen / 2.0 - Split.lean(a, b2, screen)) < 2.0, "分割後 1P 在自己那一塊的中間")
+	check(is_equal_approx(sp.zoom(), Split.ZOOM_OUT), "分割後兩個畫面維持拉遠的倍率")
+	check(Split.place(a, was[0], screen, sp.zoom()).distance_to(screen / 2.0 - Split.lean(a, b2, sp.seen()) * sp.zoom()) < 2.0, "分割後 1P 在自己那一塊的中間")
+	# 先拉遠再分割: 走到原本的分割門檻時只拉遠不分割, 拉到底才分割; 分割那一刻兩個鏡頭還在兩人中間 (不跳)
+	var zp = Split.new()
+	zp.plan(o, o + Vector2(700, 0), screen, 1.0 / 60.0)
+	check(not zp.active() and zp.zoom() < 1.0 and zp.zoom() > Split.ZOOM_OUT, "走遠一點: 先拉遠, 不分割 (倍率 %.2f)" % zp.zoom())
+	var at_edge: float = 2.0 * screen.x * Split.REACH.x / Split.ZOOM_OUT
+	zp.plan(o, o + Vector2(at_edge - 2.0, 0), screen, 1.0 / 60.0, true)
+	check(not zp.active() and zp.zoom() - Split.ZOOM_OUT < 0.01, "拉到最遠還沒分割 (倍率 %.3f)" % zp.zoom())
+	zp.plan(o, o + Vector2(at_edge + 2.0, 0), screen, 1.0 / 60.0, true)
+	check(zp.active() and zp.eyes()[0].distance_to(o + Vector2(at_edge / 2.0, 0)) < 3.0, "再遠才分割, 分割那一刻鏡頭還在兩人中間")
+	zp.plan(o, o + Vector2(200, 0), screen, 1.0 / 60.0, true)
+	check(zp.zoom() == 1.0, "靠近: 倍率回到 1")
 	sp.rest()
 	check(not sp.active() and sp.mix() == 0.0, "不是 2 人: 關掉")
 	sp.plan(a, a + Vector2(2000, 0), screen, 1.0 / 60.0)
@@ -2035,9 +2091,17 @@ func check_audio() -> void:
 	check(missing.is_empty(), "程式裡用到的聲音都有做出來: 缺 %s" % str(missing))
 	for id: String in Sfx.RULES:
 		check(defs.has(id), "混音規則裡的 %s 有這個聲音" % id)
+	var built: Dictionary = Sfx.all()
+	for id: String in defs:
+		if not Sfx.SYNTH_ONLY.has(id):
+			check(built[id].resource_path == Sfx.file(id) and built[id].get_length() < 2.5, "音效 %s 有音檔、讀得到 (沒有退回合成音)、不超過 2.5 秒" % id)
 	for kind: String in D.TOWERS:
 		check(kind == "修補塔" or tower_sound(kind) != "", "%s 開火有自己的聲音" % kind)
 	check(tower_sound("箭塔") != tower_sound("砲塔") and tower_sound("冰霜塔") != tower_sound("雷塔") and tower_sound("毒霧塔") != tower_sound("箭塔"), "不同的塔聲音不一樣")
+	var songs: Dictionary = Music.files()
+	for id: String in Music.FILES:
+		check(Music.ORDER.has(id), "音樂音檔 %s 是有用到的一段" % id)
+		check(songs.has(id) and songs[id].get("loop") == true and songs[id].get_length() > 30.0, "音樂音檔 %s 讀得到、會循環、夠長 (不會很快就重複)" % id)
 	for id: String in Music.ORDER:
 		var t: Dictionary = Music.TRACKS[id]
 		var n: int = Music.begin(id).n

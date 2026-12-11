@@ -1,0 +1,26 @@
+name: 原生像素材檢查
+
+on:
+  pull_request:
+    paths:
+      - 'art_drafts/codex_native_2026-12-11/**'
+      - '.github/workflows/codex-pixel-assets.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'art_drafts/codex_native_2026-12-11/**'
+      - '.github/workflows/codex-pixel-assets.yml'
+
+jobs:
+  pixel-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安裝像素繪製工具
+        run: python -m pip install -r art_drafts/codex_native_2026-12-11/tools/requirements.txt
+      - name: 驗證全部素材及可重現性
+        run: python art_drafts/codex_native_2026-12-11/tools/validate.py --reproduce

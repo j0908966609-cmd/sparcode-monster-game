@@ -204,7 +204,7 @@ static func move(s: Sim, delta: float) -> void:
 			continue
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
-		var aim := target if chase else body_point(s, e.pos, info.size)  # 打巨獸的怪走到車身邊緣就停
+		var aim := target if chase else bite_aim(s, e.pos, info.size)  # 打巨獸的怪走到戰車邊緣就停 (前面的馬車不咬)
 		if e.kind == "吐酸者" and chase:
 			e.cd -= delta
 			if dist < D.SPIT_RANGE and e.cd <= 0.0:
@@ -251,6 +251,8 @@ static func move(s: Sim, delta: float) -> void:
 			e.pos = aim  # 貼到車身邊緣就停, 不走進去
 		else:
 			e.pos += dir * speed * delta
+		if e.kind != "飛蝠":
+			e.pos = off_cart(s, e.pos, info.size)  # 不咬馬車, 但也不踩過去
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and dist < info.size + 14:
 			Hero.hurt(s, hit * delta)
@@ -259,7 +261,7 @@ static func move(s: Sim, delta: float) -> void:
 				s.carried -= e.loot
 				s.bursts.append([e.pos, 40.0, Color(0.55, 1.0, 0.6), 0.5, "偷"])  # 畫面: 養分從英雄身上飛到牠身上
 				s.sounds.append("steal")
-		elif target == s.beast and e.pos.distance_to(aim) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 巨獸身邊擠不下那麼多張嘴
+		elif target == s.beast and e.pos.distance_to(body_point(s, e.pos, info.size, bite_body(s))) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 戰車身邊擠不下那麼多張嘴; 繞馬車的路上還咬不到
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 
@@ -269,10 +271,34 @@ static func body(s: Sim) -> Array[Rect2]:
 	return [D.WAGON_BODY[s.wagon_lv], D.CART_BODY]
 
 
-# 車身 (body() 的每一塊往外放寬 pad) 上離 p 最近的一點; p 在某一塊裡面時推到那一塊最近的邊
-static func body_point(s: Sim, p: Vector2, pad: float) -> Vector2:
+# 會被怪咬的車身: 只有蓋塔的戰車本體, 前面的馬車和拉車的動物不算 (D-036 提議中)
+static func bite_body(s: Sim) -> Array[Rect2]:
+	return [D.WAGON_BODY[s.wagon_lv]]
+
+
+# 打車的怪往哪走: 戰車邊緣上最近的一點。怪在馬車那一側 (直走會穿過馬車) 時, 先繞到馬車靠戰車那頭的上角或下角
+static func bite_aim(s: Sim, p: Vector2, pad: float) -> Vector2:
+	var cart := D.CART_BODY.grow(pad)
+	cart.position += s.beast
+	if p.x > cart.position.x and p.y > cart.position.y and p.y < cart.end.y:
+		var top := p.y < cart.get_center().y
+		return Vector2(cart.position.x - 1.0, (cart.position.y - 1.0) if top else (cart.end.y + 1.0))
+	return body_point(s, p, pad, bite_body(s))
+
+
+# p 走進馬車 (放寬 pad) 裡面時推到最近的邊; 不在裡面就原樣
+static func off_cart(s: Sim, p: Vector2, pad: float) -> Vector2:
+	var cart := D.CART_BODY.grow(pad)
+	cart.position += s.beast
+	if not cart.has_point(p):
+		return p
+	return body_point(s, p, pad, [D.CART_BODY])
+
+
+# 車身 (parts 的每一塊往外放寬 pad, 不給就是 body()) 上離 p 最近的一點; p 在某一塊裡面時推到那一塊最近的邊
+static func body_point(s: Sim, p: Vector2, pad: float, parts: Array[Rect2] = []) -> Vector2:
 	var best := Vector2(INF, INF)
-	for part in body(s):
+	for part in parts if not parts.is_empty() else body(s):
 		var r := part.grow(pad)
 		r.position += s.beast
 		var q := p.clamp(r.position, r.end)
@@ -313,7 +339,12 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 
 # 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
 static func burrowed(s: Sim, e: Sim.Enemy) -> bool:
-	return e.kind == "鑽地蟲" and e.pos.distance_to(body_point(s, e.pos, 0.0)) > D.BURROW_OUT
+	return e.kind == "鑽地蟲" and dig_gap(s, e.pos) > D.BURROW_OUT
+
+
+# p 離戰車車身邊緣多遠 (鑽地蟲看這個決定鑽不鑽出來; 畫面也用同一個, 才不會「已經出來咬車, 畫面還只畫土堆」)
+static func dig_gap(s: Sim, p: Vector2) -> float:
+	return p.distance_to(body_point(s, p, 0.0, bite_body(s)))
 
 
 static func move_bolts(s: Sim, delta: float) -> void:
@@ -446,5 +477,5 @@ static func blast(s: Sim, e: Sim.Enemy) -> void:
 	s.quake = maxf(s.quake, 5.0)
 	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
 		Hero.hurt(s, D.BLAST_HERO)
-	if e.pos.distance_to(body_point(s, e.pos, 0.0)) < D.BLAST_REACH or on_body(s, e.pos):  # 炸到車身
+	if e.pos.distance_to(body_point(s, e.pos, 0.0, bite_body(s))) < D.BLAST_REACH or bite_body(s)[0].has_point(e.pos - s.beast):  # 炸到戰車 (馬車不算)
 		s.beast_hp -= D.BLAST_BEAST * (1.0 - s.beast_armor)

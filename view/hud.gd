@@ -10,15 +10,14 @@ const UI := preload("res://view/ui.gd")
 const Cards := preload("res://view/cards.gd")
 const Tips := preload("res://view/tips.gd")
 const Works := preload("res://logic/works.gd")
+const Cinema := preload("res://view/cinema.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
 const BUILD_KEYS := ["箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 鍵盤 1～6 (game.gd) 各蓋哪種塔
 const BUILD_PADS := ["A", "B", "X", "Y", "LB", "RB"]  # 手把 (logic/pad.gd)
 const BUILD_P2 := ["7", "8", "9", "0", "-", "="]  # 2P 用鍵盤時 (game.gd 的 P2_BUILD; Insert Home PageUp Delete End PageDown 和小鍵盤 1～6 也行, 畫面上只寫這一組)
 const NAG := 5.0  # 升級選項出現幾秒還沒選, 小框開始閃
-const BOSS_NOTE := 4.5  # 頭目出現的那行字顯示幾秒
 
-static var boss_at := -1  # 頭目是什麼時候出現的 (毫秒); -1 = 場上沒有頭目
 
 
 # 每幀整理左下角要講的話 (倒下、隊友的塔位、蓋塔失敗的原因); 塔位的選項改畫成下方的蓋塔列 (build_bar)
@@ -65,6 +64,8 @@ static func overlay(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	var boss := sim.boss()
 	var low := sim.state == "play" and sim.beast_hp < sim.beast_max * LOW
+	Cinema.watch(g, now)
+	Cinema.draw(c, now)  # 天黑、天亮、頭目出現的字卡和上下黑邊 (view/cinema.gd), 畫在面板底下
 
 	# 巨獸快倒了: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的血條)
 	if low:
@@ -293,7 +294,6 @@ static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float
 	var size := c.size
 	var blink := 0.5 + 0.5 * sin(now * 8.0)
 	if sim.state != "play":
-		boss_at = -1
 		return
 	if not sim.night and sim.clock < Tips.DUSK_WARN:
 		y += 34
@@ -301,17 +301,7 @@ static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float
 	if low:
 		y += 34
 		UI.outlined(c, Vector2(0, y), "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	# 頭目出現的瞬間講一次
-	if boss == null:
-		boss_at = -1
-	elif boss_at < 0:
-		boss_at = Time.get_ticks_msec()
-	if boss != null and Time.get_ticks_msec() - boss_at < BOSS_NOTE * 1000.0:
-		var fade := clampf((BOSS_NOTE - (Time.get_ticks_msec() - boss_at) / 1000.0) / 0.6, 0.0, 1.0)
-		y += 46
-		UI.outlined(c, Vector2(0, y), "頭目%s出現了！" % boss.kind, UI.HUGE, Color(1.0, 0.4, 0.35, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		y += 28
-		UI.outlined(c, Vector2(0, y), "打倒牠，天才會亮", UI.TEXT, Color(UI.INK, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	# 頭目出現的那一刻改在 view/cinema.gd 的字卡講
 	if sim.alert_t > 0.0:  # 夜晚事件 (包圍、衝鋒隊)
 		var fade := clampf(sim.alert_t / 0.5, 0.0, 1.0)
 		y += 48

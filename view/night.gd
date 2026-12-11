@@ -137,7 +137,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	for i in parts.size():
 		var to_screen := g.get_viewport().get_canvas_transform()
 		if i > 0:
-			to_screen = Transform2D(0.0, parts[i][0].get_center() - parts[i][1] - g.camera.offset)
+			to_screen = Transform2D(0.0, Vector2(zoom, zoom), 0.0, parts[i][0].get_center() - (parts[i][1] + g.camera.offset) * zoom)  # 2P 的鏡頭和 1P 同倍率
 		var area: Rect2 = Rect2(Vector2.ZERO, shade.size)  # 兩個畫面都是整個螢幕大, 各露出自己那一側
 		var tag := 0.0 if whole else -1.0 if i == 0 else 1.0
 		var room := LIGHTS if whole else SPLIT_LIGHTS * (i + 1) / 2

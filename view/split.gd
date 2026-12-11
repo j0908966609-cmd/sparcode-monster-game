@@ -1,10 +1,11 @@
 extends RefCounted
-# 2 人的鏡頭 (D-019 提議中): 兩人靠近時共用一個畫面 (鏡頭在兩人中間, 不拉遠);
-# 離太遠就用一條斜線把螢幕切成兩塊, 線的方向跟著兩人的相對位置轉: 誰在左上, 他那一塊就在左上。
+# 2 人的鏡頭 (D-019 提議中): 兩人靠近時共用一個畫面 (鏡頭在兩人中間);
+# 走遠一點先把鏡頭拉遠 (最遠 ZOOM_OUT 倍), 拉到底還裝不下才用一條斜線把螢幕切成兩塊, 線的方向跟著兩人的相對位置轉: 誰在左上, 他那一塊就在左上。
 # 所以每個人的畫面永遠在「他實際所在的那一側」, 不會出現人在右邊、畫面卻在左邊。1 人和 3～4 人不走這裡 (view/cam.gd)。
 # 做法: 兩個鏡頭都是整個螢幕大。1P 的是原本的主畫面; 2P 的是另一個小畫面 (SubViewport) 用自己的鏡頭看同一個世界,
 # 蓋在主畫面上, 只露出分割線靠 2P 那一側。世界只畫一次, 兩個畫面各看各的。
 # 剛好到分割門檻時兩個鏡頭看的是同一個地方, 所以分開、合起來都是連續的, 不用過場。
+# 分割後兩個畫面維持拉遠的倍率 (分割當下不用再縮放, 畫面才不會跳)。
 # 倒下的人那一塊改看巨獸 (他會在那裡復活, 也看得到巨獸有沒有危險)。
 # 只管畫面, 不影響玩法
 
@@ -13,6 +14,7 @@ const Cam := preload("res://view/cam.gd")
 const UI := preload("res://view/ui.gd")
 
 const REACH := Vector2(0.25, 0.25)  # 分割後每個人離螢幕正中間多遠 (佔畫面寬高的比例): 兩人的距離超過這個的兩倍就分割
+const ZOOM_OUT := 0.7  # 共用畫面最多拉遠到這個倍率, 再遠才分割 (分割後兩個畫面也是這個倍率)
 const FADE := 0.15  # 超過門檻這麼多 (比例) 分隔線才完全浮現
 const FAR := Vector2(2400, 1800)  # 兩個鏡頭離這麼遠 (左右或上下): 地面分兩次各鋪各的, 不鋪中間那一大片
 const MASK := """
@@ -84,9 +86,15 @@ static func owns(at: Vector2, who: int, size: Vector2, toward: Vector2) -> bool:
 	return d >= 0.0 if who > 0 else d < 0.0
 
 
-# 世界座標 → 螢幕座標: 整個螢幕的正中間看著世界的 eye (不縮放)
-static func place(world: Vector2, eye: Vector2, size: Vector2) -> Vector2:
-	return size / 2.0 + world - eye
+# 世界座標 → 螢幕座標: 整個螢幕的正中間看著世界的 eye, 倍率 z
+static func place(world: Vector2, eye: Vector2, size: Vector2, z := 1.0) -> Vector2:
+	return size / 2.0 + (world - eye) * z
+
+
+# 鏡頭倍率: 兩人在原本的畫面裝得下就是 1; 裝不下就拉遠到剛好裝得下, 最遠 ZOOM_OUT (再遠就分割)
+static func zoom_for(a: Vector2, b: Vector2, size: Vector2) -> float:
+	var n := ratio(a, b, size)
+	return clampf(1.0 / n, ZOOM_OUT, 1.0) if n > 0.0 else 1.0
 
 
 # 每幀更新兩個平順跟著的點。a、b: 兩人要看的位置; cut: 直接切到位
@@ -103,20 +111,28 @@ static func glide(from: Vector2, to: Vector2, pace: float, cut: bool) -> Vector2
 	return to if cut or from.distance_to(to) > Cam.SNAP else from.lerp(to, pace)
 
 
+func zoom() -> float:  # 現在兩個鏡頭的倍率
+	return zoom_for(spots[0], spots[1], screen) if live else 1.0
+
+
+func seen() -> Vector2:  # 一個畫面看得到世界多大 (拉遠時比螢幕大)
+	return screen / zoom()
+
+
 func mix() -> float:  # 分隔線浮現的程度
-	return strength(spots[0], spots[1], screen) if live else 0.0
+	return strength(spots[0], spots[1], seen()) if live else 0.0
 
 
 func eyes() -> Array[Vector2]:
-	return focus(spots[0], spots[1], screen)
+	return focus(spots[0], spots[1], seen())
 
 
 func toward() -> Vector2:  # 分隔線的法線, 指向 2P 那一側
-	return normal(spots[0], spots[1], screen)
+	return normal(spots[0], spots[1], seen())
 
 
 func active() -> bool:  # 現在螢幕是不是切成兩塊
-	return live and ratio(spots[0], spots[1], screen) > 1.0
+	return live and ratio(spots[0], spots[1], screen) * ZOOM_OUT > 1.0  # 拉到最遠還裝不下 (不用 seen(): 還在拉遠時它剛好等於門檻, 浮點誤差會亂跳)
 
 
 # ---- 接到畫面上 ----
@@ -160,7 +176,9 @@ func follow(g: Game, delta: float, quake: Vector2) -> bool:
 	var mate: Dictionary = sim.mates[0]
 	plan(sim.beast if sim.down > 0.0 else sim.hero, sim.beast if mate.down > 0.0 else mate.hero, size, delta, not g.started)
 	var eye := eyes()
-	g.camera.zoom = Vector2.ONE
+	var z := Vector2(zoom(), zoom())
+	g.camera.zoom = z
+	cam.zoom = z
 	g.camera.offset = quake
 	g.camera.position = eye[0].round()
 	cam.position = eye[1].round()
@@ -212,8 +230,8 @@ func to_screen(g: Game, world: Vector2, who: int) -> Vector2:
 		return g.get_viewport().get_canvas_transform() * world
 	var size := g.get_viewport_rect().size
 	if who == 0:
-		return place(world, g.camera.position + g.camera.offset, size)
-	return place(world, cam.position + cam.offset, size)
+		return place(world, g.camera.position + g.camera.offset, size, zoom())
+	return place(world, cam.position + cam.offset, size, zoom())
 
 
 # 世界上的點, 第 who 位玩家現在看不看得到 (在螢幕內, 分割時還要在他那一側)。margin: 離螢幕邊緣多近就不算
@@ -239,9 +257,10 @@ func eye(g: Game) -> Camera2D:
 	if not active():
 		return g.camera
 	var size := g.get_viewport_rect().size
-	var all := Rect2(g.camera.position - size / 2.0, size).merge(Rect2(cam.position - size / 2.0, size))
+	var seen := size / zoom()
+	var all := Rect2(g.camera.position - seen / 2.0, seen).merge(Rect2(cam.position - seen / 2.0, seen))
 	probe.position = all.get_center()
-	var fit := minf(1.0, minf(size.x / all.size.x, size.y / all.size.y))
+	var fit := minf(zoom(), minf(size.x / all.size.x, size.y / all.size.y))
 	probe.zoom = Vector2(fit, fit)
 	probe.offset = g.camera.offset
 	return probe

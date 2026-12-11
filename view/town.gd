@@ -7,6 +7,8 @@ extends CanvasLayer
 
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
+const UI := preload("res://view/ui.gd")
+const PixelBox := preload("res://view/pixelbox.gd")
 const Sprites := preload("res://view/sprites.gd")  # 建築、地面、國王用素材包的格子拼 (設定的「素材圖」關著才畫色塊)
 
 # 名稱, 位置 x, 牆色, 選單頁
@@ -28,6 +30,7 @@ var king := 250.0  # 國王站在王城的哪裡 (x)
 var king_left := false
 var view_x := 0.0  # 畫面左邊對到王城的哪裡
 var deny_until := 0  # 錢不夠時提示變紅到這個時間 (毫秒)
+var labels: Array = []  # 建築名稱先記下來, 夜色蓋上去之後才寫, 字才不會被調暗
 
 
 func _init(game: Node) -> void:
@@ -43,28 +46,26 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "王城"  # D-020 提議中: 失落的王國
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", UI.HUGE)
 	title.add_theme_color_override("font_color", Color("e0a84e"))
 	title.position = Vector2(24, 16)
 	scene.add_child(title)
 	var lore := Label.new()
 	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著戰車出征，帶回國民和木頭、石頭，重建王城。"
-	lore.add_theme_font_size_override("font_size", 16)
+	lore.add_theme_font_size_override("font_size", UI.SMALL)
 	lore.add_theme_color_override("font_color", Color("b8b0c8"))
-	lore.position = Vector2(120, 30)
+	lore.position = Vector2(124, 32)
 	scene.add_child(lore)
-	info.add_theme_font_size_override("font_size", 20)
+	info.add_theme_font_size_override("font_size", UI.TEXT)
+	info.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.8), UI.BRONZE, 10.0))  # 像素框: 和戰鬥介面的面板一樣
 	info.add_theme_color_override("font_color", Color("f4ecd8"))
-	info.position = Vector2(26, 66)
+	info.position = Vector2(20, 70)
 	scene.add_child(info)
 	var tip := Label.new()
 	tip.text = "A D 走動　　W 進去、蓋建築　　Esc 選單　　手把：搖桿走動、A 互動"
-	tip.add_theme_font_size_override("font_size", 16)
+	tip.add_theme_font_size_override("font_size", UI.SMALL)
 	tip.add_theme_color_override("font_color", Color("f4ecd8"))
-	var back := StyleBoxFlat.new()  # 字在亮綠色的草地上: 墊一塊深色底才看得清楚
-	back.bg_color = Color(0.08, 0.06, 0.11, 0.8)
-	back.set_content_margin_all(6)
-	tip.add_theme_stylebox_override("normal", back)
+	tip.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.85), UI.LINE, 10.0))  # 字在草地上: 墊一塊深色的像素框才看得清楚
 	tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 20)
 	tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	scene.add_child(tip)
@@ -198,6 +199,9 @@ func paint() -> void:
 				prop("大樹幹", Vector2(tx - view_x, gy - 32))
 			tx += 330.0
 	var here := near()
+	labels.clear()
+	if use_art:
+		lamps(gy, false)
 	for b in MENUS:
 		house(b[1] - view_x, b[2], shut(b[0]), b[0])
 	for id in D.TOWN_BUILDS:
@@ -214,6 +218,9 @@ func paint() -> void:
 	# 王城盡頭
 	scene.draw_rect(Rect2(D.TOWN_W - view_x - 8, gy - 220, 8, 220), Color("1d1626"))
 	scene.draw_rect(Rect2(-view_x, gy - 220, 8, 220), Color("1d1626"))
+	night_light(s, gy, use_art)
+	for l in labels:
+		UI.outlined(scene, Vector2(l[0] - 100, l[1]), l[2], UI.SMALL, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, 200, Color("1d1626"))
 	# 國王
 	var kx := king - view_x
 	if use_art:
@@ -342,13 +349,13 @@ func hint_box(here: String, s: Vector2) -> void:
 	var lines := prompt(here).split("\n")
 	var w := 0.0
 	for line in lines:
-		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
-	var box := Rect2(x - w / 2.0 - 12, gy - SIZE.y - 130, w + 24, 14 + 24 * lines.size())
+		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x)
+	var row := 26.0
+	var box := Rect2(x - w / 2.0 - 16, gy - SIZE.y - 130, w + 32, 18 + row * lines.size())
 	box.position.x = clampf(box.position.x, 8.0, s.x - box.size.x - 8.0)
-	scene.draw_rect(box, Color(0.08, 0.06, 0.11, 0.9))
-	scene.draw_rect(box, Color("ff6a6a") if red else Color("e0a84e"), false, 2.0)
+	PixelBox.paint(scene.get_canvas_item(), box, Color(UI.BG, 0.92), Color("ff6a6a") if red else UI.GOLD)
 	for i in lines.size():
-		scene.draw_string(font, box.position + Vector2(12, 26 + 24 * i), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ff8a8a") if red and i == 0 else Color("f4ecd8"))
+		UI.label(scene, (box.position + Vector2(16, 28 + row * i)).round(), lines[i], UI.SMALL, Color("ff8a8a") if red and i == 0 else UI.INK)
 
 
 func house(x: float, color: Color, locked: bool, name: String) -> void:
@@ -445,8 +452,86 @@ func wall(x: float, lv: int) -> void:
 
 
 func label(x: float, y: float, text: String) -> void:
-	scene.draw_string_outline(ThemeDB.fallback_font, Vector2(x - 100, y), text, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, 6, Color("1d1626"))
-	scene.draw_string(ThemeDB.fallback_font, Vector2(x - 100, y), text, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color("f4ecd8"))
+	labels.append([x, y, text])
+
+
+# ---- 夜晚打光 ----
+# 天空是夜晚, 建築、樹、路的素材圖卻是白天的亮度: 先蓋一層藍黑的夜色, 再把燈光一層層疊回去
+const NIGHT := Color(0.06, 0.05, 0.16, 0.42)
+const LAMP := Color(1.0, 0.72, 0.36)
+const LAMP_GAP := 330.0  # 路燈的間隔, 和背景的樹一樣
+const LAMP_FROM := 375.0  # 第一盞: 在店的右邊、下一棵樹的左邊
+
+
+func flicker(seed: float) -> float:
+	var t := Time.get_ticks_msec() / 1000.0
+	return 0.88 + 0.07 * sin(t * 7.3 + seed) + 0.05 * sin(t * 13.1 + seed * 2.7)
+
+
+# 一團暖光: 由外往內疊幾圈半透明的圓。squash < 1 壓扁 (照在地上的光)
+func glow(at: Vector2, r: float, color: Color, power: float, squash := 1.0) -> void:
+	for i in 14:
+		var k := 1.0 - i / 14.0
+		var pts := PackedVector2Array()
+		for a in 24:
+			var ang := TAU * a / 24.0
+			pts.append(at + Vector2(cos(ang), sin(ang) * squash) * r * k)
+		scene.draw_colored_polygon(pts, Color(color, 0.022 * power * (1.0 + i * 0.12)))
+
+
+# 路燈: lit = false 畫燈柱本身 (在夜色底下), true 畫燈火和光暈 (在夜色上面)
+func lamps(gy: float, lit: bool) -> void:
+	var w := scene.size.x
+	var x := LAMP_FROM
+	while x < D.TOWN_W:
+		var sx := x - view_x
+		if sx > -200.0 and sx < w + 200.0 and not crowded(x):
+			var head := Vector2(sx, gy - 118)
+			if not lit:
+				scene.draw_rect(Rect2(sx - 3, gy - 112, 6, 112), Color("2a2230"))
+				scene.draw_rect(Rect2(sx - 8, gy - 8, 16, 8), Color("2a2230"))
+				scene.draw_rect(Rect2(sx - 10, gy - 132, 20, 4), Color("2a2230"))
+				scene.draw_rect(Rect2(sx - 8, gy - 128, 16, 18), Color("3a2e3a"))
+			else:
+				var f := flicker(x * 0.013)
+				glow(Vector2(sx, gy + 14), 150.0, LAMP, 1.1 * f, 0.28)  # 照在路上
+				glow(head, 110.0, LAMP, 1.0 * f)
+				scene.draw_rect(Rect2(sx - 5, gy - 125, 10, 12), Color(1.0, 0.86, 0.55, f))
+				scene.draw_rect(Rect2(sx - 2, gy - 122, 4, 6), Color(1.0, 0.97, 0.85))
+		x += LAMP_GAP
+
+
+# 路燈的位置被建築擋住就不放 (空地的圍欄很矮, 照放)
+func crowded(x: float) -> bool:
+	for b in MENUS:
+		if absf(b[1] - x) < 95.0:
+			return true
+	for id in D.TOWN_BUILDS:
+		if g.progress.get("build", {}).get(id, 0) > 0 and absf(D.TOWN_BUILDS[id].x - x) < 160.0:
+			return true
+	return false
+
+
+func night_light(s: Vector2, gy: float, use_art: bool) -> void:
+	scene.draw_rect(Rect2(Vector2(0, gy - 420), Vector2(s.x, s.y - gy + 420)), NIGHT)
+	scene.draw_rect(Rect2(0, gy + 40, s.x, s.y - gy - 40), Color(NIGHT, 0.25))  # 離路越遠越暗
+	if not use_art:
+		return
+	for b in MENUS:  # 開著的店: 門口透出暖光
+		if shut(b[0]):
+			continue
+		var bx: float = b[1] - view_x
+		if bx < -300.0 or bx > s.x + 300.0:
+			continue
+		var f := flicker(b[1] * 0.021)
+		glow(Vector2(bx, gy + 12), 150.0, LAMP, 2.0 * f, 0.3)
+		if b[0] != "城門":  # 店的右上那格是窗: 點亮
+			var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
+			var win := Vector2(bx + px, gy - px * 1.5)
+			glow(win, 70.0, LAMP, 1.4 * f)
+			scene.draw_rect(Rect2(win - Vector2(px, px) * 0.3, Vector2(px, px) * 0.6), Color(1.0, 0.78, 0.42, 0.75 * f))
+	lamps(gy, true)
+	glow(Vector2(king - view_x, gy - 40), 90.0, Color(1.0, 0.85, 0.6), 0.7)  # 國王身邊一圈亮, 走到哪都看得清楚
 
 
 # ---- 素材圖 ----

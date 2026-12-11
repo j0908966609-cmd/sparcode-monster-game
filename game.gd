@@ -7,7 +7,9 @@ const Sfx := preload("res://sfx.gd")
 const Music := preload("res://music.gd")
 const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
+const UI := preload("res://view/ui.gd")
 const Night := preload("res://view/night.gd")
+const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Meta := preload("res://logic/meta.gd")
 const Works := preload("res://logic/works.gd")
@@ -39,6 +41,7 @@ var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
 var hint := Label.new()
+var sparks := Control.new()  # 夜色上面: 火星、螢光這些自己會發光的小點, 晚上才不會被夜色蓋掉 (view/weather.gd)
 var shade := ColorRect.new()
 
 var fx := Fx.new()  # 戰鬥特效 (view/fx.gd): 讀 sim 的事件, 自己計時
@@ -83,6 +86,10 @@ func _ready() -> void:
 	shade.visible = false
 	Night.setup(shade)
 	back.add_child(shade)
+	sparks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sparks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sparks.draw.connect(func() -> void: Weather.over_night(self, Night.dark_now))
+	back.add_child(sparks)
 	split.setup(self, back)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
@@ -92,7 +99,7 @@ func _ready() -> void:
 	hud.draw.connect(func() -> void: Hud.overlay(self))
 	layer.add_child(hud)
 	fx.setup(self)
-	frame(layer, PanelContainer.new(), hint, 15, Control.PRESET_BOTTOM_LEFT)
+	frame(layer, PanelContainer.new(), hint, UI.SMALL, Control.PRESET_BOTTOM_LEFT)
 	sounds = Sfx.all()
 	Music.bus("Sfx", "Master")
 	if not OS.has_feature("web") and AudioServer.get_bus_effect_count(0) == 0:
@@ -355,12 +362,7 @@ func quit_run() -> void:  # 放棄這局, 不給獸骨
 
 
 func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, where: int) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.08, 0.06, 0.11, 0.85)
-	box.border_color = Color("e0a84e")
-	box.set_border_width_all(2)
-	box.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", box)
+	panel.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.85), UI.GOLD, 10.0))
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", Color("f4ecd8"))
 	panel.add_child(label)
@@ -473,6 +475,7 @@ func _process(delta: float) -> void:
 	click_sound()
 	Cam.follow(self, delta)
 	Night.update(self, shade, Time.get_ticks_msec() / 1000.0)
+	sparks.queue_redraw()
 	Hud.update(self)
 	hud.queue_redraw()
 	queue_redraw()

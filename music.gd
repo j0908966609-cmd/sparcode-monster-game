@@ -64,6 +64,14 @@ const TRACKS := {
 	},
 }
 
+# 換成音檔的曲子 (ElevenLabs 生成, 尾巴已經和開頭交叉淡接, 頭尾接得起來)。音檔讀不到時照舊用上面的 TRACKS 算。
+const FILES := {
+	"town": "res://assets/music/town.ogg",
+	"day": "res://assets/music/day.ogg",
+	"night": "res://assets/music/night.ogg",
+	"boss": "res://assets/music/boss.ogg",
+}
+
 static var tables: Array = []  # 每種樂器一個週期的波形, 算音符時查表比較快
 
 var streams := {}  # 算好的曲子: 名字 -> AudioStreamWAV
@@ -84,6 +92,18 @@ func _ready() -> void:
 		p.volume_db = PLAYER_DB
 		add_child(p)
 		players.append(p)
+	streams.merge(files())
+
+
+# 讀得到的音檔曲子 (設成循環播放); 讀到的就不用再算
+static func files() -> Dictionary:
+	var out := {}
+	for id: String in FILES:
+		if ResourceLoader.exists(FILES[id]):
+			var s: AudioStream = load(FILES[id])
+			s.set("loop", true)
+			out[id] = s
+	return out
 
 
 # 沒有這個 bus 就加一個

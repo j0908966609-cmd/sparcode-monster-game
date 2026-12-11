@@ -7,6 +7,7 @@ const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
+const Enemies := preload("res://logic/enemies.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
 const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
@@ -162,7 +163,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		"爬行者":  # 最常見的放最前面
 			feet.x += sin(step * 2.3) * l.sway
 		"鑽地蟲":
-			var out := (D.BURROW_OUT - p.distance_to(sim.beast)) / 36.0  # 鑽出地面: 靠近巨獸的最後一小段路慢慢露出來
+			var out := (D.BURROW_OUT - Enemies.dig_gap(sim, p)) / 36.0  # 鑽出地面: 鑽出來的那一刻開始, 再走一小段路慢慢露出全身 (和 sim 看同一個距離)
 			if out < 1.0:
 				mound(g, p, size, 1.0)
 				if out <= 0.0:
@@ -268,7 +269,7 @@ static func rim(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, fli
 static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	var kind := e.kind
 	var p := e.pos
-	if kind == "鑽地蟲" and p.distance_to(g.sim.beast) > D.BURROW_OUT:
+	if kind == "鑽地蟲" and Enemies.dig_gap(g.sim, p) > D.BURROW_OUT:
 		mound(g, p, size, 1.0)
 		return
 	var color: Color = Draw.ENEMY_COLORS[kind]

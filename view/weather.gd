@@ -1,0 +1,90 @@
+extends RefCounted
+# 地圖的環境粒子: 灰燼荒原飄落的灰燼和往上竄的火星、黑潮沼澤貼地的霧和螢光。只有畫面, sim 不知道這些。
+# 不存狀態: 每顆粒子的起點用編號算雜湊, 位置 = 起點 + 速度 × 時間, 再繞回鏡頭看得到的範圍裡 (所以不用每幀生、刪)。
+# 粒子跟著世界走 (鏡頭移動時不會黏在螢幕上), 走出畫面一邊就從另一邊回來。
+
+const ASH := 90  # 灰燼片
+const EMBERS := 30  # 火星
+const MIST := 9  # 沼澤的霧團
+const GLOWS := 26  # 沼澤的螢光
+const ASH_COLOR := Color(0.86, 0.83, 0.8)
+const EMBER_COLOR := Color(1.0, 0.55, 0.2)
+const MIST_COLOR := Color(0.62, 0.78, 0.76)
+const GLOW_COLOR := Color(0.7, 1.0, 0.62)
+
+
+static func rnd(i: int, k: int) -> float:
+	var v := sin(i * 12.9898 + k * 78.233) * 43758.5453
+	return v - floorf(v)
+
+
+# 起點 base 往 vel 走了 t 秒, 繞回 view 這個框裡
+static func loop_in(base: Vector2, vel: Vector2, t: float, view: Rect2) -> Vector2:
+	var p := base * view.size + vel * t - view.position
+	return view.position + Vector2(fposmod(p.x, view.size.x), fposmod(p.y, view.size.y))
+
+
+# view: 鏡頭看得到的範圍 (世界座標); night: 0 白天 ～ 1 深夜
+# lit < 0: 畫在世界裡 (全部); lit >= 0: 畫在夜色上面, 只畫會發光的火星和螢光, 亮度 × lit
+static func draw(g: CanvasItem, map: String, now: float, view: Rect2, night: float, lit := -1.0) -> void:
+	var area := view.grow(40.0)
+	var crowd := clampf(area.get_area() / (1300.0 * 800.0), 0.6, 2.0)  # 鏡頭拉遠看到的範圍大, 粒子跟著多一點, 密度才一樣
+	match map:
+		"灰燼荒原":
+			ash(g, now, area, crowd, lit)
+		"黑潮沼澤":
+			swamp(g, now, area, crowd, night, lit)
+
+
+# 夜色上面那一層 (game.gd 的 sparks): 用世界的座標轉換畫, 位置和世界裡那一份完全一樣。
+# 2 人分割畫面時夜色左右各算各的, 這一層先不畫 (火星和螢光還在, 只是晚上比較暗)
+static func over_night(g: Node2D, dark: float) -> void:
+	if not g.started or g.town.visible or g.split.active() or dark <= 0.02:
+		return
+	var c: Control = g.sparks
+	var half: Vector2 = g.get_viewport_rect().size / 2.0 / g.camera.zoom
+	var view := Rect2(g.camera.position + g.camera.offset - half, half * 2.0)
+	c.draw_set_transform_matrix(g.get_viewport().get_canvas_transform())
+	draw(c, g.sim.map, Time.get_ticks_msec() / 1000.0, view, dark, dark)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float) -> void:
+	for i in int(ASH * crowd) if lit < 0.0 else 0:
+		var fall := 26.0 + 30.0 * rnd(i, 1)
+		var at := loop_in(Vector2(rnd(i, 2), rnd(i, 3)), Vector2(-14.0, fall), now, area)
+		at.x += sin(now * (0.8 + rnd(i, 4)) + i) * 10.0  # 左右飄
+		var size := 2.0 + 2.5 * rnd(i, 5)
+		var tilt := sin(now * 2.0 + i * 1.7)  # 翻面: 寬度忽大忽小
+		g.draw_rect(Rect2(at - Vector2(size * absf(tilt), size * 0.5), Vector2(size * 2.0 * maxf(absf(tilt), 0.3), size)), Color(ASH_COLOR, 0.5 + 0.4 * rnd(i, 6)))
+	for i in int(EMBERS * crowd):
+		var life := 3.0 + 2.0 * rnd(i, 11)
+		var age := fposmod(now + rnd(i, 12) * life, life) / life  # 0 生出來 ～ 1 熄掉
+		var at := loop_in(Vector2(rnd(i, 13), rnd(i, 14)), Vector2(8.0, -40.0 - 30.0 * rnd(i, 15)), now, area)
+		at.x += sin(now * 3.0 + i * 2.3) * 6.0
+		var fade := sin(age * PI) * (1.0 if lit < 0.0 else lit)  # 慢慢亮起來再熄掉
+		var r := 2.0 + 1.6 * rnd(i, 16)
+		g.draw_circle(at, r * 4.0, Color(EMBER_COLOR, 0.16 * fade))
+		g.draw_circle(at, r * 2.0, Color(EMBER_COLOR, 0.25 * fade))
+		g.draw_circle(at, r, Color(1.0, 0.75 + 0.2 * (1.0 - age), 0.35, 0.9 * fade))
+
+
+static func swamp(g: CanvasItem, now: float, area: Rect2, crowd: float, night: float, lit: float) -> void:
+	for i in int(MIST * crowd) if lit < 0.0 else 0:  # 貼地慢慢飄的霧: 好幾個壓扁的圓疊起來, 邊緣才軟
+		var at := loop_in(Vector2(rnd(i, 21), rnd(i, 22)), Vector2(12.0 + 10.0 * rnd(i, 23), 2.0), now, area)
+		var w := 170.0 + 140.0 * rnd(i, 24)
+		var breathe := 0.75 + 0.25 * sin(now * 0.4 + i * 1.3)
+		for k in 4:
+			var s := 1.0 - k * 0.2
+			var pts := PackedVector2Array()
+			for a in 18:
+				var ang := TAU * a / 18.0
+				pts.append(at + Vector2(cos(ang) * w * s, sin(ang) * w * 0.22 * s))
+			g.draw_colored_polygon(pts, Color(MIST_COLOR, 0.06 * breathe))
+	var count := int(GLOWS * crowd * (0.35 + 0.65 * night))  # 螢光白天少、晚上多
+	for i in count:
+		var at := loop_in(Vector2(rnd(i, 31), rnd(i, 32)), Vector2(6.0 * (rnd(i, 33) - 0.5), -5.0), now, area)
+		at += Vector2(sin(now * 0.9 + i * 2.1), cos(now * 1.3 + i * 1.7)) * 18.0  # 繞著小圈飛
+		var blink := maxf(0.0, sin(now * (1.2 + rnd(i, 34)) + i * 3.1)) * (1.0 if lit < 0.0 else lit)
+		g.draw_circle(at, 9.0, Color(GLOW_COLOR, 0.12 * blink))
+		g.draw_circle(at, 2.0, Color(0.85, 1.0, 0.7, 0.95 * blink))

@@ -36,7 +36,8 @@ static func gather(s: Sim, delta: float) -> void:
 			c.hp -= 30.0 * delta
 			if c.hp <= 0.0:
 				s.crystals.erase(c)
-				s.sounds.append("crack")
+				var kind: String = c.get("kind", "")
+				s.sounds.append("chop" if kind == "樹" else "rock" if kind == "石" else "crack")  # 砍樹、敲石頭、敲碎晶簇各有自己的聲音
 				if c.get("kind", "") == "樹":  # D-025 提議中: 樹和石頭只給木頭、石頭 (這局結束帶回王城)
 					load_cargo(s, D.TREE_WOOD, 0)
 					continue
@@ -62,13 +63,26 @@ static func load_cargo(s: Sim, wood: int, stone: int) -> void:
 		s.alert_t = D.ALERT_TIME
 
 
+# 多人: 這一點離現在這位玩家最近 (倒下的人不算)。經驗和養分只讓最近的那位吸,
+# 不然兩人都在吸的時候, 同一顆這一幀往 1P 飛、下一幀往 2P 飛, 在兩人中間來回抖
+static func mine(s: Sim, p: Vector2) -> bool:
+	var d := s.hero.distance_squared_to(p)
+	for m in s.mates:
+		if m.down <= 0.0 and (m.hero as Vector2).distance_squared_to(p) < d:
+			return false
+	return true
+
+
 static func collect(s: Sim, delta: float) -> void:
 	var got_xp := 0
 	var keep: Array[Vector2] = []
 	var at_beast := s.hero.distance_to(s.beast) < D.BEAST_REACH  # 英雄守在巨獸身邊時, 塔在巨獸周圍打下的經驗會自己飛過來
+	var solo := s.mates.is_empty()
 	for g in s.gems:
 		var p := g
-		if s.vacuum > 0.0:
+		if not solo and not mine(s, p):
+			pass  # 別人比較近, 讓他吸
+		elif s.vacuum > 0.0:
 			p = p.move_toward(s.hero, 1100 * delta)
 		elif at_beast and p.distance_to(s.beast) < D.BEAST_PULL:
 			p = p.move_toward(s.hero, 420 * delta)
@@ -82,7 +96,7 @@ static func collect(s: Sim, delta: float) -> void:
 	var keep_orbs: Array[Vector2] = []
 	for o in s.orbs:
 		var p := o
-		if s.hero.distance_to(p) < s.magnet:
+		if s.hero.distance_to(p) < s.magnet and (solo or mine(s, p)):
 			p = p.move_toward(s.hero, 420 * delta)
 		if s.hero.distance_to(p) < 16:
 			s.carried += 1
