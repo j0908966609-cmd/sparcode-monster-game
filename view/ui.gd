@@ -47,7 +47,20 @@ const WEAPON_ICONS := {
 	"震地錘": {"sheet": "dungeon", "cell": Vector2i(9, 9)},  # 大錘
 	"旋風": {"sheet": "creatures", "cell": Vector2i(8, 4)},  # 龍捲風
 }
-# 沒有圖時畫的色塊: [一個字, 顏色]。被動一律用這個
+# 被動的小圖 (從素材圖裡挑的格子, 見 docs/素材來源.md)
+const PASSIVE_ICONS := {
+	"力量": {"sheet": "dungeon", "cell": Vector2i(11, 8)},  # 銅色的劍
+	"腳程": {"sheet": "dungeon", "cell": Vector2i(2, 5), "tint": Color("7fd0a0")},  # 斜線 (跑得快的線) 染綠
+	"磁力": {"sheet": "dungeon", "cell": Vector2i(0, 5), "tint": Color("d07ad0")},  # 四個角的框 (撿東西的範圍) 染紫
+	"護甲": {"sheet": "dungeon", "cell": Vector2i(2, 6)},  # 鐵胸甲
+	"急速": {"sheet": "dungeon", "cell": Vector2i(8, 10)},  # 藍色小藥瓶
+	"回復": {"sheet": "dungeon", "cell": Vector2i(7, 9)},  # 紅藥水
+	"體魄": {"sheet": "dungeon", "cell": Vector2i(7, 10)},  # 紅色小藥瓶
+	"專注": {"sheet": "town", "cell": Vector2i(9, 9)},  # 鑰匙 (多一次重抽)
+	"築塔": {"sheet": "town", "cell": Vector2i(8, 10)},  # 槌子
+	"守護": {"sheet": "dungeon", "cell": Vector2i(6, 5)},  # 木盾
+}
+# 沒有圖時畫的色塊: [一個字, 顏色]
 const MARK := {
 	"飛刀": ["刀", Color("d9d2c3")], "旋斧": ["斧", Color("c9a06a")], "落雷": ["雷", Color("b98cff")], "火環": ["火", Color("ff8a3d")],
 	"長矛": ["矛", Color("cfd6e0")], "連鎖閃電": ["電", Color("9f8cff")], "毒池": ["毒", Color("7fbf4a")], "寒霜": ["霜", Color("8fd8ff")],
@@ -71,8 +84,9 @@ static func font() -> Font:
 # 這個名字的小圖在素材圖的哪一格; 沒有 (或素材圖關掉) 回傳空字典
 static func sprite_of(id: String) -> Dictionary:
 	if icons.is_empty():
-		for w in WEAPON_ICONS:
-			icons[w] = WEAPON_ICONS[w]
+		for table: Dictionary in [WEAPON_ICONS, PASSIVE_ICONS]:
+			for k in table:
+				icons[k] = table[k]
 		for table: Dictionary in [Sprites.TOWERS, Sprites.HEROES]:
 			for k in table:
 				icons[k] = {"sheet": table[k].sheet, "cell": table[k].cell}  # 不要原本給戰場用的位移
