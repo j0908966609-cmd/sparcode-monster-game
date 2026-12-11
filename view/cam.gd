@@ -3,6 +3,7 @@ extends RefCounted
 # 震動是來回晃幾下再停, 幅度有上限, 不是每幀亂跳 (那樣看久了會頭暈)。只管畫面, 不影響玩法
 
 const Game := preload("res://game.gd")
+const Cinema := preload("res://view/cinema.gd")
 
 const FOLLOW := 10.0  # 跟上目標的快慢 (越大越貼)
 const ZOOM_PACE := 4.0
@@ -18,6 +19,11 @@ static var shake := 0.0  # 震動的相位
 static func goal(g: Game) -> Array:
 	var sim := g.sim
 	if sim.party() == 1:
+		var boss = Cinema.look_at(g, Time.get_ticks_msec() / 1000.0)
+		if boss != null:  # 頭目剛出現: 拉遠, 把英雄和頭目一起框進來
+			var gap: Vector2 = ((boss as Vector2) - sim.hero).abs() + Vector2(360, 300)
+			var screen := g.get_viewport_rect().size
+			return [sim.hero.lerp(boss, 0.5), clampf(minf(screen.x / gap.x, screen.y / gap.y), 0.55, 1.0)]
 		return [sim.hero.lerp(sim.beast, 0.25), 1.0]
 	# D-019 提議中: 鏡頭放在所有人中間, 拉遠到大家都裝得下 (最遠 0.5 倍); 倒下的人改看巨獸
 	var box := Rect2(sim.beast if sim.down > 0.0 else sim.hero, Vector2.ZERO)
