@@ -1,6 +1,8 @@
 # 用 32x32 地板 + 轉好的物件拼一張示範地圖。前後關係: 依腳底 y 由上往下畫 (腳底越下面越前面)
 import random
 from PIL import Image
+import numpy as np
+from scipy import ndimage
 random.seed(7)
 T=32
 grid=[l[5:] for l in open('source/grid.txt',encoding='utf-8').read().splitlines() if len(l)>5 and l[:5].strip().isdigit()]
@@ -23,6 +25,19 @@ SIZE={'grass_xs':16,'grass_s':24,'grass_low':28,'grass_flower':24,'grass_big':40
       'woodpile':38,'stone_node':34,'crystal_node':26,'haystack':40,'berry_basket':14,'gold_node':30,
       'corrupt_tree':60,'corrupt_crystal':28,'corrupt_pool':44,'corrupt_rock':36,'corrupt_bush':30,'corrupt_totem':18}
 def load(n):
+    return blend_in(n,_load(n))
+def blend_in(n,im):  # 讓物件融進場景 (凱昀 12/11: 很多物件很突兀、邊緣太銳利)
+    a=np.asarray(im).astype(float); al=a[...,3]>0
+    r,g,b=a[...,0],a[...,1],a[...,2]
+    edge=al&~ndimage.binary_erosion(al)
+    pink=edge&(r-g>12)&(b-g>12); a[pink,3]=0; al=a[...,3]>0      # 洋紅底沒去乾淨的粉紅邊
+    if n=='camp_abandoned':                                        # 帳篷裡面是空的 (露出草地): 補成帳篷內的暗色
+        hole=ndimage.binary_fill_holes(ndimage.binary_closing(al,iterations=6))&~al; a[hole,:3]=[46,38,30]; a[hole,3]=255; al=a[...,3]>0
+    if not n.startswith(('ruin_','floor_')):
+        a[al,:3]=a[al,:3]*0.88+np.array([86,100,60])*0.12          # 顏色往場景的綠褐色靠一點
+    edge=al&~ndimage.binary_erosion(al); a[edge,3]=165            # 最外一圈外框半透明, 和地面混一點
+    return Image.fromarray(a.clip(0,255).astype(np.uint8),'RGBA')
+def _load(n):
     im=img(n).convert('RGBA'); im=im.crop(im.getbbox())
     if n not in SIZE or SIZE[n]>=im.width: return im
     k=SIZE[n]/im.width; w,h=max(1,round(im.width*k)),max(1,round(im.height*k))
@@ -154,6 +169,14 @@ for cx,cy in [(6,7),(36,21)]:  # 只留兩片花圃
     for _ in range(7):
         fx,fy=(cx+random.uniform(-1.6,1.6))*T,(cy+random.uniform(-1.2,1.2))*T
         if cell(fx,fy-3)=='m' and not in_house(fx,fy) and not in_tree(fx,fy) and free(fx,fy,20): add(k,fx,fy)
+# 大一點的物件腳邊補 1~3 叢小草, 底部才不會像貼在地上 (凱昀 12/11: 物件沒融入場景)
+for n,fx,fy,flat in list(placed):
+    if flat or n.startswith(('grass','tree','bush','daisies','poppies','lavender','buttercups','wildflowers','clover','mushrooms','herb','reeds','lilypad')): continue
+    w=spr(n).width
+    if w<24: continue
+    for k in range(random.randint(1,3)):
+        gx=fx+random.uniform(-0.5,0.5)*w; gy=fy+random.uniform(1,4)
+        if cell(gx,gy-2) in 'mfo' and not any(cell(gx+dx,gy) in 'tp' for dx in (-8,8)): add(random.choice(['grass_xs','grass_s','grass_tuft']),gx,gy)
 # 光源 (../props_2026-12-11/source/gemini_lights.jpg 轉的): (名稱, 格 x, 格 y, 光的半徑, 光從圖上多高發出 0~1)
 LIGHTS=[('campfire_lit',17.2,29.3,170,0.35),('brazier',41.0,27.4,150,0.8),('torch_stand',7.6,24.9,110,0.9),
         ('lantern_post',24.6,21.4,100,0.55)]
@@ -175,6 +198,10 @@ def cast_dir(fx,fy,mode):  # 回傳 (每高 1 像素往 x、y 投多少, 濃淡)
     ux,uy=(fx-fx_)/d,(fy-fy_)/d; L=0.9
     dy=uy*L*0.5; dy=np.sign(dy or 1)*max(abs(dy),0.15)
     return ux*L,dy,0.9*(1-d/230)**0.6
+# 矮的、鋪在地上的物件: 圖的高度大多是「往後延伸的地面」不是真的高, 影子長度要乘這個比例 (凱昀 12/11: 帳篷的影子怪)
+LOW={'camp_abandoned':0.3,'beast_bones':0.3,'graves':0.45,'cart_broken':0.45,'fence_broken':0.6,'woodpile':0.55,'log_fallen':0.25,
+     'stump':0.5,'stone_node':0.55,'gold_node':0.55,'ore_node':0.55,'corrupt_pool':0,'corrupt_rock':0.6,'haystack':0.75,'barrels':0.7,'crates':0.7,
+     'mossy_rock':0.5,'stones_m':0.4,'stones_s':0.4,'pillar_broken':0.3,'amphora':0.4}
 def shadow_mask(Wd,Hd,mode):
     m=np.zeros((Hd,Wd)); yy,xx=np.mgrid[0:Hd,0:Wd]
     for n,fx,fy,flat in placed:
@@ -182,6 +209,8 @@ def shadow_mask(Wd,Hd,mode):
         h,w=a.shape
         if flat or h<22 or n.startswith(SMALL): continue
         c=cast_dir(fx,fy,mode)
+        if c and n in LOW: c=(c[0]*LOW[n],c[1]*LOW[n],c[2])
+        if c and n in LOW and LOW[n]==0: c=None
         if c:  # 投影: 圖上第 y 列的高度 h-y, 投到 (x+DX*高, 腳底+DY*高)
             DX,DY,k=c
             u0,u1=int(min(0,DX*h))-1,int(w+max(0,DX*h))+1; v0,v1=int(min(0,DY*h))-1,int(max(0,DY*h))+1   # v 從腳底算
@@ -195,7 +224,7 @@ def shadow_mask(Wd,Hd,mode):
         cols=np.where(a[int(h*0.75):].max(0)>0.5)[0]; bw=max(10,(cols[-1]-cols[0]) if len(cols) else w*0.5)
         cx=fx+(cols[0]+cols[-1])/2-w/2 if len(cols) else fx
         e=((xx-cx)/(bw*0.62))**2+((yy-fy+1)/(bw*0.2+2))**2
-        m=np.maximum(m,np.clip(1.15-e,0,1)*(1 if mode=='day' else 0.7))
+        m=np.maximum(m,np.clip(1.15-e,0,1)*(1 if mode=='day' else 0.7)*(0.45 if n in LOW else 1))   # 矮的東西接地陰影淡一點
     m=np.asarray(Image.fromarray((m*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2))).astype(float)/255
     return band(m)
 RIM={}
