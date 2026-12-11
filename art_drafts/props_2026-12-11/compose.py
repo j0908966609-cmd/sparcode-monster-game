@@ -225,7 +225,7 @@ def grade_day(a):
     lum=a.mean(2,keepdims=True)/255
     a=a*(1+0.10*(lum-0.45)[...,:]*np.array([1.2,1.0,0.6]))           # 亮的地方偏暖、暗的地方偏冷
     a=lum*255+(a-lum*255)*1.12                                           # 飽和度 +12%
-    sun=1.06-0.10*((xx/Wd)*0.6+(yy/Hd)*0.4)                              # 左上的陽光
+    sun=1.06-0.10*band((xx/Wd)*0.6+(yy/Hd)*0.4,5)                        # 左上的陽光 (分 5 階)
     vig=1-0.22*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.25,0,1),5)   # 暗角
     a=a*(sun*vig)[...,None]
     a=a*(1-0.25*(1-vig))[...,None]+np.array([20,28,60])*0.25*(1-vig)[...,None]
@@ -242,7 +242,7 @@ def grade_night(a):
     for lx,ly,r,c in lights:
         d=np.hypot(xx-lx,(yy-ly)*1.15)/r
         f=np.clip(1-d,0,1)**1.8
-        light+=(band(f,10)*0.7+f*0.3)[...,None]*np.array(c)   # 大致分階 (像素風) 但邊緣不硬
+        light+=band(f,10)[...,None]*np.array(c)   # 分 10 階 (像素風)
     a=a*light
     for fx,fy in flies:                                                  # 螢火蟲本體: 2 像素亮點
         x,y=int(fx),int(fy); a[y:y+2,x:x+2]=[235,255,150]
@@ -251,15 +251,17 @@ def grade_night(a):
         hot=(s_[...,0]>190)&(s_[...,0]-s_[...,2]>60)&(s_[...,3]>0); a[y0:y0+h,x0:x0+w][hot]=s_[...,:3][hot]
     glow=np.zeros((Hd,Wd,3))                                             # 火光的柔光 (疊加)
     for lx,ly,r,c in lights[:len(LIGHTS)]:
-        d=np.hypot(xx-lx,(yy-ly)*1.15)/60; glow+=(np.clip(1-d,0,1)**2)[...,None]*np.array([90,48,14])
+        d=np.hypot(xx-lx,(yy-ly)*1.15)/60; glow+=band(np.clip(1-d,0,1)**2,4)[...,None]*np.array([90,48,14])
     a=a+glow
     vig=1-0.35*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.2,0,1),5)
     return a*vig[...,None]
 TW,TH=Image.open('source/terrain.png').size
 SHADOW={k:shadow_mask(TW,TH,k) for k in ('day','night')}
 Wd,Hd=1520,1024
-Image.fromarray(np.clip(grade_day(draw('day')[:Hd,:Wd]),0,255).astype(np.uint8)).save('village_map.png')   # 和之前的示範圖一樣大
-Image.fromarray(np.clip(grade_night(draw('night')[:Hd,:Wd]),0,255).astype(np.uint8)).save('village_map_night.png')
+# 全圖減成固定色數試過: 營火、廢墟的顏色會跑掉, 所以不減色; 改成每一層光影都分階 (沒有平滑漸層), 像素風靠這個
+def pixel(a): return Image.fromarray(np.clip(a,0,255).astype(np.uint8))
+pixel(grade_day(draw('day')[:Hd,:Wd])).save('village_map.png')   # 和之前的示範圖一樣大
+pixel(grade_night(draw('night')[:Hd,:Wd])).save('village_map_night.png')
 from collections import Counter
 print(len(placed),Counter(n.split('_')[0] for n,*_ in placed))
 # 自我檢查: 沒有樹的腳落在房子畫出來的範圍裡

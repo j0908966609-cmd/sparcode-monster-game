@@ -45,7 +45,9 @@ def pond():  # 「草地上一個完整的小水塘」那格 -> 挖掉四周的�
     m=~((g>r+6)&(g>b+18)); m=ndimage.binary_opening(m,iterations=4); m=ndimage.binary_fill_holes(ndimage.binary_closing(m,iterations=4))
     lab,n=ndimage.label(m); m=lab==(1+np.argmax(ndimage.sum(m,lab,range(1,n+1))))
     h=w=HI//F; blk=a.reshape(h,F,w,F,3).mean((1,3)); al=m.reshape(h,F,w,F).mean((1,3))>0.5
-    out=Image.fromarray(np.dstack([blk,al*255]).astype(np.uint8),'RGBA'); return out.crop(out.getbbox())
+    pal=Image.open(HERE+'../grass_2026-12-11/palette.png')            # 減色: 和河、路、草地同一組調色盤
+    rgb=np.asarray(Image.fromarray(blk.astype(np.uint8)).quantize(palette=pal,dither=Image.Dither.NONE).convert('RGB'))
+    out=Image.fromarray(np.dstack([rgb,al*255]).astype(np.uint8),'RGBA'); return out.crop(out.getbbox())
 POND=pond()
 if __name__=='__main__':   # 示範: 一個隨機形狀的湖
     os.makedirs('tiles',exist_ok=True); POND.save('tiles/pond.png')
