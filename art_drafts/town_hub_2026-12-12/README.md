@@ -21,7 +21,7 @@
 - [第 4 版](source/hub_master_v4.png)：適量住宅與稍退城堡，保留比較。
 - [第 5 版](source/hub_master_v5.png)：本輪重新規劃，待兩位成員確認。
 
-- `source/hub_master.png`：生成原圖 1586×992，接近 16:10，尚未縮圖或轉像素。
+- `source/hub_master.png`：目前生成原圖 1585×992，接近 16:10，尚未縮圖或轉像素。
 - `source/hub_master.json`：目前版本的生圖指令、參考圖及總圖 SHA256、尺寸與目前階段。
 - `source/hub_master_v1.json`～`source/hub_master_v5.json`：各版來源紀錄。
 - 確認重點：門洞內外的地景一致性、城門到街市和城堡的動線、住宅街區與產業／水道安排。
