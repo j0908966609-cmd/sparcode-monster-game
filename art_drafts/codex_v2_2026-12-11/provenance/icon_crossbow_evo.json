@@ -1,0 +1,17 @@
+{
+  "name": "icon_crossbow_evo",
+  "original_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    32,
+    32
+  ],
+  "frames": 1,
+  "raw_sha256": "52816789f2f21ccef0c198fb07e4f449da3a12d0c8e8d712dae192cc6b1d9bb3",
+  "pixel_sha256": "66f2ecabb88907a9dd4287b5371a149b1a076bdfa100d0e33fd5b73567cbd887",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "An upgraded, more ornate and glowing version of a crossbow bolt, with a golden trim. Seen from above at about 45 degrees like the rest of the game, the item lies diagonally from bottom-left to top-right, centered. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

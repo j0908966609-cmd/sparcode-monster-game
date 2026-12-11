@@ -1,0 +1,17 @@
+{
+  "name": "bush_berry",
+  "original_size": [
+    1341,
+    1173
+  ],
+  "target_size": [
+    64,
+    56
+  ],
+  "frames": 1,
+  "raw_sha256": "dc8aac4a157655235b4eff5bf945090bbe3ffeb1a51c0f66546162d44fd19895",
+  "pixel_sha256": "a7e2c04834f2b45b52c3fc35729cdb31ab1fb43a0c3ff156bcad9d029e137623",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A round green bush dotted with small clusters of red berries. The rounded leafy top is clearly seen from above, lighter green on top and darker at the bottom edge. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×56 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "ruin_chapel",
+  "original_size": [
+    1182,
+    1330
+  ],
+  "target_size": [
+    128,
+    144
+  ],
+  "frames": 1,
+  "raw_sha256": "50e7206806a131246b5dc1270ec969a805909b8da4f4b6316d4ab75b9597adb6",
+  "pixel_sha256": "0a1797cae6776194912eb64b60dc983ff18c9f06e8f05a2bbd3f14040fdd3ed0",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A ruined small stone chapel. The large slate roof is clearly seen from above and fills the top two thirds of the building, half of the roof collapsed showing dark wooden beams inside; below the roof only the front wall is visible, facing the bottom of the image, with a pointed wooden door in the center; a cracked bell tower on the left seen from above; moss and ivy on grey stone, rubble at the base. No side walls visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 128×144 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

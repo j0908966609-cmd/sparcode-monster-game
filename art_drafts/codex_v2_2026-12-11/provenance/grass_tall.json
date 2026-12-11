@@ -1,0 +1,17 @@
+{
+  "name": "grass_tall",
+  "original_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    48,
+    48
+  ],
+  "frames": 1,
+  "raw_sha256": "c8834f5dac8d85c98db264fe6bd1ab6d1170a54bf8cbbca8cd9a50a693cdff68",
+  "pixel_sha256": "32470dd3199321d6f7f17ab46dfda4b45316ab7ffd2091e984f63d8cc5684c77",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A tall clump of long swaying grass, slightly yellow at the tips. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

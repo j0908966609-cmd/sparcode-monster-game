@@ -1,0 +1,17 @@
+{
+  "name": "scarecrow",
+  "original_size": [
+    1024,
+    1536
+  ],
+  "target_size": [
+    32,
+    48
+  ],
+  "frames": 1,
+  "raw_sha256": "4dab4b29a8199cf39231c2743d8ce2b48e03a9405ee3cd0a3695b76f1b2e746d",
+  "pixel_sha256": "04de31d7dde3661f388238859c4783b5e42b5baf51c4d7e9a0aeb06375f5bb88",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A tattered scarecrow on a wooden cross with a straw hat. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

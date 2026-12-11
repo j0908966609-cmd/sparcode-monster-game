@@ -2,8 +2,8 @@
 # 用法: python codex_convert.py <Codex 圖的資料夾> <輸出資料夾>
 #   Codex 圖的檔名 = 提示詞的英文檔名 (例如 well.png)。提示詞裡沒有的檔名會跳過並列出來。
 # 做的事: 去洋紅底 -> 裁到物件 -> 縮到格子大小 (腳底置中對齊格子底部) -> 只留全透明/全不透明 -> 套共用調色盤 (草地 64 色 + 子軒的 31 色)。
-#   有「N 格」的 (動畫、等級) 把原圖平均切成 N 欄, 每欄各自轉, 再橫排拼回去。
-#   ground_* 是地面圖塊: 不去背、整張填滿、全不透明。
+#   有「N 格」的先按平均欄寬定位, 再用附近的完整洋紅間隙校正切點, 避免切到鄰格。
+#   ground_*、road_dirt、river_v 是地面圖塊: 不去背、整張填滿、全不透明。
 import json, re, sys
 from pathlib import Path
 from PIL import Image
@@ -62,10 +62,26 @@ def cell(a, w, h, ground):
     out[y0:, x0:x0 + tw, 3] = (m > 0.5) * 255
     return out
 
+def columns(a, n, ground):
+    """Use nearby magenta gutters when generated sprite cells are not perfectly even."""
+    width = a.shape[1]
+    cuts = [round(i * width / n) for i in range(n + 1)]
+    if n == 1 or ground:
+        return cuts
+    clear = magenta(a).all(axis=0)
+    changes = np.diff(np.r_[False, clear, False].astype(int))
+    gutters = [(start + end) // 2 for start, end in zip(np.where(changes == 1)[0], np.where(changes == -1)[0])
+               if end - start >= 3 and start > 0 and end < width]
+    for i in range(1, n):
+        nearby = [x for x in gutters if abs(x - cuts[i]) <= width / n / 3]
+        if nearby:
+            cuts[i] = min(nearby, key=lambda x: abs(x - cuts[i]))
+    return cuts
+
 def convert(src, w, h, n, ground, pal):
     a = np.asarray(Image.open(src).convert('RGB')).astype(int)
-    cw = a.shape[1] / n
-    sheet = np.hstack([cell(a[:, round(i * cw):round((i + 1) * cw)], w, h, ground) for i in range(n)])
+    cuts = columns(a, n, ground)
+    sheet = np.hstack([cell(a[:, cuts[i]:cuts[i + 1]], w, h, ground) for i in range(n)])
     q = Image.fromarray(sheet[..., :3]).quantize(palette=pal, dither=Image.Dither.NONE).convert('RGB')
     return Image.fromarray(np.dstack([np.asarray(q), sheet[..., 3]]), 'RGBA')
 
@@ -88,7 +104,8 @@ def main(src_dir, out_dir):
             continue
         if f.stem not in sp:
             skipped.append(f.name); continue
-        w, h, n = sp[f.stem]; ground = f.stem.startswith('ground_')
+        w, h, n = sp[f.stem]
+        ground = f.stem.startswith('ground_') or f.stem in {'road_dirt', 'river_v'}
         img = convert(f, w, h, n, ground, pal)
         check(img, w, h, n, ground, pal_cols)
         img.save(Path(out_dir) / (f.stem + '.png')); print(f.stem, img.size)

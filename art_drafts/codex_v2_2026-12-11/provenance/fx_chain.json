@@ -1,0 +1,17 @@
+{
+  "name": "fx_chain",
+  "original_size": [
+    2048,
+    768
+  ],
+  "target_size": [
+    64,
+    24
+  ],
+  "frames": 1,
+  "raw_sha256": "eebdbe2664f9af653634b0393fc3683e1c742887a9375de97f83d0a82cd32b43",
+  "pixel_sha256": "30be29df037a740d7842680f5c8a92aea7cf6e67b52872b739598c7185094b11",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A jagged horizontal electric arc from left to right, bright blue-white core. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×24 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

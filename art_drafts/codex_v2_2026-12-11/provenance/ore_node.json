@@ -1,0 +1,17 @@
+{
+  "name": "ore_node",
+  "original_size": [
+    1374,
+    1145
+  ],
+  "target_size": [
+    48,
+    40
+  ],
+  "frames": 1,
+  "raw_sha256": "747658c09327c684ab6df13e937183a0516d9e376ce5429a8d29f18ab8e423be",
+  "pixel_sha256": "fb5a600ea51c40e6e74e6a7110d2bfd8cf8020e286a3fb0032ff6fc15d83a2bb",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A grey rock outcrop with shiny orange-brown iron ore veins. The top of the rock is clearly seen from above with the ore veins running across it, a few small loose ore chunks at the base. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×40 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}

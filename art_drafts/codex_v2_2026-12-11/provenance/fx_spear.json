@@ -1,0 +1,19 @@
+{
+  "name": "fx_spear",
+  "original_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    64,
+    16
+  ],
+  "frames": 1,
+  "raw_sha256": "fcdb98df3fdbb54c4d105e7bdd9cd9b0e54d9a0f88e4251d7ff9864e335b9ab5",
+  "pixel_sha256": "df1badbc29341fdc1a5938fa85d6af2c09f00d7890e675fbc143cf835e00de39",
+  "method": "image_gen illustration + codex_convert.py (opaque terrain and gutter-aware columns)",
+  "prompt": "A long spear thrusting to the right, motion lines behind it. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×16 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "generation_note": "\nCritical clarification: show ONLY the isolated spear weapon itself, a wooden pole and a steel spearhead pointing horizontally RIGHT. ABSOLUTELY NO person, NO hero, NO human silhouette, NO hands, NO arms, NO armor, NO holder. This is a flying weapon sprite, not a warrior portrait. Complete spear, thin transparent-safe dark outline, solid #FF00FF magenta background. High resolution ordinary 2D illustration, NOT pixel art.",
+  "revision": "Regenerated to remove incorrectly included character",
+  "converter_sha256": "cf2f820d0271922c662127e204b0fb2499894b1b7e28fb14d4c7f8e650ac62b9"
+}
