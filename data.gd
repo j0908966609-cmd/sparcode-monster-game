@@ -4,7 +4,7 @@ extends RefCounted
 const DAY_LEN := 105.0
 const NIGHT_LEN := 75.0  # 5 晝夜 × 180 秒 = 15 分鐘（試玩版目標）
 const NIGHTS_TO_WIN := 5
-# D-037 提議中: 白天和夜晚中間的休整 (時鐘停著、戰車停下、不生新怪), 讓玩家整理狀態、蓋塔
+# D-038 提議中: 白天和夜晚中間的休整 (時鐘停著、戰車停下、不生新怪), 讓玩家整理狀態、蓋塔
 const DUSK_REST := 15.0  # 白天結束後、黑潮來之前
 const DAWN_REST := 8.0  # 天亮後、戰車出發前
 

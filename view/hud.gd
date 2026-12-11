@@ -251,7 +251,7 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 		for i in 8:
 			var ray := Vector2.from_angle(i * TAU / 8.0)
 			c.draw_line(sun + ray * 12, sun + ray * 15, color, 2.0)
-	var rest := sim.resting()  # D-037 休整: 時鐘停著, 改顯示休整倒數
+	var rest := sim.resting()  # D-038 休整: 時鐘停著, 改顯示休整倒數
 	var title := "第 %d 晚" % sim.day if sim.night else "備戰" if rest == "dusk" else "整頓" if rest == "dawn" else "第 %d 天" % sim.day
 	UI.label(c, top.position + Vector2(48, 31), title, UI.TEXT, color)
 	UI.label(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
@@ -298,7 +298,7 @@ static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float
 	if sim.state != "play":
 		return
 	var rest := sim.resting()
-	if rest == "dusk":  # D-037 入夜前的備戰
+	if rest == "dusk":  # D-038 入夜前的備戰
 		y += 34
 		UI.outlined(c, Vector2(0, y), "黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！" % ceili(sim.rest), UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif rest == "dawn":  # 天亮後的整頓

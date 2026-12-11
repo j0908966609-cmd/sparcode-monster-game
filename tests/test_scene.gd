@@ -200,7 +200,7 @@ func play(until: float, every := 20, knock_down := false) -> void:
 		steps += 1
 		if problem == "":
 			problem = sim_problem(s)
-			if problem == "" and s.state == "play" and not s.paused() and phase == [s.day, s.night] and s.clock >= clock and clock > 5.0 and not (s.rest < rest):  # 休整時時鐘停著 (D-037)
+			if problem == "" and s.state == "play" and not s.paused() and phase == [s.day, s.night] and s.clock >= clock and clock > 5.0 and not (s.rest < rest):  # 休整時時鐘停著 (D-038)
 				problem = "時間沒有前進"
 			if problem != "":
 				problem += " (第 %d 秒)" % int(t)

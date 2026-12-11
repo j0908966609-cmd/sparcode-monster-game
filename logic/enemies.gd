@@ -68,7 +68,7 @@ static func spawn(s: Sim, delta: float) -> void:
 			var at := unseen(s, s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800))
 			add(s, night_kind(s), at)
 	else:
-		if s.rest > 0.0:  # D-037 休整時不生新怪
+		if s.rest > 0.0:  # D-038 休整時不生新怪
 			return
 		s.spawn_cd -= delta
 		if s.spawn_cd > 0.0:
