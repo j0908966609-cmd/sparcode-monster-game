@@ -4,6 +4,9 @@ extends RefCounted
 const DAY_LEN := 105.0
 const NIGHT_LEN := 75.0  # 5 晝夜 × 180 秒 = 15 分鐘（試玩版目標）
 const NIGHTS_TO_WIN := 5
+# D-038 提議中: 白天和夜晚中間的休整 (時鐘停著、戰車停下、不生新怪), 讓玩家整理狀態、蓋塔
+const DUSK_REST := 15.0  # 白天結束後、黑潮來之前
+const DAWN_REST := 8.0  # 天亮後、戰車出發前
 
 const BEAST_HP := 600.0
 const BEAST_PACE := 30.0  # 白天每秒前進的距離
@@ -310,6 +313,7 @@ const FARM_BONUS := 0.1
 const MINE_STORED := 8
 
 # D-025 提議中 (範本): 局內採木頭、石頭, 帶回可以走動的王城蓋建築
+const PARTY_CRYSTALS := 0.5  # D-039 提議中: 每多一人, 路邊的晶簇 (和跟著長的樹、石頭) 多 50%。怪的血量也是每多一人 +50% (sim.gd PARTY_HP)
 const TREE_EVERY := 2  # 每幾個晶簇旁邊多長一棵樹、一塊石頭 (照長過的數量決定, 不多抽亂數, 原本的晶簇和平衡不變)
 const ROCK_EVERY := 4  # 和樹錯開: 第 1、5、9… 個晶簇旁邊是石頭
 const TREE_WOOD := 3  # 砍倒一棵樹得幾個木頭

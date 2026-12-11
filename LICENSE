@@ -1,0 +1,22 @@
+Copyright (c) 2026 SparCode. All rights reserved.
+
+This repository is public so that people can follow the development of the
+game. Viewing the source code and assets is allowed. Copying, modifying,
+redistributing, publishing, selling, or using any part of this repository
+(code, art, audio, music, text, or design documents) in other projects is NOT
+allowed without written permission from SparCode.
+
+Third-party assets keep their own licenses. They are listed in
+docs/素材來源.md, and their original license files are stored next to them
+(for example assets/kenney_tiny_dungeon/License.txt and
+assets/fonts/cubic_11/OFL.txt).
+
+---
+
+著作權所有 (c) 2026 SparCode（沙子軒、蔡凱昀），保留所有權利。
+
+這個 repo 公開，是為了讓大家看我們怎麼做遊戲。可以瀏覽程式和素材；未經 SparCode
+書面同意，不得複製、修改、轉載、重新發布、販售，或把任何部分（程式、美術、音效、
+音樂、文字、設計文件）用在其他專案。
+
+外來素材照各自原本的授權，清單見 docs/素材來源.md，授權檔放在各素材的資料夾裡。

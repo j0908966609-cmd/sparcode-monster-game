@@ -78,8 +78,16 @@ func _initialize() -> void:
 	for i in 50:
 		s.step(0.1, Vector2.ZERO)
 	check(s.beast.x > x0 + 100, "白天巨獸往前走")
+	# D-038 休整: 白天時鐘走完先備戰 DUSK_REST 秒 (戰車停、不生新怪) 才入夜; 天亮後整頓 DAWN_REST 秒才出發
 	s.clock = 0.0
 	s.step(0.01, Vector2.ZERO)
+	check(not s.night and s.resting() == "dusk", "白天走完: 先備戰, 還沒入夜")
+	x0 = s.beast.x
+	var packs := s.enemies.size()
+	s.spawn_cd = 0.0
+	s.step(D.DUSK_REST - 1.0, Vector2.ZERO)
+	check(not s.night and s.beast.x == x0 and s.enemies.size() == packs, "備戰時戰車停著、不生新怪")
+	s.step(1.0, Vector2.ZERO)
 	check(s.night, "天黑")
 	x0 = s.beast.x
 	s.step(1.5, Vector2.ZERO)
@@ -98,6 +106,29 @@ func _initialize() -> void:
 	s.hero = s.beast + Vector2(0, 100)
 	s.step(0.01, Vector2.ZERO)
 	check(s.stored == D.CRYSTAL_VALUE and s.carried == 0, "回到巨獸身邊入庫")
+	# 晶簇不會在看得到的地方冒出來: 英雄跑到戰車前面很遠時, 新長的晶簇也在他前方 GROW_PAST 外
+	var run_ahead := fresh()
+	run_ahead.hero = run_ahead.beast + Vector2(2500, 0)
+	var had_before := run_ahead.crystals.size()
+	run_ahead.step(0.01, Vector2.ZERO)
+	var fresh_ones := run_ahead.crystals.slice(had_before)
+	check(not fresh_ones.is_empty() and fresh_ones.all(func(c: Dictionary) -> bool: return c.pos.x > run_ahead.hero.x + Gather.GROW_PAST - 320), "英雄跑在前面: 新晶簇長在他的畫面外")
+	# D-039 提議中: 多人時路邊的晶簇比較密 (每多一人 +PARTY_CRYSTALS), 開局那一段也照人數重長
+	var counts := []
+	for n in [0, 1, 3]:
+		var ps := Sim.new()
+		ps.reset(1234)
+		if n > 0:
+			ps.add_mates(n)
+		ps.crystals = []
+		Gather.spawn_crystals(ps, 0.0, 30000.0)
+		counts.append(ps.crystals.filter(func(c: Dictionary) -> bool: return not c.has("kind")).size())
+	check(absf(counts[1] / float(counts[0]) - (1.0 + D.PARTY_CRYSTALS)) < 0.1 and absf(counts[2] / float(counts[0]) - (1.0 + 3.0 * D.PARTY_CRYSTALS)) < 0.15, "多人時晶簇比較密: 1、2、4 人 %s" % [counts])
+	var duo := Sim.new()
+	duo.reset(1234)
+	var solo_start := duo.crystals.size()
+	duo.add_mates(1)
+	check(duo.crystals.size() > solo_start * 1.3, "2 人開局那一段的晶簇也比較多 (%d → %d)" % [solo_start, duo.crystals.size()])
 
 	# 蓋塔與升級
 	s = fresh()
@@ -235,6 +266,7 @@ func _initialize() -> void:
 	e = add(s, "爬行者", s.beast + Vector2(1500, 0))
 	gap = e.pos.distance_to(s.beast)
 	s.clock = 0.0
+	s.rest = 0.001  # 跳過入夜前的備戰 (D-038), 下一步直接入夜
 	s.step(0.5, Vector2.ZERO)
 	check(s.night and e.pos.distance_to(s.beast) < gap, "晚上路上的怪衝向巨獸")
 	s = fresh()
@@ -784,6 +816,7 @@ func _initialize() -> void:
 	s.reset(1234, {}, true)
 	s.day = D.NIGHTS_TO_WIN
 	s.clock = 0.0
+	s.rest = 0.001  # 跳過入夜前的備戰 (D-038), 下一步直接入夜
 	s.step(0.01, Vector2.ZERO)
 	var king := s.boss()
 	check(king != null, "頭目局最後一晚頭目出現")
@@ -1060,6 +1093,12 @@ func _initialize() -> void:
 	s.beast_hp = 99999.0
 	s.dawn()
 	check(elites.call(s) == 1, "天亮時沒打倒的精英留著")
+	check(s.resting() == "dawn" and s.rest == D.DAWN_REST, "天亮後先整頓")
+	x0 = s.beast.x
+	s.step(D.DAWN_REST - 0.5, Vector2.ZERO)
+	check(s.beast.x == x0 and s.clock == D.DAY_LEN, "整頓時戰車停著、時鐘停著")
+	s.step(0.5, Vector2.ZERO)
+	check(s.resting() == "", "整頓完出發")
 	s.enemies = []
 	s.step(D.ELITE_DAY_AFTER + 0.1, Vector2.ZERO)
 	s.step(0.1, Vector2.ZERO)
@@ -1276,6 +1315,7 @@ func _initialize() -> void:
 	check(s.alert_t == 0.0, "事件提示過幾秒會消失")
 	s = fresh()
 	s.clock = 0.0
+	s.rest = 0.001  # 跳過入夜前的備戰 (D-038), 下一步直接入夜
 	s.step(0.01, Vector2.ZERO)
 	s.events_done.append("包圍")
 	s.dawn()

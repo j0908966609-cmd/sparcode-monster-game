@@ -48,7 +48,7 @@ static func spawn_elite(s: Sim) -> void:
 			return
 		add_elite(s, kind, unseen(s, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * 700))
 	else:
-		if s.day < 2 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
+		if s.day < 2 or s.rest > 0.0 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
 			return
 		add_elite(s, kind, unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100))))
 	s.elite_done = true
@@ -68,6 +68,8 @@ static func spawn(s: Sim, delta: float) -> void:
 			var at := unseen(s, s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800))
 			add(s, night_kind(s), at)
 	else:
+		if s.rest > 0.0:  # D-038 休整時不生新怪
+			return
 		s.spawn_cd -= delta
 		if s.spawn_cd > 0.0:
 			return
