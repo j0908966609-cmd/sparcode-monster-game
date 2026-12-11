@@ -71,15 +71,63 @@ def lake(seed, w, h):
     out = shrink(lake_layer(mask))
     return out.crop(out.getbbox())
 
+# 凱昀 12/12: 水面要通透, 不是只有一片藍。水的部分重新上色 (只用下面這幾階, 還是像素的一階一階):
+# 岸邊淺、看得到河床 (偏綠、偏土色), 越往中間越深 (深藍); 太陽在左上, 左上那側的岸把影子投在水上;
+# 水裡零星幾條亮亮的波紋反光和幾個白點
+RAMP = [(126, 162, 132), (92, 140, 134), (68, 118, 128), (52, 98, 120), (42, 82, 110), (34, 68, 100), (28, 58, 92)]
+BED = (104, 112, 82)  # 河床 (淺水透出來的顏色)
+GLINT = [(150, 198, 200), (214, 238, 236)]
+
+def blobs(rng, shape, cell):
+    """一塊一塊的雜訊 (0～1), 上下左右都接得起來"""
+    h, w = shape
+    g = rng.random((h // cell + 1, w // cell + 1))
+    g[-1], g[:, -1] = g[0], g[:, 0]
+    return np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((w + cell, h + cell), Image.BILINEAR)).astype(float)[:h, :w] / 255
+
+def water_look(im, seed):
+    from scipy import ndimage
+    a = np.asarray(im.convert('RGBA')).astype(int)
+    H, W = a.shape[:2]
+    big = np.vstack([a, a, a])  # 上下各接一份再算, 圖的頭尾才接得起來
+    wet = (big[..., 3] == 255) & (big[..., 0] - big[..., 2] < 25)  # 不是土色的岸就是水 (原圖淺水偏綠, 也算水)
+    wet = ndimage.binary_opening(ndimage.binary_closing(wet, iterations=2), iterations=1)
+    lab, n = ndimage.label(wet)
+    wet = np.isin(lab, 1 + np.nonzero(ndimage.sum(wet, lab, range(1, n + 1)) > 300)[0])  # 岸上零星的藍色小石頭不算水
+    depth = ndimage.distance_transform_edt(wet)
+    rng = np.random.default_rng(seed)
+    bed = blobs(rng, wet.shape, 14)
+    level = np.clip(np.floor(depth / 4.0) - 1, 0, len(RAMP) - 1)
+    level = level + np.where((level >= 1) & (bed > 0.64), -1, 0)  # 有些地方透出河床 (淺一階), 深的地方也看得到底的起伏
+    shade = np.zeros_like(wet)  # 左上的岸投下來的影子
+    for k in range(1, 7):
+        shade |= ~np.roll(np.roll(wet, k, 1), k // 2, 0)
+    level = np.clip(np.where(shade & wet, np.maximum(level + 2, 4), level), 0, len(RAMP) - 1).astype(int)  # 岸影: 至少到第 4 階
+    out = big.copy()
+    col = np.array(RAMP)[level]
+    shallow = (level <= 1) & (bed > 0.5)
+    col = np.where(shallow[..., None], (col * 0.55 + np.array(BED) * 0.45).astype(int), col)
+    out[..., :3] = np.where(wet[..., None], col, big[..., :3])
+    # 波紋反光: 橫的短短一條 (2～5 格), 中等深度、沒有岸影的地方
+    ok = wet & (depth > 4) & ~shade
+    ys, xs = np.nonzero(ok)
+    for i in rng.choice(len(ys), size=min(len(ys), int(len(ys) * 0.0035)), replace=False):
+        y, x, n = ys[i], xs[i], rng.integers(2, 6)
+        seg = (slice(y, y + 1), slice(x, min(x + n, out.shape[1])))
+        out[seg][ok[seg]] = (*GLINT[0], 255)
+        if rng.random() < 0.15:
+            out[y, x, :3] = GLINT[1]
+    return Image.fromarray(out[H:2 * H].astype(np.uint8), 'RGBA')
+
 if __name__ == '__main__':
     for i in range(3):
-        im = river(i + 1)
+        im = water_look(river(i + 1), i)
         assert im.size == (RIVER_W, RIVER_H)
         assert im.getpixel((RIVER_W // 2, RIVER_H // 2))[3] == 255  # 橋那裡是水
         im.save(HERE + f'plains_river_{i}.png')
     sizes = [(70, 54), (96, 70), (130, 84), (170, 110), (220, 130), (280, 150), (340, 190), (420, 220)]
     for i, (w, h) in enumerate(sizes):
-        im = lake(i, w, h)
+        im = water_look(lake(i, w, h), 10 + i)
         im.save(HERE + f'plains_lake_{i}.png')
         print('lake', i, im.size)
     print('ok')

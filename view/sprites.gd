@@ -756,6 +756,10 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool) -> Array:
 	var w := int(rect.size.x)
 	var h := int(rect.size.y)
 	var foot := h - 2
+	for y in range(h - 1, -1, -1):  # 腳底 = 最下面有東西的那一排 (小草的圖下面常常留白, 影子才不會飄起來)
+		if range(w).any(func(x: int) -> bool: return src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5):
+			foot = y
+			break
 	var out_w := w + ceili(SUN.x * foot) + 1
 	var out_h := ceili(SUN.y * foot) + 1
 	var hit := PackedByteArray()
@@ -779,7 +783,7 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool) -> Array:
 				if q.x < 0 or q.y < 0 or q.x >= out_w or q.y >= out_h or hit[q.y * out_w + q.x] == 0:
 					edge = true
 			out.set_pixel(x, y, Color.WHITE)
-	return [crisp(ImageTexture.create_from_image(out)), Vector2.ZERO]
+	return [crisp(ImageTexture.create_from_image(out)), Vector2(0.0, foot - (h - 2))]
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面
