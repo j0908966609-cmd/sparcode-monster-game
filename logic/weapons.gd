@@ -355,7 +355,7 @@ static func crossbow(s: Sim, w: String, lv: int) -> void:
 			var along := off.dot(dir)
 			if along > 0.0 and along < length and absf(off.cross(dir)) < 22.0:
 				Enemies.hurt(s, e, (10.0 + 3.0 * (lv - 1)) * power_of(s, w), s.hero)
-	s.sounds.append("spear")
+	s.sounds.append("crossbow")
 
 
 # 震地錘: 打身邊的怪並讓牠們停住一下 (頭目不會停); 進化 (地裂) 範圍更大、停更久、敲更快
@@ -373,7 +373,7 @@ static func hammer(s: Sim, w: String, lv: int) -> void:
 				e.freeze = maxf(e.freeze, stop)
 	s.bursts.append([s.hero, reach, Color(0.85, 0.75, 0.55), 0.25, look(s, w)])
 	s.quake = maxf(s.quake, 3.0)
-	s.sounds.append("nova")
+	s.sounds.append("hammer")
 
 
 # 旋風: 在英雄附近 (380 以內) 怪最密集的地方颳旋風, 把範圍內的怪往中間捲 (精英、頭目不會被捲) 並打傷; 進化 (龍捲) 兩道、範圍更大
@@ -398,4 +398,4 @@ static func whirlwind(s: Sim, w: String, lv: int) -> void:
 				Enemies.hurt(s, e, (6.0 + 2.0 * (lv - 1)) * power_of(s, w))
 				if not e.elite and not D.BOSSES.has(e.kind) and e.pos.distance_to(at) > 8.0:
 					e.kb = e.pos.direction_to(at) * minf(260.0, e.pos.distance_to(at) * 4.0)
-	s.sounds.append("frost")
+	s.sounds.append("wind")
