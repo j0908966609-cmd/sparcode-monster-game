@@ -8,7 +8,7 @@ W,H=48,32
 def cell(px,py):
     x,y=int(px//T),int(py//T)
     return grid[y][x] if 0<=x<W and 0<=y<H else '.'
-img=lambda n:Image.open(n+'.png') if not n.startswith('ruin_') else Image.open('../ruins_2026-12-11/'+n+'.png')
+img=lambda n:Image.open('../ruins_2026-12-11/'+n+'.png') if n.startswith('ruin_') else Image.open('../floor_2026-12-11/tiles/'+n+'.png') if n.startswith('floor_') else Image.open(n+'.png')
 # 比房子大太多的東西縮小 (凱昀 12/11: 碎瓶罐、倒塌的柱子太大)。縮完顏色用原圖自己的色, 邊緣不半透明, 保持像素風
 SHRINK={'amphora':0.45,'pillar_broken':0.55}
 def load(n):
@@ -39,7 +39,10 @@ def free(fx,fy,mind,kinds=None):
         if kinds and not any(n.startswith(k) for k in kinds): continue
         if (x-fx)**2+(y-fy)**2<mind*mind: return False
     return True
+def over_water(n,fx,fy):  # 圖往上長會蓋到水 (例如湖岸下緣的高草看起來像長在湖裡)
+    s=spr(n); return any(cell(fx+dx,fy-s.height*k) in 't' for dx in (-s.width/2+4,0,s.width/2-4) for k in (0.3,0.7))
 def add(n,fx,fy,flat=False):
+    if not flat and not n.startswith('ruin_') and over_water(n,fx,fy): return
     placed.append((n,fx,fy,flat))
 # 1. 廢墟村落: 路南邊, 石板地上和旁邊
 for n,cx,cy in [('ruin_chapel',9.5,23.6),('ruin_hut',18.5,27.0),('ruin_windmill',27.0,23.6),('ruin_wall_window',31.0,30.4),('ruin_gatehouse',43.0,26.6)]:
@@ -82,7 +85,9 @@ for _ in range(600):
     n=random.choice(['stones_s','stones_m','mossy_rock']+(['pillar_broken','amphora','stones_m'] if near_h else []))
     if in_house(fx,fy) or in_tree(fx,fy) or not ok_ground(n,fx,fy,'mo',6) or not free(fx,fy,60,['stones','mossy','pillar','amphora']) or not free(fx,fy,30): continue
     add(n,fx,fy)
-for fx,fy in [(8*T,21.5*T),(12*T,22.3*T),(7*T,24.6*T)]: add('flagstones',fx,fy,True)
+# 廢墟腳下和旁邊的石板地 (../floor_2026-12-11, 平的, 先畫)
+for n,cx,cy in [('floor_square',9.5,24.4),('floor_cracked',7.2,25.2),('floor_broken',18.6,27.7),('floor_round_plaza',27.0,24.5),
+                ('floor_mossy',31.0,31.2),('floor_rubble',43.0,27.4),('floor_steps',45.6,28.3)]: add(n,cx*T,cy*T,True)
 # 5. 草叢: 能多就多。草地上到處都有, 林邊、水邊、廢墟旁更密
 grass=['grass_xs','grass_s','grass_low','grass_xs','grass_s']  # 小草 (不含帶花的)
 big_grass=['grass_big','grass_patch','grass_tall','grass_weeds']  # 大草叢: 少量
@@ -112,33 +117,20 @@ for cx,cy in [(6,7),(36,21)]:  # 只留兩片花圃
     for _ in range(7):
         fx,fy=(cx+random.uniform(-1.6,1.6))*T,(cy+random.uniform(-1.2,1.2))*T
         if cell(fx,fy-3)=='m' and not in_house(fx,fy) and not in_tree(fx,fy) and free(fx,fy,20): add(k,fx,fy)
-# 營火: 兩堆 (夜晚版的光源)。小圖用程式畫, 存成 campfire.png
-def make_campfire():
-    im=Image.new('RGBA',(30,24)); px=im.load()
-    for i in range(22):  # 兩根交叉的木頭 (2 像素粗, 上緣亮一點)
-        y=19-i*5//22
-        px[3+i,y]=(124,80,46,255); px[3+i,y+1]=(84,52,30,255)
-        px[26-i,y]=(132,86,50,255); px[26-i,y+1]=(90,56,32,255)
-    for x,y in [(2,20),(27,20),(6,22),(23,22),(14,22)]:   # 圍一圈石頭
-        px[x,y]=(150,148,140,255); px[x+1,y]=(118,116,110,255); px[x,y+1]=(96,94,90,255); px[x+1,y+1]=(96,94,90,255)
-    flame={0:[(14,15)],1:[(13,15)],2:[(12,16)],3:[(12,17)],4:[(11,18)],5:[(11,18)],6:[(10,19)],7:[(10,19)],8:[(10,19)],9:[(11,18)],10:[(12,17)]}
-    for dy,spans in flame.items():   # 火焰: 外紅、中橘、內黃
-        y=7+dy
-        for x0,x1 in spans:
-            for x in range(x0,x1+1):
-                c=abs(x-(x0+x1)/2)/max(1,(x1-x0)/2)
-                px[x,y]=((255,236,150) if c<0.35 and dy>2 else (255,176,62) if c<0.7 else (228,92,36))+(255,)
-    px[16,4]=(255,200,90,255); px[12,5]=(240,120,40,255)   # 火星
-    im.save('campfire.png')
-make_campfire()
-FIRES=[(17.2*T,29.3*T),(43.9*T,28.6*T)]
-for fx,fy in FIRES: add('campfire',fx,fy)
+# 光源 (../props_2026-12-11/source/gemini_lights.jpg 轉的): (名稱, 格 x, 格 y, 光的半徑, 光從圖上多高發出 0~1)
+LIGHTS=[('campfire_lit',17.2,29.3,170,0.35),('brazier',41.0,27.4,150,0.8),('torch_stand',7.6,24.9,110,0.9),
+        ('lantern_post',24.6,21.4,100,0.55),('candles',32.6,31.2,70,0.6)]
+FIRES=[(cx*T,cy*T) for n,cx,cy,r,h in LIGHTS if n in ('campfire_lit','brazier')]   # 大的火: 夜晚的影子和受光邊看它們
+for n,cx,cy,r,h in LIGHTS+[('campfire_out',35.0,22.4,0,0)]:
+    fx,fy=cx*T,cy*T; rc_=rect(n,fx,fy,6)
+    placed[:]=[p for p in placed if p[3] or not inside(p[1],p[2],rc_)]   # 先清掉擋在那裡的草和灌木
+    add(n,fx,fy)
 # 光影 (只改示範圖的畫法, 遊戲裡的打光在 view/)
 import numpy as np
 from PIL import ImageFilter
 SUN_DX,SUN_DY=0.55,0.28        # 太陽在左上後方: 每高 1 像素, 影子往右 0.55、往下 0.28
 def band(m,steps=4): return np.ceil(np.clip(m,0,1)*steps-0.15).clip(0,steps)/steps  # 分成幾階, 像素風不要平滑漸層
-SMALL=('grass','daisies','poppies','buttercups','wildflowers','clover','lavender','campfire')
+SMALL=('grass','daisies','poppies','buttercups','wildflowers','clover','lavender','campfire','candles','oil_lamp')
 def cast_dir(fx,fy,mode):  # 回傳 (每高 1 像素往 x、y 投多少, 濃淡); 夜晚只有營火附近有影子, 往火的反方向
     if mode=='day': return SUN_DX,SUN_DY,0.85
     fx_,fy_=min(FIRES,key=lambda f:(f[0]-fx)**2+(f[1]-fy)**2); d=np.hypot(fx-fx_,fy-fy_)
@@ -241,7 +233,7 @@ def grade_day(a):
 def grade_night(a):
     Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
     light=np.zeros((Hd,Wd,3))+np.array([0.26,0.32,0.55])                 # 月光: 很暗的藍
-    lights=[(fx,fy-6,170,(1.25,0.78,0.42)) for fx,fy in FIRES]
+    lights=[(cx*T+(6 if n=='lantern_post' else 0),cy*T-spr(n).height*h,r,(1.25,0.78,0.42) if n!='lantern_post' else (1.15,0.85,0.5)) for n,cx,cy,r,h in LIGHTS]
     rnd=random.Random(5); flies=[]
     while len(flies)<30:                                                 # 螢火蟲: 河邊和林邊
         fx,fy=rnd.uniform(0,Wd),rnd.uniform(0,Hd)
@@ -254,11 +246,11 @@ def grade_night(a):
     a=a*light
     for fx,fy in flies:                                                  # 螢火蟲本體: 2 像素亮點
         x,y=int(fx),int(fy); a[y:y+2,x:x+2]=[235,255,150]
-    for fx,fy in FIRES:                                                  # 火焰本身不受月光影響
-        s_=np.asarray(spr('campfire')).astype(float); h,w=s_.shape[:2]; x0,y0=int(fx-w/2),int(fy-h)
-        hot=(s_[...,0]>190)&(s_[...,3]>0); a[y0:y0+h,x0:x0+w][hot]=s_[...,:3][hot]
+    for n,cx,cy,r,hh in LIGHTS:                                          # 火焰、燈本身不受月光影響
+        fx,fy=cx*T,cy*T; s_=np.asarray(spr(n)).astype(float); h,w=s_.shape[:2]; x0,y0=int(fx-w/2),int(fy-h)
+        hot=(s_[...,0]>190)&(s_[...,0]-s_[...,2]>60)&(s_[...,3]>0); a[y0:y0+h,x0:x0+w][hot]=s_[...,:3][hot]
     glow=np.zeros((Hd,Wd,3))                                             # 火光的柔光 (疊加)
-    for lx,ly,r,c in lights[:len(FIRES)]:
+    for lx,ly,r,c in lights[:len(LIGHTS)]:
         d=np.hypot(xx-lx,(yy-ly)*1.15)/60; glow+=(np.clip(1-d,0,1)**2)[...,None]*np.array([90,48,14])
     a=a+glow
     vig=1-0.35*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.2,0,1),5)

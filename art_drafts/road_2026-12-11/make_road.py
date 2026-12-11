@@ -62,6 +62,29 @@ for n,(k,conn) in TILES.items():
     if conn not in ('NESW',): fixed[n+'_v']=(a[::-1],fv(conn))
     if n.startswith('c_'): fixed[n+'_hv']=(a[::-1,::-1],fv(fh(conn)))  # 轉角上下左右都翻
 fixed={n:(fix(a,c),c) for n,(a,c) in fixed.items() if not n.startswith(('x_','t_'))}
+# 直路變化款 (凱昀 12/11 第二張 Gemini 圖): 路寬、位置和原本的直路不一樣 -> 每一列找路邊, 拉到原本直路的位置, 頭尾再融進一般直路
+from scipy.ndimage import uniform_filter1d
+im2=Image.open('source/gemini_road_variants.jpg').convert('RGB')
+xs2=[(4,286),(291,573),(578,860),(865,1147)]; ys2=[(4,285),(291,572),(578,859)]
+cut2=lambda j,i: np.asarray(im2.crop((xs2[i][0]+4,ys2[j][0]+4,xs2[i][1]-4,ys2[j][1]-4)).resize((HI,HI),Image.LANCZOS)).astype(float)
+VARS=['h_dirt','h_ruts',None,'h_puddle',None,'h_grass_mid','h_plank','h_cracked','v_dirt','v_ruts','v_puddle','v_gravel']  # 3 碎石和 5 石板看起來是直的穿過橫路, 不用
+def align(a,L0,R0):  # a: [沿路, 橫跨]
+    r,g,b=a[...,0],a[...,1],a[...,2]; dirt=(r>g+8)&(r>b+25)
+    L=[];R=[]
+    for row in dirt:
+        i=np.where(np.convolve(row,np.ones(7),'same')>=7)[0]; L.append(i[0] if len(i) else np.nan); R.append(i[-1] if len(i) else np.nan)
+    L,R=np.array(L),np.array(R); ok=~np.isnan(L); y=np.arange(HI)
+    L,R=[uniform_filter1d(np.interp(y,y[ok],v[ok]),31,mode='nearest') for v in (L,R)]
+    x=np.arange(HI,dtype=float); out=np.zeros_like(a)
+    for k in range(HI):
+        src=np.interp(x,[0,L0,R0,HI-1],[0,L[k],R[k],HI-1])
+        for c in range(3): out[k,:,c]=np.interp(src,x,a[k,:,c])
+    return out
+for k,n in enumerate(VARS):
+    if n is None: continue
+    a=cut2(*divmod(k,4))
+    if n.startswith('h_'): fixed[n]=(fix(align(a.transpose(1,0,2),36,256).transpose(1,0,2),'EW'),'EW')
+    else: fixed[n]=(fix(align(a,38,244),'NS'),'NS')
 # 十字、T 字改成直路的做法試過: 弧線被切一半、路寬不一樣, 接起來像破圖, 所以不用 (凱昀 12/11)
 fixed['grass']=(G,'')
 small={n:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((OUT,OUT),Image.BOX) for n,(a,c) in fixed.items()}
@@ -104,7 +127,7 @@ def render(seed,cols=16,rows=10):
         for xx in range(cols):
             c=order(cells.get((xx,yy),''))
             ch=byc.get(c,['grass'])
-            out.paste(tiles[rnd.choice(ch)],(xx*OUT,yy*OUT))
+            out.paste(tiles[rnd.choices(ch,[3 if ('plain' in n or 'dirt' in n) else 1 for n in ch])[0]],(xx*OUT,yy*OUT))  # 一般的路多, 水坑、車轍這些少
     # 空地: 疊草地貼片 (隨機位置, 不壓到河/路的格子)
     pw=json.load(open(GROUND+'tiles/weights.json')); pn=list(pw); pws=[pw[n] for n in pn]
     outa=out.convert('RGBA')

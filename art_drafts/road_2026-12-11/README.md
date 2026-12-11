@@ -25,3 +25,11 @@
 ## 已知限制
 
 - 和 PixelLab 地板（`../pixellab_2026-12-11/`）的草色不一樣，混用前要統一。
+
+## 直路變化款（12/11 第二張 Gemini 圖）
+
+`source/gemini_road_variants.jpg`（提示詞在 `../gemini_prompts_2026-12-11.md` 第 2 段）。路寬、位置和原本的直路不一樣，所以每一列找路邊、拉到原本直路的位置，頭尾再融進一般直路。
+- 橫的：`h_dirt`、`h_ruts`（車轍）、`h_puddle`（水坑）、`h_grass_mid`（中間長草）、`h_plank`（碎木板）、`h_cracked`（乾裂）。
+- 直的：`v_dirt`、`v_ruts`、`v_puddle`、`v_gravel`（碎石）。
+- 第 3 格碎石、第 5 格石板看起來是直的穿過橫路，不用。
+- 隨機道路裡一般的路出現機率是變化款的 3 倍。

@@ -21,5 +21,15 @@
  "c_ws_b_h": "ES",
  "c_ws_b_v": "NW",
  "c_ws_b_hv": "NE",
+ "h_dirt": "EW",
+ "h_ruts": "EW",
+ "h_puddle": "EW",
+ "h_grass_mid": "EW",
+ "h_plank": "EW",
+ "h_cracked": "EW",
+ "v_dirt": "NS",
+ "v_ruts": "NS",
+ "v_puddle": "NS",
+ "v_gravel": "NS",
  "grass": ""
 }

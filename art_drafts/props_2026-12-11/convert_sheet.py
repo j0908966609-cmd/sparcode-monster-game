@@ -4,7 +4,7 @@ from PIL import Image
 import numpy as np
 from scipy import ndimage
 F=3
-def convert(path,names,rows=1,dil=30,colors=24):
+def convert(path,names,rows=1,dil=30,colors=24,F=F):  # F: 幾乘幾合成 1 像素 (原圖畫得大就用大一點)
     a=np.asarray(Image.open(path).convert('RGB')).astype(int)
     r,g,b=a[...,0],a[...,1],a[...,2]
     fg=~((r-g>90)&(b-g>90))
@@ -36,3 +36,5 @@ def convert(path,names,rows=1,dil=30,colors=24):
 convert('source/gemini_trees.jpg',['tree_s','tree_tall','tree_m','tree_l'],dil=4)
 convert('source/gemini_props.jpg',['stones_s','stones_m','flagstones','pillar_broken','daisies','poppies','lavender','buttercups','clover','amphora','wildflowers','mossy_rock'],rows=3)
 convert('source/gemini_grass.jpg',['grass_xs','grass_s','grass_low','grass_flower','grass_big','grass_patch','grass_tall','grass_weeds','bush_leafy','bush_round','bush_wide','bush_big'],rows=3)
+# 光源: 原圖畫得大, 6x6 合 1 才是 32 格的粗細 (營火約一格寬)
+convert('source/gemini_lights.jpg',['campfire_lit','campfire_out','torch_stand','torch_wall','lantern_post','oil_lamp','brazier','candles'],rows=2,F=6)

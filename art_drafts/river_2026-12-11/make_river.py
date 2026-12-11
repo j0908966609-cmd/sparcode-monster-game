@@ -14,20 +14,28 @@ from scipy.ndimage import map_coordinates, uniform_filter1d
 GROUND='../grass_2026-12-11/'
 G=np.asarray(Image.open(GROUND+'tiles/G_hi.png').convert('RGB')).astype(float)  # 三組共用的無縫基準草地
 BL0,WL0,WR0,BR0=42,88,202,250        # 拉直後: 左岸外緣、左水邊、右水邊、右岸外緣 (288 上的位置)
-def edges(m):
+def edges(m,robust=False):
     L=[];R=[]
     for row in m:
-        i=np.where(np.convolve(row,np.ones(5),'same')>=5)[0]; L.append(i[0]); R.append(i[-1])
-    return [uniform_filter1d(np.array(v,float),21,mode='wrap') for v in (L,R)]
-def straighten(a):  # a: [沿河, 橫跨] -> 拉直、沿河方向無縫的 RGBA 河道層 (草的部分透明)
+        i=np.where(np.convolve(row,np.ones(5),'same')>=5)[0]
+        L.append(i[0] if len(i) else np.nan); R.append(i[-1] if len(i) else np.nan)
+    L,R=np.array(L,float),np.array(R,float)
+    if not robust: return [uniform_filter1d(v,21,mode='wrap') for v in (L,R)]
+    # 變化款: 橋、淺灘那幾列找不到水邊或寬度差太多, 用上下的列補
+    wd=R-L; ok=~np.isnan(wd); med=np.median(wd[ok]); ok&=np.abs(wd-med)<med*0.2
+    ok&=np.abs(L-np.median(L[ok]))<med*0.25
+    y=np.arange(len(L)); L,R=[np.interp(y,y[ok],v[ok]) for v in (L,R)]
+    return [uniform_filter1d(v,21,mode='nearest') for v in (L,R)]
+def straighten(a,variant=False):  # a: [沿河, 橫跨] -> 拉直、沿河方向無縫的 RGBA 河道層 (草的部分透明)
     r,g,b=a[...,0],a[...,1],a[...,2]
-    wl,wr=edges(b>r+15); bl,br=edges((r>g+12)&(r>b+30))
+    wl,wr=edges(b>r+15,variant); bl,br=edges((r>g+12)&(r>b+30),variant)
     x=np.arange(HI,dtype=float); out=np.zeros_like(a)
     for y in range(HI):
         src=np.interp(x,[0,BL0,WL0,WR0,BR0,HI-1],[0,min(bl[y],wl[y]-8),wl[y],wr[y],max(br[y],wr[y]+8),HI-1])
         for c in range(3): out[y,:,c]=np.interp(src,x,a[y,:,c])
-    t=np.abs(np.arange(HI)-(HI-1)/2)/((HI-1)/2); w=np.clip(1.4-1.4*t,0,1); w=(w*w*(3-2*w))[:,None,None]
-    out=out*w+np.roll(out,HI//2,0)*(1-w)   # 沿河方向頭尾接得起來 (邊緣用錯開半格的版本)
+    if not variant:
+        t=np.abs(np.arange(HI)-(HI-1)/2)/((HI-1)/2); w=np.clip(1.4-1.4*t,0,1); w=(w*w*(3-2*w))[:,None,None]
+        out=out*w+np.roll(out,HI//2,0)*(1-w)   # 沿河方向頭尾接得起來 (邊緣用錯開半格的版本)
     al=np.clip(np.minimum(x-(BL0-14),(BR0+14)-x)/14,0,1); al=al*al*(3-2*al)   # 岸外 14 像素淡進草地
     return np.dstack([out,np.broadcast_to(al,(HI,HI))])
 Vt=straighten(raw[(0,0)])                   # 直河 [沿 y, 橫 x]
@@ -47,6 +55,19 @@ def corner(ev,eh):  # ev: N/S, eh: E/W; 圓心在兩個河口共用的那個角,
     u=np.clip((th/(np.pi/2)-0.25)/0.5,0,1); wh=(u*u*(3-2*u))[...,None]
     return over(v*(1-wh)+h*wh)
 fixed={'v_plain':(over(Vt),'NS'),'h_plain':(over(Ht.transpose(1,0,2)),'EW'),'grass':(G,'')}
+# 變化款 (凱昀 12/11 第二張 Gemini 圖): 每格一樣拉直, 頭尾 48 像素融進一般直河的頭尾, 所以和一般河接得起來
+im2=Image.open('source/gemini_river_variants.jpg').convert('RGB')
+xs2=[(4,286),(291,573),(578,860),(865,1147)]; ys2=[(4,285),(291,572),(578,859)]
+cut2=lambda j,i: np.asarray(im2.crop((xs2[i][0]+4,ys2[j][0]+4,xs2[i][1]-4,ys2[j][1]-4)).resize((HI,HI),Image.LANCZOS)).astype(float)
+VARS=['v_plain2','v_ford','v_island','v_bridge','v_reeds','v_rocks','v_plain3','v_log','h_plain2',None,'h_bridge','h_reeds']  # 橫的淺灘會切進岸上的草, 不用
+ramp=np.clip(1-np.arange(D)/D,0,1); ramp=(ramp*ramp*(3-2*ramp))[:,None,None]   # 邊上 1, 往內 0
+for k,n in enumerate(VARS):
+    if n is None: continue
+    a=cut2(*divmod(k,4)); hor=n.startswith('h_')
+    T=Vt if not hor else Ht
+    L=straighten(a.transpose(1,0,2) if hor else a,True)
+    L[:D]=L[:D]*(1-ramp)+T[:D]*ramp; L[HI-D:]=L[HI-D:]*(1-ramp[::-1])+T[HI-D:]*ramp[::-1]
+    fixed[n]=(over(L.transpose(1,0,2) if hor else L),'EW' if hor else 'NS')
 for ev in 'NS':
     for eh in 'EW': fixed['c_'+ev.lower()+eh.lower()]=(corner(ev,eh),ev+eh)
 # 縮成 96 + 三組共用調色盤
@@ -77,7 +98,7 @@ def render(seed,cols=16,rows=10):
         for xx in range(cols):
             c=''.join(sorted(set(cells.get((xx,yy),'')),key='NESW'.index))
             choices=byc.get(c,['grass'])
-            out.paste(tiles[rnd.choice(choices)],(xx*OUT,yy*OUT))
+            out.paste(tiles[rnd.choices(choices,[6 if 'plain' in n else 1 for n in choices])[0]],(xx*OUT,yy*OUT))  # 一般的河多, 淺灘、橋這些偶爾出現
     # 少量點綴: 小草、偶爾一棵樹或灌木, 不放在河的格子上 (前後關係: 依腳底 y 畫)
     # 空地: 疊草地貼片 (隨機位置, 不壓到河/路的格子)
     pw=json.load(open(GROUND+'tiles/weights.json')); pn=list(pw); pws=[pw[n] for n in pn]

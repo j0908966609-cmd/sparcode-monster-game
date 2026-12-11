@@ -37,12 +37,31 @@ for _ in range(60):                 # 森林地上多鋪落葉、青苔樹根、
     px,py=rnd.randrange(10*B-B//2,15*B-B//2),rnd.randrange(-B//2,2*B-B//2)
     if near_busy(px,py): continue
     n=rnd.choice(['patch_mossy_roots','patch_mossy_roots_h','patch_leaves','patch_leaves_h','patch_sticks']); p=Image.open(GR+n+'.png'); img.paste(p,(px,py),p)
-def pick(kitd,c,prefer):
-    ch=[n for n,(im,cc) in kitd.items() if cc==c]
-    if c in ('NS','EW'): ch+= [n for n in ch if any(n.startswith(p) for p in prefer)]*3
-    return kitd[rnd.choice(ch)][0]
-for (x,y),c in rc.items(): img.paste(pick(RIV,c,['v_plain','h_plain']),(x*B,y*B))
-for (x,y),c in pc.items(): img.paste(pick(ROAD,c,['h_plain','v_plain']),(x*B,y*B))
+USED=set()
+def pick(kitd,c,prefer):  # 一般的河/路多; 橋、淺灘、水坑這些變化款偶爾出現, 同一種不重複
+    ch=[n for n,(im,cc) in kitd.items() if cc==c and n not in USED]
+    plain=lambda n: any(n.startswith(p) for p in prefer)
+    n=rnd.choices(ch,[3 if plain(n) else 1 for n in ch])[0]
+    if not plain(n): USED.add(n)
+    return kitd[n][0]
+for (x,y),c in rc.items(): img.paste(pick(RIV,c,['v_plain','h_plain','c_']),(x*B,y*B))
+for (x,y),c in pc.items(): img.paste(pick(ROAD,c,['h_plain','v_plain','h_dirt','v_dirt','c_']),(x*B,y*B))
+# 湖 (左上, 河和森林中間) 和一個小水塘 (河和路中間): ../lake_2026-12-11/make_lake.py
+import sys; sys.path.insert(0,'../lake_2026-12-11'); import numpy as np; from make_lake import lake_layer, POND
+from PIL import ImageFilter
+LX0,LY0,LX1,LY1=230,0,880,200                 # 湖所在的範圍 (地圖像素)
+H3,W3=(LY1-LY0)*3,(LX1-LX0)*3; yy,xx=np.mgrid[0:H3,0:W3]
+ang=np.arctan2(yy-H3*0.5,xx-W3*0.5); rad=1+0.10*np.sin(3*ang+0.7)+0.07*np.sin(5*ang+2.1)
+lake=((xx-W3*0.5)/(W3*0.36))**2+((yy-H3*0.5)/(H3*0.34))**2<rad**2
+L=lake_layer(lake)
+reg=np.asarray(img.crop((LX0,LY0,LX1,LY1)).convert('RGB').resize((W3,H3),Image.NEAREST)).astype(float)
+reg=L[...,:3]*L[...,3:]+reg*(1-L[...,3:])
+pal=Image.open(GR+'../palette.png')
+img.paste(Image.fromarray(np.clip(reg,0,255).astype(np.uint8)).resize((LX1-LX0,LY1-LY0),Image.BOX).quantize(palette=pal,dither=Image.Dither.NONE).convert('RGBA'),(LX0,LY0))
+water=np.zeros((BH*B,BW*B),bool); water[LY0:LY1,LX0:LX1]=np.asarray(Image.fromarray(lake).resize((LX1-LX0,LY1-LY0),Image.BOX))
+PX,PY=1270,395                                # 小水塘 (中心)
+img.alpha_composite(POND,(PX-POND.width//2,PY-POND.height//2))
+water[PY-POND.height//2:PY+POND.height//2,PX-POND.width//2:PX+POND.width//2]|=np.asarray(POND.split()[3])[:POND.height//2*2,:POND.width//2*2]>0
 img.convert('RGB').save('source/terrain.png')
 # 每個 32 格的地形: t 水 (整塊河都算, 岸邊不放東西)、p 路、f 森林、m 草地
 rows=[]
@@ -50,7 +69,7 @@ for cy in range(BH*C):
     line=''
     for cx in range(BW*C):
         b=(cx//C,cy//C)
-        line+='t' if b in rc else 'p' if b in pc else 'f' if (forest(*b) or (cx<=5 and 25<=cy<=31)) else 'm'
+        line+='t' if (b in rc or water[cy*32:cy*32+32,cx*32:cx*32+32].mean()>0.25) else 'p' if b in pc else 'f' if (forest(*b) or (cx<=5 and 25<=cy<=31)) else 'm'
     rows.append(f'{cy:4d} '+line)
 open('source/grid.txt','w',encoding='utf-8').write('\n'.join(rows)+'\n')
 print('ok')
