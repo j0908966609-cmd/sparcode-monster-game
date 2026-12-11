@@ -1,15 +1,15 @@
-   0 mmmtttmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
-   1 mmmtttmmmmmmmttttttttttmmmmmmmfffffffffffffffmmm
-   2 mmmtttmmmmmttttttttttttttmmmmmfffffffffffffffmmm
-   3 mmmtttmmmmmtttttttttttttttmmmmfffffffffffffffmmm
-   4 mmmtttmmmmmmttttttttttttmmmmmmfffffffffffffffmmm
-   5 mmmtttmmmmmmmmttmmmmmmmmmmmmmmfffffffffffffffmmm
-   6 mmmtttttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-   7 mmmtttttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-   8 mmmtttttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-   9 mmmmmmmmmmmmmmmttttttttttttttttttttttttttttttttt
-  10 mmmmmmmmmmmmmmmttttttttttttttttttttttttttttttttt
-  11 mmmmmmmmmmmmmmmttttttttttttttttttttttttttttttttt
+   0 mmmttmmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
+   1 mmmttmmmmmmmmttttttttttmmmmmmmfffffffffffffffmmm
+   2 mmmttmmmmmmttttttttttttttmmmmmfffffffffffffffmmm
+   3 mmmmtmmmmmmtttttttttttttttmmmmfffffffffffffffmmm
+   4 mmmmttmmmmmmttttttttttttmmmmmmfffffffffffffffmmm
+   5 mmmmmttmmmmmmmttmmmmmmmmmmmmmmfffffffffffffffmmm
+   6 mmmmmmtttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+   7 mmmmmmmtttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+   8 mmmmmmmmmmttttmmmtttttttmmmmmmtttttttttmmmmmmmmm
+   9 mmmmmmmmmmmmmmmmmmmmttttttttttttmmmttttttttttttt
+  10 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmttttttt
+  11 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmttmmmmmmm
   12 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmtttmmmmmmm
   13 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmttmmmmmmm
   14 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm

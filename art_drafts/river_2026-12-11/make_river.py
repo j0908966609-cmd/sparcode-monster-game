@@ -54,6 +54,9 @@ def corner(ev,eh):  # ev: N/S, eh: E/W; 圓心在兩個河口共用的那個角,
     h=samp(Ht,(sh if eh=='W' else HI-sh)-0.5,HI/2+off*(1 if Cy==0 else -1)-0.5)
     u=np.clip((th/(np.pi/2)-0.25)/0.5,0,1); wh=(u*u*(3-2*u))[...,None]
     return over(v*(1-wh)+h*wh)
+# 拉直的河道層另外存一份 (natural.py 畫彎曲的河用)
+for nm,T in (('straight_v_hi',Vt),('straight_h_hi',Ht)):
+    Image.fromarray(np.clip(np.dstack([T[...,:3],T[...,3:]*255]),0,255).astype(np.uint8),'RGBA').save(f'tiles/{nm}.png')
 fixed={'v_plain':(over(Vt),'NS'),'h_plain':(over(Ht.transpose(1,0,2)),'EW'),'grass':(G,'')}
 # 變化款 (凱昀 12/11 第二張 Gemini 圖): 每格一樣拉直, 頭尾 48 像素融進一般直河的頭尾, 所以和一般河接得起來
 im2=Image.open('source/gemini_river_variants.jpg').convert('RGB')

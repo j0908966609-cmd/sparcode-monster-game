@@ -27,7 +27,7 @@ img=Image.new('RGBA',(BW*B,BH*B)); base=Image.open(GR+'grass_base.png').convert(
 for y in range(BH):
     for x in range(BW): img.paste(base,(x*B,y*B))
 pw=json.load(open(GR+'weights.json')); pn=list(pw)
-busy=set(rc)|set(pc)
+busy=set(pc)   # 河不在格子上了 (見下面), 草地貼片照樣鋪, 會被河蓋掉
 def near_busy(px,py): return any(bx*B-B<px<bx*B+B and by*B-B<py<by*B+B for bx,by in busy)
 for _ in range(int(BW*BH*1.3)):   # 草地貼片
     px,py=rnd.randrange(-B//2,BW*B-B//2),rnd.randrange(-B//2,BH*B-B//2)
@@ -44,7 +44,16 @@ def pick(kitd,c,prefer):  # 一般的河/路多; 橋、淺灘、水坑這些變�
     n=rnd.choices(ch,[3 if plain(n) else 1 for n in ch])[0]
     if not plain(n): USED.add(n)
     return kitd[n][0]
-for (x,y),c in rc.items(): img.paste(pick(RIV,c,['v_plain','h_plain','c_']),(x*B,y*B))
+# 河: 不拼格子, 沿平滑曲線蜿蜒、河寬慢慢變 (凱昀 12/11: 河流自然一點) -> ../river_2026-12-11/natural.py
+import sys; sys.path.insert(0,'../river_2026-12-11'); import numpy as np; from natural import river_layer
+RH=460                                          # 河所在的高度範圍 (地圖上方 0~460)
+RIVER=[(150,-40),(130,70),(190,190),(340,250),(520,238),(700,290),(880,310),(1060,275),(1260,300),(1420,330),(1580,310)]
+L,rw=river_layer(RIVER,BW*B,RH)
+reg=np.asarray(img.crop((0,0,BW*B,RH)).convert('RGB').resize((BW*B*3,RH*3),Image.NEAREST)).astype(float)
+reg=L[...,:3]*L[...,3:]+reg*(1-L[...,3:])
+pal=Image.open(GR+'../palette.png')
+img.paste(Image.fromarray(np.clip(reg,0,255).astype(np.uint8)).resize((BW*B,RH),Image.BOX).quantize(palette=pal,dither=Image.Dither.NONE).convert('RGBA'),(0,0))
+water=np.zeros((BH*B,BW*B),bool); water[:RH]=np.asarray(Image.fromarray(rw).resize((BW*B,RH),Image.BOX))
 for (x,y),c in pc.items(): img.paste(pick(ROAD,c,['h_plain','v_plain','h_dirt','v_dirt','c_']),(x*B,y*B))
 # 湖 (左上, 河和森林中間) 和一個小水塘 (河和路中間): ../lake_2026-12-11/make_lake.py
 import sys; sys.path.insert(0,'../lake_2026-12-11'); import numpy as np; from make_lake import lake_layer, POND
@@ -58,7 +67,7 @@ reg=np.asarray(img.crop((LX0,LY0,LX1,LY1)).convert('RGB').resize((W3,H3),Image.N
 reg=L[...,:3]*L[...,3:]+reg*(1-L[...,3:])
 pal=Image.open(GR+'../palette.png')
 img.paste(Image.fromarray(np.clip(reg,0,255).astype(np.uint8)).resize((LX1-LX0,LY1-LY0),Image.BOX).quantize(palette=pal,dither=Image.Dither.NONE).convert('RGBA'),(LX0,LY0))
-water=np.zeros((BH*B,BW*B),bool); water[LY0:LY1,LX0:LX1]=np.asarray(Image.fromarray(lake).resize((LX1-LX0,LY1-LY0),Image.BOX))
+water[LY0:LY1,LX0:LX1]|=np.asarray(Image.fromarray(lake).resize((LX1-LX0,LY1-LY0),Image.BOX))
 PX,PY=1270,395                                # 小水塘 (中心)
 img.alpha_composite(POND,(PX-POND.width//2,PY-POND.height//2))
 water[PY-POND.height//2:PY+POND.height//2,PX-POND.width//2:PX+POND.width//2]|=np.asarray(POND.split()[3])[:POND.height//2*2,:POND.width//2*2]>0
@@ -69,7 +78,7 @@ for cy in range(BH*C):
     line=''
     for cx in range(BW*C):
         b=(cx//C,cy//C)
-        line+='t' if (b in rc or water[cy*32:cy*32+32,cx*32:cx*32+32].mean()>0.25) else 'p' if b in pc else 'f' if (forest(*b) or (cx<=5 and 25<=cy<=31)) else 'm'
+        line+='t' if (water[cy*32:cy*32+32,cx*32:cx*32+32].mean()>0.25) else 'p' if b in pc else 'f' if (forest(*b) or (cx<=5 and 25<=cy<=31)) else 'm'
     rows.append(f'{cy:4d} '+line)
 open('source/grid.txt','w',encoding='utf-8').write('\n'.join(rows)+'\n')
 print('ok')
