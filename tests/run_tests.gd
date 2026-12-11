@@ -1862,11 +1862,13 @@ func check_wagon_slots() -> void:
 func check_sprites() -> void:
 	var Sprites = load("res://view/sprites.gd")
 	var sizes := {}
+	var pixels := {}  # 整張圖幾個像素 (V2 一格一格的動畫圖用)
 	for id in Sprites.SHEETS:
 		var image := Image.load_from_file(ProjectSettings.globalize_path(Sprites.SHEETS[id]))
 		check(image != null and not image.is_empty(), "素材圖檔讀得到 " + id)
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
+			pixels[id] = image.get_size()
 	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
 	var decor := {}
 	for i in Sprites.DECOR.size():
@@ -1876,11 +1878,18 @@ func check_sprites() -> void:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
 			check(not names.has(group) or names[group].has(id), "素材對照表的名字遊戲裡有: %s %s" % [group, id])
-			var inside: bool = sizes.has(img.sheet) and img.cell.x >= 0 and img.cell.y >= 0 and img.cell.x < sizes[img.sheet].x and img.cell.y < sizes[img.sheet].y
+			var inside: bool
+			if img.has("frame"):  # V2: 一排 frames 格, 每格 frame 大
+				var strip := Vector2i(img.frame.x * int(img.get("frames", 1)), img.frame.y)
+				inside = pixels.has(img.sheet) and strip.x <= pixels[img.sheet].x and strip.y <= pixels[img.sheet].y
+			else:
+				inside = sizes.has(img.sheet) and img.cell.x >= 0 and img.cell.y >= 0 and img.cell.x < sizes[img.sheet].x and img.cell.y < sizes[img.sheet].y
 			check(inside and int(img.scale) >= 1, "素材對照表的格子在圖裡面: %s %s" % [group, id])
 	for id in Sprites.ENEMIES:
-		var across: float = Sprites.side(Sprites.ENEMIES[id])
-		check(across >= D.ENEMIES[id].size * 2.0 and across <= D.ENEMIES[id].size * 2.0 + Sprites.CELL, "%s的圖和碰撞大小相稱" % id)
+		var img: Dictionary = Sprites.ENEMIES[id]
+		var across: float = Sprites.side(img)
+		var most: float = D.ENEMIES[id].size * 2.0 * 1.7 if img.has("frame") else D.ENEMIES[id].size * 2.0 + Sprites.CELL  # V2 的圖畫得比較飽滿, 可以大一點
+		check(across >= D.ENEMIES[id].size * 2.0 and across <= most, "%s的圖和碰撞大小相稱" % id)
 	var Ground = load("res://view/ground.gd")
 	for m in D.MAPS:
 		check(Ground.LOOKS.has(m), "%s有自己的地面樣子" % m)

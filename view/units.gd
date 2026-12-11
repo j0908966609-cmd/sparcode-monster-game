@@ -68,11 +68,13 @@ static func begin(time: float) -> void:
 
 
 # 畫一格圖, 腳底中間在 feet。w、h: 畫面上的寬高 (壓扁拉長用); show: 從地面露出多少 (1 = 整隻)
-static func stamp(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, white := false, show := 1.0) -> void:
+# f: 第幾格動畫 (V2 素材才有; 舊的格子圖只有一格)
+static func stamp(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, white := false, show := 1.0, f := 0) -> void:
 	var tex: Texture2D = Sprites.whites.get(img.sheet, Sprites.textures[img.sheet]) if white else Sprites.textures[img.sheet]
-	var cell: Vector2i = img.cell
+	var src := Sprites.region(img, f)
+	src.size.y *= show
 	var corner := Vector2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show))
-	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-w if flip != img.get("faces_left", false) else w, h * show)), Rect2(cell.x * Sprites.CELL, cell.y * Sprites.CELL, Sprites.CELL, Sprites.CELL * show), color)
+	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-w if flip != img.get("faces_left", false) else w, h * show)), src, color)
 
 
 static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> void:
@@ -145,12 +147,16 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var kind := e.kind
 	var img := l.img
 	var boss := l.boss
-	var scale: int = roundi(img.scale * D.ELITE_SIZE) if e.elite else int(img.scale)  # 精英大一圈
-	var px: float = Sprites.CELL * scale
+	var base := Sprites.dims(img)
+	if e.elite:  # 精英大一圈 (舊的格子圖照整數倍放大, 才不會有粗細不一的像素)
+		base = base * D.ELITE_SIZE if img.has("frame") else Vector2.ONE * Sprites.CELL * roundi(img.scale * D.ELITE_SIZE)
+	var px: float = base.y  # 高
+	var pw: float = base.x  # 寬
+	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
 	var goal := sim.hero if l.chase and p.distance_squared_to(sim.hero) < D.CHASE_RANGE * D.CHASE_RANGE else sim.beast
 	var flip := goal.x < p.x
 	var feet := p + Vector2(0, px * 0.5)
-	var w := px
+	var w := pw
 	var h := px
 	var show := 1.0
 	var still := e.freeze > 0.0
@@ -180,12 +186,12 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		"吐酸者":
 			feet.x += sin(step) * l.sway
 			if e.cd > 0.0 and e.cd < 0.3 and not still:  # 快吐了: 鼓起來
-				w = px * 1.15
+				w = pw * 1.15
 				h = px * 1.15
 		"分裂者":
 			if not still:
 				var wobble := sin(now * 5.0 + born * 5.0) * 0.08  # 一團軟軟的, 一直在抖
-				w = px * (1.0 + wobble)
+				w = pw * (1.0 + wobble)
 				h = px * (1.0 - wobble)
 		"衝鋒者":
 			if not still and not e.awake and not sim.night:
@@ -203,17 +209,17 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			var hurt := 1.0 - e.hp / e.max_hp
 			if not still:
 				var pump := sin(now * (3.0 + 9.0 * hurt) + born * 5.0) * (0.05 + 0.07 * hurt)
-				w = px * (1.0 + pump)
+				w = pw * (1.0 + pump)
 				h = px * (1.0 + pump)
 			oval(g, feet, size * (1.4 + 0.5 * hurt), size * 0.6, Color(0.6, 0.95, 0.3, 0.1 + 0.2 * hurt))
 		"攻城蟲":
 			if e.cd > D.SIEGE_EVERY - 0.2 and not still:  # 剛丟出石頭: 往後一縮
-				w = px * 1.12
+				w = pw * 1.12
 				h = px * 0.88
 		_:
 			if boss and not still:
 				var breath := sin(now * 2.2) * 0.03  # 頭目: 慢慢地呼吸
-				w = px * (1.0 - breath)
+				w = pw * (1.0 - breath)
 				h = px * (1.0 + breath)
 				lift *= 0.6
 				oval(g, feet, size * 2.1, size * 0.8, Color(0.8, 0.05, 0.1, 0.3 + 0.12 * sin(now * 3.0)))  # 腳下一圈暗紅
@@ -221,6 +227,9 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
 	var age := now - born
 	var tint := Color.WHITE
+	var f := 0 if still else floori(step * 0.65)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
+	if kind == "飛蝠" and not still:
+		f = floori(now * 8.0 + born * 5.0)  # 一直拍翅膀
 	if age < RISE and kind != "鑽地蟲":  # 剛出現: 飛蝠從上面淡入, 其他的從地面冒出來, 腳邊揚起一圈土
 		var t := age / RISE
 		tint.a = minf(1.0, t * 2.0)
@@ -234,18 +243,18 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	feet.y -= lift
 	if e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
 		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.25))
-		rim(g, img, feet, w, h, flip, GOLD, 4.0, show)
+		rim(g, img, feet, w, h, flip, GOLD, 4.0, show, f)
 	elif boss:  # 頭目: 暗紅的邊
-		rim(g, img, feet, w, h, flip, BOSS_RIM, 4.0, show)
-	stamp(g, img, feet, w, h, flip, tint, false, show)
+		rim(g, img, feet, w, h, flip, BOSS_RIM, 4.0, show, f)
+	stamp(g, img, feet, w, h, flip, tint, false, show, f)
 	if e.flash > FLASH_SHOW:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
-		stamp(g, img, feet, w, h, flip, FLASH, true, show)
+		stamp(g, img, feet, w, h, flip, FLASH, true, show, f)
 	elif e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
-		stamp(g, img, feet, w, h, flip, ICE, true, show)
+		stamp(g, img, feet, w, h, flip, ICE, true, show, f)
 	elif kind == "自爆蟲":
 		var near := p.distance_to(goal)
 		if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
-			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show)
+			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show, f)
 	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
 		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
 		g.draw_circle(bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
@@ -256,13 +265,13 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 
 
 # 沿著外形描一圈邊: 把剪影往八個方向各移 thick 畫一次, 圖再畫在上面
-static func rim(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, thick: float, show: float) -> void:
+static func rim(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, thick: float, show: float, f := 0) -> void:
 	if not Sprites.whites.has(img.sheet):
 		return
 	for x in [-thick, 0.0, thick]:
 		for y in [-thick, 0.0, thick]:
 			if x != 0.0 or y != 0.0:
-				stamp(g, img, feet + Vector2(x, y), w, h, flip, color, true, show)
+				stamp(g, img, feet + Vector2(x, y), w, h, flip, color, true, show, f)
 
 
 # 沒有素材圖時的色塊怪 (對照表裡沒有的怪、或設定把素材圖關掉)
@@ -321,10 +330,12 @@ static func hero(g: Game) -> void:
 		return
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
 	if not img.is_empty():
-		var px := Sprites.side(img)
+		var size := Sprites.dims(img)
 		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
-		g.draw_set_transform(p + Vector2(0, px * 0.5 - hop), sin(hero_step[who]) * 0.08 * walk)
-		stamp(g, img, Vector2.ZERO, px * (1.0 - breath), px * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE)
+		var f := 1 + posmod(floori(hero_step[who] / PI * 2.0), 4) if walk > 0.5 else 0  # 站: 第 0 格, 走: 1-4 格
+		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
+		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
+		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
 		g.draw_set_transform(Vector2.ZERO)
 	else:
 		var color: Color = Color("ff5a5a") if hurt else Draw.HERO_COLORS[sim.hero_kind]  # 佔位: 之後換英雄美術
