@@ -96,11 +96,22 @@ static func build(layers: Array) -> AudioStreamWAV:
 	return s
 
 
+# 換成音檔的聲音 (ElevenLabs 生成, 已裁掉開頭的空白、調好音量)。音檔讀不到時退回 defs() 的合成音。
+const FILES := {
+	"knife": "res://assets/sfx/knife.wav",
+	"t_arrow": "res://assets/sfx/t_arrow.wav",
+	"t_cannon": "res://assets/sfx/t_cannon.wav",
+	"hit": "res://assets/sfx/hit.wav",
+	"kill": "res://assets/sfx/kill.wav",
+}
+
+
 static func all() -> Dictionary:
 	var out := {}
 	var d := defs()
 	for id in d:
-		out[id] = build(d[id])
+		var path: String = FILES.get(id, "")
+		out[id] = load(path) if path != "" and ResourceLoader.exists(path) else build(d[id])
 	return out
 
 
