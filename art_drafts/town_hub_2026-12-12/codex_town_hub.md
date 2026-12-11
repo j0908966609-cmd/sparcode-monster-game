@@ -1,0 +1,231 @@
+# 給 Codex：局外養成畫面大改版「王城一覽」（2026-12-12）
+
+子軒 12/12 提出，**還沒做**。這份是交給 Codex 的工作說明加生圖提示詞。決定本身記在 `docs/決策紀錄.md` 的 D-045（已確認）。
+
+- 草稿圖：同資料夾的 `sketch.jpg`（子軒手畫）。**照這張的構圖做。**
+- 氣氛參考：子軒給的 Darkest Dungeon 城鎮畫面。只參考「一張畫面就是整個城鎮、建築直接點」的做法和黃昏、陰暗的氣氛；**不照抄它的建築、角色、介面、配色和構圖**，那張圖有版權，所以不放進 repo。
+
+---
+
+## 一、要做成什麼樣子（給 Codex 讀）
+
+現在的王城（`view/town.gd`）是國王左右走、走到建築前按 W。改成：
+
+1. **一張畫面就是整個王城**，不用走動、鏡頭不動。畫面 1280×800。
+2. **構圖照草稿**（單點透視，像站在城外大路上往裡看）：
+   - **遠景正中間：城堡**，在很遠的小山丘上，是一條大路的盡頭。只是背景，不能點。
+   - **左邊地平線：城牆**，從左邊斜斜往城堡延伸。是可以升級的「城牆」。
+   - **中間：一條大路**，從畫面最下方往城堡收窄。路上停著**出征用的戰車**（草稿裡路中間的小圓頂），點它 = 原本的「城門」頁（出征）。
+   - **左邊近景：房子**：鐵匠鋪（最近、最大）、酒館（中間）、收容所（較遠）。
+   - **右邊近景（草稿寫「其它」）**：戰車工坊（最近、最大）、採石場（中間，子軒說的「礦場」就是這個）、伐木場（較遠）。
+3. **滑鼠直接點建築**：
+   - 移到建築上：建築外圍亮一圈邊、旁邊出現名字。判定用轉好的像素圖透明度（點到透明的地方不算）。
+   - 點酒館、鐵匠鋪、收容所、戰車 → 打開原本的選單頁（`shop`、`smith`、`shelter`、`gate`），內容不改。
+   - 點伐木場、採石場、戰車工坊、城牆 → 右側出現一個面板：目前等級、效果（`D.TOWN_BUILDS[id].note`）、下一級要多少木頭和石頭、「蓋」或「升級」按鈕。錢不夠按鈕變灰、按了有拒絕音效。升級後建築的圖馬上換成下一級。
+   - 收容所沒開放時（`shut()`）畫成釘了木板的樣子，點了顯示「在野外救回第一個人之後開放」。
+4. **鍵盤和手把一樣能用**（兩人同機玩，不能只有滑鼠）：←→／A D／搖桿在建築之間依序切換（左邊由近到遠 → 戰車 → 右邊由遠到近），W／E／Enter／空白／手把 A 確定，Esc 開選單。被選中的建築和滑鼠移上去的效果一樣。
+5. **畫面最下面一條資源列**：獸骨、木頭、石頭、救回的國民數，正中間一個大的「出征」按鈕（= 點戰車）。左上保留標題「王城」和一句世界觀。不要做右側英雄名單。
+6. **一點點動態**（程式畫，不另外生圖）：窗戶的火光微微閃、煙囪冒煙、天上的雲慢慢飄。不要多。
+7. 設定裡「素材圖」關掉時：照同一份位置表畫色塊和名字，照樣能點、能升級。
+
+**不改的東西**：建築的價格、效果、等級上限（`data.gd` 的 `TOWN_BUILDS`）、`logic/meta.gd` 的升級邏輯、各選單頁的內容。不改玩法和數值。
+
+---
+
+## 二、生圖流程（照專案原本的做法：Codex 先生一般圖，再用專案的程式轉成像素）
+
+### 1. 先只生一張總圖，給兩位成員看
+
+先生 `hub_master`（全部建築都滿級的完整畫面），**放進 PR、停下來，等子軒和凱昀說可以再往下做**。構圖錯了後面全部要重來，所以這張先確認。
+
+### 2. 總圖通過後，生背景和每棟建築
+
+- 背景 `hub_backdrop`：同一張畫面，但把所有可以點的東西（建築、城牆、戰車）拿掉，那些位置是空地或泥地。不透明。
+- 每棟建築每一級各一張，洋紅底（#FF00FF），**生圖時把 `hub_master` 當參考圖附上**，照它在總圖裡的位置、角度、大小、光線畫，才會和背景接得起來。
+- 「Lv0」是還沒蓋的空地：幾根木樁、繩子、一點建材。
+
+### 3. 轉成像素
+
+用 `art_drafts/codex_convert.py`，這次要先小改它（預設行為不能變，原本 v2 的 209 項照樣能轉）：
+
+- 加參數 `--prompts <md 檔>`：從指定的提示詞檔讀大小。不給就照舊讀 `codex_prompts_v2_2026-12-11.md`。這份檔的每條格式和 v2 一樣，程式可以直接讀。
+- 加參數 `--extra-palette <json>`：在原本的調色盤後面多加幾色。這次用 `art_drafts/town_hub_2026-12-12/palette_hub.json`（Codex 自己建，**最多 24 色**，只放黃昏天空的暗紅、橘、深紫和窗戶火光的暖黃；其他顏色一律用原本那組，畫風才會和遊戲其他地方一樣）。
+- 檔名 `hub_backdrop` 和 `ground_*` 一樣不去背、整張填滿。
+- 執行：`python3 art_drafts/codex_convert.py <Codex 圖資料夾> art_drafts/town_hub_2026-12-12/pixel --prompts art_drafts/town_hub_2026-12-12/codex_town_hub.md --extra-palette art_drafts/town_hub_2026-12-12/palette_hub.json`
+- 原本的檢查（大小、沒有半透明、沒有調色盤以外的顏色）照舊要過。
+
+### 4. 像素大小怎麼算（這次例外）
+
+這張是有遠近的風景，不套「1 格 32 像素 = 1.6 公尺」的規則。改成：
+
+- **整個畫面用 640×400 像素畫，遊戲裡放大 2 倍**（最近鄰、不模糊）變成 1280×800。背景和每棟建築都在這個 640×400 的座標裡，所以整張畫面每個像素一樣粗。
+- 下面「位置」是建築**底部中間**在 640×400 裡的座標。是起點，看了 `hub_master` 之後可以照總圖調整，調完把表更新。
+- 位置表放 `data.gd`（只放資料：id、位置、圖檔前綴、幾級），`view/town.gd` 讀它。
+
+| 建築 | id | 圖檔 | 每張大小 | 底部中間位置 | 幾張 |
+|---|---|---|---|---|---|
+| 城牆 | 城牆 | `hub_wall_lv0`～`lv3` | 256×72 | (150, 190) | 4 |
+| 戰車（出征） | 城門 | `hub_wagon` | 112×72 | (325, 345) | 1 |
+| 鐵匠鋪 | 鐵匠鋪 | `hub_smith` | 176×160 | (95, 398) | 1 |
+| 酒館 | 酒館 | `hub_tavern` | 144×128 | (190, 300) | 1 |
+| 收容所 | 收容所 | `hub_shelter_shut`、`hub_shelter` | 112×104 | (240, 228) | 2 |
+| 戰車工坊 | 戰車工坊 | `hub_workshop_lv0`～`lv4` | 192×160 | (540, 398) | 5 |
+| 採石場 | 採石場 | `hub_quarry_lv0`～`lv3` | 144×120 | (455, 300) | 4 |
+| 伐木場 | 伐木場 | `hub_lumberyard_lv0`～`lv3` | 112×104 | (405, 228) | 4 |
+
+（戰車工坊價格有 4 級，所以 Lv0～Lv4 共 5 張；其他照 `TOWN_BUILDS` 的價格數量 +1。）
+
+---
+
+## 三、每張圖的提示詞
+
+格式和 v2 一樣：`英文檔名｜中文｜轉成 W×H 像素｜生圖比例`。每條都已經包含下面的共用風格，不用另外貼。
+
+共用風格（這組全部一樣）：
+
+```
+Art style shared by every image in this set (keep it identical): dark-fantasy hand-painted 2D game art of a ruined frontier kingdom at dusk, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), thick crisp near-black outlines, heavy dark silhouettes, muted earthy palette (warm brown, slate grey, dusty ochre, moss green) under a deep crimson-orange sunset sky, warm amber light glowing from windows and doors, a little dark purple and sickly teal only for things touched by the dark tide, the sunset light comes from behind the castle in the far center so buildings have a warm rim light on the edges facing the center and dark fronts, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text, no characters or people.
+```
+
+透視（這組全部一樣）：
+
+```
+One-point perspective: the viewer stands on a wide dirt road outside the town at about two meters height, looking straight down the road; the road runs from the bottom center of the image to a castle on a distant hill at the vanishing point in the upper center.
+```
+
+### 先生這一張（不轉像素，給成員確認構圖）
+
+hub_master｜總圖（所有建築滿級）｜不轉，只給人看｜16:10
+
+```
+A wide game hub scene of a whole small royal town in one image, 16:10, as large as possible. One-point perspective: the viewer stands on a wide dirt road outside the town at about two meters height, looking straight down the road; the road runs from the bottom center of the image to a castle on a distant hill at the vanishing point in the upper center. Far center: a tall dark castle with several towers on a hill, small because it is very far away, silhouetted against the sunset. Left horizon: a long stone town wall with battlements and a small tower, running diagonally from the left edge toward the castle. Middle of the road, in the lower half: a parked armored war wagon, ready to leave. Left side of the road, from near to far: a large blacksmith with a glowing forge and anvil at the bottom left corner, a two-storey tavern with lit windows and a hanging sign without letters, a small stone shelter with an arched door. Right side of the road, from far to near: a lumber yard with log piles and a water-powered saw, a stone quarry with a wooden crane and stone blocks, and at the bottom right corner a large barn-like wagon workshop with a half-built armored wagon inside. Every building stands clearly apart with a little empty ground around it, so each one can be cut out and clicked on its own; nothing overlaps another building. Dead trees and broken fences between buildings, low fog near the castle. Art style shared by every image in this set (keep it identical): dark-fantasy hand-painted 2D game art of a ruined frontier kingdom at dusk, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), thick crisp near-black outlines, heavy dark silhouettes, muted earthy palette (warm brown, slate grey, dusty ochre, moss green) under a deep crimson-orange sunset sky, warm amber light glowing from windows and doors, a little dark purple and sickly teal only for things touched by the dark tide, the sunset light comes from behind the castle in the far center so buildings have a warm rim light on the edges facing the center and dark fronts, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text, no characters or people. It will be shrunk to 640×400 pixels: keep shapes big and readable.
+```
+
+### 總圖通過後再生下面這些（每張都附上 `hub_master` 當參考圖）
+
+hub_backdrop｜背景（不含可以點的東西）｜轉成 640×400 像素｜16:10
+
+```
+The exact same scene, camera and lighting as the reference image, but with every clickable thing removed: no town wall on the left horizon, no war wagon on the road, no blacksmith, tavern, shelter, lumber yard, quarry or workshop. Where they stood there is flat bare ground, mud and a few stones, so buildings can be placed on top later. Keep the castle on the distant hill, the sunset sky, the road, the dead trees, the fences and the fog. Fill the whole canvas, no transparent or magenta areas. [共用風格] It will be shrunk to 640×400 pixels: keep shapes big and readable.
+```
+
+以下每條結尾都要加：`[共用風格] Drawn from exactly the same camera position, perspective and lighting as this building has in the reference image, the building alone, nothing else. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image. It will be shrunk to W×H pixels: every detail must still be at least one thirtieth of the image wide.`（W×H 換成那條的大小。Codex 實際下提示詞時把 `[共用風格]` 換成上面那段英文。）
+
+hub_wall_lv0｜城牆 Lv0（還沒蓋）｜轉成 256×72 像素｜32:9
+```
+The left-horizon town wall position from the reference image, not built yet: a line of broken old foundation stones, a few wooden stakes and a rope, running diagonally toward the castle.
+```
+hub_wall_lv1｜城牆 Lv1｜轉成 256×72 像素｜32:9
+```
+The left-horizon town wall from the reference image at level 1: a simple sharpened wooden palisade running diagonally toward the castle.
+```
+hub_wall_lv2｜城牆 Lv2｜轉成 256×72 像素｜32:9
+```
+The left-horizon town wall from the reference image at level 2: a plain grey stone wall running diagonally toward the castle.
+```
+hub_wall_lv3｜城牆 Lv3｜轉成 256×72 像素｜32:9
+```
+The left-horizon town wall from the reference image at level 3: a thick stone wall with battlements and one small watch tower with a torch, running diagonally toward the castle.
+```
+hub_wagon｜出征的戰車｜轉成 112×72 像素｜14:9
+```
+The armored war wagon parked in the middle of the road from the reference image, seen from behind and a little above, a lantern hanging on it, ready to leave.
+```
+hub_smith｜鐵匠鋪｜轉成 176×160 像素｜11:10
+```
+The blacksmith at the bottom left corner of the reference image: a timber and stone building with an open front, a glowing orange forge, an anvil and a rack of weapons, a chimney with a red glow.
+```
+hub_tavern｜酒館｜轉成 144×128 像素｜9:8
+```
+The two-storey tavern on the left side of the road from the reference image, warm lit windows, a hanging wooden sign with a mug shape and no letters, a barrel by the door.
+```
+hub_shelter_shut｜收容所（還沒開放）｜轉成 112×104 像素｜14:13
+```
+The small stone shelter with an arched door on the left side of the road from the reference image, closed and abandoned: the door and windows boarded up with planks, no light inside.
+```
+hub_shelter｜收容所（開放）｜轉成 112×104 像素｜14:13
+```
+The small stone shelter with an arched door on the left side of the road from the reference image, open and lived in: door open with warm light inside, a small cooking fire and bedrolls in front.
+```
+hub_workshop_lv0｜戰車工坊 Lv0（還沒蓋）｜轉成 192×160 像素｜6:5
+```
+The wagon workshop position at the bottom right corner of the reference image, not built yet: an empty muddy plot with wooden stakes, a rope, a broken wagon wheel and a small pile of planks.
+```
+hub_workshop_lv1｜戰車工坊 Lv1｜轉成 192×160 像素｜6:5
+```
+The wagon workshop at the bottom right corner of the reference image at level 1: a small open timber shed with a wagon wheel and tools.
+```
+hub_workshop_lv2｜戰車工坊 Lv2｜轉成 192×160 像素｜6:5
+```
+The wagon workshop at the bottom right corner of the reference image at level 2: a bigger timber shed with a small forge and a wagon frame.
+```
+hub_workshop_lv3｜戰車工坊 Lv3｜轉成 192×160 像素｜6:5
+```
+The wagon workshop at the bottom right corner of the reference image at level 3: a barn-like workshop with a stone base, a forge and a half-built armored wagon inside.
+```
+hub_workshop_lv4｜戰車工坊 Lv4｜轉成 192×160 像素｜6:5
+```
+The wagon workshop at the bottom right corner of the reference image at level 4: a large fortified workshop with iron-banded doors, a crane, banners without symbols, and a finished armored wagon inside.
+```
+hub_quarry_lv0｜採石場 Lv0（還沒蓋）｜轉成 144×120 像素｜6:5
+```
+The stone quarry position on the right side of the road from the reference image, not built yet: a bare rock outcrop with wooden stakes and a rope.
+```
+hub_quarry_lv1｜採石場 Lv1｜轉成 144×120 像素｜6:5
+```
+The stone quarry on the right side of the road from the reference image at level 1: a shallow cut in a rock face with a few stone blocks and a pickaxe.
+```
+hub_quarry_lv2｜採石場 Lv2｜轉成 144×120 像素｜6:5
+```
+The stone quarry on the right side of the road from the reference image at level 2: a deeper cut with a wooden crane lifting a stone block.
+```
+hub_quarry_lv3｜採石場 Lv3｜轉成 144×120 像素｜6:5
+```
+The stone quarry on the right side of the road from the reference image at level 3: a big stepped quarry with a wooden crane, a stone yard and a loaded cart, a lantern on a post.
+```
+hub_lumberyard_lv0｜伐木場 Lv0（還沒蓋）｜轉成 112×104 像素｜14:13
+```
+The lumber yard position on the right side of the road from the reference image, not built yet: tree stumps, wooden stakes and a rope.
+```
+hub_lumberyard_lv1｜伐木場 Lv1｜轉成 112×104 像素｜14:13
+```
+The lumber yard on the right side of the road from the reference image at level 1: a sawhorse, a small pile of logs and an axe in a stump.
+```
+hub_lumberyard_lv2｜伐木場 Lv2｜轉成 112×104 像素｜14:13
+```
+The lumber yard on the right side of the road from the reference image at level 2: a small open shed, a saw pit and bigger log piles.
+```
+hub_lumberyard_lv3｜伐木場 Lv3｜轉成 112×104 像素｜14:13
+```
+The lumber yard on the right side of the road from the reference image at level 3: a water-powered saw building with a wheel, stacked planks and log piles.
+```
+
+---
+
+## 四、交給 Codex 的工作順序
+
+照 `AGENTS.md` 和 `docs/協作流程.md`（從最新 `main` 開分支、先開 Draft PR 認領、PR 第一段寫「白話說明」、改到畫面要寫清楚）。分兩個 PR：
+
+**PR A：美術（`art_drafts/town_hub_2026-12-12/`）**
+1. 生 `hub_master`，放進 `art_drafts/town_hub_2026-12-12/source/`，開 Draft PR，**停下來等兩位成員確認構圖**。
+2. 通過後生其他 26 張（放 `source/`），建 `palette_hub.json`，改 `codex_convert.py`（加 `--prompts`、`--extra-palette`、`hub_backdrop` 不去背），轉到 `pixel/`。
+3. 用轉好的圖照位置表拼一張全部滿級的 `pixel/preview_max.png` 和一張全部 Lv0 的 `pixel/preview_lv0.png`（放大 2 倍），確認建築和背景接得起來、沒有互相蓋住。不對就調位置表或重生那一張。
+4. 確認原本 v2 的轉換沒有被改壞（拿 v2 已有的一兩張圖再轉一次，結果要一樣）。
+
+**PR B：程式（PR A 合併後）**
+1. 把轉好的圖搬到 `assets/` 的王城資料夾，位置表放 `data.gd`。
+2. 改寫 `view/town.gd` 成上面「一、」說的畫面：拿掉國王走動，改成點建築、鍵盤手把切換、右側升級面板、下方資源列和出征按鈕。`game.gd` 只改和進出王城有關的部分。
+3. `logic/`、`sim.gd` 不用動；升級照舊呼叫 `Meta.build()`、`Meta.build_cost()`。
+4. 測試：`tests/run_tests.gd` 加檢查「`TOWN_BUILDS` 每一棟和四個選單建築在位置表裡都有、每棟的圖張數 = 價格數 + 1」。`tests/test_scene.gd` 照按鈕上的字找按鈕，改了字要一起改。跑到 `failed: 0`、模擬指紋不變。
+5. 實際開遊戲截圖：滑鼠移到每棟建築、點開每個選單、升級一棟、鍵盤和手把切換，都要正常。截圖放 PR。
+
+**注意**
+- 正在做、會碰到相近東西的 PR：#155（凱昀，野外地面美術，`view/draw.gd`）、#171、#191（子軒，`art_drafts/` 其他資料夾）。這次只動 `art_drafts/town_hub_2026-12-12/`、`codex_convert.py`、`view/town.gd`、`data.gd` 新增的位置表、`game.gd` 和王城有關的地方，不要碰它們的檔案。
+- 舊的 v2 提示詞裡 `town_lumberyard` 等四張（俯視版的王城建築）這次不用了，不要刪，留著。
+
+## 五、等子軒確認的地方（Claude 先照這樣假設）
+
+1. 草稿路中間的小圓頂當成「出征的戰車」，點它出征。
+2. 遠方的城堡只是背景，不能點。
+3. 「礦場」就是現在的採石場，不另外加新建築。
+4. 拿掉國王走動（D-025 裡「可以走動的王城」那部分），D-045 已確認。
