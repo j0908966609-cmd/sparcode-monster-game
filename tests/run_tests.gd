@@ -1873,7 +1873,14 @@ func check_sprites() -> void:
 	var decor := {}
 	for i in Sprites.DECOR.size():
 		decor[i] = Sprites.DECOR[i]
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor}
+	var field := {"破屋": Sprites.RUIN_V2}  # V2 野外: 每張地圖的樹、裝飾都要在圖裡面
+	for m in D.MAPS:
+		check(Sprites.TREES.has(m) and Sprites.DECOR_BY_MAP.has(m), "%s有自己的樹和路邊裝飾" % m)
+		for i in Sprites.TREES.get(m, []).size():
+			field["%s樹%d" % [m, i]] = Sprites.TREES[m][i]
+		for i in Sprites.DECOR_BY_MAP.get(m, []).size():
+			field["%s裝飾%d" % [m, i]] = Sprites.DECOR_BY_MAP[m][i]
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor, "野外": field}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
