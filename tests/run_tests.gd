@@ -1869,11 +1869,11 @@ func check_sprites() -> void:
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
 			pixels[id] = image.get_size()
-	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "進化塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
 	var decor := {}
 	for i in Sprites.DECOR.size():
 		decor[i] = Sprites.DECOR[i]
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "塔身": {"塔身": Sprites.TOWER_BASE, "墊高": Sprites.TOWER_RAISE}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "旋斧": {"旋斧": Sprites.AXE}, "裝飾": decor}
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "旋斧": {"旋斧": Sprites.AXE}, "裝飾": decor}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
@@ -1885,6 +1885,11 @@ func check_sprites() -> void:
 			else:
 				inside = sizes.has(img.sheet) and img.cell.x >= 0 and img.cell.y >= 0 and img.cell.x < sizes[img.sheet].x and img.cell.y < sizes[img.sheet].y
 			check(inside and int(img.scale) >= 1, "素材對照表的格子在圖裡面: %s %s" % [group, id])
+	for w in D.WEAPONS:
+		check(Sprites.WEAPON_ICON_FILES.has(w), "%s有 V2 圖示" % w)
+	for w in Sprites.WEAPON_ICON_FILES:
+		for end in ["", "_evo"]:
+			check(Sprites.SHEETS.has("v2_icon_" + Sprites.WEAPON_ICON_FILES[w] + end), "%s的圖示檔有登記 %s" % [w, end])
 	for id in Sprites.ENEMIES:
 		var img: Dictionary = Sprites.ENEMIES[id]
 		var across: float = Sprites.side(img)
