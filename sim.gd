@@ -141,6 +141,7 @@ var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (�
 var sounds: Array[String] = []
 var quake := 0.0
 var hero_hit := 0.0
+var guard := 0.0  # 復活後還剩幾秒不會受傷 (D-042 提議中)
 var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒數
 
 
@@ -187,6 +188,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	hero_hp = hero_max
 	hero_speed = D.HEROES[hero_kind].speed
 	down = 0.0
+	guard = 0.0
 	carried = 0
 	magnet = D.MAGNET
 	power = 1.0
@@ -431,7 +433,7 @@ func offer(p: int) -> Array[String]:
 
 # ---- 同螢幕多人 (D-019 提議中) ----
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
-const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks"]
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard"]
 const MAX_PARTY := 4
 const PARTY_HP := 0.25  # 每多一人, 怪的血量 +25% (D-041 提議中, 原本 +50%: 兩人簡單的機器人 8 局全輸在第 3 晚)
 const PARTY_BEAST := 0.5  # D-041 提議中: 每多一人, 戰車血量 +50% (怪還是會一起咬同一台戰車)

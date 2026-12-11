@@ -34,6 +34,7 @@ const HEROES := {
 	"工兵": {"hp": 110.0, "speed": 205.0, "weapon": "十字弩", "passive": "築塔", "cost": 200, "note": "會蓋塔：一開始就有被動築塔，起始武器十字弩"},  # passive: 開局就有 1 級的被動 (佔一格被動欄)
 }
 const HERO_DOWN := 6.0
+const REVIVE_GUARD := 3.0  # D-042 提議中: 倒下後回到戰車旁邊, 這幾秒不會受傷 (不然一出來就被圍著的怪咬倒)
 const MAGNET := 70.0
 
 const TOWERS := {
