@@ -36,7 +36,8 @@ static func gather(s: Sim, delta: float) -> void:
 			c.hp -= 30.0 * delta
 			if c.hp <= 0.0:
 				s.crystals.erase(c)
-				s.sounds.append("crack")
+				var kind: String = c.get("kind", "")
+				s.sounds.append("chop" if kind == "樹" else "rock" if kind == "石" else "crack")  # 砍樹、敲石頭、敲碎晶簇各有自己的聲音
 				if c.get("kind", "") == "樹":  # D-025 提議中: 樹和石頭只給木頭、石頭 (這局結束帶回王城)
 					load_cargo(s, D.TREE_WOOD, 0)
 					continue

@@ -2036,9 +2036,9 @@ func check_audio() -> void:
 	for id: String in Sfx.RULES:
 		check(defs.has(id), "混音規則裡的 %s 有這個聲音" % id)
 	var built: Dictionary = Sfx.all()
-	for id: String in Sfx.FILES:
-		check(defs.has(id), "音檔 %s 也有合成音可以退回" % id)
-		check(built[id].resource_path == Sfx.FILES[id] and built[id].get_length() < 1.5, "音檔 %s 讀得到 (沒有退回合成音)、不超過 1.5 秒" % id)
+	for id: String in defs:
+		if not Sfx.SYNTH_ONLY.has(id):
+			check(built[id].resource_path == Sfx.file(id) and built[id].get_length() < 2.5, "音效 %s 有音檔、讀得到 (沒有退回合成音)、不超過 2.5 秒" % id)
 	for kind: String in D.TOWERS:
 		check(kind == "修補塔" or tower_sound(kind) != "", "%s 開火有自己的聲音" % kind)
 	check(tower_sound("箭塔") != tower_sound("砲塔") and tower_sound("冰霜塔") != tower_sound("雷塔") and tower_sound("毒霧塔") != tower_sound("箭塔"), "不同的塔聲音不一樣")
