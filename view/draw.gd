@@ -109,7 +109,9 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		g.draw_string(font, at + Vector2(-30, -26), t.who, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, Color("7fe0ff"))
 		return
 	if t.kind == "破屋":
-		if Sprites.sheet("town") != null:
+		if g.sim.map == "王國平原" and Sprites.put_art(g, Sprites.RUINS[absi(int(at.x)) % Sprites.RUINS.size()], at + Vector2(0, 24)):
+			pass
+		elif Sprites.sheet("town") != null:
 			for part: Array in Sprites.RUIN:
 				Sprites.put(g, {"sheet": "town", "cell": part[0], "scale": 3}, at + part[1], false, Sprites.RUIN_TINT)
 			Sprites.put(g, Sprites.RUIN_DEBRIS, at + Vector2(62, 18))
@@ -136,6 +138,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 static func decor(g: Game, view: Rect2) -> void:
 	var gap := Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
+	var plains := g.sim.map == "王國平原"
 	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
 		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 			var h := absi(hash(Vector2i(cx, cy)))
@@ -144,12 +147,22 @@ static func decor(g: Game, view: Rect2) -> void:
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
 			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
-			var pic: Texture2D = Sprites.wild(h / 13) if g.sim.map == "王國平原" else null
-			if pic != null:  # 示範地圖的小物件: 原圖 1 像素 = 畫面 2 像素, 腳底在 at
-				var size := Vector2(pic.get_width(), pic.get_height()) * 2.0
-				g.draw_texture_rect(pic, Rect2((at - Vector2(size.x / 2.0, size.y)).round(), size), false)
-			else:
+			if Ground.in_water(at, 30.0):
+				continue
+			if not (plains and Sprites.put_art(g, Sprites.WILD[h / 13 % Sprites.WILD.size()], at)):
 				Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
+	if not plains:
+		return
+	gap = Sprites.LANDMARK_GAP  # 地標: 比較大、比較少; 鏡頭跟著戰車, 所以放在路兩側看得到的地方, 離水遠一點
+	for cx in range(floori((view.position.x - 120.0) / gap), ceili((view.end.x + 120.0) / gap)):
+		var h := absi(hash(Vector2i(cx, 17)))
+		if h % 100 >= Sprites.LANDMARK_CHANCE:
+			continue
+		var side := 1.0 if h / 7 % 2 == 0 else -1.0
+		var at := Vector2((cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0) * gap, road + side * (190.0 + 140.0 * float(h / 9700 % 89) / 89.0))
+		if Ground.in_water(at, 120.0):
+			continue
+		Sprites.put_art(g, Sprites.LANDMARKS[h / 13 % Sprites.LANDMARKS.size()], at)
 
 
 const DECOR_TINT := Color(0.72, 0.9, 0.7, 0.5)
