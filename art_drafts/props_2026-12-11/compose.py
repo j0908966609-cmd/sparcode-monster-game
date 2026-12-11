@@ -277,8 +277,10 @@ def grade_day(a):
     rays=np.clip(np.sin(t*38+noise(Wd,Hd,(4,3),22)*3)*1.4-0.6,0,1)*np.clip(1.1-(xx/Wd*0.7+yy/Hd*0.9),0,1)
     a=a+band(rays,3)[...,None]*np.array([11,8,2])   # 光束淡一點 (凱昀 12/11: 太明顯)
     W,din,dout=water_info(a)                                              # 水: 水面光紋、岸邊白浪、岸上濕痕
-    cs=caustic(Wd,Hd,41,22,0.92)*W*(din>2)                                 # 白天的水紋要很淡, 不然像一張網
-    a=a+cs[...,None]*np.array([70,90,95])*0.30
+    # 水紋用原圖水面本身的橫向波紋 (凱昀 12/11 選的這版); 白天波紋亮處是太陽的反光
+    lum0=a.mean(2); hp=lum0-ndimage.uniform_filter1d(lum0,7,axis=0)
+    glint=band(np.clip((hp-2)/8,0,1),3)*W*(din>1.5)
+    a=a*(1-glint[...,None]*0.55)+glint[...,None]*np.array([255,248,220])*0.55
     foam=W&(din<=1.5); a[foam]=a[foam]*0.55+np.array([215,235,235])*0.45
     wet=(~W)&(dout<=3); a[wet]*=0.82
     a=bloom(a,225,0.35)                                                   # 水面亮點、高光微微暈開
@@ -294,7 +296,7 @@ def grade_night(a):
     Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
     W,din,dout=water_info(a)
     light=np.zeros((Hd,Wd,3))+np.array([0.24,0.29,0.50])                 # 月光: 很暗的藍
-    light[W]=[0.30,0.50,0.62]                                           # 水面看得到原圖的波紋                                            # 水面偏青
+    light[W]=[0.26,0.33,0.52]                                           # 水面: 和地面一樣的月光, 稍微偏藍, 不發光
     lights=[(cx*T+(6 if n=='lantern_post' else 0),cy*T-spr(n).height*h,r,(1.25,0.78,0.42) if n!='lantern_post' else (1.15,0.85,0.5)) for n,cx,cy,r,h in LIGHTS]
     rnd=random.Random(5); flies=[]
     while len(flies)<30:                                                 # 螢火蟲: 河邊和林邊
@@ -311,27 +313,12 @@ def grade_night(a):
         a_*=(0.6+0.4*(noise(Wd,Hd,(Wd//6,Hd//2),7)>0.5))                  # 倒影被水波切成一段一段
         light+=a_[...,None]*np.array(c)*0.9
     a=a*light
-    # 水的磷光: 水紋發青光、零星的光點、岸邊一圈光帶, 光再往岸上暈一點
-    # 不用程式畫的水紋網 (凱昀 12/11: 晚上的水很醜) -> 讓原圖水面本身的波紋亮處發青光, 岸邊淺、中間深
-    lum0=BASE_N.mean(2); hp=lum0-ndimage.uniform_filter1d(lum0,7,axis=0)   # 原圖水面的波紋高光 (只取橫的波紋, 湖水圖上直的接縫線不發光)
-    wave=band(np.clip((hp-1.5)/7,0,1),3)*W
-    depth=band(np.clip(din/18,0,1),3)                                     # 離岸越遠越深
+    # 晚上的水不發光 (凱昀 12/11): 只看得到原圖的橫向波紋被月光照到的淡淡亮線, 離岸越遠越深
+    lum0=BASE_N.mean(2); hp=lum0-ndimage.uniform_filter1d(lum0,7,axis=0)
+    wave=band(np.clip((hp-2)/8,0,1),3)*W
+    depth=band(np.clip(din/18,0,1),3)
     a[W]=a[W]*(1-0.22*depth[W,None])
-    a+=wave[...,None]*np.array([30,150,150])*0.6
-    rng=np.random.default_rng(12); sp=W&(rng.random((Hd,Wd))<0.0008)
-    a[sp]=[150,255,230]; a[ndimage.binary_dilation(sp)&W&~sp]+=np.array([20,80,70])
-    shore=W&(din<=1); a[shore]=a[shore]*0.65+np.array([60,200,185])*0.35
-    spill=band(np.clip(1-dout/6,0,1),3)*(~W); a+=spill[...,None]*np.array([6,34,32])
-    spores=[]                                                            # 發光孢子: 水邊飄著的青色小光點
-    rnd2=random.Random(8)
-    while len(spores)<45:
-        x,y=rnd2.randrange(Wd),rnd2.randrange(Hd)
-        if 2<dout[y,x]<45: spores.append((x,y))
-    for x,y in spores:
-        d=np.hypot(xx[y-8:y+9,x-8:x+9]-x,yy[y-8:y+9,x-8:x+9]-y) if 8<=x<Wd-8 and 8<=y<Hd-8 else None
-        if d is None: continue
-        a[y-8:y+9,x-8:x+9]+=band(np.clip(1-d/8,0,1)**2,3)[...,None]*np.array([30,110,100])
-        a[y,x]=[190,255,240]
+    a+=wave[...,None]*np.array([22,30,40])
     for fx,fy in flies:                                                  # 螢火蟲本體: 2 像素亮點
         x,y=int(fx),int(fy); a[y:y+2,x:x+2]=[235,255,150]
     glow=np.zeros((Hd,Wd,3))                                             # 火光的柔光 (疊加)
