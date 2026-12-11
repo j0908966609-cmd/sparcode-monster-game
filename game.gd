@@ -817,6 +817,9 @@ func focus_moved(to: Control) -> void:  # 鍵盤或手把在按鈕之間移動; 
 func _input(event: InputEvent) -> void:
 	if not heard and event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventScreenTouch):
 		heard = true
+	# 王城一覽優先接滑鼠、鍵盤與手把；F2／Esc／Start 留給原有路由。
+	if is_instance_valid(town) and town.visible and not main_menu.visible and town.handle_input(event):
+		get_viewport().set_input_as_handled()
 
 
 func _draw() -> void:

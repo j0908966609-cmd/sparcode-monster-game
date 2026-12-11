@@ -1,10 +1,122 @@
 [
-  {"id":"城牆","pos":[128,310],"size":[256,144],"prefix":"hub_wall_lv","levels":4,"page":"","nav":3},
-  {"id":"收容所","pos":[247,226],"size":[96,88],"prefix":"hub_shelter","levels":2,"page":"shelter","nav":2},
-  {"id":"伐木場","pos":[526,249],"size":[192,120],"prefix":"hub_lumberyard_lv","levels":4,"page":"","nav":5},
-  {"id":"酒館","pos":[189,299],"size":[128,104],"prefix":"hub_tavern","levels":1,"page":"shop","nav":1},
-  {"id":"城門","pos":[72,312],"size":[112,128],"prefix":"hub_gate","levels":1,"page":"gate","nav":4},
-  {"id":"戰車工坊","pos":[396,326],"size":[128,104],"prefix":"hub_workshop_lv","levels":5,"page":"","nav":7},
-  {"id":"鐵匠鋪","pos":[251,377],"size":[176,120],"prefix":"hub_smith","levels":1,"page":"smith","nav":0},
-  {"id":"採石場","pos":[548,387],"size":[176,144],"prefix":"hub_quarry_lv","levels":4,"page":"","nav":6}
+  {
+    "id": "城牆",
+    "pos": [
+      128,
+      310
+    ],
+    "size": [
+      256,
+      144
+    ],
+    "prefix": "hub_wall_lv",
+    "levels": 4,
+    "page": "",
+    "nav": 3
+  },
+  {
+    "id": "收容所",
+    "pos": [
+      247,
+      226
+    ],
+    "size": [
+      96,
+      88
+    ],
+    "prefix": "hub_shelter",
+    "levels": 2,
+    "page": "shelter",
+    "nav": 2
+  },
+  {
+    "id": "伐木場",
+    "pos": [
+      526,
+      249
+    ],
+    "size": [
+      192,
+      120
+    ],
+    "prefix": "hub_lumberyard_lv",
+    "levels": 4,
+    "page": "",
+    "nav": 5
+  },
+  {
+    "id": "酒館",
+    "pos": [
+      189,
+      299
+    ],
+    "size": [
+      128,
+      104
+    ],
+    "prefix": "hub_tavern",
+    "levels": 1,
+    "page": "shop",
+    "nav": 1
+  },
+  {
+    "id": "城門",
+    "pos": [
+      72,
+      312
+    ],
+    "size": [
+      112,
+      128
+    ],
+    "prefix": "hub_gate",
+    "levels": 1,
+    "page": "gate",
+    "nav": 4
+  },
+  {
+    "id": "戰車工坊",
+    "pos": [
+      396,
+      326
+    ],
+    "size": [
+      128,
+      104
+    ],
+    "prefix": "hub_workshop_lv",
+    "levels": 5,
+    "page": "",
+    "nav": 7
+  },
+  {
+    "id": "鐵匠鋪",
+    "pos": [
+      251,
+      374
+    ],
+    "size": [
+      176,
+      120
+    ],
+    "prefix": "hub_smith",
+    "levels": 1,
+    "page": "smith",
+    "nav": 0
+  },
+  {
+    "id": "採石場",
+    "pos": [
+      548,
+      374
+    ],
+    "size": [
+      176,
+      144
+    ],
+    "prefix": "hub_quarry_lv",
+    "levels": 4,
+    "page": "",
+    "nav": 6
+  }
 ]

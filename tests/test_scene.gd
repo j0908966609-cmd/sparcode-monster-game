@@ -275,45 +275,178 @@ func back_to_town(label: String) -> void:
 	check(page() == "town", "%s: 回到城鎮 (在 %s)" % [label, page()])
 
 
-# 王城: 國王走到每棟建築前按互動鍵。沒開放、材料不夠、蓋得起、滿級都不能出錯
+# 真正送入 Viewport 的滑鼠／鍵盤／手把事件，避免只直接呼叫 use() 而漏掉路由。
+# headless實體視窗只有64×64，滑鼠以viewport座標push，避免再套一次canvas stretch。
+func hub_click(at: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	root.push_input(motion, true)
+	await frames(1)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.position = at
+		ev.global_position = at
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		root.push_input(ev, true)
+		await frames(2)
+
+
+func hub_pad(button: int) -> void:
+	for down in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.device = 0
+		ev.button_index = button
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await frames(2)
+
+
+# 沿公開的位置表找真正命中指定建築的像素，不硬編點位以掩蓋 alpha／重疊錯誤。
+func hub_hit_point(id: String) -> Vector2:
+	var rect: Rect2 = g.town.building_rect(id)
+	for y in range(int(rect.end.y) - 2, int(rect.position.y), -2):
+		for x in range(int(rect.position.x) + 1, int(rect.end.x), 2):
+			var p: Vector2 = g.town.native_to_screen(Vector2(x + 0.5, y + 0.5))
+			if g.town.hit_test(p) == id:
+				return p
+	check(false, "王城一覽: 有至少一個未被其他建築遮住的實心像素 " + id)
+	return Vector2(-1, -1)
+
+
+func hub_select_with_keys(id: String) -> void:
+	for i in D.TOWN_HUB_LAYOUT.size():
+		if g.town.near() == id:
+			return
+		await key(KEY_RIGHT)
+	check(g.town.near() == id, "王城一覽: 方向鍵可以巡覽到 " + id)
+
+
+# 王城一覽：點擊、巡覽、原有選單、升級價格／上限，以及關素材圖時的備援。
 func town_tests() -> void:
 	var town: Node = g.town
-	var sound_at := Time.get_ticks_msec()
-	for b in town.MENUS:
-		town.king = b[1]
-		check(town.near() == b[0], "王城: 走到%s前" % b[0])
-		town.use()
-		await frames(1)
-		var shut: bool = b[0] == "收容所"  # 還沒救到人, 進不去
-		check(page() == ("town" if shut else b[3]), "王城: %s%s (在 %s)" % [b[0], "還沒開放" if shut else "進得去", page()])
-		check(not shut or town.deny_until > sound_at, "王城: 進不去會閃紅字提示")
-		if not shut:
+	var old_sprites: bool = g.settings.sprites
+	g.settings.sprites = true
+	town.refresh()
+	await frames(3)
+	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+		var bottom: Vector2 = town.native_to_screen(entry.pos)
+		check(bottom.y < town.bar.position.y, "王城一覽: 底列不遮住建築 " + entry.id)
+	var menus := {"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith", "收容所": "shelter"}
+	for id: String in menus:
+		await hub_click(hub_hit_point(id))
+		var shut: bool = id == "收容所"
+		check(page() == ("town" if shut else menus[id]), "王城一覽: 滑鼠點%s開原選單或拒絕未開放建築 (在 %s)" % [id, page()])
+		if shut:
+			check(town.deny_until > Time.get_ticks_msec(), "王城一覽: 未救人時收容所有拒絕提示")
+		else:
 			await key(KEY_ESCAPE)
-			check(page() == "town", "王城: Esc 從%s回王城 (在 %s)" % [b[0], page()])
-	for id in D.TOWN_BUILDS:
-		town.king = D.TOWN_BUILDS[id].x
-		check(town.near() == id, "王城: 走到%s前" % id)
+			check(page() == "town", "王城一覽: Esc 從%s回王城" % id)
+	# 解救後，同一個位置真的能開收容所選單。
+	g.progress.rescued = ["獵戶"]
+	town.refresh()
+	await frames(1)
+	await hub_click(hub_hit_point("收容所"))
+	check(page() == "shelter", "王城一覽: 救回第一人後收容所開放")
+	await key(KEY_ESCAPE)
+	g.progress.rescued = []
+	town.refresh()
+
+	# 透明範圍不應因矩形包圍盒而攔截點擊。
+	var transparent := Vector2(-1, -1)
+	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+		var rect: Rect2 = town.building_rect(entry.id)
+		for p: Vector2 in [rect.position + Vector2.ONE, rect.position + Vector2(rect.size.x - 2, 1)]:
+			var screen: Vector2 = town.native_to_screen(p)
+			if town.hit_test(screen) == "":
+				transparent = screen
+				break
+		if transparent.x >= 0:
+			break
+	check(transparent.x >= 0, "王城一覽: 找得到建築矩形內未被遮住的透明角落")
+	if transparent.x >= 0:
+		var before: String = town.selected_id
+		await hub_click(transparent)
+		check(page() == "town" and town.selected_id == before, "王城一覽: 點透明角落不開選單也不改選取")
+
+	await hub_select_with_keys("城門")
+	var gate_id: String = town.selected_id
+	await key(KEY_RIGHT)
+	check(town.selected_id != gate_id, "王城一覽: 方向鍵真的換選取，沒有被 game 路由吞掉")
+	await key(KEY_LEFT)
+	check(town.selected_id == gate_id, "王城一覽: 方向鍵反向能回到原建築")
+	await key(KEY_ENTER)
+	check(page() == "gate", "王城一覽: Enter 開選中的城門")
+	await key(KEY_ESCAPE)
+	await hub_pad(JOY_BUTTON_DPAD_RIGHT)
+	check(town.selected_id != gate_id, "王城一覽: 手把方向鍵換選取")
+	await hub_pad(JOY_BUTTON_DPAD_LEFT)
+	check(town.selected_id == gate_id, "王城一覽: 手把方向鍵反向換回")
+	await hub_pad(JOY_BUTTON_A)
+	check(page() == "gate", "王城一覽: 手把 A 直接開城門，沒有只移動焦點")
+	await key(KEY_ESCAPE)
+	var axis := InputEventJoypadMotion.new()
+	axis.device = 0
+	axis.axis = JOY_AXIS_LEFT_X
+	axis.axis_value = 0.9
+	Input.parse_input_event(axis)
+	await frames(2)
+	check(town.selected_id != gate_id, "王城一覽: 手把左搖桿真的換選取")
+	axis.axis_value = 0.0
+	Input.parse_input_event(axis)
+	await frames(1)
+
+
+	for id: String in D.TOWN_BUILDS:
+		await hub_select_with_keys(id)
+		await key(KEY_ENTER)
+		check(town.panel_id == id and page() == "town", "王城一覽: 選%s只開升級面板" % id)
 		g.progress.wood = 0
 		g.progress.stone = 0
+		g.progress.build[id] = 0
+		town.refresh()
+		await frames(1)
+		check(town.upgrade_button.get_meta("unaffordable", false), "王城一覽: %s材料不足時按鈕是灰色狀態" % id)
 		town.deny_until = 0
-		town.use()
-		check(g.progress.build.get(id, 0) == 0 and town.deny_until > 0, "王城: 材料不夠蓋不了%s, 會閃紅字提示" % id)
+		await hub_click(town.upgrade_button.get_global_rect().get_center())
+		check(g.progress.build[id] == 0 and town.deny_until > Time.get_ticks_msec(), "王城一覽: %s不足時實際點擊不扣錢、有拒絕提示" % id)
 		g.progress.wood = 999
 		g.progress.stone = 999
+		town.refresh()
 		var top: int = D.TOWN_BUILDS[id].cost.size()
-		for i in top:
-			town.use()
-		check(g.progress.build.get(id, 0) == top and town.info.text.contains("木頭 %d" % g.progress.wood), "王城: %s蓋到滿級, 左上的材料數跟著變 (%s)" % [id, town.info.text.get_slice("\n", 0)])
+		for lv in top:
+			var cost: Array = Meta.build_cost(g.progress, id)
+			var wood_before: int = g.progress.wood
+			var stone_before: int = g.progress.stone
+			await hub_click(town.upgrade_button.get_global_rect().get_center())
+			check(g.progress.build[id] == lv + 1 and g.progress.wood == wood_before - cost[0] and g.progress.stone == stone_before - cost[1], "王城一覽: %s第%d級按原價格建造／升級" % [id, lv + 1])
+			check(town.info.text.contains("木頭 %d" % g.progress.wood), "王城一覽: 升級後資源列即時更新")
+		var wood_at_top: int = g.progress.wood
+		var stone_at_top: int = g.progress.stone
 		town.deny_until = 0
-		town.use()
-		check(g.progress.build[id] == top and town.deny_until > 0, "王城: %s滿級後不能再升" % id)
-	no_errors("王城走一圈")
+		await hub_click(town.upgrade_button.get_global_rect().get_center())
+		check(g.progress.build[id] == top and g.progress.wood == wood_at_top and g.progress.stone == stone_at_top and town.deny_until > Time.get_ticks_msec(), "王城一覽: %s滿級不再扣款、有拒絕提示" % id)
+
+	# 備援色塊仍能被真滑鼠點到，且走原本頁面。
+	g.settings.sprites = false
+	town.refresh()
+	await frames(2)
+	await hub_select_with_keys("城門")
+	await key(KEY_ENTER)
+	check(page() == "gate", "王城一覽: 關素材圖後鍵盤仍能出征")
+	await key(KEY_ESCAPE)
+	await hub_click(hub_hit_point("鐵匠鋪"))
+	check(page() == "smith", "王城一覽: 關素材圖後色塊仍可直接點選")
+	await key(KEY_ESCAPE)
+	g.settings.sprites = old_sprites
 	g.progress.wood = 0
 	g.progress.stone = 0
 	g.progress.build = {}
+	g.progress.rescued = []
 	g.save_progress()
-	town.king = town.MENUS[0][1]
-
+	town.refresh()
+	no_errors("王城一覽：真輸入事件、透明命中、升級與備援")
 
 func _initialize() -> void:
 	OS.add_logger(catcher)

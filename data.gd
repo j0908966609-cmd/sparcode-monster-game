@@ -327,6 +327,19 @@ const TOWN_BUILDS := {
 	"戰車工坊": {"x": 2230.0, "cost": [[30, 20], [60, 45], [100, 80], [160, 130]], "note": "戰車升一級（最高 Lv5）：戰車血量 +10%、受到的傷害 -5%、馬車多裝 30 木頭和石頭；升到 Lv2、Lv4 各多一個塔位"},
 	"城牆": {"x": 2580.0, "cost": [[20, 20], [40, 40], [80, 80]], "note": "出征時戰車血量 +10%／級"},
 }
+# 王城一覽（D-045）：640×400 原生像素座標，pos 為建築底部中心。
+# nav 是巡覽順序；levels 包含 Lv0，收容所的兩張是開放／未開放狀態。
+const TOWN_HUB_LAYOUT := [
+	{"id": "城牆", "pos": Vector2(128, 310), "size": Vector2(256, 144), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
+	{"id": "收容所", "pos": Vector2(247, 226), "size": Vector2(96, 88), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
+	{"id": "伐木場", "pos": Vector2(526, 249), "size": Vector2(192, 120), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
+	{"id": "酒館", "pos": Vector2(189, 299), "size": Vector2(128, 104), "prefix": "hub_tavern", "levels": 1, "page": "shop", "nav": 1},
+	{"id": "城門", "pos": Vector2(72, 312), "size": Vector2(112, 128), "prefix": "hub_gate", "levels": 1, "page": "gate", "nav": 4},
+	{"id": "戰車工坊", "pos": Vector2(396, 326), "size": Vector2(128, 104), "prefix": "hub_workshop_lv", "levels": 5, "page": "", "nav": 7},
+	{"id": "鐵匠鋪", "pos": Vector2(251, 374), "size": Vector2(176, 120), "prefix": "hub_smith", "levels": 1, "page": "smith", "nav": 0},
+	{"id": "採石場", "pos": Vector2(548, 374), "size": Vector2(176, 144), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
+]
+
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
 const WAGON_HP := 0.1  # 每級巨獸血量 +10%
 const WAGON_ARMOR := 0.05  # 每級巨獸受到的傷害 -5%

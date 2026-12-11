@@ -1,36 +1,51 @@
 extends CanvasLayer
-# 王城 (D-025 提議中, 範本)：局外養成的畫面。國王在橫向的王城裡左右走動 (比畫面寬, 鏡頭跟著走)
-# 走到建築前按 W／↑／E／Enter／手把 A：
-#   城門、酒館、鐵匠鋪、收容所 → 進各自的選單 (和以前一樣)
-#   伐木場、採石場、城牆 → 用出征帶回的木頭、石頭蓋或升級 (價格、效果在 data.gd 的 TOWN_BUILDS)
-# 遊戲一打開就在這裡。
+# 王城一覽 (D-045): 固定全景、透明度點選；所有構圖資料讀 data.gd。
+# 素材關閉或缺圖時仍沿用相同位置、按鍵與升級邏輯。
 
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
-const PixelBox := preload("res://view/pixelbox.gd")
-const Sprites := preload("res://view/sprites.gd")  # 建築、地面、國王用素材包的格子拼 (設定的「素材圖」關著才畫色塊)
+const NATIVE_SIZE := Vector2(640, 400)
+const ASSET_DIR := "res://assets/town_hub/"
+const ACCEPT_KEYS := [KEY_W, KEY_UP, KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
+const BUILD_COLORS := {
+	"城門": Color("89715b"), "鐵匠鋪": Color("686271"), "酒館": Color("94694c"),
+	"收容所": Color("6f7956"), "戰車工坊": Color("8b6448"), "城牆": Color("73717b"),
+	"採石場": Color("8b8278"), "伐木場": Color("647350"),
+}
 
-# 名稱, 位置 x, 牆色, 選單頁
-const MENUS := [
-	["城門", 250.0, Color("6b5a48"), "gate"],
-	["酒館", 600.0, Color("8a5a3a"), "shop"],
-	["鐵匠鋪", 950.0, Color("5a5f6b"), "smith"],
-	["收容所", 1250.0, Color("5e6b4a"), "shelter"],
-]
-const SIZE := Vector2(190, 150)
-const SPEED := 460.0  # 國王走路速度
-const REACH := 110.0  # 離建築多近可以互動
-const USE_KEYS := [KEY_W, KEY_UP, KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
-
-var g: Node  # game.gd
+var g: Node
 var scene := Control.new()
-var info := Label.new()
-var king := 250.0  # 國王站在王城的哪裡 (x)
-var king_left := false
-var view_x := 0.0  # 畫面左邊對到王城的哪裡
-var deny_until := 0  # 錢不夠時提示變紅到這個時間 (毫秒)
-var labels: Array = []  # 建築名稱先記下來, 夜色蓋上去之後才寫, 字才不會被調暗
+var info := Label.new()  # 保留 game/menu/tests 使用的介面；現在位於底列。
+var selected_id := "城門"
+var hovered_id := ""
+var panel_id := ""
+var deny_until := 0
+var deny_text := ""
+var title := Label.new()
+var lore := Label.new()
+var bar := Panel.new()
+var nav_hint := Label.new()
+var depart_button := Button.new()
+var selection_label := Label.new()
+var notice := Label.new()
+var upgrade_panel := PanelContainer.new()
+var panel_title := Label.new()
+var panel_level := Label.new()
+var panel_note := Label.new()
+var panel_cost := Label.new()
+var upgrade_button := Button.new()
+var close_button := Button.new()
+var _textures: Dictionary = {}
+var _images: Dictionary = {}
+var _rims: Dictionary = {}
+var _nav: Array = []
+var _draw_order: Array = []
+var _time := 0.0
+var _stick_directions: Dictionary = {}
+var _stick_repeat: Dictionary = {}
+var _last_art := true
+var _last_progress := ""
 
 
 func _init(game: Node) -> void:
@@ -41,515 +56,563 @@ func _init(game: Node) -> void:
 
 func _ready() -> void:
 	scene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scene.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	scene.theme = UI.theme()
 	scene.draw.connect(paint)
+	scene.resized.connect(_layout)
 	add_child(scene)
+	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+		_nav.append(entry)
+		_draw_order.append(entry)
+	_nav.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.nav) < int(b.nav))
+	# layout 本身就是審閱過的遮擋順序（城牆最先、城門在酒館後），不可按 y 重排。
 
-	var title := Label.new()
-	title.text = "王城"  # D-020 提議中: 失落的王國
-	title.add_theme_font_size_override("font_size", UI.HUGE)
-	title.add_theme_color_override("font_color", Color("e0a84e"))
-	title.position = Vector2(24, 16)
-	scene.add_child(title)
-	var lore := Label.new()
-	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著戰車出征，帶回國民和木頭、石頭，重建王城。"
-	lore.add_theme_font_size_override("font_size", UI.SMALL)
-	lore.add_theme_color_override("font_color", Color("b8b0c8"))
-	lore.position = Vector2(124, 32)
-	scene.add_child(lore)
-	info.add_theme_font_size_override("font_size", UI.TEXT)
-	info.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.8), UI.BRONZE, 10.0))  # 像素框: 和戰鬥介面的面板一樣
-	info.add_theme_color_override("font_color", Color("f4ecd8"))
-	info.position = Vector2(20, 70)
-	scene.add_child(info)
-	var tip := Label.new()
-	tip.text = "A D 走動　　W 進去、蓋建築　　Esc 選單　　手把：搖桿走動、A 互動"
-	tip.add_theme_font_size_override("font_size", UI.SMALL)
-	tip.add_theme_color_override("font_color", Color("f4ecd8"))
-	tip.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.85), UI.LINE, 10.0))  # 字在草地上: 墊一塊深色的像素框才看得清楚
-	tip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 20)
-	tip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	scene.add_child(tip)
+	_label(title, "王城", UI.HUGE, UI.GOLD)
+	_label(lore, "失落的王國：派英雄跟著戰車出征，救回國民，重建王城。", UI.SMALL, UI.INK)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lore.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.96), UI.BRONZE, 8.0))
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	scene.add_child(bar)
+	_label(info, "", UI.SMALL, UI.INK, bar)
+	_label(nav_hint, "← →／A D／搖桿：選建築\nW／E／Enter／A：確定　Esc：選單", UI.SMALL, UI.DIM, bar)
+	_button(depart_button, "出征", func() -> void: activate_id("城門"), bar)
+	UI.primary(depart_button)
+	_label(selection_label, "", UI.TEXT, UI.BRIGHT)
+	selection_label.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.9), UI.GOLD, 6.0))
+	selection_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	selection_label.visible = false
+	_label(notice, "", UI.SMALL, UI.BAD)
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.96), UI.BAD, 8.0))
+	notice.visible = false
+
+	upgrade_panel.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.97), UI.BRONZE, 16.0))
+	upgrade_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	scene.add_child(upgrade_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	upgrade_panel.add_child(column)
+	_label(panel_title, "", UI.HEAD, UI.GOLD, column)
+	_label(panel_level, "", UI.TEXT, UI.INK, column)
+	_label(panel_note, "", UI.SMALL, UI.INK, column)
+	panel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label(panel_cost, "", UI.TEXT, UI.INK, column)
+	panel_cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button(upgrade_button, "建造", upgrade_selected, column)
+	_button(close_button, "關閉", close_panel, column)
+	upgrade_panel.visible = false
+	_last_art = art()
+	_layout()
+	refresh()
+
+
+func _label(label: Label, text: String, size: int, color: Color, parent: Node = null) -> void:
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(parent if parent != null else scene).add_child(label)
+
+
+func _button(button: Button, text: String, callback: Callable, parent: Node) -> void:
+	button.text = text
+	button.add_theme_font_size_override("font_size", UI.TEXT)
+	button.focus_mode = Control.FOCUS_NONE  # 王城的鍵盤／手把由 handle_input 統一處理。
+	button.pressed.connect(callback)
+	parent.add_child(button)
+
+
+func _layout() -> void:
+	if not is_instance_valid(scene) or not is_instance_valid(bar):
+		return
+	var s := _viewport_size()
+	title.position = Vector2(24, 14)
+	lore.position = Vector2(124, 31)
+	lore.size = Vector2(maxf(100.0, s.x - 150.0), 40)
+	var bh := 50.0
+	bar.position = Vector2(0, s.y - bh)
+	bar.size = Vector2(s.x, bh)
+	info.position = Vector2(20, 4)
+	info.size = Vector2(s.x * 0.39 - 24.0, 44)
+	info.add_theme_font_size_override("font_size", 16)
+	depart_button.position = Vector2(s.x * 0.5 - 88.0, 5)
+	depart_button.size = Vector2(176, 40)
+	nav_hint.position = Vector2(s.x * 0.5 + 112.0, 5)
+	nav_hint.size = Vector2(maxf(100.0, s.x * 0.5 - 126.0), 42)
+	nav_hint.add_theme_font_size_override("font_size", 14)
+	var pw := minf(352.0, s.x * 0.42)
+	upgrade_panel.position = Vector2(s.x - pw - 20.0, 94.0)
+	upgrade_panel.size = Vector2(pw, 0)
+	panel_note.custom_minimum_size.x = pw - 32.0
+	panel_cost.custom_minimum_size.x = pw - 32.0
+	notice.position = Vector2(20, bar.position.y - 48.0)
+	notice.size = Vector2(s.x - 40.0, 42.0)
+	_update_selection_label()
+	scene.queue_redraw()
+
+
+func _viewport_size() -> Vector2:
+	return scene.size if scene.size.x > 0.0 and scene.size.y > 0.0 else get_viewport().get_visible_rect().size
+
+
+func hub_scale() -> float:
+	var s := _viewport_size()
+	return minf(s.x / NATIVE_SIZE.x, s.y / NATIVE_SIZE.y)
+
+
+func hub_origin() -> Vector2:
+	return ((_viewport_size() - NATIVE_SIZE * hub_scale()) * 0.5).floor()
+
+
+func native_to_screen(point: Vector2) -> Vector2:
+	return hub_origin() + point * hub_scale()
+
+
+func screen_to_native(point: Vector2) -> Vector2:
+	return (point - hub_origin()) / maxf(0.01, hub_scale())
+
+
+func entry_for(id: String) -> Dictionary:
+	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+		if entry.id == id:
+			return entry
+	return {}
+
+
+func building_rect(id: String) -> Rect2:
+	var entry := entry_for(id)
+	if entry.is_empty():
+		return Rect2()
+	var size: Vector2 = entry.size
+	return Rect2(Vector2(entry.pos) - Vector2(size.x * 0.5, size.y), size)
+
+
+func level(id: String) -> int:
+	var entry := entry_for(id)
+	if entry.is_empty() or not D.TOWN_BUILDS.has(id):
+		return 0
+	return clampi(int(g.progress.get("build", {}).get(id, 0)), 0, int(entry.levels) - 1)
+
+
+func sprite_name(id: String) -> String:
+	var entry := entry_for(id)
+	if entry.is_empty():
+		return ""
+	if id == "收容所" and shut(id):
+		return str(entry.prefix) + "_shut"
+	return str(entry.prefix) + str(level(id)) if D.TOWN_BUILDS.has(id) else str(entry.prefix)
+
+
+func _texture(name: String) -> Texture2D:
+	if not _textures.has(name):
+		var path := ASSET_DIR + name + ".png"
+		var image: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+		_textures[name] = image
+		if image != null:
+			var pixels := image.get_image()
+			if pixels.is_compressed():
+				pixels.decompress()
+			_images[name] = pixels
+	return _textures[name] as Texture2D
+
+
+func _rim(name: String) -> Texture2D:
+	if _rims.has(name):
+		return _rims[name] as Texture2D
+	var texture := _texture(name)
+	if texture == null:
+		return null
+	var source: Image = _images[name]
+	var result := Image.create(source.get_width() + 2, source.get_height() + 2, false, Image.FORMAT_RGBA8)
+	result.fill(Color.TRANSPARENT)
+	# 只擴張 alpha 邊界一個原生像素，沒有矩形的選取框。
+	for y in range(-1, source.get_height() + 1):
+		for x in range(-1, source.get_width() + 1):
+			if x >= 0 and y >= 0 and x < source.get_width() and y < source.get_height() and source.get_pixel(x, y).a > 0.0:
+				continue
+			var edge := false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var q := Vector2i(x + dx, y + dy)
+					if q.x >= 0 and q.y >= 0 and q.x < source.get_width() and q.y < source.get_height() and source.get_pixelv(q).a > 0.0:
+						edge = true
+			if edge:
+				result.set_pixel(x + 1, y + 1, UI.BRIGHT)
+	var rim := ImageTexture.create_from_image(result)
+	_rims[name] = rim
+	return rim
+
+
+# point 是 viewport 螢幕座標；由前景往後找，透明像素不攔住後面的建築。
+func hit_test(point: Vector2) -> String:
+	if _over_gui(point):
+		return ""
+	var local := screen_to_native(point)
+	for i in range(_draw_order.size() - 1, -1, -1):
+		var entry: Dictionary = _draw_order[i]
+		var rect := building_rect(entry.id)
+		if not rect.has_point(local):
+			continue
+		if not art():
+			return str(entry.id)
+		var name := sprite_name(entry.id)
+		if _texture(name) == null:
+			return str(entry.id)
+		var pixels: Image = _images[name]
+		var uv := (local - rect.position) / rect.size
+		var pixel := Vector2i(int(uv.x * pixels.get_width()), int(uv.y * pixels.get_height()))
+		if pixel.x >= 0 and pixel.y >= 0 and pixel.x < pixels.get_width() and pixel.y < pixels.get_height() and pixels.get_pixelv(pixel).a > 0.0:
+			return str(entry.id)
+	return ""
+
+
+func _menu_visible() -> bool:
+	return g.main_menu != null and g.main_menu.visible
+
+
+func art() -> bool:
+	return bool(g.settings.get("sprites", true))
 
 
 func open() -> void:
 	visible = true
+	close_panel()
+	if entry_for(selected_id).is_empty():
+		selected_id = "城門"
 	refresh()
 
 
 func refresh() -> void:
 	var p: Dictionary = g.progress
-	info.visible = true
-	info.text = "獸骨 %d　木頭 %d　石頭 %d" % [p.bones, p.get("wood", 0), p.get("stone", 0)] + ("　威脅等級 %d" % p.threat if p.threat > 0 else "") + "\n%d 人玩，按 F2 換人數" % g.players + ("\n" + g.pad_text() if g.players > 1 else "")  # 每個人的鍵在城門列
-	if not p.rescued.is_empty():  # D-018 提議中: 救回的人
-		info.text += "\n收容所住著：" + "、".join(PackedStringArray(p.rescued))
-	if p.citizens > 0:  # D-020 提議中
-		var jobs := PackedStringArray()
-		for job in D.JOBS:
-			jobs.append("%s %d" % [job, p.jobs.get(job, 0)])
-		info.text += "\n國民 %d 位（%s）" % [p.citizens, "、".join(jobs)]
+	info.text = "獸骨 %d　木頭 %d　石頭 %d\n救回國民 %d 位　%d 人玩（F2 更換）" % [p.get("bones", 0), p.get("wood", 0), p.get("stone", 0), p.get("citizens", 0), g.players]
+	info.visible = not _menu_visible()
+	_last_progress = _progress_stamp()
+	_update_panel()
+	_update_selection_label()
 	scene.queue_redraw()
 
 
-func _process(delta: float) -> void:
-	if not visible or g.main_menu.visible:
+func _progress_stamp() -> String:
+	# 只追蹤王城介面會顯示的資料；避免每幀重建 Label 及 StyleBox。
+	return str([g.progress.get("bones", 0), g.progress.get("wood", 0), g.progress.get("stone", 0), g.progress.get("citizens", 0), g.progress.get("build", {}), g.progress.get("rescued", []), g.players])
+
+
+func select(id: String) -> void:
+	if entry_for(id).is_empty():
 		return
-	var dir := float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
-	for pad in Input.get_connected_joypads():
-		dir += g.pad_move(pad).x
-	dir = clampf(dir, -1.0, 1.0)
-	if dir != 0.0:
-		king_left = dir < 0.0
-	king = clampf(king + dir * SPEED * delta, 60.0, D.TOWN_W - 60.0)
-	view_x = clampf(king - scene.size.x / 2.0, 0.0, maxf(0.0, D.TOWN_W - scene.size.x))
+	selected_id = id
+	hovered_id = ""
+	close_panel()
+	_update_selection_label()
 	scene.queue_redraw()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible or g.main_menu.visible or not event.is_pressed() or event.is_echo():
+func navigate(direction: int) -> void:
+	if _nav.is_empty():
 		return
-	var key := event as InputEventKey
-	var pad := event as InputEventJoypadButton
-	if key != null and key.physical_keycode in USE_KEYS or pad != null and pad.button_index == JOY_BUTTON_A:
-		use()
-		get_viewport().set_input_as_handled()
+	var index := -1
+	for i in _nav.size():
+		if _nav[i].id == selected_id:
+			index = i
+	select(str(_nav[posmod(index + direction, _nav.size())].id))
 
 
-# 國王旁邊的建築名稱 (最近的一棟); 沒有就是空字串
 func near() -> String:
-	var best := ""
-	var best_d := REACH
-	for b in MENUS:
-		if absf(b[1] - king) < best_d:
-			best = b[0]
-			best_d = absf(b[1] - king)
-	for id in D.TOWN_BUILDS:
-		if absf(D.TOWN_BUILDS[id].x - king) < best_d:
-			best = id
-			best_d = absf(D.TOWN_BUILDS[id].x - king)
-	return best
+	return selected_id
 
 
+# 鍵盤與手把的確定：先開面板，再按一次才建造／升級。
 func use() -> void:
-	var id := near()
-	if id == "":
+	if panel_id != "" and panel_id == selected_id:
+		upgrade_selected()
+	else:
+		activate_id(selected_id)
+
+
+func activate_id(id: String) -> void:
+	if entry_for(id).is_empty():
 		return
+	selected_id = id
 	if D.TOWN_BUILDS.has(id):
-		if Meta.build(g.progress, id):
-			g.save_progress()
-			g.play("build", 0.0)
-		else:
-			g.play("deny", 0.0)
-			deny_until = Time.get_ticks_msec() + 600
-		refresh()
+		panel_id = id
+		_update_panel()
+		_update_selection_label()
+		scene.queue_redraw()
 		return
+	close_panel()
 	if shut(id):
-		g.play("deny", 0.0)
-		deny_until = Time.get_ticks_msec() + 600
+		_deny("在野外救回第一個人之後開放")
 		return
-	info.visible = false  # 選單視窗會蓋到左上的資訊, 回王城時 refresh() 再打開
+	var entry := entry_for(id)
+	var page := str(entry.get("page", ""))
+	if page == "":
+		return
+	info.visible = false
+	selection_label.visible = false
 	g.main_menu.visible = true
-	for b in MENUS:
-		if b[0] == id:
-			g.main_menu.show_page(b[3])
+	g.main_menu.show_page(page)
 
 
-# 這棟建築還沒開放嗎。收容所 (D-018 提議中) 救回第一個人之後開放
 func shut(id: String) -> bool:
-	return id == "收容所" and g.progress.rescued.is_empty()
+	return id == "收容所" and g.progress.get("rescued", []).is_empty()
 
 
-# 國王站在旁邊時, 建築上方的提示
 func prompt(id: String) -> String:
+	if shut(id):
+		return "在野外救回第一個人之後開放"
 	if not D.TOWN_BUILDS.has(id):
-		return "尚未開放：在野外救回第一個人之後開放" if shut(id) else "W 進入%s" % id
-	var lv: int = g.progress.get("build", {}).get(id, 0)
+		return "進入%s" % id
+	var lv := level(id)
 	var cost := Meta.build_cost(g.progress, id)
-	var note: String = D.TOWN_BUILDS[id].note
 	if cost.is_empty():
-		return "%s Lv%d（已滿級）：%s" % [id, lv, note]
-	return "W %s%s：木頭 %d、石頭 %d\n%s" % ["蓋" if lv == 0 else "升級", id if lv == 0 else "%s 到 Lv%d" % [id, lv + 1], cost[0], cost[1], note]
+		return "%s Lv%d（已滿級）：%s" % [id, lv, D.TOWN_BUILDS[id].note]
+	return "%s%s：木頭 %d、石頭 %d\n%s" % ["建造" if lv == 0 else "升級", id, cost[0], cost[1], D.TOWN_BUILDS[id].note]
 
 
-func ground_y() -> float:
-	return scene.size.y * 0.72
+func _deny(text: String) -> void:
+	g.play("deny", 0.0)
+	deny_text = text
+	deny_until = Time.get_ticks_msec() + 2200
+	notice.text = text
+	notice.visible = true
+	scene.queue_redraw()
 
 
-func paint() -> void:
-	var s := scene.size
-	var font := ThemeDB.fallback_font
-	var gy := ground_y()
-	sky(s, gy)
-	scene.draw_rect(Rect2(0, gy, s.x, s.y - gy), Color("4d5e38"))  # 地面
-	var use_art := art()
-	if use_art:
-		var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
-		var x0 := -fmod(view_x, px) + px / 2.0
-		var row := 0
-		while gy + row * px < s.y:  # 最上面一排是路, 下面鋪草地
-			var x := x0
-			while x < s.x + px:
-				prop("路" if row == 0 else "草地", Vector2(x, gy + (row + 0.5) * px))
-				x += px
-			row += 1
-		lawn(s, gy + px)
-		var tx := 120.0
-		while tx < D.TOWN_W:  # 背景的樹
-			if absf(tx - view_x - s.x / 2.0) < s.x:
-				prop("大樹", Vector2(tx - view_x, gy - 96))
-				prop("大樹幹", Vector2(tx - view_x, gy - 32))
-			tx += 330.0
-	var here := near()
-	labels.clear()
-	if use_art:
-		lamps(gy, false)
-	for b in MENUS:
-		house(b[1] - view_x, b[2], shut(b[0]), b[0])
-	for id in D.TOWN_BUILDS:
-		var lv: int = g.progress.get("build", {}).get(id, 0)
-		var x: float = D.TOWN_BUILDS[id].x - view_x
-		if lv == 0:
-			plot(x, id)
-		elif id == "城牆":
-			wall(x, lv)
-		elif id == "戰車工坊":
-			workshop(x, lv)
-		else:
-			yard(x, id, lv)
-	# 王城盡頭
-	scene.draw_rect(Rect2(D.TOWN_W - view_x - 8, gy - 220, 8, 220), Color("1d1626"))
-	scene.draw_rect(Rect2(-view_x, gy - 220, 8, 220), Color("1d1626"))
-	night_light(s, gy, use_art)
-	for l in labels:
-		UI.outlined(scene, Vector2(l[0] - 100, l[1]), l[2], UI.SMALL, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, 200, Color("1d1626"))
-	# 國王
-	var kx := king - view_x
-	if use_art:
-		Sprites.put(scene, Sprites.TOWN_PROPS["國王"], Vector2(kx, gy - 32), king_left)
-		scene.draw_colored_polygon(PackedVector2Array([Vector2(kx - 11, gy - 62), Vector2(kx - 11, gy - 74), Vector2(kx - 5, gy - 67), Vector2(kx, gy - 77), Vector2(kx + 5, gy - 67), Vector2(kx + 11, gy - 74), Vector2(kx + 11, gy - 62)]), Color("ffd45e"))  # 王冠 (素材包裡沒有國王)
-	else:
-		draw_king(kx, gy)
-	# 旁邊建築的提示
-	if here != "":
-		hint_box(here, s)
-
-
-# 天空和遠景: 由上往下變亮的夜空、星星、月亮、飄過的雲, 再來是兩層剪影 (遠山、失落王國的廢墟城牆)。
-# 越遠的層跟著國王走得越慢, 看起來有深度。全部用程式畫, 不用素材圖
-const SKY_TOP := Color("120e22")
-const SKY_LOW := Color("3a2d55")
-const FAR_HILLS := Color("2a2342")
-const RUINS := Color("1d182f")
-const WINDOW := Color("ffb347")
-
-
-func sky(s: Vector2, gy: float) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	var bands := 14
-	for i in bands:  # 一條一條的色帶 (像素風, 不做平滑漸層)
-		var y0 := gy * i / bands
-		scene.draw_rect(Rect2(0, y0, s.x, gy / bands + 1.0), SKY_TOP.lerp(SKY_LOW, pow(float(i) / (bands - 1), 1.4)))
-	for i in 90:  # 星星: 固定位置 (跟著走得很慢), 有的一閃一閃
-		var h := absi(hash(i * 7919))
-		var x := fposmod(float(h % 4000) - view_x * 0.05, 4000.0) * s.x / 1600.0 - s.x * 0.1
-		var y := float(h / 4000 % 1000) / 1000.0 * gy * 0.62
-		var twinkle := 0.55 + 0.45 * sin(now * (1.0 + (h % 7) * 0.4) + h % 100)
-		var size := 3.0 if h % 11 == 0 else 2.0
-		scene.draw_rect(Rect2(x, y, size, size), Color(1.0, 0.95, 0.85, twinkle * (0.5 + 0.5 * (1.0 - y / gy))))
-	var moon := Vector2(s.x * 0.78 - view_x * 0.02, gy * 0.2)  # 月亮: 外面兩圈光暈, 右上角缺一塊 (上弦月)
-	scene.draw_circle(moon, 70.0, Color(1.0, 0.9, 0.7, 0.05))
-	scene.draw_circle(moon, 48.0, Color(1.0, 0.9, 0.7, 0.08))
-	scene.draw_circle(moon, 30.0, Color("f4e6c4"))
-	scene.draw_circle(moon + Vector2(12, -8), 26.0, SKY_TOP.lerp(SKY_LOW, 0.25))
-	scene.draw_rect(Rect2(moon + Vector2(-14, 4), Vector2(6, 6)), Color("d8c8a4"))  # 坑
-	scene.draw_rect(Rect2(moon + Vector2(-20, -8), Vector2(4, 4)), Color("d8c8a4"))
-	for i in 5:  # 雲: 細長的幾段, 慢慢往左飄
-		var w := 180.0 + (i * 53) % 120
-		var x := fposmod(i * 470.0 - now * (6.0 + i) - view_x * 0.1, s.x + 600.0) - 300.0
-		var y := gy * (0.12 + 0.09 * i)
-		scene.draw_rect(Rect2(x, y, w, 8), Color(0.55, 0.45, 0.7, 0.16))
-		scene.draw_rect(Rect2(x + w * 0.2, y - 6, w * 0.5, 6), Color(0.55, 0.45, 0.7, 0.12))
-	var far := PackedVector2Array([Vector2(0, gy)])  # 遠山: 鋸齒的稜線
-	var step := 60.0
-	var x0 := -fposmod(view_x * 0.15, step) - step
-	var k := floori(view_x * 0.15 / step) - 1
-	var x := x0
-	while x < s.x + step * 2.0:
-		var h := absi(hash(k * 31))
-		far.append(Vector2(x, gy * (0.42 + 0.14 * float(h % 100) / 100.0 + 0.06 * sin(k * 0.7))))
-		x += step
-		k += 1
-	far.append(Vector2(x, gy))
-	scene.draw_colored_polygon(far, FAR_HILLS)
-	var w0 := 70.0  # 失落王國的廢墟: 高低不一的塔和斷掉的城牆, 有幾扇窗還亮著
-	var j := floori(view_x * 0.35 / w0) - 1
-	var bx := -fposmod(view_x * 0.35, w0) - w0
-	while bx < s.x + w0:
-		var h := absi(hash(j * 131 + 17))
-		var wide := w0 * (0.55 + 0.4 * float(h % 10) / 10.0)
-		var tall := gy * (0.1 + 0.22 * float(h / 10 % 100) / 100.0)
-		if h % 5 == 0:
-			tall *= 0.45  # 斷牆
-		var top := gy - tall
-		scene.draw_rect(Rect2(bx, top, wide, tall), RUINS)
-		if h % 3 == 0:  # 尖頂
-			scene.draw_colored_polygon(PackedVector2Array([Vector2(bx - 4, top), Vector2(bx + wide / 2.0, top - wide * 0.7), Vector2(bx + wide + 4, top)]), RUINS)
-		elif h % 3 == 1:  # 城垛
-			for c in int(wide / 14.0):
-				scene.draw_rect(Rect2(bx + c * 14.0, top - 8, 8, 8), RUINS)
-		else:  # 塌了一角
-			scene.draw_colored_polygon(PackedVector2Array([Vector2(bx, top), Vector2(bx + wide * 0.6, top), Vector2(bx, top - 18)]), RUINS)
-		if h % 4 == 0 and tall > 60.0:
-			var lit := 0.7 + 0.3 * sin(now * 1.7 + j)
-			scene.draw_rect(Rect2(bx + wide * 0.4, top + tall * 0.3, 6, 8), Color(WINDOW, 0.55 * lit))
-		bx += wide + w0 * 0.15
-		j += 1
-	scene.draw_rect(Rect2(0, gy - 14, s.x, 14), Color(0.11, 0.08, 0.16, 0.6))  # 地平線上一層霧
-
-
-# 路下面的草地: 夜裡越往下越暗, 撒草叢、小花、小石頭 (跟著國王走, 和建築同速)
-func lawn(s: Vector2, top: float) -> void:
-	var rows := 6
-	for i in rows:
-		var y0 := top + (s.y - top) * i / rows
-		scene.draw_rect(Rect2(0, y0, s.x, (s.y - top) / rows + 1.0), Color(0.06, 0.04, 0.12, 0.25 + 0.08 * i))
-	var cell := 46.0
-	var c0 := floori(view_x / cell) - 1
-	for c in range(c0, c0 + int(s.x / cell) + 3):
-		for r in 4:
-			var h := absi(hash(Vector2i(c, r)))
-			if h % 3 != 0:
-				continue
-			var at := Vector2(c * cell - view_x + float(h % 37), top + 18.0 + r * (s.y - top - 30.0) / 4.0 + float(h / 37 % 17))
-			if at.y > s.y - 6.0:
-				continue
-			match h / 7 % 4:
-				0, 1:  # 草叢: 三根往上的短線
-					for k in 3:
-						scene.draw_rect(Rect2(at + Vector2(k * 4 - 4, -6 + absi(k - 1) * 2), Vector2(2, 6 - absi(k - 1) * 2)), Color("2f5a2a"))
-				2:  # 小花
-					scene.draw_rect(Rect2(at, Vector2(3, 3)), Color("d8b8e8") if h % 2 == 0 else Color("f0d890"))
-					scene.draw_rect(Rect2(at + Vector2(1, 3), Vector2(1, 3)), Color("2f5a2a"))
-				3:  # 小石頭
-					scene.draw_rect(Rect2(at, Vector2(6, 4)), Color("5a5a66"))
-					scene.draw_rect(Rect2(at, Vector2(3, 2)), Color("7a7a88"))
-
-
-func draw_king(kx: float, gy: float) -> void:
-	scene.draw_rect(Rect2(kx - 14, gy - 46, 28, 46), Color("6a3fb0"))  # 披風
-	scene.draw_circle(Vector2(kx, gy - 58), 13, Color("f0c9a0"))
-	scene.draw_colored_polygon(PackedVector2Array([Vector2(kx - 13, gy - 68), Vector2(kx - 13, gy - 82), Vector2(kx - 6, gy - 74), Vector2(kx, gy - 86), Vector2(kx + 6, gy - 74), Vector2(kx + 13, gy - 82), Vector2(kx + 13, gy - 68)]), Color("ffd45e"))  # 王冠
-	scene.draw_circle(Vector2(kx + (-5 if king_left else 5), gy - 60), 2.5, Color("1d1626"))
-
-
-func hint_box(here: String, s: Vector2) -> void:
-	var font := ThemeDB.fallback_font
-	var gy := ground_y()
-	var x: float = (D.TOWN_BUILDS[here].x if D.TOWN_BUILDS.has(here) else MENUS.filter(func(b: Array) -> bool: return b[0] == here)[0][1]) - view_x
-	var red := Time.get_ticks_msec() < deny_until
-	var lines := prompt(here).split("\n")
-	var w := 0.0
-	for line in lines:
-		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x)
-	var row := 26.0
-	var box := Rect2(x - w / 2.0 - 16, gy - SIZE.y - 130, w + 32, 18 + row * lines.size())
-	box.position.x = clampf(box.position.x, 8.0, s.x - box.size.x - 8.0)
-	PixelBox.paint(scene.get_canvas_item(), box, Color(UI.BG, 0.92), Color("ff6a6a") if red else UI.GOLD)
-	for i in lines.size():
-		UI.label(scene, (box.position + Vector2(16, 28 + row * i)).round(), lines[i], UI.SMALL, Color("ff8a8a") if red and i == 0 else UI.INK)
-
-
-func house(x: float, color: Color, locked: bool, name: String) -> void:
-	var gy := ground_y()
-	if art():
-		stack(Sprites.TOWN_HOUSES[name], x)
-		if name == "鐵匠鋪":
-			prop("鐵砧", Vector2(x + 100, gy - 24))
-		if locked:  # 還沒開放: 蓋一層暗色
-			var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
-			scene.draw_rect(Rect2(x - px * 1.5, gy - px * 4, px * 3, px * 4), Color(0.1, 0.08, 0.15, 0.6))
-		label(x, gy + 26, name)
+func upgrade_selected() -> void:
+	if panel_id == "" or not D.TOWN_BUILDS.has(panel_id):
 		return
-	var wall_color: Color = color.darkened(0.45) if locked else color
-	var body := Rect2(Vector2(x, gy) - Vector2(SIZE.x / 2, SIZE.y), SIZE)
-	scene.draw_rect(body, wall_color)
-	scene.draw_colored_polygon(PackedVector2Array([body.position + Vector2(-16, 0), body.position + Vector2(SIZE.x / 2, -70), body.position + Vector2(SIZE.x + 16, 0)]), Color("3a2a22").darkened(0.3 if locked else 0.0))
-	scene.draw_rect(Rect2(Vector2(x, gy) + Vector2(-22, -64), Vector2(44, 64)), Color("1d1626"))  # 門
-	if not locked:
-		scene.draw_rect(Rect2(Vector2(x, gy) + Vector2(-70, -110), Vector2(30, 26)), Color("ffd27a"))  # 亮著的窗
-		scene.draw_rect(Rect2(Vector2(x, gy) + Vector2(40, -110), Vector2(30, 26)), Color("ffd27a"))
-	label(x, gy + 26, name)
-
-
-# 還沒蓋的空地: 圍欄 (素材圖關著時畫木樁和地基線)
-func plot(x: float, id: String) -> void:
-	var gy := ground_y()
-	if art():
-		prop("柵欄左", Vector2(x - 72, gy - 24))
-		prop("柵欄", Vector2(x - 24, gy - 24))
-		prop("柵欄", Vector2(x + 24, gy - 24))
-		prop("柵欄右", Vector2(x + 72, gy - 24))
-		prop("告示牌", Vector2(x, gy - 72))
+	var id := panel_id
+	if Meta.build(g.progress, id):
+		g.save_progress()
+		g.play("build", 0.0)
 	else:
-		for i in 5:
-			scene.draw_rect(Rect2(x - 90 + i * 42, gy - 26, 8, 26), Color("8a6a46"))
-		scene.draw_line(Vector2(x - 90, gy - 18), Vector2(x + 90, gy - 18), Color("c9b48a"), 2.0)
-	label(x, gy + 26, "空地：" + id)
+		var cost := Meta.build_cost(g.progress, id)
+		_deny("%s已經滿級" % id if cost.is_empty() else "木頭或石頭不足，無法%s%s" % ["建造" if level(id) == 0 else "升級", id])
+	refresh()  # 素材名由 level() 決定，升級當幀就會換圖。
 
 
-# 伐木場、採石場: 等級越高堆得越多
-func yard(x: float, id: String, lv: int) -> void:
-	var gy := ground_y()
-	if art():
-		stack(Sprites.TOWN_HOUSES[id], x - 40)
-		prop("斧頭" if id == "伐木場" else "鎬", Vector2(x - 40, gy - 168))
-		for i in lv * 2:  # 木頭或石頭堆
-			prop("木頭" if id == "伐木場" else "石頭", Vector2(x + 50 + (i % 2) * 44, gy - 24 - (i / 2) * 40))
-		label(x, gy + 26, "%s Lv%d" % [id, lv])
+func close_panel() -> void:
+	panel_id = ""
+	upgrade_panel.visible = false
+
+
+func _update_panel() -> void:
+	upgrade_panel.visible = panel_id != "" and visible and not _menu_visible()
+	if panel_id == "" or not D.TOWN_BUILDS.has(panel_id):
 		return
-	scene.draw_rect(Rect2(x - 80, gy - 90, 110, 90), Color("7a5a3a") if id == "伐木場" else Color("6b6b74"))
-	scene.draw_colored_polygon(PackedVector2Array([Vector2(x - 92, gy - 90), Vector2(x - 25, gy - 130), Vector2(x + 42, gy - 90)]), Color("3a2a22"))
-	for i in lv * 2:  # 木頭或石頭堆
-		var at := Vector2(x + 52 + (i % 2) * 22, gy - 10 - (i / 2) * 18)
-		if id == "伐木場":
-			scene.draw_rect(Rect2(at - Vector2(10, 8), Vector2(20, 16)), Color("9a6a3a"))
-			scene.draw_circle(at + Vector2(10, 0), 7, Color("c9a06a"))
-		else:
-			scene.draw_rect(Rect2(at - Vector2(10, 8), Vector2(20, 16)), Color("9a9aa4"))
-	label(x, gy + 26, "%s Lv%d" % [id, lv])
+	var lv := level(panel_id)
+	var costs := Meta.build_cost(g.progress, panel_id)
+	panel_title.text = panel_id
+	panel_level.text = "目前等級：Lv%d" % lv
+	panel_note.text = str(D.TOWN_BUILDS[panel_id].note)
+	var affordable := not costs.is_empty() and int(g.progress.get("wood", 0)) >= int(costs[0]) and int(g.progress.get("stone", 0)) >= int(costs[1])
+	panel_cost.text = "已達最高等級" if costs.is_empty() else "下一級需要\n木頭 %d　石頭 %d" % [costs[0], costs[1]]
+	upgrade_button.text = "已滿級" if costs.is_empty() else "建造" if lv == 0 else "升級到 Lv%d" % [lv + 1]
+	# 真正停用按鈕；handle_input 另外接住對灰色按鈕的點擊，仍播放拒絕音效。
+	upgrade_button.disabled = not affordable
+	upgrade_button.set_meta("unaffordable", not affordable)
+	upgrade_button.add_theme_stylebox_override("normal", UI.flat(Color("3d2c1c") if affordable else Color("24212a"), UI.GOLD if affordable else Color("4d4751"), 10.0, true))
+	upgrade_button.add_theme_color_override("font_color", UI.BRIGHT if affordable else Color("85808c"))
+	upgrade_button.add_theme_color_override("font_hover_color", UI.BRIGHT if affordable else Color("a49ba8"))
+	upgrade_button.tooltip_text = "" if affordable else "已達最高等級" if costs.is_empty() else "木頭或石頭不足"
+	# 清掉長說明留下的舊高度，Container 下一次 layout 會取新的最小高度。
+	upgrade_panel.reset_size()
 
 
-# 戰車工坊: 紅屋頂木屋, 旁邊停一台戰車 (提議中, Issue #133)
-func workshop(x: float, lv: int) -> void:
-	var gy := ground_y()
-	var look := Sprites.wagon(lv + 1)
-	if art():
-		stack(Sprites.TOWN_HOUSES["戰車工坊"], x - 50)
-	else:
-		scene.draw_rect(Rect2(x - 110, gy - 100, 120, 100), Color("7a5a3a"))
-	if not look.is_empty():  # 停的是現在等級的戰車, 照比例縮成一半: Lv5 寬 152 (和舊戰車圖一樣), Lv1 只有 84, 升級變大看得出來
-		var size: Vector2 = look[0].get_size() * (152.0 / 304.0)
-		scene.draw_texture_rect(look[0], Rect2(Vector2(x + 20, gy - size.y), size), false)
-	label(x, gy + 26, "戰車 Lv%d" % (lv + 1))
-
-
-# 城牆: 等級越高越高
-func wall(x: float, lv: int) -> void:
-	var gy := ground_y()
-	if art():
-		var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
-		for r in lv + 1:
-			for i in 4:
-				prop("城垛" if r == lv else "牆", Vector2(x + (i - 1.5) * px, gy - px * (r + 0.5)))
-		label(x, gy + 26, "城牆 Lv%d" % lv)
+func _update_selection_label() -> void:
+	var id := hovered_id if hovered_id != "" else selected_id
+	selection_label.visible = visible and not _menu_visible() and id != "" and not entry_for(id).is_empty()
+	if not selection_label.visible:
 		return
-	var h := 50.0 + 40.0 * lv
-	scene.draw_rect(Rect2(x - 100, gy - h, 200, h), Color("7a7a84"))
-	for i in 5:  # 城垛
-		scene.draw_rect(Rect2(x - 100 + i * 44, gy - h - 16, 24, 16), Color("7a7a84"))
-	for row in int(h / 20):
-		scene.draw_line(Vector2(x - 100, gy - row * 20), Vector2(x + 100, gy - row * 20), Color("5c5c66"), 1.0)
-	label(x, gy + 26, "城牆 Lv%d" % lv)
+	selection_label.text = id + ("　Lv%d" % level(id) if D.TOWN_BUILDS.has(id) else "") + ("（尚未開放）" if shut(id) else "")
+	selection_label.reset_size()
+	var rect := building_rect(id)
+	var at := native_to_screen(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y))
+	var s := _viewport_size()
+	selection_label.position = Vector2(clampf(at.x - selection_label.size.x * 0.5, 12.0, maxf(12.0, s.x - selection_label.size.x - 12.0)), maxf(68.0, at.y - 38.0))
 
 
-func label(x: float, y: float, text: String) -> void:
-	labels.append([x, y, text])
-
-
-# ---- 夜晚打光 ----
-# 天空是夜晚, 建築、樹、路的素材圖卻是白天的亮度: 先蓋一層藍黑的夜色, 再把燈光一層層疊回去
-const NIGHT := Color(0.06, 0.05, 0.16, 0.42)
-const LAMP := Color(1.0, 0.72, 0.36)
-const LAMP_GAP := 330.0  # 路燈的間隔, 和背景的樹一樣
-const LAMP_FROM := 375.0  # 第一盞: 在店的右邊、下一棵樹的左邊
-
-
-func flicker(seed: float) -> float:
-	var t := Time.get_ticks_msec() / 1000.0
-	return 0.88 + 0.07 * sin(t * 7.3 + seed) + 0.05 * sin(t * 13.1 + seed * 2.7)
-
-
-# 一團暖光: 由外往內疊幾圈半透明的圓。squash < 1 壓扁 (照在地上的光)
-func glow(at: Vector2, r: float, color: Color, power: float, squash := 1.0) -> void:
-	for i in 14:
-		var k := 1.0 - i / 14.0
-		var pts := PackedVector2Array()
-		for a in 24:
-			var ang := TAU * a / 24.0
-			pts.append(at + Vector2(cos(ang), sin(ang) * squash) * r * k)
-		scene.draw_colored_polygon(pts, Color(color, 0.022 * power * (1.0 + i * 0.12)))
-
-
-# 路燈: lit = false 畫燈柱本身 (在夜色底下), true 畫燈火和光暈 (在夜色上面)
-func lamps(gy: float, lit: bool) -> void:
-	var w := scene.size.x
-	var x := LAMP_FROM
-	while x < D.TOWN_W:
-		var sx := x - view_x
-		if sx > -200.0 and sx < w + 200.0 and not crowded(x):
-			var head := Vector2(sx, gy - 118)
-			if not lit:
-				scene.draw_rect(Rect2(sx - 3, gy - 112, 6, 112), Color("2a2230"))
-				scene.draw_rect(Rect2(sx - 8, gy - 8, 16, 8), Color("2a2230"))
-				scene.draw_rect(Rect2(sx - 10, gy - 132, 20, 4), Color("2a2230"))
-				scene.draw_rect(Rect2(sx - 8, gy - 128, 16, 18), Color("3a2e3a"))
-			else:
-				var f := flicker(x * 0.013)
-				glow(Vector2(sx, gy + 14), 150.0, LAMP, 1.1 * f, 0.28)  # 照在路上
-				glow(head, 110.0, LAMP, 1.0 * f)
-				scene.draw_rect(Rect2(sx - 5, gy - 125, 10, 12), Color(1.0, 0.86, 0.55, f))
-				scene.draw_rect(Rect2(sx - 2, gy - 122, 4, 6), Color(1.0, 0.97, 0.85))
-		x += LAMP_GAP
-
-
-# 路燈的位置被建築擋住就不放 (空地的圍欄很矮, 照放)
-func crowded(x: float) -> bool:
-	for b in MENUS:
-		if absf(b[1] - x) < 95.0:
+# game._input 先呼叫；true 代表已使用，需 set_input_as_handled()。
+# Esc／F2／Start 留給 game.gd；GUI 面板與底列的滑鼠事件留給 Godot Button。
+func handle_input(event: InputEvent) -> bool:
+	if not visible or _menu_visible():
+		return false
+	if event is InputEventMouseMotion:
+		var over_ui := _over_gui(event.position)
+		hovered_id = "" if over_ui else hit_test(event.position)
+		_update_selection_label()
+		scene.queue_redraw()
+		return false
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and upgrade_panel.visible and upgrade_button.disabled and upgrade_button.get_global_rect().has_point(event.position):
+			upgrade_selected()
 			return true
-	for id in D.TOWN_BUILDS:
-		if g.progress.get("build", {}).get(id, 0) > 0 and absf(D.TOWN_BUILDS[id].x - x) < 160.0:
+		if event.button_index != MOUSE_BUTTON_LEFT or not event.pressed or _over_gui(event.position):
+			return false
+		var id := hit_test(event.position)
+		if id == "":
+			close_panel()
+		else:
+			activate_id(id)
+		return true
+	if event is InputEventJoypadMotion:
+		if event.axis != JOY_AXIS_LEFT_X:
+			return false
+		var dir := 0 if absf(event.axis_value) < 0.55 else 1 if event.axis_value > 0.0 else -1
+		var previous := int(_stick_directions.get(event.device, 0))
+		_stick_directions[event.device] = dir
+		if dir != 0 and dir != previous:
+			navigate(dir)
+			_stick_repeat[event.device] = Time.get_ticks_msec() + 360
+		return true
+	if not event.is_pressed() or event.is_echo():
+		return false
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		var code: int = key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+		if code in [KEY_LEFT, KEY_A]:
+			navigate(-1)
+			return true
+		if code in [KEY_RIGHT, KEY_D]:
+			navigate(1)
+			return true
+		if code in ACCEPT_KEYS:
+			use()
+			return true
+	if event is InputEventJoypadButton:
+		if event.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP]:
+			navigate(-1)
+			return true
+		if event.button_index in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN]:
+			navigate(1)
+			return true
+		if event.button_index == JOY_BUTTON_A:
+			use()
+			return true
+		if event.button_index == JOY_BUTTON_B and panel_id != "":
+			close_panel()
 			return true
 	return false
 
 
-func night_light(s: Vector2, gy: float, use_art: bool) -> void:
-	scene.draw_rect(Rect2(Vector2(0, gy - 420), Vector2(s.x, s.y - gy + 420)), NIGHT)
-	scene.draw_rect(Rect2(0, gy + 40, s.x, s.y - gy - 40), Color(NIGHT, 0.25))  # 離路越遠越暗
-	if not use_art:
+func _over_gui(point: Vector2) -> bool:
+	return bar.get_global_rect().has_point(point) or upgrade_panel.visible and upgrade_panel.get_global_rect().has_point(point)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if handle_input(event):
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		_stick_directions.clear()
 		return
-	for b in MENUS:  # 開著的店: 門口透出暖光
-		if shut(b[0]):
-			continue
-		var bx: float = b[1] - view_x
-		if bx < -300.0 or bx > s.x + 300.0:
-			continue
-		var f := flicker(b[1] * 0.021)
-		glow(Vector2(bx, gy + 12), 150.0, LAMP, 2.0 * f, 0.3)
-		if b[0] != "城門":  # 店的右上那格是窗: 點亮
-			var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
-			var win := Vector2(bx + px, gy - px * 1.5)
-			glow(win, 70.0, LAMP, 1.4 * f)
-			scene.draw_rect(Rect2(win - Vector2(px, px) * 0.3, Vector2(px, px) * 0.6), Color(1.0, 0.78, 0.42, 0.75 * f))
-	lamps(gy, true)
-	glow(Vector2(king - view_x, gy - 40), 90.0, Color(1.0, 0.85, 0.6), 0.7)  # 國王身邊一圈亮, 走到哪都看得清楚
+	_time += delta
+	if _menu_visible():
+		info.visible = false
+		upgrade_panel.visible = false
+		selection_label.visible = false
+		notice.visible = false
+		_stick_directions.clear()
+		return
+	info.visible = true
+	var now := Time.get_ticks_msec()
+	for device: int in _stick_directions:
+		var dir := int(_stick_directions[device])
+		if dir != 0 and now >= int(_stick_repeat.get(device, 0)):
+			navigate(dir)
+			_stick_repeat[device] = now + 180
+	notice.visible = now < deny_until
+	if _last_art != art() or _last_progress != _progress_stamp():
+		_last_art = art()
+		refresh()
+	scene.queue_redraw()
 
 
-# ---- 素材圖 ----
+func paint() -> void:
+	var s := _viewport_size()
+	var whole := Rect2(hub_origin(), NATIVE_SIZE * hub_scale())
+	scene.draw_rect(Rect2(Vector2.ZERO, s), Color("17131f"))
+	var backdrop := _texture("hub_backdrop") if art() else null
+	if backdrop != null:
+		scene.draw_texture_rect(backdrop, whole, false)
+	else:
+		_fallback_backdrop(whole)
+	_clouds()
+	var highlight := hovered_id if hovered_id != "" else selected_id
+	for entry: Dictionary in _draw_order:
+		var id := str(entry.id)
+		var native := building_rect(id)
+		var dest := Rect2(native_to_screen(native.position), native.size * hub_scale())
+		var name := sprite_name(id)
+		var texture := _texture(name) if art() else null
+		if texture != null:
+			scene.draw_texture_rect(texture, dest, false)
+			if id == highlight:
+				var edge := _rim(name)
+				if edge != null:
+					scene.draw_texture_rect(edge, dest.grow(hub_scale()), false)
+		else:
+			_fallback_building(entry, dest, id == highlight)
+		if not shut(id) and (not D.TOWN_BUILDS.has(id) or level(id) > 0):
+			_ambience(entry)
 
-func art() -> bool:
-	Sprites.on = g.settings.get("sprites", false)
-	return Sprites.sheet("town") != null
+
+func _fallback_backdrop(rect: Rect2) -> void:
+	scene.draw_rect(rect, Color("352b40"))
+	scene.draw_rect(Rect2(native_to_screen(Vector2(0, 155)), Vector2(640, 245) * hub_scale()), Color("53553e"))
+	var road := PackedVector2Array([native_to_screen(Vector2(120, 400)), native_to_screen(Vector2(640, 400)), native_to_screen(Vector2(489, 132)), native_to_screen(Vector2(470, 132))])
+	scene.draw_colored_polygon(road, Color("77614a"))
+	# 遠方城堡只是造景，永遠不加入 hit_test/nav。
+	var castle := Rect2(native_to_screen(Vector2(460, 44)), Vector2(100, 93) * hub_scale())
+	scene.draw_rect(castle, Color("252532"))
+	for x in [456, 485, 518, 551]:
+		scene.draw_rect(Rect2(native_to_screen(Vector2(x, 35)), Vector2(14, 104) * hub_scale()), Color("252532"))
 
 
-func prop(id: String, at: Vector2, flip := false) -> void:
-	Sprites.put(scene, Sprites.TOWN_PROPS[id], at, flip)
+func _fallback_building(entry: Dictionary, dest: Rect2, chosen: bool) -> void:
+	var id := str(entry.id)
+	var color: Color = BUILD_COLORS.get(id, Color("73695e"))
+	if shut(id):
+		color = color.darkened(0.45)
+	if D.TOWN_BUILDS.has(id) and level(id) == 0:
+		color = color.darkened(0.28)
+	UI.panel(scene, dest.grow(-2.0), UI.BRIGHT if chosen else color.lightened(0.25), 1.0)
+	scene.draw_rect(dest.grow(-6.0), color)
+	var caption := id + (" Lv%d" % level(id) if D.TOWN_BUILDS.has(id) else "")
+	UI.outlined(scene, dest.get_center() + Vector2(-dest.size.x * 0.5, 7.0), caption, UI.SMALL, UI.BRIGHT if chosen else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, dest.size.x)
+	if shut(id):
+		scene.draw_line(dest.position + dest.size * Vector2(0.15, 0.3), dest.position + dest.size * Vector2(0.85, 0.75), Color("987349"), 6.0)
+		scene.draw_line(dest.position + dest.size * Vector2(0.15, 0.75), dest.position + dest.size * Vector2(0.85, 0.3), Color("987349"), 6.0)
 
 
-# 一列列格子由下往上疊, 最下面一列貼地, 以 x 為中心
-func stack(rows: Array, x: float, sheet := "town") -> void:
-	var px := float(Sprites.CELL * Sprites.TOWN_SCALE)
-	var gy := ground_y()
-	for r in rows.size():
-		var row: Array = rows[rows.size() - 1 - r]
-		for i in row.size():
-			Sprites.put(scene, {"sheet": sheet, "cell": row[i], "scale": Sprites.TOWN_SCALE}, Vector2(x + (i - (row.size() - 1) / 2.0) * px, gy - px * (r + 0.5)))
+func _clouds() -> void:
+	# 少量低對比雲，固定於遠景天空；不蓋住互動入口。
+	for i in 3:
+		var x := fmod(_time * 1.4 + float(i) * 238.0, 760.0) - 80.0
+		var y := 34.0 + float(i % 2) * 24.0
+		var color := Color(0.35, 0.27, 0.36, 0.09)
+		for j in 4:
+			var p := native_to_screen(Vector2(x + j * 16.0, y + sin(float(j)) * 4.0)).round()
+			scene.draw_rect(Rect2(p, Vector2(28.0, 5.0 + float(j % 2) * 3.0) * hub_scale()), color)
+
+
+func _ambience(entry: Dictionary) -> void:
+	var id := str(entry.id)
+	var rect := building_rect(id)
+	# 每棟只添一點窗燈；採石與城牆保持工作區的暗色。
+	if id in ["酒館", "鐵匠鋪", "收容所", "戰車工坊"]:
+		var light_at := rect.position + rect.size * Vector2(0.54, 0.71)
+		var flicker := 0.045 + 0.025 * sin(_time * 3.1 + float(int(entry.nav)))
+		scene.draw_rect(Rect2(native_to_screen(light_at).round(), Vector2(3, 4) * hub_scale()), Color(1.0, 0.62, 0.24, flicker))
+	if id not in ["鐵匠鋪", "酒館", "戰車工坊"]:
+		return
+	var chimney := rect.position + rect.size * Vector2(0.34, 0.18)
+	for i in 3:
+		var age := fmod(_time * 0.16 + i / 3.0, 1.0)
+		var drift := sin(age * 4.0 + float(i)) * 3.0 + age * 7.0
+		var at := native_to_screen(chimney + Vector2(drift, -age * 14.0)).round()
+		scene.draw_rect(Rect2(at, Vector2(2.0 + floorf(age * 3.0), 2.0) * hub_scale()), Color(0.23, 0.2, 0.26, 0.14 * (1.0 - age)))
