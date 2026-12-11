@@ -23,9 +23,14 @@ static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
 			s.crystals.append({"pos": Vector2(x - 50, y + side * 70), "hp": D.CRYSTAL_HP, "kind": "石"})
 
 
-# 前方持續長出養分晶簇
+# 前方持續長出養分晶簇。要長在所有人的畫面外: 英雄跑到戰車前面、多人時鏡頭拉遠, 都不能在看得到的地方冒出來
+const GROW_PAST := 1500.0  # 離跑最前面的英雄這麼遠才長 (2 人鏡頭拉到 0.7 倍、又偏向另一人時, 畫面前緣約在英雄前方 1370)
 static func grow_ahead(s: Sim) -> void:
-	var ahead := s.beast.x + 1400
+	var lead := s.hero.x if s.down <= 0.0 else s.beast.x
+	for m in s.mates:
+		if m.down <= 0.0:
+			lead = maxf(lead, (m.hero as Vector2).x)
+	var ahead := maxf(s.beast.x + 1400, lead + GROW_PAST)
 	if s.crystals.is_empty() or s.crystals.back().pos.x < ahead - 300:
 		spawn_crystals(s, ahead - 300, ahead)
 

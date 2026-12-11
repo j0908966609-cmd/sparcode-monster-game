@@ -106,6 +106,13 @@ func _initialize() -> void:
 	s.hero = s.beast + Vector2(0, 100)
 	s.step(0.01, Vector2.ZERO)
 	check(s.stored == D.CRYSTAL_VALUE and s.carried == 0, "回到巨獸身邊入庫")
+	# 晶簇不會在看得到的地方冒出來: 英雄跑到戰車前面很遠時, 新長的晶簇也在他前方 GROW_PAST 外
+	var run_ahead := fresh()
+	run_ahead.hero = run_ahead.beast + Vector2(2500, 0)
+	var had_before := run_ahead.crystals.size()
+	run_ahead.step(0.01, Vector2.ZERO)
+	var fresh_ones := run_ahead.crystals.slice(had_before)
+	check(not fresh_ones.is_empty() and fresh_ones.all(func(c: Dictionary) -> bool: return c.pos.x > run_ahead.hero.x + Gather.GROW_PAST - 320), "英雄跑在前面: 新晶簇長在他的畫面外")
 	# D-039 提議中: 多人時路邊的晶簇比較密 (每多一人 +PARTY_CRYSTALS), 開局那一段也照人數重長
 	var counts := []
 	for n in [0, 1, 3]:
