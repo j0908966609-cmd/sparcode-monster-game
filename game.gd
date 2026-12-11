@@ -9,6 +9,7 @@ const Draw := preload("res://view/draw.gd")
 const Hud := preload("res://view/hud.gd")
 const UI := preload("res://view/ui.gd")
 const Night := preload("res://view/night.gd")
+const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Meta := preload("res://logic/meta.gd")
 const Works := preload("res://logic/works.gd")
@@ -40,6 +41,7 @@ var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
 var hint := Label.new()
+var sparks := Control.new()  # 夜色上面: 火星、螢光這些自己會發光的小點, 晚上才不會被夜色蓋掉 (view/weather.gd)
 var shade := ColorRect.new()
 
 var fx := Fx.new()  # 戰鬥特效 (view/fx.gd): 讀 sim 的事件, 自己計時
@@ -84,6 +86,10 @@ func _ready() -> void:
 	shade.visible = false
 	Night.setup(shade)
 	back.add_child(shade)
+	sparks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sparks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sparks.draw.connect(func() -> void: Weather.over_night(self, Night.dark_now))
+	back.add_child(sparks)
 	split.setup(self, back)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
@@ -469,6 +475,7 @@ func _process(delta: float) -> void:
 	click_sound()
 	Cam.follow(self, delta)
 	Night.update(self, shade, Time.get_ticks_msec() / 1000.0)
+	sparks.queue_redraw()
 	Hud.update(self)
 	hud.queue_redraw()
 	queue_redraw()
