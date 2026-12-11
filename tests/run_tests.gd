@@ -106,6 +106,22 @@ func _initialize() -> void:
 	s.hero = s.beast + Vector2(0, 100)
 	s.step(0.01, Vector2.ZERO)
 	check(s.stored == D.CRYSTAL_VALUE and s.carried == 0, "回到巨獸身邊入庫")
+	# D-039 提議中: 多人時路邊的晶簇比較密 (每多一人 +PARTY_CRYSTALS), 開局那一段也照人數重長
+	var counts := []
+	for n in [0, 1, 3]:
+		var ps := Sim.new()
+		ps.reset(1234)
+		if n > 0:
+			ps.add_mates(n)
+		ps.crystals = []
+		Gather.spawn_crystals(ps, 0.0, 30000.0)
+		counts.append(ps.crystals.filter(func(c: Dictionary) -> bool: return not c.has("kind")).size())
+	check(absf(counts[1] / float(counts[0]) - (1.0 + D.PARTY_CRYSTALS)) < 0.1 and absf(counts[2] / float(counts[0]) - (1.0 + 3.0 * D.PARTY_CRYSTALS)) < 0.15, "多人時晶簇比較密: 1、2、4 人 %s" % [counts])
+	var duo := Sim.new()
+	duo.reset(1234)
+	var solo_start := duo.crystals.size()
+	duo.add_mates(1)
+	check(duo.crystals.size() > solo_start * 1.3, "2 人開局那一段的晶簇也比較多 (%d → %d)" % [solo_start, duo.crystals.size()])
 
 	# 蓋塔與升級
 	s = fresh()

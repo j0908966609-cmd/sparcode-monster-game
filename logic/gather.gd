@@ -9,8 +9,9 @@ const Pickups := preload("res://logic/pickups.gd")
 
 static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
 	var x := from_x
+	var dense := 1.0 + D.PARTY_CRYSTALS * s.mates.size()  # 多人時長得比較密 (D-039 提議中)
 	while x < to_x:
-		x += s.rng.randf_range(90, 180)
+		x += s.rng.randf_range(90, 180) / dense
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 		var y := s.beast.y + side * s.rng.randf_range(160, 520)  # 離路越遠越多
 		s.crystals.append({"pos": Vector2(x, y), "hp": D.CRYSTAL_HP})
