@@ -15,6 +15,9 @@ const SIZE := TILES * CELL  # 草地一大塊的邊長 (圖上的像素); 路也
 const PATH_H := 54  # 路的寬度 (圖上的像素)
 const PATH_Y := 22.0  # 路的上緣在巨獸中心下面多遠 (畫面像素); 巨獸的腳踩在路中間
 const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
+# 王國平原的草地和泥土路 (凱昀 12/11: 示範地圖的美術, assets/field/make_plains.py 產生); 圖不在就照舊自己拼
+const PLAINS_GRASS := "res://assets/field/plains_grass.png"  # SIZE x SIZE, 四邊接得起來
+const PLAINS_PATH := "res://assets/field/plains_path.png"  # SIZE x PATH_H, 左右接得起來
 
 # 每張地圖的樣子。cells: [素材圖的哪一格, 比重]; tint: 整片草地染的顏色; path: 路染的顏色
 const LOOKS := {
@@ -70,6 +73,9 @@ static func ready(map: String) -> bool:
 	grass = Sprites.crisp(ImageTexture.create_from_image(make_grass(sheet, look)))
 	path = Sprites.crisp(ImageTexture.create_from_image(make_path(sheet, look)))
 	mud_tex = Sprites.crisp(ImageTexture.create_from_image(make_mud()))
+	if map == "王國平原" and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH):
+		grass = Sprites.crisp(load(PLAINS_GRASS))
+		path = Sprites.crisp(load(PLAINS_PATH))
 	return true
 
 

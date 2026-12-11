@@ -144,7 +144,12 @@ static func decor(g: Game, view: Rect2) -> void:
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
 			if absf(at.y - road) < 110.0 or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
-			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT)
+			var pic: Texture2D = Sprites.wild(h / 13) if g.sim.map == "王國平原" else null
+			if pic != null:  # 示範地圖的小物件: 原圖 1 像素 = 畫面 2 像素, 腳底在 at
+				var size := Vector2(pic.get_width(), pic.get_height()) * 2.0
+				g.draw_texture_rect(pic, Rect2((at - Vector2(size.x / 2.0, size.y)).round(), size), false)
+			else:
+				Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT)
 
 
 const DECOR_TINT := Color(0.72, 0.9, 0.7, 0.5)

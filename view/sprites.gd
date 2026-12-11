@@ -111,6 +111,10 @@ const DECOR := [
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
 ]
 const DECOR_GAP := 220.0
+# 王國平原的野外裝飾改用示範地圖的小物件 (凱昀 12/11, assets/field/make_plains.py); 一張一個物件, 腳底對齊放的位置
+const WILD := ["grass_s", "grass_big", "grass_tall", "grass_weeds", "grass_flower", "grass_s", "bush_round", "bush_leafy", "bush_berry",
+		"daisies", "poppies", "buttercups", "stones_s", "stones_m", "mossy_rock", "stump", "log_fallen", "mushrooms", "rocks_small", "grass_s"]
+static var wild_tex := {}
 const DECOR_CHANCE := 16  # 每格有幾 % 放東西 (原本 30, 還有紅蘑菇: 太密, 而且紅色和怪、道具搶)
 
 # 塔 = 塔身 (每種塔共用) + 頂上一個代表這種塔的圖。滿級: 底下多墊一層 TOWER_RAISE、頂上的圖加金邊
@@ -250,6 +254,17 @@ static func rim(g: CanvasItem, img: Dictionary, at: Vector2, flip: bool, color: 
 		for y in [-thick, 0.0, thick]:
 			if x != 0.0 or y != 0.0:
 				put(g, img, at + Vector2(x, y), flip, color, true, scale)
+
+
+# 野外裝飾第 i 個 (照 WILD 輪); 開關關著或圖不在回傳 null, 呼叫的人照舊畫 DECOR
+static func wild(i: int) -> Texture2D:
+	if not on:
+		return null
+	var id: String = WILD[i % WILD.size()]
+	if not wild_tex.has(id):
+		var file := "res://assets/field/wild/%s.png" % id
+		wild_tex[id] = crisp(load(file)) if ResourceLoader.exists(file) else null
+	return wild_tex[id]
 
 
 # 整張圖 (巨獸這種不是一格一格的圖用); 開關關著或圖沒載到就回傳 null
