@@ -43,3 +43,7 @@ convert('source/gemini_lights.jpg',['campfire_lit','campfire_out','torch_stand',
 convert('source/gemini_village.webp',[None,None,'well','cart_broken'],rows=2,F=4,dil=10)
 convert('source/gemini_nature.webp',['tree_pine','tree_dead','stump','bush_berry','mushrooms','herb'],rows=2,F=5,dil=10)
 convert('source/gemini_misc.webp',['barrels','crates','fence_broken','signpost','ore_node'],rows=2,F=5,dil=10)
+# 12/11 第三批: 荒野地標、資源、暗潮侵蝕 (大小之後在 compose.py 的 SIZE 統一)
+convert('source/gemini_landmarks.webp',['beast_bones','camp_abandoned','shrine','statue_broken','graves','scarecrow'],rows=2,F=3,dil=10)
+convert('source/gemini_resources.webp',['woodpile','stone_node','crystal_node','haystack','berry_basket','gold_node'],rows=2,F=4,dil=10)
+convert('source/gemini_corrupt.webp',['corrupt_tree','corrupt_crystal','corrupt_pool','corrupt_rock','corrupt_bush','corrupt_totem'],rows=2,F=4,dil=10)

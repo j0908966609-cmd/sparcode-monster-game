@@ -11,11 +11,21 @@ def cell(px,py):
 RETRO=('rocks_small','log_fallen','grass_tuft','reeds','lilypad')   # ../retro_test: PixelLab / Retro Diffusion 生的小物件 (凱昀 12/11 留下的)
 img=lambda n:Image.open('../retro_test/'+n+'.png') if n in RETRO else Image.open('../ruins_2026-12-11/'+n+'.png') if n.startswith('ruin_') else Image.open('../floor_2026-12-11/tiles/'+n+'.png') if n.startswith('floor_') else Image.open(n+'.png')
 # 比房子大太多的東西縮小 (凱昀 12/11: 碎瓶罐、倒塌的柱子太大)。縮完顏色用原圖自己的色, 邊緣不半透明, 保持像素風
-SHRINK={'amphora':0.45,'pillar_broken':0.55,'mushrooms':0.5,'herb':0.6,'stump':0.8}   # 蘑菇、草藥太大 (凱昀 12/11)
+# 統一大小 (凱昀 12/11: 草叢、推車、桶子太大, 全部對齊)。比例尺: 廢墟房子約 120 像素寬 = 6 公尺, 所以 1 公尺約 20 像素。
+# 數字是目標寬度 (像素); 只縮不放大。樹和廢墟維持原大。
+SIZE={'grass_xs':16,'grass_s':24,'grass_low':28,'grass_flower':24,'grass_big':40,'grass_patch':48,'grass_tall':40,'grass_weeds':44,'grass_tuft':16,
+      'daisies':26,'poppies':26,'lavender':24,'buttercups':26,'wildflowers':28,'clover':30,
+      'bush_round':40,'bush_big':46,'bush_leafy':34,'bush_wide':48,'bush_berry':32,
+      'stones_s':22,'stones_m':28,'mossy_rock':32,'rocks_small':22,'amphora':18,'pillar_broken':22,'reeds':22,'lilypad':18,
+      'barrels':26,'crates':28,'cart_broken':56,'well':34,'signpost':20,'fence_broken':48,'ore_node':32,'stump':20,'log_fallen':44,
+      'mushrooms':12,'herb':12,'campfire_lit':26,'campfire_out':26,'brazier':20,'candles':14,'oil_lamp':14,'lantern_post':22,'torch_stand':10,
+      'beast_bones':110,'camp_abandoned':64,'shrine':30,'statue_broken':26,'graves':50,'scarecrow':34,
+      'woodpile':38,'stone_node':34,'crystal_node':26,'haystack':40,'berry_basket':14,'gold_node':30,
+      'corrupt_tree':60,'corrupt_crystal':28,'corrupt_pool':44,'corrupt_rock':36,'corrupt_bush':30,'corrupt_totem':18}
 def load(n):
-    im=img(n).convert('RGBA')
-    if n not in SHRINK: return im
-    k=SHRINK[n]; w,h=max(1,round(im.width*k)),max(1,round(im.height*k))
+    im=img(n).convert('RGBA'); im=im.crop(im.getbbox())
+    if n not in SIZE or SIZE[n]>=im.width: return im
+    k=SIZE[n]/im.width; w,h=max(1,round(im.width*k)),max(1,round(im.height*k))
     sm=im.resize((w,h),Image.BOX); pal=im.convert('RGB').quantize(32)
     rgb=sm.convert('RGB').quantize(palette=pal,dither=Image.Dither.NONE).convert('RGB')
     al=sm.split()[3].point(lambda v:255 if v>110 else 0)
@@ -96,7 +106,10 @@ def put(n,cx,cy,r=2.0,allowed='mo',mind=40):
             add(n,fx,fy); return
     print('put: no spot for',n,cx,cy)
 for n,cx,cy in [('well',24.0,26.0),('cart_broken',13.0,22.5),('signpost',26.0,22.0),('barrels',21.0,28.5),
-                ('ore_node',38.0,12.0),('tree_dead',20.0,9.0),('stump',8.0,12.0),('log_fallen',15.0,13.0)]: put(n,cx,cy)
+                ('ore_node',38.0,12.0),('tree_dead',20.0,9.0),('stump',8.0,12.0),('log_fallen',15.0,13.0),
+                ('graves',5.0,27.5),('statue_broken',14.0,25.5),('woodpile',21.5,25.0),('haystack',33.0,27.0),('scarecrow',35.5,25.5),
+                ('shrine',31.0,17.0),('camp_abandoned',6.0,10.5),('beast_bones',18.0,15.5),('stone_node',41.0,9.0),('crystal_node',45.5,13.0),
+                ('corrupt_tree',42.5,19.5),('corrupt_rock',45.0,21.0),('corrupt_crystal',40.0,21.5),('corrupt_bush',44.0,23.0)]: put(n,cx,cy)
 TREES_AT=[(x,y) for n,x,y,f in placed if n.startswith('tree')]
 for _ in range(2000):   # 樹腳邊的蘑菇、草藥 (在樹冠範圍外)
     fx,fy=random.uniform(0,W*T),random.uniform(0,H*T)
