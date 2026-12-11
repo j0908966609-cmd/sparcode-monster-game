@@ -6,8 +6,10 @@ const D := preload("res://data.gd")
 const UI := preload("res://view/ui.gd")
 const Resonance := preload("res://logic/resonance.gd")
 
-const SIZE := Vector2(272, 376)
-const SHORT := 272.0  # 開寶箱的卡沒有底下那幾行字, 矮一點
+const SIZE := Vector2(272, 376)  # 寬度固定; 高度照內容算 (min_height), 同一排的卡會被撐成一樣高
+const SHORT := 272.0  # 最矮多高 (只有圖示、名稱、一行字的卡)
+const BODY_Y := 198.0  # 「這一級會變什麼」第一行的位置
+const PIXEL := preload("res://view/pixelbox.gd")
 # 武器每升一級會變什麼 (照 logic/weapons.gd 寫的白話; 沒列到的武器寫「傷害變高」)
 const STEP := {
 	"飛刀": "傷害變高",
@@ -34,9 +36,8 @@ var choosable := true  # 開寶箱的卡只是給人看, 不能選
 func _init(card: Dictionary, can_choose := true) -> void:
 	info = card
 	choosable = can_choose
-	custom_minimum_size = SIZE
+	custom_minimum_size = Vector2(SIZE.x, min_height(info, SIZE.x))
 	if not choosable:
-		custom_minimum_size.y = SHORT
 		disabled = true  # 手把找「第一顆能按的」時才會跳過卡片, 選到「收下」
 		add_theme_stylebox_override("disabled", UI.flat(Color("1d1826"), UI.LINE))
 		focus_mode = Control.FOCUS_NONE
@@ -130,41 +131,62 @@ static func loot_info(line: String) -> Dictionary:
 	return card
 
 
+# 內容要多高: 名稱下面那段字有幾行、底下有沒有共鳴或進化配對。沒有配對的卡不再留一大段空白
+static func min_height(card: Dictionary, w: float) -> float:
+	var y := notes_top(card, w)
+	var notes: Array = card.get("notes", [])
+	if notes.is_empty():
+		return maxf(SHORT, y)
+	y += 24.0
+	for note: Array in notes:
+		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
+	return maxf(SHORT, ceilf(y / 4.0) * 4.0 + 12.0)
+
+
+# 分隔線的位置 (說明字的最後一行下面)
+static func notes_top(card: Dictionary, w: float) -> float:
+	var body: String = card.get("body", "")
+	var h := 0.0
+	if body != "":
+		h = UI.font().get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3).y
+	return BODY_Y + h - 6.0
+
+
 func _draw() -> void:
 	var w := size.x
 	var lit := choosable and (has_focus() or is_hovered())
 	var accent: Color = UI.BRIGHT if info.get("gold", false) else UI.GOLD
+	var p := PIXEL.P
 	if info.get("gold", false):  # 進化: 整張卡偏金色
-		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(UI.BRIGHT, 0.10))
-		UI.frame(self, Rect2(Vector2.ZERO, size), UI.BRIGHT, 2.0)
-	if lit:
-		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(UI.BRIGHT, 0.06))
-		draw_rect(Rect2(2, 2, w - 4, 5), UI.BRIGHT)
+		draw_rect(Rect2(Vector2(p * 2, p * 2), size - Vector2(p * 4, p * 4)), Color(UI.BRIGHT, 0.10))
+		PIXEL.notched(get_canvas_item(), Rect2(Vector2.ZERO, size), UI.BRIGHT, p)
+	if lit:  # 選到的卡: 框裡面上緣一條兩格高的金邊
+		draw_rect(Rect2(Vector2(p * 2, p * 2), size - Vector2(p * 4, p * 4)), Color(UI.BRIGHT, 0.06))
+		draw_rect(Rect2(p * 2, p * 2, w - p * 4, p * 2), UI.BRIGHT)
 	# 左上: 按鍵; 右上: 新的還是升到幾級
 	var key: String = info.get("key", "")
 	if key != "":
 		var box := Rect2(12, 12, maxf(30.0, UI.font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x + 14.0), 30)
-		draw_rect(box, UI.WELL)
-		UI.frame(self, box, UI.BRIGHT if lit else UI.BRONZE)
+		PIXEL.paint(get_canvas_item(), box, UI.WELL, UI.BRIGHT if lit else UI.BRONZE)
 		UI.label(self, box.position + Vector2(0, 22), key, UI.TEXT, UI.BRIGHT if lit else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	var tag: String = info.get("tag", "")
 	if tag != "":
 		var fresh: bool = info.get("new", false) or info.get("gold", false)
 		var tw := UI.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0
 		var chip := Rect2(w - 12 - tw, 12, tw, 30)
-		draw_rect(chip, Color("3a2c14") if fresh else UI.WELL)
-		UI.frame(self, chip, UI.BRIGHT if fresh else UI.LINE)
+		PIXEL.paint(get_canvas_item(), chip, Color("3a2c14") if fresh else UI.WELL, UI.BRIGHT if fresh else UI.LINE)
 		UI.label(self, chip.position + Vector2(0, 21), tag, UI.SMALL, UI.BRIGHT if fresh else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, tw)
 	# 圖示、名稱
 	UI.icon(self, info.get("icon", ""), Vector2(w / 2 - 36, 52), 72, accent if lit or info.get("gold", false) else UI.LINE, info.get("gold", false))
 	UI.label(self, Vector2(0, 162), info.get("title", ""), UI.HEAD, accent if lit or info.get("gold", false) else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
 	# 這一級會變什麼
-	draw_multiline_string(UI.font(), Vector2(16, 198), info.get("body", ""), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3, UI.INK)
-	# 底下: 共鳴、進化配對 (有才畫)
+	draw_multiline_string(UI.font(), Vector2(16, BODY_Y), info.get("body", ""), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3, UI.INK)
+	# 底下: 共鳴、進化配對 (有才畫), 緊接在說明字下面
 	var notes: Array = info.get("notes", [])
+	var top := notes_top(info, w)
 	if not notes.is_empty():
-		draw_rect(Rect2(16, 274, w - 32, 1), UI.LINE)
-	var y := 298.0
+		draw_rect(Rect2(16, top, w - 32, p), UI.LINE)
+	var y := top + 24.0
 	for note: Array in notes:
 		draw_multiline_string(UI.font(), Vector2(16, y), note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2, note[1])
 		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
