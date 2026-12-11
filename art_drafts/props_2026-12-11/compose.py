@@ -128,42 +128,98 @@ import numpy as np
 from PIL import ImageFilter
 SUN_DX,SUN_DY=0.55,0.28        # 太陽在左上後方: 每高 1 像素, 影子往右 0.55、往下 0.28
 def band(m,steps=4): return np.ceil(np.clip(m,0,1)*steps-0.15).clip(0,steps)/steps  # 分成幾階, 像素風不要平滑漸層
-def shadow_mask(Wd,Hd):
-    m=np.zeros((Hd,Wd))
+SMALL=('grass','daisies','poppies','buttercups','wildflowers','clover','lavender','campfire')
+def cast_dir(fx,fy,mode):  # 回傳 (每高 1 像素往 x、y 投多少, 濃淡); 夜晚只有營火附近有影子, 往火的反方向
+    if mode=='day': return SUN_DX,SUN_DY,0.85
+    fx_,fy_=min(FIRES,key=lambda f:(f[0]-fx)**2+(f[1]-fy)**2); d=np.hypot(fx-fx_,fy-fy_)
+    if d>230 or d<8: return None
+    ux,uy=(fx-fx_)/d,(fy-fy_)/d; L=0.9
+    dy=uy*L*0.5; dy=np.sign(dy or 1)*max(abs(dy),0.15)
+    return ux*L,dy,0.9*(1-d/230)**0.6
+def shadow_mask(Wd,Hd,mode):
+    m=np.zeros((Hd,Wd)); yy,xx=np.mgrid[0:Hd,0:Wd]
     for n,fx,fy,flat in placed:
         sp=spr(n); a=np.asarray(sp.split()[3]).astype(float)/255
         h,w=a.shape
-        if flat or h<22 or n.startswith(('grass','daisies','poppies','buttercups','wildflowers','clover','lavender','campfire')): continue
-        # 投影: 圖上第 y 列的高度 H-y, 投到腳底右下方
-        cw,ch=int(w+SUN_DX*h)+2,int(SUN_DY*h)+2
-        sh=Image.fromarray((a*255).astype(np.uint8)).transform((cw,ch),Image.AFFINE,
-            (1,-SUN_DX/SUN_DY,0, 0,-1/SUN_DY,h),resample=Image.BILINEAR)
-        sh=np.asarray(sh).astype(float)/255*0.85
-        # 接地陰影: 腳下的扁橢圓, 寬度看底部 25% 的實心寬度
+        if flat or h<22 or n.startswith(SMALL): continue
+        c=cast_dir(fx,fy,mode)
+        if c:  # 投影: 圖上第 y 列的高度 h-y, 投到 (x+DX*高, 腳底+DY*高)
+            DX,DY,k=c
+            u0,u1=int(min(0,DX*h))-1,int(w+max(0,DX*h))+1; v0,v1=int(min(0,DY*h))-1,int(max(0,DY*h))+1   # v 從腳底算
+            sh=Image.fromarray((a*255).astype(np.uint8)).transform((u1-u0,v1-v0),Image.AFFINE,
+                (1,-DX/DY,u0-DX*v0/DY, 0,-1/DY,h-v0/DY),resample=Image.BILINEAR)
+            sh=np.asarray(sh).astype(float)/255*k
+            ox,oy=int(fx-w/2)+u0,int(fy)+v0
+            x0,y0=max(ox,0),max(oy,0); x1,y1=min(ox+u1-u0,Wd),min(oy+v1-v0,Hd)
+            if x1>x0 and y1>y0: m[y0:y1,x0:x1]=np.maximum(m[y0:y1,x0:x1],sh[y0-oy:y1-oy,x0-ox:x1-ox])
+        # 接地陰影: 腳下的扁橢圓, 寬度看底部 25% 的實心寬度 (白天、夜晚都有)
         cols=np.where(a[int(h*0.75):].max(0)>0.5)[0]; bw=max(10,(cols[-1]-cols[0]) if len(cols) else w*0.5)
-        ox,oy=int(fx-w/2),int(fy)
-        x0,y0=max(ox,0),max(oy,0); x1,y1=min(ox+cw,Wd),min(oy+ch,Hd)
-        if x1>x0 and y1>y0: m[y0:y1,x0:x1]=np.maximum(m[y0:y1,x0:x1],sh[y0-oy:y1-oy,x0-ox:x1-ox])
-        yy,xx=np.mgrid[0:Hd,0:Wd]; 
         cx=fx+(cols[0]+cols[-1])/2-w/2 if len(cols) else fx
         e=((xx-cx)/(bw*0.62))**2+((yy-fy+1)/(bw*0.2+2))**2
-        m=np.maximum(m,np.clip(1.15-e,0,1))
+        m=np.maximum(m,np.clip(1.15-e,0,1)*(1 if mode=='day' else 0.7))
     m=np.asarray(Image.fromarray((m*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2))).astype(float)/255
     return band(m)
-def draw(objs_from):
+RIM={}
+def rim(n,ox,oy,col,k):  # 物件受光邊: 朝光那一側的外緣 1~2 像素提亮, 背光那側外緣壓暗 (像素風的邊光)
+    key=(n,ox,oy,col,round(k,2))
+    if key not in RIM:
+        a=np.asarray(spr(n)).astype(float); op=a[...,3]>40
+        def edge(dx,dy):  # 往 (dx,dy) 方向的鄰居是透明的像素
+            nb=np.zeros_like(op); h,w=op.shape
+            nb[max(dy,0):h+min(dy,0),max(dx,0):w+min(dx,0)]=op[max(-dy,0):h+min(-dy,0),max(-dx,0):w+min(-dx,0)]
+            return op&~nb
+        e1=edge(ox,oy); e2=edge(2*ox,2*oy)&~e1; dark=edge(-ox,-oy)&~e1
+        out=a.copy()
+        for e,f in ((e1,k),(e2,k*0.45)): out[e,:3]=out[e,:3]*(1-f)+np.array(col)*f
+        out[dark,:3]*=1-k*0.6
+        RIM[key]=Image.fromarray(out.astype(np.uint8),'RGBA')
+    return RIM[key]
+def noise(w,h,cells,seed):  # 平滑雜訊 0~1
+    r=np.random.default_rng(seed).random((cells[1],cells[0]))
+    return np.asarray(Image.fromarray((r*255).astype(np.uint8)).resize((w,h),Image.BICUBIC)).astype(float)/255
+def draw(mode):
     ground=Image.open('source/terrain.png').convert('RGBA')
     for n,fx,fy,flat in placed:
         if flat: s_=spr(n); ground.alpha_composite(s_,(int(fx-s_.width/2),int(fy-s_.height)))
-    g=np.asarray(ground).astype(float)
-    m=SHADOW[...,None]*0.55
-    g[...,:3]=g[...,:3]*(1-m)+np.array([30,38,72])*m          # 影子偏冷藍, 不是純黑
-    img=Image.fromarray(g.astype(np.uint8),'RGBA')
+    g=np.asarray(ground).astype(float); Hg,Wg=g.shape[:2]
+    rgb=g[...,:3]; r_,g_,b_=rgb[...,0],rgb[...,1],rgb[...,2]
+    water=(b_>r_+30)&(b_>g_-5)
+    yy,xx=np.mgrid[0:Hg,0:Wg]
+    forest=np.vectorize(lambda x,y: cell(x,y)=='f')(xx[::8,::8]*1.0,yy[::8,::8]*1.0).repeat(8,0).repeat(8,1)[:Hg,:Wg]
+    forest=np.asarray(Image.fromarray((forest*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(24))).astype(float)/255
+    rng=np.random.default_rng(9)
+    if mode=='day':
+        rgb*=(1-0.16*forest)[...,None]                                   # 林下比較暗
+        fleck=band(np.clip((noise(Wg,Hg,(Wg//14,Hg//14),4)-0.70)/0.12,0,1),2)*forest   # 林下光斑: 葉縫透下來的陽光
+        rgb[:]=rgb*(1+0.38*fleck[...,None])+np.array([40,30,0])*fleck[...,None]
+        sp=water&(rng.random((Hg,Wg))<0.006)&(noise(Wg,Hg,(Wg//40,Hg//40),6)>0.5)    # 水面亮點 (橫向 3 像素)
+        for dx in (0,1,2): rgb[np.roll(sp,dx,1)&water]=rgb[np.roll(sp,dx,1)&water]*0.3+np.array([235,248,255])*0.7
+    else:
+        sp=water&(rng.random((Hg,Wg))<0.004)                             # 水面月光碎點
+        for dx in (0,1): rgb[np.roll(sp,dx,1)&water]=rgb[np.roll(sp,dx,1)&water]*0.4+np.array([200,220,255])*0.6
+    m=SHADOW[mode][...,None]*0.55
+    rgb[:]=rgb*(1-m)+np.array([30,38,72])*m          # 影子偏冷藍, 不是純黑
+    img=Image.fromarray(np.clip(g,0,255).astype(np.uint8),'RGBA')
     for n,fx,fy,flat in sorted(placed,key=lambda p:(p[2],p[1])):
         if flat: continue
-        s_=spr(n); img.alpha_composite(s_,(int(fx-s_.width/2),int(fy-s_.height)))
+        s_=spr(n)
+        if s_.height>=22 and not n.startswith(SMALL):   # 草和花不描邊, 不然像框了一圈
+            if mode=='day': s_=rim(n,-1,-1,(255,244,200),0.30)          # 太陽在左上
+            else:
+                fx_,fy_=min(FIRES,key=lambda f:(f[0]-fx)**2+(f[1]-fy)**2); d=np.hypot(fx_-fx,fy_-fy)
+                if d<230:                                                 # 營火附近: 朝火那側被照亮
+                    ox,oy=int(np.sign(round((fx_-fx)/max(d,1)*1.4))),int(np.sign(round((fy_-fy+s_.height/2)/max(d,1)*1.4)))
+                    if ox or oy: s_=rim(n,ox,oy,(255,170,70),0.55*(1-d/230)**0.7)
+                else: s_=rim(n,0,-1,(150,175,255),0.18)                   # 其他: 月光從上面
+        img.alpha_composite(s_,(int(fx-s_.width/2),int(fy-s_.height)))
     return np.asarray(img.convert('RGB')).astype(float)
 def grade_day(a):
     Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
+    cloud=band(np.clip((noise(Wd,Hd,(7,5),21)-0.58)/0.14,0,1),3)           # 雲影: 大片、淡、分 3 階
+    a=a*(1-0.20*cloud[...,None])+np.array([30,40,80])*0.20*cloud[...,None]
+    t=(xx*0.8-yy*0.6)/Wd                                                  # 光束: 從左上斜下來的幾道暖光
+    rays=np.clip(np.sin(t*38+noise(Wd,Hd,(4,3),22)*3)*1.4-0.6,0,1)*np.clip(1.1-(xx/Wd*0.7+yy/Hd*0.9),0,1)
+    a=a+band(rays,3)[...,None]*np.array([26,20,6])
     lum=a.mean(2,keepdims=True)/255
     a=a*(1+0.10*(lum-0.45)[...,:]*np.array([1.2,1.0,0.6]))           # 亮的地方偏暖、暗的地方偏冷
     a=lum*255+(a-lum*255)*1.12                                           # 飽和度 +12%
@@ -198,12 +254,10 @@ def grade_night(a):
     vig=1-0.35*band(np.clip(((xx/Wd-0.5)**2+(yy/Hd-0.5)**2)*2.6-0.2,0,1),5)
     return a*vig[...,None]
 TW,TH=Image.open('source/terrain.png').size
-SHADOW=shadow_mask(TW,TH)
+SHADOW={k:shadow_mask(TW,TH,k) for k in ('day','night')}
 Wd,Hd=1520,1024
-base=draw(None)[:Hd,:Wd]   # 和之前的示範圖一樣大
-Image.fromarray(np.clip(grade_day(base),0,255).astype(np.uint8)).save('village_map.png')
-Image.fromarray(np.clip(grade_night(base),0,255).astype(np.uint8)).save('village_map_night.png')
-Image.fromarray(base.astype(np.uint8)).save('source/village_map_flat.png')   # 沒有光影的版本, 比較用
+Image.fromarray(np.clip(grade_day(draw('day')[:Hd,:Wd]),0,255).astype(np.uint8)).save('village_map.png')   # 和之前的示範圖一樣大
+Image.fromarray(np.clip(grade_night(draw('night')[:Hd,:Wd]),0,255).astype(np.uint8)).save('village_map_night.png')
 from collections import Counter
 print(len(placed),Counter(n.split('_')[0] for n,*_ in placed))
 # 自我檢查: 沒有樹的腳落在房子畫出來的範圍裡
