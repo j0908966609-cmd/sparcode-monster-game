@@ -10,7 +10,8 @@ def kit(d):
 RIV,ROAD=kit('../river_2026-12-11/'),kit('../road_2026-12-11/')
 # 河: 從上面流進來, 往右流出去; 路: 從左到右給戰車走 (塊座標)
 river=[(1,0),(1,1),(1,2),(2,2),(3,2),(4,2),(5,2),(5,3),(6,3),(7,3),(8,3),(9,3),(10,3),(11,3),(12,3),(13,3),(14,3),(15,3)]
-road=[(0,5),(1,5),(2,5),(3,5),(4,5),(4,6),(5,6),(6,6),(7,6),(8,6),(8,5),(9,5),(10,5),(11,5),(12,5),(12,6),(13,6),(14,6),(15,6)]
+# 路從左邊進來, 往北穿過河 (過河的地方自動放橋), 從上面出去 (凱昀 12/11: 戰車要過河就要有橋)
+road=[(0,5),(1,5),(2,5),(3,5),(4,5),(4,6),(5,6),(6,6),(7,6),(8,6),(8,5),(9,5),(9,4),(9,3),(9,2),(9,1),(9,0)]
 def conns_of(path,first,last):
     out={}
     for k,(x,y) in enumerate(path):
@@ -21,7 +22,7 @@ def conns_of(path,first,last):
         if k==len(path)-1: s.add(last)
         out[(x,y)]=''.join(sorted(s,key='NESW'.index))
     return out
-rc,pc=conns_of(river,'N','E'),conns_of(road,'W','E')
+rc,pc=conns_of(river,'N','E'),conns_of(road,'W','N')
 forest=lambda bx,by: 10<=bx<=14 and by<=1  # 樹不要太密 (凱昀 12/11)
 img=Image.new('RGBA',(BW*B,BH*B)); base=Image.open(GR+'grass_base.png').convert('RGBA')
 for y in range(BH):
@@ -44,6 +45,7 @@ def pick(kitd,c,prefer):  # 一般的河/路多; 橋、淺灘、水坑這些變�
     n=rnd.choices(ch,[3 if plain(n) else 1 for n in ch])[0]
     if not plain(n): USED.add(n)
     return kitd[n][0]
+for (x,y),c in pc.items(): img.paste(pick(ROAD,c,['h_plain','v_plain','h_dirt','v_dirt','c_']),(x*B,y*B))
 # 河: 不拼格子, 沿平滑曲線蜿蜒、河寬慢慢變 (凱昀 12/11: 河流自然一點) -> ../river_2026-12-11/natural.py
 import sys; sys.path.insert(0,'../river_2026-12-11'); import numpy as np; from natural import river_layer
 RH=460                                          # 河所在的高度範圍 (地圖上方 0~460)
@@ -54,7 +56,22 @@ reg=L[...,:3]*L[...,3:]+reg*(1-L[...,3:])
 pal=Image.open(GR+'../palette.png')
 img.paste(Image.fromarray(np.clip(reg,0,255).astype(np.uint8)).resize((BW*B,RH),Image.BOX).quantize(palette=pal,dither=Image.Dither.NONE).convert('RGBA'),(0,0))
 water=np.zeros((BH*B,BW*B),bool); water[:RH]=np.asarray(Image.fromarray(rw).resize((BW*B,RH),Image.BOX))
-for (x,y),c in pc.items(): img.paste(pick(ROAD,c,['h_plain','v_plain','h_dirt','v_dirt','c_']),(x*B,y*B))
+# 橋: 路和河交會的每一格, 沿路的方向放一座, 長度蓋過整條河 (含泥岸)
+from bridge import make_bridge
+BRIDGES=[]
+for (bx,by),c in pc.items():
+    if not water[by*B:by*B+B,bx*B:bx*B+B].any(): continue
+    assert c in ('NS','EW'),('橋只能放在直路上, 河不要從路的轉角過',bx,by,c)
+    if c=='NS':
+        col=L[:,int((bx*B+B/2)*3),3]; ys=np.where(col>0.5)[0]/3; ys=ys[(ys>by*B-B)&(ys<by*B+2*B)]
+        y0,y1=int(ys.min())-6,int(ys.max())+6; br=make_bridge(72,y1-y0); pos=(bx*B+B//2-36,y0)
+    else:
+        row=L[int((by*B+B/2)*3),:,3]; xs=np.where(row>0.5)[0]/3; xs=xs[(xs>bx*B-B)&(xs<bx*B+2*B)]
+        x0,x1=int(xs.min())-6,int(xs.max())+6; br=make_bridge(72,x1-x0).transpose(Image.Transpose.ROTATE_90); pos=(x0,by*B+B//2-36)
+    if any(q==pos for q,_ in BRIDGES): continue          # 河橫跨兩格路時兩格算出同一座橋, 只放一次
+    sh=Image.new('RGBA',br.size,(20,30,50,0)); sh.putalpha(br.split()[3].point(lambda v:90 if v else 0))   # 橋在水上的影子 (右下)
+    img.alpha_composite(sh,(pos[0]+4,pos[1]+3)); img.alpha_composite(br,pos); BRIDGES.append((pos,br.size))
+print('bridges',BRIDGES)
 # 湖 (左上, 河和森林中間) 和一個小水塘 (河和路中間): ../lake_2026-12-11/make_lake.py
 import sys; sys.path.insert(0,'../lake_2026-12-11'); import numpy as np; from make_lake import lake_layer, POND
 from PIL import ImageFilter

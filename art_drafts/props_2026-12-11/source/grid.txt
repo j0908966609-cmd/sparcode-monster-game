@@ -1,24 +1,24 @@
-   0 mmmttmmmmmmmmmmmmmmmmmmmmmmmmmfffffffffffffffmmm
-   1 mmmttmmmmmmmmttttttttttmmmmmmmfffffffffffffffmmm
-   2 mmmttmmmmmmttttttttttttttmmmmmfffffffffffffffmmm
-   3 mmmmtmmmmmmtttttttttttttttmmmmfffffffffffffffmmm
-   4 mmmmttmmmmmmttttttttttttmmmmmmfffffffffffffffmmm
-   5 mmmmmttmmmmmmmttmmmmmmmmmmmmmmfffffffffffffffmmm
-   6 mmmmmmtttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-   7 mmmmmmmtttttttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-   8 mmmmmmmmmmttttmmmtttttttmmmmmmtttttttttmmmmmmmmm
+   0 mmmttmmmmmmmmmmmmmmmmmmmmmmpppfffffffffffffffmmm
+   1 mmmttmmmmmmmmttttttttttmmmmpppfffffffffffffffmmm
+   2 mmmttmmmmmmttttttttttttttmmpppfffffffffffffffmmm
+   3 mmmmtmmmmmmtttttttttttttttmpppfffffffffffffffmmm
+   4 mmmmttmmmmmmttttttttttttmmmpppfffffffffffffffmmm
+   5 mmmmmttmmmmmmmttmmmmmmmmmmmpppfffffffffffffffmmm
+   6 mmmmmmtttmmmmmmmmmmmmmmmmmmpppmmmmmmmmmmmmmmmmmm
+   7 mmmmmmmtttttttttttttmmmmmmmpppmmmmmmmmmmmmmmmmmm
+   8 mmmmmmmmmmttttmmmtttttttmmmppptttttttttmmmmmmmmm
    9 mmmmmmmmmmmmmmmmmmmmttttttttttttmmmttttttttttttt
-  10 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmttttttt
-  11 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmttmmmmmmm
-  12 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmtttmmmmmmm
-  13 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmttmmmmmmm
-  14 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-  15 pppppppppppppppmmmmmmmmmpppppppppppppppmmmmmmmmm
-  16 pppppppppppppppmmmmmmmmmpppppppppppppppmmmmmmmmm
-  17 pppppppppppppppmmmmmmmmmpppppppppppppppmmmmmmmmm
-  18 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmpppppppppppp
-  19 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmpppppppppppp
-  20 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmpppppppppppp
+  10 mmmmmmmmmmmmmmmmmmmmmmmmmmmpppmmmmmmmmmmmttttttt
+  11 mmmmmmmmmmmmmmmmmmmmmmmmmmmpppmmmmmmmmmttmmmmmmm
+  12 mmmmmmmmmmmmmmmmmmmmmmmmmmmpppmmmmmmmmtttmmmmmmm
+  13 mmmmmmmmmmmmmmmmmmmmmmmmmmmpppmmmmmmmmmttmmmmmmm
+  14 mmmmmmmmmmmmmmmmmmmmmmmmmmmpppmmmmmmmmmmmmmmmmmm
+  15 pppppppppppppppmmmmmmmmmppppppmmmmmmmmmmmmmmmmmm
+  16 pppppppppppppppmmmmmmmmmppppppmmmmmmmmmmmmmmmmmm
+  17 pppppppppppppppmmmmmmmmmppppppmmmmmmmmmmmmmmmmmm
+  18 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmmmmmmmmmmmmm
+  19 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmmmmmmmmmmmmm
+  20 mmmmmmmmmmmmpppppppppppppppmmmmmmmmmmmmmmmmmmmmm
   21 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
   22 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
   23 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
