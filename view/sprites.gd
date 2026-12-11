@@ -527,8 +527,8 @@ const G_LANDMARKS := [
 	{"sheet": "g_statue_broken", "frame": Vector2i(102, 130), "scale": 1, "baked": true},
 	{"sheet": "g_well", "frame": Vector2i(90, 94), "scale": 1, "baked": true},
 	{"sheet": "g_woodpile", "frame": Vector2i(82, 72), "scale": 1, "baked": true},
-	{"sheet": "g_tree_dead", "frame": Vector2i(170, 176), "scale": 1, "baked": true},
 ]
+# 沒在用 (凱昀 12/12: 樹只用 Codex V2 的); 留著圖, 之後風格對得上再加回來
 const G_TREES := [
 	{"sheet": "g_tree_m", "frame": Vector2i(256, 246), "scale": 1, "baked": true},
 	{"sheet": "g_tree_l", "frame": Vector2i(302, 276), "scale": 1, "baked": true},
@@ -657,6 +657,7 @@ static func setup() -> void:
 			for x in image.get_width():
 				image.set_pixel(x, y, Color(1, 1, 1, image.get_pixel(x, y).a))
 		whites[id] = crisp(ImageTexture.create_from_image(image))
+		alphas[id] = image  # 算像素影子用 (cast)
 
 
 # 戰車等級 lv (1～5) 的圖和放在哪、放大幾倍: [圖, 左上角, 倍數]; Lv 圖不見就用舊的戰車圖, 都沒有 (或素材圖關掉) 回傳空陣列
@@ -712,18 +713,58 @@ static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint
 
 
 # 斜斜的影子 (和 Gemini 圖烤好的影子同一個方向: 太陽在左上後方, 每高 1 像素影子往右 SUN.x、往下 SUN.y):
-# 把剪影從腳底往右下壓扁、推斜畫一次。V2 的樹、建築、裝飾用 (Gemini 的圖影子已經畫在圖上, baked 的不用)
+# 像素影子 (凱昀 12/12: 看得出來是像素的影子): 先一格一格算好存起來, 畫的時候對齊像素格子。V2 的樹、建築、裝飾用 (Gemini 的圖影子已經畫在圖上, baked 的不用)
 const SUN := Vector2(0.55, 0.28)
-const SHADOW := Color(0.06, 0.08, 0.2, 0.42)
+const SHADOW := Color(0.05, 0.07, 0.18, 0.45)
+
+
+static var alphas := {}  # 每張圖的剪影 (只看透明度)
+static var shadows := {}  # 算好的像素影子: "圖_第幾格_翻不翻" -> [圖, 左上角離腳底多遠]
 
 
 static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0) -> void:
-	if img.is_empty() or img.get("baked", false) or not whites.has(img.sheet) or dark >= 1.0:
+	if img.is_empty() or img.get("baked", false) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
 		return
-	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() + Vector2(0.0, roundf(dims(img).y / 2.0) - 2.0)
-	g.draw_set_transform_matrix(Transform2D(Vector2(1, 0), -SUN, foot))
-	put(g, img, at - foot, flip, Color(SHADOW, SHADOW.a * (1.0 - dark)), true)
-	g.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var key := "%s_%d_%d" % [img.sheet, 0, int(flip)]
+	if not shadows.has(key):
+		shadows[key] = shadow_of(alphas[img.sheet], region(img), flip)
+	var s: Array = shadows[key]
+	var size := dims(img)
+	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
+	g.draw_texture(s[0], foot + s[1], Color(SHADOW, SHADOW.a * (1.0 - dark)))
+
+
+# 一格圖的像素影子: 每個不透明的點, 離腳底高 h 就往右移 SUN.x × h、往下 SUN.y × h, 落在整數格子上 (一格一格的, 不是糊的);
+# 影子的外緣再隔一格挖掉一格 (棋盤格), 邊邊看起來比較淡。回傳 [白色的圖, 左上角離「圖左邊、腳底那一排」多遠]
+static func shadow_of(src: Image, rect: Rect2, flip: bool) -> Array:
+	var w := int(rect.size.x)
+	var h := int(rect.size.y)
+	var foot := h - 2
+	var out_w := w + ceili(SUN.x * foot) + 1
+	var out_h := ceili(SUN.y * foot) + 1
+	var hit := PackedByteArray()
+	hit.resize(out_w * out_h)
+	for y in h:
+		var up := maxi(foot - y, 0)
+		var dy := roundi(SUN.y * up)
+		var dx := roundi(SUN.x * up)
+		for x in w:
+			if src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5:
+				var sx := w - 1 - x if flip else x
+				hit[dy * out_w + sx + dx] = 1  # 影子往下 (地上離太陽遠的那邊)
+	var out := Image.create(out_w, out_h, false, Image.FORMAT_RGBA8)
+	for y in out_h:
+		for x in out_w:
+			if hit[y * out_w + x] == 0:
+				continue
+			var edge := false
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q := Vector2i(x, y) + d
+				if q.x < 0 or q.y < 0 or q.x >= out_w or q.y >= out_h or hit[q.y * out_w + q.x] == 0:
+					edge = true
+			if not edge or (x + y) % 2 == 0:
+				out.set_pixel(x, y, Color.WHITE)
+	return [crisp(ImageTexture.create_from_image(out)), Vector2.ZERO]
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面

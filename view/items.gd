@@ -35,15 +35,12 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 				var flip := false
 				if kind == "樹":  # 每棵樹照地圖和位置挑一種, 一半左右翻面 (V2 的枯樹本來就是枯的, 不用再染色)
 					var kinds: Array = Sprites.TREES.get(g.sim.map, Sprites.TREES["王國平原"])
-					if g.sim.map == Sprites.MIX_MAP:  # 王國平原: Gemini 的樹也混進來
-						kinds = Sprites.G_TREES + kinds
 					var h := absi(hash(Vector2i(p)))
 					raw = Sprites.pick({"樹": kinds[h % kinds.size()]}, "樹")
 					flip = h / 7 % 2 == 0
 				if raw.get("baked", false):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
 					Sprites.put(g, raw, p + Vector2(0, 18), flip)
 				else:
-					Units.oval(g, p + Vector2(0, 18), 16.0 if kind == "樹" else 22.0, 5.0, Color(0, 0, 0, 0.16))  # 腳下一小圈接觸影
 					Sprites.cast(g, raw, p, flip, Units.dark)
 					Sprites.put(g, raw, p, flip)
 			elif kind == "樹":
