@@ -55,7 +55,7 @@ const MARK := {
 	"烤肉": ["肉", Color("c98a5a")], "養分包": ["養", Color("5dffa0")], "獸骨": ["骨", Color("f4ecd8")],
 	"箭塔": ["箭", Color("d9d2c3")], "砲塔": ["砲", Color("9a9fae")], "冰霜塔": ["冰", Color("8fd8ff")], "雷塔": ["雷", Color("b98cff")],
 	"毒霧塔": ["毒", Color("7fbf4a")], "修補塔": ["補", Color("f2f2f2")],
-	"獵人": ["獵", Color("4aa3ff")], "鬥士": ["鬥", Color("e0a84e")], "術士": ["術", Color("b07ae0")], "工兵": ["工", Color("c9a06a")], "巨獸": ["獸", Color("ffb347")],
+	"獵人": ["獵", Color("4aa3ff")], "鬥士": ["鬥", Color("e0a84e")], "術士": ["術", Color("b07ae0")], "工兵": ["工", Color("c9a06a")], "巨獸": ["車", Color("ffb347")],
 }
 
 static var icons := {}  # 名字 -> 素材圖的哪一格 (第一次用到時從上面和 view/sprites.gd 的表整理出來)

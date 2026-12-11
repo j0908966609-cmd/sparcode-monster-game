@@ -48,7 +48,7 @@ func _ready() -> void:
 	title.position = Vector2(24, 16)
 	scene.add_child(title)
 	var lore := Label.new()
-	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著巨獸出征，帶回國民和木頭、石頭，重建王城。"
+	lore.text = "失落的王國：黑潮吞沒了大地，國民流落四方。國王派英雄跟著戰車出征，帶回國民和木頭、石頭，重建王城。"
 	lore.add_theme_font_size_override("font_size", 16)
 	lore.add_theme_color_override("font_color", Color("b8b0c8"))
 	lore.position = Vector2(120, 30)

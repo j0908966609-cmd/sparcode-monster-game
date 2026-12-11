@@ -112,7 +112,7 @@ func _initialize() -> void:
 	check(s.build("砲塔") and s.towers[0].lv == 2 and s.towers[0].kind == "箭塔", "同一格再按是升級")
 	check(s.stored < before, "升級扣養分")
 	s.stored = s.upgrade_cost(s.towers[0]) - 3
-	check(Game.build_block(s, "砲塔") == "背上養分不夠，升級箭塔還差 3", "養分不夠升級的提示寫差多少")
+	check(Game.build_block(s, "砲塔") == "車上養分不夠，升級箭塔還差 3", "養分不夠升級的提示寫差多少")
 	s.stored += 3
 	check(Game.build_block(s, "砲塔") == "", "養分剛好夠就不給提示")
 	s.towers[0].lv = D.TOWER_MAX_LV
