@@ -63,3 +63,4 @@
 - Gemini 三張圖（`source/gemini_village.webp`、`gemini_nature.webp`、`gemini_misc.webp`）用 `convert_sheet.py` 轉：well、cart_broken、tree_pine、tree_dead、stump、bush_berry、mushrooms、herb、barrels、crates、fence_broken、signpost、ore_node。村落圖的兩棟房子凱昀不要，沒轉。
 - `../retro_test/` 是 PixelLab 生的小物件，凱昀留下的：rocks_small、log_fallen、grass_tuft、reeds、lilypad。Retro Diffusion 的圓灌木（bush_round_1～4）太亮、太突兀，不放進地圖。PixelLab 生的房子和 Retro Diffusion 的樹凱昀覺得不配，已刪。
 - 示範地圖：井、推車、路牌、木桶、木箱、斷籬放在廢墟村落和路邊；松樹混進森林；枯樹、樹墩、倒木、礦石零星放；蘑菇、草藥在樹腳邊；蘆葦在水邊；睡蓮浮在水上。
+- 12/11 凱昀：蘑菇太大、東西太雜、太密、房子太多。改成：蘑菇 ×0.5、草藥 ×0.6、樹墩 ×0.8；廢墟從 5 棟減到 3 棟（教堂、小屋、城門樓），拿掉風車、破牆和它們的石板地、蠟燭；草叢、灌木、石頭的密度約降到原本的四成；第二批物件只留井、推車、路牌、木桶、礦石、枯樹、樹墩、倒木各一。之後的地圖也照這個原則：疏、房子少。

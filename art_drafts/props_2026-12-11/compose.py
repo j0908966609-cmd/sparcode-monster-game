@@ -11,7 +11,7 @@ def cell(px,py):
 RETRO=('rocks_small','log_fallen','grass_tuft','reeds','lilypad')   # ../retro_test: PixelLab / Retro Diffusion 生的小物件 (凱昀 12/11 留下的)
 img=lambda n:Image.open('../retro_test/'+n+'.png') if n in RETRO else Image.open('../ruins_2026-12-11/'+n+'.png') if n.startswith('ruin_') else Image.open('../floor_2026-12-11/tiles/'+n+'.png') if n.startswith('floor_') else Image.open(n+'.png')
 # 比房子大太多的東西縮小 (凱昀 12/11: 碎瓶罐、倒塌的柱子太大)。縮完顏色用原圖自己的色, 邊緣不半透明, 保持像素風
-SHRINK={'amphora':0.45,'pillar_broken':0.55}
+SHRINK={'amphora':0.45,'pillar_broken':0.55,'mushrooms':0.5,'herb':0.6,'stump':0.8}   # 蘑菇、草藥太大 (凱昀 12/11)
 def load(n):
     im=img(n).convert('RGBA')
     if n not in SHRINK: return im
@@ -46,7 +46,7 @@ def add(n,fx,fy,flat=False):
     if not flat and not n.startswith('ruin_') and over_water(n,fx,fy): return
     placed.append((n,fx,fy,flat))
 # 1. 廢墟村落: 路南邊, 石板地上和旁邊
-for n,cx,cy in [('ruin_chapel',9.5,23.6),('ruin_hut',18.5,27.0),('ruin_windmill',27.0,23.6),('ruin_wall_window',31.0,30.4),('ruin_gatehouse',43.0,26.6)]:
+for n,cx,cy in [('ruin_chapel',9.5,23.6),('ruin_hut',18.5,27.0),('ruin_gatehouse',43.0,26.6)]:   # 房子少一點 (凱昀 12/11)
     fx,fy=cx*T,cy*T; add(n,fx,fy); houses.append(rect(n,fx,fy,6))
 def in_house(fx,fy): return any(inside(fx,fy,r) for r in houses)
 def in_tree(fx,fy):  # 草、花、石頭的腳不能落在樹畫出來的範圍裡, 不然會像長在樹冠上
@@ -73,7 +73,7 @@ for _ in range(1500):
     c=cell(fx,fy-4)
     near_f=any(cell(fx+dx*T,fy+dy*T)=='f' for dx in (-2,0,2) for dy in (-2,0,2))
     near_h=any(inside(fx,fy,(r[0]-50,r[1]-20,r[2]+50,r[3]+40)) for r in houses)
-    if c not in 'fm' or not (near_f or near_h or random.random()<0.08) or random.random()<0.5: continue
+    if c not in 'fm' or not (near_f or near_h or random.random()<0.05) or random.random()<0.8: continue
     n=random.choice(['bush_leafy','bush_round','bush_wide','bush_big','bush_berry'])   # Retro Diffusion 的圓灌木太亮、太突兀, 不放
     if in_house(fx,fy) or not ok_ground(n,fx,fy,'fm',10) or not free(fx,fy,38): continue
     add(n,fx,fy)
@@ -82,7 +82,7 @@ for _ in range(600):
     fx,fy=random.uniform(0,W*T),random.uniform(0,H*T); c=cell(fx,fy-4)
     near_h=any(inside(fx,fy,(r[0]-60,r[1],r[2]+60,r[3]+50)) for r in houses)
     near_p=any(cell(fx,fy+dy*T)=='p' for dy in (-1,1))
-    if c not in 'mo' or not (near_h or near_p or random.random()<0.05) or random.random()<0.5: continue
+    if c not in 'mo' or not (near_h or near_p or random.random()<0.03) or random.random()<0.8: continue
     n=random.choice(['stones_s','stones_m','mossy_rock','rocks_small']+(['pillar_broken','amphora','stones_m'] if near_h else []))
     if in_house(fx,fy) or in_tree(fx,fy) or not ok_ground(n,fx,fy,'mo',6) or not free(fx,fy,60,['stones','mossy','pillar','amphora']) or not free(fx,fy,30): continue
     add(n,fx,fy)
@@ -95,25 +95,24 @@ def put(n,cx,cy,r=2.0,allowed='mo',mind=40):
             if over_water(n,fx,fy) or any(cell(fx+dx,fy) in 'tp' for dx in (-spr(n).width/2,spr(n).width/2)): continue
             add(n,fx,fy); return
     print('put: no spot for',n,cx,cy)
-for n,cx,cy in [('well',23.0,26.0),('cart_broken',13.0,22.5),('signpost',26.0,22.0),('barrels',21.0,28.5),('crates',40.0,29.0),
-                ('fence_broken',29.5,26.0),('ore_node',38.0,12.0),('tree_dead',20.0,9.0),('tree_dead',44.0,20.0),('stump',33.0,5.0),
-                ('stump',8.0,12.0),('log_fallen',36.0,4.5),('log_fallen',15.0,13.0)]: put(n,cx,cy)
+for n,cx,cy in [('well',24.0,26.0),('cart_broken',13.0,22.5),('signpost',26.0,22.0),('barrels',21.0,28.5),
+                ('ore_node',38.0,12.0),('tree_dead',20.0,9.0),('stump',8.0,12.0),('log_fallen',15.0,13.0)]: put(n,cx,cy)
 TREES_AT=[(x,y) for n,x,y,f in placed if n.startswith('tree')]
 for _ in range(2000):   # 樹腳邊的蘑菇、草藥 (在樹冠範圍外)
     fx,fy=random.uniform(0,W*T),random.uniform(0,H*T)
     if cell(fx,fy-3) not in 'mf' or not any((x-fx)**2+(y-fy)**2<75**2 for x,y in TREES_AT) or random.random()<0.5: continue
     n=random.choice(['mushrooms','mushrooms','herb'])
-    if not in_house(fx,fy) and not in_tree(fx,fy) and ok_ground(n,fx,fy,'mf',4) and free(fx,fy,60,['mushrooms','herb']) and free(fx,fy,26): add(n,fx,fy)
+    if not in_house(fx,fy) and not in_tree(fx,fy) and ok_ground(n,fx,fy,'mf',4) and free(fx,fy,220,['mushrooms','herb']) and free(fx,fy,26): add(n,fx,fy)
 for _ in range(1500):  # 水邊的蘆葦; 水上的睡蓮 (平的)
     fx,fy=random.uniform(0,W*T),random.uniform(0,H*T)
     on_w=all(cell(fx+dx*T,fy+dy*T)=='t' for dx in (-0.6,0,0.6) for dy in (-0.5,0,0.5))
-    if on_w and random.random()<0.15 and free(fx,fy,70,['lilypad']): placed.append(('lilypad',fx,fy,True)); continue
+    if on_w and random.random()<0.15 and free(fx,fy,160,['lilypad']): placed.append(('lilypad',fx,fy,True)); continue
     if cell(fx,fy-3)=='m' and any(cell(fx+dx*T,fy+dy*T)=='t' for dx in (-1,0,1) for dy in (-1,0,1)) and random.random()<0.08:
         if free(fx,fy,50,['reeds']) and free(fx,fy,24) and not in_tree(fx,fy): add('reeds',fx,fy)
 # 廢墟腳下和旁邊的石板地 (../floor_2026-12-11, 平的, 先畫)
-for n,cx,cy in [('floor_square',9.5,24.4),('floor_cracked',7.2,25.2),('floor_broken',18.6,27.7),('floor_round_plaza',27.0,24.5),
-                ('floor_mossy',31.0,31.2),('floor_rubble',43.0,27.4),('floor_steps',45.6,28.3)]: add(n,cx*T,cy*T,True)
-# 5. 草叢: 能多就多。草地上到處都有, 林邊、水邊、廢墟旁更密
+for n,cx,cy in [('floor_square',9.5,24.4),('floor_cracked',7.2,25.2),('floor_broken',18.6,27.7),
+                ('floor_rubble',43.0,27.4),('floor_steps',45.6,28.3)]: add(n,cx*T,cy*T,True)
+# 5. 草叢: 不要太密 (凱昀 12/11: 東西太雜)。草地上到處都有, 林邊、水邊、廢墟旁更密
 grass=['grass_xs','grass_s','grass_low','grass_xs','grass_s','grass_tuft']  # 小草 (不含帶花的)
 big_grass=['grass_big','grass_patch','grass_tall','grass_weeds']  # 大草叢: 少量
 flowers=['daisies','poppies','lavender','buttercups','wildflowers','clover']
@@ -123,8 +122,8 @@ for _ in range(30000):
     near_w=any(cell(fx+dx*T,fy+dy*T)=='t' for dx in (-1,0,1) for dy in (-1,0,1))
     near_f=any(cell(fx+dx*T,fy+dy*T)=='f' for dx in (-1,0,1) for dy in (-1,0,1))
     near_h=any(inside(fx,fy,(r[0]-40,r[1]+r[3]-r[1],r[2]+40,r[3]+40)) or inside(fx,fy,(r[0]-40,r[1],r[2]+40,r[3])) for r in houses)
-    dens=0.06 if c=='m' else (0.04 if c=='f' else 0.03)
-    if near_w or near_f or near_h: dens*=2.5
+    dens=0.025 if c=='m' else (0.02 if c=='f' else 0.015)
+    if near_w or near_f or near_h: dens*=2
     if random.random()>dens: continue
     if random.random()<0.12: n=random.choice(big_grass)
     elif near_w: n=random.choice(['grass_s','grass_xs','grass_flower'])
@@ -144,7 +143,7 @@ for cx,cy in [(6,7),(36,21)]:  # 只留兩片花圃
         if cell(fx,fy-3)=='m' and not in_house(fx,fy) and not in_tree(fx,fy) and free(fx,fy,20): add(k,fx,fy)
 # 光源 (../props_2026-12-11/source/gemini_lights.jpg 轉的): (名稱, 格 x, 格 y, 光的半徑, 光從圖上多高發出 0~1)
 LIGHTS=[('campfire_lit',17.2,29.3,170,0.35),('brazier',41.0,27.4,150,0.8),('torch_stand',7.6,24.9,110,0.9),
-        ('lantern_post',24.6,21.4,100,0.55),('candles',32.6,31.2,70,0.6)]
+        ('lantern_post',24.6,21.4,100,0.55)]
 FIRES=[(cx*T,cy*T) for n,cx,cy,r,h in LIGHTS if n in ('campfire_lit','brazier')]   # 大的火: 夜晚的影子和受光邊看它們
 for n,cx,cy,r,h in LIGHTS+[('campfire_out',35.0,22.4,0,0)]:
     fx,fy=cx*T,cy*T; rc_=rect(n,fx,fy,6)
