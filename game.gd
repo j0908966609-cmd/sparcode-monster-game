@@ -26,6 +26,8 @@ const Resonance := preload("res://logic/resonance.gd")
 const Split := preload("res://view/split.gd")
 const SaveDir := preload("res://logic/save_dir.gd")
 const SAVE := "user://meta.cfg"
+const SPEAKER_DB := -8.0  # 每個音效喇叭的音量; 個別聲音再加 sfx.gd 的 GAIN
+
 var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
 
@@ -112,7 +114,7 @@ func _ready() -> void:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # 保險: 很多大聲的同時響也不會破音 (網頁版不支援效果器, 靠上面的規則)
 	for i in SPEAKERS:
 		var speaker := AudioStreamPlayer.new()
-		speaker.volume_db = -8.0
+		speaker.volume_db = SPEAKER_DB
 		speaker.bus = "Sfx"
 		add_child(speaker)
 		speakers.append(speaker)
@@ -771,6 +773,7 @@ func play(id: String, _gap := 0.0) -> void:  # _gap 沒有用 (間隔改看 sfx.
 	speaker_id[free] = id
 	speaker_at[free] = now
 	speakers[free].stream = sounds[id]
+	speakers[free].volume_db = SPEAKER_DB + Sfx.gain(id)
 	speakers[free].pitch_scale = 1.0 + randf_range(-rule[3], rule[3])
 	speakers[free].play()
 
