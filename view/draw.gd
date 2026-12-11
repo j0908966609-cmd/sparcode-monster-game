@@ -156,7 +156,9 @@ static func decor(g: Game, view: Rect2) -> void:
 				continue
 			var set: Array = Sprites.DECOR_BY_MAP.get(g.sim.map, [])
 			if not set.is_empty():  # V2: 每張地圖自己的一組, 照原色畫 (稍微淡一點, 不和怪、道具搶)
-				Sprites.put(g, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at, h / 7 % 2 == 0, DECOR_V2_TINT)
+				var img := Sprites.pick({"d": set[h / 13 % set.size()]}, "d")
+				Sprites.cast(g, img, at, h / 7 % 2 == 0, Units.dark)
+				Sprites.put(g, img, at, h / 7 % 2 == 0, DECOR_V2_TINT)
 				continue
 			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
 	if mix:
@@ -188,8 +190,7 @@ static func landmarks(g: Game, view: Rect2) -> void:
 			var img := Sprites.pick({"d": entry}, "d")
 			if img.is_empty():
 				continue
-			var size := Sprites.dims(img)
-			Units.oval(g, at + Vector2(0, -2), size.x * 0.42, size.x * 0.1, Color(0, 0, 0, 0.18))
+			Sprites.cast(g, img, at, h / 7 % 2 == 0, Units.dark)
 			Sprites.put(g, img, at, h / 7 % 2 == 0, LANDMARK_TINT)
 
 
@@ -224,8 +225,7 @@ static func buildings(g: Game, view: Rect2) -> void:
 		var img := Sprites.pick({"d": ruins[h % ruins.size()]}, "d")
 		if img.is_empty():
 			continue
-		var size := Sprites.dims(img)
-		Units.oval(g, at + Vector2(0, -2), size.x * 0.42, size.x * 0.1, Color(0, 0, 0, 0.18))
+		Sprites.cast(g, img, at, h / 7 % 2 == 0, Units.dark)
 		Sprites.put(g, img, at, h / 7 % 2 == 0, LANDMARK_TINT)
 
 
@@ -244,15 +244,15 @@ static func forests(g: Game, view: Rect2) -> void:
 			if h % 100 >= Sprites.FOREST_CHANCE:
 				continue
 			var center := Vector2((cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0) * gap, road + side * (250.0 + 80.0 * float(h / 9700 % 89) / 89.0))
-			var count := 1 if h / 11 % 4 == 0 else 5 + h / 13 % 7
+			var count := 1 + h / 17 % 2 if h / 11 % 5 == 0 else 14 + h / 13 % 17  # 大多是一大片 (14～30 棵), 偶爾一兩棵
 			var spots: Array[Vector2] = []
-			for i in count * 2:  # 多試幾次, 太擠、在水裡、在路上、在建築旁的不要
+			for i in count * 3:  # 多試幾次, 太擠、在水裡、在路上、在建築旁的不要
 				if spots.size() >= count:
 					break
 				var k := absi(hash(Vector2i(h, i)))
-				var r := 170.0 * sqrt(float(k % 1000) / 1000.0)
+				var r := (70.0 + 14.0 * count) * sqrt(float(k % 1000) / 1000.0)
 				var at := (center + Vector2.from_angle(float(k / 1000 % 628) / 100.0) * Vector2(r * 1.3, r * 0.7)).round()
-				if absf(at.y - road) < FOREST_ROAD or Ground.in_water(at, 60.0) or spots.any(func(o: Vector2) -> bool: return o.distance_to(at) < 62.0):
+				if absf(at.y - road) < FOREST_ROAD or Ground.in_water(at, 60.0) or spots.any(func(o: Vector2) -> bool: return o.distance_to(at) < 50.0):
 					continue
 				var c := floori(at.x / Sprites.BUILDING_GAP)
 				if [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
@@ -262,8 +262,7 @@ static func forests(g: Game, view: Rect2) -> void:
 			for at in spots:
 				var k := absi(hash(Vector2i(at)))
 				var img := Sprites.pick({"d": kinds[k % kinds.size()]}, "d")
-				if not img.is_empty() and not img.get("baked", false):  # V2 的樹沒有烤影子, 腳底在 at 下面 18
-					Units.oval(g, at + Vector2(0, 18), 26.0, 7.0, Color(0, 0, 0, 0.22))
+				Sprites.cast(g, img, at, k / 7 % 2 == 0, Units.dark)  # V2 的樹 (Gemini 的影子烤在圖上)
 				Sprites.put(g, img, at, k / 7 % 2 == 0)
 
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bknj0gdiyeb4r"
-path="res://.godot/imported/plains_river.png-5285eea794f41745ae2543878b664468.ctex"
+uid="uid://ctw2256xflxuq"
+path="res://.godot/imported/plains_river_2.png-a7301349a56420a3172c79763cf9408f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/field/plains_river.png"
-dest_files=["res://.godot/imported/plains_river.png-5285eea794f41745ae2543878b664468.ctex"]
+source_file="res://assets/field/plains_river_2.png"
+dest_files=["res://.godot/imported/plains_river_2.png-a7301349a56420a3172c79763cf9408f.ctex"]
 
 [params]
 

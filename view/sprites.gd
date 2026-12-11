@@ -474,10 +474,10 @@ const LANDMARK_ROAD := 330.0  # 離路至少這麼遠 (不和戰車、塔位搶)
 const MIX_MAP := "王國平原"
 const BUILDING_GAP := 1500.0  # 沿著路每這麼長最多一棟
 const BUILDING_CHANCE := 55
-const FOREST_GAP := 900.0  # 沿著路每這麼長, 路的上下各最多一片森林
-const FOREST_CHANCE := 65
-const MIX_DECOR_CHANCE := 42  # 王國平原的路邊裝飾比別張地圖密 (凱昀 12/12: 畫面豐富一點)
-const MIX_DECOR_GAP := 150.0
+const FOREST_GAP := 1000.0  # 沿著路每這麼長, 路的上下各最多一片森林
+const FOREST_CHANCE := 75
+const MIX_DECOR_CHANCE := 70  # 王國平原的路邊裝飾比別張地圖密 (凱昀 12/12: 畫面豐富一點)
+const MIX_DECOR_GAP := 105.0
 const MIX_LANDMARK_GAP := 540.0
 const MIX_LANDMARK_ROAD := 200.0  # 王國平原的地標可以離路近一點, 鏡頭才看得到
 const G_DECOR := [
@@ -709,6 +709,21 @@ static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint
 	var tex: Texture2D = whites.get(img.sheet, textures[img.sheet]) if white else textures[img.sheet]
 	# 寬度給負的就是左右翻面
 	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-size.x if flip != img.get("faces_left", false) else size.x, size.y)), region(img, f), color)
+
+
+# 斜斜的影子 (和 Gemini 圖烤好的影子同一個方向: 太陽在左上後方, 每高 1 像素影子往右 SUN.x、往下 SUN.y):
+# 把剪影從腳底往右下壓扁、推斜畫一次。V2 的樹、建築、裝飾用 (Gemini 的圖影子已經畫在圖上, baked 的不用)
+const SUN := Vector2(0.55, 0.28)
+const SHADOW := Color(0.1, 0.13, 0.26, 0.34)
+
+
+static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0) -> void:
+	if img.is_empty() or img.get("baked", false) or not whites.has(img.sheet) or dark >= 1.0:
+		return
+	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() + Vector2(0.0, roundf(dims(img).y / 2.0) - 2.0)
+	g.draw_set_transform_matrix(Transform2D(Vector2(1, 0), -SUN, foot))
+	put(g, img, at - foot, flip, Color(SHADOW, SHADOW.a * (1.0 - dark)), true)
+	g.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面

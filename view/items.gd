@@ -43,7 +43,8 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 				if raw.get("baked", false):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
 					Sprites.put(g, raw, p + Vector2(0, 18), flip)
 				else:
-					Units.oval(g, p + Vector2(0, 18), 26.0 if kind == "樹" else 30.0, 7.0, Color(0, 0, 0, 0.22))
+					Units.oval(g, p + Vector2(0, 18), 16.0 if kind == "樹" else 22.0, 5.0, Color(0, 0, 0, 0.16))  # 腳下一小圈接觸影
+					Sprites.cast(g, raw, p, flip, Units.dark)
 					Sprites.put(g, raw, p, flip)
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
