@@ -57,6 +57,7 @@ const NOISE_SPEAKERS := 8  # 戰鬥雜音 (優先度 0) 最多同時佔幾個喇
 var music: Music
 var heard := not OS.has_feature("web")  # 網頁版: 玩家按過鍵或點過畫面, 瀏覽器才准出聲, 音樂等到那時才開始
 var beast_was := 0.0  # 上一幀巨獸的血量 (被咬的聲音用)
+var bitten_at := -100.0  # 戰車上一次掉血的時間 (秒): 畫面邊緣指出戰車在哪、血條閃一下 (view/hud.gd)
 var down_was := false
 var was_night := false
 var face_left := false
@@ -460,6 +461,7 @@ func _process(delta: float) -> void:
 	if started and sim.state == "play":
 		if sim.beast_hp < beast_was - 0.001:
 			play("bite")  # 最短間隔在 sfx.gd 的 RULES, 一直被咬也只是一口一口
+			bitten_at = Time.get_ticks_msec() / 1000.0
 		if sim.beast_hp < sim.beast_max * 0.25 and not main_menu.visible:
 			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來
 		if down_was and sim.down <= 0.0:

@@ -123,8 +123,11 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 
 	# 巨獸: 輸贏看牠, 血條比英雄的粗、數字比較大; 快倒了整列閃紅
 	var by := at.y + 50
+	var bitten := now - g.bitten_at < BITTEN_SHOW  # 剛被咬: 整列閃一下紅, 不在畫面裡也知道戰車在掉血
 	if low:
 		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.18 + 0.22 * blink))
+	elif bitten:
+		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.22 * (1.0 - (now - g.bitten_at) / BITTEN_SHOW)))
 	UI.icon(c, "巨獸", Vector2(x, by), 36, UI.BAD if low else UI.BRONZE)
 	var beast_bar := Rect2(x + 44, by + 1, 200, 34)
 	UI.bar(c, beast_bar, sim.beast_hp / maxf(sim.beast_max, 1.0), UI.BAD.lerp(Color.WHITE, 0.5 * blink) if low else UI.BEAST)
@@ -194,11 +197,15 @@ static func mate(c: Control, sim: Sim, at: Vector2, who: int) -> void:
 
 
 # 寶箱、可以救的人在畫面外時, 在畫面邊緣指出方向
+const BITTEN_SHOW := 1.2  # 戰車掉血後, 血條閃紅和畫面邊緣的「戰車被咬」箭頭留幾秒
+
 static func marks(g: Game) -> void:
 	var c := g.hud
 	var sim := g.sim
 	var size := c.size
 	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, "寶箱", UI.BRIGHT])
+	if Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
+		list.append([sim.beast, "戰車被咬", UI.BAD])
 	# D-029 提議中: 破屋、牢籠、被抓走的人都不標箭頭, 要玩家自己找
 	if g.split.active():  # 2 人分割畫面 (view/split.gd): 沒有固定的「自己那一塊的邊緣」, 改成在每個人身邊指方向
 		for who in 2:
@@ -212,7 +219,7 @@ static func marks(g: Game) -> void:
 		return
 	var half := size / 2.0 - Vector2(40, 40)
 	for mark: Array in list:
-		var off: Vector2 = mark[0] - g.camera.position
+		var off: Vector2 = (mark[0] - g.camera.position) * g.camera.zoom.x  # 換成螢幕上的距離 (多人鏡頭拉遠時才不會畫面裡看得到還指箭頭)
 		if absf(off.x) < half.x and absf(off.y) < half.y:
 			continue
 		var at: Vector2 = size / 2.0 + off * minf(half.x / maxf(absf(off.x), 1.0), half.y / maxf(absf(off.y), 1.0))
