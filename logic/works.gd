@@ -15,7 +15,7 @@ static func block(s: Sim, kind: String) -> String:
 	if work == "":
 		return ""
 	if work == "修車" and s.beast_hp >= s.beast_max:
-		return "巨獸的血是滿的，不用修"
+		return "戰車沒有損傷，不用修"
 	if work == "護欄" and s.rails >= D.RAIL_MAX:
 		return "護欄這局已經加滿 %d 次" % D.RAIL_MAX
 	if work == "加塔位" and s.slots >= D.WAGON_SLOTS[s.wagon_lv].size():

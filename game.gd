@@ -698,11 +698,11 @@ static func build_block(s: Sim, kind: String) -> String:
 	var t: Sim.Tower = s.tower_at(slot)
 	if t == null:
 		var short: int = D.TOWERS[kind].cost - s.stored
-		return "背上養分不夠，蓋%s還差 %d" % [kind, short] if short > 0 else ""
+		return "車上養分不夠，蓋%s還差 %d" % [kind, short] if short > 0 else ""
 	if t.lv >= D.TOWER_MAX_LV:
 		return "%s已經滿級，不能再升級" % D.TOWER_EVOLVED[t.kind][0]
 	var lack := s.upgrade_cost(t) - s.stored
-	return "背上養分不夠，升級%s還差 %d" % [t.kind, lack] if lack > 0 else ""
+	return "車上養分不夠，升級%s還差 %d" % [t.kind, lack] if lack > 0 else ""
 
 
 # 混音: 同一種聲音有最短間隔和同時播放上限 (sfx.gd 的 RULES), 一大群怪同時被打也不會爆音或吵成一片
