@@ -57,3 +57,9 @@
 每一層光影都分階（光圈、柔光、陽光、影子、暗角），沒有平滑漸層，保持像素風。全圖減成固定色數試過，營火和廢墟的顏色會跑掉，所以沒用。
 
 只改示範圖的畫法。遊戲裡的光影在 `view/`（沙子軒正在改畫面），要搬進遊戲另外開 PR。
+
+## 第二批物件（12/11）
+
+- Gemini 三張圖（`source/gemini_village.webp`、`gemini_nature.webp`、`gemini_misc.webp`）用 `convert_sheet.py` 轉：well、cart_broken、tree_pine、tree_dead、stump、bush_berry、mushrooms、herb、barrels、crates、fence_broken、signpost、ore_node。村落圖的兩棟房子凱昀不要，沒轉。
+- `../retro_test/` 是 PixelLab 生的小物件，凱昀留下的：rocks_small、log_fallen、grass_tuft、reeds、lilypad。Retro Diffusion 的圓灌木（bush_round_1～4）太亮、太突兀，不放進地圖。PixelLab 生的房子和 Retro Diffusion 的樹凱昀覺得不配，已刪。
+- 示範地圖：井、推車、路牌、木桶、木箱、斷籬放在廢墟村落和路邊；松樹混進森林；枯樹、樹墩、倒木、礦石零星放；蘑菇、草藥在樹腳邊；蘆葦在水邊；睡蓮浮在水上。

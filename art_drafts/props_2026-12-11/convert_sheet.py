@@ -16,6 +16,7 @@ def convert(path,names,rows=1,dil=30,colors=24,F=F):  # F: 幾乘幾合成 1 像
     items.sort(key=lambda t:(int(((t[0][0].start+t[0][0].stop)/2)//rowh),t[0][1].start))
     assert len(items)==len(names),(path,len(items))
     for (sl,lab),name in zip(items,names):
+        if name is None: continue   # 不要的 (例如凱昀不要的房子)
         m=fg&(grp==lab); ys,xs=np.where(m)
         y1,y2,x1,x2=ys.min(),ys.max()+1,xs.min(),xs.max()+1
         c=a[y1:y2,x1:x2]; mm=m[y1:y2,x1:x2]
@@ -38,3 +39,7 @@ convert('source/gemini_props.jpg',['stones_s','stones_m','flagstones','pillar_br
 convert('source/gemini_grass.jpg',['grass_xs','grass_s','grass_low','grass_flower','grass_big','grass_patch','grass_tall','grass_weeds','bush_leafy','bush_round','bush_wide','bush_big'],rows=3)
 # 光源: 原圖畫得大, 6x6 合 1 才是 32 格的粗細 (營火約一格寬)
 convert('source/gemini_lights.jpg',['campfire_lit','campfire_out','torch_stand','torch_wall','lantern_post','oil_lamp','brazier','candles'],rows=2,F=6)
+# 12/11 第二批 (凱昀: 房子不要, 其他導入). 原圖每格約 4~5 像素合 1
+convert('source/gemini_village.webp',[None,None,'well','cart_broken'],rows=2,F=4,dil=10)
+convert('source/gemini_nature.webp',['tree_pine','tree_dead','stump','bush_berry','mushrooms','herb'],rows=2,F=5,dil=10)
+convert('source/gemini_misc.webp',['barrels','crates','fence_broken','signpost','ore_node'],rows=2,F=5,dil=10)
