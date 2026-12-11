@@ -500,6 +500,10 @@ func add_mates(n: int) -> void:
 			swap(p)
 	party_hp = 1.0 + PARTY_HP * mates.size()
 	party_count = 1.0 + PARTY_COUNT * mates.size()
+	if not mates.is_empty():  # 開局那一段的晶簇照人數重長一次 (D-039 提議中: 多人時比較密)
+		crystals = []
+		grown = 0
+		Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 
 
 # 把第 p 位玩家換到 hero 那組變數 (再呼叫一次換回來); p <= 0 不動
