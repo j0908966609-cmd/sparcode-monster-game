@@ -4,6 +4,7 @@ extends SceneTree
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const D := preload("res://data.gd")
+const HeroRules := preload("res://logic/hero.gd")
 const Meta := preload("res://logic/meta.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Gather := preload("res://logic/gather.gd")
@@ -375,6 +376,14 @@ func _initialize() -> void:
 	for i in 3:
 		s.step(0.02, Vector2.ZERO)
 	check(wind_edge.hp < 999.0 and wind_edge.pos.distance_to(wind_mid) < wind_gap, "旋風颳在怪最密集的地方, 把旁邊的怪往中間捲")
+	s = fresh()
+	s.weapons = {"旋風": 1}
+	for i in 4:
+		add(s, "爬行者", s.hero + Vector2(200, 20 * i), 999.0)
+	var wind_elite := add(s, "重甲", s.hero + Vector2(-250, 0), 999.0)
+	wind_elite.elite = true
+	s.attack(0.01)
+	check(wind_elite.hp < 999.0, "旋風: 附近有精英 (會掉寶箱的怪) 就颳在牠身上, 不會一直打不到")
 	# 連鎖閃電、毒池、寒霜
 	s = fresh()
 	s.weapons = {"連鎖閃電": 1}
@@ -654,6 +663,12 @@ func _initialize() -> void:
 	for i in 70:
 		s.step(0.1, Vector2.ZERO)
 	check(s.down <= 0.0 and s.hero_hp == s.hero_max, "倒下後復活")
+	check(s.guard > 0.0, "復活後有一小段時間不會受傷")
+	HeroRules.hurt(s, 50.0)
+	check(s.hero_hp == s.hero_max, "復活後馬上被咬不扣血")
+	s.step(D.REVIVE_GUARD, Vector2.ZERO)
+	HeroRules.hurt(s, 50.0)
+	check(s.guard == 0.0 and s.hero_hp < s.hero_max, "無敵時間過了照常受傷")
 
 	# 勝負
 	s = fresh()

@@ -376,7 +376,7 @@ static func hammer(s: Sim, w: String, lv: int) -> void:
 	s.sounds.append("hammer")
 
 
-# 旋風: 在英雄附近 (380 以內) 怪最密集的地方颳旋風, 把範圍內的怪往中間捲 (精英、頭目不會被捲) 並打傷; 進化 (龍捲) 兩道、範圍更大
+# 旋風: 在英雄附近 (380 以內) 有精英或頭目就颳在牠身上, 沒有就颳在怪最密集的地方, 把範圍內的怪往中間捲 (精英、頭目不會被捲) 並打傷; 進化 (龍捲) 兩道、範圍更大
 static func whirlwind(s: Sim, w: String, lv: int) -> void:
 	var near := s.enemies.filter(func(e: Sim.Enemy) -> bool: return s.hero.distance_to(e.pos) < 380.0)
 	if near.is_empty():
@@ -386,8 +386,12 @@ static func whirlwind(s: Sim, w: String, lv: int) -> void:
 	s.weapon_cd[w] = 3.0
 	var picked: Array = []
 	var crowd := Crowd.new(near, reach)
+	var champ: Sim.Enemy = null  # 附近有精英或頭目: 第一道旋風颳在牠身上 (不然牠通常不在怪最密的地方, 一直打不到)
+	for e: Sim.Enemy in near:
+		if (e.elite or D.BOSSES.has(e.kind)) and (champ == null or s.hero.distance_to(e.pos) < s.hero.distance_to(champ.pos)):
+			champ = e
 	for i in (2 if big else 1):
-		var best: Sim.Enemy = crowd.densest(near, picked)
+		var best: Sim.Enemy = champ if i == 0 and champ != null else crowd.densest(near, picked)
 		if best == null:
 			break
 		var at := best.pos
