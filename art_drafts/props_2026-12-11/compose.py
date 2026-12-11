@@ -219,7 +219,7 @@ def grade_day(a):
     a=a*(1-0.20*cloud[...,None])+np.array([30,40,80])*0.20*cloud[...,None]
     t=(xx*0.8-yy*0.6)/Wd                                                  # 光束: 從左上斜下來的幾道暖光
     rays=np.clip(np.sin(t*38+noise(Wd,Hd,(4,3),22)*3)*1.4-0.6,0,1)*np.clip(1.1-(xx/Wd*0.7+yy/Hd*0.9),0,1)
-    a=a+band(rays,3)[...,None]*np.array([26,20,6])
+    a=a+band(rays,3)[...,None]*np.array([11,8,2])   # 光束淡一點 (凱昀 12/11: 太明顯)
     lum=a.mean(2,keepdims=True)/255
     a=a*(1+0.10*(lum-0.45)[...,:]*np.array([1.2,1.0,0.6]))           # 亮的地方偏暖、暗的地方偏冷
     a=lum*255+(a-lum*255)*1.12                                           # 飽和度 +12%
