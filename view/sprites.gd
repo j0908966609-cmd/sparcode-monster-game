@@ -108,6 +108,46 @@ const SHEETS := {
 	"v2_chest": "res://assets/v2/chest.png",
 	"v2_cage": "res://assets/v2/cage.png",
 	"v2_crystal_node": "res://assets/v2/crystal_node.png",
+	# 野外: 地面 (view/ground.gd 拼)、樹和石頭、破屋、路邊裝飾
+	"v2_ground_plains": "res://assets/v2/ground_plains.png",
+	"v2_ground_swamp": "res://assets/v2/ground_swamp.png",
+	"v2_ground_ash": "res://assets/v2/ground_ash.png",
+	"v2_mud_pool": "res://assets/v2/mud_pool.png",
+	"v2_ash_vent": "res://assets/v2/ash_vent.png",
+	"v2_ruin_hut": "res://assets/v2/ruin_hut.png",
+	"v2_tree_pine": "res://assets/v2/tree_pine.png",
+	"v2_tree_tall": "res://assets/v2/tree_tall.png",
+	"v2_tree_s": "res://assets/v2/tree_s.png",
+	"v2_tree_m": "res://assets/v2/tree_m.png",
+	"v2_tree_dead": "res://assets/v2/tree_dead.png",
+	"v2_corrupt_tree": "res://assets/v2/corrupt_tree.png",
+	"v2_stone_node": "res://assets/v2/stone_node.png",
+	"v2_corrupt_rock": "res://assets/v2/corrupt_rock.png",
+	"v2_bush_round": "res://assets/v2/bush_round.png",
+	"v2_bush_leafy": "res://assets/v2/bush_leafy.png",
+	"v2_bush_big": "res://assets/v2/bush_big.png",
+	"v2_bush_wide": "res://assets/v2/bush_wide.png",
+	"v2_grass_tuft": "res://assets/v2/grass_tuft.png",
+	"v2_grass_tall": "res://assets/v2/grass_tall.png",
+	"v2_grass_big": "res://assets/v2/grass_big.png",
+	"v2_flowers_red": "res://assets/v2/flowers_red.png",
+	"v2_flowers_yellow": "res://assets/v2/flowers_yellow.png",
+	"v2_daisies": "res://assets/v2/daisies.png",
+	"v2_wildflowers": "res://assets/v2/wildflowers.png",
+	"v2_mushrooms": "res://assets/v2/mushrooms.png",
+	"v2_clover": "res://assets/v2/clover.png",
+	"v2_lavender": "res://assets/v2/lavender.png",
+	"v2_stones_s": "res://assets/v2/stones_s.png",
+	"v2_stones_m": "res://assets/v2/stones_m.png",
+	"v2_rocks_small": "res://assets/v2/rocks_small.png",
+	"v2_mossy_rock": "res://assets/v2/mossy_rock.png",
+	"v2_reeds": "res://assets/v2/reeds.png",
+	"v2_lilypad": "res://assets/v2/lilypad.png",
+	"v2_corrupt_bush": "res://assets/v2/corrupt_bush.png",
+	"v2_corrupt_crystal": "res://assets/v2/corrupt_crystal.png",
+	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
+	"v2_stump": "res://assets/v2/stump.png",
+	"v2_log_fallen": "res://assets/v2/log_fallen.png",
 	# 武器特效 (view/fx.gd 的 art() 照原尺寸或拉成要的大小畫, 不是一格一格的表)
 	"v2_fx_knife": "res://assets/v2/fx_knife.png",
 	"v2_fx_knife_evo": "res://assets/v2/fx_knife_evo.png",
@@ -193,7 +233,9 @@ const PEOPLE := {  # V2 人物: 4 格走路, 每格 32×48; 籠子還是舊圖
 	"籠子": {"sheet": "v2_cage", "frame": Vector2i(48, 64), "scale": 1, "offset": Vector2(0, -8)},  # 鐵柵
 }
 
-# D-029 提議中: 野外的破屋 (Tiny Town 的屋頂只剩一半、牆上破洞, 整間調暗) [格子, 相對位置]
+# D-029 提議中: 野外的破屋 (V2 一張圖; 底對齊在人站的位置下面)。圖不見時才用下面的 Tiny Town 格子拼
+const RUIN_V2 := {"sheet": "v2_ruin_hut", "frame": Vector2i(112, 96), "scale": 1, "offset": Vector2(0, -24)}
+# 舊的拼法 (Tiny Town 的屋頂只剩一半、牆上破洞, 整間調暗) [格子, 相對位置]
 const RUIN := [
 	[Vector2i(1, 6), Vector2(-24, 0)],  # 木牆
 	[Vector2i(2, 6), Vector2(24, 0)],  # 破掉的門洞
@@ -216,6 +258,53 @@ const DECOR := [
 	{"sheet": "town", "cell": Vector2i(5, 0), "scale": 3},  # 灌木
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
 ]
+# V2 野外裝飾: 每張地圖一組, 照位置挑 (view/draw.gd 的 decor); 沒列的地圖用上面的 DECOR
+const DECOR_BY_MAP := {
+	"王國平原": [
+		{"sheet": "v2_bush_round", "frame": Vector2i(64, 56), "scale": 1},
+		{"sheet": "v2_bush_leafy", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_bush_big", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_bush_wide", "frame": Vector2i(64, 48), "scale": 1},
+		{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_grass_tall", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_grass_big", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_flowers_red", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_flowers_yellow", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_daisies", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_wildflowers", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_mushrooms", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_clover", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_lavender", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
+		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
+	],
+	"黑潮沼澤": [
+		{"sheet": "v2_reeds", "frame": Vector2i(32, 48), "scale": 1},
+		{"sheet": "v2_lilypad", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_grass_tall", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
+		{"sheet": "v2_corrupt_bush", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_corrupt_totem", "frame": Vector2i(16, 32), "scale": 1},
+		{"sheet": "v2_mushrooms", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_bush_leafy", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
+		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
+	],
+	"灰燼荒原": [
+		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_corrupt_rock", "frame": Vector2i(48, 32), "scale": 1},
+		{"sheet": "v2_corrupt_crystal", "frame": Vector2i(32, 32), "scale": 1},
+		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
+		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
+		{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
+	],
+}
 const DECOR_GAP := 220.0
 const DECOR_CHANCE := 16  # 每格有幾 % 放東西 (原本 30, 還有紅蘑菇: 太密, 而且紅色和怪、道具搶)
 
@@ -242,9 +331,15 @@ const ITEMS := {
 	"養分": {"sheet": "v2_orb_nutrient", "frame": Vector2i(16, 16), "scale": 2},  # 地上很多顆時 view/items.gd 畫小一半
 	"經驗": {"sheet": "v2_orb_xp", "frame": Vector2i(16, 16), "scale": 2},
 	"寶箱": {"sheet": "v2_chest", "frame": Vector2i(32, 32), "scale": 1, "offset": Vector2(0, -4)},
-	"樹": {"sheet": "town", "cell": Vector2i(4, 1), "scale": 3, "offset": Vector2(0, -12)},  # D-025 提議中: 高的綠樹下半 (樹幹)
-	"樹頂": {"sheet": "town", "cell": Vector2i(4, 0), "scale": 3, "offset": Vector2(0, -60)},  # 高的綠樹上半, 疊在「樹」上面
-	"石": {"sheet": "field", "cell": Vector2i(0, 0), "scale": 4, "offset": Vector2(0, -6)},  # 一顆大石頭 (自己畫的; 素材包那格是鋪在地上的石板, 看起來像地板)
+	"樹": {"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)},  # D-025 提議中: 可以砍的樹 (每棵長怎樣照地圖和位置挑, 見 TREES)
+	"石": {"sheet": "v2_stone_node", "frame": Vector2i(80, 64), "scale": 1, "offset": Vector2(0, -12)},  # 可以敲的大石頭
+}
+
+# 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
+const TREES := {
+	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}],
+	"黑潮沼澤": [{"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}],
+	"灰燼荒原": [{"sheet": "v2_tree_dead", "frame": Vector2i(80, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}],
 }
 
 # ---- 王城 (D-025 提議中, 範本): 建築用 Tiny Town／Tiny Dungeon 的格子拼, 每一格放大 TOWN_SCALE 倍 ----
