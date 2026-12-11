@@ -1409,6 +1409,26 @@ func _initialize() -> void:
 	var boom_was := s.beast_hp
 	Enemies.blast(s, boom)
 	check(s.beast_hp == boom_was, "自爆蟲在馬車上炸開不傷戰車")
+	# 多人: 經驗只往最近的那位飛, 不會被兩人輪流拉著抖
+	s = fresh()
+	s.add_mates(1)
+	s.hero = s.beast + Vector2(0, 600)
+	s.mates[0].hero = s.hero + Vector2(120, 0)
+	s.magnet = 400.0
+	s.mates[0].magnet = 400.0
+	s.gems = [s.hero + Vector2(50, 0)]  # 離 1P 50、離 2P 70
+	var gem_path: Array[float] = []
+	for k in 6:
+		load("res://logic/gather.gd").collect(s, 0.016)
+		s.swap(1)
+		load("res://logic/gather.gd").collect(s, 0.016)
+		s.swap(1)
+		if not s.gems.is_empty():
+			gem_path.append(s.gems[0].distance_to(s.hero))
+	var steady := true
+	for k in range(1, gem_path.size()):
+		steady = steady and gem_path[k] < gem_path[k - 1]
+	check(gem_path.size() >= 2 and steady, "兩人中間的經驗一路飛向比較近的 1P, 不會來回抖 (%s)" % [gem_path])
 
 	# 同螢幕多人 (D-019 提議中)
 	var G = load("res://game.gd")

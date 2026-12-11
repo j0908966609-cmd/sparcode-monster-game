@@ -339,7 +339,12 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 
 # 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
 static func burrowed(s: Sim, e: Sim.Enemy) -> bool:
-	return e.kind == "鑽地蟲" and e.pos.distance_to(body_point(s, e.pos, 0.0, bite_body(s))) > D.BURROW_OUT
+	return e.kind == "鑽地蟲" and dig_gap(s, e.pos) > D.BURROW_OUT
+
+
+# p 離戰車車身邊緣多遠 (鑽地蟲看這個決定鑽不鑽出來; 畫面也用同一個, 才不會「已經出來咬車, 畫面還只畫土堆」)
+static func dig_gap(s: Sim, p: Vector2) -> float:
+	return p.distance_to(body_point(s, p, 0.0, bite_body(s)))
 
 
 static func move_bolts(s: Sim, delta: float) -> void:
