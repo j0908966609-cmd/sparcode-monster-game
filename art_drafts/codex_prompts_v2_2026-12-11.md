@@ -6,8 +6,9 @@
 
 1. **Codex 生圖**：每條提示詞生一張一般的圖（不是像素圖），比例照「生圖比例」，越大越好（例如長邊 1024）。
 2. **Claude 轉像素**：用專案自己的轉換程式 `art_drafts/codex_convert.py`，大小照每條的「轉成 W×H 像素」。
+   - 第一次用先裝套件（要 Python 3）：`python3 -m pip install Pillow numpy scipy`（Windows 用 `python`）。
    - 把 Codex 的圖放進同一個資料夾，檔名用每條開頭的英文檔名（例如 `well.png`）。
-   - 執行 `python art_drafts/codex_convert.py <Codex 圖的資料夾> <輸出資料夾>`。
+   - 執行 `python3 art_drafts/codex_convert.py <Codex 圖的資料夾> <輸出資料夾>`。
    - 程式會做這幾件事：
      - 去掉洋紅底（#FF00FF），只留完全透明或完全不透明。
      - 裁到物件，縮到格子大小，腳底對齊格子底部、左右置中。
