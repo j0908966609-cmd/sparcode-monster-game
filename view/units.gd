@@ -196,6 +196,15 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		"重甲":
 			if e.awake or sim.night:
 				h = px * (1.0 - 0.06 * maxf(0.0, cos(step * 2.0)))  # 落地時壓一下
+		"竊食蟲":
+			feet.x += sin(step * (2.0 if e.loot > 0 else 1.0)) * l.sway
+		"爆囊蟲":  # 鼓鼓的囊一脹一縮; 血越少脹得越快、越綠 (快爆了)
+			var hurt := 1.0 - e.hp / e.max_hp
+			if not still:
+				var pump := sin(now * (3.0 + 9.0 * hurt) + born * 5.0) * (0.05 + 0.07 * hurt)
+				w = px * (1.0 + pump)
+				h = px * (1.0 + pump)
+			oval(g, feet, size * (1.4 + 0.5 * hurt), size * 0.6, Color(0.6, 0.95, 0.3, 0.1 + 0.2 * hurt))
 		"攻城蟲":
 			if e.cd > D.SIEGE_EVERY - 0.2 and not still:  # 剛丟出石頭: 往後一縮
 				w = px * 1.12
@@ -236,6 +245,11 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		var near := p.distance_to(goal)
 		if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
 			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show)
+	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
+		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
+		g.draw_circle(bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
+		g.draw_circle(bag, 6.0, Color("5dffa0"))
+		g.draw_circle(bag + Vector2(-2, -2), 2.0, Color.WHITE)
 	if e.hp < e.max_hp and e.elite:  # 只有精英有血條 (原本重甲也有: 後期一群重甲, 滿畫面都是血條)
 		Draw.bar(g, p + Vector2(0, -px / 2.0 - 12), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 

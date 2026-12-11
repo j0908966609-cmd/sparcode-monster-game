@@ -89,6 +89,7 @@ var bit_next := 0
 var bit_alive := 0
 
 var path := PackedVector2Array()  # 畫電用的暫存
+var hero_at := Vector2.INF  # 這一幀英雄在哪 (竊食蟲偷東西的光從這裡飛出去)
 var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
 var hurt_t := 0.0
 var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
@@ -155,6 +156,7 @@ func clear(sim: Sim) -> void:
 
 func take(g: Game) -> void:
 	var sim := g.sim
+	hero_at = sim.hero
 	for s in sim.shots:
 		add_shot(s[0], s[1], s[2] if s.size() > 2 else "")
 	for b in sim.bursts:
@@ -327,6 +329,20 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			b.life = 0.7
 		"落雷":
 			b.life = 0.3
+		"偷":  # 竊食蟲偷到養分: 一串綠光從英雄身上飛到牠身上
+			b.life = 0.5
+			if hero_at != Vector2.INF:
+				for i in 6:
+					emit(GLINT, hero_at + Vector2(randf_range(-10, 10), randf_range(-24, 0)), (pos - hero_at) / 0.35 + Vector2(randf_range(-40, 40), randf_range(-40, 40)), 0.35, 7.0, Color("8cff7a"))
+		"鐵殼":  # 小傷害被殼擋掉: 一小撮白色火花
+			b.life = 0.2
+			for i in 3:
+				emit(GLINT, pos + Vector2(randf_range(-6, 6), randf_range(-14, -4)), Vector2(randf_range(-110, 110), randf_range(-150, -60)), 0.22, 4.0, Color("fff3c8"))
+		"爆囊":  # 爆囊蟲爆開: 一灘黃綠的濺液
+			b.life = 0.4
+			for i in 8:
+				var a := TAU * i / 8.0 + randf_range(-0.2, 0.2)
+				emit(SHARD, pos, Vector2.from_angle(a) * randf_range(90, 170), randf_range(0.25, 0.4), 6.0, VENOM if i % 2 == 0 else Color("c8ff6a"))
 		"震地錘":  # 揚起的土和碎石往外噴
 			b.life = 0.5 if b.big else 0.4
 			for i in (10 if b.big else 6):
@@ -888,6 +904,15 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 					g.draw_set_transform(at + Vector2(sin(now * 6.0 + k) * 4.0, y), 0, Vector2(1, 0.35))
 					g.draw_arc(Vector2.ZERO, w, a, a + 4.0, 18, Color(Color("dff5ec"), 0.55 * fade), 4.0)
 					g.draw_set_transform(Vector2.ZERO)
+		"偷":  # 牠頭上亮一圈綠光
+			g.draw_arc(at + Vector2(0, -10), b.r * (0.5 + 0.5 * grow), 0, TAU, 20, Color(Color("8cff7a"), fade), 3.0)
+		"鐵殼":
+			g.draw_arc(at + Vector2(0, -8), b.r * (0.4 + 0.6 * grow), 0, TAU, 12, Color(1, 1, 1, 0.8 * fade), 2.0)
+		"爆囊":  # 地上一灘濺開的酸液, 慢慢褪掉
+			g.draw_set_transform(at + Vector2(0, 8), 0, Vector2(1, 0.5))
+			g.draw_circle(Vector2.ZERO, b.r * (0.4 + 0.6 * grow), Color(0.45, 0.75, 0.2, 0.35 * fade))
+			g.draw_arc(Vector2.ZERO, b.r * (0.5 + 0.7 * grow), 0, TAU, 24, Color(Color("c8ff6a"), 0.8 * fade), 3.0)
+			g.draw_set_transform(Vector2.ZERO)
 		"落點":  # 雷打到地上的那一下
 			g.draw_set_transform(at + Vector2(0, 6), 0, Vector2(1, 0.45))
 			g.draw_circle(Vector2.ZERO, b.r * (0.5 + 0.5 * grow), Color(b.color, 0.6 * fade))
