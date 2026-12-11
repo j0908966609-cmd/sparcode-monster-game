@@ -149,7 +149,7 @@ static func decor(g: Game, view: Rect2) -> void:
 				var size := Vector2(pic.get_width(), pic.get_height()) * 2.0
 				g.draw_texture_rect(pic, Rect2((at - Vector2(size.x / 2.0, size.y)).round(), size), false)
 			else:
-				Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT)
+				Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
 
 
 const DECOR_TINT := Color(0.72, 0.9, 0.7, 0.5)

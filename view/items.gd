@@ -7,6 +7,7 @@ const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Units := preload("res://view/units.gd")
+const Ground := preload("res://view/ground.gd")
 
 
 # 一顆十字形的小亮點 (晶簇和寶箱旁邊一閃一閃的)
@@ -31,9 +32,10 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			var raw := Sprites.pick(Sprites.ITEMS, kind)
 			if not raw.is_empty():
 				Units.oval(g, p + Vector2(0, 18), 20.0, 6.0, Color(0, 0, 0, 0.22))
-				Sprites.put(g, raw, p)
+				var tint := Ground.plants(g.sim.map) if kind == "樹" else Color.WHITE
+				Sprites.put(g, raw, p, false, tint)
 				if kind == "樹":  # 高的樹分上下兩格
-					Sprites.put(g, Sprites.pick(Sprites.ITEMS, "樹頂"), p)
+					Sprites.put(g, Sprites.pick(Sprites.ITEMS, "樹頂"), p, false, tint)
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))

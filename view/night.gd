@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
+const Terrain := preload("res://logic/terrain.gd")
 
 const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 210.0
@@ -14,6 +15,7 @@ const FLASHES := 6  # 同時最多幾個爆炸、命中的閃光 (一個畫面)
 # 光的顏色: 巨獸的燈籠偏橘、英雄偏暖白、晶簇綠; 爆炸照特效的顏色 (火是橘、冰是藍)
 const BEAST_TINT := Color(1.0, 0.66, 0.34)
 const HERO_TINT := Color(1.0, 0.88, 0.7)
+const VENT_TINT := Color(1.0, 0.45, 0.18)  # 火裂縫的光
 const CRYSTAL_TINT := Color(0.45, 1.0, 0.6)
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
 const DARKEN := 8.0  # 白天剩幾秒開始變暗
@@ -167,6 +169,18 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				side.append(tag)
 				tints.append(vec(f[3]))
 				used += 1
+		var vent := Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
+		var vent_far := D.VENT_REACH * (2.6 if vent == "on" else 1.8) * zoom
+		for v: Vector2 in sim.vents:  # 灰燼荒原的火裂縫: 平常暗暗的紅光, 快噴時變亮, 噴的時候照亮一大片
+			if at.size() >= room:
+				break
+			var spot: Vector2 = to_screen * v
+			if area.grow(vent_far).has_point(spot):
+				at.append(spot)
+				reach.append(vent_far)
+				power.append(1.0 if vent == "on" else 0.55 if vent == "warn" else 0.3)
+				side.append(tag)
+				tints.append(vec(VENT_TINT))
 		var screen := area.grow(CRYSTAL_LIGHT * zoom)
 		for c in sim.crystals:
 			if at.size() >= room:
