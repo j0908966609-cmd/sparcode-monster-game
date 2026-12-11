@@ -1,6 +1,6 @@
 """產生「開發進度」網頁：給兩位成員看的，用白話寫，不放技術細節。
 
-GitHub 上由 .github/workflows/dashboard.yml 在有人推送、開 PR、合併時執行，
+GitHub 上由 .github/workflows/dashboard.yml 在開 PR、PR 有新提交、合併、測試跑完時執行，
 把網頁存到 dashboard 分支。成員雙擊 看進度.command / 看進度.cmd 打開，
 視窗開著時每分鐘再抓一次，網頁也每分鐘重新載入。
 只用 Python 標準函式庫和 GitHub Actions 內建的 gh 指令。

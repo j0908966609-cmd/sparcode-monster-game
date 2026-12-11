@@ -1,14 +1,16 @@
-# 開發進度網頁：有人推送、開 PR、合併、刪分支、測試跑完時重新產生，
+# 開發進度網頁：開 PR、PR 有新提交、合併、Issue 有變動、測試或試玩版跑完時重新產生，
 # 存到 dashboard 分支。成員雙擊 看進度.command（Mac）/ 看進度.cmd（Windows）打開。
 # repo 是私人的，所以只有成員抓得到。
 name: 進度網頁
 
+# 為了省 GitHub Actions 分鐘數（repo 是私人的，分鐘數有上限），不再聽 push 和 delete：
+# - 推到 PR 分支：pull_request 的 synchronize 已經會觸發，push 只會多跑一次再被取消。
+# - 合併到 main：PR 的 closed 和 main 上「測試」跑完的 workflow_run 都會觸發。
+# - 刪分支、推了還沒開 PR 的分支：等下一次任何事件時一起更新（AGENTS.md 要求一開始就開 Draft PR）。
+# 要馬上更新可以在 Actions 頁手動按 Run workflow。
 on:
-  push:
-    branches-ignore: [dashboard, play]
   pull_request:
     types: [opened, reopened, synchronize, closed, ready_for_review, converted_to_draft, edited]
-  delete:
   issues:  # 「打算做」的想法寫在 Issue 裡
     types: [opened, edited, closed, reopened, labeled, unlabeled, assigned, unassigned, deleted]
   issue_comment:  # 「給對方」的留言有人回覆
