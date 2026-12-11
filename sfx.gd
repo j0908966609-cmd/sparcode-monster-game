@@ -22,6 +22,16 @@ const RULES := {
 }
 
 
+# 個別聲音的音量調整 (dB, 加在喇叭原本的音量上)。沒列的是 0
+const GAIN := {
+	"thunder": -7.0,  # 落雷: 12/11 試玩覺得太大聲 (大約變成原本的 45%)
+}
+
+
+static func gain(id: String) -> float:
+	return GAIN.get(id, 0.0)
+
+
 static func rule(id: String) -> Array:
 	return RULES.get(id, DEFAULT)
 

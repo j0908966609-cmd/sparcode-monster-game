@@ -1423,7 +1423,8 @@ func _initialize() -> void:
 		var beast_was := s.beast_hp
 		load("res://logic/enemies.gd").move(s, 1.0)
 		bites.append(beast_was - s.beast_hp)
-	check(is_equal_approx(bites[0], bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是後期的 %.1f 倍" % D.NIGHT_BITE_START)
+	var late := minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * 3)  # 第 4 晚的倍率
+	check(is_equal_approx(bites[0] * late, bites[1] * D.NIGHT_BITE_START) and bites[1] > 0.0, "第 1 晚怪咬巨獸的傷害是第 4 晚的 %.2f 倍" % (D.NIGHT_BITE_START / late))
 	# 打巨獸的怪停在車身外面咬, 不疊到車上
 	s = fresh()
 	s.weapons = {}
