@@ -237,7 +237,7 @@ const FOREST_ROAD := 160.0
 static func forests(g: Game, view: Rect2) -> void:
 	var road := g.sim.beast.y + 75.0
 	var gap := Sprites.FOREST_GAP
-	var kinds: Array = Sprites.G_TREES + Sprites.TREES.get(Sprites.MIX_MAP, [])
+	var kinds: Array = Sprites.TREES.get(Sprites.MIX_MAP, [])  # 凱昀 12/12: 樹只用 Codex V2 的 (Gemini 的樹風格、像素大小不一樣)
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 		for side in [-1, 1]:
 			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 53)))
