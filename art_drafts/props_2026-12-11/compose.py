@@ -257,7 +257,7 @@ def grade_night(a):
     Hd,Wd=a.shape[:2]; yy,xx=np.mgrid[0:Hd,0:Wd]
     W,din,dout=water_info(a)
     light=np.zeros((Hd,Wd,3))+np.array([0.24,0.29,0.50])                 # 月光: 很暗的藍
-    light[W]=[0.22,0.36,0.52]                                            # 水面偏青
+    light[W]=[0.30,0.50,0.62]                                           # 水面看得到原圖的波紋                                            # 水面偏青
     lights=[(cx*T+(6 if n=='lantern_post' else 0),cy*T-spr(n).height*h,r,(1.25,0.78,0.42) if n!='lantern_post' else (1.15,0.85,0.5)) for n,cx,cy,r,h in LIGHTS]
     rnd=random.Random(5); flies=[]
     while len(flies)<30:                                                 # 螢火蟲: 河邊和林邊
@@ -275,9 +275,13 @@ def grade_night(a):
         light+=a_[...,None]*np.array(c)*0.9
     a=a*light
     # 水的磷光: 水紋發青光、零星的光點、岸邊一圈光帶, 光再往岸上暈一點
-    cs=caustic(Wd,Hd,41,22,0.90)*W                                      # 細一點、淡一點 (太亮像霓虹)
-    a+=cs[...,None]*np.array([30,150,150])*0.45
-    rng=np.random.default_rng(12); sp=W&(rng.random((Hd,Wd))<0.002)
+    # 不用程式畫的水紋網 (凱昀 12/11: 晚上的水很醜) -> 讓原圖水面本身的波紋亮處發青光, 岸邊淺、中間深
+    lum0=BASE_N.mean(2); hp=lum0-ndimage.uniform_filter1d(lum0,7,axis=0)   # 原圖水面的波紋高光 (只取橫的波紋, 湖水圖上直的接縫線不發光)
+    wave=band(np.clip((hp-1.5)/7,0,1),3)*W
+    depth=band(np.clip(din/18,0,1),3)                                     # 離岸越遠越深
+    a[W]=a[W]*(1-0.22*depth[W,None])
+    a+=wave[...,None]*np.array([30,150,150])*0.6
+    rng=np.random.default_rng(12); sp=W&(rng.random((Hd,Wd))<0.0008)
     a[sp]=[150,255,230]; a[ndimage.binary_dilation(sp)&W&~sp]+=np.array([20,80,70])
     shore=W&(din<=1); a[shore]=a[shore]*0.65+np.array([60,200,185])*0.35
     spill=band(np.clip(1-dout/6,0,1),3)*(~W); a+=spill[...,None]*np.array([6,34,32])
@@ -309,7 +313,8 @@ Wd,Hd=1520,1024
 # 全圖減成固定色數試過: 營火、廢墟的顏色會跑掉, 所以不減色; 改成每一層光影都分階 (沒有平滑漸層), 像素風靠這個
 def pixel(a): return Image.fromarray(np.clip(a,0,255).astype(np.uint8))
 pixel(grade_day(draw('day')[:Hd,:Wd])).save('village_map.png')   # 和之前的示範圖一樣大
-pixel(grade_night(draw('night')[:Hd,:Wd])).save('village_map_night.png')
+BASE_N=draw('night')[:Hd,:Wd]
+pixel(grade_night(BASE_N)).save('village_map_night.png')
 from collections import Counter
 print(len(placed),Counter(n.split('_')[0] for n,*_ in placed))
 # 自我檢查: 沒有樹的腳落在房子畫出來的範圍裡
