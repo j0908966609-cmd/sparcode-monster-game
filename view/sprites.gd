@@ -700,12 +700,23 @@ static func chunky(img: Image) -> Image:
 	return out
 
 
+# 先算好粗圖的 Gemini 圖: 軟影子已經拿掉, 不算「烤好影子」, 改畫像素影子
+static var unbaked := {}
+
+
+static func baked(img: Dictionary) -> bool:
+	return img.get("baked", false) and not unbaked.has(img.sheet)
+
+
 static func setup() -> void:
 	loaded = true
 	for id in SHEETS:
 		if not ResourceLoader.exists(SHEETS[id]):
 			continue
-		var tex: Texture2D = load(COARSE_DIR % id) if coarse(id) and ResourceLoader.exists(COARSE_DIR % id) else load(SHEETS[id])
+		var pre := coarse(id) and ResourceLoader.exists(COARSE_DIR % id)
+		if pre and id.begins_with("g_"):
+			unbaked[id] = true
+		var tex: Texture2D = load(COARSE_DIR % id) if pre else load(SHEETS[id])
 		if tex == null:
 			continue
 		if coarse(id) and not ResourceLoader.exists(COARSE_DIR % id):
@@ -794,11 +805,11 @@ static var shadows := {}  # 算好的像素影子: "圖_第幾格_翻不翻" -> 
 
 
 static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0) -> void:
-	if img.is_empty() or img.get("baked", false) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
+	if img.is_empty() or baked(img) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
 		return
-	var key := "%s_%d_%d" % [img.sheet, 0, int(flip)]
+	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), int(overhead)]
 	if not shadows.has(key):
-		shadows[key] = shadow_of(alphas[img.sheet], region(img), flip, coarse(img.sheet))
+		shadows[key] = (overhead_of if overhead else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
 	var s: Array = shadows[key]
 	var size := dims(img)
 	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
@@ -839,6 +850,35 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 					edge = true
 			out.set_pixel(x, y, Color.WHITE)
 	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - (h - 2))]  # 粗的圖影子也一樣粗
+
+
+# 凱昀 12/12: 太陽也可以在正上方 -> 影子在東西正下方: 整個剪影上下壓扁成 OVERHEAD 倍, 三成在腳底以上、七成在腳底下面,
+# 一塊實心、邊緣一格一格 (和人、怪腳下的像素橢圓影同一個方向)。回傳格式和 shadow_of 一樣
+const OVERHEAD := 0.34
+const OVERHEAD_UP := 0.3  # 影子有幾成在腳底以上
+static var overhead := true  # false: 用斜的影子 (shadow_of)
+
+
+static func overhead_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> Array:
+	var w := int(rect.size.x)
+	var h := int(rect.size.y)
+	var rows := []
+	for y in h:
+		if range(w).any(func(x: int) -> bool: return src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5):
+			rows.append(y)
+	if rows.is_empty():
+		return [crisp(ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))), Vector2.ZERO]
+	var top: int = rows[0]
+	var foot: int = rows[-1]
+	var tall := roundi((foot - top) * OVERHEAD) + 1
+	var above := roundi(tall * OVERHEAD_UP)  # 腳底以上那段大多被東西本身蓋住, 影子主要露在腳底下面
+	var out := Image.create(w, tall + 1, false, Image.FORMAT_RGBA8)
+	for y in range(top, foot + 1):
+		var ny := roundi((y - top) * OVERHEAD)
+		for x in w:
+			if src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5:
+				out.set_pixel(w - 1 - x if flip else x, ny, Color.WHITE)
+	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - above - (h - 2))]
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面
