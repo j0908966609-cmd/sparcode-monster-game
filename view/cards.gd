@@ -5,6 +5,7 @@ extends Button
 const D := preload("res://data.gd")
 const UI := preload("res://view/ui.gd")
 const Resonance := preload("res://logic/resonance.gd")
+const LevelUp := preload("res://logic/levelup.gd")
 
 const SIZE := Vector2(272, 376)  # 寬度固定; 高度照內容算 (min_height), 同一排的卡會被撐成一樣高
 const SHORT := 272.0  # 最矮多高 (只有圖示、名稱、一行字的卡)
@@ -64,6 +65,9 @@ static func pick_info(s, id: String, key: String, book := {}) -> Dictionary:
 		card.body = D.WEAPONS[id] if lv == 0 else step_text(id, lv + 1)
 	else:
 		card.body = D.PASSIVES[id]
+		var change := passive_change(s, id)
+		if change != "":
+			card.notes.append([change, UI.INK])
 	var kind := Resonance.tower_for(id)  # 共鳴 (實驗): 這把武器配哪種塔
 	if kind != "":
 		var levels := Resonance.tower_levels(s, id)
@@ -75,6 +79,58 @@ static func pick_info(s, id: String, key: String, book := {}) -> Dictionary:
 	if pair[0] != "":
 		card.notes.append([pair[0], UI.BRIGHT if pair[1] else UI.DIM])
 	return card
+
+
+# 被動卡片多一行「現在 → 選了之後」, 例如「傷害 +15% → +30%」。
+# 真的套一次 LevelUp.add_passive 再還原, 數字和實際效果一定一樣 (局外強化、救回的人加的都算進去)
+const CHANGE_KEYS := ["passives", "power", "hero_speed", "magnet", "armor", "haste", "regen", "hero_max", "hero_hp", "rerolls", "tower_power", "beast_max", "beast_hp"]
+
+
+static func passive_change(s, id: String) -> String:
+	if not D.PASSIVES.has(id):
+		return ""
+	var keep := {}
+	for k in CHANGE_KEYS:
+		keep[k] = s.get(k).duplicate() if k == "passives" else s.get(k)
+	var before := stat_of(s, id)
+	LevelUp.add_passive(s, id)
+	var after := stat_of(s, id)
+	for k in CHANGE_KEYS:
+		if k == "passives":  # 同一個字典改回原樣 (多人時 swap 換的是這個字典本身)
+			s.passives.clear()
+			s.passives.merge(keep[k])
+		else:
+			s.set(k, keep[k])
+	if before.is_empty():
+		return ""
+	return "%s %s → %s" % [before[0], before[1], after[1]]
+
+
+# 一個被動管的那項能力現在是多少: [名字, 數值的寫法]
+static func stat_of(s, id: String) -> Array:
+	var pct := func(x: float) -> int: return roundi(x * 100.0)
+	match id:
+		"力量":
+			return ["傷害", "%+d%%" % pct.call(s.power - 1.0)]
+		"腳程":
+			return ["移動速度", "%+d%%" % pct.call(s.hero_speed / D.HEROES[s.hero_kind].speed - 1.0)]
+		"磁力":
+			return ["撿東西範圍", "%+d" % roundi(s.magnet - D.MAGNET)]
+		"護甲":
+			return ["受到的傷害", "-%d%%" % pct.call(s.armor)]
+		"急速":
+			return ["武器冷卻快", "%d%%" % pct.call(s.haste - 1.0)]
+		"回復":
+			return ["每秒回血", "%s" % (str(roundi(s.regen)) if is_equal_approx(s.regen, roundf(s.regen)) else "%.1f" % s.regen)]
+		"體魄":
+			return ["血量上限", str(roundi(s.hero_max))]
+		"專注":
+			return ["這局還能重抽", "%d 次" % s.rerolls]
+		"築塔":
+			return ["塔的傷害", "%+d%%" % pct.call(s.tower_power)]
+		"守護":
+			return ["戰車血量上限", str(roundi(s.beast_max))]
+	return []
 
 
 # 圖鑑裡從來沒記過這把武器或這個被動 (沒給圖鑑就當成不知道, 不標)
