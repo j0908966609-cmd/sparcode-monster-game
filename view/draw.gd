@@ -226,7 +226,7 @@ static func landmarks(g: Game, view: Rect2) -> void:
 
 
 static func building(entry: Dictionary) -> bool:
-	return String(entry.sheet).contains("ruin")
+	return String(entry.sheet).contains("ruin") or String(entry.sheet).contains("house")  # 房子也照建築的間隔放, 不會擠在一起
 
 
 # 王國平原的路邊第 cx 段有沒有建築 (V2 的廢墟): 每 BUILDING_GAP 最多一棟, 房子才不會擠在一起; 沒有回傳 INF

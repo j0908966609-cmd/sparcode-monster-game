@@ -1,0 +1,52 @@
+# 凱昀 12/12: 場景、怪、武器特效的像素要一樣粗 -> 每 2×2 合成 1 格 (「保留外框」: 格子裡有深色外框就留外框, 不然取最多的顏色),
+# 再放大回原大小存到這個資料夾。原圖 (assets/v2) 不動; 遊戲載入時有這裡的檔就用這裡的 (view/sprites.gd setup)。
+# 用法 (在專案資料夾): python assets/coarse/make_coarse.py      要 Pillow、numpy
+# 哪些圖要粗: view/sprites.gd 的 SHEETS 裡 v2_ 開頭、不是 KEEP_FINE 的 (人物、救回來的人、塔、圖示、道具)。
+# Gemini 的 g_ 圖有半透明的影子, 不走這裡, 遊戲載入時用最近點粗化。
+import re, os
+import numpy as np
+from PIL import Image
+ROOT = os.path.dirname(os.path.abspath(__file__)) + '/../../'
+OUT = os.path.dirname(os.path.abspath(__file__)) + '/'
+DARK = 55  # 亮度低於這個算外框
+
+def coarse(a):
+    """RGBA 陣列 (高、寬都是偶數) -> 一樣大、每 2×2 同色的陣列"""
+    h, w = a.shape[:2]
+    b = a.reshape(h // 2, 2, w // 2, 2, 4).transpose(0, 2, 1, 3, 4).reshape(h // 2, w // 2, 4, 4).astype(int)
+    op = b[..., 3] > 127
+    rgb = b[..., :3]
+    lum = np.where(op, rgb @ np.array([0.3, 0.59, 0.11]), 1e9)
+    same = (rgb[..., :, None, :] == rgb[..., None, :, :]).all(-1) & op[..., :, None] & op[..., None, :]
+    score = np.where(op, same.sum(-1) * 10000 - rgb.sum(-1), -1e9)  # 一樣的最多; 平手取暗的
+    pick = np.where(lum.min(-1) < DARK, lum.argmin(-1), score.argmax(-1))
+    col = np.take_along_axis(rgb, pick[..., None, None], 2)[..., 0, :]
+    out = np.zeros((h // 2, w // 2, 4), np.uint8)
+    keep = op.sum(-1) >= 2
+    out[keep, :3] = col[keep]
+    out[keep, 3] = 255
+    return out.repeat(2, 0).repeat(2, 1)
+
+def keep_fine(src):
+    m = re.search(r'^const KEEP_FINE := \[([^\]]*)\]', src, re.M)
+    return re.findall(r'"([^"]+)"', m[1])
+
+if __name__ == '__main__':
+    src = open(ROOT + 'view/sprites.gd', encoding='utf-8').read()
+    fine = keep_fine(src)
+    sheets = re.findall(r'^\t"(v2_\w+)": "res://([^"]+)"', src, re.M)
+    n = 0
+    for sid, path in sheets:
+        if any(sid.startswith(p) for p in fine):
+            continue
+        a = np.asarray(Image.open(ROOT + path).convert('RGBA'))
+        assert a.shape[0] % 2 == 0 and a.shape[1] % 2 == 0, (sid, a.shape)
+        b = coarse(a)
+        assert b.shape == a.shape
+        Image.fromarray(b, 'RGBA').save(OUT + sid + '.png')
+        n += 1
+    # 自我檢查: 每 2×2 同色、外框留著
+    t = np.zeros((4, 4, 4), np.uint8); t[:, :, :3] = 200; t[:, :, 3] = 255; t[0, 0, :3] = 10
+    r = coarse(t)
+    assert (r[0:2, 0:2, :3] == 10).all() and (r[2:, 2:, :3] == 200).all()
+    print('ok', n)

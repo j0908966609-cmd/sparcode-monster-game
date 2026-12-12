@@ -168,6 +168,19 @@ const SHEETS := {
 	"v2_scarecrow": "res://assets/v2/scarecrow.png",
 	"v2_woodpile": "res://assets/v2/woodpile.png",
 	"v2_well": "res://assets/v2/well.png",
+	"v2_berry_basket": "res://assets/v2/berry_basket.png",
+	"v2_brazier": "res://assets/v2/brazier.png",
+	"v2_campfire_lit": "res://assets/v2/campfire_lit.png",
+	"v2_candles": "res://assets/v2/candles.png",
+	"v2_gold_node": "res://assets/v2/gold_node.png",
+	"v2_herb": "res://assets/v2/herb.png",
+	"v2_house_small": "res://assets/v2/house_small.png",
+	"v2_house_stone": "res://assets/v2/house_stone.png",
+	"v2_lantern_post": "res://assets/v2/lantern_post.png",
+	"v2_ore_node": "res://assets/v2/ore_node.png",
+	"v2_torch_stand": "res://assets/v2/torch_stand.png",
+	"v2_tree_l": "res://assets/v2/tree_l.png",
+	"v2_tree_round": "res://assets/v2/tree_round.png",
 	"v2_shrine": "res://assets/v2/shrine.png",
 	"v2_statue_broken": "res://assets/v2/statue_broken.png",
 	"v2_pillar_broken": "res://assets/v2/pillar_broken.png",
@@ -353,6 +366,8 @@ const DECOR := [
 const DECOR_BY_MAP := {
 	"王國平原": [
 		{"sheet": "v2_bush_round", "frame": Vector2i(64, 56), "scale": 1},
+		{"sheet": "v2_herb", "frame": Vector2i(32, 32), "scale": 1},  # 12/12 補接
+		{"sheet": "v2_berry_basket", "frame": Vector2i(16, 16), "scale": 1},
 		{"sheet": "v2_bush_leafy", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_bush_big", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_bush_wide", "frame": Vector2i(64, 48), "scale": 1},
@@ -413,6 +428,15 @@ const LANDMARKS := {
 	"王國平原": [
 		{"sheet": "v2_barrels", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)},
 		{"sheet": "v2_crates", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)},
+		{"sheet": "v2_campfire_lit", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)},  # 12/12 補接: 光源、礦、房子
+		{"sheet": "v2_brazier", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -24)},
+		{"sheet": "v2_torch_stand", "frame": Vector2i(16, 48), "scale": 1, "offset": Vector2(0, -24)},
+		{"sheet": "v2_lantern_post", "frame": Vector2i(32, 64), "scale": 1, "offset": Vector2(0, -32)},
+		{"sheet": "v2_candles", "frame": Vector2i(32, 32), "scale": 1, "offset": Vector2(0, -16)},
+		{"sheet": "v2_ore_node", "frame": Vector2i(48, 40), "scale": 1, "offset": Vector2(0, -20)},
+		{"sheet": "v2_gold_node", "frame": Vector2i(48, 32), "scale": 1, "offset": Vector2(0, -16)},
+		{"sheet": "v2_house_small", "frame": Vector2i(112, 96), "scale": 1, "offset": Vector2(0, -48)},
+		{"sheet": "v2_house_stone", "frame": Vector2i(128, 112), "scale": 1, "offset": Vector2(0, -56)},
 		{"sheet": "v2_cart_broken", "frame": Vector2i(80, 56), "scale": 1, "offset": Vector2(0, -28)},
 		{"sheet": "v2_fence_broken", "frame": Vector2i(64, 40), "scale": 1, "offset": Vector2(0, -20)},
 		{"sheet": "v2_haystack", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)},
@@ -591,7 +615,7 @@ const ITEMS := {
 
 # 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
 const TREES := {
-	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}],
+	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_l", "frame": Vector2i(144, 128), "scale": 1, "offset": Vector2(0, -46)}, {"sheet": "v2_tree_round", "frame": Vector2i(112, 128), "scale": 1, "offset": Vector2(0, -46)}],
 	"黑潮沼澤": [{"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}],
 	"灰燼荒原": [{"sheet": "v2_tree_dead", "frame": Vector2i(80, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}],
 }
@@ -658,7 +682,8 @@ static func crisp(tex: Texture2D) -> CanvasTexture:
 # 畫面上一格像素變 2 倍大, 範圍和大小都不變。人物、怪、塔、特效、圖示不粗化 (32×48 的人砍半臉和裝備會糊掉);
 # 凱昀 12/12: 場景的東西 (含 Gemini 的 g_ 圖、寶箱、牢籠) 和影子都要一樣粗
 const CHUNK := 2
-const KEEP_FINE := ["v2_hero", "v2_npc", "v2_enemy", "v2_boss", "v2_tower", "v2_icon", "v2_pickup", "v2_orb", "v2_fx"]
+const KEEP_FINE := ["v2_hero", "v2_npc", "v2_tower", "v2_icon", "v2_pickup", "v2_orb"]  # 凱昀 12/12: 怪、頭目、武器特效也粗
+const COARSE_DIR := "res://assets/coarse/%s.png"  # 先算好的粗圖 (保留外框; assets/coarse/make_coarse.py), 沒有才在載入時用最近點粗化
 
 
 static func coarse(id: String) -> bool:
@@ -680,10 +705,10 @@ static func setup() -> void:
 	for id in SHEETS:
 		if not ResourceLoader.exists(SHEETS[id]):
 			continue
-		var tex: Texture2D = load(SHEETS[id])
+		var tex: Texture2D = load(COARSE_DIR % id) if coarse(id) and ResourceLoader.exists(COARSE_DIR % id) else load(SHEETS[id])
 		if tex == null:
 			continue
-		if coarse(id):
+		if coarse(id) and not ResourceLoader.exists(COARSE_DIR % id):
 			var raw := tex.get_image()  # 無頭模式拿不到圖, 就照原圖
 			if raw != null and not raw.is_empty():
 				tex = ImageTexture.create_from_image(chunky(raw))
