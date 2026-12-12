@@ -75,6 +75,12 @@ static func run(check: Callable) -> void:
 	check.call(card.notes.size() == 2 and card.notes[0][0].contains("箭塔"), "升級卡片: 寫出和哪種塔共鳴、配哪個被動進化")
 	card = Cards.pick_info(s, "旋斧", "2")
 	check.call(card.tag == "新武器" and card.new and card.body == D.WEAPONS["旋斧"], "升級卡片: 新武器標「新武器」、寫它是做什麼的")
+	var seen := Meta.codex({"weapons": ["飛刀"], "passives": ["力量"]})
+	card = Cards.pick_info(s, "旋斧", "2", seen)
+	check.call(card.tag == "第一次拿到" and card.first and card.new, "升級卡片: 圖鑑裡從沒拿過的武器標「第一次拿到」")
+	check.call(Cards.pick_info(s, "力量", "2", seen).tag == "新被動" and not Cards.pick_info(s, "力量", "2", seen).first, "升級卡片: 以前拿過、這局還沒拿的照舊標「新被動」")
+	check.call(not Cards.pick_info(s, "急速", "2").first and Cards.pick_info(s, "急速", "2", seen).first, "升級卡片: 沒給圖鑑就不標第一次")
+	check.call(not Cards.pick_info(s, "飛刀", "1", Meta.codex({})).first, "升級卡片: 這局已經有的武器不標第一次")
 	s.weapons["飛刀"] = D.WEAPON_MAX_LV - 1
 	check.call(Cards.pick_info(s, "飛刀", "1").tag.ends_with("滿級"), "升級卡片: 升到滿級會寫滿級")
 	s.towers.append(t)

@@ -508,11 +508,11 @@ static func offers(g: Game) -> void:
 		sim.swap(who)
 		for i in opts.size():
 			var id: String = opts[i]
-			var card: Dictionary = Cards.pick_info(sim, id, "")
+			var card: Dictionary = Cards.pick_info(sim, id, "", g.progress.get("codex", {}))
 			var tag := ""
 			if not D.SNACKS.has(id):
 				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
-				tag = "新" if lv == 0 else "Lv%d" % (lv + 1)
+				tag = ("第一次" if card.first else "新") if lv == 0 else "Lv%d" % (lv + 1)
 			rows.append([keys[i], id, tag, card.body])
 		var reroll := sim.rerolls > 0 and not opts.all(func(x: String) -> bool: return D.SNACKS.has(x))
 		var left: int = sim.rerolls
@@ -548,7 +548,7 @@ static func offers(g: Game) -> void:
 			var tx := box.position.x + 14 + kw
 			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.LINE)
 			UI.label(c, Vector2(tx + 28, ry + 17), row[1], UI.SMALL, UI.INK)
-			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] == "新" else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
+			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] in ["新", "第一次"] else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
 			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.DIM)
 		if reroll:
 			var ry := box.position.y + 30 + 46 * rows.size()
