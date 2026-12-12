@@ -404,6 +404,10 @@ func fill_codex() -> void:
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.add_theme_color_override("font_color", UI.DIM)
 	p.add_child(head)
+	var record := text(records_line(g.progress), UI.SMALL)
+	record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	record.add_theme_color_override("font_color", UI.INK)
+	p.add_child(record)
 	var name_label := text("", UI.TEXT)
 	name_label.add_theme_color_override("font_color", UI.GOLD)
 	var body := text("", UI.TEXT)
@@ -574,6 +578,12 @@ func show_result() -> void:
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cap.add_theme_color_override("font_color", UI.DIM)
 		col.add_child(cap)
+		if part[1] in g.last_best:  # 這局破了以前的個人紀錄
+			cell.add_theme_stylebox_override("panel", UI.flat(Color("1d1826"), UI.GOLD, 12.0))
+			var mark := text("新紀錄", UI.SMALL)
+			mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			mark.add_theme_color_override("font_color", UI.GOLD)
+			col.add_child(mark)
 		cell.add_child(col)
 		stats.add_child(cell)
 	p.add_child(stats)
@@ -675,6 +685,17 @@ func show_result() -> void:
 			focus_first())
 	box_style.border_color = tone
 	veil.color = Color(0.12, 0.09, 0.0, 0.62) if won else Color(0.30, 0.0, 0.03, 0.78)
+
+
+# 圖鑑頁上方的個人紀錄: 出征幾次、過關幾次、總共打倒幾隻, 和單局最好的幾項
+static func records_line(progress: Dictionary) -> String:
+	var best: Dictionary = Meta.best(progress.get("best"))
+	var total := 0
+	var slain = progress.get("codex", {}).get("slain", {})
+	if slain is Dictionary:
+		for n in slain.values():
+			total += int(n)
+	return "出征 %d 次・過關 %d 次・總共打倒 %d 隻　｜　單局最多擊殺 %d・最高 Lv %d・最多撐過 %d 天" % [progress.get("runs", 0), progress.get("wins", 0), total, best.kills, best.level, best.days]
 
 
 # 結算畫面: 這局第一次記進圖鑑的東西, 太多就只寫前幾個

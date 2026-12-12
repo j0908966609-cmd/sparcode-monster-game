@@ -190,6 +190,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 			if n > 0:
 				p.jobs[job] = n
 	p.codex = codex(raw.get("codex"))
+	p.best = best(raw.get("best"))
 	var built = raw.get("build")  # D-025 提議中: 王城建築的等級
 	if built is Dictionary:
 		for id in D.TOWN_BUILDS:
@@ -224,6 +225,33 @@ static func codex(raw: Variant) -> Dictionary:
 			if n > 0:
 				book.slain[kind] = n
 	return book
+
+
+# 個人紀錄: 單局最多擊殺、最高英雄等級、最多撐過幾天。存檔裡長得不對的當 0
+const BEST_KEYS := {"kills": "擊殺", "level": "英雄等級", "days": "撐過幾天"}
+
+
+static func best(raw: Variant) -> Dictionary:
+	var out := {"kills": 0, "level": 0, "days": 0}
+	if raw is Dictionary:
+		for key in out:
+			out[key] = maxi(0, whole(raw.get(key), 0))
+	return out
+
+
+# 一局結束時更新個人紀錄, 回傳破了哪幾項 (用結算畫面那格的名字)。
+# 以前沒有紀錄 (0) 的那項只記下來、不算「破紀錄」, 免得第一局每格都寫新紀錄
+static func note_best(progress: Dictionary, kills: int, level: int, days: int) -> Array:
+	var old := best(progress.get("best"))
+	var now := {"kills": kills, "level": level, "days": days}
+	var broke: Array = []
+	for key in BEST_KEYS:
+		if now[key] > old[key]:
+			if old[key] > 0:
+				broke.append(BEST_KEYS[key])
+			old[key] = now[key]
+	progress.best = old
+	return broke
 
 
 # 一局結束 (或中途放棄) 時把這局看過的東西記進圖鑑: 每位玩家的武器、進化、被動, 和打倒的怪

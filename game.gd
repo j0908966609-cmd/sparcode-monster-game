@@ -70,10 +70,11 @@ const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}}, "best": {"kills": 0, "level": 0, "days": 0}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
+var last_best: Array = []  # 這局破了哪幾項個人紀錄 (結算畫面那格標「新紀錄」)
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
@@ -245,6 +246,7 @@ func load_progress() -> void:
 		if built is Dictionary:
 			progress.build = built
 		progress.codex = cfg.get_value("meta", "codex", {})  # 長得不對的交給下面的 Meta.clean
+		progress.best = cfg.get_value("meta", "best", {})
 		var level = str(cfg.get_value("meta", "difficulty", "普通"))
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
@@ -293,6 +295,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "stone", progress.stone)
 	cfg.set_value("meta", "build", progress.build)
 	cfg.set_value("meta", "codex", progress.codex)
+	cfg.set_value("meta", "best", progress.best)
 	cfg.set_value("settings", "volume", settings.sfx)  # 舊版遊戲只讀這一欄
 	cfg.set_value("settings", "sfx", settings.sfx)
 	cfg.set_value("settings", "music", settings.music)
@@ -456,6 +459,7 @@ func _process(delta: float) -> void:
 		if sim.boss_killed:
 			progress.threat += 1
 		last_found = Meta.note_codex(progress, sim)
+		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
 		started = false
