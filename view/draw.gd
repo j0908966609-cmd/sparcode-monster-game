@@ -202,13 +202,13 @@ static func zone(at: Vector2) -> float:
 
 
 static func kind_of(sheet: String) -> int:
-	for w in ["stone", "rock"]:
+	for w in ["stone", "rock", "crystal"]:
 		if sheet.contains(w):
 			return ROCKS
-	for w in ["bush", "mushroom", "stump", "log", "herb", "berry"]:
+	for w in ["bush", "mushroom", "stump", "log", "herb", "berry", "totem"]:
 		if sheet.contains(w):
 			return WOODS
-	for w in ["flower", "dais", "popp", "butter", "lavender", "clover"]:
+	for w in ["flower", "dais", "popp", "butter", "lavender", "clover", "reed", "lily"]:  # 沼澤的蘆葦、睡蓮當作「花」: 一片一片長
 		if sheet.contains(w):
 			return FLOWERS
 	return GRASS
@@ -231,25 +231,26 @@ static func decor(g: Game, view: Rect2) -> void:
 	bigs.clear()
 	taken.clear()
 	var mix := g.sim.map == Sprites.MIX_MAP
+	var wild := Sprites.DECOR_BY_MAP.has(g.sim.map)  # 凱昀 12/13: 灰燼荒原、黑潮沼澤也和王國平原一樣分區、成片、有森林和草
 	if mix:
 		buildings(g, view.grow(200.0))
 	landmarks(g, view.grow(160.0))
-	if mix:
+	if wild:
 		forests(g, view.grow(240.0))
-	var gap := Sprites.MIX_DECOR_GAP if mix else Sprites.DECOR_GAP
+	var gap := Sprites.MIX_DECOR_GAP if wild else Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
 	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
 		for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 			var h := absi(hash(Vector2i(cx, cy)))
-			if h % 100 >= (Sprites.MIX_DECOR_CHANCE if mix else Sprites.DECOR_CHANCE):
+			if h % 100 >= (Sprites.MIX_DECOR_CHANCE if wild else Sprites.DECOR_CHANCE):
 				continue
 			var at := Vector2(cx + 0.2 + 0.6 * float(h / 100 % 97) / 97.0, cy + 0.2 + 0.6 * float(h / 9700 % 89) / 89.0) * gap
 			if absf(at.y - road) < 110.0 or Ground.in_water(at, 30.0) or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
-			if mix and zone(at) < ROCKY and h / 7 % 5 < 2:  # 石頭地空一點
+			if wild and zone(at) < ROCKY and h / 7 % 5 < 2:  # 石頭地空一點
 				continue
-			if mix and zone(at) > LEAFY + 0.1 and h / 5 % 5 == 0 and absf(at.y - road) >= FOREST_ROAD:  # 樹林區零星長樹
-				var kinds: Array = Sprites.TREES.get(Sprites.MIX_MAP, [])
+			if wild and zone(at) > LEAFY + 0.1 and h / 5 % 5 == 0 and absf(at.y - road) >= FOREST_ROAD:  # 樹林區零星長樹
+				var kinds: Array = Sprites.TREES.get(g.sim.map, [])
 				if not kinds.is_empty():
 					add(bigs, Sprites.pick({"d": kinds[h / 13 % kinds.size()]}, "d"), at, Color.WHITE, TREE)
 					continue
@@ -258,11 +259,12 @@ static func decor(g: Game, view: Rect2) -> void:
 				continue
 			var set: Array = Sprites.DECOR_BY_MAP.get(g.sim.map, [])
 			if not set.is_empty():  # V2: 每張地圖自己的一組, 照原色畫 (稍微淡一點, 不和怪、道具搶)
-				add(smalls, Sprites.pick({"d": choose(set, at, h) if mix else set[h / 13 % set.size()]}, "d"), at, DECOR_V2_TINT)  # 不翻面: 圖的高光在左上
+				var pick := choose(set, at, h)
+				add(smalls, Sprites.pick({"d": pick}, "d"), at, DECOR_V2_TINT * (Color.WHITE if kind_of(pick.sheet) == ROCKS else Ground.plants(g.sim.map)))  # 荒原的草、樹叢枯成褐色  # 不翻面: 圖的高光在左上
 				continue
 			add(smalls, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, DECOR_TINT * Ground.plants(g.sim.map), FLAT)
-	if mix:
-		grass(g, view.grow(40.0))
+	if wild:
+		grass(g, view.grow(40.0), GRASS_BY_MAP.get(g.sim.map, 1.0))
 	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for t in smalls:
@@ -283,7 +285,10 @@ static func decor(g: Game, view: Rect2) -> void:
 
 
 # 王國平原地上一叢一叢的草和小花 (凱昀 12/12: 草還太少): Codex V2 的小草圖, 很密, 一塊多一塊少 (照大格子決定這一帶的密度)
-static func grass(g: Game, view: Rect2) -> void:
+const GRASS_BY_MAP := {"黑潮沼澤": 0.8, "灰燼荒原": 0.25}  # 草的多寡: 荒原只有零星幾叢
+
+
+static func grass(g: Game, view: Rect2, much := 1.0) -> void:
 	var gap := Sprites.GRASS_GAP
 	var road := g.sim.beast.y + 75.0
 	var set := Sprites.GRASS_V2
@@ -293,11 +298,11 @@ static func grass(g: Game, view: Rect2) -> void:
 			var patch := absi(hash(Vector2i(floori(cx / 5.0), floori(cy / 4.0)))) % 100  # 這一帶多密
 			var at := (Vector2(cx + 0.15 + 0.7 * float(h / 100 % 97) / 97.0, cy + 0.15 + 0.7 * float(h / 9700 % 89) / 89.0) * gap).round()
 			var z := zone(at)
-			if h % 100 >= (18 + patch * 6 / 10) * (0.4 if z < ROCKY else 1.25 if z > LEAFY else 1.0):  # 石頭地草少, 樹林草多
+			if h % 100 >= (18 + patch * 6 / 10) * (0.4 if z < ROCKY else 1.25 if z > LEAFY else 1.0) * much:  # 石頭地草少, 樹林草多
 				continue
-			if absf(at.y - road) < 80.0 or Ground.in_water(at, 16.0):
+			if absf(at.y - road) < 80.0 or Ground.in_water(at, 16.0) or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
-			add(smalls, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at)  # 每個東西都有影子 (凱昀 12/12)
+			add(smalls, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at, Ground.plants(g.sim.map))  # 每個東西都有影子 (凱昀 12/12); 荒原的草是枯的
 
 
 # 樹腳下長一兩叢草, 樹看起來是長在地上的, 不是貼上去的
@@ -308,7 +313,7 @@ static func tufts(g: Game, foot: Vector2, k: int) -> void:
 		var img := Sprites.pick({"d": set[(k / 11 + i * 3) % 5]}, "d")
 		var at := foot + Vector2(side * (14.0 + float(k / 17 % 10) + i * 8.0), 2.0 + i * 4.0)
 		Sprites.cast(g, img, at, false, Units.dark)
-		Sprites.put(g, img, at)
+		Sprites.put(g, img, at, false, Ground.plants(g.sim.map))
 
 
 # 野外地標 (V2 的廢墟、木桶、墓地、骸骨…): 比裝飾稀疏很多, 離路遠, 照位置決定放不放、放哪個, 每次都一樣
@@ -392,7 +397,9 @@ const FOREST_ROAD := 160.0
 static func forests(g: Game, view: Rect2) -> void:
 	var road := g.sim.beast.y + 75.0
 	var gap := Sprites.FOREST_GAP
-	var kinds: Array = Sprites.TREES.get(Sprites.MIX_MAP, [])  # 凱昀 12/12: 樹只用 Codex V2 的 (Gemini 的樹風格、像素大小不一樣)
+	var kinds: Array = Sprites.TREES.get(g.sim.map, [])  # 凱昀 12/12: 樹只用 Codex V2 的 (Gemini 的樹風格、像素大小不一樣)
+	if kinds.is_empty():
+		return
 	var chop := g.sim.crystals.filter(func(c: Dictionary) -> bool: return view.grow(60.0).has_point(c.pos))
 	var trees := []  # 凱昀 12/12: 樹和樹也不交疊 -> 每棵選好馬上放進 taken
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
@@ -405,11 +412,13 @@ static func forests(g: Game, view: Rect2) -> void:
 				continue
 			var count := 1 + h / 17 % 2 if h / 11 % 5 == 0 else 14 + h / 13 % 17  # 大多是一大片 (14～30 棵), 偶爾一兩棵
 			var spots: Array[Vector2] = []
-			for t: Array in grove(cx * 2 + (side + 1) / 2, h, count, center, road, kinds):  # 已經去掉在路上、在水裡、在建築旁的點, 照原本試的順序
+			for t: Array in grove(cx * 2 + (side + 1) / 2, h, count, center, road, kinds, g.sim.map == Sprites.MIX_MAP):  # 已經去掉在路上、在水裡、在建築旁的點, 照原本試的順序
 				if spots.size() >= count:
 					break
 				var at: Vector2 = t[0]
 				if near(spots, at, 50.0):  # 太擠
+					continue
+				if g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < (D.MUD_REACH + 30.0) ** 2):  # 沼澤的泥坑裡不長樹
 					continue
 				if chop.any(func(c: Dictionary) -> bool: return c.pos.distance_to(at) < 90.0):  # 可以砍的樹畫在森林後面, 樹冠不要交疊
 					continue
@@ -425,15 +434,15 @@ static func forests(g: Game, view: Rect2) -> void:
 # 一片森林試的每個點裡, 不在路上、不在水裡、不在建築旁、有圖的那些: [位置, 圖, 範圍 (spot), 腳底的 y], 照試的順序。
 # 這些只看位置、路和河 (不看可以砍的樹和已經放的東西), 每幀都一樣, 所以一片森林只算一次記下來;
 # 剩下要看這一幀的 (太擠、可以砍的樹、和別的東西重疊) 留在 forests 每幀算
-static var groves := {}  # Vector2(第幾片, 路) -> 上面那串
+static var groves := {}  # "第幾片_路_樹種" -> 上面那串
 static var groves_gen := -1  # groves 是在 Ground.wet_gen 第幾次時記的
 
 
-static func grove(id: int, h: int, count: int, center: Vector2, road: float, kinds: Array) -> Array:
+static func grove(id: int, h: int, count: int, center: Vector2, road: float, kinds: Array, homes: bool) -> Array:
 	if groves_gen != Ground.wet_gen or groves.size() > 400:
 		groves.clear()
 		groves_gen = Ground.wet_gen
-	var key := Vector2(id, road)
+	var key := "%d_%d_%d" % [id, road, kinds.hash()]  # 換地圖 (樹的種類不同) 不會拿到上一張的
 	if groves.has(key):
 		return groves[key]
 	var out := []
@@ -444,7 +453,7 @@ static func grove(id: int, h: int, count: int, center: Vector2, road: float, kin
 		if absf(at.y - road) < FOREST_ROAD or Ground.in_water(at, 60.0):
 			continue
 		var c := floori(at.x / Sprites.BUILDING_GAP)
-		if [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
+		if homes and [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
 			continue
 		var img := Sprites.pick({"d": kinds[absi(hash(Vector2i(at))) % kinds.size()]}, "d")
 		if img.is_empty():
