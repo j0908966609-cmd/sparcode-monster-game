@@ -654,6 +654,26 @@ static func crisp(tex: Texture2D) -> CanvasTexture:
 	return out
 
 
+# 凱昀 12/12: 畫面太細、看不出是像素 -> 場景的圖 (地面、水、樹、草、石頭、建築) 每 2×2 合成 1 格再放大回原大小,
+# 畫面上一格像素變 2 倍大, 範圍和大小都不變。人物、怪、塔、特效、圖示不粗化 (32×48 的人砍半臉和裝備會糊掉)
+const CHUNK := 2
+const KEEP_FINE := ["v2_hero", "v2_npc", "v2_enemy", "v2_boss", "v2_tower", "v2_icon", "v2_pickup", "v2_orb", "v2_fx", "v2_chest", "v2_cage"]
+
+
+static func coarse(id: String) -> bool:
+	return id.begins_with("v2_") and not KEEP_FINE.any(func(p: String) -> bool: return id.begins_with(p))
+
+
+# 圖的像素粗 CHUNK 倍 (取樣不混色: 顏色還是原本那幾色, 透明的邊還是一刀切), 大小不變
+static func chunky(img: Image) -> Image:
+	var out := img.duplicate() as Image
+	out.convert(Image.FORMAT_RGBA8)
+	var size := out.get_size()
+	out.resize(ceili(size.x / float(CHUNK)), ceili(size.y / float(CHUNK)), Image.INTERPOLATE_NEAREST)
+	out.resize(size.x, size.y, Image.INTERPOLATE_NEAREST)
+	return out
+
+
 static func setup() -> void:
 	loaded = true
 	for id in SHEETS:
@@ -662,6 +682,10 @@ static func setup() -> void:
 		var tex: Texture2D = load(SHEETS[id])
 		if tex == null:
 			continue
+		if coarse(id):
+			var raw := tex.get_image()  # 無頭模式拿不到圖, 就照原圖
+			if raw != null and not raw.is_empty():
+				tex = ImageTexture.create_from_image(chunky(raw))
 		textures[id] = crisp(tex)
 		if id.begins_with("wagon"):
 			continue  # 戰車不用受傷閃白的剪影 (大圖逐點處理會拖慢開遊戲)
