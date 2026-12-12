@@ -162,6 +162,9 @@ static func run(check: Callable) -> void:
 	check.call(Codex.entry(book, "weapons", locked, []).note.contains("鐵匠鋪") and not Codex.entry(book, "weapons", locked, [locked]).note.contains("鐵匠鋪"), "圖鑑: 還沒解鎖的武器提示去鐵匠鋪")
 	e = Codex.entry(book, "passives", "急速", [])
 	check.call(e.note.contains("飛刀"), "圖鑑: 被動寫能讓哪些武器進化 (%s)" % e.note)
+	check.call(not Codex.entry(book, "weapons", "飛刀", []).note.contains("傷害"), "圖鑑: 沒記過傷害的武器不寫傷害")
+	book.hurt["飛刀"] = 48210
+	check.call(Codex.entry(book, "weapons", "飛刀", []).note.ends_with("單局最多打出 4.8萬 傷害。") and Codex.amount(950.4) == "950", "圖鑑: 武器寫單局最多打出多少傷害 (%s)" % Codex.entry(book, "weapons", "飛刀", []).note)
 	e = Codex.entry(book, "slain", "重甲", [])
 	check.call(e.name == "重甲" and e.note.contains("7 隻"), "圖鑑: 打倒過的怪寫隻數 (%s)" % e.note)
 	check.call(Codex.entry(book, "slain", "爬行者", []).name == "？？？", "圖鑑: 沒打倒過的怪不露名字")

@@ -213,7 +213,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 
 # 圖鑑: 拿過的武器、進化過的武器、拿過的被動、每種怪打倒過幾隻。存檔裡長得不對的丟掉
 static func codex(raw: Variant) -> Dictionary:
-	var book := {"weapons": [], "evolved": [], "passives": [], "slain": {}}
+	var book := {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}
 	if not raw is Dictionary:
 		return book
 	book.weapons = names(raw.get("weapons"), D.WEAPONS.keys())
@@ -225,6 +225,12 @@ static func codex(raw: Variant) -> Dictionary:
 			var n := maxi(0, whole(slain.get(kind), 0))
 			if n > 0:
 				book.slain[kind] = n
+	var hurt = raw.get("hurt")  # 每把武器單局 (一位英雄) 最多打出多少傷害
+	if hurt is Dictionary:
+		for w in D.WEAPONS:
+			var n := maxi(0, whole(hurt.get(w), 0))
+			if n > 0:
+				book.hurt[w] = n
 	return book
 
 
@@ -302,8 +308,14 @@ static func note_codex(progress: Dictionary, s: Sim) -> Array:
 			book[key] = []
 	if not book.get("slain") is Dictionary:
 		book.slain = {}
+	if not book.get("hurt") is Dictionary:
+		book.hurt = {}
 	for p in s.party():
 		s.swap(p)
+		for w in s.weapons:
+			var hurt := int(round(s.dealt.get(Sim.dealt_key(p, w), 0.0)))
+			if hurt > int(book.hurt.get(w, 0)):
+				book.hurt[w] = hurt
 		for part: Array in [["weapons", s.weapons], ["evolved", s.evolved], ["passives", s.passives]]:
 			for n in part[1]:
 				if not book[part[0]].has(n):

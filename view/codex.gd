@@ -66,7 +66,10 @@ static func entry(book: Dictionary, part: String, id: String, unlocked: Array) -
 		"weapons":
 			if not seen:
 				return {"name": "？？？", "body": "還沒拿過的武器。", "note": "先在鐵匠鋪解鎖，升級時才會出現。" if D.UNLOCKS.has(id) and not unlocked.has(id) else "升級時選到就會記下來。"}
-			return {"name": id, "body": D.WEAPONS[id] + "。", "note": "升到 %d 級、拿被動〈%s〉，開寶箱就進化成〈%s〉。" % [D.WEAPON_MAX_LV, D.EVOLVE_WITH[id], D.EVOLVED[id][0]]}
+			var note := "升到 %d 級、拿被動〈%s〉，開寶箱就進化成〈%s〉。" % [D.WEAPON_MAX_LV, D.EVOLVE_WITH[id], D.EVOLVED[id][0]]
+			if int(book.get("hurt", {}).get(id, 0)) > 0:
+				note += "　單局最多打出 %s 傷害。" % amount(book.hurt[id])
+			return {"name": id, "body": D.WEAPONS[id] + "。", "note": note}
 		"evolved":
 			var how := "把〈%s〉升到 %d 級、拿被動〈%s〉，再開寶箱。" % [id, D.WEAPON_MAX_LV, D.EVOLVE_WITH[id]]
 			if not seen:
@@ -83,6 +86,13 @@ static func entry(book: Dictionary, part: String, id: String, unlocked: Array) -
 	if not seen:
 		return {"name": "？？？", "body": "還沒打倒過的怪。", "note": ""}
 	return {"name": id, "body": NOTES.get(id, ""), "note": "%s　打倒過 %d 隻。" % [traits(id), int(book.slain[id])]}
+
+
+# 大數字寫成「1.2萬」(結算畫面的傷害也用這個)
+static func amount(v: float) -> String:
+	if v < 10000.0:
+		return str(int(round(v)))
+	return "%.1f萬" % (v / 10000.0)
 
 
 # 怪的血量、速度、咬人多痛, 寫成三級的白話 (實際數字每天會變強, 寫數字反而會誤會)。頭目另外寫

@@ -853,9 +853,7 @@ func strip(title: String, items: Array) -> HBoxContainer:
 
 # 結算畫面的傷害: 一萬以下寫整數, 以上寫幾萬 (例: 12345 → 1.2萬)
 static func short_num(v: float) -> String:
-	if v < 10000.0:
-		return str(int(round(v)))
-	return "%.1f萬" % (v / 10000.0)
+	return Codex.amount(v)
 
 
 # 城門最上面和最下面的字
