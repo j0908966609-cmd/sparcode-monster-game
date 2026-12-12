@@ -86,7 +86,7 @@ static func run(check: Callable) -> void:
 	s.towers.append(t)
 	check.call(Cards.pick_info(s, "飛刀", "1").notes[0][0].contains("+%d%%" % roundi(D.RESONANCE_WEAPON * 100)), "升級卡片: 背上有配對的塔就寫加多少傷害")
 	card = Cards.pick_info(s, "急速", "3")
-	check.call(card.tag == "新被動" and card.body == D.PASSIVES["急速"] and card.notes.size() == 1 and card.notes[0][1] == UI.BRIGHT, "升級卡片: 新被動標「新被動」、寫效果; 武器進化要配的被動會標亮")
+	check.call(card.tag == "新被動" and card.body == D.PASSIVES["急速"] and card.notes.size() == 2 and card.notes[0][0].contains(" → ") and card.notes[1][1] == UI.BRIGHT, "升級卡片: 新被動標「新被動」、寫效果和現在 → 之後; 武器進化要配的被動會標亮")
 	check.call(Cards.pick_info(s, "烤肉", "1").body == D.SNACKS["烤肉"], "升級卡片: 烤肉和養分包也有卡片")
 	for id in D.WEAPONS.keys() + D.PASSIVES.keys() + D.SNACKS.keys():
 		var any := Cards.pick_info(fresh(), id, "1")
@@ -177,6 +177,20 @@ static func run(check: Callable) -> void:
 	st.magnet += 40.0
 	st.tower_power = 0.08
 	check.call(Menu.stat_line(st).ends_with("・傷害 +30%・武器冷卻快 21%・受到的傷害 -12%・每秒回 1 點血・移動速度 +12%・撿東西範圍 +40・塔的傷害 +8%"), "暫停頁能力: 加過的都寫出來 %s" % Menu.stat_line(st))
+	var pc := Sim.new()
+	pc.reset(1)
+	var held: Dictionary = pc.passives
+	pc.passives["力量"] = 1
+	pc.power += 0.15
+	var snap := [pc.power, pc.hero_hp, pc.hero_max, pc.beast_max, pc.rerolls, pc.passives.duplicate()]
+	check.call(Cards.passive_change(pc, "力量") == "傷害 +15% → +30%", "被動卡: 力量 現在 → 之後 %s" % Cards.passive_change(pc, "力量"))
+	check.call(Cards.passive_change(pc, "體魄") == "血量上限 %d → %d" % [roundi(pc.hero_max), roundi(pc.hero_max) + 20], "被動卡: 體魄 %s" % Cards.passive_change(pc, "體魄"))
+	check.call(Cards.passive_change(pc, "護甲") == "受到的傷害 -0% → -12%" and Cards.passive_change(pc, "急速") == "武器冷卻快 0% → 10%", "被動卡: 護甲、急速 %s %s" % [Cards.passive_change(pc, "護甲"), Cards.passive_change(pc, "急速")])
+	check.call(Cards.passive_change(pc, "飛刀") == "", "武器卡沒有這一行")
+	check.call([pc.power, pc.hero_hp, pc.hero_max, pc.beast_max, pc.rerolls, pc.passives] == snap and is_same(pc.passives, held), "被動卡: 算完把 sim 還原 (同一個字典)")
+	for id in D.PASSIVES:
+		check.call(Cards.passive_change(pc, id).contains(" → "), "每個被動都有現在 → 之後: %s %s" % [id, Cards.passive_change(pc, id)])
+	check.call(Cards.pick_info(pc, "力量", "1").notes.any(func(n: Array) -> bool: return n[0] == "傷害 +15% → +30%"), "被動卡片內容裡有這一行")
 	check.call(Menu.found_line([]) == "" and Menu.found_line(["飛刀", "重甲"]) == "圖鑑新收錄：飛刀、重甲" and Menu.found_line(["a", "b", "c", "d", "e", "f", "g"]).ends_with("e 等 7 項"), "結算: 圖鑑新收錄那一行 %s" % Menu.found_line(["a", "b", "c", "d", "e", "f", "g"]))
 
 	# 字級: 介面只用 view/ui.gd 的四級, 最小 16 (畫面縮小後更小的中文字讀不清楚)
