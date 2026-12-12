@@ -264,13 +264,21 @@ static func maps(raw: Variant) -> Dictionary:
 	return out
 
 
-static func note_map(progress: Dictionary, map_name: String, level: String, days: int) -> void:
+# 回傳要不要在結算畫面寫「新成績」: 比以前在這張地圖、這個難度撐得更久 (第一次打這張圖不算)
+static func note_map(progress: Dictionary, map_name: String, level: String, days: int) -> bool:
 	var all := maps(progress.get("maps"))
 	var row: Dictionary = all.get(map_name, {})
-	if days > row.get(level, 0) and D.MAPS.has(map_name) and D.DIFFICULTIES.has(level):
+	var old: int = row.get(level, 0)
+	var better := mini(days, D.NIGHTS_TO_WIN) > old and D.MAPS.has(map_name) and D.DIFFICULTIES.has(level)
+	if better:
 		row[level] = mini(days, D.NIGHTS_TO_WIN)
 		all[map_name] = row
 	progress.maps = all
+	return better and old > 0
+
+
+static func map_news(map_name: String, level: String, days: int) -> String:
+	return "%s（%s）新成績：%s" % [map_name, level, "過關" if days >= D.NIGHTS_TO_WIN else "撐過 %d 天" % days]
 
 
 # 城門選地圖底下的成績: 這張地圖在每個難度的最好成績, 沒打過就空字串

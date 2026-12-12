@@ -667,6 +667,8 @@ func show_result() -> void:
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p.add_child(extra)
 	var found := found_line(g.last_found)
+	if g.last_map != "":  # 這張地圖、這個難度的新成績
+		found = g.last_map + ("\n" + found if found != "" else "")
 	if found != "":
 		var book := text(found, UI.SMALL)
 		book.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
