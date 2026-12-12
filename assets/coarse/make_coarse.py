@@ -27,6 +27,21 @@ def coarse(a):
     out[keep, 3] = 255
     return out.repeat(2, 0).repeat(2, 1)
 
+RIM = (72, 53, 46)  # 凱昀 12/12: 最外圈的框統一用這個棕色 (V2 樹、廢墟本來的框色), 不要黑框
+
+def rim(a):
+    """最外圈 (離透明 2 像素內 = 粗化後的一格) 太暗的像素換成 RIM; 原本就是棕色、亮色的框不動"""
+    op = a[..., 3] > 127
+    tp = np.pad(~op, 2, constant_values=False)  # 圖的邊界不算透明: 地面的磚不會多一圈框
+    h, w = op.shape
+    edge = np.zeros_like(op)
+    for dy, dx in [(-2, 0), (2, 0), (0, -2), (0, 2), (-1, 0), (1, 0), (0, -1), (0, 1)]:
+        edge |= tp[2 + dy:2 + dy + h, 2 + dx:2 + dx + w]
+    lum = a[..., :3].astype(int) @ np.array([0.3, 0.59, 0.11])
+    out = a.copy()
+    out[op & edge & (lum < DARK), :3] = RIM
+    return out
+
 def keep_fine(src):
     m = re.search(r'^const KEEP_FINE := \[([^\]]*)\]', src, re.M)
     return re.findall(r'"([^"]+)"', m[1])
@@ -44,11 +59,14 @@ if __name__ == '__main__':
         if sid.startswith('g_'):
             a[a[..., 3] < 250] = 0  # 烤好的軟影子是半透明的
         a = np.pad(a, ((0, h % 2), (0, w % 2), (0, 0)))  # 奇數邊補一排透明
-        b = coarse(a)[:h, :w]
+        b = rim(coarse(a))[:h, :w]
         Image.fromarray(b, 'RGBA').save(OUT + sid + '.png')
         n += 1
     # 自我檢查: 每 2×2 同色、外框留著
     t = np.zeros((4, 4, 4), np.uint8); t[:, :, :3] = 200; t[:, :, 3] = 255; t[0, 0, :3] = 10
     r = coarse(t)
     assert (r[0:2, 0:2, :3] == 10).all() and (r[2:, 2:, :3] == 200).all()
+    q = np.zeros((6, 6, 4), np.uint8); q[1:5, 1:5] = (20, 20, 30, 255); q[2:4, 2:4] = (200, 200, 200, 255)
+    r = rim(q)
+    assert tuple(r[1, 1, :3]) == RIM and (r[2, 2, :3] == 200).all()
     print('ok', n)

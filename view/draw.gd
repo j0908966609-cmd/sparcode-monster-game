@@ -329,7 +329,7 @@ static func forests(g: Game, view: Rect2) -> void:
 	var gap := Sprites.FOREST_GAP
 	var kinds: Array = Sprites.TREES.get(Sprites.MIX_MAP, [])  # 凱昀 12/12: 樹只用 Codex V2 的 (Gemini 的樹風格、像素大小不一樣)
 	var chop := g.sim.crystals.filter(func(c: Dictionary) -> bool: return view.grow(60.0).has_point(c.pos))
-	var trees := []  # 樹和樹可以交疊 (森林), 但不能疊在建築、地標上: 全部選好才放進 taken
+	var trees := []  # 凱昀 12/12: 樹和樹也不交疊 -> 每棵選好馬上放進 taken
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 		for side in [-1, 1]:
 			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 53)))
@@ -355,10 +355,9 @@ static func forests(g: Game, view: Rect2) -> void:
 				if img.is_empty() or not room(spot(img, at)):
 					continue
 				spots.append(at)
+				take(spot(img, at))
 				trees.append([Sprites.foot(img, at), at, img, Color.WHITE, TREE])
 	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 在 decor 裡和其他大東西一起照「腳底」由上往下畫
-	for t in trees:
-		take(spot(t[2], t[1]))
 	bigs.append_array(trees)
 
 
