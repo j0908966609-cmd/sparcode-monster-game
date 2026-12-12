@@ -646,6 +646,12 @@ func show_result() -> void:
 		var extra := text("\n".join(more), UI.SMALL)
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p.add_child(extra)
+	var found := found_line(g.last_found)
+	if found != "":
+		var book := text(found, UI.SMALL)
+		book.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		book.add_theme_color_override("font_color", UI.BRIGHT)
+		p.add_child(book)
 
 	var go := HBoxContainer.new()
 	go.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -668,6 +674,16 @@ func show_result() -> void:
 			focus_first())
 	box_style.border_color = tone
 	veil.color = Color(0.12, 0.09, 0.0, 0.62) if won else Color(0.30, 0.0, 0.03, 0.78)
+
+
+# 結算畫面: 這局第一次記進圖鑑的東西, 太多就只寫前幾個
+static func found_line(found: Array) -> String:
+	if found.is_empty():
+		return ""
+	var shown := "、".join(PackedStringArray(found.slice(0, 5)))
+	if found.size() > 5:
+		shown += " 等 %d 項" % found.size()
+	return "圖鑑新收錄：" + shown
 
 
 # 暫停頁的這局配置。單人: 每把武器一行, 寫還差什麼才能進化; 多人: 每人一排圖示, 能進化的另外寫一行
