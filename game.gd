@@ -75,6 +75,7 @@ var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
 var last_best: Array = []  # 這局破了哪幾項個人紀錄 (結算畫面那格標「新紀錄」)
+var last_map := ""  # 這局在這張地圖、這個難度的新成績 (結算畫面寫出來), 沒有就空字串
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
@@ -467,7 +468,8 @@ func _process(delta: float) -> void:
 			progress.threat += 1
 		last_found = Meta.note_codex(progress, sim)
 		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)
-		Meta.note_map(progress, sim.map, sim.difficulty, D.NIGHTS_TO_WIN if good else sim.day - 1)
+		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
+		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
 		started = false
