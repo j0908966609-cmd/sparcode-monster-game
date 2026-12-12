@@ -645,6 +645,14 @@ func run() -> void:
 		for m in s.mates:
 			chosen += int(m.weapons.size() + m.passives.size() > 1)
 		check(chosen == players - 1, "%d 人: 每位隊友都選到升級" % players)
+		await key(KEY_ESCAPE)
+		await frames(2)
+		var hp_rows := 0
+		for label: Label in g.main_menu.pause_build.find_children("*", "Label", true, false):
+			hp_rows += int(label.text.contains("P 血量"))
+		check(page() == "pause" and hp_rows == players, "%d 人: 暫停頁每人一行能力 (%d 行)" % [players, hp_rows])
+		g.resume_run()
+		await frames(2)
 		s.beast_hp = 0.0
 		await frames(3)
 		await back_to_town("%d 人" % players)

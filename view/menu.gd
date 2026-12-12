@@ -738,15 +738,7 @@ func fill_build() -> void:
 				skills.append([s, str(sim.passives[s]), false])
 			if not skills.is_empty():
 				pause_build.add_child(strip("被動", skills))
-			var stats := HFlowContainer.new()  # 一項一個 Label, 換行只換在項目之間, 不會把「受到的傷害」切成兩半
-			stats.add_theme_constant_override("h_separation", 0)
-			stats.add_theme_constant_override("v_separation", 0)
-			var parts := stat_parts(sim)
-			for i in parts.size():
-				var bit := text(parts[i] + ("・" if i < parts.size() - 1 else ""), UI.SMALL)
-				bit.add_theme_color_override("font_color", UI.DIM)
-				stats.add_child(bit)
-			pause_build.add_child(stats)
+			pause_build.add_child(stat_flow(stat_parts(sim)))
 		else:
 			var gear: Array = []
 			var ready := PackedStringArray()
@@ -757,6 +749,17 @@ func fill_build() -> void:
 			for s in sim.passives:
 				gear.append([s, str(sim.passives[s]), false])
 			pause_build.add_child(strip("%dP" % (who + 1), gear))
+			var parts := stat_parts(sim, false)  # 塔是大家共用的, 不用每人寫一次
+			parts[0] = "%dP %s" % [who + 1, parts[0]]
+			if sim.party() <= 2:
+				pause_build.add_child(stat_flow(parts))
+			else:  # 3、4 人: 每人只佔一行, 太長的尾巴用「…」收掉, 暫停頁才不會超出畫面
+				var row := text("・".join(parts), UI.SMALL)
+				row.add_theme_color_override("font_color", UI.DIM)
+				row.autowrap_mode = TextServer.AUTOWRAP_OFF
+				row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				pause_build.add_child(row)
 			if not ready.is_empty():
 				var note := text("%dP：%s開寶箱就進化" % [who + 1, "、".join(ready)], UI.SMALL)
 				note.add_theme_color_override("font_color", UI.GOLD)
@@ -764,12 +767,24 @@ func fill_build() -> void:
 		sim.swap(who)
 
 
-# 暫停頁 (單人) 的能力一覽: 血量照寫, 其他只寫和一開始不一樣的 (被動、局外強化、救回的人加的)
+# 能力一覽排成一行: 一項一個 Label, 換行只換在項目之間, 不會把「受到的傷害」切成兩半
+func stat_flow(parts: PackedStringArray) -> HFlowContainer:
+	var stats := HFlowContainer.new()
+	stats.add_theme_constant_override("h_separation", 0)
+	stats.add_theme_constant_override("v_separation", 0)
+	for i in parts.size():
+		var bit := text(parts[i] + ("・" if i < parts.size() - 1 else ""), UI.SMALL)
+		bit.add_theme_color_override("font_color", UI.DIM)
+		stats.add_child(bit)
+	return stats
+
+
+# 暫停頁的能力一覽 (多人每人一行): 血量照寫, 其他只寫和一開始不一樣的 (被動、局外強化、救回的人加的)
 static func stat_line(sim) -> String:
 	return "・".join(stat_parts(sim))
 
 
-static func stat_parts(sim) -> PackedStringArray:
+static func stat_parts(sim, towers := true) -> PackedStringArray:
 	var parts := PackedStringArray(["血量 %d／%d" % [ceili(sim.hero_hp), roundi(sim.hero_max)]])
 	var pct := func(x: float) -> int: return roundi(x * 100.0)
 	if pct.call(sim.power - 1.0) != 0:
@@ -785,7 +800,7 @@ static func stat_parts(sim) -> PackedStringArray:
 		parts.append("移動速度 %+d%%" % pct.call(sim.hero_speed / base - 1.0))
 	if roundi(sim.magnet - D.MAGNET) != 0:
 		parts.append("撿東西範圍 %+d" % roundi(sim.magnet - D.MAGNET))
-	if pct.call(sim.tower_power) != 0:
+	if towers and pct.call(sim.tower_power) != 0:
 		parts.append("塔的傷害 %+d%%" % pct.call(sim.tower_power))
 	return parts
 
