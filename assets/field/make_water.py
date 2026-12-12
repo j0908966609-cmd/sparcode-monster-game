@@ -4,6 +4,7 @@
 # 用法: python assets/field/make_water.py   (在專案資料夾執行; 要先有 art_drafts 那兩組的 tiles/)
 #   plains_river_{0,1,2}.png  RIVER_W × RIVER_H, 河從上流到下; 中間那一列 (y = RIVER_H/2) 河心正好在 x = RIVER_W/2, 而且是直的 (橋搭在那裡)
 #   plains_lake_{0..7}.png    各種大小形狀的湖, 草的地方透明 (邊緣淡進草地)
+#   *_glint.png               那張水的反光動畫: FRAMES 格左右排, 每格和水一樣大, 沒反光的地方透明
 import os, sys
 import numpy as np
 from PIL import Image
@@ -77,6 +78,7 @@ def lake(seed, w, h):
 RAMP = [(126, 162, 132), (92, 140, 134), (68, 118, 128), (52, 98, 120), (42, 82, 110), (34, 68, 100), (28, 58, 92)]
 BED = (104, 112, 82)  # 河床 (淺水透出來的顏色)
 GLINT = [(150, 198, 200), (214, 238, 236)]
+FRAMES = 4  # 反光動畫幾格
 
 def blobs(rng, shape, cell):
     """一塊一塊的雜訊 (0～1), 上下左右都接得起來"""
@@ -108,26 +110,36 @@ def water_look(im, seed):
     shallow = (level <= 1) & (bed > 0.5)
     col = np.where(shallow[..., None], (col * 0.55 + np.array(BED) * 0.45).astype(int), col)
     out[..., :3] = np.where(wet[..., None], col, big[..., :3])
-    # 波紋反光: 橫的短短一條 (2～5 格), 中等深度、沒有岸影的地方
-    ok = wet & (depth > 4) & ~shade
+    # 波紋反光 (凱昀 12/12: 要會動): 另外畫成 FRAMES 格的動畫, 遊戲裡疊在水上輪流播; 每條反光各自錯開:
+    # 冒出一點 -> 整條亮 (有的中間有白點) -> 往右下漂一格、變短 -> 消失。只放在中等深度、沒有岸影的地方
+    base = Image.fromarray(out[H:2 * H].astype(np.uint8), 'RGBA')
+    ok = (wet & (depth > 4) & ~shade)[H:2 * H]
+    glint = np.zeros((H, W * FRAMES, 4), np.uint8)
+    def put(f, y, x, n, color):
+        for xx in range(x, min(x + n, W)):
+            if 0 <= y < H and ok[y, xx]:
+                glint[y, f * W + xx] = (*color, 255)
     ys, xs = np.nonzero(ok)
-    for i in rng.choice(len(ys), size=min(len(ys), int(len(ys) * 0.0035)), replace=False):
-        y, x, n = ys[i], xs[i], rng.integers(2, 6)
-        seg = (slice(y, y + 1), slice(x, min(x + n, out.shape[1])))
-        out[seg][ok[seg]] = (*GLINT[0], 255)
-        if rng.random() < 0.15:
-            out[y, x, :3] = GLINT[1]
-    return Image.fromarray(out[H:2 * H].astype(np.uint8), 'RGBA')
+    for i in rng.choice(len(ys), size=min(len(ys), int(len(ys) * 0.005)), replace=False):
+        y, x, n, p = ys[i], xs[i], rng.integers(2, 6), rng.integers(FRAMES)
+        put(p, y, x + n // 2, 1, GLINT[0])
+        put((p + 1) % FRAMES, y, x, n, GLINT[0])
+        if rng.random() < 0.2:
+            put((p + 1) % FRAMES, y, x + n // 2, 1, GLINT[1])
+        put((p + 2) % FRAMES, y + 1, x + 1, n - 1, GLINT[0])
+    return base, Image.fromarray(glint, 'RGBA')
 
 if __name__ == '__main__':
     for i in range(3):
-        im = water_look(river(i + 1), i)
-        assert im.size == (RIVER_W, RIVER_H)
+        im, gl = water_look(river(i + 1), i)
+        assert im.size == (RIVER_W, RIVER_H) and gl.size == (RIVER_W * FRAMES, RIVER_H)
         assert im.getpixel((RIVER_W // 2, RIVER_H // 2))[3] == 255  # 橋那裡是水
         im.save(HERE + f'plains_river_{i}.png')
+        gl.save(HERE + f'plains_river_{i}_glint.png')
     sizes = [(70, 54), (96, 70), (130, 84), (170, 110), (220, 130), (280, 150), (340, 190), (420, 220)]
     for i, (w, h) in enumerate(sizes):
-        im = water_look(lake(i, w, h), 10 + i)
+        im, gl = water_look(lake(i, w, h), 10 + i)
         im.save(HERE + f'plains_lake_{i}.png')
+        gl.save(HERE + f'plains_lake_{i}_glint.png')
         print('lake', i, im.size)
     print('ok')

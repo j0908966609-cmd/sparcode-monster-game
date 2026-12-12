@@ -698,6 +698,11 @@ static func pick(table: Dictionary, name: String) -> Dictionary:
 
 
 # 畫出來的寬高 (畫面像素)。scale > 0: 塞進邊長 CELL × scale 的正方形 (小圖示用; V2 的長方形圖照比例縮)
+# 圖畫在 at 時腳底 (圖的下緣) 的 y: 前後順序照這個排
+static func foot(img: Dictionary, at: Vector2) -> float:
+	return at.y + img.get("offset", Vector2.ZERO).y + dims(img).y / 2.0 if not img.is_empty() else at.y
+
+
 static func dims(img: Dictionary, scale := 0) -> Vector2:
 	if img.has("frame"):
 		var raw := Vector2(img.frame)
