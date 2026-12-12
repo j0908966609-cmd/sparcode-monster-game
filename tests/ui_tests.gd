@@ -9,6 +9,8 @@ const Cards := preload("res://view/cards.gd")
 const Menu := preload("res://view/menu.gd")
 const UI := preload("res://view/ui.gd")
 const Codex := preload("res://view/codex.gd")
+const Hud := preload("res://view/hud.gd")
+const Weapons := preload("res://logic/weapons.gd")
 
 
 static func fresh() -> Sim:
@@ -191,6 +193,19 @@ static func run(check: Callable) -> void:
 	for id in D.PASSIVES:
 		check.call(Cards.passive_change(pc, id).contains(" → "), "每個被動都有現在 → 之後: %s %s" % [id, Cards.passive_change(pc, id)])
 	check.call(Cards.pick_info(pc, "力量", "1").notes.any(func(n: Array) -> bool: return n[0] == "傷害 +15% → +30%"), "被動卡片內容裡有這一行")
+	var ev := Sim.new()
+	ev.reset(1)
+	ev.weapons = {"飛刀": D.WEAPON_MAX_LV}
+	check.call(not Hud.evolve_ready(ev), "寶箱箭頭: 滿級但沒有配對的被動, 不寫能進化")
+	ev.passives["急速"] = 1
+	check.call(Hud.evolve_ready(ev) and ev.weapons.keys().all(func(w: String) -> bool: return Weapons.can_evolve(ev, w)), "寶箱箭頭: 條件湊齊寫能進化 (和 Weapons.can_evolve 一致)")
+	ev.evolved["飛刀"] = true
+	check.call(not Hud.evolve_ready(ev), "寶箱箭頭: 已經進化過的不算")
+	ev.add_mates(1)
+	ev.mates[0].weapons = {"長矛": D.WEAPON_MAX_LV}
+	ev.mates[0].passives = {"腳程": 1}
+	ev.mates[0].evolved = {}
+	check.call(Hud.evolve_ready(ev), "寶箱箭頭: 2P 能進化也算")
 	check.call(Menu.found_line([]) == "" and Menu.found_line(["飛刀", "重甲"]) == "圖鑑新收錄：飛刀、重甲" and Menu.found_line(["a", "b", "c", "d", "e", "f", "g"]).ends_with("e 等 7 項"), "結算: 圖鑑新收錄那一行 %s" % Menu.found_line(["a", "b", "c", "d", "e", "f", "g"]))
 
 	# 字級: 介面只用 view/ui.gd 的四級, 最小 16 (畫面縮小後更小的中文字讀不清楚)

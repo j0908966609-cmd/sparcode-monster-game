@@ -11,6 +11,7 @@ const Cards := preload("res://view/cards.gd")
 const Tips := preload("res://view/tips.gd")
 const Works := preload("res://logic/works.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Weapons := preload("res://logic/weapons.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
 const BUILD_KEYS := ["箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 鍵盤 1～6 (game.gd) 各蓋哪種塔
@@ -162,6 +163,9 @@ static func gear_row(c: Control, sim: Sim, have: Dictionary, slots: int, at: Vec
 			UI.frame(c, Rect2(p, Vector2(px, px)).grow(1.0), UI.BRIGHT)
 			if px >= 36.0:  # 小格子放不下, 金框就夠了
 				UI.outlined(c, p + Vector2(1, 14), "◆", UI.SMALL, UI.BRIGHT)
+		if weapons and Weapons.can_evolve(sim, id):  # 滿級又有配對的被動: 下一個寶箱就進化, 外面多一圈會閃的白框
+			var pulse := 0.45 + 0.55 * absf(sin(Time.get_ticks_msec() / 1000.0 * 4.0))
+			UI.frame(c, Rect2(p, Vector2(px, px)).grow(3.0), Color(UI.INK, pulse), 2.0)
 		var top: bool = have[id] >= (D.WEAPON_MAX_LV if weapons else D.PASSIVE_MAX_LV)
 		c.draw_rect(Rect2(p + Vector2(px - 14.0, px - 18.0), Vector2(13, 17)), Color(UI.WELL, 0.9))  # 等級墊一塊深色, 壓在圖上也看得清楚
 		UI.label(c, p + Vector2(px - 14.0, px - 4.0), "★" if star else str(have[id]), UI.SMALL, UI.BRIGHT if star or top else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, 13)
@@ -203,7 +207,8 @@ static func marks(g: Game) -> void:
 	var c := g.hud
 	var sim := g.sim
 	var size := c.size
-	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, "寶箱", UI.BRIGHT])
+	var chest := "寶箱・能進化" if evolve_ready(sim) else "寶箱"
+	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, chest, UI.BRIGHT])
 	if Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
 		list.append([sim.beast, "戰車被咬", UI.BAD])
 	# D-029 提議中: 破屋、牢籠、被抓走的人都不標箭頭, 要玩家自己找
@@ -231,10 +236,26 @@ static func marks(g: Game) -> void:
 		arrow(c, at, off.normalized(), mark[1], mark[2])
 
 
+# 有沒有哪位玩家的武器已經能進化 (開到寶箱就會進化), 寶箱的箭頭就多寫「能進化」
+static func evolve_ready(sim: Sim) -> bool:
+	for who in sim.party():
+		var w: Dictionary = sim.weapons if who == 0 else sim.mates[who - 1].weapons
+		var done: Dictionary = sim.evolved if who == 0 else sim.mates[who - 1].evolved
+		var has: Dictionary = sim.passives if who == 0 else sim.mates[who - 1].passives
+		for id in w:
+			if w[id] >= D.WEAPON_MAX_LV and not done.has(id) and D.EVOLVE_WITH.has(id) and has.has(D.EVOLVE_WITH[id]):
+				return true
+	return false
+
+
 # 一個指方向的小三角加名字
 static func arrow(c: Control, at: Vector2, dir: Vector2, text: String, color: Color) -> void:
 	c.draw_colored_polygon(PackedVector2Array([at + dir * 16, at + dir.orthogonal() * 9, at - dir.orthogonal() * 9]), color)
-	UI.outlined(c, at - dir * 22 + Vector2(-16, 5), text, UI.SMALL, color)
+	# 字寫在箭頭的內側 (往畫面裡面), 長一點的字 (「寶箱・能進化」) 也不會跑出畫面
+	var w := UI.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 2.0
+	var mid := at - dir * 24.0 - Vector2(dir.x * w * 0.5, dir.y * 6.0)
+	var x := clampf(mid.x - w * 0.5, 4.0, c.size.x - w - 4.0)
+	UI.outlined(c, Vector2(x, mid.y + 6.0), text, UI.SMALL, color, HORIZONTAL_ALIGNMENT_CENTER, w)
 
 
 # 上方中間：第幾天 (太陽) 或第幾晚 (月亮)、倒數、一排格子 (一格一天, 現在這格照時間填滿, 格子裡的細線是天黑的時候)。
