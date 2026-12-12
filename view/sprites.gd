@@ -713,7 +713,7 @@ static func setup() -> void:
 	for id in SHEETS:
 		if not ResourceLoader.exists(SHEETS[id]):
 			continue
-		var pre := coarse(id) and ResourceLoader.exists(COARSE_DIR % id)
+		var pre := ResourceLoader.exists(COARSE_DIR % id)  # 細的 (人物、塔、圖示) 也有一份: 只換了棕色外框
 		if pre and id.begins_with("g_"):
 			unbaked[id] = true
 		var tex: Texture2D = load(COARSE_DIR % id) if pre else load(SHEETS[id])
