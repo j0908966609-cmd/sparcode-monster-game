@@ -512,6 +512,8 @@ func run() -> void:
 	check(s.state != "play", "機器人單人普通難度一局會結束")
 	await back_to_town("單人")
 	check(g.progress.runs == 1 and g.progress.bones == g.last_reward, "結算的獸骨加進進度")
+	var map_days: int = D.NIGHTS_TO_WIN if s.state == "won" else s.day - 1
+	check(g.progress.maps.get(s.map, {}).get(s.difficulty, 0) == map_days, "這張地圖這個難度的成績記下來 %s" % [g.progress.maps])
 	no_errors("單人一局 (色塊)")
 
 	# ---- 3. 存檔: 重開遊戲進度還在; 壞掉的存檔不會讓遊戲打不開 ----

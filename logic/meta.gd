@@ -191,6 +191,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 				p.jobs[job] = n
 	p.codex = codex(raw.get("codex"))
 	p.best = best(raw.get("best"))
+	p.maps = maps(raw.get("maps"))
 	var built = raw.get("build")  # D-025 提議中: 王城建築的等級
 	if built is Dictionary:
 		for id in D.TOWN_BUILDS:
@@ -237,6 +238,43 @@ static func best(raw: Variant) -> Dictionary:
 		for key in out:
 			out[key] = maxi(0, whole(raw.get(key), 0))
 	return out
+
+
+# 每張地圖、每個難度最多撐過幾天 (撐滿 NIGHTS_TO_WIN 天就是過關)。存檔裡長得不對的丟掉
+static func maps(raw: Variant) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary:
+		return out
+	for m in D.MAPS:
+		var row = raw.get(m)
+		if not row is Dictionary:
+			continue
+		for level in D.DIFFICULTIES:
+			var n := clampi(whole(row.get(level), 0), 0, D.NIGHTS_TO_WIN)
+			if n > 0:
+				if not out.has(m):
+					out[m] = {}
+				out[m][level] = n
+	return out
+
+
+static func note_map(progress: Dictionary, map_name: String, level: String, days: int) -> void:
+	var all := maps(progress.get("maps"))
+	var row: Dictionary = all.get(map_name, {})
+	if days > row.get(level, 0) and D.MAPS.has(map_name) and D.DIFFICULTIES.has(level):
+		row[level] = mini(days, D.NIGHTS_TO_WIN)
+		all[map_name] = row
+	progress.maps = all
+
+
+# 城門選地圖底下的成績: 這張地圖在每個難度的最好成績, 沒打過就空字串
+static func map_line(progress: Dictionary, map_name: String) -> String:
+	var row: Dictionary = maps(progress.get("maps")).get(map_name, {})
+	var parts := PackedStringArray()
+	for level in D.DIFFICULTIES:
+		if row.has(level):
+			parts.append("%s %s" % [level, "過關" if row[level] >= D.NIGHTS_TO_WIN else "撐過 %d 天" % row[level]])
+	return "" if parts.is_empty() else "這張地圖的成績：" + "・".join(parts)
 
 
 # 一局結束時更新個人紀錄, 回傳破了哪幾項 (用結算畫面那格的名字)。

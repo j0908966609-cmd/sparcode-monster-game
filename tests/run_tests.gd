@@ -2174,19 +2174,33 @@ func best_tests() -> void:
 	broke = Meta.note_best(progress, 900, 20, 5)
 	check(broke == ["擊殺", "英雄等級", "撐過幾天"], "三項都破 %s" % [broke])
 	check(Meta.best({"kills": -3, "level": "高", "days": 2.0, "舊的": 9}) == {"kills": 0, "level": 0, "days": 2}, "存檔裡長得不對的紀錄當 0")
+	# 每張地圖、每個難度最多撐過幾天
+	var maps_progress := {}
+	check(Meta.map_line(maps_progress, "黑潮沼澤") == "", "沒打過的地圖不寫成績")
+	Meta.note_map(maps_progress, "黑潮沼澤", "普通", 0)
+	check(maps_progress.maps == {}, "第一天就輸掉不記 %s" % [maps_progress.maps])
+	Meta.note_map(maps_progress, "黑潮沼澤", "普通", 3)
+	Meta.note_map(maps_progress, "黑潮沼澤", "普通", 2)
+	check(maps_progress.maps == {"黑潮沼澤": {"普通": 3}}, "只留比較多的天數 %s" % [maps_progress.maps])
+	Meta.note_map(maps_progress, "黑潮沼澤", "簡單", 99)
+	Meta.note_map(maps_progress, "不存在", "普通", 3)
+	Meta.note_map(maps_progress, "黑潮沼澤", "不存在", 3)
+	check(maps_progress.maps == {"黑潮沼澤": {"簡單": D.NIGHTS_TO_WIN, "普通": 3}}, "天數拉回上限, 不存在的地圖和難度不記 %s" % [maps_progress.maps])
+	check(Meta.map_line(maps_progress, "黑潮沼澤") == "這張地圖的成績：簡單 過關・普通 撐過 3 天" and Meta.map_line(maps_progress, D.MAP) == "", "城門的地圖成績 %s" % Meta.map_line(maps_progress, "黑潮沼澤"))
+	check(Meta.maps({"黑潮沼澤": {"普通": -2, "困難": "高", "惡夢": 2.0}, "舊地圖": {"普通": 3}, D.MAP: 5}) == {"黑潮沼澤": {"惡夢": 2}}, "存檔裡長得不對的地圖成績丟掉")
 
 
 # 存檔整理 (logic/meta.gd clean): 空白、舊版、型別不對、名字已經不存在的存檔都要整理成能用的進度
 func save_tests() -> void:
 	var blank := Meta.clean({})
-	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}}, "best": {"kills": 0, "level": 0, "days": 0}}, "空白存檔整理成全新的進度 %s" % [blank])
+	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}}, "空白存檔整理成全新的進度 %s" % [blank])
 	var old := Meta.clean({"bones": 50, "lv": {"堅韌": 1}, "runs": 3})
 	check(old.bones == 50 and old.lv == {"堅韌": 1} and old.runs == 3 and old.hero == "獵人" and old.jobs == {} and old.rescued == [], "舊版存檔少的欄位補預設值")
 	# 完整、正常的進度整理後一模一樣
-	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 3, "伐木工": 2}, "wood": 12, "stone": 7, "build": {"伐木場": 2, "城牆": 3}, "codex": {"weapons": ["飛刀", "毒池"], "evolved": ["飛刀"], "passives": ["急速"], "slain": {"爬行者": 120, "角獸王": 1}}, "best": {"kills": 812, "level": 23, "days": 4}}
+	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 3, "伐木工": 2}, "wood": 12, "stone": 7, "build": {"伐木場": 2, "城牆": 3}, "codex": {"weapons": ["飛刀", "毒池"], "evolved": ["飛刀"], "passives": ["急速"], "slain": {"爬行者": 120, "角獸王": 1}}, "best": {"kills": 812, "level": 23, "days": 4}, "maps": {"黑潮沼澤": {"普通": 5, "困難": 3}}}
 	check(Meta.clean(full.duplicate(true)) == full, "正常的存檔整理後不變 %s" % [Meta.clean(full.duplicate(true))])
 	# 每一欄都放錯型別: 不能出錯, 當成沒有這一欄
-	var wrong := Meta.clean({"bones": "abc", "lv": [1, 2], "runs": [], "threat": null, "unlocked": "飛刀", "heroes": 5, "hero": 5, "wins": {}, "difficulty": 3, "map": ["a"], "rescued": {}, "perks": 7, "cleared": "困難", "citizens": Vector2(1, 2), "jobs": [], "wood": "many", "stone": [], "build": 3, "codex": 3, "best": "很多"})
+	var wrong := Meta.clean({"bones": "abc", "lv": [1, 2], "runs": [], "threat": null, "unlocked": "飛刀", "heroes": 5, "hero": 5, "wins": {}, "difficulty": 3, "map": ["a"], "rescued": {}, "perks": 7, "cleared": "困難", "citizens": Vector2(1, 2), "jobs": [], "wood": "many", "stone": [], "build": 3, "codex": 3, "best": "很多", "maps": [1]})
 	check(wrong == blank, "型別全錯的存檔當成空白 %s" % [wrong])
 	# 型別對但內容不合理: 不存在的名字丟掉, 數字拉回範圍, 沒解鎖的選擇退回預設
 	var odd := Meta.clean({"bones": -50, "lv": {"堅韌": 99, "舊強化": 3, "利爪": "高", "厚甲": -4, "存糧": 2.0}, "runs": -7, "threat": -2, "unlocked": ["不存在的武器", 5, "毒池", "毒池"], "heroes": ["不存在", 3, "鬥士"], "hero": "術士", "wins": 0, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["不存在", 4, "獵戶", "獵戶"], "perks": ["不存在", "陷阱", "陷阱"], "cleared": ["不存在"], "citizens": 4, "jobs": {"不存在": 2, "農夫": "x", "礦工": 99, "工匠": 40}, "wood": -3, "stone": 5.0, "build": {"伐木場": 99, "不存在": 2, "城牆": "高", "採石場": 1}})

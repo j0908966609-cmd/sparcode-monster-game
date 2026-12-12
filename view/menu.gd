@@ -871,7 +871,8 @@ func fill_gate_note() -> void:
 	gate_head.add_theme_color_override("font_color", UI.DUSK if Meta.boss_next(g.progress) else UI.INK)
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
 	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
-	notes["地圖"].text = D.MAPS[g.progress.map].note
+	var record := Meta.map_line(g.progress, g.progress.map)
+	notes["地圖"].text = D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
 	gate_note.text = gate_text()
 
 
