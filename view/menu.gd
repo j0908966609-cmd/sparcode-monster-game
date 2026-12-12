@@ -218,6 +218,15 @@ func _ready() -> void:
 		g.settings.sprites = on
 		g.save_progress())
 	settings.add_child(art)
+	for pair: Array in [["畫面震動", "shake"], ["傷害數字", "numbers"]]:
+		var toggle := CheckButton.new()
+		toggle.text = pair[0]
+		toggle.add_theme_font_size_override("font_size", UI.TEXT)
+		toggle.button_pressed = g.settings[pair[1]]
+		toggle.toggled.connect(func(on: bool) -> void:
+			g.settings[pair[1]] = on
+			g.save_progress())
+		settings.add_child(toggle)
 	var again := button(settings, "重置新手提示", func() -> void: pass)
 	again.pressed.connect(func() -> void:
 		g.tips.reset()

@@ -483,7 +483,13 @@ func run() -> void:
 	for toggle: CheckButton in g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false):
 		if toggle.text == "素材圖":
 			toggle.button_pressed = false  # 接下來這一局用色塊畫
+		elif toggle.text in ["畫面震動", "傷害數字"]:
+			toggle.button_pressed = false
 	check(not g.settings.sprites, "設定可以關掉素材圖")
+	check(not g.settings.shake and not g.settings.numbers, "設定可以關掉畫面震動和傷害數字 %s" % [g.settings])
+	s.quake = 10.0
+	await frames(2)
+	check(g.camera.offset == Vector2.ZERO, "關掉畫面震動: 鏡頭不晃 %s" % [g.camera.offset])
 	await key(KEY_ESCAPE)
 	check(page() == "pause", "設定按 Esc 回暫停 (在 %s)" % page())
 	await key(KEY_ESCAPE)
@@ -530,14 +536,16 @@ func run() -> void:
 	var before: Dictionary = g.progress.duplicate(true)
 	await reboot()
 	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
-	check(g.settings.sfx == 55 and g.settings.sprites, "重開遊戲設定還在 %s" % [g.settings])
+	check(g.settings.sfx == 55 and g.settings.sprites and not g.settings.shake and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
+	g.settings.shake = true
+	g.settings.numbers = true
 	no_errors("存檔再載入")
 	var good := FileAccess.get_file_as_string(SAVE)
 	var broken := {
 		"空檔案": "",
 		"亂碼": "\u0001\u0002 not a config [[[ = = \n\"",
 		"寫到一半斷掉": good.substr(0, good.length() / 2),
-		"型別全錯": "[meta]\nbones=[1, 2]\nlv=\"x\"\nruns={}\nthreat=\"高\"\nunlocked=3\nheroes=\"術士\"\nhero=5\nwins=[]\ndifficulty=3\nmap=[\"a\"]\nrescued={}\nperks=7\ncleared=\"困難\"\ncitizens=\"many\"\njobs=[]\n[settings]\nvolume=\"loud\"\nfullscreen=\"no\"\nsprites=[]\n",
+		"型別全錯": "[meta]\nbones=[1, 2]\nlv=\"x\"\nruns={}\nthreat=\"高\"\nunlocked=3\nheroes=\"術士\"\nhero=5\nwins=[]\ndifficulty=3\nmap=[\"a\"]\nrescued={}\nperks=7\ncleared=\"困難\"\ncitizens=\"many\"\njobs=[]\n[settings]\nvolume=\"loud\"\nfullscreen=\"no\"\nsprites=[]\nshake=\"關\"\nnumbers=3\n",
 		"內容不合理": "[meta]\nbones=-50\nlv={\n\"堅韌\": 99,\n\"舊強化\": 3,\n\"利爪\": \"高\",\n\"厚甲\": -4\n}\nruns=-7\nunlocked=[\"不存在\", 5]\nheroes=[\"不存在\"]\nhero=\"術士\"\ndifficulty=\"惡夢\"\nmap=\"黑潮沼澤\"\nrescued=[\"不存在\", 4, \"獵戶\"]\nperks=[\"不存在\"]\ncitizens=2\njobs={\n\"農夫\": \"x\",\n\"礦工\": 99\n}\n[settings]\nvolume=900\n",
 		"舊版 (只有幾欄)": "[meta]\nbones=50\nlv={\n\"堅韌\": 1\n}\nruns=3\n",
 	}
