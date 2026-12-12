@@ -105,14 +105,16 @@ static func ready(map: String) -> bool:
 	var tiles := image_of(V2_GROUND.get(map, "v2_ground_plains"))
 	var town := image_of("town")
 	if tiles != null and town != null:  # 路照舊用程式畫的 (V2 那格路偏粉紅、接起來一條一條, 不如原本的)
-		grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
-		path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
+		var plains := map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH)
+		if not plains:  # 王國平原的草地和路下面直接換成畫好的圖, 不用先拼一張再丟掉 (拼草地一次約 0.1 秒, 開局會頓一下)
+			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
+			path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
 		var pool := image_of("v2_mud_pool")
 		mud_tex = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(pool))) if pool != null else Sprites.crisp(ImageTexture.create_from_image(make_mud()))
 		var vent := image_of("v2_ash_vent")
 		vent_tex = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(vent))) if vent != null else null
 		grass_px = SIZE
-		if map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH):
+		if plains:
 			var g_img := image_at(PLAINS_GRASS)
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
 			path = Sprites.crisp(load(PLAINS_PATH))
