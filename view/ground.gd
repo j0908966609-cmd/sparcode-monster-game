@@ -31,6 +31,11 @@ static var river_tex: Array[Texture2D] = []
 static var river_img: Array[Image] = []  # 拿來查哪裡是水 (透明度)
 static var lake_tex: Array[Texture2D] = []
 static var lake_img: Array[Image] = []
+# 水面的反光動畫 (凱昀 12/12: 反光要會動): *_glint.png 是 GLINT_FRAMES 格左右排, 每格和水一樣大; 疊在水上輪流播
+const GLINT_FRAMES := 4
+const GLINT_FPS := 5.0
+static var river_glint: Array[Texture2D] = []
+static var lake_glint: Array[Texture2D] = []
 static var bridge_tex: Texture2D
 static var last_road := 0.0
 
@@ -118,6 +123,8 @@ static func ready(map: String) -> bool:
 				river_tex.assign(rivers.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
 				lake_tex.assign(lakes.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
 				bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
+				river_glint.assign(range(RIVERS).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_river_%d_glint.png" % i)))
+				lake_glint.assign(range(LAKES).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_lake_%d_glint.png" % i)))
 		return true
 	grass_px = SIZE * SCALE
 	vent_tex = null
@@ -133,6 +140,17 @@ static func ready(map: String) -> bool:
 	path = Sprites.crisp(ImageTexture.create_from_image(make_path(sheet, look)))
 	mud_tex = Sprites.crisp(ImageTexture.create_from_image(make_mud()))
 	return true
+
+
+static func glint_at(file: String) -> Texture2D:
+	return Sprites.crisp(load(file)) if ResourceLoader.exists(file) else null
+
+
+# 反光動畫第 f 格 (畫在水的位置 rect 上; rect 寬是負的就是左右翻)
+static func glint(g: Game, tex: Texture2D, rect: Rect2, f: int) -> void:
+	if tex != null:
+		var w := tex.get_width() / float(GLINT_FRAMES)
+		g.draw_texture_rect_region(tex, rect, Rect2(f * w, 0.0, w, tex.get_height()))
 
 
 # SHEETS 裡這張圖的像素 (無頭模式、圖不見回傳 null)
@@ -461,11 +479,14 @@ static func in_water(at: Vector2, margin: float) -> bool:
 # 王國平原的河、橋、湖 (畫在路後面: 河蓋過路, 橋再蓋在河上); road: 路中間的 y
 static func water(g: Game, view: Rect2, road: float) -> void:
 	last_road = road
+	var f := int(Time.get_ticks_msec() / 1000.0 * GLINT_FPS)
 	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
 		var l := lake(cx, road)
 		if not l.is_empty():
 			var tex := lake_tex[l[0]]
-			g.draw_texture(tex, (l[1] - tex.get_size() / 2.0).round())
+			var corner: Vector2 = (l[1] - tex.get_size() / 2.0).round()
+			g.draw_texture(tex, corner)
+			glint(g, lake_glint[l[0]], Rect2(corner, tex.get_size()), (f + cx) % GLINT_FRAMES)
 	var half := Vector2(river_img[0].get_size()).x / 2.0
 	var r := river_at(view.position.x - half)
 	var x: float = r[1]
@@ -479,7 +500,9 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		var size := tex.get_size()
 		var y := road - size.y / 2.0 + floorf((view.position.y - (road - size.y / 2.0)) / size.y) * size.y
 		while y < view.end.y:  # 上下接著畫 (圖的頭尾都在中線上, 接得起來)
-			g.draw_texture_rect(tex, Rect2(roundf(x - size.x / 2.0), y, -size.x if kind.y == 1 else size.x, size.y), false)
+			var rect := Rect2(roundf(x - size.x / 2.0), y, -size.x if kind.y == 1 else size.x, size.y)
+			g.draw_texture_rect(tex, rect, false)
+			glint(g, river_glint[kind.x], rect, f % GLINT_FRAMES)
 			y += size.y
 		var bs := Vector2(bridge_tex.get_width(), bridge_tex.get_height()) * SCALE
 		g.draw_texture_rect(bridge_tex, Rect2((Vector2(x, road) - bs / 2.0).round(), bs), false)

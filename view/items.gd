@@ -18,30 +18,43 @@ static func twinkle(g: Game, at: Vector2, size: float, color: Color) -> void:
 	g.draw_rect(Rect2(at + Vector2(-1, -size), Vector2(2, size * 2.0)), color)
 
 
+# 樹、石頭用哪張圖 (晶簇和沒有素材圖的回傳 {}): 每棵樹照地圖和位置挑一種 (不翻面; V2 的枯樹本來就是枯的, 不用再染色)
+static func look(g: Game, c: Dictionary) -> Dictionary:
+	var kind: String = c.get("kind", "")
+	if kind == "":
+		return {}
+	var raw := Sprites.pick(Sprites.ITEMS, kind)
+	if kind == "樹" and not raw.is_empty():
+		var kinds: Array = Sprites.TREES.get(g.sim.map, Sprites.TREES["王國平原"])
+		raw = Sprites.pick({"樹": kinds[absi(hash(Vector2i(c.pos))) % kinds.size()]}, "樹")
+	return raw
+
+
 # 晶簇: 底下一圈淡淡的綠光, 旁邊一顆小亮點 (本體不浮動: 它是長在地上的)。同一份清單裡的樹和石頭照原樣畫;
 # 英雄走近樹或石頭時, 底下才寫「木頭」「石頭」(敲了會拿到什麼)
 static func crystals(g: Game, now: float, seen: Rect2) -> void:
 	var img := Sprites.pick(Sprites.ITEMS, "晶簇")
 	var near := seen.grow(40.0)
-	for c in g.sim.crystals:
+	# 凱昀 12/12: 後面的樹不能蓋到前面那棵的葉子上 -> 照腳底由上往下畫; 樹、石頭的影子全部先畫
+	var list := g.sim.crystals.filter(func(c: Dictionary) -> bool: return near.has_point(c.pos)).map(func(c: Dictionary) -> Array:
+		var raw := look(g, c)
+		return [c, raw, Sprites.foot(raw, c.pos) if not raw.get("baked", false) else c.pos.y + 18.0])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
+	for e in list:
+		if not e[1].is_empty():
+			Sprites.cast(g, e[1], e[0].pos, false, Units.dark)
+	for e in list:
+		var c: Dictionary = e[0]
 		var p: Vector2 = c.pos
-		if not near.has_point(p):
-			continue
 		var glow := 0.9 + 0.1 * sin(now * 2.0 + p.x)
 		var kind: String = c.get("kind", "")
 		if kind != "":  # D-025 提議中: 樹、石頭 (不是晶簇, 不發光): 有素材圖畫圖, 沒有畫色塊
-			var raw := Sprites.pick(Sprites.ITEMS, kind)
+			var raw: Dictionary = e[1]
 			if not raw.is_empty():
-				var flip := false
-				if kind == "樹":  # 每棵樹照地圖和位置挑一種, 一半左右翻面 (V2 的枯樹本來就是枯的, 不用再染色)
-					var kinds: Array = Sprites.TREES.get(g.sim.map, Sprites.TREES["王國平原"])
-					var h := absi(hash(Vector2i(p)))
-					raw = Sprites.pick({"樹": kinds[h % kinds.size()]}, "樹")
 				if raw.get("baked", false):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
-					Sprites.put(g, raw, p + Vector2(0, 18), flip)
+					Sprites.put(g, raw, p + Vector2(0, 18))
 				else:
-					Sprites.cast(g, raw, p, flip, Units.dark)
-					Sprites.put(g, raw, p, flip)
+					Sprites.put(g, raw, p)
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))

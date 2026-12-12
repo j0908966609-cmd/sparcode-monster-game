@@ -261,7 +261,7 @@ static func buildings(g: Game, view: Rect2) -> void:
 
 
 # 王國平原的森林: 路的上下每 FOREST_GAP 一段, 有一半會長一片 (幾棵到十來棵擠在一起), 有的只是一棵;
-# 離路至少 FOREST_ROAD, 不長在水裡、建築旁邊。樹照腳底由上往下畫, 前面的才蓋得住後面的
+# 離路至少 FOREST_ROAD, 不長在水裡、建築旁邊、可以砍的樹旁邊。樹照腳底由上往下畫, 前面的才蓋得住後面的
 const FOREST_ROAD := 160.0
 
 
@@ -269,6 +269,8 @@ static func forests(g: Game, view: Rect2) -> void:
 	var road := g.sim.beast.y + 75.0
 	var gap := Sprites.FOREST_GAP
 	var kinds: Array = Sprites.TREES.get(Sprites.MIX_MAP, [])  # 凱昀 12/12: 樹只用 Codex V2 的 (Gemini 的樹風格、像素大小不一樣)
+	var chop := g.sim.crystals.filter(func(c: Dictionary) -> bool: return view.grow(60.0).has_point(c.pos))
+	var trees := []  # [腳底的 y, 位置, 圖, k]: 整個畫面的樹一起排, 相鄰兩片森林交疊的地方前後才對
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 		for side in [-1, 1]:
 			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 53)))
@@ -277,7 +279,7 @@ static func forests(g: Game, view: Rect2) -> void:
 			var center := Vector2((cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0) * gap, road + side * (250.0 + 80.0 * float(h / 9700 % 89) / 89.0))
 			var count := 1 + h / 17 % 2 if h / 11 % 5 == 0 else 14 + h / 13 % 17  # 大多是一大片 (14～30 棵), 偶爾一兩棵
 			var spots: Array[Vector2] = []
-			for i in count * 3:  # 多試幾次, 太擠、在水裡、在路上、在建築旁的不要
+			for i in count * 3:  # 多試幾次, 太擠、在水裡、在路上、在建築旁、在可以砍的樹旁的不要
 				if spots.size() >= count:
 					break
 				var k := absi(hash(Vector2i(h, i)))
@@ -285,17 +287,26 @@ static func forests(g: Game, view: Rect2) -> void:
 				var at := (center + Vector2.from_angle(float(k / 1000 % 628) / 100.0) * Vector2(r * 1.3, r * 0.7)).round()
 				if absf(at.y - road) < FOREST_ROAD or Ground.in_water(at, 60.0) or spots.any(func(o: Vector2) -> bool: return o.distance_to(at) < 50.0):
 					continue
+				if chop.any(func(c: Dictionary) -> bool: return c.pos.distance_to(at) < 90.0):  # 可以砍的樹畫在森林後面, 樹冠不要交疊
+					continue
 				var c := floori(at.x / Sprites.BUILDING_GAP)
 				if [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
 					continue
 				spots.append(at)
-			spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
-			for at in spots:
-				var k := absi(hash(Vector2i(at)))
-				var img := Sprites.pick({"d": kinds[k % kinds.size()]}, "d")
-				Sprites.cast(g, img, at, false, Units.dark)  # 樹不翻面: 葉子的高光在左上, 影子才會在右下 (凱昀 12/12)
-				Sprites.put(g, img, at)
-				tufts(g, at + Vector2(0, 18), k)
+				var kk := absi(hash(Vector2i(at)))
+				var img := Sprites.pick({"d": kinds[kk % kinds.size()]}, "d")
+				trees.append([Sprites.foot(img, at), at, img, kk])
+	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 照「腳底」由上往下畫 (不是照圖的中心: 大小不同的樹中心高低不一樣);
+	# 影子全部先畫, 前面那棵的影子才不會蓋在後面那棵的葉子上
+	trees.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
+	for t in trees:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
+		Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
+	for t in trees:
+		Sprites.cast(g, t[2], t[1], false, Units.dark)  # 樹不翻面: 葉子的高光在左上, 影子才會在右下 (凱昀 12/12)
+	for t in trees:
+		Sprites.put(g, t[2], t[1])
+		tufts(g, t[1] + Vector2(0, 18), t[3])
 
 
 const LANDMARK_TINT := Color(0.88, 0.88, 0.86)  # 稍微暗一點, 退到背景
