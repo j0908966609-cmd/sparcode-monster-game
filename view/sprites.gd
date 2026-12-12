@@ -655,13 +655,14 @@ static func crisp(tex: Texture2D) -> CanvasTexture:
 
 
 # 凱昀 12/12: 畫面太細、看不出是像素 -> 場景的圖 (地面、水、樹、草、石頭、建築) 每 2×2 合成 1 格再放大回原大小,
-# 畫面上一格像素變 2 倍大, 範圍和大小都不變。人物、怪、塔、特效、圖示不粗化 (32×48 的人砍半臉和裝備會糊掉)
+# 畫面上一格像素變 2 倍大, 範圍和大小都不變。人物、怪、塔、特效、圖示不粗化 (32×48 的人砍半臉和裝備會糊掉);
+# 凱昀 12/12: 場景的東西 (含 Gemini 的 g_ 圖、寶箱、牢籠) 和影子都要一樣粗
 const CHUNK := 2
-const KEEP_FINE := ["v2_hero", "v2_npc", "v2_enemy", "v2_boss", "v2_tower", "v2_icon", "v2_pickup", "v2_orb", "v2_fx", "v2_chest", "v2_cage"]
+const KEEP_FINE := ["v2_hero", "v2_npc", "v2_enemy", "v2_boss", "v2_tower", "v2_icon", "v2_pickup", "v2_orb", "v2_fx"]
 
 
 static func coarse(id: String) -> bool:
-	return id.begins_with("v2_") and not KEEP_FINE.any(func(p: String) -> bool: return id.begins_with(p))
+	return (id.begins_with("v2_") or id.begins_with("g_")) and not KEEP_FINE.any(func(p: String) -> bool: return id.begins_with(p))
 
 
 # 圖的像素粗 CHUNK 倍 (取樣不混色: 顏色還是原本那幾色, 透明的邊還是一刀切), 大小不變
@@ -772,7 +773,7 @@ static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dar
 		return
 	var key := "%s_%d_%d" % [img.sheet, 0, int(flip)]
 	if not shadows.has(key):
-		shadows[key] = shadow_of(alphas[img.sheet], region(img), flip)
+		shadows[key] = shadow_of(alphas[img.sheet], region(img), flip, coarse(img.sheet))
 	var s: Array = shadows[key]
 	var size := dims(img)
 	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
@@ -781,7 +782,7 @@ static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dar
 
 # 一格圖的像素影子: 每個不透明的點, 離腳底高 h 就往右移 SUN.x × h、往下 SUN.y × h, 落在整數格子上 (一格一格的, 不是糊的);
 # 影子的外緣再隔一格挖掉一格 (棋盤格), 邊邊看起來比較淡。回傳 [白色的圖, 左上角離「圖左邊、腳底那一排」多遠]
-static func shadow_of(src: Image, rect: Rect2, flip: bool) -> Array:
+static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> Array:
 	var w := int(rect.size.x)
 	var h := int(rect.size.y)
 	var foot := h - 2
@@ -812,7 +813,7 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool) -> Array:
 				if q.x < 0 or q.y < 0 or q.x >= out_w or q.y >= out_h or hit[q.y * out_w + q.x] == 0:
 					edge = true
 			out.set_pixel(x, y, Color.WHITE)
-	return [crisp(ImageTexture.create_from_image(out)), Vector2(0.0, foot - (h - 2))]
+	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - (h - 2))]  # 粗的圖影子也一樣粗
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面
