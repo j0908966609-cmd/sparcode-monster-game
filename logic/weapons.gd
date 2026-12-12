@@ -42,7 +42,13 @@ static func look(s: Sim, w: String) -> String:
 
 
 static func attack(s: Sim, delta: float) -> void:
+	fire_all(s, delta)
+	s.source = ""
+
+
+static func fire_all(s: Sim, delta: float) -> void:
 	for w in s.weapons:
+		s.source = Sim.dealt_key(s.actor, w)
 		var lv: int = s.weapons[w]
 		s.weapon_cd[w] = s.weapon_cd.get(w, 0.0) - delta * s.haste
 		if s.weapon_cd[w] > 0.0:
@@ -153,7 +159,7 @@ static func poison(s: Sim, w: String, lv: int) -> void:
 	var big := evolved(s, w)
 	s.weapon_cd[w] = 2.0 if big else 3.0
 	var e: Sim.Enemy = near[s.rng.randi() % near.size()]
-	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": 5.0 if big else 3.0, "dps": (6.0 + 3.0 * lv) * power_of(s, w), "tick": 0.0})
+	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": 5.0 if big else 3.0, "dps": (6.0 + 3.0 * lv) * power_of(s, w), "tick": 0.0, "src": s.source})
 	s.sounds.append("poison")
 
 
@@ -165,9 +171,11 @@ static func tick_zones(s: Sim, delta: float) -> void:
 		if z.tick > 0.0:
 			continue
 		z.tick = 0.5
+		s.source = z.get("src", "")
 		for e in s.enemies.duplicate():
 			if e.pos.distance_to(z.pos) < z.r:
 				Enemies.hurt(s, e, z.dps * 0.5)
+	s.source = ""
 	s.zones = s.zones.filter(func(z: Dictionary) -> bool: return z.t > 0.0)
 
 
