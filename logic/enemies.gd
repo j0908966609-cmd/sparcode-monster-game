@@ -378,6 +378,8 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 			s.bursts.append([e.pos, 18.0, Color(0.9, 0.9, 1.0), 0.2, "鐵殼"])
 			s.sounds.append("clank")
 		amount = maxf(1.0, amount - D.SHELL_ARMOR)
+	if s.source != "":  # 結算畫面的傷害排行: 只算真的打掉的血 (打死時溢出的不算)
+		s.dealt[s.source] = s.dealt.get(s.source, 0.0) + minf(amount, e.hp)
 	e.hp -= amount
 	e.flash = 0.1
 	if s.hits.size() < 80:

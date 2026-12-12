@@ -5,6 +5,7 @@ extends CanvasLayer
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
+const Sim := preload("res://sim.gd")
 const Cards := preload("res://view/cards.gd")
 
 var g: Node  # game.gd
@@ -496,12 +497,16 @@ func show_result() -> void:
 		stats.add_child(cell)
 	p.add_child(stats)
 
-	# 這局用了什麼
+	# 這局用了什麼, 每把武器、每座塔底下是這局打出的傷害 (打最多的那個標金色)
+	var best := 0.0
+	for v: float in sim.dealt.values():
+		best = maxf(best, v)
 	for who in sim.party():
 		sim.swap(who)
 		var gear: Array = []
 		for w in sim.weapons:
-			gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w)])
+			var hurt: float = sim.dealt.get(Sim.dealt_key(who, w), 0.0)
+			gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w), short_num(hurt), best > 0.0 and hurt >= best])
 		var skills: Array = []
 		for s in sim.passives:
 			skills.append([s, str(sim.passives[s]), false])
@@ -514,9 +519,13 @@ func show_result() -> void:
 		p.add_child(row)
 		sim.swap(who)
 	var built: Array = []
+	var counted := {}  # 同一種塔蓋了好幾座: 傷害只寫在第一座底下 (記的是那一種塔的總和)
 	for t in sim.towers:
 		var top: bool = t.lv >= D.TOWER_MAX_LV
-		built.append([t.kind, "★" if top else str(t.lv), top])
+		var hurt: float = sim.dealt.get(Sim.dealt_key(-1, t.kind), 0.0)
+		var shown := "" if t.kind == "修補塔" or counted.has(t.kind) else short_num(hurt)
+		counted[t.kind] = true
+		built.append([t.kind, "★" if top else str(t.lv), top, shown, shown != "" and best > 0.0 and hurt >= best])
 	if built.is_empty():
 		var none := text("這局沒有蓋塔", UI.SMALL)
 		none.add_theme_color_override("font_color", UI.DIM)
@@ -581,22 +590,36 @@ func show_result() -> void:
 	veil.color = Color(0.12, 0.09, 0.0, 0.62) if won else Color(0.30, 0.0, 0.03, 0.78)
 
 
-# 一排小圖示, 前面一個小標題。items: [[名字, 右下角的字, 要不要金框], ...]
+# 一排小圖示, 前面一個小標題。items: [[名字, 右下角的字, 要不要金框, (可省略) 底下的傷害, (可省略) 是不是這局打最多的], ...]
 func strip(title: String, items: Array) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var head := text(title, UI.SMALL)
 	head.add_theme_color_override("font_color", UI.DIM)
 	row.add_child(head)
+	var tall := items.any(func(item: Array) -> bool: return item.size() > 3)
 	for item: Array in items:
 		var c := Control.new()
-		c.custom_minimum_size = Vector2(40, 40)
+		c.custom_minimum_size = Vector2(48 if tall else 40, 58 if tall else 40)
 		c.tooltip_text = item[0]
 		c.draw.connect(func() -> void:
-			UI.icon(c, item[0], Vector2.ZERO, 40, UI.BRIGHT if item[2] else UI.LINE, item[2])
-			UI.outlined(c, Vector2(0, 37), item[1], UI.SMALL, UI.BRIGHT if item[2] else UI.INK, HORIZONTAL_ALIGNMENT_RIGHT, 38))
+			var left := 4.0 if tall else 0.0
+			UI.icon(c, item[0], Vector2(left, 0), 40, UI.BRIGHT if item[2] else UI.LINE, item[2])
+			UI.outlined(c, Vector2(left, 37), item[1], UI.SMALL, UI.BRIGHT if item[2] else UI.INK, HORIZONTAL_ALIGNMENT_RIGHT, 38)
+			if item.size() > 3 and item[3] != "":
+				var top: bool = item.size() > 4 and item[4]
+				UI.outlined(c, Vector2(0, 56), item[3], UI.SMALL, UI.GOLD if top else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 48))
+		if item.size() > 3 and item[3] != "":
+			c.tooltip_text = "%s：這局打出 %s 傷害" % [item[0], item[3]]
 		row.add_child(c)
 	return row
+
+
+# 結算畫面的傷害: 一萬以下寫整數, 以上寫幾萬 (例: 12345 → 1.2萬)
+static func short_num(v: float) -> String:
+	if v < 10000.0:
+		return str(int(round(v)))
+	return "%.1f萬" % (v / 10000.0)
 
 
 # 城門最上面和最下面的字

@@ -67,6 +67,11 @@ static func build(s: Sim, kind: String) -> bool:
 
 
 static func run(s: Sim, delta: float) -> void:
+	shoot_all(s, delta)
+	s.source = ""
+
+
+static func shoot_all(s: Sim, delta: float) -> void:
 	for t in s.towers:
 		var info: Dictionary = D.TOWERS[t.kind]
 		t.cd -= delta
@@ -80,6 +85,7 @@ static func run(s: Sim, delta: float) -> void:
 		if e == null:
 			continue
 		t.cd = info.cd
+		s.source = Sim.dealt_key(-1, t.kind)
 		var amount: float = info.power * (1.0 + 0.5 * (t.lv - 1)) * Resonance.tower_mul(s, t.kind) * (1.0 + D.SOLDIER_TOWER * s.riders.count("士兵") + s.tower_power)  # D-029 提議中: 馬車上的士兵; 被動「築塔」
 		var top := t.lv >= D.TOWER_MAX_LV  # 滿級進化
 		var at := e.pos
@@ -97,7 +103,7 @@ static func run(s: Sim, delta: float) -> void:
 					Enemies.hurt(s, other, amount, from)
 		elif t.kind == "毒霧塔":  # 留一灘毒, 由 Weapons.tick_zones 結算
 			s.shots.append([from, at, look])
-			s.zones.append({"pos": at, "r": 90.0 if top else 55.0, "t": 5.0 if top else 3.0, "dps": amount, "tick": 0.0})
+			s.zones.append({"pos": at, "r": 90.0 if top else 55.0, "t": 5.0 if top else 3.0, "dps": amount, "tick": 0.0, "src": s.source})
 			s.sounds.append("t_poison")
 		elif t.kind == "雷塔":
 			Enemies.chain(s, e, from, 6 if top else 3, 150.0, amount, look)

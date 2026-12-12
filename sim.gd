@@ -79,6 +79,9 @@ var haste := 1.0  # 武器冷卻變快的倍率
 var regen := 0.0  # 每秒回血
 var tower_power := 0.0  # 塔的傷害加成 (被動「築塔」; 大家共用)
 var kills := 0
+var dealt := {}  # 這局每把武器、每座塔打出多少傷害 {dealt_key(): 傷害}, 只給結算畫面看, 不影響結果
+var source := ""  # 現在是誰在打 (寫進 dealt 的鍵); 空的就不記 (震波、地形)
+var actor := 0  # 現在輪到第幾位 (0 = 1P); 跟著 swap 換
 var boss_run := false  # 這局有頭目
 var threat := 0  # 威脅等級: 打倒頭目的次數, 越高怪越強
 var boss_killed := false
@@ -147,6 +150,9 @@ var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒
 
 func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
 	mates.clear()
+	dealt = {}
+	source = ""
+	actor = 0
 	party_hp = 1.0
 	party_count = 1.0
 	owed = [0]
@@ -382,6 +388,11 @@ func clear_events() -> void:
 
 # ---- 給畫面和測試用的捷徑 (實際做法在 logic/) ----
 
+# dealt 的鍵: 第幾位玩家的哪把武器; who = -1 是車上的塔
+static func dealt_key(who: int, name: String) -> String:
+	return ("塔" if who < 0 else str(who)) + "|" + name
+
+
 func add_enemy(kind: String, pos: Vector2) -> void:
 	Enemies.add(self, kind, pos)
 
@@ -433,7 +444,7 @@ func offer(p: int) -> Array[String]:
 
 # ---- 同螢幕多人 (D-019 提議中) ----
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
-const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard"]
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard", "actor"]
 const MAX_PARTY := 4
 const PARTY_HP := 0.25  # 每多一人, 怪的血量 +25% (D-041 提議中, 原本 +50%: 兩人簡單的機器人 8 局全輸在第 3 晚)
 const PARTY_BEAST := 0.5  # D-041 提議中: 每多一人, 戰車血量 +50% (怪還是會一起咬同一台戰車)
@@ -487,6 +498,7 @@ func add_mates(n: int) -> void:
 			m[k] = get(k)
 		m.hero = hero + Vector2.from_angle(TAU * p / (n + 1)) * 60.0
 		m.hero_kind = kind
+		m.actor = p
 		m.hero_max = hero_max - D.HEROES[hero_kind].hp + D.HEROES[kind].hp  # 保留堅韌加的血量
 		m.hero_hp = m.hero_max
 		m.hero_speed = hero_speed * D.HEROES[kind].speed / D.HEROES[hero_kind].speed

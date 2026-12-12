@@ -1588,6 +1588,7 @@ func _initialize() -> void:
 	check_town_hub()
 	npc_tests()
 	save_tests()
+	dealt_tests()
 	mate_pickup_tests()
 	check_same_as_before()
 	print("failed: ", failed)
@@ -2084,6 +2085,51 @@ func check_resonance() -> void:
 		Towers.run(s, 0.1)
 		dealt.append(9999.0 - dummy.hp)
 	check(dealt[1] > 0.0 and is_equal_approx(dealt[0], dealt[1] * (1.0 + D.RESONANCE_TOWER * 5)), "箭塔在共鳴時打得比較痛")
+
+
+# 結算畫面的傷害排行 (Sim.dealt): 每位玩家的每把武器、每種塔各記各的, 只算真的打掉的血
+func dealt_tests() -> void:
+	var Weapons = load("res://logic/weapons.gd")
+	var s := fresh()
+	s.weapons = {"飛刀": 1}
+	var weak := add(s, "重甲", s.hero + Vector2(100, 0), 3.0)
+	s.attack(0.1)
+	check(weak.hp <= 0.0 and is_equal_approx(s.dealt.get(Sim.dealt_key(0, "飛刀"), 0.0), 3.0), "飛刀打死一隻 3 血的怪, 傷害記 3 (多出來的不算) %s" % [s.dealt])
+	check(s.source == "", "打完就清掉「現在是誰在打」, 震波和地形的傷害不會記到武器頭上")
+	var tough := add(s, "重甲", s.hero + Vector2(100, 0), 9999.0)
+	s.weapon_cd = {}
+	s.attack(0.1)
+	var knife: float = s.dealt[Sim.dealt_key(0, "飛刀")]
+	check(is_equal_approx(knife, 3.0 + 9999.0 - tough.hp), "同一把武器的傷害一直加上去")
+	# 塔另外記
+	var one := Sim.Tower.new()
+	one.kind = "箭塔"
+	one.slot = 0
+	s.towers.append(one)
+	var dummy := add(s, "重甲", s.slot_pos(0) + Vector2(-60, -60), 9999.0)
+	s.hero = s.beast + Vector2(0, 4000)  # 英雄離遠, 只有塔打得到
+	s.run_towers(0.1)
+	check(is_equal_approx(s.dealt.get(Sim.dealt_key(-1, "箭塔"), 0.0), 9999.0 - dummy.hp) and s.dealt[Sim.dealt_key(0, "飛刀")] == knife, "塔的傷害記在塔, 不算到英雄的武器")
+	# 毒池: 放下去之後幾秒的傷害也記在毒池
+	s = fresh()
+	s.weapons = {"毒池": 1}
+	var soak := add(s, "重甲", s.hero + Vector2(100, 0), 9999.0)
+	s.attack(0.1)
+	Weapons.tick_zones(s, 0.1)
+	check(soak.hp < 9999.0 and is_equal_approx(s.dealt.get(Sim.dealt_key(0, "毒池"), 0.0), 9999.0 - soak.hp), "毒池之後扣的血也記在毒池")
+	# 2 人: 各記各的
+	s = fresh()
+	s.add_mates(1)
+	s.swap(1)
+	var mate_weapon: String = s.weapons.keys()[0]
+	s.weapon_cd = {}
+	var hit_by_mate := add(s, "重甲", s.hero + Vector2(60, 0), 9999.0)
+	s.attack(0.1)
+	s.swap(1)
+	check(s.actor == 0 and s.dealt.has(Sim.dealt_key(1, mate_weapon)) and not s.dealt.has(Sim.dealt_key(0, mate_weapon)) or mate_weapon == "飛刀" and s.dealt.has(Sim.dealt_key(1, mate_weapon)), "2P 的武器傷害記在 2P %s" % [s.dealt])
+	check(hit_by_mate.hp < 9999.0, "2P 真的打到了")
+	s.reset(99)
+	check(s.dealt.is_empty() and s.actor == 0, "新的一局傷害排行重算")
 
 
 # 存檔整理 (logic/meta.gd clean): 空白、舊版、型別不對、名字已經不存在的存檔都要整理成能用的進度
