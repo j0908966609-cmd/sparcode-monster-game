@@ -122,7 +122,7 @@ static func look(kind: String) -> Look:
 		l.img = Sprites.ENEMIES.get(kind, Sprites.nothing)
 		l.hop = move.hop
 		l.pace = move.pace
-		l.sway = l.sway
+		l.sway = move.sway  # 原本誤寫成 l.sway = l.sway, 每種怪的左右扭都變成 0
 		l.boss = info.get("boss", false)
 		l.chase = info.chase
 		looks[kind] = l
