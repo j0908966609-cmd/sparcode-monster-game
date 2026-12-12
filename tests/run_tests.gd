@@ -1923,6 +1923,9 @@ func check_sprites() -> void:
 	var Units = load("res://view/units.gd")
 	for kind in Units.MOVES:
 		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
+		var move: Dictionary = Units.MOVES[kind]
+		var l = Units.look(kind)
+		check(l.hop == move.hop and l.pace == move.pace and l.sway == move.sway, "畫怪時記下來的走路動作和表上一樣 (跳多高、步伐、左右扭): " + kind)
 	# 一天的光線 (view/night.gd): [暗, 橘, 天亮的光]
 	var Night = load("res://view/night.gd")
 	check(Night.phase(false, D.DAY_LEN * 0.5, 100.0) == [0.0, 0.0, 0.0], "白天中午: 不暗、不橘")
