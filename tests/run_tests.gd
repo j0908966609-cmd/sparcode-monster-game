@@ -1231,6 +1231,15 @@ func _initialize() -> void:
 	for i in 70:  # 過了 FREEZE_TIME 又會動
 		s.step(0.1, Vector2.ZERO)
 	check(e.pos != e_at, "沙漏時間過了怪又會動")
+	# 已經停住的怪再撿到沙漏: 保留比較久的那個, 短的補成沙漏的時間
+	s = fresh()
+	var long_hold := add(s, "爬行者", s.hero + Vector2(200, 0))
+	var short_hold := add(s, "爬行者", s.hero + Vector2(-200, 0))
+	long_hold.freeze = D.FREEZE_TIME + 3.0
+	short_hold.freeze = 0.5
+	Pickups.use(s, "沙漏")
+	check(is_equal_approx(long_hold.freeze, D.FREEZE_TIME + 3.0), "已經停得比沙漏久的怪, 撿到沙漏不會被縮短")
+	check(is_equal_approx(short_hold.freeze, D.FREEZE_TIME), "快解凍的怪撿到沙漏, 補成沙漏的時間")
 
 	# 減速: 弱的不會蓋掉還沒結束的強減速
 	s = fresh()
