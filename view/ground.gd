@@ -97,6 +97,10 @@ static func ready(map: String) -> bool:
 	made = map
 	grass = null
 	river_tex.clear()
+	river_img.clear()  # 換到沒有河的地圖, 不要再拿上一張地圖的河和湖擋裝飾 (原本只清了畫的圖, 查水的圖還留著)
+	lake_img.clear()
+	wet_seen.clear()
+	wet_gen += 1
 	var look: Dictionary = LOOKS.get(map, LOOKS["王國平原"])
 	var tiles := image_of(V2_GROUND.get(map, "v2_ground_plains"))
 	var town := image_of("town")
@@ -458,10 +462,31 @@ static func wet(img: Image, local: Vector2, margin: float) -> bool:
 	return false
 
 
-# at 是不是在河或湖上 (多留 margin): 野外的裝飾、樹、建築不要放在水裡
+# at 是不是在河或湖上 (多留 margin): 野外的裝飾、樹、建築不要放在水裡。
+# 野外的東西每幀都重新決定放哪裡, 同一個點每幀都會問一次, 查一次要算河、三個湖、讀好幾個像素, 是畫野外最花時間的地方:
+# 答案只看位置和路在哪, 所以記下來 (路換了或記太多就清掉; 換地圖在 ready() 清)
+static var wet_seen := {}  # Vector3(x, y, margin) -> 是不是水
+static var wet_road := INF  # wet_seen 是在路的中線在哪時記的
+static var wet_gen := 0  # 每清一次 wet_seen 加 1: 別的地方記了和水有關的答案, 看到這個變了就跟著重記
+const WET_KEEP := 60000  # 記超過這麼多個就全部清掉重記 (一直往前走, 舊的用不到)
+
+
 static func in_water(at: Vector2, margin: float) -> bool:
 	if river_img.is_empty():
 		return false
+	if last_road != wet_road or wet_seen.size() > WET_KEEP:
+		wet_seen.clear()
+		wet_road = last_road
+		wet_gen += 1
+	var key := Vector3(at.x, at.y, margin)
+	var hit: Variant = wet_seen.get(key)
+	if hit == null:
+		hit = water_here(at, margin)
+		wet_seen[key] = hit
+	return hit
+
+
+static func water_here(at: Vector2, margin: float) -> bool:
 	var r := river_at(at.x)
 	var kind := river_kind(r[0])
 	var img := river_img[kind.x]
