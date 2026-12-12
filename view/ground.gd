@@ -125,8 +125,8 @@ static func ready(map: String) -> bool:
 			if not (rivers + lakes).has(null):  # 少一張就不畫水 (無頭模式拿不到圖)
 				river_img.assign(rivers.map(Sprites.chunky))  # 水也和場景一樣粗 (路和橋本來就放大 2 倍畫)
 				lake_img.assign(lakes.map(Sprites.chunky))
-				river_tex.assign(river_img.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
-				lake_tex.assign(lake_img.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
+				river_tex.assign(river_img.map(slim))
+				lake_tex.assign(lake_img.map(slim))
 				bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
 				river_glint.assign(range(RIVERS).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_river_%d_glint.png" % i)))
 				lake_glint.assign(range(LAKES).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_lake_%d_glint.png" % i)))
@@ -149,7 +149,24 @@ static func ready(map: String) -> bool:
 
 static func glint_at(file: String) -> Texture2D:
 	var img := image_at(file)
-	return Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(img))) if img != null else null
+	if img == null:
+		return null
+	return slim(img if even(img) else Sprites.chunky(img))  # 偶數邊長: 原圖縮一半就等於粗化後再縮一半, 省掉先放大再縮小
+
+
+static func even(img: Image) -> bool:
+	return img.get_width() % 2 == 0 and img.get_height() % 2 == 0
+
+
+# 粗化過的圖 (Sprites.chunky) 每 2×2 一格同色: 邊長是偶數就只存一半大小, 畫的時候照原本的大小放大回去,
+# 畫面一模一樣, 顯示卡的記憶體只要 1/4 (三條河和它們的反光原本約 60 MB, 網頁版很吃緊)。
+# 邊長是奇數的放大回去會差一格, 照原大小存。所以畫水的時候大小要看 river_img、lake_img, 不能看圖本身
+static func slim(img: Image) -> Texture2D:
+	if even(img):
+		var small := img.duplicate() as Image
+		small.resize(img.get_width() / 2, img.get_height() / 2, Image.INTERPOLATE_NEAREST)
+		return Sprites.crisp(ImageTexture.create_from_image(small))
+	return Sprites.crisp(ImageTexture.create_from_image(img))
 
 
 # 反光動畫第 f 格 (畫在水的位置 rect 上; rect 寬是負的就是左右翻)
@@ -510,10 +527,10 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
 		var l := lake(cx, road)
 		if not l.is_empty():
-			var tex := lake_tex[l[0]]
-			var corner: Vector2 = (l[1] - tex.get_size() / 2.0).round()
-			g.draw_texture(tex, corner)
-			glint(g, lake_glint[l[0]], Rect2(corner, tex.get_size()), (f + cx) % GLINT_FRAMES)
+			var size := Vector2(lake_img[l[0]].get_size())
+			var corner: Vector2 = (l[1] - size / 2.0).round()
+			g.draw_texture_rect(lake_tex[l[0]], Rect2(corner, size), false)
+			glint(g, lake_glint[l[0]], Rect2(corner, size), (f + cx) % GLINT_FRAMES)
 	var half := Vector2(river_img[0].get_size()).x / 2.0
 	var r := river_at(view.position.x - half)
 	var x: float = r[1]
@@ -524,7 +541,7 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 	while x - half < view.end.x:
 		var kind := river_kind(n)
 		var tex := river_tex[kind.x]
-		var size := tex.get_size()
+		var size := Vector2(river_img[kind.x].get_size())  # 圖可能存一半大小 (slim)
 		var y := road - size.y / 2.0 + floorf((view.position.y - (road - size.y / 2.0)) / size.y) * size.y
 		while y < view.end.y:  # 上下接著畫 (圖的頭尾都在中線上, 接得起來)
 			var rect := Rect2(roundf(x - size.x / 2.0), y, -size.x if kind.y == 1 else size.x, size.y)
