@@ -6,6 +6,7 @@ const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
 const Sim := preload("res://sim.gd")
+const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
 
 var g: Node  # game.gd
@@ -23,6 +24,7 @@ var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
 var notes := {}  # 城門每一排按鈕底下的說明 (Label)
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
+var pause_build := VBoxContainer.new()  # 暫停頁: 身上的武器、被動, 每把武器還差什麼才能進化
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
 const HELP := [
 	["目標", "撐過 %d 個夜晚就贏，戰車被攻破就輸。"],
@@ -165,6 +167,8 @@ func _ready() -> void:
 	pause_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_note.add_theme_color_override("font_color", UI.DIM)
 	pause.add_child(pause_note)
+	pause_build.add_theme_constant_override("separation", 4)
+	pause.add_child(pause_build)
 	UI.primary(button(pause, "繼續", g.resume_run))
 	button(pause, "操作和按鍵", show_page.bind("controls"))
 	button(pause, "設定", show_page.bind("settings"))
@@ -320,6 +324,7 @@ func show_page(id: String) -> void:
 		refresh()
 	if id == "pause":
 		pause_note.text = "擊殺 %d　　木頭 %d　　石頭 %d　　難度 %s" % [g.sim.kills, g.sim.wood, g.sim.stone, g.sim.difficulty]
+		fill_build()
 	if id == "gate":
 		fill_gate_note()
 		fill_heroes()
@@ -588,6 +593,80 @@ func show_result() -> void:
 			focus_first())
 	box_style.border_color = tone
 	veil.color = Color(0.12, 0.09, 0.0, 0.62) if won else Color(0.30, 0.0, 0.03, 0.78)
+
+
+# 暫停頁的這局配置。單人: 每把武器一行, 寫還差什麼才能進化; 多人: 每人一排圖示, 能進化的另外寫一行
+func fill_build() -> void:
+	for old in pause_build.get_children():
+		pause_build.remove_child(old)
+		old.queue_free()
+	var sim = g.sim
+	if sim == null:
+		return
+	for who in sim.party():
+		sim.swap(who)
+		if sim.party() == 1:
+			for w in sim.weapons:
+				var line := evolve_line(sim, w)
+				pause_build.add_child(weapon_row(w, sim.weapons[w], sim.evolved.has(w), line[0], line[1]))
+			var skills: Array = []
+			for s in sim.passives:
+				skills.append([s, str(sim.passives[s]), false])
+			if not skills.is_empty():
+				pause_build.add_child(strip("被動", skills))
+		else:
+			var gear: Array = []
+			var ready := PackedStringArray()
+			for w in sim.weapons:
+				gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w)])
+				if Weapons.can_evolve(sim, w):
+					ready.append("〈%s〉" % w)
+			for s in sim.passives:
+				gear.append([s, str(sim.passives[s]), false])
+			pause_build.add_child(strip("%dP" % (who + 1), gear))
+			if not ready.is_empty():
+				var note := text("%dP：%s開寶箱就進化" % [who + 1, "、".join(ready)], UI.SMALL)
+				note.add_theme_color_override("font_color", UI.GOLD)
+				pause_build.add_child(note)
+		sim.swap(who)
+
+
+# 一把武器還差什麼才能進化。回傳 [文字, 要不要標金色]
+static func evolve_line(sim, w: String) -> Array:
+	if not D.EVOLVE_WITH.has(w):
+		return ["", false]
+	var into: String = D.EVOLVED[w][0]
+	if sim.evolved.has(w):
+		return ["已進化成〈%s〉" % into, true]
+	if Weapons.can_evolve(sim, w):
+		return ["★ 開寶箱就進化成〈%s〉" % into, true]
+	var need := PackedStringArray()
+	if sim.weapons[w] < D.WEAPON_MAX_LV:
+		need.append("升到 %d 級" % D.WEAPON_MAX_LV)
+	var pair: String = D.EVOLVE_WITH[w]
+	if not sim.passives.has(pair):
+		need.append("拿被動〈%s〉" % pair)
+	return ["進化成〈%s〉還要%s" % [into, "、".join(need)], false]
+
+
+# 暫停頁一把武器一行: 圖示、名字和等級、進化條件
+func weapon_row(w: String, lv: int, evolved: bool, line: String, gold: bool) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(32, 32)
+	c.draw.connect(func() -> void:
+		UI.icon(c, w, Vector2.ZERO, 32, UI.BRIGHT if evolved else UI.LINE, evolved))
+	row.add_child(c)
+	var label := text("%s　Lv %d" % [w, lv] if not evolved else "%s　★" % w, UI.SMALL)
+	label.custom_minimum_size.x = 110
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(label)
+	var why := text(line, UI.SMALL)
+	why.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	why.add_theme_color_override("font_color", UI.GOLD if gold else UI.DIM)
+	row.add_child(why)
+	return row
 
 
 # 一排小圖示, 前面一個小標題。items: [[名字, 右下角的字, 要不要金框, (可省略) 底下的傷害, (可省略) 是不是這局打最多的], ...]

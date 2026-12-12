@@ -116,6 +116,27 @@ static func run(check: Callable) -> void:
 	lines = Menu.bone_lines(s, 2)
 	check.call(int(lines.back()[1]) == Meta.farmed({"jobs": {"農夫": 2}}, Meta.reward(s)) and lines.size() == 8, "結算: 過關、頭目、難度、農夫都列出來, 合計和實際拿到的一樣")
 
+	# 結算畫面的傷害: 一萬以下寫整數, 以上寫幾萬
+	check.call(Menu.short_num(0.4) == "0" and Menu.short_num(9999.4) == "9999" and Menu.short_num(12345.0) == "1.2萬", "結算: 傷害的寫法 %s %s" % [Menu.short_num(9999.4), Menu.short_num(12345.0)])
+
+	# 暫停頁: 每把武器還差什麼才能進化
+	s = fresh()
+	s.weapons = {"飛刀": 2}
+	s.passives = {}
+	var need: String = D.EVOLVE_WITH["飛刀"]
+	var into: String = D.EVOLVED["飛刀"][0]
+	var line := Menu.evolve_line(s, "飛刀")
+	check.call(line[0].contains("升到 %d 級" % D.WEAPON_MAX_LV) and line[0].contains(need) and line[0].contains(into) and not line[1], "暫停頁: 等級不夠、少被動時兩個都寫出來 (%s)" % line[0])
+	s.weapons["飛刀"] = D.WEAPON_MAX_LV
+	line = Menu.evolve_line(s, "飛刀")
+	check.call(not line[0].contains("升到") and line[0].contains(need), "暫停頁: 滿級了只寫還少的被動 (%s)" % line[0])
+	s.passives[need] = 1
+	line = Menu.evolve_line(s, "飛刀")
+	check.call(line[0].contains("開寶箱") and line[1], "暫停頁: 條件都湊齊就提醒開寶箱, 標金色 (%s)" % line[0])
+	s.evolved["飛刀"] = true
+	line = Menu.evolve_line(s, "飛刀")
+	check.call(line[0].contains("已進化") and line[0].contains(into), "暫停頁: 進化過的寫已進化 (%s)" % line[0])
+
 	# 字級: 介面只用 view/ui.gd 的四級, 最小 16 (畫面縮小後更小的中文字讀不清楚)
 	check.call(UI.SMALL >= 16 and UI.TEXT >= 20 and UI.TEXT < UI.HEAD and UI.HEAD < UI.HUGE, "字級: 最小 16、要看的數字 20 以上")
 	# 新手提示要短: 一句話一件事
