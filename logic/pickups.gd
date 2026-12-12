@@ -65,4 +65,4 @@ static func use(s: Sim, kind: String) -> void:
 					if Enemies.is_boss(e.kind):
 						Enemies.apply_slow(e, D.FREEZE_TIME, 0.5)
 					else:
-						e.freeze = D.FREEZE_TIME
+						e.freeze = maxf(e.freeze, D.FREEZE_TIME)  # 已經停得比較久的 (例如震地錘) 不會被縮短
