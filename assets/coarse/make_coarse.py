@@ -1,7 +1,7 @@
 # 凱昀 12/12: 場景、怪、武器特效的像素要一樣粗 -> 每 2×2 合成 1 格 (「保留外框」: 格子裡有深色外框就留外框, 不然取最多的顏色),
 # 再放大回原大小存到這個資料夾。原圖 (assets/v2) 不動; 遊戲載入時有這裡的檔就用這裡的 (view/sprites.gd setup)。
 # 用法 (在專案資料夾): python assets/coarse/make_coarse.py      要 Pillow、numpy
-# 哪些圖要粗: view/sprites.gd 的 SHEETS 裡 v2_ 開頭、不是 KEEP_FINE 的 (人物、救回來的人、塔、圖示、道具)。
+# 哪些圖要粗: view/sprites.gd 的 SHEETS 裡 v2_ 開頭、不是 KEEP_FINE 的 (人物、救回來的人、塔、圖示、道具); KEEP_FINE 的只換外框顏色。
 # Gemini 的 g_ 圖 (木桶、陶罐、草叢…): 先拿掉烤在圖上的半透明軟影子 (遊戲改畫和其他東西一樣的像素影子), 再一樣粗化。
 import re, os
 import numpy as np
@@ -29,13 +29,13 @@ def coarse(a):
 
 RIM = (72, 53, 46)  # 凱昀 12/12: 最外圈的框統一用這個棕色 (V2 樹、廢墟本來的框色), 不要黑框
 
-def rim(a):
-    """最外圈 (離透明 2 像素內 = 粗化後的一格) 太暗的像素換成 RIM; 原本就是棕色、亮色的框不動"""
+def rim(a, band=2):
+    """最外圈 (離透明 band 像素內; 粗圖 2 = 一格, 細圖 1) 太暗的像素換成 RIM; 原本就是棕色、亮色的框不動"""
     op = a[..., 3] > 127
     tp = np.pad(~op, 2, constant_values=False)  # 圖的邊界不算透明: 地面的磚不會多一圈框
     h, w = op.shape
     edge = np.zeros_like(op)
-    for dy, dx in [(-2, 0), (2, 0), (0, -2), (0, 2), (-1, 0), (1, 0), (0, -1), (0, 1)]:
+    for dy, dx in [(d * sy, d * sx) for d in range(1, band + 1) for sy, sx in [(-1, 0), (1, 0), (0, -1), (0, 1)]]:
         edge |= tp[2 + dy:2 + dy + h, 2 + dx:2 + dx + w]
     lum = a[..., :3].astype(int) @ np.array([0.3, 0.59, 0.11])
     out = a.copy()
@@ -52,9 +52,11 @@ if __name__ == '__main__':
     sheets = re.findall(r'^\t"((?:v2|g)_\w+)": "res://([^"]+)"', src, re.M)
     n = 0
     for sid, path in sheets:
-        if any(sid.startswith(p) for p in fine):
-            continue
         a = np.asarray(Image.open(ROOT + path).convert('RGBA')).copy()
+        if any(sid.startswith(p) for p in fine):  # 人物、塔、圖示、道具不粗化, 只換外框 (凱昀 12/12: 全部一樣, 不要突兀)
+            Image.fromarray(rim(a, 1), 'RGBA').save(OUT + sid + '.png')
+            n += 1
+            continue
         h, w = a.shape[:2]
         if sid.startswith('g_'):
             a[a[..., 3] < 250] = 0  # 烤好的軟影子是半透明的
