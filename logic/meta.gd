@@ -227,7 +227,9 @@ static func codex(raw: Variant) -> Dictionary:
 
 
 # 一局結束 (或中途放棄) 時把這局看過的東西記進圖鑑: 每位玩家的武器、進化、被動, 和打倒的怪
-static func note_codex(progress: Dictionary, s: Sim) -> void:
+# 回傳這次第一次記進去的名字 (進化寫進化後的名字), 給結算畫面寫「圖鑑新收錄」
+static func note_codex(progress: Dictionary, s: Sim) -> Array:
+	var found: Array = []
 	var book: Dictionary = progress.get("codex", {})
 	for key in ["weapons", "evolved", "passives"]:
 		if not book.get(key) is Array:
@@ -240,10 +242,14 @@ static func note_codex(progress: Dictionary, s: Sim) -> void:
 			for n in part[1]:
 				if not book[part[0]].has(n):
 					book[part[0]].append(n)
+					found.append(D.EVOLVED[n][0] if part[0] == "evolved" else n)
 		s.swap(p)
 	for kind in s.slain:
+		if not book.slain.has(kind):
+			found.append(kind)
 		book.slain[kind] = book.slain.get(kind, 0) + s.slain[kind]
 	progress.codex = book
+	return found
 
 
 # 存檔裡的數字: 只收真的數字 (整數, 或不是 NaN／無限大的小數), 其他回傳 fallback

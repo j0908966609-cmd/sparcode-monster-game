@@ -73,6 +73,7 @@ var face_left := false
 var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
+var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
@@ -454,7 +455,7 @@ func _process(delta: float) -> void:
 				progress.cleared.append(sim.difficulty)
 		if sim.boss_killed:
 			progress.threat += 1
-		Meta.note_codex(progress, sim)
+		last_found = Meta.note_codex(progress, sim)
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
 		started = false

@@ -2147,13 +2147,14 @@ func codex_tests() -> void:
 	s.mates[0].weapons["隕石"] = 2
 	s.mates[0].passives["築塔"] = 1
 	var progress := Meta.clean({})
-	Meta.note_codex(progress, s)
+	var found := Meta.note_codex(progress, s)
 	var book: Dictionary = progress.codex
+	check(found.has("隕石") and found.has(D.EVOLVED["毒池"][0]) and found.has("爬行者") and not found.has("毒池" + "★"), "第一次記進圖鑑的名字回傳給結算畫面 (進化寫進化後的名字) %s" % [found])
 	var starting: String = D.HEROES[s.mates[0].hero_kind].weapon
 	check(book.weapons.has("毒池") and book.weapons.has("隕石") and book.weapons.has(D.HEROES[s.hero_kind].weapon) and book.weapons.has(starting), "1P、2P 拿過的武器都記下 %s" % [book.weapons])
 	check(book.evolved == ["毒池"] and book.passives.has("回復") and book.passives.has("築塔"), "進化和被動也記下 %s %s" % [book.evolved, book.passives])
 	check(s.actor == 0 and s.weapons.has("毒池") and not s.weapons.has("隕石"), "記完 1P、2P 沒有被換掉")
-	Meta.note_codex(progress, s)
+	check(Meta.note_codex(progress, s).is_empty(), "第二次記同樣的東西: 沒有新收錄")
 	check(progress.codex.weapons.count("毒池") == 1 and progress.codex.slain == {"爬行者": 2}, "同一把武器不重複記, 擊殺數往上加 %s" % [progress.codex])
 	check(Meta.clean(progress.duplicate(true)).codex == progress.codex, "存檔整理後圖鑑不變")
 	var odd := Meta.codex({"weapons": ["不存在", "飛刀", "飛刀", 3], "evolved": "飛刀", "passives": ["急速"], "slain": {"爬行者": -3, "鐵殼蟲": 4.0, "舊的怪": 9, "重甲": "多"}})
