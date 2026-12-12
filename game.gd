@@ -79,7 +79,7 @@ var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
-var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊)
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": true, "numbers": true}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動; numbers: 傷害數字
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
@@ -260,6 +260,9 @@ func load_progress() -> void:
 		settings.fullscreen = full is bool and full
 		var art = cfg.get_value("settings", "sprites", true)  # 舊存檔沒有這一欄: 當成開
 		settings.sprites = not art is bool or art
+		for key in ["shake", "numbers"]:  # 舊存檔沒有、或型別不對: 當成開
+			var on = cfg.get_value("settings", key, true)
+			settings[key] = not on is bool or on
 	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
 		DirAccess.copy_absolute(save_path, save_path + ".bad")
 	apply_settings()
@@ -301,6 +304,8 @@ func save_progress() -> void:
 	cfg.set_value("settings", "music", settings.music)
 	cfg.set_value("settings", "fullscreen", settings.fullscreen)
 	cfg.set_value("settings", "sprites", settings.sprites)
+	cfg.set_value("settings", "shake", settings.shake)
+	cfg.set_value("settings", "numbers", settings.numbers)
 	cfg.save(save_path)
 
 

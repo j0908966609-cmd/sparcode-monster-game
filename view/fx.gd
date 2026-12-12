@@ -610,7 +610,8 @@ func draw(g: Game, now: float) -> void:
 		draw_bolt(g, s)
 	draw_bits(g)
 	beast_bar(g)
-	draw_nums(g)
+	if g.settings.numbers:  # 設定裡可以關掉傷害數字
+		draw_nums(g)
 
 
 # 旋斧: 繞著英雄轉的斧頭, 後面拖一段弧; 進化 (風暴斧) 變大、雙刃、拖橘色的火
