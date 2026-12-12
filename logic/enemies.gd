@@ -390,6 +390,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 	if e.hp <= 0.0:
 		s.enemies.erase(e)
 		s.kills += 1
+		s.slain[e.kind] = s.slain.get(e.kind, 0) + 1
 		if e.kind == "分裂者":
 			for side in [-1.0, 1.0]:
 				add(s, "爬行者", e.pos + Vector2(side * 14, 0))
