@@ -47,7 +47,8 @@ func _init(card: Dictionary, can_choose := true) -> void:
 
 
 # 升級選項 id 的卡片內容。s: sim (已經換成要選的那位玩家), key: 卡片左上角寫的按鍵
-static func pick_info(s, id: String, key: String) -> Dictionary:
+# book: 圖鑑 (progress.codex); 給了的話, 以前從沒拿過的武器、被動標「第一次拿到」
+static func pick_info(s, id: String, key: String, book := {}) -> Dictionary:
 	var card := {"key": key, "icon": id, "title": id, "notes": [], "gold": false}
 	if D.SNACKS.has(id):
 		card.tag = ""
@@ -57,7 +58,8 @@ static func pick_info(s, id: String, key: String) -> Dictionary:
 	var lv: int = s.weapons.get(id, 0) if weapon else s.passives.get(id, 0)
 	var top: int = D.WEAPON_MAX_LV if weapon else D.PASSIVE_MAX_LV
 	card.new = lv == 0
-	card.tag = ("新武器" if weapon else "新被動") if lv == 0 else "Lv%d → %s" % [lv, "滿級" if lv + 1 >= top else "Lv%d" % (lv + 1)]
+	card.first = lv == 0 and first_time(book, id)
+	card.tag = ("第一次拿到" if card.first else "新武器" if weapon else "新被動") if lv == 0 else "Lv%d → %s" % [lv, "滿級" if lv + 1 >= top else "Lv%d" % (lv + 1)]
 	if weapon:
 		card.body = D.WEAPONS[id] if lv == 0 else step_text(id, lv + 1)
 	else:
@@ -73,6 +75,14 @@ static func pick_info(s, id: String, key: String) -> Dictionary:
 	if pair[0] != "":
 		card.notes.append([pair[0], UI.BRIGHT if pair[1] else UI.DIM])
 	return card
+
+
+# 圖鑑裡從來沒記過這把武器或這個被動 (沒給圖鑑就當成不知道, 不標)
+static func first_time(book: Dictionary, id: String) -> bool:
+	if book.is_empty():
+		return false
+	var part := "weapons" if D.WEAPONS.has(id) else "passives"
+	return not book.get(part, []).has(id)
 
 
 # 武器升到 next 級會變什麼

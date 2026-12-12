@@ -176,6 +176,7 @@ func _ready() -> void:
 	button(pause, "操作和按鍵", show_page.bind("controls"))
 	button(pause, "設定", show_page.bind("settings"))
 	button(pause, "說明", show_page.bind("help"))
+	button(pause, "圖鑑", show_page.bind("codex"))
 	button(pause, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
@@ -399,7 +400,7 @@ func fill_codex() -> void:
 	var p := clear("codex")
 	var book: Dictionary = g.progress.get("codex", {})
 	var tally := Codex.count(book)
-	var head := text("收集了 %d／%d" % tally, UI.SMALL)
+	var head := text("收集了 %d／%d" % tally + ("　　這局拿到的，打完這局才會記進來" if g.started else ""), UI.SMALL)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.add_theme_color_override("font_color", UI.DIM)
 	p.add_child(head)
@@ -487,7 +488,7 @@ func show_levelup() -> void:
 	deck.alignment = BoxContainer.ALIGNMENT_CENTER
 	deck.add_theme_constant_override("separation", 14)
 	for i in sim.picks.size():
-		var card := Cards.new(Cards.pick_info(sim, sim.picks[i], str(i + 1)))
+		var card := Cards.new(Cards.pick_info(sim, sim.picks[i], str(i + 1), g.progress.get("codex", {})))
 		card.pressed.connect(g.choose.bind(i))
 		deck.add_child(card)
 	p.add_child(deck)
