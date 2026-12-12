@@ -153,7 +153,9 @@ static func decor(g: Game, view: Rect2) -> void:
 			if absf(at.y - road) < 110.0 or Ground.in_water(at, 30.0) or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
 			if mix and h / 3 % 2 == 0:  # 王國平原: 一半用 Gemini 的 (影子已經烤在圖上, 照原色畫)
-				Sprites.put(g, Sprites.pick({"d": Sprites.G_DECOR[h / 13 % Sprites.G_DECOR.size()]}, "d"), at)  # 不翻面: 烤好的影子固定往右
+				var gd := Sprites.pick({"d": Sprites.G_DECOR[h / 13 % Sprites.G_DECOR.size()]}, "d")
+				Sprites.cast(g, gd, at, false, Units.dark)  # 軟影子拿掉了, 和其他東西一樣畫像素影子 (凱昀 12/12)
+				Sprites.put(g, gd, at)
 				continue
 			var set: Array = Sprites.DECOR_BY_MAP.get(g.sim.map, [])
 			if not set.is_empty():  # V2: 每張地圖自己的一組, 照原色畫 (稍微淡一點, 不和怪、道具搶)
@@ -214,7 +216,9 @@ static func landmarks(g: Game, view: Rect2) -> void:
 			var entry: Dictionary = set[h / 13 % set.size()]
 			if g.sim.map == Sprites.MIX_MAP:  # 王國平原: 建築另外放 (buildings), 其他的一半換成 Gemini 的
 				if h / 3 % 2 == 0:
-					Sprites.put(g, Sprites.pick({"d": Sprites.G_LANDMARKS[h / 13 % Sprites.G_LANDMARKS.size()]}, "d"), at)
+					var gl := Sprites.pick({"d": Sprites.G_LANDMARKS[h / 13 % Sprites.G_LANDMARKS.size()]}, "d")
+					Sprites.cast(g, gl, at, false, Units.dark)
+					Sprites.put(g, gl, at)
 					continue
 				if building(entry):
 					continue

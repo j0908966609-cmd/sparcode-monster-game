@@ -38,7 +38,7 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 	# 凱昀 12/12: 後面的樹不能蓋到前面那棵的葉子上 -> 照腳底由上往下畫; 樹、石頭的影子全部先畫
 	var list := g.sim.crystals.filter(func(c: Dictionary) -> bool: return near.has_point(c.pos)).map(func(c: Dictionary) -> Array:
 		var raw := look(g, c)
-		return [c, raw, Sprites.foot(raw, c.pos) if not raw.get("baked", false) else c.pos.y + 18.0])
+		return [c, raw, Sprites.foot(raw, c.pos) if not Sprites.baked(raw) else c.pos.y + 18.0])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 	for e in list:
 		if not e[1].is_empty():
@@ -51,7 +51,7 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		if kind != "":  # D-025 提議中: 樹、石頭 (不是晶簇, 不發光): 有素材圖畫圖, 沒有畫色塊
 			var raw: Dictionary = e[1]
 			if not raw.is_empty():
-				if raw.get("baked", false):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
+				if Sprites.baked(raw):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
 					Sprites.put(g, raw, p + Vector2(0, 18))
 				else:
 					Sprites.put(g, raw, p)
