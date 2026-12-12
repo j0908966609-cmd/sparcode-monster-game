@@ -152,27 +152,25 @@ static func spot(img: Dictionary, at: Vector2) -> Rect2:
 	return Rect2(at + img.get("offset", Vector2.ZERO) - size / 2.0, size).grow(-minf(size.x, size.y) * 0.08)
 
 
-static func cells(r: Rect2) -> Array:
-	var out := []
+# room、take 每幀要問幾百次: 直接走 r 蓋到的格子, 不另外排出一串格子再走, 少建很多陣列
+static func room(r: Rect2) -> bool:
 	for cy in range(floori(r.position.y / SPOT_CELL), floori(r.end.y / SPOT_CELL) + 1):
 		for cx in range(floori(r.position.x / SPOT_CELL), floori(r.end.x / SPOT_CELL) + 1):
-			out.append(Vector2i(cx, cy))
-	return out
-
-
-static func room(r: Rect2) -> bool:
-	for c in cells(r):
-		for o: Rect2 in taken.get(c, []):
-			if o.intersects(r):
-				return false
+			var here: Variant = taken.get(Vector2i(cx, cy))
+			if here != null:
+				for o: Rect2 in here:
+					if o.intersects(r):
+						return false
 	return true
 
 
 static func take(r: Rect2) -> void:
-	for c in cells(r):
-		if not taken.has(c):
-			taken[c] = []
-		taken[c].append(r)
+	for cy in range(floori(r.position.y / SPOT_CELL), floori(r.end.y / SPOT_CELL) + 1):
+		for cx in range(floori(r.position.x / SPOT_CELL), floori(r.end.x / SPOT_CELL) + 1):
+			var c := Vector2i(cx, cy)
+			if not taken.has(c):
+				taken[c] = []
+			taken[c].append(r)
 
 
 # 放得下就收進 smalls 或 bigs (圖是空的不收)
@@ -293,7 +291,24 @@ static func building(entry: Dictionary) -> bool:
 
 
 # 王國平原的路邊第 cx 段有沒有建築 (V2 的廢墟): 每 BUILDING_GAP 最多一棟, 房子才不會擠在一起; 沒有回傳 INF
+# 森林每試一個點要問左中右三段, 每幀幾百次; 答案只看 cx、路和河在哪 -> 記下來, Ground 重記水的時候 (換地圖、路換了) 這裡也重記
+static var houses := {}  # Vector2(cx, 路) -> building_at 的答案
+static var houses_gen := -1  # houses 是在 Ground.wet_gen 第幾次時記的
+
+
 static func building_at(cx: int, road: float) -> Vector2:
+	if houses_gen != Ground.wet_gen or houses.size() > 4000:
+		houses.clear()
+		houses_gen = Ground.wet_gen
+	var key := Vector2(cx, road)
+	var at: Variant = houses.get(key)
+	if at == null:
+		at = house_at(cx, road)
+		houses[key] = at
+	return at
+
+
+static func house_at(cx: int, road: float) -> Vector2:
 	var h := absi(hash(Vector2i(cx, 41)))
 	if h % 100 >= Sprites.BUILDING_CHANCE:
 		return Vector2.INF
@@ -338,27 +353,60 @@ static func forests(g: Game, view: Rect2) -> void:
 			var center := Vector2((cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0) * gap, road + side * (250.0 + 80.0 * float(h / 9700 % 89) / 89.0))
 			var count := 1 + h / 17 % 2 if h / 11 % 5 == 0 else 14 + h / 13 % 17  # 大多是一大片 (14～30 棵), 偶爾一兩棵
 			var spots: Array[Vector2] = []
-			for i in count * 3:  # 多試幾次, 太擠、在水裡、在路上、在建築旁、在可以砍的樹旁的不要
+			for t: Array in grove(cx * 2 + (side + 1) / 2, h, count, center, road, kinds):  # 已經去掉在路上、在水裡、在建築旁的點, 照原本試的順序
 				if spots.size() >= count:
 					break
-				var k := absi(hash(Vector2i(h, i)))
-				var r := (70.0 + 14.0 * count) * sqrt(float(k % 1000) / 1000.0)
-				var at := (center + Vector2.from_angle(float(k / 1000 % 628) / 100.0) * Vector2(r * 1.3, r * 0.7)).round()
-				if absf(at.y - road) < FOREST_ROAD or Ground.in_water(at, 60.0) or spots.any(func(o: Vector2) -> bool: return o.distance_to(at) < 50.0):
+				var at: Vector2 = t[0]
+				if near(spots, at, 50.0):  # 太擠
 					continue
 				if chop.any(func(c: Dictionary) -> bool: return c.pos.distance_to(at) < 90.0):  # 可以砍的樹畫在森林後面, 樹冠不要交疊
 					continue
-				var c := floori(at.x / Sprites.BUILDING_GAP)
-				if [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
-					continue
-				var img := Sprites.pick({"d": kinds[absi(hash(Vector2i(at))) % kinds.size()]}, "d")
-				if img.is_empty() or not room(spot(img, at)):
+				if not room(t[2]):
 					continue
 				spots.append(at)
-				take(spot(img, at))
-				trees.append([Sprites.foot(img, at), at, img, Color.WHITE, TREE])
+				take(t[2])
+				trees.append([t[3], at, t[1], Color.WHITE, TREE])
 	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 在 decor 裡和其他大東西一起照「腳底」由上往下畫
 	bigs.append_array(trees)
+
+
+# 一片森林試的每個點裡, 不在路上、不在水裡、不在建築旁、有圖的那些: [位置, 圖, 範圍 (spot), 腳底的 y], 照試的順序。
+# 這些只看位置、路和河 (不看可以砍的樹和已經放的東西), 每幀都一樣, 所以一片森林只算一次記下來;
+# 剩下要看這一幀的 (太擠、可以砍的樹、和別的東西重疊) 留在 forests 每幀算
+static var groves := {}  # Vector2(第幾片, 路) -> 上面那串
+static var groves_gen := -1  # groves 是在 Ground.wet_gen 第幾次時記的
+
+
+static func grove(id: int, h: int, count: int, center: Vector2, road: float, kinds: Array) -> Array:
+	if groves_gen != Ground.wet_gen or groves.size() > 400:
+		groves.clear()
+		groves_gen = Ground.wet_gen
+	var key := Vector2(id, road)
+	if groves.has(key):
+		return groves[key]
+	var out := []
+	for i in count * 3:  # 多試幾次, 太擠、在水裡、在路上、在建築旁、在可以砍的樹旁的不要
+		var k := absi(hash(Vector2i(h, i)))
+		var r := (70.0 + 14.0 * count) * sqrt(float(k % 1000) / 1000.0)
+		var at := (center + Vector2.from_angle(float(k / 1000 % 628) / 100.0) * Vector2(r * 1.3, r * 0.7)).round()
+		if absf(at.y - road) < FOREST_ROAD or Ground.in_water(at, 60.0):
+			continue
+		var c := floori(at.x / Sprites.BUILDING_GAP)
+		if [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
+			continue
+		var img := Sprites.pick({"d": kinds[absi(hash(Vector2i(at))) % kinds.size()]}, "d")
+		if img.is_empty():
+			continue
+		out.append([at, img, spot(img, at), Sprites.foot(img, at)])
+	groves[key] = out
+	return out
+
+
+static func near(list: Array[Vector2], at: Vector2, reach: float) -> bool:
+	for o in list:
+		if o.distance_to(at) < reach:
+			return true
+	return false
 
 
 const LANDMARK_TINT := Color(0.88, 0.88, 0.86)  # 稍微暗一點, 退到背景
