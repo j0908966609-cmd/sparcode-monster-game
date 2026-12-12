@@ -70,7 +70,7 @@ const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}}  # wood、stone、build: D-025 提議中
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
@@ -243,6 +243,7 @@ func load_progress() -> void:
 		var built = cfg.get_value("meta", "build", {})
 		if built is Dictionary:
 			progress.build = built
+		progress.codex = cfg.get_value("meta", "codex", {})  # 長得不對的交給下面的 Meta.clean
 		var level = str(cfg.get_value("meta", "difficulty", "普通"))
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
@@ -290,6 +291,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "wood", progress.wood)
 	cfg.set_value("meta", "stone", progress.stone)
 	cfg.set_value("meta", "build", progress.build)
+	cfg.set_value("meta", "codex", progress.codex)
 	cfg.set_value("settings", "volume", settings.sfx)  # 舊版遊戲只讀這一欄
 	cfg.set_value("settings", "sfx", settings.sfx)
 	cfg.set_value("settings", "music", settings.music)
@@ -378,7 +380,10 @@ func reroll() -> void:  # 升級三選一的選項重抽
 		main_menu.show_levelup()
 
 
-func quit_run() -> void:  # 放棄這局, 不給獸骨
+func quit_run() -> void:  # 放棄這局, 不給獸骨 (看過的武器和怪還是記進圖鑑)
+	if started and sim.state == "play":
+		Meta.note_codex(progress, sim)
+		save_progress()
 	enter_town()
 
 
@@ -449,6 +454,7 @@ func _process(delta: float) -> void:
 				progress.cleared.append(sim.difficulty)
 		if sim.boss_killed:
 			progress.threat += 1
+		Meta.note_codex(progress, sim)
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
 		started = false

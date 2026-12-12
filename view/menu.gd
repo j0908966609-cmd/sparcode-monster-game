@@ -8,6 +8,7 @@ const UI := preload("res://view/ui.gd")
 const Sim := preload("res://sim.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
+const Codex := preload("res://view/codex.gd")
 
 var g: Node  # game.gd
 var pages := {}
@@ -78,6 +79,7 @@ func _ready() -> void:
 
 	var main := page("main", "暗潮紀元")  # 城鎮裡按 Esc
 	button(main, "回到城鎮", back)
+	button(main, "圖鑑", show_page.bind("codex"))
 	button(main, "說明", show_page.bind("help"))
 	button(main, "操作和按鍵", show_page.bind("controls"))
 	button(main, "設定", show_page.bind("settings"))
@@ -127,6 +129,7 @@ func _ready() -> void:
 		controls.add_child(row)
 	button(controls, "返回", back)
 
+	page("codex", "圖鑑")  # 內容在 fill_codex() 每次重建
 	page("smith", "鐵匠鋪")  # 內容在 fill_smith() 每次重建
 	page("shelter", "收容所")  # D-018 提議中, 內容在 fill_shelter() 每次重建
 
@@ -235,7 +238,7 @@ func back() -> void:
 	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
-	elif current in ["help", "settings", "controls"]:
+	elif current in ["help", "settings", "controls", "codex"]:
 		if current == "settings":  # 用鍵盤調音量不會有 drag_ended, 離開設定頁時存一次
 			g.save_progress()
 		show_page("pause" if g.started else "main")
@@ -330,6 +333,8 @@ func show_page(id: String) -> void:
 		fill_heroes()
 		fill_difficulty()
 		fill_map()
+	if id == "codex":
+		fill_codex()
 	if id == "smith":
 		fill_smith()
 	if id == "shelter":
@@ -387,6 +392,76 @@ func focus_row(list: Control, id: String) -> void:
 			b.grab_focus()
 			return
 	focus_first()
+
+
+# 圖鑑: 每區一排小格子 (武器、進化、被動、怪物), 選到哪一格下面就寫那一格的名字和說明
+func fill_codex() -> void:
+	var p := clear("codex")
+	var book: Dictionary = g.progress.get("codex", {})
+	var tally := Codex.count(book)
+	var head := text("收集了 %d／%d" % tally, UI.SMALL)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(head)
+	var name_label := text("", UI.TEXT)
+	name_label.add_theme_color_override("font_color", UI.GOLD)
+	var body := text("", UI.TEXT)
+	var note := text("", UI.SMALL)
+	note.add_theme_color_override("font_color", UI.DIM)
+	var show_entry := func(part: String, id: String) -> void:
+		var e := Codex.entry(book, part, id, g.progress.unlocked)
+		name_label.text = e.name
+		body.text = e.body
+		note.text = e.note
+	var table := GridContainer.new()
+	table.columns = 2
+	table.add_theme_constant_override("h_separation", 14)
+	table.add_theme_constant_override("v_separation", 8)
+	var first: Button = null
+	for part: Array in Codex.PARTS:
+		var list: Array = Codex.ids(part[0])
+		var got := list.filter(func(id: String) -> bool: return Codex.has(book, part[0], id)).size()
+		var label := text("%s\n%d／%d" % [part[1], got, list.size()], UI.SMALL)
+		label.add_theme_color_override("font_color", UI.GOLD)
+		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		table.add_child(label)
+		var cells := GridContainer.new()
+		cells.columns = 15
+		cells.add_theme_constant_override("h_separation", 4)
+		cells.add_theme_constant_override("v_separation", 4)
+		for id: String in list:
+			var b := codex_cell(part[0], id, Codex.has(book, part[0], id))
+			b.focus_entered.connect(show_entry.bind(part[0], id))
+			b.mouse_entered.connect(show_entry.bind(part[0], id))
+			cells.add_child(b)
+			if first == null:
+				first = b
+		table.add_child(cells)
+	p.add_child(table)
+	var detail := VBoxContainer.new()  # 固定高度: 換格子時下面的按鈕不要跳來跳去
+	detail.custom_minimum_size = Vector2(0, 104)
+	detail.add_theme_constant_override("separation", 2)
+	for l: Label in [name_label, body, note]:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 760
+		detail.add_child(l)
+	p.add_child(detail)
+	button(p, "返回", back)
+	first.set_meta("first", true)
+	show_entry.call(Codex.PARTS[0][0], Codex.ids(Codex.PARTS[0][0])[0])
+
+
+# 圖鑑的一格: 能用方向鍵、手把選的按鈕, 上面畫圖示; 選到時外面一圈金框
+func codex_cell(part: String, id: String, seen: bool) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(44, 44)
+	b.focus_mode = Control.FOCUS_ALL
+	b.set_meta("codex", part + "|" + id)
+	b.draw.connect(func() -> void:
+		Codex.draw_cell(b, part, id, seen, Rect2(Vector2(3, 3), b.size - Vector2(6, 6)))
+		if b.has_focus() or b.is_hovered():
+			UI.frame(b, Rect2(Vector2.ZERO, b.size), UI.BRIGHT, 2.0))
+	return b
 
 
 # 清掉一頁除了標題和細線以外的內容

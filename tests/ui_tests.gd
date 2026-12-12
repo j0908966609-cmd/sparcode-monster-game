@@ -8,6 +8,7 @@ const Tips := preload("res://view/tips.gd")
 const Cards := preload("res://view/cards.gd")
 const Menu := preload("res://view/menu.gd")
 const UI := preload("res://view/ui.gd")
+const Codex := preload("res://view/codex.gd")
 
 
 static func fresh() -> Sim:
@@ -136,6 +137,26 @@ static func run(check: Callable) -> void:
 	s.evolved["飛刀"] = true
 	line = Menu.evolve_line(s, "飛刀")
 	check.call(line[0].contains("已進化") and line[0].contains(into), "暫停頁: 進化過的寫已進化 (%s)" % line[0])
+
+	# 圖鑑: 每種怪都有說明; 沒看過的不露名字, 看過的寫名字、說明、怎麼進化或打倒幾隻
+	for kind in D.ENEMIES:
+		check.call(Codex.NOTES.has(kind) and Codex.NOTES[kind].length() <= 30, "圖鑑: 「%s」有一句說明" % kind)
+	var book := Meta.codex({"weapons": ["飛刀"], "evolved": [], "passives": ["急速"], "slain": {"重甲": 7}})
+	var all: int = D.WEAPONS.size() + D.EVOLVED.size() + D.PASSIVES.size() + D.ENEMIES.size()
+	check.call(Codex.count(book) == [3, all], "圖鑑: 收集數 %s" % [Codex.count(book)])
+	var e := Codex.entry(book, "weapons", "飛刀", [])
+	check.call(e.name == "飛刀" and e.note.contains(D.EVOLVE_WITH["飛刀"]) and e.note.contains(D.EVOLVED["飛刀"][0]), "圖鑑: 拿過的武器寫怎麼進化 (%s)" % e.note)
+	e = Codex.entry(book, "evolved", "飛刀", [])
+	check.call(e.name == "？？？" and e.note.contains("開寶箱"), "圖鑑: 拿過武器但還沒進化, 提示怎麼進化 (%s)" % e.note)
+	e = Codex.entry(book, "evolved", "旋斧", [])
+	check.call(e.name == "？？？" and not e.note.contains("旋斧"), "圖鑑: 連武器都還沒拿過的進化不露名字 (%s)" % e.note)
+	var locked: String = D.UNLOCKS.keys()[0]
+	check.call(Codex.entry(book, "weapons", locked, []).note.contains("鐵匠鋪") and not Codex.entry(book, "weapons", locked, [locked]).note.contains("鐵匠鋪"), "圖鑑: 還沒解鎖的武器提示去鐵匠鋪")
+	e = Codex.entry(book, "passives", "急速", [])
+	check.call(e.note.contains("飛刀"), "圖鑑: 被動寫能讓哪些武器進化 (%s)" % e.note)
+	e = Codex.entry(book, "slain", "重甲", [])
+	check.call(e.name == "重甲" and e.note.contains("7 隻"), "圖鑑: 打倒過的怪寫隻數 (%s)" % e.note)
+	check.call(Codex.entry(book, "slain", "爬行者", []).name == "？？？", "圖鑑: 沒打倒過的怪不露名字")
 
 	# 字級: 介面只用 view/ui.gd 的四級, 最小 16 (畫面縮小後更小的中文字讀不清楚)
 	check.call(UI.SMALL >= 16 and UI.TEXT >= 20 and UI.TEXT < UI.HEAD and UI.HEAD < UI.HUGE, "字級: 最小 16、要看的數字 20 以上")

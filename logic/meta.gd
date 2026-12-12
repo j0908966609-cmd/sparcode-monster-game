@@ -189,6 +189,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 			free -= n
 			if n > 0:
 				p.jobs[job] = n
+	p.codex = codex(raw.get("codex"))
 	var built = raw.get("build")  # D-025 提議中: 王城建築的等級
 	if built is Dictionary:
 		for id in D.TOWN_BUILDS:
@@ -206,6 +207,43 @@ static func clean(raw: Dictionary) -> Dictionary:
 	if map_name is String and D.MAPS.has(map_name) and has_map(p, map_name):
 		p.map = map_name
 	return p
+
+
+# 圖鑑: 拿過的武器、進化過的武器、拿過的被動、每種怪打倒過幾隻。存檔裡長得不對的丟掉
+static func codex(raw: Variant) -> Dictionary:
+	var book := {"weapons": [], "evolved": [], "passives": [], "slain": {}}
+	if not raw is Dictionary:
+		return book
+	book.weapons = names(raw.get("weapons"), D.WEAPONS.keys())
+	book.evolved = names(raw.get("evolved"), D.EVOLVED.keys())
+	book.passives = names(raw.get("passives"), D.PASSIVES.keys())
+	var slain = raw.get("slain")
+	if slain is Dictionary:
+		for kind in D.ENEMIES:
+			var n := maxi(0, whole(slain.get(kind), 0))
+			if n > 0:
+				book.slain[kind] = n
+	return book
+
+
+# 一局結束 (或中途放棄) 時把這局看過的東西記進圖鑑: 每位玩家的武器、進化、被動, 和打倒的怪
+static func note_codex(progress: Dictionary, s: Sim) -> void:
+	var book: Dictionary = progress.get("codex", {})
+	for key in ["weapons", "evolved", "passives"]:
+		if not book.get(key) is Array:
+			book[key] = []
+	if not book.get("slain") is Dictionary:
+		book.slain = {}
+	for p in s.party():
+		s.swap(p)
+		for part: Array in [["weapons", s.weapons], ["evolved", s.evolved], ["passives", s.passives]]:
+			for n in part[1]:
+				if not book[part[0]].has(n):
+					book[part[0]].append(n)
+		s.swap(p)
+	for kind in s.slain:
+		book.slain[kind] = book.slain.get(kind, 0) + s.slain[kind]
+	progress.codex = book
 
 
 # 存檔裡的數字: 只收真的數字 (整數, 或不是 NaN／無限大的小數), 其他回傳 fallback

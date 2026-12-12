@@ -82,6 +82,7 @@ var kills := 0
 var dealt := {}  # 這局每把武器、每座塔打出多少傷害 {dealt_key(): 傷害}, 只給結算畫面看, 不影響結果
 var source := ""  # 現在是誰在打 (寫進 dealt 的鍵); 空的就不記 (震波、地形)
 var actor := 0  # 現在輪到第幾位 (0 = 1P); 跟著 swap 換
+var slain := {}  # 這局每種怪打倒幾隻 {種類: 隻數}, 一局結束記進圖鑑 (logic/meta.gd note_codex), 不影響結果
 var boss_run := false  # 這局有頭目
 var threat := 0  # 威脅等級: 打倒頭目的次數, 越高怪越強
 var boss_killed := false
@@ -203,6 +204,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	regen = 0.0
 	tower_power = 0.0
 	kills = 0
+	slain = {}
 	boss_run = boss
 	boss_kind = D.BOSS
 	threat = threat_level
