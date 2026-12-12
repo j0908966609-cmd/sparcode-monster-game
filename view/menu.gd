@@ -727,6 +727,15 @@ func fill_build() -> void:
 				skills.append([s, str(sim.passives[s]), false])
 			if not skills.is_empty():
 				pause_build.add_child(strip("被動", skills))
+			var stats := HFlowContainer.new()  # 一項一個 Label, 換行只換在項目之間, 不會把「受到的傷害」切成兩半
+			stats.add_theme_constant_override("h_separation", 0)
+			stats.add_theme_constant_override("v_separation", 0)
+			var parts := stat_parts(sim)
+			for i in parts.size():
+				var bit := text(parts[i] + ("・" if i < parts.size() - 1 else ""), UI.SMALL)
+				bit.add_theme_color_override("font_color", UI.DIM)
+				stats.add_child(bit)
+			pause_build.add_child(stats)
 		else:
 			var gear: Array = []
 			var ready := PackedStringArray()
@@ -742,6 +751,32 @@ func fill_build() -> void:
 				note.add_theme_color_override("font_color", UI.GOLD)
 				pause_build.add_child(note)
 		sim.swap(who)
+
+
+# 暫停頁 (單人) 的能力一覽: 血量照寫, 其他只寫和一開始不一樣的 (被動、局外強化、救回的人加的)
+static func stat_line(sim) -> String:
+	return "・".join(stat_parts(sim))
+
+
+static func stat_parts(sim) -> PackedStringArray:
+	var parts := PackedStringArray(["血量 %d／%d" % [ceili(sim.hero_hp), roundi(sim.hero_max)]])
+	var pct := func(x: float) -> int: return roundi(x * 100.0)
+	if pct.call(sim.power - 1.0) != 0:
+		parts.append("傷害 %+d%%" % pct.call(sim.power - 1.0))
+	if pct.call(sim.haste - 1.0) != 0:
+		parts.append("武器冷卻快 %d%%" % pct.call(sim.haste - 1.0))
+	if pct.call(sim.armor) != 0:
+		parts.append("受到的傷害 -%d%%" % pct.call(sim.armor))
+	if sim.regen > 0.0:
+		parts.append("每秒回 %s 點血" % (str(roundi(sim.regen)) if is_equal_approx(sim.regen, roundf(sim.regen)) else "%.1f" % sim.regen))
+	var base: float = D.HEROES[sim.hero_kind].speed
+	if pct.call(sim.hero_speed / base - 1.0) != 0:
+		parts.append("移動速度 %+d%%" % pct.call(sim.hero_speed / base - 1.0))
+	if roundi(sim.magnet - D.MAGNET) != 0:
+		parts.append("撿東西範圍 %+d" % roundi(sim.magnet - D.MAGNET))
+	if pct.call(sim.tower_power) != 0:
+		parts.append("塔的傷害 %+d%%" % pct.call(sim.tower_power))
+	return parts
 
 
 # 一把武器還差什麼才能進化。回傳 [文字, 要不要標金色]
