@@ -165,6 +165,9 @@ static func run(check: Callable) -> void:
 	e = Codex.entry(book, "slain", "重甲", [])
 	check.call(e.name == "重甲" and e.note.contains("7 隻"), "圖鑑: 打倒過的怪寫隻數 (%s)" % e.note)
 	check.call(Codex.entry(book, "slain", "爬行者", []).name == "？？？", "圖鑑: 沒打倒過的怪不露名字")
+	check.call(e.note.begins_with("血量多・速度慢・咬人重。") and Codex.traits("角獸王").begins_with("頭目") and Codex.traits("自爆蟲").contains("不直接咬人"), "圖鑑: 怪的血量、速度、咬人多痛 (%s)" % e.note)
+	for id in D.ENEMIES:
+		check.call(Codex.traits(id).ends_with("。"), "圖鑑: 每種怪都有特徵 %s" % id)
 	var rec := Menu.records_line({"runs": 7, "wins": 2, "codex": {"slain": {"爬行者": 40, "角獸王": 1}}, "best": {"kills": 812, "level": 23, "days": 4}})
 	check.call(rec == "出征 7 次・過關 2 次・總共打倒 41 隻　｜　單局最多擊殺 812・最高 Lv 23・最多撐過 4 天" and Menu.records_line({}).begins_with("出征 0 次"), "圖鑑頁的個人紀錄 %s" % rec)
 	var st := Sim.new()

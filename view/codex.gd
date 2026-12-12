@@ -82,7 +82,23 @@ static func entry(book: Dictionary, part: String, id: String, unlocked: Array) -
 			return {"name": id, "body": D.PASSIVES[id] + "。", "note": note}
 	if not seen:
 		return {"name": "？？？", "body": "還沒打倒過的怪。", "note": ""}
-	return {"name": id, "body": NOTES.get(id, ""), "note": "打倒過 %d 隻。" % int(book.slain[id])}
+	return {"name": id, "body": NOTES.get(id, ""), "note": "%s　打倒過 %d 隻。" % [traits(id), int(book.slain[id])]}
+
+
+# 怪的血量、速度、咬人多痛, 寫成三級的白話 (實際數字每天會變強, 寫數字反而會誤會)。頭目另外寫
+static func traits(id: String) -> String:
+	var e: Dictionary = D.ENEMIES[id]
+	if e.get("boss", false):
+		return "頭目：血量非常多。"
+	var hp: float = e.hp
+	var speed: float = e.speed
+	var hit: float = e.hit
+	var parts := PackedStringArray([
+		"血量" + ("少" if hp < 20.0 else "中" if hp < 50.0 else "多"),
+		"速度" + ("慢" if speed < 50.0 else "中" if speed < 90.0 else "快"),
+		"不直接咬人" if hit <= 0.0 else "咬人" + ("輕" if hit < 10.0 else "中" if hit < 18.0 else "重"),
+	])
+	return "・".join(parts) + "。"
 
 
 # 一格的圖: 有記錄的照原本的圖示畫, 沒有的畫成暗暗的剪影 (沒有素材圖就畫問號)
