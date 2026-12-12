@@ -165,6 +165,18 @@ static func run(check: Callable) -> void:
 	check.call(Codex.entry(book, "slain", "爬行者", []).name == "？？？", "圖鑑: 沒打倒過的怪不露名字")
 	var rec := Menu.records_line({"runs": 7, "wins": 2, "codex": {"slain": {"爬行者": 40, "角獸王": 1}}, "best": {"kills": 812, "level": 23, "days": 4}})
 	check.call(rec == "出征 7 次・過關 2 次・總共打倒 41 隻　｜　單局最多擊殺 812・最高 Lv 23・最多撐過 4 天" and Menu.records_line({}).begins_with("出征 0 次"), "圖鑑頁的個人紀錄 %s" % rec)
+	var st := Sim.new()
+	st.reset(1)
+	check.call(Menu.stat_line(st) == "血量 %d／%d" % [ceili(st.hero_hp), roundi(st.hero_max)], "暫停頁能力: 一開始只寫血量 %s" % Menu.stat_line(st))
+	st.power += 0.3
+	st.haste *= 1.1
+	st.haste *= 1.1
+	st.armor = 0.12
+	st.regen = 1.0
+	st.hero_speed *= 1.12
+	st.magnet += 40.0
+	st.tower_power = 0.08
+	check.call(Menu.stat_line(st).ends_with("・傷害 +30%・武器冷卻快 21%・受到的傷害 -12%・每秒回 1 點血・移動速度 +12%・撿東西範圍 +40・塔的傷害 +8%"), "暫停頁能力: 加過的都寫出來 %s" % Menu.stat_line(st))
 	check.call(Menu.found_line([]) == "" and Menu.found_line(["飛刀", "重甲"]) == "圖鑑新收錄：飛刀、重甲" and Menu.found_line(["a", "b", "c", "d", "e", "f", "g"]).ends_with("e 等 7 項"), "結算: 圖鑑新收錄那一行 %s" % Menu.found_line(["a", "b", "c", "d", "e", "f", "g"]))
 
 	# 字級: 介面只用 view/ui.gd 的四級, 最小 16 (畫面縮小後更小的中文字讀不清楚)
