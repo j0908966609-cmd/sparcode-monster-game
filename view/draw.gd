@@ -136,12 +136,66 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 
 # 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
 # 畫得淡、偏草地的顏色: 它們是背景, 不能和可以敲的樹、石頭、晶簇搶
+# 凱昀 12/12: 東西不要疊在一起、大東西的影子要蓋在前面的小草上 ->
+# 先全部收集 (先放的優先: 建築 > 地標 > 樹 > 裝飾 > 草, 和已經放的重疊就不放), 再分兩層畫:
+# 小的 (草、裝飾) 和它們的影子先畫, 大的 (樹、地標、建築) 的影子再蓋上去 (影子裡的草會變暗), 最後大的照腳底由上往下畫
+static var smalls: Array = []  # [腳底的 y, 位置, 圖, 顏色, 種類]
+static var bigs: Array = []
+static var taken := {}  # 格子 -> 這一格裡已經放的東西的範圍
+const SPOT_CELL := 64
+enum { FLAT, ITEM, TREE }  # FLAT: 舊素材的裝飾, 沒有影子; TREE: 森林的樹 (腳下淡影 + 小草)
+
+
+static func spot(img: Dictionary, at: Vector2) -> Rect2:
+	var size := Sprites.dims(img)
+	# shortcut: 用圖的方框縮一點當作東西的範圍 (圖四周的透明邊不算), 要更準再改用不透明像素的範圍
+	return Rect2(at + img.get("offset", Vector2.ZERO) - size / 2.0, size).grow(-minf(size.x, size.y) * 0.08)
+
+
+static func cells(r: Rect2) -> Array:
+	var out := []
+	for cy in range(floori(r.position.y / SPOT_CELL), floori(r.end.y / SPOT_CELL) + 1):
+		for cx in range(floori(r.position.x / SPOT_CELL), floori(r.end.x / SPOT_CELL) + 1):
+			out.append(Vector2i(cx, cy))
+	return out
+
+
+static func room(r: Rect2) -> bool:
+	for c in cells(r):
+		for o: Rect2 in taken.get(c, []):
+			if o.intersects(r):
+				return false
+	return true
+
+
+static func take(r: Rect2) -> void:
+	for c in cells(r):
+		if not taken.has(c):
+			taken[c] = []
+		taken[c].append(r)
+
+
+# 放得下就收進 smalls 或 bigs (圖是空的不收)
+static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, kind := ITEM) -> void:
+	if img.is_empty():
+		return
+	var r := spot(img, at)
+	if not room(r):
+		return
+	take(r)
+	list.append([Sprites.foot(img, at), at, img, tint, kind])
+
+
 static func decor(g: Game, view: Rect2) -> void:
+	smalls.clear()
+	bigs.clear()
+	taken.clear()
 	var mix := g.sim.map == Sprites.MIX_MAP
 	if mix:
-		grass(g, view.grow(40.0))
 		buildings(g, view.grow(200.0))
 	landmarks(g, view.grow(160.0))
+	if mix:
+		forests(g, view.grow(240.0))
 	var gap := Sprites.MIX_DECOR_GAP if mix else Sprites.DECOR_GAP
 	var road := g.sim.beast.y + 75.0
 	for cy in range(floori(view.position.y / gap), ceili(view.end.y / gap)):
@@ -153,19 +207,32 @@ static func decor(g: Game, view: Rect2) -> void:
 			if absf(at.y - road) < 110.0 or Ground.in_water(at, 30.0) or g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < D.MUD_REACH * D.MUD_REACH):
 				continue
 			if mix and h / 3 % 2 == 0:  # 王國平原: 一半用 Gemini 的 (影子已經烤在圖上, 照原色畫)
-				var gd := Sprites.pick({"d": Sprites.G_DECOR[h / 13 % Sprites.G_DECOR.size()]}, "d")
-				Sprites.cast(g, gd, at, false, Units.dark)  # 軟影子拿掉了, 和其他東西一樣畫像素影子 (凱昀 12/12)
-				Sprites.put(g, gd, at)
+				add(smalls, Sprites.pick({"d": Sprites.G_DECOR[h / 13 % Sprites.G_DECOR.size()]}, "d"), at)  # 軟影子拿掉了, 和其他東西一樣畫像素影子
 				continue
 			var set: Array = Sprites.DECOR_BY_MAP.get(g.sim.map, [])
 			if not set.is_empty():  # V2: 每張地圖自己的一組, 照原色畫 (稍微淡一點, 不和怪、道具搶)
-				var img := Sprites.pick({"d": set[h / 13 % set.size()]}, "d")
-				Sprites.cast(g, img, at, false, Units.dark)  # 不翻面: 圖的高光在左上, 影子固定往右下 (凱昀 12/12)
-				Sprites.put(g, img, at, false, DECOR_V2_TINT)
+				add(smalls, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at, DECOR_V2_TINT)  # 不翻面: 圖的高光在左上
 				continue
-			Sprites.put(g, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, false, DECOR_TINT * Ground.plants(g.sim.map))
+			add(smalls, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, DECOR_TINT * Ground.plants(g.sim.map), FLAT)
 	if mix:
-		forests(g, view.grow(240.0))
+		grass(g, view.grow(40.0))
+	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for t in smalls:
+		if t[4] != FLAT:
+			Sprites.cast(g, t[2], t[1], false, Units.dark)
+	for t in smalls:
+		Sprites.put(g, t[2], t[1], false, t[3])
+	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
+	for t in bigs:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
+		if t[4] == TREE:
+			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
+	for t in bigs:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
+		Sprites.cast(g, t[2], t[1], false, Units.dark)  # 不翻面: 葉子的高光在左上
+	for t in bigs:
+		Sprites.put(g, t[2], t[1], false, t[3])
+		if t[4] == TREE:
+			tufts(g, t[1] + Vector2(0, 18), absi(hash(Vector2i(t[1]))))
 
 
 # 王國平原地上一叢一叢的草和小花 (凱昀 12/12: 草還太少): Codex V2 的小草圖, 很密, 一塊多一塊少 (照大格子決定這一帶的密度)
@@ -182,9 +249,7 @@ static func grass(g: Game, view: Rect2) -> void:
 			var at := (Vector2(cx + 0.15 + 0.7 * float(h / 100 % 97) / 97.0, cy + 0.15 + 0.7 * float(h / 9700 % 89) / 89.0) * gap).round()
 			if absf(at.y - road) < 80.0 or Ground.in_water(at, 16.0):
 				continue
-			var img := Sprites.pick({"d": set[h / 13 % set.size()]}, "d")
-			Sprites.cast(g, img, at, false, Units.dark)  # 每個東西都有影子 (凱昀 12/12)
-			Sprites.put(g, img, at)
+			add(smalls, Sprites.pick({"d": set[h / 13 % set.size()]}, "d"), at)  # 每個東西都有影子 (凱昀 12/12)
 
 
 # 樹腳下長一兩叢草, 樹看起來是長在地上的, 不是貼上去的
@@ -216,17 +281,11 @@ static func landmarks(g: Game, view: Rect2) -> void:
 			var entry: Dictionary = set[h / 13 % set.size()]
 			if g.sim.map == Sprites.MIX_MAP:  # 王國平原: 建築另外放 (buildings), 其他的一半換成 Gemini 的
 				if h / 3 % 2 == 0:
-					var gl := Sprites.pick({"d": Sprites.G_LANDMARKS[h / 13 % Sprites.G_LANDMARKS.size()]}, "d")
-					Sprites.cast(g, gl, at, false, Units.dark)
-					Sprites.put(g, gl, at)
+					add(bigs, Sprites.pick({"d": Sprites.G_LANDMARKS[h / 13 % Sprites.G_LANDMARKS.size()]}, "d"), at)
 					continue
 				if building(entry):
 					continue
-			var img := Sprites.pick({"d": entry}, "d")
-			if img.is_empty():
-				continue
-			Sprites.cast(g, img, at, false, Units.dark)
-			Sprites.put(g, img, at, false, LANDMARK_TINT)
+			add(bigs, Sprites.pick({"d": entry}, "d"), at, LANDMARK_TINT)
 
 
 static func building(entry: Dictionary) -> bool:
@@ -257,11 +316,7 @@ static func buildings(g: Game, view: Rect2) -> void:
 		if at == Vector2.INF:
 			continue
 		var h := absi(hash(Vector2i(cx, 43)))
-		var img := Sprites.pick({"d": ruins[h % ruins.size()]}, "d")
-		if img.is_empty():
-			continue
-		Sprites.cast(g, img, at, false, Units.dark)
-		Sprites.put(g, img, at, false, LANDMARK_TINT)
+		add(bigs, Sprites.pick({"d": ruins[h % ruins.size()]}, "d"), at, LANDMARK_TINT)
 
 
 # 王國平原的森林: 路的上下每 FOREST_GAP 一段, 有一半會長一片 (幾棵到十來棵擠在一起), 有的只是一棵;
@@ -274,7 +329,7 @@ static func forests(g: Game, view: Rect2) -> void:
 	var gap := Sprites.FOREST_GAP
 	var kinds: Array = Sprites.TREES.get(Sprites.MIX_MAP, [])  # 凱昀 12/12: 樹只用 Codex V2 的 (Gemini 的樹風格、像素大小不一樣)
 	var chop := g.sim.crystals.filter(func(c: Dictionary) -> bool: return view.grow(60.0).has_point(c.pos))
-	var trees := []  # [腳底的 y, 位置, 圖, k]: 整個畫面的樹一起排, 相鄰兩片森林交疊的地方前後才對
+	var trees := []  # 樹和樹可以交疊 (森林), 但不能疊在建築、地標上: 全部選好才放進 taken
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 		for side in [-1, 1]:
 			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 53)))
@@ -296,21 +351,15 @@ static func forests(g: Game, view: Rect2) -> void:
 				var c := floori(at.x / Sprites.BUILDING_GAP)
 				if [c - 1, c, c + 1].any(func(b: int) -> bool: return building_at(b, road).distance_to(at) < 170.0):
 					continue
+				var img := Sprites.pick({"d": kinds[absi(hash(Vector2i(at))) % kinds.size()]}, "d")
+				if img.is_empty() or not room(spot(img, at)):
+					continue
 				spots.append(at)
-				var kk := absi(hash(Vector2i(at)))
-				var img := Sprites.pick({"d": kinds[kk % kinds.size()]}, "d")
-				trees.append([Sprites.foot(img, at), at, img, kk])
-	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 照「腳底」由上往下畫 (不是照圖的中心: 大小不同的樹中心高低不一樣);
-	# 影子全部先畫, 前面那棵的影子才不會蓋在後面那棵的葉子上
-	trees.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
-	for t in trees:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
-		Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
+				trees.append([Sprites.foot(img, at), at, img, Color.WHITE, TREE])
+	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 在 decor 裡和其他大東西一起照「腳底」由上往下畫
 	for t in trees:
-		Sprites.cast(g, t[2], t[1], false, Units.dark)  # 樹不翻面: 葉子的高光在左上, 影子才會在右下 (凱昀 12/12)
-	for t in trees:
-		Sprites.put(g, t[2], t[1])
-		tufts(g, t[1] + Vector2(0, 18), t[3])
+		take(spot(t[2], t[1]))
+	bigs.append_array(trees)
 
 
 const LANDMARK_TINT := Color(0.88, 0.88, 0.86)  # 稍微暗一點, 退到背景
