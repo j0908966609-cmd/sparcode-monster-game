@@ -13,6 +13,8 @@ const MIST_COLOR := Color(0.62, 0.78, 0.76)
 const GLOW_COLOR := Color(0.7, 1.0, 0.62)
 const MOTES := 48  # 王國平原白天陽光裡飄的金色光點 (凱昀 12/12: 光影)
 const MOTE_COLOR := Color(1.0, 0.88, 0.5)
+const FIREFLIES := 30  # 王國平原晚上草叢裡的螢火蟲 (凱昀 12/12)
+const FIREFLY_COLOR := Color(0.95, 1.0, 0.45)
 
 
 static func rnd(i: int, k: int) -> float:
@@ -39,9 +41,37 @@ static func draw(g: CanvasItem, map: String, now: float, view: Rect2, night: flo
 		"王國平原":
 			if lit < 0.0:
 				motes(g, now, area, crowd, night)
+			fireflies(g, now, area, crowd, night, lit)
 
 
 # 陽光裡慢慢往右上飄的小光點 (一格一格的小方塊, 外面一圈很淡的光), 忽明忽暗; 天黑就沒有
+# 凱昀 12/12: 粒子也要和場景一樣是 2 倍大的像素: 對齊 2 像素的格子, 大小也是 2 的倍數
+const PX := 2.0
+
+
+static func dot(g: CanvasItem, at: Vector2, size: float, color: Color) -> void:
+	var s := maxf(PX, roundf(size / PX) * PX)
+	g.draw_rect(Rect2((at / PX).floor() * PX - Vector2(s, s) / 2.0, Vector2(s, s)), color)
+
+
+# 像素的光暈: 一個十字 (中間一塊、上下左右各一塊), 不是平滑的圓
+static func halo(g: CanvasItem, at: Vector2, r: float, color: Color) -> void:
+	var s := maxf(PX, roundf(r / PX) * PX)
+	var c := (at / PX).floor() * PX
+	g.draw_rect(Rect2(c - Vector2(s, s * 0.5), Vector2(s * 2.0, s)), color)
+	g.draw_rect(Rect2(c - Vector2(s * 0.5, s), Vector2(s, s * 2.0)), color)
+
+
+# 晚上貼著草叢慢慢繞圈飛、一閃一閃的黃綠小光點; 白天沒有
+static func fireflies(g: CanvasItem, now: float, area: Rect2, crowd: float, night: float, lit: float) -> void:
+	for i in int(FIREFLIES * crowd * night):
+		var at := loop_in(Vector2(rnd(i, 41), rnd(i, 42)), Vector2(4.0 * (rnd(i, 43) - 0.5), -3.0), now, area)
+		at += Vector2(sin(now * 0.7 + i * 2.3), cos(now * 1.1 + i * 1.9)) * 22.0
+		var blink := maxf(0.0, sin(now * (0.9 + rnd(i, 44)) + i * 2.7)) * (1.0 if lit < 0.0 else lit)
+		halo(g, at, 6.0, Color(FIREFLY_COLOR, 0.15 * blink))
+		dot(g, at, 2.0, Color(FIREFLY_COLOR, 0.95 * blink))
+
+
 static func motes(g: CanvasItem, now: float, area: Rect2, crowd: float, night: float) -> void:
 	var day := 1.0 - night
 	if day <= 0.0:
@@ -51,9 +81,9 @@ static func motes(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 		at += Vector2(sin(now * (0.4 + 0.5 * rnd(i, 25)) + i), cos(now * (0.3 + 0.4 * rnd(i, 26)) + i * 1.3)) * 9.0
 		var twinkle := 0.5 + 0.5 * sin(now * (1.2 + rnd(i, 27)) + i * 2.1)
 		var a := day * twinkle * (0.35 + 0.5 * rnd(i, 28))
-		var s := 3.0 if rnd(i, 29) < 0.7 else 4.0
-		g.draw_circle(at, s * 2.5, Color(MOTE_COLOR, 0.12 * a))
-		g.draw_rect(Rect2(at.floor() - Vector2(s, s) / 2.0, Vector2(s, s)), Color(MOTE_COLOR, 0.9 * a))
+		var s := 2.0 if rnd(i, 29) < 0.7 else 4.0
+		halo(g, at, s * 2.0, Color(MOTE_COLOR, 0.12 * a))
+		dot(g, at, s, Color(MOTE_COLOR, 0.9 * a))
 
 
 # 夜色上面那一層 (game.gd 的 sparks): 用世界的座標轉換畫, 位置和世界裡那一份完全一樣。
@@ -76,7 +106,7 @@ static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float
 		at.x += sin(now * (0.8 + rnd(i, 4)) + i) * 10.0  # 左右飄
 		var size := 2.0 + 2.5 * rnd(i, 5)
 		var tilt := sin(now * 2.0 + i * 1.7)  # 翻面: 寬度忽大忽小
-		g.draw_rect(Rect2(at - Vector2(size * absf(tilt), size * 0.5), Vector2(size * 2.0 * maxf(absf(tilt), 0.3), size)), Color(ASH_COLOR, 0.5 + 0.4 * rnd(i, 6)))
+		dot(g, at, size * maxf(absf(tilt), 0.3) * 1.5, Color(ASH_COLOR, 0.5 + 0.4 * rnd(i, 6)))
 	for i in int(EMBERS * crowd):
 		var life := 3.0 + 2.0 * rnd(i, 11)
 		var age := fposmod(now + rnd(i, 12) * life, life) / life  # 0 生出來 ～ 1 熄掉
@@ -84,9 +114,9 @@ static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float
 		at.x += sin(now * 3.0 + i * 2.3) * 6.0
 		var fade := sin(age * PI) * (1.0 if lit < 0.0 else lit)  # 慢慢亮起來再熄掉
 		var r := 2.0 + 1.6 * rnd(i, 16)
-		g.draw_circle(at, r * 4.0, Color(EMBER_COLOR, 0.16 * fade))
-		g.draw_circle(at, r * 2.0, Color(EMBER_COLOR, 0.25 * fade))
-		g.draw_circle(at, r, Color(1.0, 0.75 + 0.2 * (1.0 - age), 0.35, 0.9 * fade))
+		halo(g, at, r * 3.0, Color(EMBER_COLOR, 0.16 * fade))
+		halo(g, at, r * 1.5, Color(EMBER_COLOR, 0.25 * fade))
+		dot(g, at, r, Color(1.0, 0.75 + 0.2 * (1.0 - age), 0.35, 0.9 * fade))
 
 
 static func swamp(g: CanvasItem, now: float, area: Rect2, crowd: float, night: float, lit: float) -> void:
@@ -106,5 +136,5 @@ static func swamp(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 		var at := loop_in(Vector2(rnd(i, 31), rnd(i, 32)), Vector2(6.0 * (rnd(i, 33) - 0.5), -5.0), now, area)
 		at += Vector2(sin(now * 0.9 + i * 2.1), cos(now * 1.3 + i * 1.7)) * 18.0  # 繞著小圈飛
 		var blink := maxf(0.0, sin(now * (1.2 + rnd(i, 34)) + i * 3.1)) * (1.0 if lit < 0.0 else lit)
-		g.draw_circle(at, 9.0, Color(GLOW_COLOR, 0.12 * blink))
-		g.draw_circle(at, 2.0, Color(0.85, 1.0, 0.7, 0.95 * blink))
+		halo(g, at, 6.0, Color(GLOW_COLOR, 0.12 * blink))
+		dot(g, at, 2.0, Color(0.85, 1.0, 0.7, 0.95 * blink))
