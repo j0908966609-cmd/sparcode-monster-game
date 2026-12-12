@@ -436,6 +436,7 @@ const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color
 static func hero(g: Game, now: float) -> void:
 	var sim := g.sim
 	if sim.down > 0.0:
+		Units.hero_n += 1  # 倒下的人不畫, 但還是佔掉自己那一格: 後面的人才不會接到前一位的走路步伐 (1P 倒下時 2P 的腳步會跳一下)
 		return
 	var p := sim.hero
 	Units.hero(g)  # 影子和身體 (view/units.gd)
