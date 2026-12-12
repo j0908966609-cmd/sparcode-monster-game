@@ -101,15 +101,16 @@ static func ready(map: String) -> bool:
 	var tiles := image_of(V2_GROUND.get(map, "v2_ground_plains"))
 	var town := image_of("town")
 	if tiles != null and town != null:  # 路照舊用程式畫的 (V2 那格路偏粉紅、接起來一條一條, 不如原本的)
-		grass = Sprites.crisp(ImageTexture.create_from_image(make_grass_v2(tiles, V2_TURN.get(map, false))))
+		grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
 		path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
 		var pool := image_of("v2_mud_pool")
-		mud_tex = Sprites.crisp(ImageTexture.create_from_image(pool)) if pool != null else Sprites.crisp(ImageTexture.create_from_image(make_mud()))
+		mud_tex = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(pool))) if pool != null else Sprites.crisp(ImageTexture.create_from_image(make_mud()))
 		var vent := image_of("v2_ash_vent")
-		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
+		vent_tex = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(vent))) if vent != null else null
 		grass_px = SIZE
 		if map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH):
-			grass = Sprites.crisp(load(PLAINS_GRASS))
+			var g_img := image_at(PLAINS_GRASS)
+			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
 			path = Sprites.crisp(load(PLAINS_PATH))
 			var rivers := []
 			var lakes := []
@@ -118,10 +119,10 @@ static func ready(map: String) -> bool:
 			for i in LAKES:
 				lakes.append(image_at("res://assets/field/plains_lake_%d.png" % i))
 			if not (rivers + lakes).has(null):  # 少一張就不畫水 (無頭模式拿不到圖)
-				river_img.assign(rivers)
-				lake_img.assign(lakes)
-				river_tex.assign(rivers.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
-				lake_tex.assign(lakes.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
+				river_img.assign(rivers.map(Sprites.chunky))  # 水也和場景一樣粗 (路和橋本來就放大 2 倍畫)
+				lake_img.assign(lakes.map(Sprites.chunky))
+				river_tex.assign(river_img.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
+				lake_tex.assign(lake_img.map(func(i: Image) -> Texture2D: return Sprites.crisp(ImageTexture.create_from_image(i))))
 				bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
 				river_glint.assign(range(RIVERS).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_river_%d_glint.png" % i)))
 				lake_glint.assign(range(LAKES).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_lake_%d_glint.png" % i)))
@@ -143,7 +144,8 @@ static func ready(map: String) -> bool:
 
 
 static func glint_at(file: String) -> Texture2D:
-	return Sprites.crisp(load(file)) if ResourceLoader.exists(file) else null
+	var img := image_at(file)
+	return Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(img))) if img != null else null
 
 
 # 反光動畫第 f 格 (畫在水的位置 rect 上; rect 寬是負的就是左右翻)
