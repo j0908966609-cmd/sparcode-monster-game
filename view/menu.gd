@@ -732,7 +732,14 @@ func fill_build() -> void:
 		if sim.party() == 1:
 			for w in sim.weapons:
 				var line := evolve_line(sim, w)
-				pause_build.add_child(weapon_row(w, sim.weapons[w], sim.evolved.has(w), line[0], line[1]))
+				var row := weapon_row(w, sim.weapons[w], sim.evolved.has(w), line[0], line[1])
+				var hurt := text("傷害 " + short_num(sim.dealt.get(Sim.dealt_key(who, w), 0.0)), UI.SMALL)  # 這局到現在這把打出多少
+				hurt.custom_minimum_size.x = 96
+				hurt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				hurt.add_theme_color_override("font_color", UI.DIM)
+				row.add_child(hurt)
+				row.move_child(hurt, 2)
+				pause_build.add_child(row)
 			var skills: Array = []
 			for s in sim.passives:
 				skills.append([s, str(sim.passives[s]), false])

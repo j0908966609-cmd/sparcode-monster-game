@@ -474,6 +474,10 @@ func run() -> void:
 	var clock := s.clock
 	await frames(5)
 	check(page() == "pause" and s.clock == clock, "Esc 暫停, 時間不動")
+	var hurt_cells := 0
+	for label: Label in g.main_menu.pause_build.find_children("*", "Label", true, false):
+		hurt_cells += int(label.text.begins_with("傷害 ") and not label.text.contains("%"))
+	check(hurt_cells == s.weapons.size(), "暫停頁每把武器寫這局打出的傷害 (%d 把, %d 格)" % [s.weapons.size(), hurt_cells])
 	check(press(g.main_menu, "設定") and page() == "settings", "暫停 → 設定")
 	var slider: HSlider = g.main_menu.pages["settings"].find_children("*", "HSlider", true, false)[0]
 	slider.value = 0
