@@ -1,0 +1,21 @@
+{
+  "id": "enemy_acid",
+  "tool": "image_gen",
+  "pack": "extra",
+  "prompt_file": "art_drafts/codex_prompts_v2_extra_2026-12-12.md",
+  "prompt_file_sha256": "be6153ff5c193b73f367f8c8129a9edff07219368f139698f141e7f787bd8762",
+  "prompt": "Canvas aspect ratio 1:1. Generate one clean high-resolution illustration, not already pixelated.\nA blob of bubbling acid spit flying to the right, a dark-tide thing: sickly teal acid with a dark purple core. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to only 16×16 pixels: draw one bold silhouette with 2 or 3 big color areas and no small details. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nCRITICAL PROJECTILE ORIENTATION: exactly HORIZONTAL flight LEFT to RIGHT. The largest rounded leading head of the acid blob is at x=80 percent, y=50 percent. Its short trailing tail is at x=15 percent, y=50 percent. No upward or downward diagonal tilt. One compact connected silhouette with a dark purple core and sickly teal shell, just 2 or 3 broad color areas. Square canvas, isolated on flat pure magenta.\n",
+  "original_tool_path": "/workspace/generated_images/exec-00138f71-0b84-4ca5-b4bd-2ba61c8da7c0.png",
+  "references": [],
+  "raw_sha256": "fd53ce366ca045ffdbad988ee289c1ad18914c3222a8bf7d5c021d890ef3898a",
+  "raw_size": [
+    1254,
+    1254
+  ],
+  "pixel_sha256": "ce5d1d39aff7b7993d80cbd45e203262e8e4f6785954587511112a344bb0e2d0",
+  "pixel_size": [
+    16,
+    16
+  ],
+  "frames": 1
+}

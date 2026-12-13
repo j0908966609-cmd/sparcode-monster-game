@@ -1,0 +1,26 @@
+{
+  "id": "worker_miner",
+  "tool": "image_gen",
+  "pack": "extra",
+  "prompt_file": "art_drafts/codex_prompts_v2_extra_2026-12-12.md",
+  "prompt_file_sha256": "be6153ff5c193b73f367f8c8129a9edff07219368f139698f141e7f787bd8762",
+  "prompt": "Canvas aspect ratio 8:3. Generate one clean high-resolution illustration, not already pixelated.\nCharacter sprite of a stocky miner in a leather cap, carrying a pickaxe over the shoulder. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 4 poses of the same character side by side in 4 equal columns, left to right: walk 1, walk 2, walk 3, walk 4. Every column is the same size, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nKeep the four character cells fully separated by wide pure-magenta gutters. No labels or floor lines. Animate a real walking cycle: alternating front/back legs, bent passing legs, consistent face and carried tool.\nRevision for animation registration: use the attached image as the exact character design reference. Keep the head, torso and shouldered pickaxe at exactly the same scale and identical x/y position within EACH of the four equal-width cells. The outer occupied bounding box width AND height must be identical for all four poses. Animate only the elbow/forearm and knees/lower legs, with a SHORT walking stride. The feet must always remain under the existing head/tool/body horizontal bounding box, never sticking farther left or right, so every cell has exactly the same framing and scale. Phase 1: near leg forward/far leg back; phase 2: near leg passing under hip/far knee lifting; phase 3: far leg forward/near leg back; phase 4: far leg passing under hip/near knee lifting. Both shoe soles touch one common horizontal baseline across the four cells. Leave uninterrupted pure magenta vertical gutters at 25%, 50%, 75% canvas width. All four full figures including tools must remain inside their own cells. Exactly four equal columns, one row, 8:3 aspect ratio.\n",
+  "original_tool_path": "/workspace/generated_images/exec-b2905ff7-0029-4c89-8da6-6cb477783bbc.png",
+  "references": [
+    {
+      "path": "/workspace/generated_images/exec-0d14a4e5-76d5-4f60-80cf-0aa8fd8b3d6b.png",
+      "sha256": "9527403a399bbf5f9d323565ea782f9d79da5bd90038f6eff85a6725d373f91c"
+    }
+  ],
+  "raw_sha256": "046da15df4dea6657fa59e1e883da4ff00f2fc770ab0461209c138f16c44e9ae",
+  "raw_size": [
+    2048,
+    768
+  ],
+  "pixel_sha256": "ab4ccfd842f893e2dab6b0cff2a1850e49a7a68a9b75320943b287e1bce43ea8",
+  "pixel_size": [
+    128,
+    48
+  ],
+  "frames": 4
+}

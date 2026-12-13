@@ -1,0 +1,26 @@
+{
+  "id": "tower_lightning_evo",
+  "tool": "image_gen",
+  "pack": "totem",
+  "prompt_file": "art_drafts/codex_prompts_totem_2026-12-13.md",
+  "prompt_file_sha256": "2c751fbb1c22a673f598331069d1f9a2a9a97c83ff958d1d8caec2835740c60b",
+  "prompt": "Canvas aspect ratio 2:3. Generate one clean high-resolution illustration, not already pixelated.\nThe upgraded version of that totem, taller, more ornate, with gold trim and brighter colors: wider copper antlers holding a round crackling yellow and white orb between them. The top of the totem is clearly visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "original_tool_path": "/workspace/generated_images/exec-0bc42f11-f02d-4a96-84c0-e55bee65eb33.png",
+  "references": [
+    {
+      "path": "/workspace/sparcode-monster-game/art_drafts/codex_followups_2026-12-13/totem/source/tower_lightning.png",
+      "sha256": "0801c457c9f7bdd23f5a798dd6724d9a3b5cdce9a788c30ca84b129af8f63068"
+    }
+  ],
+  "raw_sha256": "8eb0f698a23294193749f25c2e2044495a5b543ee844916224d52b638ae1e937",
+  "raw_size": [
+    1024,
+    1536
+  ],
+  "pixel_sha256": "519d58ab65cf8d349c072ab3c623a6f6d8da7d54979bb252dfac00150a7c36d3",
+  "pixel_size": [
+    32,
+    48
+  ],
+  "frames": 1
+}

@@ -1,0 +1,21 @@
+{
+  "id": "worker_lumberjack",
+  "tool": "image_gen",
+  "pack": "extra",
+  "prompt_file": "art_drafts/codex_prompts_v2_extra_2026-12-12.md",
+  "prompt_file_sha256": "be6153ff5c193b73f367f8c8129a9edff07219368f139698f141e7f787bd8762",
+  "prompt": "Canvas aspect ratio 8:3. Generate one clean high-resolution illustration, not already pixelated.\nCharacter sprite of a lumberjack in a green plaid shirt, carrying a big axe over the shoulder. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 4 poses of the same character side by side in 4 equal columns, left to right: walk 1, walk 2, walk 3, walk 4. Every column is the same size, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nKeep the four character cells fully separated by wide pure-magenta gutters. No labels or floor lines. Animate a real walking cycle: alternating front/back legs, bent passing legs, consistent face and carried tool.",
+  "original_tool_path": "/workspace/generated_images/exec-52ccac6a-2ae1-4053-90c6-9735ff62eeea.png",
+  "references": [],
+  "raw_sha256": "3462f0eb49b78666071a45b45af220b7ca678020611b6895a81f86830d2978f1",
+  "raw_size": [
+    2048,
+    768
+  ],
+  "pixel_sha256": "76c0b4827c053caeee2125cef51e362eed4c80fbb98a1da36124dfe326a0f3cb",
+  "pixel_size": [
+    128,
+    48
+  ],
+  "frames": 4
+}

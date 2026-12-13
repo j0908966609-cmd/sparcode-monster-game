@@ -1,0 +1,21 @@
+{
+  "id": "tower_lightning",
+  "tool": "image_gen",
+  "pack": "totem",
+  "prompt_file": "art_drafts/codex_prompts_totem_2026-12-13.md",
+  "prompt_file_sha256": "2c751fbb1c22a673f598331069d1f9a2a9a97c83ff958d1d8caec2835740c60b",
+  "prompt": "Canvas aspect ratio 2:3. Generate one clean high-resolution illustration, not already pixelated.\nA short carved totem pole standing on a small square wooden base, made to be fixed on the deck of a giant beast's back: a tall wooden pole topped by a carved stag head whose antlers are copper rods, one small yellow spark between the antler tips. The top of the totem is clearly visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "original_tool_path": "/workspace/generated_images/exec-ce65b5e5-2058-404c-acd5-d0a9c8c5c4fb.png",
+  "references": [],
+  "raw_sha256": "0801c457c9f7bdd23f5a798dd6724d9a3b5cdce9a788c30ca84b129af8f63068",
+  "raw_size": [
+    1024,
+    1536
+  ],
+  "pixel_sha256": "34e63043d918b35e66995aa81a0b93a834a0394d97732cf6d0c176a246446ced",
+  "pixel_size": [
+    32,
+    48
+  ],
+  "frames": 1
+}

@@ -1,0 +1,26 @@
+{
+  "id": "tower_frost_evo",
+  "tool": "image_gen",
+  "pack": "totem",
+  "prompt_file": "art_drafts/codex_prompts_totem_2026-12-13.md",
+  "prompt_file_sha256": "2c751fbb1c22a673f598331069d1f9a2a9a97c83ff958d1d8caec2835740c60b",
+  "prompt": "Canvas aspect ratio 2:3. Generate one clean high-resolution illustration, not already pixelated.\nThe upgraded version of that totem, taller, more ornate, with gold trim and brighter colors: a crown of sharp ice spikes around the owl head and a large pale blue crystal on top. The top of the totem is clearly visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "original_tool_path": "/workspace/generated_images/exec-410e7eed-a825-4a3d-aa5a-71f010a49288.png",
+  "references": [
+    {
+      "path": "/workspace/sparcode-monster-game/art_drafts/codex_followups_2026-12-13/totem/source/tower_frost.png",
+      "sha256": "99165588c3998d6473d113739d7b520d2c5460c19d5fe04fe926b11f29d5fecf"
+    }
+  ],
+  "raw_sha256": "8fc4ff8240b8a5a7e16a81b441cfe72d0e94366186725a0a76cfe6fe8f6c1d34",
+  "raw_size": [
+    1024,
+    1536
+  ],
+  "pixel_sha256": "46bb044484c6c505e726eef2268d90a65cbd00572f57cb9256f1784fe5047fb6",
+  "pixel_size": [
+    32,
+    48
+  ],
+  "frames": 1
+}
