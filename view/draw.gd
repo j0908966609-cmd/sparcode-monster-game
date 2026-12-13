@@ -275,7 +275,7 @@ static func decor(g: Game, view: Rect2) -> void:
 	for t in bigs:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
 		if t[4] == TREE:
 			tufts(g, t[1] + Vector2(0, 18), absi(hash(Vector2i(t[1]))))
-	var shade := Color(0.02, 0.05, 0.12, 0.24 * (1.0 - Units.dark))
+	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
 	for t in bigs:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
 		if t[4] == TREE:
 			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
@@ -307,7 +307,7 @@ static func grass(g: Game, view: Rect2, much := 1.0) -> void:
 
 
 # 樹腳下長一兩叢草, 樹看起來是長在地上的, 不是貼上去的
-const TREE_SHADOW := 1.5  # 樹影比一般影子深 (樹冠厚, 凱昀 12/13: 草在樹影裡要看得出變暗)
+const TREE_SHADOW := 1.0  # 樹影和一般影子一樣深 (凱昀 12/13: 1.5 太黑; 樹下的草和小物件先畫, 被樹影蓋到自然變暗)
 
 
 static func tufts(g: Game, foot: Vector2, k: int) -> void:
