@@ -272,16 +272,17 @@ static func decor(g: Game, view: Rect2) -> void:
 			Sprites.cast(g, t[2], t[1], false, Units.dark)
 	for t in smalls:
 		Sprites.put(g, t[2], t[1], false, t[3])
-	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
+	for t in bigs:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
+		if t[4] == TREE:
+			tufts(g, t[1] + Vector2(0, 18), absi(hash(Vector2i(t[1]))))
+	var shade := Color(0.02, 0.05, 0.12, 0.24 * (1.0 - Units.dark))
 	for t in bigs:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
 		if t[4] == TREE:
 			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
 	for t in bigs:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
-		Sprites.cast(g, t[2], t[1], false, Units.dark)  # 不翻面: 葉子的高光在左上
+		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
 	for t in bigs:
 		Sprites.put(g, t[2], t[1], false, t[3])
-		if t[4] == TREE:
-			tufts(g, t[1] + Vector2(0, 18), absi(hash(Vector2i(t[1]))))
 
 
 # 王國平原地上一叢一叢的草和小花 (凱昀 12/12: 草還太少): Codex V2 的小草圖, 很密, 一塊多一塊少 (照大格子決定這一帶的密度)
@@ -306,6 +307,9 @@ static func grass(g: Game, view: Rect2, much := 1.0) -> void:
 
 
 # 樹腳下長一兩叢草, 樹看起來是長在地上的, 不是貼上去的
+const TREE_SHADOW := 1.5  # 樹影比一般影子深 (樹冠厚, 凱昀 12/13: 草在樹影裡要看得出變暗)
+
+
 static func tufts(g: Game, foot: Vector2, k: int) -> void:
 	var set := Sprites.GRASS_V2
 	for i in 2 + k / 3 % 2:  # 凱昀 12/12: 樹旁邊多一點草

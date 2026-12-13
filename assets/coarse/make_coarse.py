@@ -1,7 +1,7 @@
 # 凱昀 12/12: 場景、怪、武器特效的像素要一樣粗 -> 每 2×2 合成 1 格 (「保留外框」: 格子裡有深色外框就留外框, 不然取最多的顏色),
 # 再放大回原大小存到這個資料夾。原圖 (assets/v2) 不動; 遊戲載入時有這裡的檔就用這裡的 (view/sprites.gd setup)。
 # 用法 (在專案資料夾): python assets/coarse/make_coarse.py      要 Pillow、numpy
-# 哪些圖要粗: view/sprites.gd 的 SHEETS 裡 v2_ 開頭、不是 KEEP_FINE 的 (人物、救回來的人、塔、圖示、道具); KEEP_FINE 的只換外框顏色。
+# 哪些圖要粗: view/sprites.gd 的 SHEETS 裡 v2_ 開頭、不是 KEEP_FINE 的 (現在是空的: 全部都粗); KEEP_FINE 的只換外框顏色。
 # Gemini 的 g_ 圖 (木桶、陶罐、草叢…): 先拿掉烤在圖上的半透明軟影子 (遊戲改畫和其他東西一樣的像素影子), 再一樣粗化。
 import re, os
 import numpy as np

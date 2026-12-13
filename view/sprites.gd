@@ -682,7 +682,7 @@ static func crisp(tex: Texture2D) -> CanvasTexture:
 # 畫面上一格像素變 2 倍大, 範圍和大小都不變。人物、怪、塔、特效、圖示不粗化 (32×48 的人砍半臉和裝備會糊掉);
 # 凱昀 12/12: 場景的東西 (含 Gemini 的 g_ 圖、寶箱、牢籠) 和影子都要一樣粗
 const CHUNK := 2
-const KEEP_FINE := ["v2_hero", "v2_npc", "v2_tower", "v2_icon", "v2_pickup", "v2_orb"]  # 凱昀 12/12: 怪、頭目、武器特效也粗
+const KEEP_FINE := []  # 凱昀 12/13: 人物、塔、圖示、道具也一樣粗, 全部同樣大的像素
 const COARSE_DIR := "res://assets/coarse/%s.png"  # 先算好的粗圖 (保留外框; assets/coarse/make_coarse.py), 沒有才在載入時用最近點粗化
 
 
@@ -804,7 +804,7 @@ static var alphas := {}  # 每張圖的剪影 (只看透明度)
 static var shadows := {}  # 算好的像素影子: "圖_第幾格_翻不翻" -> [圖, 左上角離腳底多遠]
 
 
-static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0) -> void:
+static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0, deep := 1.0) -> void:
 	if img.is_empty() or baked(img) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
 		return
 	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), int(overhead)]
@@ -813,7 +813,7 @@ static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dar
 	var s: Array = shadows[key]
 	var size := dims(img)
 	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
-	g.draw_texture(s[0], foot + s[1], Color(SHADOW, SHADOW.a * (1.0 - dark)))
+	g.draw_texture(s[0], foot + s[1], Color(SHADOW, minf(SHADOW.a * deep, 0.8) * (1.0 - dark)))
 
 
 # 一格圖的像素影子: 每個不透明的點, 離腳底高 h 就往右移 SUN.x × h、往下 SUN.y × h, 落在整數格子上 (一格一格的, 不是糊的);
