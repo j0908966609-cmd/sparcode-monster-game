@@ -14,6 +14,7 @@ const TILES := 32  # 草地一大塊是幾格 × 幾格
 const SIZE := TILES * CELL  # 草地一大塊的邊長 (圖上的像素); 路也是這麼長一段
 const PATH_H := 54  # 路的寬度 (圖上的像素)
 const PATH_Y := 22.0  # 路的上緣在巨獸中心下面多遠 (畫面像素); 巨獸的腳踩在路中間
+const VENT_SIZE := Vector2(D.VENT_REACH * 2.4, D.VENT_REACH * 1.6)  # 火裂縫圖畫在畫面上多大
 const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
 # 王國平原的草地和泥土路 (凱昀: 示範地圖的美術, assets/field/make_plains.py 產生); 圖不在就照舊用 V2 拼
 const PLAINS_GRASS := "res://assets/field/plains_grass.png"  # SIZE x SIZE, 四邊接得起來, 原尺寸畫 (和 V2 一樣)
@@ -110,9 +111,12 @@ static func ready(map: String) -> bool:
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
 			path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
 		var pool := image_of("v2_mud_pool")
-		mud_tex = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(pool))) if pool != null else Sprites.crisp(ImageTexture.create_from_image(make_mud()))
+		mud_tex = Sprites.crisp(ImageTexture.create_from_image(pool)) if pool != null else Sprites.crisp(ImageTexture.create_from_image(make_mud()))
 		var vent := image_of("v2_ash_vent")
-		vent_tex = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(vent))) if vent != null else null
+		if vent != null:  # 凱昀 12/13: 地面一格要和物件一樣 2×2 -> 縮成畫面大小的一半, 畫的時候剛好放大 2 倍
+			vent = vent.duplicate()
+			vent.resize(roundi(VENT_SIZE.x / 2.0), roundi(VENT_SIZE.y / 2.0), Image.INTERPOLATE_NEAREST)
+		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
 		grass_px = SIZE
 		if plains:
 			var g_img := image_at(PLAINS_GRASS)
@@ -568,8 +572,7 @@ static func vents(g: Game, view: Rect2) -> void:
 			continue
 		var seed := v.x * 0.013 + v.y * 0.007
 		if vent_tex != null:  # V2 的火裂縫圖, 拉成範圍那麼大; 上面的紅光、火舌照畫
-			var size := Vector2(D.VENT_REACH * 2.4, D.VENT_REACH * 1.6)
-			g.draw_texture_rect(vent_tex, Rect2((v - size / 2.0).round(), size), false)
+			g.draw_texture_rect(vent_tex, Rect2((v - VENT_SIZE / 2.0).round(), VENT_SIZE), false)
 		else:
 			g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
 			g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
