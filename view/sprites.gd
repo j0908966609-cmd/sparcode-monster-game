@@ -852,10 +852,9 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - (h - 2))]  # 粗的圖影子也一樣粗
 
 
-# 凱昀 12/12: 太陽也可以在正上方 -> 影子在東西正下方: 整個剪影上下壓扁成 OVERHEAD 倍, 三成在腳底以上、七成在腳底下面,
-# 一塊實心、邊緣一格一格 (和人、怪腳下的像素橢圓影同一個方向)。回傳格式和 shadow_of 一樣
+# 凱昀 12/12: 太陽也可以在正上方 -> 影子在東西正下方: 整個剪影上下壓扁成 OVERHEAD 倍, 上下顛倒往腳底下面倒,
+# 凱昀 12/13: 影子的樹幹要接著樹幹 (腳底那排貼著腳底), 樹梢在最下面。一塊實心、邊緣一格一格。回傳格式和 shadow_of 一樣
 const OVERHEAD := 0.34
-const OVERHEAD_UP := 0.3  # 影子有幾成在腳底以上
 static var overhead := true  # false: 用斜的影子 (shadow_of)
 
 
@@ -871,14 +870,13 @@ static func overhead_of(src: Image, rect: Rect2, flip: bool, big_px := false) ->
 	var top: int = rows[0]
 	var foot: int = rows[-1]
 	var tall := roundi((foot - top) * OVERHEAD) + 1
-	var above := roundi(tall * OVERHEAD_UP)  # 腳底以上那段大多被東西本身蓋住, 影子主要露在腳底下面
 	var out := Image.create(w, tall + 1, false, Image.FORMAT_RGBA8)
 	for y in range(top, foot + 1):
-		var ny := roundi((y - top) * OVERHEAD)
+		var ny := roundi((foot - y) * OVERHEAD)  # 顛倒: 腳底那排在影子最上面
 		for x in w:
 			if src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5:
 				out.set_pixel(w - 1 - x if flip else x, ny, Color.WHITE)
-	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - above - (h - 2))]
+	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - 1 - (h - 2))]  # 影子第一排貼著腳底 (往上一格蓋住接縫)
 
 
 # 沿著圖的外形描一圈邊 (精英的金邊、滿級塔): 把剪影往八個方向各移 thick 畫一次, 再由呼叫的人把圖畫在上面
