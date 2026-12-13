@@ -1,0 +1,21 @@
+{
+  "id": "shot_frost",
+  "tool": "image_gen",
+  "pack": "extra",
+  "prompt_file": "art_drafts/codex_prompts_v2_extra_2026-12-12.md",
+  "prompt_file_sha256": "be6153ff5c193b73f367f8c8129a9edff07219368f139698f141e7f787bd8762",
+  "prompt": "Canvas aspect ratio 1:1. Generate one clean high-resolution illustration, not already pixelated.\nA pale blue ice shard flying to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to only 16×16 pixels: draw one bold silhouette with 2 or 3 big color areas and no small details. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "original_tool_path": "/workspace/generated_images/exec-05dbd1cb-30e8-48b5-bf03-bf1714b2529c.png",
+  "references": [],
+  "raw_sha256": "09936334bc5d4256905cc3e79232c62009330722838defca14b239ba6ebdfb4a",
+  "raw_size": [
+    1254,
+    1254
+  ],
+  "pixel_sha256": "2ca07b803eb9c3de8c46ea8f8611ad5714d782709da0a511201f77f468bbf2f1",
+  "pixel_size": [
+    16,
+    16
+  ],
+  "frames": 1
+}

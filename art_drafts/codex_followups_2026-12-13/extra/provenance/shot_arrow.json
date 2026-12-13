@@ -1,0 +1,21 @@
+{
+  "id": "shot_arrow",
+  "tool": "image_gen",
+  "pack": "extra",
+  "prompt_file": "art_drafts/codex_prompts_v2_extra_2026-12-12.md",
+  "prompt_file_sha256": "be6153ff5c193b73f367f8c8129a9edff07219368f139698f141e7f787bd8762",
+  "prompt": "Canvas aspect ratio 1:1. Generate one clean high-resolution illustration, not already pixelated.\nA single wooden arrow with grey feathers flying to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to only 16×16 pixels: draw one bold silhouette with 2 or 3 big color areas and no small details. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nCRITICAL ORIENTATION: The arrow shaft is exactly horizontal across the canvas at y=50 percent: grey feathered tail at x=8 percent on the LEFT, pointed grey iron head at x=92 percent on the RIGHT. Absolutely no diagonal tilt; both ends have the same vertical center. Show the top surfaces by shading, not by slanting the shaft. A simple single right-facing arrow, one shaft, one tip, 1:1 square canvas, pure magenta everywhere outside the arrow.\n",
+  "original_tool_path": "/workspace/generated_images/exec-ee26b8fd-e76f-4c54-bae2-e7f0c77a9763.png",
+  "references": [],
+  "raw_sha256": "f931fb6c6852307ec55a8d008b808d25d597e1acb4c7fa23775da5a3849adaf7",
+  "raw_size": [
+    1254,
+    1254
+  ],
+  "pixel_sha256": "542ca8ca112f1e6905986f61c286b303a784b5360ee770b736c4f8213181c153",
+  "pixel_size": [
+    16,
+    16
+  ],
+  "frames": 1
+}

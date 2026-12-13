@@ -1,0 +1,21 @@
+{
+  "id": "tower_frost",
+  "tool": "image_gen",
+  "pack": "totem",
+  "prompt_file": "art_drafts/codex_prompts_totem_2026-12-13.md",
+  "prompt_file_sha256": "2c751fbb1c22a673f598331069d1f9a2a9a97c83ff958d1d8caec2835740c60b",
+  "prompt": "Canvas aspect ratio 2:3. Generate one clean high-resolution illustration, not already pixelated.\nA short carved totem pole standing on a small square wooden base, made to be fixed on the deck of a giant beast's back: a pale blue-grey stone pole topped by a carved owl face with big round eyes, short icicles hanging from it, a small pale blue crystal on top. The top of the totem is clearly visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "original_tool_path": "/workspace/generated_images/exec-051c3d36-0ca2-4c4a-8921-2dffc077a4d0.png",
+  "references": [],
+  "raw_sha256": "99165588c3998d6473d113739d7b520d2c5460c19d5fe04fe926b11f29d5fecf",
+  "raw_size": [
+    1024,
+    1536
+  ],
+  "pixel_sha256": "e48d8b20b136a641a6f4fea16e7684bc37fad9e2e198dbd927edd94864cc090d",
+  "pixel_size": [
+    32,
+    48
+  ],
+  "frames": 1
+}

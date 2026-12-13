@@ -1,0 +1,21 @@
+{
+  "id": "tower_poison",
+  "tool": "image_gen",
+  "pack": "totem",
+  "prompt_file": "art_drafts/codex_prompts_totem_2026-12-13.md",
+  "prompt_file_sha256": "2c751fbb1c22a673f598331069d1f9a2a9a97c83ff958d1d8caec2835740c60b",
+  "prompt": "Canvas aspect ratio 2:3. Generate one clean high-resolution illustration, not already pixelated.\nA short carved totem pole standing on a small square wooden base, made to be fixed on the deck of a giant beast's back: a twisted dark wood pole topped by a carved toad face, a small clay pot of bubbling sickly green liquid on its head. The top of the totem is clearly visible. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "original_tool_path": "/workspace/generated_images/exec-bf8876a2-ea1b-45ce-9e1b-902cd87e29e8.png",
+  "references": [],
+  "raw_sha256": "68caed5150eaa49657260999ad8d4bf6b9967d4dca1a45ad8d30a4b5c6f4571a",
+  "raw_size": [
+    1024,
+    1536
+  ],
+  "pixel_sha256": "8023e93fe87284ea9e1a9ceaeadcdd45bf52b647ace3a18361de80abb0334e76",
+  "pixel_size": [
+    32,
+    48
+  ],
+  "frames": 1
+}

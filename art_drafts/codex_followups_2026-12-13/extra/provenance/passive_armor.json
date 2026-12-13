@@ -1,0 +1,21 @@
+{
+  "id": "passive_armor",
+  "tool": "image_gen",
+  "pack": "extra",
+  "prompt_file": "art_drafts/codex_prompts_v2_extra_2026-12-12.md",
+  "prompt_file_sha256": "be6153ff5c193b73f367f8c8129a9edff07219368f139698f141e7f787bd8762",
+  "prompt": "Canvas aspect ratio 1:1. Generate one clean high-resolution illustration, not already pixelated.\nA round wooden shield with an iron rim and an iron boss in the middle. Seen from above at about 45 degrees like the rest of the game, the item lies diagonally from bottom-left to top-right, centered. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+  "original_tool_path": "/workspace/generated_images/exec-4e6a1eec-5ba4-4307-91b9-40e012224be1.png",
+  "references": [],
+  "raw_sha256": "2bf04979f35f81d361a5f510c811d0b54a162a418a0a544151029b4a8448cb50",
+  "raw_size": [
+    1254,
+    1254
+  ],
+  "pixel_sha256": "f1c9a6306907ec679f3424a8be8f7a6a014c40cd257e623d13999ff01e1857d9",
+  "pixel_size": [
+    32,
+    32
+  ],
+  "frames": 1
+}

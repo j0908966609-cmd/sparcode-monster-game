@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-13",
+  "assets": 44,
+  "frames": 59,
+  "colors": 95,
+  "converter": "art_drafts/codex_convert.py",
+  "converter_sha256": "457b30c71c541b560349d07a3389a9137c96fba70bca32940465ba9616d8b3ea",
+  "runtime_replacement": false,
+  "totem_status": "independent candidates; decision pending",
+  "items": [
+    {
+      "pack": "extra",
+      "id": "passive_power",
+      "raw_sha256": "23a334b697c38558fae4ba95e7d422724ec709ca839b05a6d3dcf3466b788d50",
+      "pixel_sha256": "a9ff50dbca43b3fabf9883243f35b623106e9a2c363904ce9312b23283aa9376"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_speed",
+      "raw_sha256": "3f66cf4faec5a8fa01e7639218311b50e95c690c12800d555568e1b7486495b4",
+      "pixel_sha256": "5d892bcb6f93f62f4852d1f27ec89473ab155e7822a1225b4e20cbf5853b2ae8"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_magnet",
+      "raw_sha256": "8c2d9b008199da3ac803e7b66f72d2fd87c9f8bb62dcdd6d223fb86a6cd77b8f",
+      "pixel_sha256": "9394339ed3be3bc7f9f573f27a40de5e56e8ac07c0042e7846d59a8fa534f1b6"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_armor",
+      "raw_sha256": "2bf04979f35f81d361a5f510c811d0b54a162a418a0a544151029b4a8448cb50",
+      "pixel_sha256": "f1c9a6306907ec679f3424a8be8f7a6a014c40cd257e623d13999ff01e1857d9"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_haste",
+      "raw_sha256": "2ea20af26522111b843c476720259d89979de083ef4c5f961e4ca2cfb94f1ede",
+      "pixel_sha256": "b4476140d4fd368df872a14a9600963be1303c8e14fde9d68b3dbd0d1a153ea6"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_regen",
+      "raw_sha256": "86b2d984b16c0898e5e0b038ff72b4a416c52228170f72e667c91d60d537ca5d",
+      "pixel_sha256": "7cf84aba6933c95189c187fd1a75afe6001d53dfb030f9bb5db33b32558dda18"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_vigor",
+      "raw_sha256": "8d21c3d211bdf7b1422f7860d612db1936622162deabe9182c6d2463fd803d97",
+      "pixel_sha256": "c0b1b0f2319e831f8a8c70b418201d743ddcc62e6ae5d68bf2992dc97b198a5a"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_focus",
+      "raw_sha256": "e65a8fa451ec08ca43d27c1cecd075d1a531ff29791df3768cd7d5ca916d1753",
+      "pixel_sha256": "50bce900f98942928219369c83a14b3a2c5eb8f26801c1061fe797899ebf4475"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_tower",
+      "raw_sha256": "2ff10e4671916ec8b40cb6911b3b2b5ba45b3705aa7e1644668e94540a9a1f62",
+      "pixel_sha256": "efd1361e983870f3bf6d6b388ebdc32caf751c371bdbdeacaba8c36020b987b5"
+    },
+    {
+      "pack": "extra",
+      "id": "passive_guard",
+      "raw_sha256": "8cc07a98e2da55959726087141a73073d4ad6332a1ecd3088ef1883d98258b7f",
+      "pixel_sha256": "ad0c53af50ed6a33d9492bb10cf8631f49a0be3140ea5cfe44b5e2f7ac8ad4f4"
+    },
+    {
+      "pack": "extra",
+      "id": "meta_tough",
+      "raw_sha256": "fa1c7c41ed74cf13606b117fea17a23a3b14c2d1ae526a2f8b0f1d372cfeea54",
+      "pixel_sha256": "e1e6c6e5f2d436499966793f81a7b8247517896ab28d7a18cf8151e6cc88f44a"
+    },
+    {
+      "pack": "extra",
+      "id": "meta_claw",
+      "raw_sha256": "eca70cb60997bd1d77c142cc680e5f284b9403c2ef7be454fe8a26621f256c33",
+      "pixel_sha256": "0e35cd5916caa0fcf0a97c7b8e3daa3c244e6e7a6c38c0edf5e3159983f31336"
+    },
+    {
+      "pack": "extra",
+      "id": "meta_plate",
+      "raw_sha256": "0034292f8992c617a8a5438b7d211345dd1783a984a09b76b68f2111c0ec1979",
+      "pixel_sha256": "e567d560fa2a5a91424c6203bb252e9755c44facd7a13e0ea4b19610748df8fc"
+    },
+    {
+      "pack": "extra",
+      "id": "meta_store",
+      "raw_sha256": "e500e971258795ae5b9358a87aded3876b1e2da9768a8fd9dc0b2d04add541bc",
+      "pixel_sha256": "3642e04c709c9a91aa14d0315dfdd2e6d88371f530d84ec734253f7a7a79d833"
+    },
+    {
+      "pack": "extra",
+      "id": "meta_scent",
+      "raw_sha256": "33ff4609b46f3391116da4561c5a8dd94995eea4fde84b3234dd4ce8b580d3d5",
+      "pixel_sha256": "93860a15201c8d2c5283b97b893a96e59ccad46c8e211794f057cbe8229fad2d"
+    },
+    {
+      "pack": "extra",
+      "id": "meta_reroll",
+      "raw_sha256": "577bbaf8fabb382b2194b67111bd3c6eb5e1d6580a20f2b0fcf7a55f85607411",
+      "pixel_sha256": "5e4eb23683b6b692b4ab2e29eac4fde70038471073c4a97c28f2157c41528d1c"
+    },
+    {
+      "pack": "extra",
+      "id": "work_repair",
+      "raw_sha256": "90a3b560d6d075cbe9601f614e60bafd3182545e89667bf1f5061d1b1f6b8528",
+      "pixel_sha256": "93176eb5e11324d682a9af3e73c819cfc43a4bdc464779f0e6b990e1a751d3b5"
+    },
+    {
+      "pack": "extra",
+      "id": "work_rail",
+      "raw_sha256": "2ea636fcc649d56e821bf63e3b2808f40eced11d9ed8aeb12c27ec8c035163b9",
+      "pixel_sha256": "30a9e353c4b4ec4252af28a366b2b1a5050e42c8d4bad858d25c03ab8e06a915"
+    },
+    {
+      "pack": "extra",
+      "id": "work_slot",
+      "raw_sha256": "51eea378dfd2c09b40258acf34aab1108032baeb2e5116e43943563fbc65683f",
+      "pixel_sha256": "49fc955e33e1373f8219debe50f7ac1ba8b6df5530f92bea9585c83537c2909b"
+    },
+    {
+      "pack": "extra",
+      "id": "worker_farmer",
+      "raw_sha256": "8804fd46f90141f19c52d66c7501f1f61450a0778234fb9fc085d77f49a225b9",
+      "pixel_sha256": "b2e3249018e1143f040c974fb56661ba414eeb36f4b2e5ae002158ae28485f5b"
+    },
+    {
+      "pack": "extra",
+      "id": "worker_miner",
+      "raw_sha256": "046da15df4dea6657fa59e1e883da4ff00f2fc770ab0461209c138f16c44e9ae",
+      "pixel_sha256": "ab4ccfd842f893e2dab6b0cff2a1850e49a7a68a9b75320943b287e1bce43ea8"
+    },
+    {
+      "pack": "extra",
+      "id": "worker_craftsman",
+      "raw_sha256": "fde9e2c95dbed9974cbed9d9bb359895bb090232260c4ec6bd3cf8c12a8bba64",
+      "pixel_sha256": "95d228afc25d1b72919865896920c1bdbb8d34c31571324f85ce31c7eae5c09e"
+    },
+    {
+      "pack": "extra",
+      "id": "worker_lumberjack",
+      "raw_sha256": "3462f0eb49b78666071a45b45af220b7ca678020611b6895a81f86830d2978f1",
+      "pixel_sha256": "76c0b4827c053caeee2125cef51e362eed4c80fbb98a1da36124dfe326a0f3cb"
+    },
+    {
+      "pack": "extra",
+      "id": "worker_quarryman",
+      "raw_sha256": "7efca8bec6f50d24a3790f518b96b8bd96d3aa26a51296d5bf1a8e7b0f20079e",
+      "pixel_sha256": "8f7ba21c4907a7f6675a6d0f27a27266d9d0b26c4354e101f8c4e80cd04b0de8"
+    },
+    {
+      "pack": "extra",
+      "id": "shot_arrow",
+      "raw_sha256": "f931fb6c6852307ec55a8d008b808d25d597e1acb4c7fa23775da5a3849adaf7",
+      "pixel_sha256": "542ca8ca112f1e6905986f61c286b303a784b5360ee770b736c4f8213181c153"
+    },
+    {
+      "pack": "extra",
+      "id": "shot_cannon",
+      "raw_sha256": "6911979935ef2ff915b95721f03cc50b679a59987136b54215f8a52d3875a743",
+      "pixel_sha256": "c2ecd5c1baf6e6a4ecfd72e4fc1c7f0a9021493a43a7a9693e2580e38ddb61d9"
+    },
+    {
+      "pack": "extra",
+      "id": "shot_frost",
+      "raw_sha256": "09936334bc5d4256905cc3e79232c62009330722838defca14b239ba6ebdfb4a",
+      "pixel_sha256": "2ca07b803eb9c3de8c46ea8f8611ad5714d782709da0a511201f77f468bbf2f1"
+    },
+    {
+      "pack": "extra",
+      "id": "shot_lightning",
+      "raw_sha256": "b521db2c42796fcf01360dbf942792e6270d1b93cd3bdd0d8e81e2af645d3d60",
+      "pixel_sha256": "3958bdf1a5420a98578019c8fd627164bd610f0286f508251e7795cec5531e7a"
+    },
+    {
+      "pack": "extra",
+      "id": "shot_poison",
+      "raw_sha256": "9bd5268163c3a419eebb27b64d5fbdf6674ed99136253c276a361a5d3b8d57cb",
+      "pixel_sha256": "d14376874844e4404a1f0eb0072f6b4890fa5adbcb24a88d42c33b16781ad6bd"
+    },
+    {
+      "pack": "extra",
+      "id": "shot_heal",
+      "raw_sha256": "d6027cd618783f57346bf1c912f00af4afdc98f1b8c8ef12228338c32cbbdd54",
+      "pixel_sha256": "95903824dcf82b747f993004415dec4dd06050c9f079cfa470677f7e47b5a7ff"
+    },
+    {
+      "pack": "extra",
+      "id": "enemy_acid",
+      "raw_sha256": "fd53ce366ca045ffdbad988ee289c1ad18914c3222a8bf7d5c021d890ef3898a",
+      "pixel_sha256": "ce5d1d39aff7b7993d80cbd45e203262e8e4f6785954587511112a344bb0e2d0"
+    },
+    {
+      "pack": "extra",
+      "id": "enemy_rock",
+      "raw_sha256": "38c8d16125b50ed1be4e66cd9844f57b549296575c4501a46fcc872d775e6447",
+      "pixel_sha256": "781edb5d6a95abf67648c1e20da938c0958191ed50665323d55285c3a2bbac4f"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_arrow",
+      "raw_sha256": "9788c18e0714c8b7d234706bd6594441222026149075aa87b6474684102a9271",
+      "pixel_sha256": "f0e6a623a8282374ada346c1c49ca5e30f2cba0c664020e98b183f5d53ec5190"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_arrow_evo",
+      "raw_sha256": "2c83b20cd9f110863b28f2a515dea67c1ad2a1bbb7cfa8706c89cd5feedd6f25",
+      "pixel_sha256": "72317f109f1397c1de0d65ec49d3f516e1a572b3356c0b5023e5b7968bfc32d4"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_cannon",
+      "raw_sha256": "55a305c59ef611b2c35855989f47a6c7fb100b40cc9f9208d84572650c012a15",
+      "pixel_sha256": "9606fb543603aca9bf41992359271a275a9238fbad013e7eca2c69586f82c36f"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_cannon_evo",
+      "raw_sha256": "eca6c246c5229c72220ff44b4a6161c3e41400bb5ef809166758839f8a9c2f52",
+      "pixel_sha256": "38dc4af2501a150beaeaba4c4239584b0f859df1b96c9b88252a9e05d5b8b88f"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_frost",
+      "raw_sha256": "99165588c3998d6473d113739d7b520d2c5460c19d5fe04fe926b11f29d5fecf",
+      "pixel_sha256": "e48d8b20b136a641a6f4fea16e7684bc37fad9e2e198dbd927edd94864cc090d"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_frost_evo",
+      "raw_sha256": "8fc4ff8240b8a5a7e16a81b441cfe72d0e94366186725a0a76cfe6fe8f6c1d34",
+      "pixel_sha256": "46bb044484c6c505e726eef2268d90a65cbd00572f57cb9256f1784fe5047fb6"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_lightning",
+      "raw_sha256": "0801c457c9f7bdd23f5a798dd6724d9a3b5cdce9a788c30ca84b129af8f63068",
+      "pixel_sha256": "34e63043d918b35e66995aa81a0b93a834a0394d97732cf6d0c176a246446ced"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_lightning_evo",
+      "raw_sha256": "8eb0f698a23294193749f25c2e2044495a5b543ee844916224d52b638ae1e937",
+      "pixel_sha256": "519d58ab65cf8d349c072ab3c623a6f6d8da7d54979bb252dfac00150a7c36d3"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_poison",
+      "raw_sha256": "68caed5150eaa49657260999ad8d4bf6b9967d4dca1a45ad8d30a4b5c6f4571a",
+      "pixel_sha256": "8023e93fe87284ea9e1a9ceaeadcdd45bf52b647ace3a18361de80abb0334e76"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_poison_evo",
+      "raw_sha256": "65891253156c758eb424f673118938a5558e2f0bf4cebc7d4f8e7f5bff00e86f",
+      "pixel_sha256": "488c96debe8e8edfedac1707799e7ac13226dbcca6efcdb2a061dd85c447593b"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_repair",
+      "raw_sha256": "48b56004271e370f619a81b132cd7108c68a714a0a25ce38d36ecb0ed9f3e92e",
+      "pixel_sha256": "a1da92ef0e63c92f9c23bbc9b0e80b833bec8e149ed00cbee3b0aab76bfe07c9"
+    },
+    {
+      "pack": "totem",
+      "id": "tower_repair_evo",
+      "raw_sha256": "ac1af64aeb32a37dbb02ce8d9f12e0fa795d5685f5bd351acb6eaebb0ce490bc",
+      "pixel_sha256": "07aee22cbe2839c8b729531c01a6c4c8128a4d4f1d83cc15cb83b2f96a2e1504"
+    }
+  ]
+}
