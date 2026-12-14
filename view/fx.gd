@@ -533,6 +533,7 @@ func land(s: Shot) -> void:
 			for i in (6 if s.big else 4):
 				emit(GLINT, s.to, Vector2.from_angle(randf() * TAU) * randf_range(40, 110), 0.3, 6.0, Color.WHITE if i % 2 == 0 else ICE)
 		"毒霧塔":
+			add_ring(s.to, 0.0, VENOM, 0.7, "毒地", 0.0)  # 地上留一灘毒 (沙子軒 #246 的圖), 慢慢淡掉
 			for i in 5:
 				emit(SHARD, s.to, Vector2.from_angle(randf() * TAU) * randf_range(50, 120) + Vector2(0, -80), 0.35, 5.0, VENOM)
 		"攻城蟲":
@@ -648,7 +649,7 @@ func axes(g: Game, now: float) -> void:
 func art(g: Game, id: String, big: bool, at: Vector2, size := Vector2.ZERO, angle := 0.0, color := Color.WHITE) -> bool:
 	if not Sprites.on:
 		return false
-	var tex := Sprites.sheet("v2_fx_" + id + ("_evo" if big else ""))
+	var tex := Sprites.sheet((id if id.begins_with("v2_") else "v2_fx_" + id) + ("_evo" if big else ""))  # v2_ 開頭: 直接是圖的名字
 	if tex == null:
 		return false
 	if size == Vector2.ZERO:
@@ -685,7 +686,7 @@ func draw_fly(g: Game, s: Shot) -> void:
 		"箭塔":
 			if s.big:
 				g.draw_line(at - dir * 56.0, at - dir * 20.0, Color(GOLD, 0.5), 4.0)
-			if not art(g, "crossbow", false, at - dir * 8.0, Vector2.ZERO, angle):  # 用 V2 的弩箭, 跟著方向轉
+			if not art(g, "v2_shot_arrow", false, at - dir * 8.0, Vector2(32, 32), angle):  # 沙子軒 #246 的箭 (朝右, 放大 2 倍), 跟著方向轉
 				g.draw_line(at - dir * 24.0, at + dir * 2.0, WOOD, 3.0)
 				g.draw_line(at - dir * 27.0, at - dir * 19.0, Color("e8e2d0"), 7.0)
 				spike(g, at, angle, 12.0, 6.0, GOLD if s.big else STEEL)
@@ -795,12 +796,12 @@ func draw_bolt(g: Game, s: Shot) -> void:
 		wide = 5.0
 		amp = 12.0
 	var frame := floorf(s.age / 0.04)
-	if s.tag == "落雷" or s.tag == "連鎖閃電":  # V2 的電: 拉成起點到終點那麼長, 每 0.04 秒左右翻一次 (閃爍); 外面那層光照畫
+	if s.tag == "落雷" or s.tag == "連鎖閃電" or s.tag == "雷塔":  # V2 的電: 拉成起點到終點那麼長, 每 0.04 秒左右翻一次 (閃爍); 外面那層光照畫
 		var d := s.to - s.from
-		var id := "thunder" if s.tag == "落雷" else "chain"
-		var tex := Sprites.sheet("v2_fx_" + id) if Sprites.on else null
+		var id: String = {"落雷": "thunder", "連鎖閃電": "chain"}.get(s.tag, "lightning")
+		var tex := Sprites.sheet("v2_shot_lightning" if id == "lightning" else "v2_fx_" + id) if Sprites.on else null  # 雷塔: 沙子軒 #246 的電 (橫的)
 		if tex != null:
-			var w := tex.get_size().x * (1.5 if s.big else 1.0) if id == "thunder" else tex.get_size().y * (1.5 if s.big else 1.0)
+			var w := tex.get_size().x * (1.5 if s.big else 1.0) if id == "thunder" else tex.get_size().y * (1.5 if s.big else 1.0) * (2.0 if id == "lightning" else 1.0)  # 雷塔的電 16 像素高: 放大 2 倍 (一格 2×2)
 			var flip := -1.0 if int(frame) % 2 == 1 else 1.0
 			var tint := Color("d8c4ff") if s.big else Color.WHITE
 			g.draw_line(s.from, s.to, Color(glow, 0.25 * fade), wide * 3.0)
@@ -988,7 +989,11 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 				spike(g, at + dir * r * 0.35, a, r * (0.6 if i % 2 == 0 else 0.4), 5.0 if b.big else 4.0, Color(1.0, 0.95, 0.65, 0.22 * fade))
 		"修補塔":  # 塔上一圈綠光
 			g.draw_arc(at + Vector2(0, -14), b.r * (0.3 + 0.7 * grow), 0, TAU, 20, Color(GOLD.lerp(HEAL, 0.6) if b.big else HEAL, fade), 3.0)
+			art(g, "v2_shot_heal", false, at + Vector2(0, -24.0 - 16.0 * grow), Vector2.ZERO, 0.0, Color(1, 1, 1, fade))  # 沙子軒 #246 的回血圖往上飄
 			dot(g, at + Vector2(0, -14), b.r * 0.5 * fade, Color(HEAL, 0.35 * fade))
+		"毒地":  # 毒霧塔打到的地上留一灘毒, 慢慢淡掉
+			if not art(g, "v2_shot_poison", false, at, Vector2.ZERO, 0.0, Color(1, 1, 1, fade)):
+				dot(g, at, 14.0, Color(VENOM, 0.4 * fade))
 		"治療者":
 			g.draw_arc(at, b.r * (0.4 + 0.6 * grow), 0, TAU, 36, Color(b.color, 0.8 * fade), 3.0)
 			dot(g, at, b.r * (0.4 + 0.6 * grow), Color(b.color, 0.1 * fade))

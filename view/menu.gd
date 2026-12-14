@@ -386,6 +386,8 @@ func refresh() -> void:
 		var lv: int = g.progress.lv.get(id, 0)
 		var maxed: bool = lv >= D.META[id].max
 		var row := line_of([[id, 56, UI.GOLD], ["%d/%d" % [lv, D.META[id].max], 48, UI.BRIGHT if maxed else UI.INK], [D.META[id].note, 290, UI.INK]])
+		row.add_child(icon(id, 32))
+		row.move_child(row.get_child(-1), 0)  # 圖示放在最前面
 		var b := small(row, "已滿級" if maxed else "%d 獸骨" % Meta.cost(g.progress, id), func() -> void:
 			g.buy(id)
 			refresh()

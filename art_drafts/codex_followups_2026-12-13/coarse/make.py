@@ -1,4 +1,5 @@
 # 凱昀 12/15: 沙子軒 #246 生的 44 張 (extra 32 + totem 12) 做成和遊戲一樣的粗像素 (每 2×2 一格、外框換棕色)。
+# 凱昀 12/15: 從 */pixel 再 2×2 合併太糊 -> 改從高解析原圖 (*/source) 直接縮成一半再放大 (make_coarse.from_source)。
 # 原圖 (*/pixel) 不動, 粗的存到這個資料夾的 extra/、totem/; preview.png 是左原圖、右粗化的對照 (放大 4 倍)。
 # 用法 (在專案資料夾): python art_drafts/codex_followups_2026-12-13/coarse/make.py      要 Pillow、numpy
 import importlib.util, pathlib
@@ -15,10 +16,9 @@ for pack in ['extra', 'totem']:
     (HERE / pack).mkdir(exist_ok=True)
     for f in sorted((HERE.parent / pack / 'pixel').glob('*.png')):
         a = np.asarray(Image.open(f).convert('RGBA')).copy()
-        h, w = a.shape[:2]
-        assert h % 2 == 0 and w % 2 == 0, f.name  # 全部偶數邊, 不用補
-        b = mc.rim(mc.coarse(a))
-        assert (b[::2, ::2] == b[1::2, 1::2]).all()  # 每 2×2 同色
+        b = mc.rim(a, 1) if a.shape[0] <= 16 else mc.from_source(f.stem, [pack])  # 16 像素高的投射物: 遊戲裡本來就放大 2 倍畫, 不再縮
+        assert b.shape == a.shape, f.name  # 和原本的成品一樣大
+        assert a.shape[0] <= 16 or (b[::2, ::2] == b[1::2, 1::2]).all()  # 每 2×2 同色 (16 像素高的投射物沒縮)
         Image.fromarray(b, 'RGBA').save(HERE / pack / f.name)
         pairs.append((a, b))
 
