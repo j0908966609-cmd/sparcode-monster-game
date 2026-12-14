@@ -39,6 +39,10 @@ static var hero_last := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 static var hero_step := [0.0, 0.0, 0.0, 0.0]  # 走了多遠 (換成步伐的相位)
 static var hero_walk := [0.0, 0.0, 0.0, 0.0]  # 0 = 站著, 1 = 在走 (中間慢慢過渡)
 static var last_frame := 0.0
+# 凱昀 12/15: 動作不要卡 -> 走路動畫照「真的走過多遠」換格 (往左、斜著走都往前播; 原本照座標算, 往左走會倒著播、斜走會停住)
+static var walked := {}  # key -> [上一幀的位置, 走過的距離]
+static var walked_now := {}  # 這一幀畫到的 (下一幀變成 walked; 沒畫到的就丟掉)
+static var npc_n := 0  # 這一幀畫到第幾個跟著走的人
 # 影子的方向: 白天太陽在左上方, 影子往右下偏一點; 天黑後主要的光是巨獸的燈, 影子改成背對巨獸往外拉長
 const SUN := Vector2(0.16, 0.05)  # 白天影子往右下偏多少 (乘上影子的大小)
 const LAMP_PUSH := 0.4  # 夜晚影子背對巨獸偏多少 (乘上影子的大小)
@@ -65,6 +69,17 @@ static func begin(time: float) -> void:
 	last_frame = time
 	now = time
 	hero_n = 0
+	npc_n = 0
+	walked = walked_now
+	walked_now = {}
+
+
+# 這個 key 走了多遠、這一幀有沒有在走: [距離, 有沒有動]。start: 第一次看到時從哪個相位開始 (每隻錯開)
+static func walked_by(key: Variant, p: Vector2, start := 0.0) -> Array:
+	var last: Array = walked.get(key, walked_now.get(key, [p, start]))
+	var moved := minf(p.distance_to(last[0]), 40.0)  # 被傳送、擊退太遠不算走路
+	walked_now[key] = [p, last[1] + moved]
+	return [last[1] + moved, moved > 0.05]
 
 
 # 畫一格圖, 腳底中間在 feet。w、h: 畫面上的寬高 (壓扁拉長用); show: 從地面露出多少 (1 = 整隻)
@@ -178,7 +193,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var h := px
 	var show := 1.0
 	var still := e.freeze > 0.0
-	var step := (p.x * 0.2 + p.y * 0.13) * l.pace
+	var step: float = walked_by(e.get_instance_id(), p, born * 97.0)[0] * 0.22 * l.pace
 	var lift := absf(sin(step)) * l.hop * scale  # 離地多高
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
@@ -355,7 +370,26 @@ static func hero(g: Game) -> void:
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
 		g.draw_set_transform(Vector2.ZERO)
+		if dark > LANTERN_DARK:
+			lantern(g, p + Vector2(-12.0 if g.face_left else 12.0, 6.0 - hop), hero_step[who] * walk, (dark - LANTERN_DARK) / (1.0 - LANTERN_DARK))
 	else:
 		var color: Color = Color("ff5a5a") if hurt else Draw.HERO_COLORS[sim.hero_kind]  # 佔位: 之後換英雄美術
 		g.draw_circle(p + Vector2(0, -hop), 15, color)
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)
+
+
+# 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。一格 2×2 的像素畫, 走路時跟著步伐輕輕晃
+const LANTERN_DARK := 0.15  # 比這暗就拿出來
+const LANTERN_FRAME := Color("3a2418")
+const LANTERN_GLOW := Color("ffd27a")
+static func lantern(g: Game, hand: Vector2, step: float, on: float) -> void:
+	var at := (hand + Vector2(roundf(sin(step) * 1.0) * 2.0, 0.0)).snapped(Vector2(2, 2))
+	var a := clampf(on * 2.0, 0.0, 1.0)
+	oval(g, at + Vector2(0, 2), 24.0, 22.0, Color(1.0, 0.75, 0.35, 0.3 * a))  # 燈旁邊一圈暖光
+	g.draw_rect(Rect2(at + Vector2(-2, -10), Vector2(4, 2)), Color(LANTERN_FRAME, a))  # 提把
+	g.draw_rect(Rect2(at + Vector2(-4, -8), Vector2(8, 2)), Color(LANTERN_FRAME, a))  # 蓋子
+	g.draw_rect(Rect2(at + Vector2(-4, -6), Vector2(8, 8)), Color(LANTERN_FRAME, a))  # 框
+	g.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(4, 4)), Color(LANTERN_GLOW, a))  # 火光
+	g.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(2, 2)), Color(1, 1, 0.9, a))  # 最亮的芯
+	g.draw_rect(Rect2(at + Vector2(-4, 2), Vector2(8, 2)), Color(LANTERN_FRAME, a))  # 底
+

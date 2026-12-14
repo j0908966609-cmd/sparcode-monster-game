@@ -15,7 +15,7 @@ const SPLIT_LIGHTS := 24  # 2 人分割畫面: 兩個畫面各算各的光, 一�
 const FLASHES := 6  # 同時最多幾個爆炸、命中的閃光 (一個畫面)
 # 光的顏色: 巨獸的燈籠偏橘、英雄偏暖白、晶簇綠; 爆炸照特效的顏色 (火是橘、冰是藍)
 const BEAST_TINT := Color(1.0, 0.66, 0.34)
-const HERO_TINT := Color(1.0, 0.88, 0.7)
+const HERO_TINT := Color(1.0, 0.8, 0.52)  # 凱昀 12/15: 英雄提油燈 (view/units.gd lantern), 光偏暖黃
 const VENT_TINT := Color(1.0, 0.45, 0.18)  # 火裂縫的光
 const CRYSTAL_TINT := Color(0.45, 1.0, 0.6)
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
