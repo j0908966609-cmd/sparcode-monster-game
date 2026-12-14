@@ -103,8 +103,11 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
 	if t.state == "follow":
 		Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
-		if not who.is_empty():
-			Sprites.put(g, who, at + Vector2(0, -1.0 if sin(now * 10.0) > 0.0 else 0.0))
+		if not who.is_empty():  # 凱昀 12/15: 跟著走時照走過的距離換走路的 4 格、一步一跳 (原本只有第一格上下抖 1 像素)
+			var walk := Units.walked_by("npc%d" % Units.npc_n, at, Units.npc_n * 40.0)
+			Units.npc_n += 1
+			var step: float = walk[0] * 0.052
+			Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * 2.0) if walk[1] else 0)
 		else:
 			g.draw_circle(at, 10, Color("7fe0ff"))
 		UI.outlined(g, at + Vector2(-40, -26), t.who, UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
