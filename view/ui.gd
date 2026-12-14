@@ -61,6 +61,8 @@ const PASSIVE_ICONS := {
 	"築塔": {"sheet": "town", "cell": Vector2i(8, 10)},  # 槌子
 	"守護": {"sheet": "dungeon", "cell": Vector2i(6, 5)},  # 木盾
 }
+const V2_PASSIVE_FILES := {"力量": "passive_power", "腳程": "passive_speed", "磁力": "passive_magnet", "護甲": "passive_armor", "急速": "passive_haste", "回復": "passive_regen", "體魄": "passive_vigor", "專注": "passive_focus", "築塔": "passive_tower", "守護": "passive_guard"}
+const META_ICON_FILES := {"堅韌": "meta_tough", "利爪": "meta_claw", "厚甲": "meta_plate", "存糧": "meta_store", "嗅覺": "meta_scent", "重抽": "meta_reroll"}
 # 沒有圖時畫的色塊: [一個字, 顏色]
 const MARK := {
 	"飛刀": ["刀", Color("d9d2c3")], "旋斧": ["斧", Color("c9a06a")], "落雷": ["雷", Color("b98cff")], "火環": ["火", Color("ff8a3d")],
@@ -101,6 +103,9 @@ static func sprite_of(id: String) -> Dictionary:
 			var f: String = Sprites.WEAPON_ICON_FILES[k]
 			icons[k] = {"sheet": "v2_icon_" + f, "frame": Vector2i(32, 32), "scale": 1}
 			icons[k + "★"] = {"sheet": "v2_icon_" + f + "_evo", "frame": Vector2i(32, 32), "scale": 1}
+		for table: Dictionary in [V2_PASSIVE_FILES, META_ICON_FILES]:  # 沙子軒 #246 的被動、局外強化圖示 (蓋掉上面從素材包挑的格子)
+			for k in table:
+				icons[k] = {"sheet": "v2_" + table[k], "frame": Vector2i(32, 32), "scale": 1}
 		for k in Sprites.RESOURCE_ICONS:
 			icons[k] = Sprites.RESOURCE_ICONS[k]
 		icons["烤肉"] = Sprites.PICKUPS["烤肉"]

@@ -42,6 +42,32 @@ def rim(a, band=2):
     out[op & edge & (lum < DARK), :3] = RIM
     return out
 
+# 凱昀 12/15: 32 像素的小圖再 2×2 合併會糊到看不出是什麼 -> 有高解析原圖的 (沙子軒 #246 那批), 改從原圖直接縮成一半大的像素圖
+# (專案 converter, 同一套色盤), 再每格放大成 2×2: 形狀是從原圖縮出來的, 不是從已經縮過的小圖再併一次
+FOLLOWUPS = ROOT + 'art_drafts/codex_followups_2026-12-13/'
+GAME_PACKS = ['extra']  # 圖騰和塔同名 (tower_*), 換不換塔還在 #244 等兩位決定: 遊戲只用補充圖
+PACKS = {'extra': 'art_drafts/codex_prompts_v2_extra_2026-12-12.md', 'totem': 'art_drafts/codex_prompts_totem_2026-12-13.md'}
+
+def source_of(name, packs=PACKS):
+    """有高解析原圖就回傳 (原圖路徑, 提示詞檔); 沒有回傳 None"""
+    for pack in packs:
+        prompts = PACKS[pack]
+        f = FOLLOWUPS + pack + '/source/' + name + '.png'
+        if os.path.exists(f):
+            return f, ROOT + prompts
+    return None
+
+def from_source(name, packs=PACKS):
+    """原圖 -> 一半大小的像素圖 -> 每格放大 2×2、外框換棕色; 大小和 */pixel 的成品一樣"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, ROOT + 'art_drafts')
+    import codex_convert as cc
+    f, prompts = source_of(name, packs)
+    w, h, n = cc.specs(Path(prompts))[name]
+    half = np.asarray(cc.convert(f, w // 2, h // 2, n, False, cc.palette_img()))
+    return rim(half.repeat(2, 0).repeat(2, 1))
+
 def keep_fine(src):
     m = re.search(r'^const KEEP_FINE := \[([^\]]*)\]', src, re.M)
     return re.findall(r'"([^"]+)"', m[1])
@@ -52,6 +78,10 @@ if __name__ == '__main__':
     sheets = re.findall(r'^\t"((?:v2|g)_\w+)": "res://([^"]+)"', src, re.M)
     n = 0
     for sid, path in sheets:
+        if sid.startswith('v2_') and source_of(sid[3:], GAME_PACKS) and not any(sid.startswith(p) for p in fine):
+            Image.fromarray(from_source(sid[3:], GAME_PACKS), 'RGBA').save(OUT + sid + '.png')
+            n += 1
+            continue
         a = np.asarray(Image.open(ROOT + path).convert('RGBA')).copy()
         if any(sid.startswith(p) for p in fine):  # 人物、塔、圖示、道具不粗化, 只換外框 (凱昀 12/12: 全部一樣, 不要突兀)
             Image.fromarray(rim(a, 1), 'RGBA').save(OUT + sid + '.png')

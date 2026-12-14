@@ -227,6 +227,29 @@ const SHEETS := {
 	"v2_fx_holy": "res://assets/v2/fx_holy.png",
 	"v2_fx_holy_evo": "res://assets/v2/fx_holy_evo.png",
 	"v2_fx_crossbow": "res://assets/v2/fx_crossbow.png",
+	# 沙子軒 #246 的補充圖 (凱昀 12/15 導入): 被動、局外強化的圖示, 塔射出去的東西
+	"v2_passive_power": "res://assets/v2/passive_power.png",
+	"v2_passive_speed": "res://assets/v2/passive_speed.png",
+	"v2_passive_magnet": "res://assets/v2/passive_magnet.png",
+	"v2_passive_armor": "res://assets/v2/passive_armor.png",
+	"v2_passive_haste": "res://assets/v2/passive_haste.png",
+	"v2_passive_regen": "res://assets/v2/passive_regen.png",
+	"v2_passive_vigor": "res://assets/v2/passive_vigor.png",
+	"v2_passive_focus": "res://assets/v2/passive_focus.png",
+	"v2_passive_tower": "res://assets/v2/passive_tower.png",
+	"v2_passive_guard": "res://assets/v2/passive_guard.png",
+	"v2_meta_tough": "res://assets/v2/meta_tough.png",
+	"v2_meta_claw": "res://assets/v2/meta_claw.png",
+	"v2_meta_plate": "res://assets/v2/meta_plate.png",
+	"v2_meta_store": "res://assets/v2/meta_store.png",
+	"v2_meta_scent": "res://assets/v2/meta_scent.png",
+	"v2_meta_reroll": "res://assets/v2/meta_reroll.png",
+	"v2_shot_arrow": "res://assets/v2/shot_arrow.png",
+	"v2_shot_cannon": "res://assets/v2/shot_cannon.png",
+	"v2_shot_frost": "res://assets/v2/shot_frost.png",
+	"v2_shot_lightning": "res://assets/v2/shot_lightning.png",
+	"v2_shot_poison": "res://assets/v2/shot_poison.png",
+	"v2_shot_heal": "res://assets/v2/shot_heal.png",
 	"v2_fx_crossbow_evo": "res://assets/v2/fx_crossbow_evo.png",
 	"v2_fx_hammer": "res://assets/v2/fx_hammer.png",
 	"v2_fx_hammer_evo": "res://assets/v2/fx_hammer_evo.png",
@@ -321,8 +344,8 @@ const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96�
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
 const SHOTS := {
-	"砲塔": {"sheet": "town", "cell": Vector2i(9, 8), "scale": 2},  # 炸彈
-	"冰霜塔": {"sheet": "creatures", "cell": Vector2i(9, 5), "scale": 2},  # 小冰晶
+	"砲塔": {"sheet": "v2_shot_cannon", "frame": Vector2i(16, 16), "scale": 2},  # 沙子軒 #246 的砲彈 (16 像素, 放大 2 倍和以前一樣大)
+	"冰霜塔": {"sheet": "v2_shot_frost", "frame": Vector2i(16, 16), "scale": 2},  # 冰錐 (朝右)
 	"毒霧塔": {"sheet": "dungeon", "cell": Vector2i(6, 10), "scale": 2},  # 綠色小瓶
 }
 
@@ -682,7 +705,8 @@ static func crisp(tex: Texture2D) -> CanvasTexture:
 # 畫面上一格像素變 2 倍大, 範圍和大小都不變。人物、怪、塔、特效、圖示不粗化 (32×48 的人砍半臉和裝備會糊掉);
 # 凱昀 12/12: 場景的東西 (含 Gemini 的 g_ 圖、寶箱、牢籠) 和影子都要一樣粗
 const CHUNK := 2
-const KEEP_FINE := []  # 凱昀 12/13: 人物、塔、圖示、道具也一樣粗, 全部同樣大的像素
+# 凱昀 12/13: 人物、塔、圖示、道具也一樣粗, 全部同樣大的像素。例外: 16 像素高的投射物本來就放大 2 倍畫 (一格 = 2×2), 再粗會整支不見
+const KEEP_FINE := ["v2_shot_arrow", "v2_shot_cannon", "v2_shot_frost", "v2_shot_lightning"]
 const COARSE_DIR := "res://assets/coarse/%s.png"  # 先算好的粗圖 (保留外框; assets/coarse/make_coarse.py), 沒有才在載入時用最近點粗化
 
 
