@@ -10,7 +10,8 @@ import json
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
+from review import create_review
 
 ROOT=Path(__file__).resolve().parents[1]
 REPO=ROOT.parents[1]
@@ -24,6 +25,7 @@ plan=json.loads((ROOT/'plan_A.json').read_text())
 sizes=cv.specs(OLD/'codex_town_hub.md')
 layout=json.loads((OLD/'layout.json').read_text())
 palette=ROOT/'palette_hub.json'
+placement=json.loads((ROOT/'placement_A.json').read_text())
 pal=cv.palette_img(palette)
 colors=set(cv.palette_cols(palette))
 assert len(cv.extra_palette_cols(palette))<=24
@@ -38,6 +40,7 @@ def names(row):
 expected=['hub_backdrop']+[n for row in layout for n in names(row)]
 assert len(expected)==len(set(expected))==23
 assert set(expected)==set(sizes)=={item['name'] for item in plan['items']}
+assert set(placement)<=set(expected)
 records={}
 images={}
 for folder in ['pixel','review']:
@@ -57,9 +60,19 @@ for item in plan['items']:
     for edit in meta.get('edits',[]):
         assert sha(ROOT/edit['reference'])==edit['reference_sha256'],name+': edit input changed'
         assert edit['prompt'].strip(),name+': missing edit prompt'
+        for ref in edit.get('references',[]):
+            assert sha(ROOT/ref['reference'])==ref['reference_sha256'],name+': supporting edit input changed'
     w,h,n=sizes[name]
     assert (w,h,n)==(item['width'],item['height'],1)
-    image=cv.convert(src,w,h,n,name=='hub_backdrop',pal)
+    content_size=placement.get(name,{}).get('content_size',[w,h])
+    assert 0<content_size[0]<=w and 0<content_size[1]<=h,name+': invalid content size'
+    image=cv.convert(src,*content_size,n,name=='hub_backdrop',pal)
+    if name in placement:
+        dx,dy=placement[name]['offset']
+        shifted=Image.new('RGBA',(w,h))
+        shifted.alpha_composite(image,(dx,dy))
+        assert np.count_nonzero(np.asarray(shifted)[:,:,3])==np.count_nonzero(np.asarray(image)[:,:,3]),name+': placement cropped opaque pixels'
+        image=shifted
     cv.check(image,w,h,n,name=='hub_backdrop',colors)
     assert image.getbbox(),name+': empty output'
     if name!='hub_backdrop':
@@ -70,7 +83,7 @@ for item in plan['items']:
     else:
         image.save(out)
     images[name]=image
-    records[name]=dict(size=list(image.size),source_sha256=sha(src),pixel_sha256=sha(out),prompt_sha256=hashlib.sha256(item['prompt'].encode()).hexdigest())
+    records[name]=dict(size=list(image.size),source_sha256=sha(src),pixel_sha256=sha(out),prompt_sha256=hashlib.sha256(item['prompt'].encode()).hexdigest(),provenance_sha256=sha(src.with_suffix('.json')))
 
 complete=len(images)==23
 overlaps={}
@@ -100,6 +113,9 @@ manifest=dict(count=len(images),complete=complete,scope='A only; no animations o
               reference_sha256=sha(ROOT/plan['reference']),converter_sha256=sha(ROOT.parent/'codex_convert.py'),
               old_specs_sha256=sha(OLD/'codex_town_hub.md'),layout_sha256=sha(OLD/'layout.json'),
               palette_sha256=sha(palette),plan_sha256=sha(ROOT/'plan_A.json'),assets=records,overlaps=overlaps)
+manifest['placement_sha256']=sha(ROOT/'placement_A.json')
+if complete:
+    manifest['review']=create_review(images,layout,ROOT,CHECK)
 if CHECK:
     assert complete
     assert manifest==json.loads((ROOT/'manifest_A.json').read_text()),'Manifest mismatch'
@@ -109,21 +125,7 @@ if CHECK:
     for name in ['well','barrels']:
         image=cv.convert(v2/'raw'/(name+'.png'),*defaults[name],False,cv.palette_img())
         assert image.tobytes()==Image.open(v2/'sprites'/(name+'.png')).convert('RGBA').tobytes(),'V2 changed: '+name
-    print('PASS 23 assets: exact reproduction, dimensions, palette, binary alpha, sources, fixed layout, both composites; V2 defaults unchanged')
+    print('PASS 23 assets: exact reproduction, dimensions, palette, binary alpha, all edit references, lossless placement, fixed layout, both composites, 22 state previews and visibility, shelter anchor; V2 defaults unchanged')
 else:
     (ROOT/'manifest_A.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
-    overview=Image.new('RGB',(1200,((len(images)+4)//5)*230),'#30343f');d=ImageDraw.Draw(overview)
-    for i,(name,image) in enumerate(images.items()):
-        im=image.copy();im.thumbnail((220,190),Image.Resampling.NEAREST)
-        x=i%5*240;y=i//5*230
-        overview.paste(im,(x+(240-im.width)//2,y+(190-im.height)//2),im)
-        d.text((x+6,y+194),name,fill='white')
-        d.text((x+6,y+212),f'{image.width}x{image.height}',fill='#b8d6bd')
-    overview.save(ROOT/'review/overview.png')
-    cards=[]
-    for item in plan['items']:
-        name=item['name']
-        if name in images:
-            cards.append(f'<article><h2>{name}</h2><img src="../pixel/{name}.png" alt="{name}"><p>{item["width"]}×{item["height"]}</p><a href="../source/{name}.png">生成原圖</a> · <a href="../pixel/{name}.png">像素 PNG</a></article>')
-    (ROOT/'review/index.html').write_text('''<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>王城 A 拆圖</title><style>body{background:#30343f;color:#eee;font:16px system-ui;margin:24px}img{image-rendering:pixelated;max-width:100%;height:auto}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}article{border:1px solid #666;padding:16px}article img{max-width:100%;width:auto;max-height:300px}a{color:#a4cbb7}</style><h1>王城 A：背景與22張建築</h1><p>保留夕陽退紅總圖；動畫與遊戲接線尚未開始。</p><h2>全滿級</h2><img src="../pixel/preview_max.png" alt="全滿級組合"><h2>全Lv0</h2><img src="../pixel/preview_lv0.png" alt="全Lv0組合"><main>'''+''.join(cards)+'</main>',encoding='utf-8')
     print(f'{len(images)}/23 converted; composites {"built" if complete else "waiting for sources"}')
