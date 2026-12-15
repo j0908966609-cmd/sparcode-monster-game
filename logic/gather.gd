@@ -59,6 +59,15 @@ static func gather(s: Sim, delta: float) -> void:
 				for i in D.CRYSTAL_VALUE:
 					s.orbs.append(c.pos + Vector2(s.rng.randf_range(-20, 20), s.rng.randf_range(-20, 20)))
 				Pickups.drop(s, c.pos, D.PICKUP_FROM_CRYSTAL)
+	for k: Vector2i in s.woods.keys():  # 森林的樹: 一樣邊走邊砍, 倒了留樹樁 (cut <= 0)
+		var at: Vector2 = s.woods[k]
+		if at.x < s.beast.x - 1500:
+			s.woods.erase(k)
+		elif s.hero.distance_to(at) < 46 and s.cut.get(k, 1.0) > 0.0:
+			s.cut[k] = s.cut.get(k, D.CRYSTAL_HP) - 30.0 * delta
+			if s.cut[k] <= 0.0:
+				s.sounds.append("chop")
+				load_cargo(s, D.TREE_WOOD, 0)
 	# 被甩在後面太遠的晶簇清掉
 	s.crystals = s.crystals.filter(func(c: Dictionary) -> bool: return c.pos.x > s.beast.x - 1500)
 

@@ -121,6 +121,9 @@ var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
 var crystals: Array[Dictionary] = []  # {pos, hp, kind}; kind: 沒有 = 養分晶簇, "樹"、"石" (D-025 提議中)
+# 凱昀 12/15 (提議中): 森林的樹也都能砍, 砍完留樹樁。樹的位置照畫面怎麼排 (view/draw.gd 畫的時候填進 woods), 模擬只看這份
+var woods := {}  # Vector2i(位置) -> 位置: 畫面上有的森林樹 (沒有畫面時是空的)
+var cut := {}  # Vector2i(位置) -> 剩的血; <= 0 是樹樁
 var grown := 0  # 這局長過幾個晶簇 (決定哪幾個旁邊有樹、石頭)
 var wood := 0  # 這局採到的木頭、石頭, 結束時帶回王城 (D-025 提議中)
 var stone := 0
@@ -241,6 +244,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	vent_clock = 0.0
 	zones = []
 	pickups = []
+	woods = {}
+	cut = {}
 	fill_cd = 0.0
 	events_done = []
 	alert = ""
