@@ -40,6 +40,7 @@ uniform vec2 normal = vec2(1.0, 0.0);
 // 白天的光影 (凱昀 12/12: 光影做到極致): 雲影在地上慢慢飄過、左上來的暖色陽光、四個角暗一點
 uniform float sun = 0.0;  // 0 不畫 ～ 1 大白天
 uniform vec2 cam = vec2(0.0);  // 螢幕左上角在世界的哪裡 (雲影跟著地面走, 不是黏在螢幕上)
+uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面: 2P 那一側用 2P 鏡頭的左上角 (12/15 試玩: 原本兩側都用 1P 的, 2P 那邊的雲影跟著 1P 跑)
 uniform float zoom = 1.0;
 
 float hash21(vec2 q) {
@@ -99,7 +100,7 @@ void fragment() {
 	both = glow + a * (1.0 - glow);
 	col = mix(col, vec3(1.0, 0.93, 0.68), glow / max(both, 0.0001));
 	if (sun > 0.0) {  // 疊在最上面, 晚上 (sun 變 0) 就沒有
-		vec2 w = floor(cam + p / zoom);  // 這個像素在世界的哪個像素格: 光斑、雲影跟著地面走, 一格一格的
+		vec2 w = floor((split > 0.0 && mine > 0.0 ? cam2 : cam) + p / zoom);  // 這個像素在世界的哪個像素格: 光斑、雲影跟著地面走, 一格一格的
 		// 陽光從左上斜斜照下來 (和影子同一個方向 SUN): 沿著光的方向是一道一道的光束, 慢慢飄動
 		vec2 across = vec2(-0.45, 0.89);
 		float beam = noise(vec2(dot(w, across) / 150.0 + TIME * 0.04, 0.5)) * 0.7 + noise(vec2(dot(w, across) / 55.0 - TIME * 0.03, 3.5)) * 0.3;
@@ -150,6 +151,9 @@ shader_type canvas_item;
 render_mode blend_add;
 uniform float sun = 0.0;
 uniform vec2 cam = vec2(0.0);
+uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面時 2P 那一側用的 (同上面的夜色)
+uniform float split = 0.0;
+uniform vec2 normal = vec2(1.0, 0.0);
 uniform float zoom = 1.0;
 uniform vec2 view_size = vec2(1280.0, 800.0);
 
@@ -166,7 +170,8 @@ float noise(vec2 q) {
 
 
 void fragment() {
-	vec2 w = floor(cam + UV * view_size / zoom);
+	vec2 p = UV * view_size;
+	vec2 w = floor((split > 0.0 && dot(p - view_size * 0.5, normal) >= 0.0 ? cam2 : cam) + p / zoom);
 	vec2 across = vec2(-0.45, 0.89);  // 和光的方向垂直: 光束沿著光的方向拉長
 	float beam = noise(vec2(dot(w, across) / 150.0 + TIME * 0.04, 0.5)) * 0.7 + noise(vec2(dot(w, across) / 55.0 - TIME * 0.03, 3.5)) * 0.3;
 	beam = smoothstep(0.5, 0.82, beam);
@@ -295,15 +300,20 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	tints.resize(SPLIT_LIGHTS)
 	flat.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("sun", sun)
+	var corner2: Vector2 = g.split.cam.position + g.split.cam.offset - shade.size / 2.0 / zoom  # 2P 畫面左上角在世界的哪裡 (分割時才用)
 	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
 	if glow_mat != null:
 		sunlight.visible = sun > 0.0
 		glow_mat.set_shader_parameter("sun", sun)
 		glow_mat.set_shader_parameter("zoom", zoom)
 		glow_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+		glow_mat.set_shader_parameter("cam2", corner2)
+		glow_mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
+		glow_mat.set_shader_parameter("normal", g.split.toward())
 		glow_mat.set_shader_parameter("view_size", shade.size)
 	mat.set_shader_parameter("zoom", zoom)
 	mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+	mat.set_shader_parameter("cam2", corner2)
 	mat.set_shader_parameter("dark", light[0])
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])

@@ -707,7 +707,9 @@ static func crisp(tex: Texture2D) -> CanvasTexture:
 # 凱昀 12/12: 場景的東西 (含 Gemini 的 g_ 圖、寶箱、牢籠) 和影子都要一樣粗
 const CHUNK := 2
 # 凱昀 12/13: 人物、塔、圖示、道具也一樣粗, 全部同樣大的像素。例外: 16 像素高的投射物本來就放大 2 倍畫 (一格 = 2×2), 再粗會整支不見
-const KEEP_FINE := ["v2_shot_arrow", "v2_shot_cannon", "v2_shot_frost", "v2_shot_lightning", "v2_hand_lantern"]  # 油燈 16 像素高, 一樣不再粗
+# 12/15 試玩: 地上的經驗、養分、道具 (16×16, 放大 2 倍畫) 再粗就是 4×4 一格, 比背景粗一倍 -> 一樣不再粗, 畫出來剛好 2×2 一格
+const KEEP_FINE := ["v2_shot_arrow", "v2_shot_cannon", "v2_shot_frost", "v2_shot_lightning", "v2_hand_lantern",  # 油燈 16 像素高, 一樣不再粗
+	"v2_orb_xp", "v2_orb_nutrient", "v2_pickup_meat", "v2_pickup_magnet", "v2_pickup_shockwave", "v2_pickup_hourglass"]
 const COARSE_DIR := "res://assets/coarse/%s.png"  # 先算好的粗圖 (保留外框; assets/coarse/make_coarse.py), 沒有才在載入時用最近點粗化
 
 

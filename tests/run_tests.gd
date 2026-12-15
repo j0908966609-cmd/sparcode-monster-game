@@ -1585,6 +1585,7 @@ func _initialize() -> void:
 	check_resonance()
 	check_audio()
 	check_sprites()
+	check_weather()
 	check_town_hub()
 	npc_tests()
 	save_tests()
@@ -1872,6 +1873,20 @@ func check_wagon_slots() -> void:
 
 
 # 素材圖對照表 (view/sprites.gd): 名字要是遊戲裡真的有的, 圖檔要在, 格子不能超出圖, 怪的圖要蓋得住碰撞大小
+# 12/15 試玩: 2 人拉遠、分割畫面時螢火蟲、灰燼亂跑 -> 粒子繞回固定的世界格子, 不管鏡頭看哪裡、看多大都在同一個地方
+func check_weather() -> void:
+	var W = load("res://view/weather.gd")
+	var base := Vector2(0.3, 0.7)
+	var vel := Vector2(4.0, -3.0)
+	var here: Vector2 = W.loop_in(base, vel, 12.5, Rect2(Vector2.ZERO, W.TILE))
+	var next: Vector2 = W.loop_in(base, vel, 12.5, Rect2(Vector2(1, -2) * W.TILE, W.TILE))
+	check(next - here == Vector2(1, -2) * W.TILE, "粒子在每塊世界格子裡的位置一樣 (釘在世界上)")
+	var one: Array = W.tiles([Rect2(-10, -10, 20, 20)] as Array[Rect2])
+	check(one.size() == 4 and one.has(Vector2i(-1, -1)) and one.has(Vector2i(0, 0)), "看得到的範圍跨四塊格子就畫四塊")
+	var two: Array = W.tiles([Rect2(10, 10, 100, 100), Rect2(50, 50, 100, 100)] as Array[Rect2])
+	check(two == [Vector2i(0, 0)], "兩個畫面重疊的格子只畫一次")
+
+
 func check_sprites() -> void:
 	var Sprites = load("res://view/sprites.gd")
 	var sizes := {}
