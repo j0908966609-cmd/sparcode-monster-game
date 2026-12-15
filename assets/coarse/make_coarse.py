@@ -78,11 +78,13 @@ def warm_to_ochre(rgb, k=0.7):
     h[..., 1] *= 1 - 0.3 * w
     return np.asarray(Image.fromarray(np.round(h).astype(np.uint8), 'HSV').convert('RGB'))
 
-def open_arch(a):
-    """凱昀 12/15: 城門拱門裡原本畫了自己的路和天空, 跟後面的背景對不上 -> 拱門裡挖空, 直接看到真正的背景"""
+def forest_arch(a, backdrop):
+    """凱昀 12/15: 城門看出去要是路通到後面的森林 -> 拱門裡保留原圖的路, 路以上 (原本畫的天空、遠山) 換成背景左邊那片森林"""
     yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
     cx, cy, r = 64, 91, 18.5  # 拱門: 半圓頂的圓心、半徑 (hub_gate 原生像素)
-    a[(((xx - cx) ** 2 + (yy - cy) ** 2 <= r * r) | ((abs(xx - cx) <= r) & (yy >= cy))) & (yy < 126)] = 0
+    arch = (((xx - cx) ** 2 + (yy - cy) ** 2 <= r * r) | ((abs(xx - cx) <= r) & (yy >= cy))) & (yy < 126)
+    sky = arch & (yy < 97)  # 97 以下是原圖的路
+    a[sky] = backdrop[yy[sky] + 115, xx[sky] - 30]  # 背景 (原生) x 15..53, y 187..212: 城門左邊的樹
 
 def keep_fine(src):
     m = re.search(r'^const KEEP_FINE := \[([^\]]*)\]', src, re.M)
@@ -117,7 +119,7 @@ if __name__ == '__main__':
             a = np.asarray(Image.open(ROOT + 'assets/town_hub/' + f).convert('RGBA'))
             b = np.dstack([warm_to_ochre(a[..., :3]), a[..., 3]])
             if f == 'hub_gate.png':
-                open_arch(b)
+                forest_arch(b, np.asarray(Image.open(OUT + 'town_hub/hub_backdrop.png').convert('RGBA')))
             Image.fromarray(b, 'RGBA').save(OUT + 'town_hub/' + f)
             n += 1
     # 自我檢查: 每 2×2 同色、外框留著
