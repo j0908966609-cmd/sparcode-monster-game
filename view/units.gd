@@ -260,9 +260,10 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
 	var age := now - born
 	var tint := Color.WHITE
-	var f := 0 if still else floori(step * 0.65)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
+	var beat: float = img.get("frames", 4) / 4.0  # 12/15 八格版: 一輪走路走一樣遠、拍翅一樣快, 格數多一倍就換得快一倍
+	var f := 0 if still else floori(step * 0.65 * beat)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
 	if kind == "飛蝠" and not still:
-		f = floori(now * 8.0 + born * 5.0)  # 一直拍翅膀
+		f = floori((now * 8.0 + born * 5.0) * beat)  # 一直拍翅膀
 	if age < RISE and kind != "鑽地蟲":  # 剛出現: 飛蝠從上面淡入, 其他的從地面冒出來, 腳邊揚起一圈土
 		var t := age / RISE
 		tint.a = minf(1.0, t * 2.0)
@@ -365,7 +366,8 @@ static func hero(g: Game) -> void:
 	if not img.is_empty():
 		var size := Sprites.dims(img)
 		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
-		var f := 1 + posmod(floori(hero_step[who] / PI * 2.0), 4) if walk > 0.5 else 0  # 站: 第 0 格, 走: 1-4 格
+		var steps: int = img.get("frames", 6) - 2  # 走路有幾格: 頭尾是站和倒地 (12/15 八格版 10 格: 走 1-8 格)
+		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
@@ -378,14 +380,20 @@ static func hero(g: Game) -> void:
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)
 
 
-# 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。一格 2×2 的像素畫, 走路時跟著步伐輕輕晃
+# 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。走路時跟著步伐輕輕晃
+# 有 Codex 畫的油燈圖 (#255, 4 格火焰在晃) 就用圖; 沒有 (素材圖關掉) 用一格 2×2 的像素畫
 const LANTERN_DARK := 0.15  # 比這暗就拿出來
 const LANTERN_FRAME := Color("3a2418")
 const LANTERN_GLOW := Color("ffd27a")
+const LANTERN_IMG := {"油燈": {"sheet": "v2_hand_lantern", "frame": Vector2i(16, 16), "frames": 4, "scale": 1}}
 static func lantern(g: Game, hand: Vector2, step: float, on: float) -> void:
 	var at := (hand + Vector2(roundf(sin(step) * 1.0) * 2.0, 0.0)).snapped(Vector2(2, 2))
 	var a := clampf(on * 2.0, 0.0, 1.0)
 	oval(g, at + Vector2(0, 2), 24.0, 22.0, Color(1.0, 0.75, 0.35, 0.3 * a))  # 燈旁邊一圈暖光
+	var img := Sprites.pick(LANTERN_IMG, "油燈")
+	if not img.is_empty():
+		Sprites.put(g, img, at + Vector2(0, -2), false, Color(1, 1, 1, a), false, 0, floori(now * 6.0))
+		return
 	g.draw_rect(Rect2(at + Vector2(-2, -10), Vector2(4, 2)), Color(LANTERN_FRAME, a))  # 提把
 	g.draw_rect(Rect2(at + Vector2(-4, -8), Vector2(8, 2)), Color(LANTERN_FRAME, a))  # 蓋子
 	g.draw_rect(Rect2(at + Vector2(-4, -6), Vector2(8, 8)), Color(LANTERN_FRAME, a))  # 框

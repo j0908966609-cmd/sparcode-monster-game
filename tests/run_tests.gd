@@ -1909,6 +1909,16 @@ func check_sprites() -> void:
 			else:
 				inside = sizes.has(img.sheet) and img.cell.x >= 0 and img.cell.y >= 0 and img.cell.x < sizes[img.sheet].x and img.cell.y < sizes[img.sheet].y
 			check(inside and int(img.scale) >= 1, "素材對照表的格子在圖裡面: %s %s" % [group, id])
+	# 12/15 八格版 (#255): 英雄、怪、人物的格數和圖一樣寬 (舊的 4 格圖配 8 格會播到空白)
+	for group in ["英雄", "敵人", "人物"]:
+		for id in tables[group]:
+			var img: Dictionary = tables[group][id]
+			if not img.has("frames"):
+				continue  # 籠子不會動
+			var want := 10 if group == "英雄" else 8
+			check(int(img.get("frames", 1)) == want and pixels.get(img.sheet, Vector2i.ZERO) == Vector2i(img.frame.x * want, img.frame.y), "%s %s 是 %d 格、圖剛好 %d 格寬" % [group, id, want, want])
+	var lamp: Dictionary = load("res://view/units.gd").LANTERN_IMG["油燈"]
+	check(pixels.get(lamp.sheet, Vector2i.ZERO) == Vector2i(lamp.frame.x * lamp.frames, lamp.frame.y) and Sprites.KEEP_FINE.has(lamp.sheet), "手提油燈的圖是 4 格、16 像素高不再粗化")
 	for w in D.WEAPONS:
 		check(Sprites.WEAPON_ICON_FILES.has(w), "%s有 V2 圖示" % w)
 	for w in Sprites.WEAPON_ICON_FILES:
