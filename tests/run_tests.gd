@@ -523,6 +523,12 @@ func _initialize() -> void:
 	for i in 400:
 		Gather.spawn_crystals(s, i * 200.0, i * 200.0 + 200.0)
 	check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "可以砍的樹、敲的石頭不長在河、湖上")
+	var tree := s.hero + Vector2(20, 0)
+	s.woods[Vector2i(tree)] = tree
+	var wood0 := s.wood
+	for i in 60:
+		Gather.gather(s, 0.1)
+	check(s.cut.get(Vector2i(tree), 1.0) <= 0.0 and s.wood == wood0 + D.TREE_WOOD, "森林的樹走過去就會砍倒, 給木頭, 留樹樁")
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")

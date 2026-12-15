@@ -184,7 +184,20 @@ static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, 
 	if not room(r):
 		return
 	take(r)
-	list.append([Sprites.foot(img, at), at, img, tint, kind])
+	list.append(stand(g_now, Sprites.foot(img, at), at, img) if kind == TREE else [Sprites.foot(img, at), at, img, tint, kind])
+
+
+# 森林的樹 (凱昀 12/15 提議中: 都能砍): 記進 sim.woods 讓模擬知道哪裡有樹; 砍倒的畫樹樁, 範圍照原本的樹佔, 旁邊的東西不會重排
+const STUMP := {"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1}
+static var g_now: Game
+
+
+static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
+	var k := Vector2i(at)
+	if g.sim.cut.get(k, 1.0) <= 0.0:
+		return [foot, Vector2(at.x, foot - 24.0), Sprites.pick({"d": STUMP}, "d"), Color.WHITE, TREE]
+	g.sim.woods[k] = at
+	return [foot, at, img, Color.WHITE, TREE]
 
 
 # 凱昀 12/12: 分布要像野外, 不要每個地方都一樣雜 -> 地圖分成一區一區, 用變化很慢的雜訊決定:
@@ -230,6 +243,7 @@ static func choose(list: Array, at: Vector2, h: int) -> Dictionary:
 
 
 static func decor(g: Game, view: Rect2) -> void:
+	g_now = g
 	smalls.clear()
 	bigs.clear()
 	taken.clear()
@@ -433,7 +447,7 @@ static func forests(g: Game, view: Rect2) -> void:
 					continue
 				spots.append(at)
 				take(t[2])
-				trees.append([t[3], at, t[1], Color.WHITE, TREE])
+				trees.append(stand(g, t[3], at, t[1]))
 	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 在 decor 裡和其他大東西一起照「腳底」由上往下畫
 	bigs.append_array(trees)
 
