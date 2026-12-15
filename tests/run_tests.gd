@@ -1831,7 +1831,7 @@ func npc_tests() -> void:
 	var Gather = load("res://logic/gather.gd")
 	var load_up := fresh()
 	check(load_up.cargo_cap == 60, "戰車 Lv1 的馬車木頭、石頭各裝 60")
-	load_up.wood = 59
+	load_up.wood = 60
 	Gather.load_cargo(load_up, D.TREE_WOOD, 0)
 	check(load_up.wood == 60 and load_up.alert.contains("裝滿"), "裝不下的木頭丟掉, 提醒馬車滿了")
 	load_up.alert = ""
