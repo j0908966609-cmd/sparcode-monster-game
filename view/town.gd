@@ -7,6 +7,7 @@ const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
 const NATIVE_SIZE := Vector2(640, 400)
 const ASSET_DIR := "res://assets/town_hub/"
+const COARSE_DIR := "res://assets/coarse/town_hub/"  # 凱昀 12/15: 跟遊戲本體一樣 2×2 粗像素 (assets/coarse/make_coarse.py)
 const ACCEPT_KEYS := [KEY_W, KEY_UP, KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
 const BUILD_COLORS := {
 	"城門": Color("89715b"), "鐵匠鋪": Color("686271"), "酒館": Color("94694c"),
@@ -207,7 +208,7 @@ func sprite_name(id: String) -> String:
 
 func _texture(name: String) -> Texture2D:
 	if not _textures.has(name):
-		var path := ASSET_DIR + name + ".png"
+		var path := COARSE_DIR + name + ".png" if ResourceLoader.exists(COARSE_DIR + name + ".png") else ASSET_DIR + name + ".png"
 		var image: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
 		_textures[name] = image
 		if image != null:
