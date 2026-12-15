@@ -407,7 +407,7 @@ static func forests(g: Game, view: Rect2) -> void:
 	var kinds: Array = Sprites.TREES.get(g.sim.map, [])  # 凱昀 12/12: 樹只用 Codex V2 的 (Gemini 的樹風格、像素大小不一樣)
 	if kinds.is_empty():
 		return
-	var chop := g.sim.crystals.filter(func(c: Dictionary) -> bool: return view.grow(60.0).has_point(c.pos))
+	var chop := chopped(g).filter(func(c: Vector2) -> bool: return view.grow(60.0).has_point(c))
 	var trees := []  # 凱昀 12/12: 樹和樹也不交疊 -> 每棵選好馬上放進 taken
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 		for side in [-1, 1]:
@@ -427,7 +427,7 @@ static func forests(g: Game, view: Rect2) -> void:
 					continue
 				if g.sim.mud.any(func(m: Vector2) -> bool: return m.distance_squared_to(at) < (D.MUD_REACH + 30.0) ** 2):  # 沼澤的泥坑裡不長樹
 					continue
-				if chop.any(func(c: Dictionary) -> bool: return c.pos.distance_to(at) < 90.0):  # 可以砍的樹畫在森林後面, 樹冠不要交疊
+				if chop.any(func(c: Vector2) -> bool: return c.distance_to(at) < 90.0):  # 可以砍的樹畫在森林後面, 樹冠不要交疊
 					continue
 				if not room(t[2]):
 					continue
@@ -436,6 +436,27 @@ static func forests(g: Game, view: Rect2) -> void:
 				trees.append([t[3], at, t[1], Color.WHITE, TREE])
 	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 在 decor 裡和其他大東西一起照「腳底」由上往下畫
 	bigs.append_array(trees)
+
+
+# 森林讓開可以採的東西 (晶簇、可以砍的樹、可以敲的石頭) 的地方: 採掉之後還是記著。
+# 不然採掉一個, 森林就照新的情況重新挑樹, 一棵棵的位置跟著變, 後面放的裝飾、草也一起挪 (沙子軒 12/15: 採完水晶附近的東西會重新排列)
+static var chops := {}  # Vector2i(位置) -> 位置: 這一局長過的
+static var chops_run := Vector3(INF, INF, 0)  # 記的時候的 sim.grown、戰車的 x、地圖: 長過的數量或戰車往回退表示開了新的一局
+
+
+static func chopped(g: Game) -> Array:
+	var s := g.sim
+	var run := Vector3(s.grown, s.beast.x, hash(s.map))
+	if run.x < chops_run.x or run.y < chops_run.y - 1.0 or run.z != chops_run.z:
+		chops.clear()
+	chops_run = run
+	for c: Dictionary in s.crystals:
+		chops[Vector2i(c.pos)] = c.pos
+	if chops.size() > 600:  # 戰車後面很遠的不會再看到
+		for k: Vector2i in chops.keys():
+			if k.x < s.beast.x - 3000.0:
+				chops.erase(k)
+	return chops.values()
 
 
 # 一片森林試的每個點裡, 不在路上、不在水裡、不在建築旁、有圖的那些: [位置, 圖, 範圍 (spot), 腳底的 y], 照試的順序。

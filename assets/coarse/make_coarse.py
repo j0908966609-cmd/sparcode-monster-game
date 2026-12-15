@@ -94,6 +94,22 @@ if __name__ == '__main__':
         b = rim(coarse(a))[:h, :w]
         Image.fromarray(b, 'RGBA').save(OUT + sid + '.png')
         n += 1
+    # 凱昀 12/15: 王城一覽 (assets/town_hub) 跟遊戲本體一樣粗: 跟沙子軒那批一樣從原圖縮一半再 2×2 (直接併 2×2 會糊); 背景整張不加外框
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, ROOT + 'art_drafts')
+    import codex_convert as cc
+    hub = Path(ROOT + 'art_drafts/town_hub_2026-12-12')
+    hub_specs, hub_pal = cc.specs(hub / 'codex_town_hub.md'), cc.palette_img(hub / 'palette_hub.json')
+    os.makedirs(OUT + 'town_hub', exist_ok=True)
+    for f in sorted(os.listdir(ROOT + 'assets/town_hub')):
+        name = f[:-4]
+        if f.endswith('.png') and name in hub_specs:
+            w, h, k = hub_specs[name]
+            half = np.asarray(cc.convert(hub / 'source' / f, w // 2, h // 2, k, name == 'hub_backdrop', hub_pal).convert('RGBA'))
+            b = half.repeat(2, 0).repeat(2, 1)
+            Image.fromarray(b if name == 'hub_backdrop' else rim(b), 'RGBA').save(OUT + 'town_hub/' + f)
+            n += 1
     # 自我檢查: 每 2×2 同色、外框留著
     t = np.zeros((4, 4, 4), np.uint8); t[:, :, :3] = 200; t[:, :, 3] = 255; t[0, 0, :3] = 10
     r = coarse(t)
