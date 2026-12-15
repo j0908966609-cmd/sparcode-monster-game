@@ -1,0 +1,26 @@
+name: 八格動作與油燈素材檢查
+on:
+  pull_request:
+    paths:
+      - 'art_drafts/codex_anim8_2026-12-15/**'
+      - 'art_drafts/codex_prompts_anim8_2026-12-15.md'
+      - 'art_drafts/codex_convert.py'
+      - '.github/workflows/codex-anim8-assets.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'art_drafts/codex_anim8_2026-12-15/**'
+      - 'art_drafts/codex_prompts_anim8_2026-12-15.md'
+      - 'art_drafts/codex_convert.py'
+      - '.github/workflows/codex-anim8-assets.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r art_drafts/codex_v2_2026-12-11/tools/requirements.txt
+      - run: python art_drafts/codex_anim8_2026-12-15/process.py --check

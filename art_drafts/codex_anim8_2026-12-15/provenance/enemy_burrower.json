@@ -1,0 +1,77 @@
+{
+  "name": "enemy_burrower",
+  "width": 384,
+  "height": 48,
+  "frames": 8,
+  "source_sha256": "76a404abedcc68f9bdd58f6248ce1cd2f38761d5d2d70ee269b92e230f28237c",
+  "pixel_sha256": "1a19ce71c3d3076d5f7db509cddad3a2cfb24902d2edd4d36a08d74584ff22cb",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      0,
+      8,
+      48,
+      48
+    ],
+    [
+      0,
+      9,
+      48,
+      48
+    ],
+    [
+      0,
+      10,
+      48,
+      48
+    ],
+    [
+      0,
+      11,
+      48,
+      48
+    ],
+    [
+      0,
+      10,
+      48,
+      48
+    ],
+    [
+      0,
+      8,
+      48,
+      48
+    ],
+    [
+      0,
+      8,
+      48,
+      48
+    ],
+    [
+      0,
+      8,
+      48,
+      48
+    ]
+  ],
+  "cycle_changed_pixels": [
+    647,
+    547,
+    550,
+    512,
+    730,
+    370,
+    594,
+    572
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Monster sprite of a segmented worm with a drill-like head, half out of a hole in the ground, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-d6b426b2-395b-49f9-8ad8-8bfb5330dc3d.png",
+  "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_burrower.png",
+  "reference_sha256": "0f5bd50b56477d37af61a021b7d0826602c997c398b050c5d316226957a803e0"
+}

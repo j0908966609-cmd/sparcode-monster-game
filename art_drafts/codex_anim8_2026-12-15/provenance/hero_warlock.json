@@ -1,0 +1,89 @@
+{
+  "name": "hero_warlock",
+  "width": 320,
+  "height": 48,
+  "frames": 10,
+  "source_sha256": "9213a98705a57db5386950efe18098a53e44424b9dcbd861620073aad099b849",
+  "pixel_sha256": "a5a8a71ba3a7015afe6ca392dceea63a5dd0004c2503d77c92eecf8d0cc1796f",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      1,
+      1,
+      30,
+      48
+    ],
+    [
+      1,
+      1,
+      31,
+      48
+    ],
+    [
+      1,
+      0,
+      31,
+      48
+    ],
+    [
+      1,
+      1,
+      30,
+      48
+    ],
+    [
+      1,
+      1,
+      30,
+      48
+    ],
+    [
+      1,
+      1,
+      30,
+      48
+    ],
+    [
+      1,
+      0,
+      31,
+      48
+    ],
+    [
+      1,
+      1,
+      30,
+      48
+    ],
+    [
+      1,
+      1,
+      31,
+      48
+    ],
+    [
+      0,
+      29,
+      32,
+      48
+    ]
+  ],
+  "cycle_changed_pixels": [
+    668,
+    751,
+    494,
+    588,
+    728,
+    746,
+    600,
+    613
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Character sprite of a thin warlock in a dark blue robe with a hood, holding a staff with a crackling lightning crystal. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 10 poses of the same character side by side in 10 equal columns, left to right: standing idle, walk 1 to walk 8, knocked down lying on the ground. Columns 2 to 9 are the walk cycle. This is a smooth looping walk cycle, in columns 2 to 9: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nUse attached old 6-cell sheet ONLY as character appearance reference. Output a NEW single-row 10-cell sheet: idle, EIGHT genuinely distinct consecutive walk poses, prone. Exact equal-width columns, all feet same baseline, same body scale. Do not repeat the old 4-frame cycle. Keep every sprite within its own cell and a clean magenta gutter. Widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-21f8e365-342d-4ded-b32d-d291b9bf0b6c.png",
+  "reference": "art_drafts/codex_v2_2026-12-11/raw/hero_warlock.png",
+  "reference_sha256": "09f0264b1b3263aaa2f093a985322d2c191e5747089658226e5e1ea8b7596b73"
+}

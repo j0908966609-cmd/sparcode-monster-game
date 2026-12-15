@@ -1,0 +1,77 @@
+{
+  "name": "enemy_pod",
+  "width": 256,
+  "height": 32,
+  "frames": 8,
+  "source_sha256": "abdd5c0c543cd8ea83fbf9ac6f211493c3873bd8416ed855077fa8b09e2ba42e",
+  "pixel_sha256": "cb2424a51f5e8dc4239b3208aeebaf987a84c99e92da319bc922792a0d9bc3ce",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      0,
+      2,
+      32,
+      32
+    ],
+    [
+      0,
+      2,
+      32,
+      32
+    ],
+    [
+      0,
+      2,
+      32,
+      32
+    ],
+    [
+      0,
+      2,
+      32,
+      32
+    ],
+    [
+      0,
+      2,
+      32,
+      32
+    ],
+    [
+      0,
+      1,
+      32,
+      32
+    ],
+    [
+      0,
+      1,
+      32,
+      32
+    ],
+    [
+      0,
+      2,
+      32,
+      32
+    ]
+  ],
+  "cycle_changed_pixels": [
+    154,
+    240,
+    242,
+    245,
+    395,
+    215,
+    488,
+    333
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Monster sprite of a bug covered in pulsing acid pods, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-1a4cfc13-3011-4966-8b53-36f3d5da6334.png",
+  "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_pod.png",
+  "reference_sha256": "dade2a6d1fd310c3a1faf7f4292a8791ef9b4643d9b27833fdfc9eec1f9f8cca"
+}
