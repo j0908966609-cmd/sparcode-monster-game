@@ -1587,6 +1587,7 @@ func _initialize() -> void:
 	check_sprites()
 	check_weather()
 	check_town_hub()
+	check_cheat()
 	npc_tests()
 	save_tests()
 	dealt_tests()
@@ -2380,6 +2381,21 @@ func tower_sound(kind: String) -> String:
 
 
 # 位置表必須涵蓋既有功能，且每個等級真的有可用、可點的像素圖。
+# 12/15 破解版: 資源補滿、花掉再補回來; 不會把已經比較多的數字變少; 正常存檔的路徑不變
+func check_cheat() -> void:
+	var p: Dictionary = Meta.clean({"bones": 5, "lv": {"堅韌": 2}})
+	p = Meta.cheat(p)
+	check(p.bones == Meta.CHEAT_BONES and p.wood == Meta.CHEAT_MATERIAL and p.stone == Meta.CHEAT_MATERIAL, "破解版: 獸骨、木頭、石頭補滿")
+	check(p.citizens == D.JOBS.size() * D.JOB_MAX and p.rescued.size() == D.NPCS.size() and p.lv["堅韌"] == 2, "破解版: 國民夠派滿所有工作、路邊的人都救回來, 已經買的強化不變")
+	check(Meta.buy(p, "堅韌") and p.bones < Meta.CHEAT_BONES, "破解版也照常扣獸骨買東西")
+	Meta.cheat(p)
+	check(p.bones == Meta.CHEAT_BONES, "破解版: 花掉的獸骨補回來")
+	p.bones = Meta.CHEAT_BONES * 2
+	check(Meta.cheat(p).bones == Meta.CHEAT_BONES * 2, "破解版: 本來就比較多的不會變少")
+	var Game = load("res://game.gd")
+	check(Game.CHEAT_SAVE != Game.SAVE, "破解版的存檔和正常版分開")
+
+
 func check_town_hub() -> void:
 	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter"}
 	var ids: Array[String] = []
