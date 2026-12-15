@@ -10,6 +10,7 @@ const Sprites := preload("res://view/sprites.gd")
 const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 210.0
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
+const CRYSTAL_FLAT := 0.45  # 12/15: 晶簇的光照在地上, 壓扁成橢圓 (原本是一個圓圈)
 const LIGHTS := 16  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的幾個晶簇
 const SPLIT_LIGHTS := 24  # 2 人分割畫面: 兩個畫面各算各的光, 一個最多 12 個
 const FLASHES := 6  # 同時最多幾個爆炸、命中的閃光 (一個畫面)
@@ -33,6 +34,7 @@ uniform float reach[24];
 uniform float power[24];
 uniform float side[24];
 uniform vec3 tints[24];
+uniform float squash[24];  // 光照在地上壓扁多少 (1 = 圓的; 晶簇 0.45: 照在地面上的一片橢圓)
 uniform float split = 0.0;
 uniform vec2 normal = vec2(1.0, 0.0);
 // 白天的光影 (凱昀 12/12: 光影做到極致): 雲影在地上慢慢飄過、左上來的暖色陽光、四個角暗一點
@@ -66,6 +68,7 @@ void fragment() {
 			continue;
 		}
 		vec2 off = p - lights[i];
+		off.y /= max(squash[i], 0.05);
 		float r = reach[i];
 		float d2 = dot(off, off);
 		if (d2 >= r * r) {  // 照不到這裡: 後面都不用算 (大部分的像素只在一兩盞燈的範圍裡)
@@ -219,6 +222,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	var power := PackedFloat32Array()
 	var side := PackedFloat32Array()
 	var tints := PackedVector3Array()
+	var flat := PackedFloat32Array()
 	var flashes := flashes_of(g.fx)
 	var flicker := 0.3  # 不閃 (原本 0.55 上下 0.1)
 	var parts := g.split.sights(g)  # 平常一塊; 2 人分割畫面時左右各一塊, 各算各的光 (view/split.gd)
@@ -245,6 +249,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				power.append(1.0)
 				side.append(tag)
 				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
+				flat.append(1.0)
 		var used := 0
 		for f: Array in flashes:  # 爆炸、砲彈落地: 短短亮一下, 把周圍照成特效的顏色
 			if used >= FLASHES or at.size() >= room:
@@ -257,6 +262,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				power.append(f[2])
 				side.append(tag)
 				tints.append(vec(f[3]))
+				flat.append(1.0)
 				used += 1
 		var vent := Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 		var vent_far := D.VENT_REACH * (2.6 if vent == "on" else 1.8) * zoom
@@ -270,25 +276,29 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				power.append(1.0 if vent == "on" else 0.55 if vent == "warn" else 0.3)
 				side.append(tag)
 				tints.append(vec(VENT_TINT))
-		var screen := area.grow(CRYSTAL_LIGHT * zoom)
+				flat.append(1.0)
+		var screen := area.grow(CRYSTAL_LIGHT * 1.5 * zoom)
 		for c in sim.crystals:
 			if at.size() >= room:
 				break
 			if c.has("kind"):  # 樹和石頭不發光
 				continue
-			var spot: Vector2 = to_screen * (c.pos as Vector2)
+			var spot: Vector2 = to_screen * ((c.pos as Vector2) + Vector2(0, 16))  # 光的中心在晶簇腳下, 照在地上
 			if screen.has_point(spot):
+				var phase: float = c.pos.x * 0.013 + c.pos.y * 0.007  # 和 view/items.gd glow_of 同一個節奏: 晶簇亮的時候地上也亮
 				at.append(spot)
-				reach.append(CRYSTAL_LIGHT * zoom)
-				power.append(flicker)
+				reach.append(CRYSTAL_LIGHT * 1.5 * zoom)
+				power.append(flicker + 0.12 * (0.5 + 0.5 * sin(now * 1.6 + phase * 6.0)))
 				side.append(tag)
 				tints.append(vec(CRYSTAL_TINT))
+				flat.append(CRYSTAL_FLAT)
 	var count := at.size()
 	at.resize(SPLIT_LIGHTS)
 	reach.resize(SPLIT_LIGHTS)
 	power.resize(SPLIT_LIGHTS)
 	side.resize(SPLIT_LIGHTS)
 	tints.resize(SPLIT_LIGHTS)
+	flat.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("sun", sun)
 	var corner2: Vector2 = g.split.cam.position + g.split.cam.offset - shade.size / 2.0 / zoom  # 2P 畫面左上角在世界的哪裡 (分割時才用)
 	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
@@ -314,6 +324,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	mat.set_shader_parameter("power", power)
 	mat.set_shader_parameter("side", side)
 	mat.set_shader_parameter("tints", tints)
+	mat.set_shader_parameter("squash", flat)
 	mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
 	mat.set_shader_parameter("normal", g.split.toward())
 
