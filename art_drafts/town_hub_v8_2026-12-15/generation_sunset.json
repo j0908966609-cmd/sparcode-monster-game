@@ -1,0 +1,18 @@
+{
+  "tool": "OpenAI image_gen (built-in)",
+  "mode": "edit",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-13dd2d93-ddb6-48c5-9b06-16c30be10d28.png",
+  "actual_prompt": "source/sunset_prompt.txt",
+  "references": [
+    {
+      "path": "art_drafts/town_hub_2026-12-12/source/hub_master.png",
+      "role": "edit target: 第七版原圖，保留配置、透視與夕陽"
+    },
+    {
+      "path": "art_drafts/town_hub_v8_2026-12-15/reference/battle.png",
+      "role": "配色與材質參考；不採用其視角或構圖"
+    }
+  ],
+  "output": "source/hub_master_sunset.png",
+  "verification": "已視覺核對主要建築、太陽、地平線、道路和水道的原配置；降低紅色偏色，城門拱門改為接路與森林。尚未套進遊戲。"
+}

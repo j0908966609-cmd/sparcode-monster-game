@@ -1,4 +1,16 @@
-# 王城第八版總圖候選
+# 王城原圖精修：保留配置與夕陽
+
+## 目前方向（以成員最新指示為準）
+
+直接編輯第七版 `../town_hub_2026-12-12/source/hub_master.png`，保留建築配置、大小、透視與夕陽；退掉強烈紅色偏色，以遊戲實際戰鬥畫面作材質配色參考。只修城門、道路、水道與結構銜接等局部問題。
+
+![原圖夕陽精修](source/hub_master_sunset.png)
+
+目前候選：`source/hub_master_sunset.png`。實際編輯提示詞在 `source/sunset_prompt.txt`，工具與來源雜湊記錄在 `generation_sunset.json`。此圖尚未拆成遊戲素材，未替換任何遊戲資產。
+
+## 先前白天俯視草稿（已退回，不採用）
+
+以下保留前次工作記錄；`source/hub_master.png` 是被退回的白天草稿，不是目前採用方向。成員最新要求優先於第八版提示詞的白天與俯視要求。
 
 依 `../codex_prompts_town_v8_2026-12-15.md`，先生成白天、俯視 3/4 的 `hub_master`，以實際戰鬥截圖為風格參考。
 
