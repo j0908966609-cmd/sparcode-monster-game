@@ -5,6 +5,17 @@ extends CanvasLayer
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
+const Sprites := preload("res://view/sprites.gd")
+# 凱昀 12/15: 救回來的人在王城裡走來走去。路線 (原生座標) 照背景的路描: 城門路、往山上的村子、往伐木場
+const WALK_PATHS := [
+	[Vector2(111, 333), Vector2(160, 318), Vector2(207, 296), Vector2(259, 262), Vector2(300, 252), Vector2(335, 236)],
+	[Vector2(300, 252), Vector2(330, 232), Vector2(330, 200), Vector2(345, 180), Vector2(370, 167)],
+	[Vector2(335, 240), Vector2(380, 245), Vector2(426, 232), Vector2(470, 236), Vector2(520, 232)],
+]
+const WALKER_SIZE := 0.42  # 32×48 的人物畫成原生 13×20 左右, 跟門差不多高
+const WALKER_SPEED := 9.0  # 原生像素／秒
+const WALKERS_MAX := 9
+const TOWNSFOLK := ["國民", "遊民", "士兵"]
 const NATIVE_SIZE := Vector2(640, 400)
 const ASSET_DIR := "res://assets/town_hub/"
 const COARSE_DIR := "res://assets/coarse/town_hub/"  # 凱昀 12/15: 調過色、比較不紅的版本 (assets/coarse/make_coarse.py)
@@ -560,6 +571,8 @@ func paint() -> void:
 			_fallback_building(entry, dest, id == highlight)
 		if not shut(id) and (not D.TOWN_BUILDS.has(id) or level(id) > 0):
 			_ambience(entry)
+	if art():
+		_walkers()
 
 
 func _fallback_backdrop(rect: Rect2) -> void:
@@ -617,3 +630,72 @@ func _ambience(entry: Dictionary) -> void:
 		var drift := sin(age * 4.0 + float(i)) * 3.0 + age * 7.0
 		var at := native_to_screen(chimney + Vector2(drift, -age * 14.0)).round()
 		scene.draw_rect(Rect2(at, Vector2(2.0 + floorf(age * 3.0), 2.0) * hub_scale()), Color(0.23, 0.2, 0.26, 0.14 * (1.0 - age)))
+
+
+# 誰在城裡走: 點名救回的人 (獵戶、藥師、老兵) 先, 再補到國民人數, 最多 WALKERS_MAX 個
+func walker_names() -> Array:
+	var names: Array = []
+	for npc: String in g.progress.get("rescued", []):
+		if Sprites.PEOPLE.has(npc):
+			names.append(npc)
+	var count := mini(WALKERS_MAX, maxi(names.size(), int(g.progress.get("citizens", 0))))
+	var i := 0
+	while names.size() < count:
+		names.append(TOWNSFOLK[i % TOWNSFOLK.size()])
+		i += 1
+	return names
+
+
+# 第 i 個人現在在哪: 沿自己的路來回走, 兩端停 2 秒。回傳 [位置, 朝左, 走了多遠 (-1 = 停著)]
+static func walker_at(i: int, time: float) -> Array:
+	var path: Array = WALK_PATHS[i % WALK_PATHS.size()]
+	var length := 0.0
+	for k in path.size() - 1:
+		length += (path[k] as Vector2).distance_to(path[k + 1])
+	var rest := 2.0
+	var cycle := (length / WALKER_SPEED + rest) * 2.0
+	var t := fmod(time + float(i) * 7.3, cycle)
+	var back := t >= cycle * 0.5
+	var leg := fmod(t, cycle * 0.5)
+	var moving := leg < length / WALKER_SPEED
+	var d := minf(leg * WALKER_SPEED, length)
+	if back:
+		d = length - d
+	var at: Vector2 = path[0]
+	var left := false
+	for k in path.size() - 1:
+		var a: Vector2 = path[k]
+		var b: Vector2 = path[k + 1]
+		var seg := a.distance_to(b)
+		if d <= seg or k == path.size() - 2:
+			at = a.lerp(b, clampf(d / maxf(seg, 0.01), 0.0, 1.0))
+			left = (b.x < a.x) != back
+			break
+		d -= seg
+	return [at, left, leg * WALKER_SPEED if moving else -1.0]
+
+
+func _walkers() -> void:
+	var names := walker_names()
+	var drawn: Array = []
+	for i in names.size():
+		var img: Dictionary = Sprites.pick(Sprites.PEOPLE, names[i])
+		if img.is_empty():
+			continue
+		var w := walker_at(i, _time)
+		drawn.append([w[0].y, img, w])
+	drawn.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])  # 後面的人先畫
+	for row: Array in drawn:
+		var img: Dictionary = row[1]
+		var w: Array = row[2]
+		var walking: bool = w[2] >= 0.0
+		var f := floori(w[2] / 2.2) if walking else 0  # 每走 2.2 原生像素換一格 (8 格一步週期)
+		var size := Vector2(img.frame) * WALKER_SIZE * hub_scale()
+		var feet := native_to_screen(w[0])
+		var bob := -roundf(absf(sin(w[2] * 0.7)) * hub_scale() * 0.5) if walking else 0.0
+		var dest := Rect2((feet - Vector2(size.x * 0.5, size.y - bob)).round(), size)
+		scene.draw_rect(Rect2(feet + Vector2(-size.x * 0.25, -hub_scale()), Vector2(size.x * 0.5, hub_scale() * 1.5)).abs(), Color(0.05, 0.05, 0.1, 0.28))  # 腳下的影子
+		if w[1] != img.get("faces_left", false):
+			dest = Rect2(dest.position + Vector2(size.x, 0.0), Vector2(-size.x, size.y))
+		scene.draw_texture_rect_region(Sprites.textures[img.sheet], dest, Sprites.region(img, f))
+
