@@ -839,6 +839,58 @@ func jag(from: Vector2, to: Vector2, seed: float, amp: float) -> void:
 		path[i] = p
 
 
+# 火環的像素動畫 (12/15 試玩: 原本是一張圖直接往外放大, 看不出在燒)。一秒 FIRE_FPS 格, 像手繪的逐格動畫, 全部對齊 2×2 的格子:
+# 1. 火圈往外推, 圈上一根根火舌往外、往上竄 (火往上燒), 前半段長高、後半段縮短碎掉;
+# 2. 火舌底部白黃、中間橘、尖端深紅, 每格高度都跳一下 (火在晃);
+# 3. 圈後面留一圈暗紅的餘燼, 最後幾格火舌變成往上飄的火星。煉獄環: 火舌更密更高, 裡面多一圈慢一拍的火
+const FIRE_FPS := 20.0
+const FIRE_PX := 2.0
+const FIRE_HOT := Color("fff2b0")  # 火舌底部
+const FIRE_DEEP := Color("c2361c")  # 火舌尖端、餘燼
+const FIRE_GAP := 10.0  # 火舌之間隔多遠 (世界座標)
+func fire_ring(g: Game, b: Ring, t: float, now: float) -> void:
+	var k := floorf(b.age * FIRE_FPS)  # 第幾格
+	var tf := clampf(k / maxf(1.0, b.life * FIRE_FPS - 1.0), 0.0, 1.0)  # 逐格的進度 (0 ～ 1)
+	var r := b.r * (0.3 + 0.7 * ease_out(tf))
+	var alpha := 0.8 * (1.0 - tf * tf)  # 半透明: 火圈畫在英雄和巨獸身上, 太實會整個蓋住 (Mac 實機檢查問題 7)
+	var tall := (1.0 - absf(tf * 2.0 - 0.6) / 1.4) * (1.4 if b.big else 1.0)  # 火舌多高: 前段長高, 後段縮短
+	var block := FIRE_PX * 2.0  # 一塊 = 2×2 個美術像素
+	for ring: float in ([1.0, 0.62] if b.big else [1.0]):
+		var rr: float = r if ring == 1.0 else b.r * (0.3 + 0.7 * ease_out(maxf(0.0, tf - 0.25))) * ring  # 煉獄環裡面那圈慢一拍
+		var n := maxi(10, int(TAU * rr / FIRE_GAP))
+		for i in n:
+			var a := b.seed + TAU * i / n
+			var out := Vector2.from_angle(a)
+			var side := out.orthogonal()
+			var root := b.pos + out * rr
+			ember_px(g, root - out * block, Color(FIRE_DEEP, alpha * 0.55), block)  # 圈的內緣: 暗紅的餘燼
+			ember_px(g, root, Color(FIRE.lerp(FIRE_HOT, 0.4), alpha * 0.9), block)  # 火圈本身 (連成一整圈)
+			if i % 2 == 1:
+				continue  # 隔一個長一根火舌, 中間只有火圈
+			var h := int(roundf((3.0 + 4.0 * rnd(i * 3.1 + b.seed + k * 0.37)) * tall))  # 這一格火舌幾塊高 (每格都跳)
+			var up := (out * 0.6 + Vector2(0, -0.8)).normalized()  # 往外又往上 (火往上燒)
+			for j in maxi(h, 0):
+				var f := float(j) / maxf(1.0, h - 1.0)  # 0 底部 ～ 1 尖端
+				var col := FIRE_HOT.lerp(FIRE, minf(1.0, f * 2.2)) if f < 0.45 else FIRE.lerp(FIRE_DEEP, (f - 0.45) / 0.55)
+				var wob := side * sin(now * 19.0 + i * 1.7 + j * 0.9) * FIRE_PX * 1.5 * f  # 越上面晃越大
+				var at := root + up * block * (j + 1) + wob
+				var wide := 1 if f > 0.55 else 2 if f > 0.2 else 3  # 底部 3 塊寬, 往上變尖
+				for w in wide:
+					ember_px(g, at + side * block * (w - (wide - 1) / 2.0), Color(col, alpha * (1.0 - 0.3 * f)), block)
+			if tf > 0.5 and rnd(i * 7.7 + b.seed) < 0.5:  # 後段: 火舌碎成往上飄的火星
+				var rise := (tf - 0.5) / 0.5
+				ember_px(g, root + up * (10.0 + 30.0 * rise) + side * 6.0 * (rnd(i + 2.0) - 0.5), Color(EMBER if i % 4 == 0 else FIRE, alpha * 1.4 * (1.0 - rise)), FIRE_PX)
+	if tf < 0.2:  # 剛爆開: 英雄身上一小團白黃的光
+		dot(g, b.pos, 26.0 * (1.0 - tf * 5.0), Color(FIRE_HOT, 0.3 * (1.0 - tf * 5.0)))
+
+
+# 一塊方形的火 (邊長 size, 對齊 2 像素的格子)
+static func ember_px(g: Game, at: Vector2, color: Color, size: float) -> void:
+	if color.a <= 0.01:
+		return
+	g.draw_rect(Rect2((at / FIRE_PX).floor() * FIRE_PX - Vector2(size, size) / 2.0, Vector2(size, size)), color)
+
+
 func draw_ring(g: Game, b: Ring, now: float) -> void:
 	var t := b.age / b.life
 	var fade := 1.0 - t
@@ -846,11 +898,12 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 	var at := b.pos
 	match b.tag:
 		"火環":  # 一圈往外燒的火: 橘色的圈、圈上一根根火舌
+			if Sprites.on:  # 12/15 試玩: 原本把一張火圈圖直接放大 -> 改成一格一格的像素動畫 (fire_ring)
+				fire_ring(g, b, t, now)
+				return
 			var r := b.r * (0.3 + 0.7 * grow)
 			fade = (1.0 - t * t) * 0.45  # 半透明: 火圈就畫在英雄和巨獸身上, 太實會把他們整個蓋住 (Mac 實機檢查問題 7)
 			dot(g, at, r, Color(1.0, 0.5, 0.1, 0.05 * (1.0 - t)))
-			if art(g, "firering", b.big, at, Vector2(r, r) * 2.2, 0.0, Color(1, 1, 1, fade * 1.6)):  # V2: 火圈的圖拉成圈那麼大 (半透明, 不蓋住英雄)
-				return
 			g.draw_arc(at, r, 0, TAU, 40, Color(Color("ff4a1a") if b.big else FIRE, fade), 7.0 if b.big else 5.0)
 			g.draw_arc(at, r - 4.0, 0, TAU, 40, Color(EMBER, fade), 2.0)
 			if b.big:  # 煉獄環: 裡面再一圈慢一拍的火
