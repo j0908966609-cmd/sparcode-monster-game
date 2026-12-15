@@ -1,0 +1,27 @@
+{
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-de2d01da-8fa6-404c-9a02-998b60e2b5a9.png",
+  "source_prompt": "art_drafts/codex_prompts_town_v8_2026-12-15.md",
+  "source_commit": "01e7b14",
+  "references": [
+    {
+      "path": "art_drafts/town_hub_v8_2026-12-15/reference/battle.png",
+      "role": "實際戰鬥畫面的色彩、材質與輪廓參考",
+      "sha256": "f285418309bbd7101566dca5ca06b4b95003cf04944290ef02b6128006e3ef1f"
+    },
+    {
+      "path": "art_drafts/town_hub_2026-12-12/source/hub_master.png",
+      "role": "第七版地標的大致配置；不沿用黃昏或平視視角",
+      "sha256": "77fe3917d2c1db458adbacefd615d5a8401dc387e6b1f23903fec30325ef852c"
+    }
+  ],
+  "output": "source/hub_master.png",
+  "status": "awaiting both members' composition approval",
+  "output_size": [
+    1586,
+    992
+  ],
+  "output_sha256": "f1929053a8a4e412c2622df91bd5f0f26cac27a5d0ffaf735662c37c7de0ddbc",
+  "source_prompt_sha256": "0aadbfe9d245eb1aa6db188f4d7fc28996e7e5a25fd007a5da168fe1741b67dd",
+  "actual_prompt_sha256": "59a9a046c541c532caaaf6fb1784cce33fb50666597af145064b2c87c755702b"
+}

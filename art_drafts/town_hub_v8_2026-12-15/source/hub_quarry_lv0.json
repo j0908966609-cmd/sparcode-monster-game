@@ -1,0 +1,18 @@
+{
+  "name": "hub_quarry_lv0",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-68556556-2b8f-4c0c-9338-0f733147107a.png",
+  "prompt": "Use the attached APPROVED SUNSET MASTER as the exact camera, architecture, silhouette and lighting reference. This is an asset extraction task: preserve the existing town layout and building design, not a redesign. The stone quarry position on the right side of the road from the reference image, not built yet: a bare rock outcrop with wooden stakes and a rope. Exactly the same art style, colors, lighting and level of detail as the attached reference image (a refined sunset royal town with reduced red cast): bold simple shapes, flat shading with three tones per material, crisp dark outlines, earthy browns, slate grey stone, moss greens, a soft orange sunset, warm amber window light, no texture noise, no thin lines, no soft gradients, no blur, no text, no characters or people. Drawn from exactly the same camera position, perspective and lighting as this building has in the reference image, the building alone, nothing else. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground. It will be shrunk to 176×144 pixels: every detail must still be at least one thirtieth of the image wide. Complete silhouette, modest margin, no cropping. Match aspect ratio 176:144. No surrounding ground plane, paved island, landscape, sky, neighboring buildings or new terrain. Attached workshop equipment or quarry rock is allowed only when specifically part of this asset. Keep grey slate roofs, natural timber and grey stone, subdued green accents, reduced-red soft sunset. No flag cloth, visible flames, smoke, birds, sparks, water highlights or ripples: these are reserved for later animations, not this task. Retain small static warm amber window color. No people, text, UI or grid.",
+  "reference": "source/hub_master_sunset.png",
+  "reference_sha256": "2a2f511f768baacedf450aa4f84cd46098eaf83c168d9eb922658027f25823c3",
+  "source_sha256": "5e6494ab4a283796404d03f686043ddb0f8ff677b185fe7f1afe98582ba4cf40",
+  "source_size": [
+    1388,
+    1133
+  ],
+  "target_size": [
+    176,
+    144
+  ],
+  "part": "A"
+}
