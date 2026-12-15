@@ -130,7 +130,7 @@ func answer_menus(bots: Array) -> void:
 		g.menu_lock = 0
 		g.take_loot()
 	for p in s.party():
-		if s.party() > 1 and not s.offer(p).is_empty():
+		if not s.offer(p).is_empty():
 			s.swap(p)
 			var i: int = bots[p].choose(s)
 			s.swap(p)
@@ -252,7 +252,7 @@ func split_checks(players: int) -> void:
 		check(sp.sees(g, s.hero, 0) and sp.sees(g, mate.hero, 1) and not sp.sees(g, mate.hero, 0), "2 人離遠 %s: 各自看得到自己, 1P 的畫面裡沒有 2P" % gap)
 		check((g.get_viewport().get_canvas_transform() * s.hero).distance_to(p1) < 3.0, "2 人離遠 %s: 1P 的換算和實際畫面一致" % gap)
 		check(sp.eye(g) != g.camera and sp.eye(g).zoom.x < 1.0, "2 人離遠 %s: 「畫面外不畫」的範圍涵蓋兩個畫面" % gap)
-	mate.hero = s.hero + Vector2(800, 0)  # 比原本的分割門檻遠一點: 拉遠, 不分割
+	mate.hero = s.hero + Vector2(1000, 0)  # 比原本的分割門檻遠一點: 拉遠, 不分割
 	await wait_for(func() -> bool: return not sp.active() and g.camera.zoom.x < 0.95)
 	check(not sp.active() and g.camera.zoom.x < 0.95 and g.camera.zoom.x >= sp.ZOOM_OUT - 0.001, "2 人走遠一點: 先拉遠, 還是一個畫面 (倍率 %s)" % g.camera.zoom)
 	mate.hero = s.hero + Vector2(200, 0)

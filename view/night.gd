@@ -7,16 +7,18 @@ const Game := preload("res://game.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Sprites := preload("res://view/sprites.gd")
 
-const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
-const HERO_LIGHT := 210.0
+const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一點、照在地上壓扁 (BEAST_FLAT)、顏色淡一點  # 巨獸身邊亮的範圍 (世界座標的距離)
+const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
+const HERO_POWER := 0.7
+const BEAST_FLAT := 0.6
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
 const CRYSTAL_FLAT := 0.45  # 12/15: 晶簇的光照在地上, 壓扁成橢圓 (原本是一個圓圈)
 const LIGHTS := 16  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的幾個晶簇
 const SPLIT_LIGHTS := 24  # 2 人分割畫面: 兩個畫面各算各的光, 一個最多 12 個
 const FLASHES := 6  # 同時最多幾個爆炸、命中的閃光 (一個畫面)
 # 光的顏色: 巨獸的燈籠偏橘、英雄偏暖白、晶簇綠; 爆炸照特效的顏色 (火是橘、冰是藍)
-const BEAST_TINT := Color(1.0, 0.66, 0.34)
-const HERO_TINT := Color(1.0, 0.8, 0.52)  # 凱昀 12/15: 英雄提油燈 (view/units.gd lantern), 光偏暖黃
+const BEAST_TINT := Color(1.0, 0.8, 0.58)
+const HERO_TINT := Color(1.0, 0.9, 0.74)  # 英雄提油燈 (view/units.gd lantern); 凱昀 12/15 太黃 -> 偏暖白
 const VENT_TINT := Color(1.0, 0.45, 0.18)  # 火裂縫的光
 const CRYSTAL_TINT := Color(0.45, 1.0, 0.6)
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
@@ -246,10 +248,10 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 			if whole or area.grow(far).has_point(here):  # 分割時不在這一半的不用佔位子
 				at.append(here)
 				reach.append(far)
-				power.append(1.0)
+				power.append(1.0 if j == 0 else HERO_POWER)
 				side.append(tag)
 				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
-				flat.append(1.0)
+				flat.append(BEAST_FLAT if j == 0 else 1.0)
 		var used := 0
 		for f: Array in flashes:  # 爆炸、砲彈落地: 短短亮一下, 把周圍照成特效的顏色
 			if used >= FLASHES or at.size() >= room:

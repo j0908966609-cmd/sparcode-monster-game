@@ -37,6 +37,7 @@ var sim := Sim.new()
 var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
 const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵); 小鍵盤 1–6、7 8 9 0 - = 備用
+const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 單人升級小框的鍵 (-1 = 重抽)
 const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
 var mate_pad := true  # 2P 最近用的是手把 (不是方向鍵): 畫面上的按鍵提示照這個顯示。有分到手把時先當作用手把
 var offer_nag := [0, 0, 0, 0]  # 多人: 每人下一次「還沒選升級」提醒聲的時間 (毫秒)
@@ -491,9 +492,6 @@ func _process(delta: float) -> void:
 			loot_at = 0
 			main_menu.visible = true
 			main_menu.show_loot()
-	elif started and not main_menu.visible and not sim.picks.is_empty() and sim.party() == 1:  # 多人在角色旁邊選 (view/hud.gd offers)
-		main_menu.visible = true
-		main_menu.show_levelup()
 	for p in sim.party():
 		if sim.offer(p).is_empty():
 			offer_at[p] = 0
@@ -621,6 +619,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if code == KEY_ESCAPE:
 		pause_run()
 		return
+	if sim.party() == 1 and SOLO_PICK_KEYS.has(code) and not sim.picks.is_empty():  # 凱昀 12/15: 單人升級也用角色旁邊的小框 (大卡片會擋視野), 遊戲照樣暫停
+		choose_for(0, SOLO_PICK_KEYS[code])
+		return
 	if sim.party() > 1 and MATE_PICK_KEYS.has(code) and (code != KEY_SHIFT or key.location == KEY_LOCATION_RIGHT):  # 左 Shift 在 1P 手邊, 不算 2P 重抽
 		if MATE_PICK_KEYS[code][0] == 1:
 			mate_pad = false
@@ -675,7 +676,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
 	if where == "play" and pad_player(pad.device) == 1:
 		mate_pad = true
-	if where == "play" and sim.party() > 1:  # D-019 提議中: 多人時有升級選項在等, A B X 選、Y 重抽 (選完才能用這幾顆蓋塔)
+	if where == "play":  # 有升級選項在等: A B X 選、Y 重抽 (選完才能用這幾顆蓋塔); 凱昀 12/15 單人也是
 		var who := pad_player(pad.device)
 		var i := Pad.pick(pad.button_index)
 		if who >= 0 and i > Pad.NO_PICK and not sim.offer(who).is_empty():

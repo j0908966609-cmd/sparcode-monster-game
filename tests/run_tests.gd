@@ -519,6 +519,10 @@ func _initialize() -> void:
 	s = fresh()
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.is_empty(), "王國平原沒有泥沼")
+	check(Terrain.wet(s, Vector2(D.RIVER_AT, s.beast.y + 300.0)) and not Terrain.wet(s, Vector2(D.RIVER_AT + D.RIVER_HALF + 100.0, s.beast.y + 2000.0)), "王國平原: 河上算水, 河外遠處不算")
+	for i in 400:
+		Gather.spawn_crystals(s, i * 200.0, i * 200.0 + 200.0)
+	check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "可以砍的樹、敲的石頭不長在河、湖上")
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")
@@ -1993,8 +1997,8 @@ func check_split() -> void:
 	var Split = load("res://view/split.gd")
 	var screen := Vector2(1280, 800)
 	var o := Vector2(3000, 200)
-	check(Split.ratio(o, o + Vector2(630, 0), screen) < 1.0 and Split.ratio(o, o + Vector2(650, 0), screen) > 1.0, "左右離超過半個畫面寬才分割")
-	check(Split.ratio(o, o + Vector2(0, -390), screen) < 1.0 and Split.ratio(o, o + Vector2(0, -410), screen) > 1.0, "上下離超過半個畫面高才分割")
+	check(Split.ratio(o, o + Vector2(810, 0), screen) < 1.0 and Split.ratio(o, o + Vector2(830, 0), screen) > 1.0, "左右離超過 0.64 個畫面寬才拉遠")
+	check(Split.ratio(o, o + Vector2(0, -390), screen) < 1.0 and Split.ratio(o, o + Vector2(0, -410), screen) > 1.0, "上下離超過半個畫面高才拉遠")
 	check(is_equal_approx(Split.ratio(o, o + Vector2(700, 300), screen), Split.ratio(o + Vector2(700, 300), o, screen)), "誰在哪一邊門檻都一樣")
 	var both: Array = Split.focus(o, o + Vector2(400, 100), screen)
 	check(both[0] == o + Vector2(200, 50) and both[1] == both[0], "共用: 兩個鏡頭都看兩人中間")
@@ -2032,8 +2036,8 @@ func check_split() -> void:
 	check(sp.eyes()[0] == o and sp.eyes()[1] == o, "兩人靠近: 鏡頭在兩人中間")
 	jump = 0.0
 	was = sp.eyes()
-	for i in 240:
-		b2 = b2.move_toward(a + Vector2(900, 300), 5.0)  # 2P 用走的走遠
+	for i in 360:
+		b2 = b2.move_toward(a + Vector2(1500, 300), 5.0)  # 2P 用走的走遠
 		sp.plan(a, b2, screen, 1.0 / 60.0)
 		var now: Array = sp.eyes()
 		jump = maxf(jump, maxf(was[0].distance_to(now[0]), was[1].distance_to(now[1])))
@@ -2044,7 +2048,7 @@ func check_split() -> void:
 	check(Split.place(a, was[0], screen, sp.zoom()).distance_to(screen / 2.0 - Split.lean(a, b2, sp.seen()) * sp.zoom()) < 2.0, "分割後 1P 在自己那一塊的中間")
 	# 先拉遠再分割: 走到原本的分割門檻時只拉遠不分割, 拉到底才分割; 分割那一刻兩個鏡頭還在兩人中間 (不跳)
 	var zp = Split.new()
-	zp.plan(o, o + Vector2(700, 0), screen, 1.0 / 60.0)
+	zp.plan(o, o + Vector2(900, 0), screen, 1.0 / 60.0)
 	check(not zp.active() and zp.zoom() < 1.0 and zp.zoom() > Split.ZOOM_OUT, "走遠一點: 先拉遠, 不分割 (倍率 %.2f)" % zp.zoom())
 	var at_edge: float = 2.0 * screen.x * Split.REACH.x / Split.ZOOM_OUT
 	zp.plan(o, o + Vector2(at_edge - 2.0, 0), screen, 1.0 / 60.0, true)

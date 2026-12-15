@@ -13,8 +13,8 @@ const Game := preload("res://game.gd")
 const Cam := preload("res://view/cam.gd")
 const UI := preload("res://view/ui.gd")
 
-const REACH := Vector2(0.25, 0.25)  # 分割後每個人離螢幕正中間多遠 (佔畫面寬高的比例): 兩人的距離超過這個的兩倍就分割
-const ZOOM_OUT := 0.7  # 共用畫面最多拉遠到這個倍率, 再遠才分割 (分割後兩個畫面也是這個倍率)
+const REACH := Vector2(0.32, 0.25)  # 凱昀 12/15: 太早分割, 影響操作 -> 左右 0.25 改 0.32 (上下畫面矮, 再大人會貼邊), 加上 ZOOM_OUT 0.7 改 0.6: 左右約離一個畫面寬才分; 分割後每個人離螢幕正中間多遠 (佔畫面寬高的比例): 兩人的距離超過這個的兩倍就分割
+const ZOOM_OUT := 0.6  # 共用畫面最多拉遠到這個倍率, 再遠才分割 (分割後兩個畫面也是這個倍率)
 const FADE := 0.15  # 超過門檻這麼多 (比例) 分隔線才完全浮現
 const FAR := Vector2(2400, 1800)  # 兩個鏡頭離這麼遠 (左右或上下): 地面分兩次各鋪各的, 不鋪中間那一大片
 const MASK := """

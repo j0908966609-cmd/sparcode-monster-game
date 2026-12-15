@@ -390,6 +390,8 @@ static func build_keys(g: Game, who: int) -> Array:
 
 # 第 who 位玩家選升級的鍵 [第一個, 第二個, 第三個, 重抽]
 static func pick_keys(g: Game, who: int) -> Array:
+	if g.sim.party() == 1 and not g.uses_pad(who):
+		return SOLO_KEYS
 	return PAD_PICKS if g.uses_pad(who) else PICK_KEYS[mini(who, 1)]
 
 
@@ -511,12 +513,11 @@ static func tip(g: Game, bottom: float) -> void:
 # 每個選項兩行: 按鍵、名字、新的還是升到幾級; 底下一行寫選了會怎樣。放著幾秒沒選, 小框會閃、角色頭上跳一個箭頭
 const PICK_KEYS := [["Z", "X", "C", "V"], [",", ".", "/", "右Shift"]]  # 1P、2P 用鍵盤時 (game.gd 的 MATE_PICK_KEYS)
 const PAD_PICKS := ["A", "B", "X", "Y"]  # 用手把時 (logic/pad.gd)
+const SOLO_KEYS := ["1", "2", "3", "R"]  # 單人用鍵盤 (game.gd 的 SOLO_PICK_KEYS, Z X C V 也可以)
 
 
 static func offers(g: Game) -> void:
 	var sim := g.sim
-	if sim.party() == 1:
-		return
 	var c := g.hud
 	var now := Time.get_ticks_msec()
 	var taken: Array[Rect2] = [Rect2(0, 0, 278, 234), Rect2(c.size.x - 314, 0, 314, 14 + 86 * sim.mates.size())]  # 已經有東西的地方: 左上面板、右上隊友、前面幾個人的小框
@@ -542,7 +543,7 @@ static func offers(g: Game) -> void:
 		var waited: float = (now - g.offer_at[who]) / 1000.0 if g.offer_at[who] > 0 else 0.0
 		var nag := waited > NAG
 		var blink := 0.5 + 0.5 * sin(now / 1000.0 * 7.0)
-		var title := "%dP 升級，選一個" % (who + 1) + ("（還有 %d 次）" % more if more > 0 else "")
+		var title := ("升級，選一個" if sim.party() == 1 else "%dP 升級，選一個" % (who + 1)) + ("（還有 %d 次）" % more if more > 0 else "")
 		var color: Color = Draw.PLAYER_COLORS[who]
 		var w := 250.0
 		for row: Array in rows:
