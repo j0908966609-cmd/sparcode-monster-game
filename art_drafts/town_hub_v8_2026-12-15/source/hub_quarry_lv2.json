@@ -5,14 +5,34 @@
   "prompt": "Use the attached APPROVED SUNSET MASTER as the exact camera, architecture, silhouette and lighting reference. This is an asset extraction task: preserve the existing town layout and building design, not a redesign. The stone quarry on the right side of the road from the reference image at level 2: a deeper cut with a wooden crane lifting a stone block. Exactly the same art style, colors, lighting and level of detail as the attached reference image (a refined sunset royal town with reduced red cast): bold simple shapes, flat shading with three tones per material, crisp dark outlines, earthy browns, slate grey stone, moss greens, a soft orange sunset, warm amber window light, no texture noise, no thin lines, no soft gradients, no blur, no text, no characters or people. Drawn from exactly the same camera position, perspective and lighting as this building has in the reference image, the building alone, nothing else. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground. It will be shrunk to 176×144 pixels: every detail must still be at least one thirtieth of the image wide. Complete silhouette, modest margin, no cropping. Match aspect ratio 176:144. No surrounding ground plane, paved island, landscape, sky, neighboring buildings or new terrain. Attached workshop equipment or quarry rock is allowed only when specifically part of this asset. Keep grey slate roofs, natural timber and grey stone, subdued green accents, reduced-red soft sunset. No flag cloth, visible flames, smoke, birds, sparks, water highlights or ripples: these are reserved for later animations, not this task. Retain small static warm amber window color. No people, text, UI or grid.",
   "reference": "source/hub_master_sunset.png",
   "reference_sha256": "2a2f511f768baacedf450aa4f84cd46098eaf83c168d9eb922658027f25823c3",
-  "source_sha256": "431b1b4dea10e43952518f13f9038219242567cd0b2b19d4fe8aca21581cfdd5",
+  "source_sha256": "8360fe8858b848632835fd8635e347e8b024a0c67d4f6dbd74eafd4821f5f43a",
   "source_size": [
-    1388,
-    1133
+    1387,
+    1134
   ],
   "target_size": [
     176,
     144
   ],
-  "part": "A"
+  "part": "A",
+  "edits": [
+    {
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a2795b-6a3f-7df0-8b36-b1851bdf202a/exec-7d2bb129-a734-41bf-8eff-2639ced84347.png",
+      "prompt": "Use case: precise-object-edit. Edit IMAGE 1 into LEVEL 2 of this SAME quarry, using image 2 only for subdued sunset colors. Preserve the exact canvas, camera, scale and tall stepped natural rock cliff from image 1 in exactly the same place. It is critical that the tall cliff remain behind the equipment: rocks must NOT disappear on upgrading. Keep the SAME main wooden crane at the SAME size and position, lifting a stone block, same grey/brown cliff silhouette and sparse moss. Downgrade only the man-made equipment: REMOVE the roofed tool shed on the right, remove the loaded wheeled cart at bottom, remove the lantern post and the large finished-block stockpiles in the foreground. Leave a few rough cut blocks and ONE pickaxe leaning against the rock in their place. Level 2 is a deeper cut in the SAME rock face with a basic crane, not a full equipped stone yard. Flat pure magenta #FF00FF background edge to edge including holes, no ground plane, no cast ground shadow. Match the bold dark outlined clean game-art materials and warm reduced-red sunset of image 1. No text, people, flags, flames, smoke or animation. Keep the complete rock and crane with margin; do not crop. Output aspect 176:144, high resolution source intended to convert to 176x144 pixels.",
+      "reference": "source/hub_quarry_lv3.png",
+      "reference_sha256": "58f473a61c76dd9b641dc4f357e4c17977e359b0820adf5e2f440969d7786e67",
+      "references": [
+        {
+          "reference": "source/hub_quarry_lv3.png",
+          "reference_sha256": "58f473a61c76dd9b641dc4f357e4c17977e359b0820adf5e2f440969d7786e67"
+        },
+        {
+          "reference": "source/hub_master_sunset.png",
+          "reference_sha256": "2a2f511f768baacedf450aa4f84cd46098eaf83c168d9eb922658027f25823c3"
+        }
+      ],
+      "reason": "A素材完善：等級地形連續、同棟建築開關狀態、清空火焰動畫位置"
+    }
+  ],
+  "final_source_tool_path": "/Users/jefferysha/.codex/generated_images/01a2795b-6a3f-7df0-8b36-b1851bdf202a/exec-7d2bb129-a734-41bf-8eff-2639ced84347.png"
 }
