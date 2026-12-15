@@ -195,7 +195,8 @@ static var g_now: Game
 static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	var k := Vector2i(at)
 	if g.sim.cut.get(k, 1.0) <= 0.0:
-		return [foot, Vector2(at.x, foot - 24.0), Sprites.pick({"d": STUMP}, "d"), Color.WHITE, TREE]
+		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
+		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
 	g.sim.woods[k] = at
 	return [foot, at, img, Color.WHITE, TREE]
 

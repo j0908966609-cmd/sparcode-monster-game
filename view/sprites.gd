@@ -148,6 +148,14 @@ const SHEETS := {
 	"v2_corrupt_crystal": "res://assets/v2/corrupt_crystal.png",
 	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
 	"v2_stump": "res://assets/v2/stump.png",
+	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (assets/v2/make_stumps.py)
+	"v2_stump_tree_tall": "res://assets/v2/stump_tree_tall.png",
+	"v2_stump_tree_s": "res://assets/v2/stump_tree_s.png",
+	"v2_stump_tree_m": "res://assets/v2/stump_tree_m.png",
+	"v2_stump_tree_l": "res://assets/v2/stump_tree_l.png",
+	"v2_stump_tree_round": "res://assets/v2/stump_tree_round.png",
+	"v2_stump_tree_dead": "res://assets/v2/stump_tree_dead.png",
+	"v2_stump_corrupt_tree": "res://assets/v2/stump_corrupt_tree.png",
 	"v2_log_fallen": "res://assets/v2/log_fallen.png",
 	# 介面的資源小圖、更多野外裝飾、野外地標 (只是畫面)
 	"v2_icon_wood": "res://assets/v2/icon_wood.png",
@@ -638,6 +646,17 @@ const ITEMS := {
 }
 
 # 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
+# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (寬和樹一樣, 樹幹在同一個 x; 大樹粗、小樹細)
+const STUMPS := {
+	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(64, 11), "scale": 1},
+	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(64, 14), "scale": 1},
+	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(64, 16), "scale": 1},
+	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(112, 28), "scale": 1},
+	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(144, 44), "scale": 1},
+	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(112, 36), "scale": 1},
+	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(80, 23), "scale": 1},
+	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(64, 22), "scale": 1},
+}
 const TREES := {
 	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_l", "frame": Vector2i(144, 128), "scale": 1, "offset": Vector2(0, -46)}, {"sheet": "v2_tree_round", "frame": Vector2i(112, 128), "scale": 1, "offset": Vector2(0, -46)}],
 	"黑潮沼澤": [{"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}],
