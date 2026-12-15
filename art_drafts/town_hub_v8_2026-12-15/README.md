@@ -1,5 +1,34 @@
 # 王城原圖精修：保留配置與夕陽
 
+## A 拆圖交付
+
+依 [Issue #271](https://github.com/j0908966609-cmd/sparcode-monster-game/issues/271) 和成員「先做 A」，以兩位已選定的退紅夕陽總圖，完成 **1 張背景＋22 張各等級建築，共 23 張**。B 部分動畫尚未開始；遊戲程式與正式素材未替換。
+
+![滿級王城組合](pixel/preview_max.png)
+
+[全部 Lv0 組合](pixel/preview_lv0.png) · [23 張素材總覽](review/overview.png) · [素材瀏覽](review/index.html)
+
+- `source/` 中 `plan_A.json` 列出的 23 張 image_gen 生成原圖：每張同名 JSON 記錄實際提示詞、來源工具路徑、參考總圖與雜湊。不是從總圖裁小塊或用程式畫建築；總圖和前次草稿另行保留。
+- `pixel/`：依第七版指定尺寸，使用原版 `codex_convert.py` 轉換，背景 640×400、不去背；建築使用二元透明度。沿用共用 95 色，新增 12 色用於退紅後的夕陽與天空。
+- `pixel/preview_max.png`、`preview_lv0.png`：沿用第七版 `layout.json` 的位置與繪製順序，原尺寸 640×400，再最近鄰放大 2 倍。
+- `plan_A.json`、`tools/plan.py`：A 部分的 23 條實際生成計畫。修正舊文案把 `hub_gate` 寫成戰車的歷史矛盾，以第七版定稿與新 Issue 指定的左側拱門為準。
+- `attempts/`：保留修正前版本。重做背景殘留的收容所、錯畫成完工的 Lv0，以及提早出現高階設備的初階素材；城門移除頂端旗布，保留旗桿及垂直裝飾布幔。
+- `manifest_A.json`：23 張來源與成品、調色盤、converter、固定位置表的 SHA256，以及組合的圖層重疊數值。
+
+背景已移除互動建築、旗幟、鳥、煙、明火及河面亮紋，保留城堡、住宅、井與攤位、道路、橋和藍灰色河道。建築仍可有靜態暖色窗光；動畫不包含在此包。
+
+驗證：23 張尺寸、色盤、二元透明度、非空、來源一致與轉換逐位重現皆通過；兩張組合也可重現。原 V2 的 `well`、`barrels` 預設轉換逐位相同。場景測試 `failed: 0`，退出時仍有資源釋放警告。已目視檢查全等級與兩張組合，主要出入口可辨識；城牆在城門／建築後方，沿用原本景深遮擋，而非宣稱所有圖層零重疊。建築細節仍有生成差異，後續遊戲實播與凱昀的美術驗收尚未進行。
+
+重建／檢查（不呼叫生圖工具）：
+
+```sh
+python3 -m pip install -r art_drafts/codex_v2_2026-12-11/tools/requirements.txt
+python3 art_drafts/town_hub_v8_2026-12-15/tools/build.py
+python3 art_drafts/town_hub_v8_2026-12-15/tools/build.py --check
+```
+
+GitHub 的「王城A拆圖檢查」會重跑驗證。舊版總圖與工作紀錄保留如下，當前 A 的選定總圖為 `source/hub_master_sunset.png`。
+
 ## 目前方向（以成員最新指示為準）
 
 直接編輯第七版 `../town_hub_2026-12-12/source/hub_master.png`，保留建築配置、大小、透視與夕陽；退掉強烈紅色偏色，以遊戲實際戰鬥畫面作材質配色參考。只修城門、道路、水道與結構銜接等局部問題。

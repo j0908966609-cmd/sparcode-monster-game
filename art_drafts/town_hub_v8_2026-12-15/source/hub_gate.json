@@ -1,0 +1,27 @@
+{
+  "name": "hub_gate",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-1ce5f41f-018a-4f2b-9a22-35e8729e103d.png",
+  "prompt": "Use the attached APPROVED SUNSET MASTER as the exact camera, architecture, silhouette and lighting reference. This is an asset extraction task: preserve the existing town layout and building design, not a redesign. Extract only the left foreground arched exit gatehouse in the supplied sunset reference: both stone piers, open arch, battlements and its immediate slate-roof watchtower, with the original orientation and silhouette. The arch shows the same dirt road continuing into dark-green forest, no sky or distant hills. Exclude the long diagonal upgradeable wall run. No wagon. Exactly the same art style, colors, lighting and level of detail as the attached reference image (a refined sunset royal town with reduced red cast): bold simple shapes, flat shading with three tones per material, crisp dark outlines, earthy browns, slate grey stone, moss greens, a soft orange sunset, warm amber window light, no texture noise, no thin lines, no soft gradients, no blur, no text, no characters or people. Drawn from exactly the same camera position, perspective and lighting as this building has in the reference image, the building alone, nothing else. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground. It will be shrunk to 112×128 pixels: every detail must still be at least one thirtieth of the image wide. Complete silhouette, modest margin, no cropping. Match aspect ratio 112:128. No surrounding ground plane, paved island, landscape, sky, neighboring buildings or new terrain. Attached workshop equipment or quarry rock is allowed only when specifically part of this asset. Keep grey slate roofs, natural timber and grey stone, subdued green accents, reduced-red soft sunset. No flag cloth, visible flames, smoke, birds, sparks, water highlights or ripples: these are reserved for later animations, not this task. Retain small static warm amber window color. No people, text, UI or grid.",
+  "reference": "source/hub_master_sunset.png",
+  "reference_sha256": "2a2f511f768baacedf450aa4f84cd46098eaf83c168d9eb922658027f25823c3",
+  "source_sha256": "16089440c5a2afef013e45f225bc48e424e83b7a2d4823779a3ccd8a590b76e9",
+  "source_size": [
+    1173,
+    1341
+  ],
+  "target_size": [
+    112,
+    128
+  ],
+  "part": "A",
+  "final_tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-ac4eae2e-4929-4361-b11b-46116434c3b8.png",
+  "edits": [
+    {
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-ac4eae2e-4929-4361-b11b-46116434c3b8.png",
+      "prompt": "Edit ONLY the small flying red flag cloth at the very top of this gate image. Erase that single cloth shape and replace it with the same flat pure #FF00FF magenta background. Keep the complete bare flagpole, finial, slate watchtower roof, stonework, arch, road/forest inside arch, two hanging vertical red-and-gold wall banners, exact dimensions, lighting, colors and all other pixels unchanged. The vertical decorative wall banners stay. Do not move, resize or redraw the building. Do not crop. This is a static gate base that will receive a separately animated top flag later.",
+      "reference": "attempts/hub_gate_v1/hub_gate.png",
+      "reference_sha256": "8c92b5c20a3533c7ffa17454345b30ad493c8e8a64f1795bf28226d5d65f0bd7"
+    }
+  ]
+}

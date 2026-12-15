@@ -26,6 +26,15 @@ for m in re.finditer(r'^(hub_\w+)｜([^\n]+)\n\s*```\n(.*?)\n```', doc, re.M|re.
         if name.startswith('hub_wall_'):
             suffix += ' Only the diagonally receding long WALL RUN, not the independent foreground gatehouse: exclude its arch and piers and all gateway roofs. No new arches or doors.'
         actual = prefix + base + suffix
+    states={
+        'hub_workshop_lv0':'UNBUILT wagon workshop. Only 5 short wooden survey stakes, loose rope defining an empty footprint, a broken wheel lying flat and a tiny pile of four planks. Absolutely NO building, roof, shed, wall, posts taller than knee height, forge, wagon or tools rack. Most of the space is magenta. The empty plot is not a completed workshop.',
+        'hub_lumberyard_lv0':'UNBUILT lumber yard. Only 3 short tree stumps, a few short wooden survey stakes and a sagging rope. Absolutely NO buildings, roofs, sheds, saw, waterwheel, stacked logs, workbenches or machinery. Most of the space is magenta. Only very low objects at the footprint.',
+        'hub_lumberyard_lv1':'LEVEL 1 primitive lumber worksite. Only ONE simple wooden sawhorse, a small pile of three cut logs, a hand axe embedded in a low stump. NO building, roof, shed, waterwheel, powered machinery, tall posts or completed mill. Low simple tools and raw logs only.',
+        'hub_lumberyard_lv2':'LEVEL 2 small primitive open-sided timber shed, a manual two-person saw pit and larger log stacks. One small grey slate canopy, no enclosed house. Absolutely NO waterwheel, powered sawmill, stream or advanced machinery; those are level 3 only. Smaller and simpler than the completed watermill in the reference.',
+        'hub_quarry_lv1':'LEVEL 1 primitive quarry. A SMALL SHALLOW CUT in a low grey rock face, a few roughly cut blocks and ONE hand pickaxe leaning against the rock. Absolutely NO crane, shed, roof, loaded cart, hoist, deep stepped mine or advanced machinery. Those belong to higher levels. Shallow simple stone work only.'
+    }
+    if name in states:
+        actual=f'Generate ONE isolated game asset. The attached master is STYLE, COLOR AND VIEWPOINT REFERENCE ONLY. Do NOT copy its completed buildings: this is an earlier construction state. {states[name]} {style} Match the local perspective at its site in the sunset master, grey stone and natural timber with reduced-red muted sunset lighting. No people, text, UI, flags, fire or smoke. Perfectly flat pure magenta #FF00FF background edge to edge, including all holes; no terrain island, paved base, ground plane, scenery or cast ground shadows. Keep every object complete with margin. Intended pixel conversion {w}x{h}; generate high-resolution illustration at aspect {w}:{h}, readable simple shapes.'
     entries.append(dict(name=name,label=label,width=w,height=h,source_text=base,prompt=actual))
 assert len(entries) == len({e['name'] for e in entries}) == 23, len(entries)
 plan = dict(part='A',issue=271,source='art_drafts/codex_prompts_town_anim_2026-12-15.md',specs='art_drafts/town_hub_2026-12-12/codex_town_hub.md',reference='source/hub_master_sunset.png',items=entries)
