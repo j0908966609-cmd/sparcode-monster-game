@@ -1,0 +1,89 @@
+{
+  "name": "hero_engineer",
+  "width": 320,
+  "height": 48,
+  "frames": 10,
+  "source_sha256": "afa31d0f11099d559724f0c48d6bbef4284222d7532a83829967f310558e1747",
+  "pixel_sha256": "cbf6f744079aa193ba7aedabca246e743c99e80a64208f25016ea6dcf4e2dd67",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      3,
+      0,
+      29,
+      48
+    ],
+    [
+      2,
+      0,
+      29,
+      48
+    ],
+    [
+      3,
+      0,
+      29,
+      48
+    ],
+    [
+      4,
+      0,
+      28,
+      48
+    ],
+    [
+      4,
+      0,
+      28,
+      48
+    ],
+    [
+      4,
+      0,
+      28,
+      48
+    ],
+    [
+      3,
+      0,
+      28,
+      48
+    ],
+    [
+      4,
+      0,
+      28,
+      48
+    ],
+    [
+      4,
+      0,
+      28,
+      48
+    ],
+    [
+      0,
+      23,
+      32,
+      48
+    ]
+  ],
+  "cycle_changed_pixels": [
+    708,
+    488,
+    606,
+    656,
+    502,
+    524,
+    555,
+    771
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Character sprite of an engineer with brass goggles on the forehead, a leather apron with tools, a crossbow on the back. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 10 poses of the same character side by side in 10 equal columns, left to right: standing idle, walk 1 to walk 8, knocked down lying on the ground. Columns 2 to 9 are the walk cycle. This is a smooth looping walk cycle, in columns 2 to 9: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nUse attached old 6-cell sheet ONLY as character appearance reference. Output a NEW single-row 10-cell sheet: idle, EIGHT distinct consecutive walk poses, prone. Exact equal-width columns, all feet same baseline and same body scale; no repeated 4-frame cycle. Clean magenta gutters, widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-c93cbd89-1c50-4aa7-97a9-898ef62f3b7f.png",
+  "reference": "art_drafts/codex_v2_2026-12-11/raw/hero_engineer.png",
+  "reference_sha256": "2942229e7bd648ed3b96e58201a8b0302073f0b9bfaa50268df6617a7e4de00c"
+}

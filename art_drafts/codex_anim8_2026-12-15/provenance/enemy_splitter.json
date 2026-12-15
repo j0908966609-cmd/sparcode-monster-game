@@ -1,0 +1,77 @@
+{
+  "name": "enemy_splitter",
+  "width": 384,
+  "height": 48,
+  "frames": 8,
+  "source_sha256": "6f8923ac395064697b3821c9502d5cbd0518dc6210611ca56fda6c109a4dbc30",
+  "pixel_sha256": "129621f41940133e967b0fceda2b80538e7e01c67b4fab0e510b9f10e922c0ad",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      0,
+      4,
+      48,
+      48
+    ],
+    [
+      0,
+      5,
+      48,
+      48
+    ],
+    [
+      0,
+      6,
+      48,
+      48
+    ],
+    [
+      0,
+      6,
+      48,
+      48
+    ],
+    [
+      0,
+      5,
+      48,
+      48
+    ],
+    [
+      0,
+      4,
+      48,
+      48
+    ],
+    [
+      0,
+      4,
+      48,
+      48
+    ],
+    [
+      0,
+      4,
+      48,
+      48
+    ]
+  ],
+  "cycle_changed_pixels": [
+    779,
+    688,
+    498,
+    679,
+    705,
+    567,
+    471,
+    416
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Monster sprite of a lumpy creature visibly made of two crawlers fused together, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-372451cd-2c67-4b03-a02d-42fcf93f728e.png",
+  "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_splitter.png",
+  "reference_sha256": "8c0a819d50a5cd20aa9f604498749f1a1c9f9b83b1ebf5c33d3b5ba961917ef0"
+}

@@ -1,0 +1,2261 @@
+{
+  "source": "art_drafts/codex_prompts_anim8_2026-12-15.md",
+  "source_sha256": "4316db9905472f27dc93279105d13757899971f73c331da76fcd88745dea9b36",
+  "converter_sha256": "457b30c71c541b560349d07a3389a9137c96fba70bca32940465ba9616d8b3ea",
+  "item_count": 29,
+  "total_frames": 236,
+  "items": [
+    {
+      "name": "hero_hunter",
+      "width": 320,
+      "height": 48,
+      "frames": 10,
+      "source_sha256": "fd34e7a6ad4ab9b9aa416edee32c317601080ae76f7038a640dc743171b65dbd",
+      "pixel_sha256": "95f924fd7c82ac0361d53c9f0cc0bd3cfbb0bc3485874ebf5a245be30a4253f1",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          3,
+          0,
+          28,
+          48
+        ],
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          3,
+          0,
+          28,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          0,
+          26,
+          32,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        583,
+        604,
+        567,
+        672,
+        609,
+        623,
+        604,
+        676
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a nimble hunter in a green hooded cloak and leather armor, a bandolier of throwing knives across the chest. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 10 poses of the same character side by side in 10 equal columns, left to right: standing idle, walk 1 to walk 8, knocked down lying on the ground. Columns 2 to 9 are the walk cycle. This is a smooth looping walk cycle, in columns 2 to 9: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nUse attached old 6-cell sheet ONLY as character appearance reference. Output a NEW single-row 10-cell sheet: idle, EIGHT genuinely distinct consecutive walk poses, prone. Exact equal-width columns, all feet same baseline, same body scale. Do not repeat the old 4-frame cycle. Keep every sprite within its own cell and a clean magenta gutter. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-a9d677fc-7abd-4bd0-938d-60bf705a96ee.png",
+      "reference": "art_drafts/codex_v2_2026-12-11/raw/hero_hunter.png",
+      "reference_sha256": "f1d0d7228265be9225c3f20aeea6cdfde779950dff5b0defb12c066f9653292b"
+    },
+    {
+      "name": "hero_warrior",
+      "width": 320,
+      "height": 48,
+      "frames": 10,
+      "source_sha256": "d3f1c1dd5a800dabe8caf3b9677c398577dffb17eaa3a07366beb07b6114cd25",
+      "pixel_sha256": "c72c1ea6ab582fc3c8fc11c0815e551628b014b7b2355abeca3745c3dd329727",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          1,
+          0,
+          30,
+          48
+        ],
+        [
+          1,
+          0,
+          30,
+          48
+        ],
+        [
+          1,
+          0,
+          31,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          1,
+          0,
+          30,
+          48
+        ],
+        [
+          1,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          0,
+          20,
+          32,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        692,
+        734,
+        632,
+        781,
+        662,
+        704,
+        694,
+        792
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a sturdy warrior in heavy dented plate and fur, a big hand axe in one hand. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 10 poses of the same character side by side in 10 equal columns, left to right: standing idle, walk 1 to walk 8, knocked down lying on the ground. Columns 2 to 9 are the walk cycle. This is a smooth looping walk cycle, in columns 2 to 9: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nUse attached old 6-cell sheet ONLY as character appearance reference. Output a NEW single-row 10-cell sheet: idle, EIGHT genuinely distinct consecutive walk poses, prone. Exact equal-width columns, all feet same baseline, same body scale. Do not repeat the old 4-frame cycle. Keep every sprite within its own cell and a clean magenta gutter. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-cff19e80-627e-444f-820b-6222f7635990.png",
+      "reference": "art_drafts/codex_v2_2026-12-11/raw/hero_warrior.png",
+      "reference_sha256": "2493132e2f6dc248394068b2aad73b205f2b248cf6dee025ef5f2d8ffb278239"
+    },
+    {
+      "name": "hero_warlock",
+      "width": 320,
+      "height": 48,
+      "frames": 10,
+      "source_sha256": "9213a98705a57db5386950efe18098a53e44424b9dcbd861620073aad099b849",
+      "pixel_sha256": "a5a8a71ba3a7015afe6ca392dceea63a5dd0004c2503d77c92eecf8d0cc1796f",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          1,
+          1,
+          30,
+          48
+        ],
+        [
+          1,
+          1,
+          31,
+          48
+        ],
+        [
+          1,
+          0,
+          31,
+          48
+        ],
+        [
+          1,
+          1,
+          30,
+          48
+        ],
+        [
+          1,
+          1,
+          30,
+          48
+        ],
+        [
+          1,
+          1,
+          30,
+          48
+        ],
+        [
+          1,
+          0,
+          31,
+          48
+        ],
+        [
+          1,
+          1,
+          30,
+          48
+        ],
+        [
+          1,
+          1,
+          31,
+          48
+        ],
+        [
+          0,
+          29,
+          32,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        668,
+        751,
+        494,
+        588,
+        728,
+        746,
+        600,
+        613
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a thin warlock in a dark blue robe with a hood, holding a staff with a crackling lightning crystal. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 10 poses of the same character side by side in 10 equal columns, left to right: standing idle, walk 1 to walk 8, knocked down lying on the ground. Columns 2 to 9 are the walk cycle. This is a smooth looping walk cycle, in columns 2 to 9: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nUse attached old 6-cell sheet ONLY as character appearance reference. Output a NEW single-row 10-cell sheet: idle, EIGHT genuinely distinct consecutive walk poses, prone. Exact equal-width columns, all feet same baseline, same body scale. Do not repeat the old 4-frame cycle. Keep every sprite within its own cell and a clean magenta gutter. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-21f8e365-342d-4ded-b32d-d291b9bf0b6c.png",
+      "reference": "art_drafts/codex_v2_2026-12-11/raw/hero_warlock.png",
+      "reference_sha256": "09f0264b1b3263aaa2f093a985322d2c191e5747089658226e5e1ea8b7596b73"
+    },
+    {
+      "name": "hero_engineer",
+      "width": 320,
+      "height": 48,
+      "frames": 10,
+      "source_sha256": "afa31d0f11099d559724f0c48d6bbef4284222d7532a83829967f310558e1747",
+      "pixel_sha256": "cbf6f744079aa193ba7aedabca246e743c99e80a64208f25016ea6dcf4e2dd67",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          3,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          0,
+          23,
+          32,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        708,
+        488,
+        606,
+        656,
+        502,
+        524,
+        555,
+        771
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of an engineer with brass goggles on the forehead, a leather apron with tools, a crossbow on the back. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 10 poses of the same character side by side in 10 equal columns, left to right: standing idle, walk 1 to walk 8, knocked down lying on the ground. Columns 2 to 9 are the walk cycle. This is a smooth looping walk cycle, in columns 2 to 9: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nUse attached old 6-cell sheet ONLY as character appearance reference. Output a NEW single-row 10-cell sheet: idle, EIGHT distinct consecutive walk poses, prone. Exact equal-width columns, all feet same baseline and same body scale; no repeated 4-frame cycle. Clean magenta gutters, widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-c93cbd89-1c50-4aa7-97a9-898ef62f3b7f.png",
+      "reference": "art_drafts/codex_v2_2026-12-11/raw/hero_engineer.png",
+      "reference_sha256": "2942229e7bd648ed3b96e58201a8b0302073f0b9bfaa50268df6617a7e4de00c"
+    },
+    {
+      "name": "npc_trapper",
+      "width": 256,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "ab96fd136dd9f6d35d7ee049c130ef5edad9b90100590107797fc822fc317775",
+      "pixel_sha256": "ecc945b126de0b5b0c1cf648464ccd7dae2e81c17fef9ae3a3417d10293e0619",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          1,
+          32,
+          48
+        ],
+        [
+          0,
+          3,
+          32,
+          48
+        ],
+        [
+          0,
+          1,
+          32,
+          48
+        ],
+        [
+          0,
+          2,
+          32,
+          48
+        ],
+        [
+          0,
+          1,
+          32,
+          48
+        ],
+        [
+          0,
+          2,
+          32,
+          48
+        ],
+        [
+          0,
+          2,
+          32,
+          48
+        ],
+        [
+          0,
+          0,
+          32,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        822,
+        892,
+        726,
+        755,
+        770,
+        613,
+        890,
+        865
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a bearded trapper in fur clothes with a bow. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping walk cycle, read left to right: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-e2645ce4-845a-4c09-b25f-fd3674bb2012.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/npc_trapper.png",
+      "reference_sha256": "1a23b83c637a8e317898ba5a4d4f3e6396fe408e61d95a4f00c85b97e2a752da"
+    },
+    {
+      "name": "npc_herbalist",
+      "width": 256,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "bb1cb0c1df2b8a2a4963916d29a27294a086db9f2e169bcc988afc52d41711fc",
+      "pixel_sha256": "64ae857d2c6bbca09f10516cba1ad2cd35d062868d309d6af646cdd189745372",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        556,
+        729,
+        541,
+        670,
+        624,
+        726,
+        544,
+        703
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of an old white-haired herbalist with a satchel of herbs. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping walk cycle, read left to right: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-f6967aec-32f9-46c3-a387-2f4fe587393e.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/npc_herbalist.png",
+      "reference_sha256": "0caf5212e1580bbfba329a480f4c1d71f5fc27783fba441cf7d87d6da8bcfc42"
+    },
+    {
+      "name": "npc_veteran",
+      "width": 256,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "42d4d6ca694cb388e92f354ebbebd499428b11d25fd7323d8229a51cfe12b416",
+      "pixel_sha256": "470db78db02d57a9667b3ab4981e1efaf6bbb6106df008d41dc6337e7c88fd71",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          0,
+          32,
+          48
+        ],
+        [
+          0,
+          0,
+          31,
+          48
+        ],
+        [
+          0,
+          0,
+          31,
+          48
+        ],
+        [
+          1,
+          0,
+          31,
+          48
+        ],
+        [
+          1,
+          0,
+          31,
+          48
+        ],
+        [
+          0,
+          0,
+          31,
+          48
+        ],
+        [
+          0,
+          0,
+          31,
+          48
+        ],
+        [
+          1,
+          0,
+          31,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        798,
+        611,
+        542,
+        656,
+        599,
+        571,
+        531,
+        801
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a grey-helmeted veteran soldier with a scarred shield. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping walk cycle, read left to right: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-c03bf5c0-8ac4-4bf4-a309-a337109eaed3.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/npc_veteran.png",
+      "reference_sha256": "56b800bf347fb4b980bfb5ed0da13440c9f8e99eb9552ad3b0630b861e2ecdae"
+    },
+    {
+      "name": "npc_wanderer",
+      "width": 256,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "da13528ce6c791ecd695181c7d7635bbc8d0cfb3fb500905d05c7c3712707f7e",
+      "pixel_sha256": "32ef7b75e4fb448f61c44bb5d332478963583a1ea56646226fa7d27758ae5caa",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        643,
+        686,
+        435,
+        578,
+        605,
+        650,
+        591,
+        770
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a wanderer in a ragged brown hooded cloak. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping walk cycle, read left to right: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-cabe0ca5-d863-4c2f-83df-4554b6192c76.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/npc_wanderer.png",
+      "reference_sha256": "5c4203624135d21f1fddf621f8b863f27542697525948d29bd5ec34e5195e0e1"
+    },
+    {
+      "name": "npc_soldier",
+      "width": 256,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "dd9045c47ccfe1e17f174d7fdacda8c5230f02d92860fd4ce45be17e96797ca9",
+      "pixel_sha256": "96757775bda43a0fde81df13fb4136371ae46e581726c2b7f54cfdeb7973e0eb",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          29,
+          48
+        ],
+        [
+          3,
+          0,
+          29,
+          48
+        ],
+        [
+          2,
+          0,
+          30,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        425,
+        385,
+        514,
+        606,
+        540,
+        485,
+        553,
+        573
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a young soldier in a simple helmet and tabard with a spear. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping walk cycle, read left to right: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-82f62c07-23d8-470e-98e4-764bef0b396a.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/npc_soldier.png",
+      "reference_sha256": "7d9f696ee20e57acc2c609b0041c757ffa41d1dc93d06ff6f7acc7ac0a2932f3"
+    },
+    {
+      "name": "npc_villager",
+      "width": 256,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "34662a14d860a6c13677be1fd932246b2957bd8b389ef5a29c82787c2e149642",
+      "pixel_sha256": "201361716fb2bd80987972a92aac59e03e0b9e283bca607fae806ae1c2ceeaa2",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          3,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ],
+        [
+          3,
+          0,
+          28,
+          48
+        ],
+        [
+          3,
+          0,
+          28,
+          48
+        ],
+        [
+          4,
+          0,
+          28,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        555,
+        549,
+        411,
+        514,
+        505,
+        385,
+        571,
+        525
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Character sprite of a plain villager in simple linen clothes. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping walk cycle, read left to right: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-3c206e0e-1b06-42f1-a2cc-c89ed9e15b21.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/npc_villager.png",
+      "reference_sha256": "91f1230dc3aeda752ec8660d7c647fff189645150b64958c27f5720caf7a2cfd"
+    },
+    {
+      "name": "enemy_crawler",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "fb6e15276bdffb214535706690c4122be3dcfb4509c8d7f282694c7e430a34b5",
+      "pixel_sha256": "adaa3d9d74cfb1575980e6c875e7ce56e691c5f7468da12a849a96383c3504d3",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          8,
+          32,
+          32
+        ],
+        [
+          0,
+          8,
+          32,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        154,
+        161,
+        157,
+        157,
+        138,
+        347,
+        128,
+        295
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a small dark beetle-like crawler with many legs and a sickly teal glow on its back, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-20b87f93-4f85-4b07-96b1-0dc156624dd0.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_crawler.png",
+      "reference_sha256": "7a1d1b29c89a3c6752a75727eb017111e5b9df6173c4fb47df6fa2f11e67600e"
+    },
+    {
+      "name": "enemy_armored",
+      "width": 512,
+      "height": 64,
+      "frames": 8,
+      "source_sha256": "a15de6d603735f8a51b67d5dff1fa4036bf2a446759ab093d6c5b19f4fd0741a",
+      "pixel_sha256": "c7612718709b83156309973e5cb94a037cc016acb234f13949050e3532ac61a0",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          2,
+          0,
+          61,
+          64
+        ],
+        [
+          2,
+          0,
+          61,
+          64
+        ],
+        [
+          2,
+          0,
+          62,
+          64
+        ],
+        [
+          1,
+          0,
+          62,
+          64
+        ],
+        [
+          1,
+          0,
+          62,
+          64
+        ],
+        [
+          2,
+          0,
+          62,
+          64
+        ],
+        [
+          2,
+          0,
+          61,
+          64
+        ],
+        [
+          3,
+          0,
+          61,
+          64
+        ]
+      ],
+      "cycle_changed_pixels": [
+        968,
+        1397,
+        1547,
+        1175,
+        1498,
+        1689,
+        1010,
+        1179
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a hulking armored brute covered in black chitin plates, slow and heavy, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×64 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-976d073b-ead1-4884-8915-8c7d32179fba.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_armored.png",
+      "reference_sha256": "0b6c998c6a18ade2135f45d37830347ac18d5e64c1157f1a105b9487e4d43750"
+    },
+    {
+      "name": "enemy_charger",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "cea6cf62f81056c2f110b3203fa8ba55d20393c43fcf589878517ffa2443805f",
+      "pixel_sha256": "09fda60e0cf3e6c9147ebcead1057ee47d6b8db58f96ab391cf03f05d81083de",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          12,
+          32,
+          32
+        ],
+        [
+          1,
+          12,
+          32,
+          32
+        ],
+        [
+          0,
+          12,
+          31,
+          32
+        ],
+        [
+          0,
+          11,
+          31,
+          32
+        ],
+        [
+          1,
+          11,
+          31,
+          32
+        ],
+        [
+          0,
+          12,
+          32,
+          32
+        ],
+        [
+          1,
+          12,
+          32,
+          32
+        ],
+        [
+          1,
+          12,
+          32,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        181,
+        243,
+        330,
+        201,
+        288,
+        246,
+        213,
+        140
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a lean beast with a sharp forward horn, built to charge in a straight line, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-be6825c5-c1f2-424a-bc2c-fff8cb1cffb2.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_charger.png",
+      "reference_sha256": "2a3f96ce5d1f16fb2058afb623b8e47b2ccaf72938e65c15e7ecf93f373308ba"
+    },
+    {
+      "name": "enemy_spitter",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "e00d79613d111def975ca062e71a34cefeea2c139c0ef7a294aaca2f62593503",
+      "pixel_sha256": "8f92bbaba15144fa3f28d03280f974a5ae81eee0d0dfd1c25a51f977790ce4c0",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          8,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          8,
+          32,
+          32
+        ],
+        [
+          0,
+          8,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        147,
+        263,
+        356,
+        328,
+        343,
+        153,
+        392,
+        143
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a bloated slug-like creature with a swollen acid sac and a wide mouth, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-33ef7f17-4c07-4000-855d-01d6af9d3bb1.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_spitter.png",
+      "reference_sha256": "94d07feb9bed18ea4c7e229d0b87d9cdc00a160edba2e33855820b90382092f1"
+    },
+    {
+      "name": "enemy_splitter",
+      "width": 384,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "6f8923ac395064697b3821c9502d5cbd0518dc6210611ca56fda6c109a4dbc30",
+      "pixel_sha256": "129621f41940133e967b0fceda2b80538e7e01c67b4fab0e510b9f10e922c0ad",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          4,
+          48,
+          48
+        ],
+        [
+          0,
+          5,
+          48,
+          48
+        ],
+        [
+          0,
+          6,
+          48,
+          48
+        ],
+        [
+          0,
+          6,
+          48,
+          48
+        ],
+        [
+          0,
+          5,
+          48,
+          48
+        ],
+        [
+          0,
+          4,
+          48,
+          48
+        ],
+        [
+          0,
+          4,
+          48,
+          48
+        ],
+        [
+          0,
+          4,
+          48,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        779,
+        688,
+        498,
+        679,
+        705,
+        567,
+        471,
+        416
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a lumpy creature visibly made of two crawlers fused together, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-372451cd-2c67-4b03-a02d-42fcf93f728e.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_splitter.png",
+      "reference_sha256": "8c0a819d50a5cd20aa9f604498749f1a1c9f9b83b1ebf5c33d3b5ba961917ef0"
+    },
+    {
+      "name": "enemy_bomber",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "37abbe7b1fc16b336037a62fd6dd60eab856824f54bd973302c50d0695da87db",
+      "pixel_sha256": "70d7e9feac4c469254e052d6bfb1fb39ccc438f3a4bc26b678cdb59a795cded9",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          4,
+          32,
+          32
+        ],
+        [
+          0,
+          5,
+          32,
+          32
+        ],
+        [
+          0,
+          5,
+          32,
+          32
+        ],
+        [
+          0,
+          3,
+          32,
+          32
+        ],
+        [
+          0,
+          5,
+          32,
+          32
+        ],
+        [
+          0,
+          5,
+          32,
+          32
+        ],
+        [
+          0,
+          4,
+          32,
+          32
+        ],
+        [
+          0,
+          4,
+          32,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        378,
+        144,
+        483,
+        484,
+        245,
+        370,
+        124,
+        167
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a small bug with a glowing orange swollen abdomen about to burst, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-339626f2-dbba-411e-944d-2eb073808e04.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_bomber.png",
+      "reference_sha256": "935eca7e4ac58c0aa5564f7e4c6969f8a201a9efa0cb344ead215c4b75ffdaaf"
+    },
+    {
+      "name": "enemy_healer",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "dd0ebefa1256d59cb6b961823c80ce3e87b86bc4eafb990a1b608a9191eb5c5f",
+      "pixel_sha256": "a5f006602a1e9118ce51bf7b2cd7adc97e9367581fa46acc41fa06539861b69e",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          1,
+          0,
+          31,
+          32
+        ],
+        [
+          1,
+          0,
+          30,
+          32
+        ],
+        [
+          1,
+          0,
+          30,
+          32
+        ],
+        [
+          1,
+          0,
+          30,
+          32
+        ],
+        [
+          1,
+          0,
+          31,
+          32
+        ],
+        [
+          1,
+          0,
+          31,
+          32
+        ],
+        [
+          1,
+          0,
+          31,
+          32
+        ],
+        [
+          1,
+          0,
+          31,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        524,
+        224,
+        355,
+        425,
+        314,
+        231,
+        379,
+        164
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a thin hunched creature with a glowing green orb on its back, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-61a2b0a3-e6b2-409d-a2c3-e4bc4bf2dcea.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_healer.png",
+      "reference_sha256": "a1c404a4f430e80cd8f6e109ceaf87ca8fd12bd19c8a81f7773f59a8f9861216"
+    },
+    {
+      "name": "enemy_bat",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "f566ebf67a9bcb05c2cb249593e2cef3ed88c8a85ab78488820c60decbf86da0",
+      "pixel_sha256": "eff9e8aaa141e6da6ed3d64b526c4807ac4041134b07f55ab267d2148c4a7214",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          2,
+          0,
+          31,
+          32
+        ],
+        [
+          0,
+          0,
+          31,
+          32
+        ],
+        [
+          1,
+          2,
+          32,
+          32
+        ],
+        [
+          0,
+          0,
+          32,
+          32
+        ],
+        [
+          2,
+          0,
+          31,
+          32
+        ],
+        [
+          1,
+          0,
+          32,
+          32
+        ],
+        [
+          1,
+          1,
+          32,
+          32
+        ],
+        [
+          1,
+          0,
+          31,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        267,
+        358,
+        407,
+        281,
+        217,
+        311,
+        390,
+        227
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a dark leathery bat-like flyer with tattered wings, hovering above its shadow, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping wing-flap cycle, read left to right: 1 wings fully up, 2, 3, 4 wings sweeping down, 5 wings fully down, 6, 7, 8 wings rising again, and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-4a7942b4-eef6-4e33-939e-d2c41b73401a.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_bat.png",
+      "reference_sha256": "7d0d7e7d0e5fe83ac01292b20dd00c5ef26d5dc41c61c95fec6dff5bdfc90a15"
+    },
+    {
+      "name": "enemy_burrower",
+      "width": 384,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "76a404abedcc68f9bdd58f6248ce1cd2f38761d5d2d70ee269b92e230f28237c",
+      "pixel_sha256": "1a19ce71c3d3076d5f7db509cddad3a2cfb24902d2edd4d36a08d74584ff22cb",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          8,
+          48,
+          48
+        ],
+        [
+          0,
+          9,
+          48,
+          48
+        ],
+        [
+          0,
+          10,
+          48,
+          48
+        ],
+        [
+          0,
+          11,
+          48,
+          48
+        ],
+        [
+          0,
+          10,
+          48,
+          48
+        ],
+        [
+          0,
+          8,
+          48,
+          48
+        ],
+        [
+          0,
+          8,
+          48,
+          48
+        ],
+        [
+          0,
+          8,
+          48,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        647,
+        547,
+        550,
+        512,
+        730,
+        370,
+        594,
+        572
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a segmented worm with a drill-like head, half out of a hole in the ground, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-d6b426b2-395b-49f9-8ad8-8bfb5330dc3d.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_burrower.png",
+      "reference_sha256": "0f5bd50b56477d37af61a021b7d0826602c997c398b050c5d316226957a803e0"
+    },
+    {
+      "name": "enemy_siege",
+      "width": 384,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "2e867de718565c8ad484cdb9bbca832db3ec0905b9e1e305048a6869130ce546",
+      "pixel_sha256": "b1664ef43d3792b26bb5715a94cd0f3ba4d1ed6efe3d5d56c223c54a427cb8a9",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          1,
+          48,
+          48
+        ],
+        [
+          0,
+          0,
+          48,
+          48
+        ],
+        [
+          0,
+          0,
+          48,
+          48
+        ],
+        [
+          0,
+          1,
+          48,
+          48
+        ],
+        [
+          0,
+          1,
+          48,
+          48
+        ],
+        [
+          0,
+          0,
+          48,
+          48
+        ],
+        [
+          0,
+          0,
+          47,
+          48
+        ],
+        [
+          0,
+          0,
+          47,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        840,
+        735,
+        868,
+        559,
+        923,
+        685,
+        674,
+        1034
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a big bug that carries rocks on its back to throw, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-3909eb22-2ffc-4335-afd2-7cd76ddcef50.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_siege.png",
+      "reference_sha256": "73f41fc20fe0d6c4dfc68595b8a0008593ee20a213c714f1c7d974b5ae0e323b"
+    },
+    {
+      "name": "enemy_horned",
+      "width": 384,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "10df3c9096248001fdc2fceeb05788e08a081d1c98e1431df3c6672dfa54c19c",
+      "pixel_sha256": "6f5be51ae801250303b751932f4d2d74326c653c0d804961bb8e6990c398db3a",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          3,
+          48,
+          48
+        ],
+        [
+          0,
+          4,
+          48,
+          48
+        ],
+        [
+          0,
+          4,
+          48,
+          48
+        ],
+        [
+          0,
+          3,
+          48,
+          48
+        ],
+        [
+          0,
+          3,
+          48,
+          48
+        ],
+        [
+          0,
+          4,
+          48,
+          48
+        ],
+        [
+          0,
+          4,
+          48,
+          48
+        ],
+        [
+          0,
+          3,
+          48,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        1076,
+        840,
+        1148,
+        1028,
+        904,
+        1051,
+        1029,
+        689
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a smaller horned beast, a juvenile of the horned beast king, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-21933a0d-13bd-4d28-a8bd-f4db2990e252.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_horned.png",
+      "reference_sha256": "6bd1b6e10a7f10508bc288b798413e65a319ca76f66fb72985a70220e5a0b374"
+    },
+    {
+      "name": "enemy_thief",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "2e7a8a4a28d54f46df15eb14c3c0b0923ce96dec32ad64c2aa0be504ff631480",
+      "pixel_sha256": "89a3e0d940f8b41d68b070055b3bb7723f3250b318a6841bfd9fe51cc44d9c18",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          7,
+          32,
+          32
+        ],
+        [
+          0,
+          8,
+          32,
+          32
+        ],
+        [
+          0,
+          10,
+          32,
+          32
+        ],
+        [
+          0,
+          10,
+          32,
+          32
+        ],
+        [
+          0,
+          10,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          9,
+          32,
+          32
+        ],
+        [
+          0,
+          7,
+          32,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        319,
+        362,
+        173,
+        197,
+        317,
+        178,
+        373,
+        160
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a quick small rat-like bug with long fingers that steals glowing food, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-f6606f29-4ec5-4a61-8887-097845ca5cd0.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_thief.png",
+      "reference_sha256": "ed6776a0d127da4b4b5eeed99c0da3ad4564dd57ca4275e0143e5ce64fe59fb6"
+    },
+    {
+      "name": "enemy_pod",
+      "width": 256,
+      "height": 32,
+      "frames": 8,
+      "source_sha256": "abdd5c0c543cd8ea83fbf9ac6f211493c3873bd8416ed855077fa8b09e2ba42e",
+      "pixel_sha256": "cb2424a51f5e8dc4239b3208aeebaf987a84c99e92da319bc922792a0d9bc3ce",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          2,
+          32,
+          32
+        ],
+        [
+          0,
+          2,
+          32,
+          32
+        ],
+        [
+          0,
+          2,
+          32,
+          32
+        ],
+        [
+          0,
+          2,
+          32,
+          32
+        ],
+        [
+          0,
+          2,
+          32,
+          32
+        ],
+        [
+          0,
+          1,
+          32,
+          32
+        ],
+        [
+          0,
+          1,
+          32,
+          32
+        ],
+        [
+          0,
+          2,
+          32,
+          32
+        ]
+      ],
+      "cycle_changed_pixels": [
+        154,
+        240,
+        242,
+        245,
+        395,
+        215,
+        488,
+        333
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a bug covered in pulsing acid pods, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-1a4cfc13-3011-4966-8b53-36f3d5da6334.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_pod.png",
+      "reference_sha256": "dade2a6d1fd310c3a1faf7f4292a8791ef9b4643d9b27833fdfc9eec1f9f8cca"
+    },
+    {
+      "name": "enemy_shell",
+      "width": 384,
+      "height": 48,
+      "frames": 8,
+      "source_sha256": "c15dc391a4455adc1ca0bb06cb1fe44e8282531a180044d7e82fc4f137a805b2",
+      "pixel_sha256": "11feea148d6acd40b00ea2d02424ecfa6dbc8e2f5e94d2830cd03477e455db09",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          0,
+          7,
+          48,
+          48
+        ],
+        [
+          0,
+          7,
+          48,
+          48
+        ],
+        [
+          0,
+          6,
+          48,
+          48
+        ],
+        [
+          0,
+          6,
+          48,
+          48
+        ],
+        [
+          0,
+          6,
+          48,
+          48
+        ],
+        [
+          0,
+          7,
+          48,
+          48
+        ],
+        [
+          0,
+          7,
+          48,
+          48
+        ],
+        [
+          0,
+          6,
+          48,
+          48
+        ]
+      ],
+      "cycle_changed_pixels": [
+        654,
+        882,
+        459,
+        478,
+        744,
+        605,
+        961,
+        734
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a beetle with a thick riveted iron-like shell, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-79b2ab6f-518b-4d83-a864-60ede7df2312.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_shell.png",
+      "reference_sha256": "d17ab9bbcd075af1323f565634247fa824917729884f72f60d669ded41bb3d85"
+    },
+    {
+      "name": "enemy_kidnapper",
+      "width": 512,
+      "height": 64,
+      "frames": 8,
+      "source_sha256": "3e041995c8420763c91ee0b03a478f4dce4e1fee5f470c0f1a4ab4490853a928",
+      "pixel_sha256": "89a956eeb47fca503b60c0021c2ff659230e68c9c6d6d8bb67fb1547b3974568",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          7,
+          0,
+          56,
+          64
+        ],
+        [
+          8,
+          0,
+          56,
+          64
+        ],
+        [
+          7,
+          0,
+          56,
+          64
+        ],
+        [
+          7,
+          0,
+          57,
+          64
+        ],
+        [
+          7,
+          0,
+          57,
+          64
+        ],
+        [
+          8,
+          0,
+          56,
+          64
+        ],
+        [
+          7,
+          0,
+          56,
+          64
+        ],
+        [
+          8,
+          0,
+          55,
+          64
+        ]
+      ],
+      "cycle_changed_pixels": [
+        816,
+        1439,
+        1294,
+        863,
+        1132,
+        1294,
+        1509,
+        955
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Monster sprite of a tall gaunt creature carrying a captured old herbalist over its shoulder, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×64 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-d02633b9-e4ac-4378-a0ec-6b984e6358d3.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_kidnapper.png",
+      "reference_sha256": "d2ef34b81a5adeda27970f3c3930a6b63715c62216b35c3be6c6416b32f0bbd7"
+    },
+    {
+      "name": "boss_hornking",
+      "width": 768,
+      "height": 96,
+      "frames": 8,
+      "source_sha256": "032390030b0451b0815d311748052c9433d23489efcaa6decf3255ec98dbcb12",
+      "pixel_sha256": "126256c1a25c62e38c92068245b48b8a7100ba03840b70c8c6ea803bc49e5bb7",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          8,
+          0,
+          88,
+          96
+        ],
+        [
+          8,
+          0,
+          87,
+          96
+        ],
+        [
+          9,
+          0,
+          86,
+          96
+        ],
+        [
+          10,
+          0,
+          86,
+          96
+        ],
+        [
+          9,
+          0,
+          87,
+          96
+        ],
+        [
+          7,
+          0,
+          88,
+          96
+        ],
+        [
+          8,
+          0,
+          88,
+          96
+        ],
+        [
+          8,
+          0,
+          87,
+          96
+        ]
+      ],
+      "cycle_changed_pixels": [
+        2810,
+        3218,
+        2737,
+        3754,
+        3338,
+        2553,
+        3369,
+        2487
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Boss monster sprite of a huge horned beast king with massive curved horns, black hide and glowing teal cracks, a creature of the dark tide. The top of its body is visible, it faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a slow, heavy looping stomp cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step (weight shifting, legs lifting and landing, head and body swaying a little), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×96 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-d4e9a87a-6ed8-4fb5-aae8-ae4c3f39508d.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/boss_hornking.png",
+      "reference_sha256": "e18acbd2ffcdc4de36f638752894b9bc2fa5ca9a53c91c9562018a631fe3cb82"
+    },
+    {
+      "name": "boss_broodmother",
+      "width": 1024,
+      "height": 128,
+      "frames": 8,
+      "source_sha256": "210eec2b8a77abeaf83822ffe296b6b00ac702272c81bc314c75e1c5d1fa8dcd",
+      "pixel_sha256": "99abfee589ad712561fe1c9fcc95b4cf91bebb1a480837ad03b9bd915b899988",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          4,
+          0,
+          124,
+          128
+        ],
+        [
+          5,
+          0,
+          122,
+          128
+        ],
+        [
+          6,
+          0,
+          122,
+          128
+        ],
+        [
+          7,
+          0,
+          121,
+          128
+        ],
+        [
+          7,
+          0,
+          121,
+          128
+        ],
+        [
+          6,
+          0,
+          122,
+          128
+        ],
+        [
+          5,
+          0,
+          123,
+          128
+        ],
+        [
+          5,
+          0,
+          122,
+          128
+        ]
+      ],
+      "cycle_changed_pixels": [
+        5779,
+        7105,
+        6577,
+        7571,
+        7742,
+        7329,
+        7026,
+        6586
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Boss monster sprite of a huge pulsing nest-mother creature rooted in the ground, many egg sacs, small crawlers emerging, a creature of the dark tide. The top of its body is visible, it faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a slow, heavy looping stomp cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step (weight shifting, legs lifting and landing, head and body swaying a little), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 128×128 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-04ef5b93-1fdd-43c1-b21a-d34e9970c4a1.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/boss_broodmother.png",
+      "reference_sha256": "321aca229705ec0fddfea972a9f48265995ef77177c001e78fc7ab2157e82dad"
+    },
+    {
+      "name": "boss_acidqueen",
+      "width": 768,
+      "height": 96,
+      "frames": 8,
+      "source_sha256": "0c4098c573121f741c6a46e96b05e3cab67c163f28bf0f9c7b643cb7e51886af",
+      "pixel_sha256": "d4c2a1c26fb82a418aa69f4d4ec2f0af906313390e628db20759e6e2166ab9ab",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          14,
+          0,
+          82,
+          96
+        ],
+        [
+          14,
+          0,
+          81,
+          96
+        ],
+        [
+          13,
+          0,
+          82,
+          96
+        ],
+        [
+          12,
+          0,
+          84,
+          96
+        ],
+        [
+          12,
+          0,
+          84,
+          96
+        ],
+        [
+          14,
+          0,
+          82,
+          96
+        ],
+        [
+          13,
+          0,
+          82,
+          96
+        ],
+        [
+          15,
+          0,
+          81,
+          96
+        ]
+      ],
+      "cycle_changed_pixels": [
+        2424,
+        2645,
+        2718,
+        1920,
+        2953,
+        3037,
+        2352,
+        1693
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Boss monster sprite of a tall insect queen with translucent wings and a glowing green acid abdomen, a creature of the dark tide. The top of its body is visible, it faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a slow, heavy looping stomp cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step (weight shifting, legs lifting and landing, head and body swaying a little), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×96 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-a1734e8b-fddc-4364-9c0f-de96ba0ece98.png",
+      "reference": "art_drafts/codex_anim8_2026-12-15/references/boss_acidqueen.png",
+      "reference_sha256": "264d564fb1f94ec1b06189d126d94d67f7c4ddc4a50409dcc8cbb164c36c5dc8"
+    },
+    {
+      "name": "hand_lantern",
+      "width": 64,
+      "height": 16,
+      "frames": 4,
+      "source_sha256": "32689708a1d9d1a9ab98b490f6260c69fd87adc93b73cde5fba7b980410fc8a1",
+      "pixel_sha256": "bee7948d44747694bc9218648b6c82dbff828b3c4221026b8bb63c89db3b1c03",
+      "source_size": [
+        2172,
+        724
+      ],
+      "frame_bounds": [
+        [
+          3,
+          0,
+          13,
+          16
+        ],
+        [
+          3,
+          0,
+          13,
+          16
+        ],
+        [
+          3,
+          0,
+          13,
+          16
+        ],
+        [
+          3,
+          0,
+          13,
+          16
+        ]
+      ],
+      "cycle_changed_pixels": [
+        14,
+        21,
+        21,
+        17
+      ],
+      "tool": "OpenAI image_gen",
+      "actual_prompt": "Item sprite of a small hand-held oil lantern: a dark iron frame with a ring handle on top, four small glass panes, a warm yellow-orange flame inside. Seen from the side, slightly from above, the same high top-down 3/4 camera as every other image in the set. Draw 4 poses of the same lantern side by side in 4 equal columns: the flame flickers a little (slightly taller, leaning left, slightly shorter, leaning right), everything else stays exactly the same in every column, same spot, same size. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette, light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 16×16 pixels: use 3 to 4 big shapes only, the flame must be one clear bright block.\nSprite sheet with exactly 4 equal-width cells, no labels or borders, same lantern position in every cell, flame differences only. Solid #FF00FF background. Wide 4:1 composition.",
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-c60a83b3-b00c-4297-9f2a-be843d793e88.png",
+      "reference": null
+    }
+  ]
+}
