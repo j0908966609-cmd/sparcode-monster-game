@@ -29,6 +29,8 @@ const SAVE := "user://meta.cfg"
 const SPEAKER_DB := -8.0  # 每個音效喇叭的音量; 個別聲音再加 sfx.gd 的 GAIN
 
 var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
+const CHEAT_SAVE := "user://meta_cheat.cfg"  # 破解版自己的存檔 (12/15 測畫面用): 和正常遊玩的分開
+var cheat := false  # 雙擊「破解版」(godot --path . -- cheat) 開的: 養成的資源用不完 (Meta.cheat)
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
 
 var sim := Sim.new()
@@ -86,6 +88,9 @@ var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯�
 
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("cheat"):
+		cheat = true
+		save_path = CHEAT_SAVE
 	add_child(camera)
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: town.refresh())  # D-019 提議中: 插拔手把時更新城鎮的手把分配
 	var back := CanvasLayer.new()
@@ -267,6 +272,8 @@ func load_progress() -> void:
 			settings[key] = not on is bool or on
 	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
 		DirAccess.copy_absolute(save_path, save_path + ".bad")
+	if cheat:
+		progress = Meta.cheat(progress)
 	apply_settings()
 
 
@@ -279,6 +286,8 @@ static func read_volumes(cfg: ConfigFile) -> Array:
 
 
 func save_progress() -> void:
+	if cheat:  # 破解版: 花掉的資源存檔前補回來 (買東西、蓋房子之後都會存檔)
+		progress = Meta.cheat(progress)
 	var cfg := ConfigFile.new()
 	cfg.load(save_path)  # 保留檔案裡其他段落
 	cfg.set_value("meta", "bones", progress.bones)

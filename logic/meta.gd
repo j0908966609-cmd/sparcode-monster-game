@@ -162,6 +162,26 @@ static func build(progress: Dictionary, id: String) -> bool:
 	return true
 
 
+# ---- 破解版 (12/15 子軒、凱昀測畫面用) ----
+# 雙擊「破解版」開的遊戲: 養成要用的資源 (獸骨、木頭、石頭、國民) 補滿, 路邊的人全部算救回來 (收容所才買得到東西)。
+# 只用在另一份存檔 (game.gd CHEAT_SAVE), 正常遊玩的存檔不受影響。每次存檔前補一次, 所以花了也馬上補回來
+const CHEAT_BONES := 999999
+const CHEAT_MATERIAL := 99999  # 木頭、石頭
+
+
+static func cheat(progress: Dictionary) -> Dictionary:
+	progress.bones = maxi(int(progress.get("bones", 0)), CHEAT_BONES)
+	progress.wood = maxi(int(progress.get("wood", 0)), CHEAT_MATERIAL)
+	progress.stone = maxi(int(progress.get("stone", 0)), CHEAT_MATERIAL)
+	progress.citizens = maxi(int(progress.get("citizens", 0)), D.JOBS.size() * D.JOB_MAX)  # 每種工作都派得滿
+	var rescued: Array = progress.get("rescued", [])
+	for npc in D.NPCS:
+		if not rescued.has(npc):
+			rescued.append(npc)
+	progress.rescued = rescued
+	return progress
+
+
 # ---- 存檔整理 ----
 # 存檔讀進來的東西 (raw) 整理成能用的進度: 少的欄位補預設值; 型別不對、名字已經不存在、數字超出範圍的丟掉或拉回來
 # 舊版存檔、手動改過或壞掉的存檔都走這裡, 之後的程式才能放心直接用
