@@ -78,6 +78,14 @@ def warm_to_ochre(rgb, k=0.7):
     h[..., 1] *= 1 - 0.3 * w
     return np.asarray(Image.fromarray(np.round(h).astype(np.uint8), 'HSV').convert('RGB'))
 
+def shut_arch(a):
+    """凱昀 12/15: 城門拱門裡原本畫了外面的路和天空, 跟背景接不起來 -> 改成暗的門洞, 底下接回路面顏色"""
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    cx, cy, r = 64, 91, 18.5  # 拱門: 半圓頂的圓心、半徑 (hub_gate 原生像素)
+    m = (((xx - cx) ** 2 + (yy - cy) ** 2 <= r * r) | ((abs(xx - cx) <= r) & (yy >= cy))) & (yy < 126)
+    for top, col in [(0, (0x29, 0x19, 0x26)), (104, (0x42, 0x20, 0x2f)), (114, (0x48, 0x35, 0x2e)), (120, (0x5b, 0x45, 0x30))]:
+        a[m & (yy >= top), :3] = col
+
 def keep_fine(src):
     m = re.search(r'^const KEEP_FINE := \[([^\]]*)\]', src, re.M)
     return re.findall(r'"([^"]+)"', m[1])
@@ -109,7 +117,10 @@ if __name__ == '__main__':
     for f in sorted(os.listdir(ROOT + 'assets/town_hub')):
         if f.endswith('.png'):
             a = np.asarray(Image.open(ROOT + 'assets/town_hub/' + f).convert('RGBA'))
-            Image.fromarray(np.dstack([warm_to_ochre(a[..., :3]), a[..., 3]]), 'RGBA').save(OUT + 'town_hub/' + f)
+            b = np.dstack([warm_to_ochre(a[..., :3]), a[..., 3]])
+            if f == 'hub_gate.png':
+                shut_arch(b)
+            Image.fromarray(b, 'RGBA').save(OUT + 'town_hub/' + f)
             n += 1
     # 自我檢查: 每 2×2 同色、外框留著
     t = np.zeros((4, 4, 4), np.uint8); t[:, :, :3] = 200; t[:, :, 3] = 255; t[0, 0, :3] = 10
