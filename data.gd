@@ -360,3 +360,14 @@ const RAIL_HP := 0.1
 const RAIL_MAX := 3
 const WORKER_YIELD := 2  # 每位伐木工、採石工每局, 建築每一級產幾個
 const WALL_HP := 0.1
+
+# 王國平原的河和湖 (logic/terrain.gd 算位置, view/ground.gd 畫): 凱昀 12/15 可以砍的樹、敲的石頭不能長在水上
+const WATER_MAP := "王國平原"
+const RIVER_EVERY := 4096.0
+const RIVER_AT := 1800.0  # 第一條河在 x 多少 (開局不要正好在河上)
+const RIVER_HALF := 210.0  # 河的圖一半寬 (assets/field/plains_river_*.png 420 寬)
+const LAKE_GAP := 1100.0
+const LAKE_CHANCE := 55
+const LAKE_ROAD := 90.0  # 湖邊離路中間至少這麼遠
+const LAKE_SIZES := [Vector2(99, 94), Vector2(131, 104), Vector2(157, 122), Vector2(209, 143), Vector2(210, 170), Vector2(291, 187), Vector2(348, 230), Vector2(430, 257)]  # assets/field/plains_lake_0～7.png 的大小
+const ROAD_MID := 76.0  # 路中間在巨獸中心下面多遠 (view/ground.gd PATH_Y + 路寬一半)

@@ -45,7 +45,7 @@ def rim(a, band=2):
 # 凱昀 12/15: 32 像素的小圖再 2×2 合併會糊到看不出是什麼 -> 有高解析原圖的 (沙子軒 #246 那批), 改從原圖直接縮成一半大的像素圖
 # (專案 converter, 同一套色盤), 再每格放大成 2×2: 形狀是從原圖縮出來的, 不是從已經縮過的小圖再併一次
 FOLLOWUPS = ROOT + 'art_drafts/codex_followups_2026-12-13/'
-GAME_PACKS = ['extra', 'anim8']  # 圖騰和塔同名 (tower_*), 換不換塔還在 #244 等兩位決定: 遊戲只用補充圖
+GAME_PACKS = ['extra', 'anim8', 'totem']  # 凱昀 12/15: 塔換成圖騰 (#244 的 totem 那組, 名字一樣是 tower_*)
 PACKS = {'extra': 'art_drafts/codex_prompts_v2_extra_2026-12-12.md', 'totem': 'art_drafts/codex_prompts_totem_2026-12-13.md',
          'anim8': 'art_drafts/codex_prompts_anim8_2026-12-15.md'}
 # 原圖不在 FOLLOWUPS 的組: 組名 -> 資料夾。12/15 八格動作 (#255): 英雄用 aligned/ (倒地的腳不切進上一格), 其他用 source/

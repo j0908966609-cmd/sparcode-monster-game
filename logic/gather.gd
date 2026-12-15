@@ -5,6 +5,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Pickups := preload("res://logic/pickups.gd")
+const Terrain := preload("res://logic/terrain.gd")
 
 
 static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
@@ -17,14 +18,17 @@ static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
 		s.crystals.append({"pos": Vector2(x, y), "hp": D.CRYSTAL_HP})
 		s.grown += 1  # D-025 提議中: 照長過幾個晶簇決定旁邊要不要多一棵樹或一塊石頭 (不多抽亂數)
 		var n := s.grown
+		var tree := Vector2(x + 50, y + side * 70)
+		var rock := Vector2(x - 50, y + side * 70)
 		if n % D.TREE_EVERY == 0:
-			s.crystals.append({"pos": Vector2(x + 50, y + side * 70), "hp": D.CRYSTAL_HP, "kind": "樹"})
-		elif n % D.ROCK_EVERY == 1:
-			s.crystals.append({"pos": Vector2(x - 50, y + side * 70), "hp": D.CRYSTAL_HP, "kind": "石"})
+			if not Terrain.wet(s, tree):  # 凱昀 12/15: 樹、石頭不長在河、湖上
+				s.crystals.append({"pos": tree, "hp": D.CRYSTAL_HP, "kind": "樹"})
+		elif n % D.ROCK_EVERY == 1 and not Terrain.wet(s, rock):
+			s.crystals.append({"pos": rock, "hp": D.CRYSTAL_HP, "kind": "石"})
 
 
 # 前方持續長出養分晶簇。要長在所有人的畫面外: 英雄跑到戰車前面、多人時鏡頭拉遠, 都不能在看得到的地方冒出來
-const GROW_PAST := 1500.0  # 離跑最前面的英雄這麼遠才長 (2 人鏡頭拉到 0.7 倍、又偏向另一人時, 畫面前緣約在英雄前方 1370)
+const GROW_PAST := 1900.0  # 離跑最前面的英雄這麼遠才長 (2 人鏡頭拉到 0.6 倍、又偏向另一人時, 畫面前緣約在英雄前方 1750)
 static func grow_ahead(s: Sim) -> void:
 	var lead := s.hero.x if s.down <= 0.0 else s.beast.x
 	for m in s.mates:
