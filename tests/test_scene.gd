@@ -900,9 +900,12 @@ func run() -> void:
 	g.sim.chests.append(g.sim.hero)
 	await frames(3)
 	check(not g.sim.loot.is_empty() and g.loot_at > 0 and page() == "play", "開箱先等一下才跳畫面")
+	g.tips.showing = "夜晚"  # 上一局的提示講到一半就放棄
+	g.tips.left = 6.9
 	g.quit_run()
 	await leave_town("獵人", "普通", D.MAP, 1)
 	check(g.loot_at == 0 and g.sim.loot.is_empty(), "新的一局不會留著上一局沒開完的寶箱")
+	check(g.tips.showing != "夜晚", "新的一局開頭不會還寫著上一局講到一半的提示 (寫著「%s」)" % g.tips.text())
 	g.quit_run()
 	no_errors("每種英雄、地圖、難度各一段")
 

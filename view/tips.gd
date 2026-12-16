@@ -15,7 +15,7 @@ const ALL := {
 	"晶簇": "走到綠色晶簇旁邊，會自己敲碎它",
 	"身上養分": "把養分帶回戰車旁邊，會自動存起來",
 	"蓋塔": "養分夠了：走到戰車上的方格，按 1～6 蓋塔",
-	"共鳴": "待在金色圈裡，塔和配對的武器都會變強",
+	"共鳴": "待在戰車附近，塔和配對的武器都會變強",  # 金色圈只在走出範圍時才畫 (view/draw.gd): 蓋完塔人就在車上, 這時叫人「待在圈裡」畫面上沒有圈
 	"升級": "每次升級選一張卡：拿新的，或把手上的變強",
 	"多人升級": "升級了！按自己角色旁小框裡的鍵選一個",
 	"工事": "木頭石頭夠了：到馬車的木頭堆修車、加護欄",
@@ -63,6 +63,13 @@ func reset() -> void:
 	save()
 
 
+# 新的一局開始: 上一局講到一半的那句不要留到這一局的開頭 (例如夜裡放棄, 下一局白天還寫著「天黑了」)
+func new_run() -> void:
+	showing = ""
+	left = 0.0
+	wait = 2.0
+
+
 # 現在該講哪一句 (還沒講過、而且條件符合的第一句); 沒有就回傳 ""。升級那兩句由選單和多人的小框自己問 (take)
 static func due(s: Sim, seen_ids: Array) -> String:
 	if s.state != "play":
@@ -78,7 +85,7 @@ static func fits(s: Sim, id: String) -> bool:
 		"移動":
 			return not s.night and s.day == 1
 		"晶簇":
-			return not s.night and s.crystals.any(func(c: Dictionary) -> bool: return c.pos.distance_to(s.hero) < SEE)
+			return not s.night and s.crystals.any(func(c: Dictionary) -> bool: return not c.has("kind") and c.pos.distance_to(s.hero) < SEE)  # 樹和石頭也放在 crystals 裡 (有 kind): 旁邊只有樹時不講「綠色晶簇」
 		"身上養分":
 			return s.carried > 0
 		"蓋塔":
@@ -119,6 +126,8 @@ func step(s: Sim, delta: float) -> void:
 	if wait > 0.0 and showing == "":
 		return
 	if id != "":
+		if showing != "" and left > SHOW * 0.5:
+			seen.erase(showing)  # 講不到一半就被「快天黑／天黑了」插隊 (最短只出現一兩秒): 不算講過, 之後條件符合再講一次
 		showing = id
 		left = SHOW
 		seen.append(id)
