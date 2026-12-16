@@ -25,7 +25,7 @@ jobs:
       - name: 下載 Godot
         run: |
           curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
-          unzip -q godot.zip
+          7z x -y godot.zip > /dev/null
           rm godot.zip
           ls
 
