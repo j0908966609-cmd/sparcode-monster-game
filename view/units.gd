@@ -186,7 +186,9 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var px: float = base.y  # 高
 	var pw: float = base.x  # 寬
 	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
-	var goal := sim.hero if l.chase and p.distance_squared_to(sim.hero) < D.CHASE_RANGE * D.CHASE_RANGE else sim.beast
+	var who := sim.chaser(e) if sim.party() > 1 else 0  # 多人: 牠追的是哪一位, 就朝那一位
+	var chased: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
+	var goal := chased if l.chase and p.distance_squared_to(chased) < D.CHASE_RANGE * D.CHASE_RANGE else sim.beast
 	var flip := goal.x < p.x
 	var feet := p + Vector2(0, px * 0.5)
 	var w := pw

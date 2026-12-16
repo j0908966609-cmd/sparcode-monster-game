@@ -90,7 +90,7 @@ var bit_next := 0
 var bit_alive := 0
 
 var path := PackedVector2Array()  # 畫電用的暫存
-var hero_at := Vector2.INF  # 這一幀英雄在哪 (竊食蟲偷東西的光從這裡飛出去)
+var heroes_at: Array[Vector2] = []  # 這一幀每位玩家在哪 (竊食蟲偷東西的光從離牠最近的那位身上飛出去)
 var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
 var hurt_t := 0.0
 var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
@@ -157,7 +157,9 @@ func clear(sim: Sim) -> void:
 
 func take(g: Game) -> void:
 	var sim := g.sim
-	hero_at = sim.hero
+	heroes_at = [sim.hero]
+	for m: Dictionary in sim.mates:
+		heroes_at.append(m.hero)
 	for s in sim.shots:
 		add_shot(s[0], s[1], s[2] if s.size() > 2 else "")
 	for b in sim.bursts:
@@ -172,19 +174,21 @@ func take(g: Game) -> void:
 	var crowd := sim.deaths.size() > 2 or bit_alive > 60
 	for d in sim.deaths:
 		die(d[0], d[1], d[2], crowd)
-	for id in sim.sounds:
-		if id == "gem" and gem_cd <= 0.0:
+	for e in sim.got:  # [什麼, 發生在哪位玩家身上]: 多人時不一定是 1P
+		var at: Vector2 = e[1]
+		if e[0] == "gem" and gem_cd <= 0.0:
 			gem_cd = 0.1
-			got(sim.hero, Color("6ee7ff"))
-		elif id == "orb" and orb_cd <= 0.0:
+			got(at, Color("6ee7ff"))
+		elif e[0] == "orb" and orb_cd <= 0.0:
 			orb_cd = 0.1
-			got(sim.hero, Color("8cff7a"))
-		elif id == "store":  # 把身上的養分交給巨獸: 一串綠光飛過去
+			got(at, Color("8cff7a"))
+		elif e[0] == "store":  # 把身上的養分交給巨獸: 一串綠光飛過去
 			for i in 8:
-				var from := sim.hero + Vector2(randf_range(-10, 10), randf_range(-14, 6))
+				var from := at + Vector2(randf_range(-10, 10), randf_range(-14, 6))
 				emit(GLINT, from, (sim.beast + Vector2(randf_range(-40, 40), randf_range(-30, 10)) - from) / 0.45, randf_range(0.35, 0.45), 6.0, Color("8cff7a"))
 			mend_t = 0.3
-		elif id == "build":
+	for id in sim.sounds:
+		if id == "build":
 			built(sim)
 		elif id == "down":
 			hurt_t = 0.7
@@ -332,7 +336,11 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			b.life = 0.3
 		"偷":  # 竊食蟲偷到養分: 一串綠光從英雄身上飛到牠身上
 			b.life = 0.5
-			if hero_at != Vector2.INF:
+			if not heroes_at.is_empty():
+				var hero_at := heroes_at[0]
+				for at in heroes_at:
+					if pos.distance_squared_to(at) < pos.distance_squared_to(hero_at):
+						hero_at = at
 				for i in 6:
 					emit(GLINT, hero_at + Vector2(randf_range(-10, 10), randf_range(-24, 0)), (pos - hero_at) / 0.35 + Vector2(randf_range(-40, 40), randf_range(-40, 40)), 0.35, 7.0, Color("8cff7a"))
 		"鐵殼":  # 小傷害被殼擋掉: 一小撮白色火花

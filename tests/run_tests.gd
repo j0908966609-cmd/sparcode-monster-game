@@ -1670,6 +1670,7 @@ func _initialize() -> void:
 	mate_pickup_tests()
 	party_fair_tests()
 	combat_fix_tests()
+	party_pull_tests()
 	trig_tests()
 	check_same_as_before()
 	print("failed: ", failed)
@@ -2765,3 +2766,86 @@ func check_town_hub() -> void:
 		check(ids.has(id), "王城一覽: 沿用選單 " + id)
 	navs.sort()
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
+
+
+# 多人第二輪: 比較近但吸不到的人不擋住吸得到的人; 撿到、交付的事件記在實際那位玩家的位置
+func party_pull_tests() -> void:
+	var Gather = load("res://logic/gather.gd")
+	var Hero = load("res://logic/hero.gd")
+	# 1P 守在戰車旁 (車附近的經驗會飛過來), 2P 站得離那顆比較近、但沒近到撿得到 → 還是要飛向 1P
+	var s := fresh()
+	s.add_mates(1)
+	var m: Dictionary = s.mates[0]
+	s.hero = s.beast + Vector2(D.BEAST_REACH - 10.0, 0)
+	var gem := s.beast + Vector2(0, -(D.BEAST_PULL - 20.0))
+	m.hero = gem + Vector2(0, -(float(m.magnet) + 30.0))
+	s.gems = [gem]
+	s.orbs = []
+	check(m.hero.distance_to(gem) < s.hero.distance_to(gem) and m.hero.distance_to(s.beast) > D.BEAST_REACH, "多人吸經驗: 測試擺位 (2P 比較近、不在車旁)")
+	s.collect(0.1)
+	check(s.gems.size() == 1 and s.gems[0].distance_to(s.hero) < gem.distance_to(s.hero) - 1.0, "多人: 2P 比較近但撿不到, 車旁的經驗還是飛向守車的 1P (原本卡在原地)")
+	# 養分: 1P 比較近但範圍不夠, 2P 有磁力吸得到
+	s = fresh()
+	s.add_mates(1)
+	m = s.mates[0]
+	s.hero = s.beast + Vector2(900, 600)
+	var orb := s.hero + Vector2(100, 0)
+	m.hero = orb + Vector2(150, 0)
+	m.magnet = 190.0
+	s.magnet = 70.0
+	s.gems = []
+	s.orbs = [orb]
+	s.swap(1)
+	Gather.collect(s, 0.1)
+	s.swap(1)
+	check(s.orbs.size() == 1 and s.orbs[0].x > orb.x + 1.0, "多人: 1P 比較近但吸不到, 養分飛向吸得到的 2P (原本卡在原地)")
+	s.orbs = [orb]
+	s.gems = [orb]
+	s.collect(0.1)
+	check(s.orbs[0] == orb and s.gems[0] == orb, "多人: 吸不到的 1P 自己也不會去吸")
+	# 兩人都吸得到: 還是只給比較近的那位 (不在兩人中間來回抖)
+	s = fresh()
+	s.add_mates(1)
+	m = s.mates[0]
+	s.hero = s.beast + Vector2(900, 600)
+	gem = s.hero + Vector2(50, 0)
+	m.hero = gem + Vector2(60, 0)
+	s.gems = [gem]
+	s.orbs = [gem]
+	s.swap(1)
+	Gather.collect(s, 0.1)
+	s.swap(1)
+	check(s.gems[0] == gem and s.orbs[0] == gem, "多人: 兩人都吸得到時, 比較遠的那位不吸")
+	s.collect(0.05)
+	check(s.gems[0].x < gem.x and s.orbs[0].x < gem.x, "多人: 兩人都吸得到時, 比較近的那位吸")
+	# 磁石: 全隊都吸得到, 給比較近的
+	s.gems = [gem]
+	s.orbs = []
+	s.vacuum = 1.0
+	m.hero = gem + Vector2(600, 0)
+	s.swap(1)
+	Gather.collect(s, 0.1)
+	s.swap(1)
+	check(s.gems[0] == gem, "多人: 磁石生效時, 比較遠的那位不搶")
+	# 撿到和交付記在那位玩家的位置 (特效才不會畫在 1P 身上)
+	s = fresh()
+	s.add_mates(1)
+	m = s.mates[0]
+	s.hero = s.beast + Vector2(900, 600)
+	m.hero = s.beast + Vector2(-900, 500)
+	var there: Vector2 = m.hero
+	s.gems = [there + Vector2(5, 0)]
+	s.orbs = [there + Vector2(-5, 0)]
+	s.clear_events()
+	s.swap(1)
+	Gather.collect(s, 0.016)
+	s.swap(1)
+	check(s.got.size() == 2 and s.got.all(func(e: Array) -> bool: return e[1] == there) and s.got.any(func(e: Array) -> bool: return e[0] == "gem") and s.got.any(func(e: Array) -> bool: return e[0] == "orb"), "多人: 2P 撿到經驗和養分, 事件記在 2P 的位置 %s" % [s.got])
+	m.hero = s.beast + Vector2(40, 0)
+	there = m.hero
+	s.clear_events()
+	check(s.got.is_empty(), "每一步開頭把撿到的事件清掉")
+	s.swap(1)
+	Hero.move(s, 0.016, Vector2.ZERO)
+	s.swap(1)
+	check(s.got == [["store", there]] and int(s.mates[0].carried) == 0, "多人: 2P 把養分交給戰車, 事件記在 2P 的位置 %s" % [s.got])
