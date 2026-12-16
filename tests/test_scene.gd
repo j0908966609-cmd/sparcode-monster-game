@@ -278,6 +278,29 @@ func split_checks(players: int) -> void:
 	mate.hero = s.hero + Vector2(60, 0)
 
 
+# 4 人的夜晚: 畫面上的晶簇都分得到光 (原本光源上限 16, 戰車 + 4 人之後只剩 11 個給晶簇, 有爆炸時更少)
+func light_checks() -> void:
+	var s: Sim = g.sim
+	var keep := [s.night, s.clock, s.crystals.duplicate(), s.hero]
+	s.night = true
+	s.clock = 30.0
+	s.hero = s.beast + Vector2(0, 160)
+	for i in s.mates.size():
+		s.mates[i].hero = s.hero + Vector2(60 * (i + 1), 0)
+	s.crystals.clear()
+	for i in 16:
+		s.crystals.append({"pos": s.hero + Vector2(-450 + 60 * i, -220 if i % 2 == 0 else 120), "hp": D.CRYSTAL_HP})
+	await wait_for(func() -> bool: return g.camera.position.distance_to(s.hero) < 200.0)
+	await frames(2)
+	var count: int = (g.shade.material as ShaderMaterial).get_shader_parameter("count")
+	check(count >= 1 + 4 + 16, "4 人的夜晚: 畫面上 16 個晶簇都有光 (光源 %d 個, 該有 21 個)" % count)
+	s.night = keep[0]
+	s.clock = keep[1]
+	s.crystals.assign(keep[2])
+	s.hero = keep[3]
+	await frames(2)
+
+
 # 結算畫面 → 回城鎮
 func back_to_town(label: String) -> void:
 	await frames(3)
@@ -839,6 +862,8 @@ func run() -> void:
 			offered += int(not s.offer(p).is_empty())
 		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
 		await split_checks(players)
+		if players == 4:
+			await light_checks()
 		await play(240.0, 20, true)
 		var chosen := 0
 		for m in s.mates:
