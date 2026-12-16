@@ -2,7 +2,7 @@ extends RefCounted
 # 原型用的數值。都是起始值，之後依試玩調整。
 
 const DAY_LEN := 105.0
-const NIGHT_LEN := 75.0  # 5 晝夜 × 180 秒 = 15 分鐘（試玩版目標）
+const NIGHT_LEN := 75.0  # 5 晝夜 × 180 秒 = 15 分鐘（試玩版目標）; 加上下面的休整, 實際一局約 1008 秒
 const NIGHTS_TO_WIN := 5
 # D-038 提議中: 白天和夜晚中間的休整 (時鐘停著、戰車停下、不生新怪), 讓玩家整理狀態、蓋塔
 const DUSK_REST := 15.0  # 白天結束後、黑潮來之前
