@@ -1669,6 +1669,7 @@ func _initialize() -> void:
 	best_tests()
 	mate_pickup_tests()
 	party_fair_tests()
+	combat_fix_tests()
 	trig_tests()
 	check_same_as_before()
 	print("failed: ", failed)
@@ -2369,6 +2370,73 @@ func save_dir_tests() -> void:
 	check(SaveDir.adopt([root.path_join("沒有這個")], root.path_join("空的")) == 0, "沒有舊存檔時什麼都不做")
 	for d: String in [old[1], new_dir]:
 		DirAccess.remove_absolute(d.path_join("meta.cfg"))
+
+
+# 戰鬥的幾個小洞: 落雷不劈屍體、鐵殼蟲被火裂縫燒的量不看幀數、攻城蟲貼著人不出聲、竊食蟲逃跑會被減速
+func combat_fix_tests() -> void:
+	var Weapons = load("res://logic/weapons.gd")
+	var Enemies = load("res://logic/enemies.gd")
+	# 落雷 Lv5, 身邊 2 隻一道就死的怪: 每一輪兩隻都要死 (原本一半的機率第二道劈在剛死的那隻身上)
+	var wasted := 0
+	for seed_value in range(1, 61):
+		var s := Sim.new()
+		s.reset(seed_value)
+		s.crystals = []
+		s.weapons = {"落雷": 5}
+		s.weapon_cd = {}
+		add(s, "爬行者", s.hero + Vector2(100, 0), 1.0)
+		add(s, "爬行者", s.hero + Vector2(-100, 0), 1.0)
+		Weapons.attack(s, 0.05)
+		wasted += s.enemies.size()
+	check(wasted == 0, "落雷: 兩隻一道就死的怪, 一輪兩隻都劈死, 不會劈在屍體上 (60 次裡漏了 %d 隻)" % wasted)
+	# 鐵殼蟲站在噴火的裂縫上: 不會比沒殼的怪痛, 30 幀和 144 幀燒掉的血一樣多
+	var burned := {}
+	for fps in [30, 144]:
+		for kind in ["鐵殼蟲", "重甲"]:
+			var s := fresh()
+			s.map = "灰燼荒原"
+			s.weapons = {}
+			s.vents = [s.beast + Vector2(900, 500)]
+			s.vent_clock = D.VENT_EVERY - D.VENT_ON  # 正要開始噴
+			var e := add(s, kind, s.vents[0], 100000.0)
+			var left := D.VENT_ON - 0.02
+			while left > 0.0:
+				Terrain.burn(s, 1.0 / fps)
+				left -= 1.0 / fps
+			burned["%s%d" % [kind, fps]] = 100000.0 - e.hp
+	check(burned["鐵殼蟲30"] > 0.0 and is_equal_approx(burned["鐵殼蟲30"], burned["重甲30"]) and is_equal_approx(burned["鐵殼蟲144"], burned["重甲144"]), "火裂縫: 鐵殼蟲和沒殼的怪被燒得一樣痛 (鐵殼蟲 %.1f, 重甲 %.1f)" % [burned["鐵殼蟲30"], burned["重甲30"]])
+	check(absf(burned["鐵殼蟲30"] - burned["鐵殼蟲144"]) < burned["鐵殼蟲30"] * 0.1, "火裂縫: 鐵殼蟲被燒掉的血不看幀數 (30 幀 %.1f, 144 幀 %.1f)" % [burned["鐵殼蟲30"], burned["鐵殼蟲144"]])
+	var shell := fresh()
+	var bug := add(shell, "鐵殼蟲", shell.hero + Vector2(50, 0), 100.0)
+	shell.hurt(bug, 3.0)
+	check(is_equal_approx(bug.hp, 99.0), "鐵殼蟲: 一般的小傷害照舊最少扣 1")
+	shell.hurt(bug, 20.0)
+	check(is_equal_approx(bug.hp, 99.0 - (20.0 - D.SHELL_ARMOR)), "鐵殼蟲: 大傷害照舊扣掉殼擋的量")
+	# 攻城蟲不咬人: 白天貼著英雄不扣血, 也不播受傷的聲音
+	var s := fresh()
+	s.weapons = {}
+	s.hero = s.beast + Vector2(900, 400)
+	var worm := add(s, "攻城蟲", s.hero + Vector2(8, 0))
+	worm.awake = true
+	var hp := s.hero_hp
+	s.sounds = []
+	for i in 20:
+		Enemies.move(s, 0.05)
+	check(s.hero_hp == hp and not s.sounds.has("hurt") and s.hero_hit == 0.0, "攻城蟲貼著英雄: 不扣血, 也不播受傷的聲音 (聲音 %s)" % [s.sounds])
+	# 竊食蟲偷到之後逃跑: 被冰住照樣變慢
+	s = fresh()
+	s.weapons = {}
+	s.hero = s.beast + Vector2(900, 400)
+	var thief := add(s, "竊食蟲", s.hero + Vector2(60, 0))
+	thief.awake = true
+	thief.loot = 3
+	var from := thief.pos
+	Enemies.move(s, 0.1)
+	var free_run := thief.pos.distance_to(from)
+	Enemies.apply_slow(thief, 5.0, 0.5)
+	from = thief.pos
+	Enemies.move(s, 0.1)
+	check(free_run > 0.0 and is_equal_approx(thief.pos.distance_to(from), free_run * 0.5), "竊食蟲: 逃跑時被減速就跑得慢 (%.1f → %.1f)" % [free_run, thief.pos.distance_to(from)])
 
 
 # 多人: 不能只照 1P 算的幾條規則 (塔的共鳴和回血、白天倒下、治療者、怪的上限、飛蝠、天亮清怪、自爆、酸液)
