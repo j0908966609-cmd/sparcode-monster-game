@@ -1139,6 +1139,18 @@ func _initialize() -> void:
 	s.chests.append(s.hero)
 	s.step(0.01, Vector2.ZERO)
 	check(s.chests.size() == 1 and s.loot.is_empty(), "英雄倒下時不會開寶箱")
+	# 多人: 開到的每一行都標是誰的, 1P 的也標 (同一步兩人各開一箱時才分得出來); 單人不標
+	s = fresh()
+	s.add_mates(1)
+	s.mates[0].hero = s.hero + Vector2(400, 0)
+	s.chests.append(s.hero)
+	s.chests.append(s.mates[0].hero)
+	s.step(0.01, Vector2.ZERO)
+	check(s.chests.is_empty() and s.loot.size() >= 2 and s.loot[0].begins_with("1P：") and s.loot[-1].begins_with("2P：") and s.loot.all(func(line: String) -> bool: return line.begins_with("1P：") or line.begins_with("2P：")), "2 人同一步各開一箱: 每一行都標 1P 或 2P (%s)" % [s.loot])
+	s = fresh()
+	s.chests.append(s.hero)
+	s.step(0.01, Vector2.ZERO)
+	check(s.loot.size() >= 1 and not s.loot.any(func(line: String) -> bool: return line.contains("P：")), "單人開箱不標是誰的 (%s)" % [s.loot])
 
 	# 精英怪 (§4 F2)
 	s = fresh()
