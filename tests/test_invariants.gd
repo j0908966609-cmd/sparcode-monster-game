@@ -14,7 +14,7 @@ const Weapons := preload("res://logic/weapons.gd")
 const Bot := preload("res://tests/bot.gd")
 
 const DT := 0.05
-const RUN_LIMIT := 1000.0  # 一局 900 秒, 多留一點才看得到 won
+const RUN_LIMIT := 1100.0  # 一局連休整約 1008 秒 (5 × (白天 105 + 備戰 15 + 夜晚 75) + 4 次天亮整頓 8), 多留一點才看得到 won
 const HP_FLOOR := 1000.0  # 血量可以被打到負的 (一次被好幾隻自爆蟲炸到), 但不該負到這麼多
 const CAP_SLACK := 20  # 精英、頭目、擄人怪不受同屏上限限制, 留一點空間
 const FAR := 4000.0  # 怪離巨獸超過這麼遠就是跑丟了 (白天的怪生在前方 900, 夜晚的生在 800 以內)

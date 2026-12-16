@@ -14,7 +14,16 @@ static func is_boss(kind: String) -> bool:
 
 
 static func scale(s: Sim) -> float:
-	return pow(D.HP_DAY_MUL, s.day - 1) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp
+	return day_mul(s.day) * (1.0 + D.THREAT_HP * s.threat) * D.DIFFICULTIES[s.difficulty].hp * s.party_hp
+
+
+# 第 day 天的血量倍率: HP_DAY_MUL 的 (day - 1) 次方, 用連乘算。
+# 不用 pow(): 那是作業系統的函式, Windows 和 Linux、Mac 的結果會差最後一個位元 (第 4 天就差了), 同一個種子的模擬就走不出一樣的結果。
+static func day_mul(day: int) -> float:
+	var mul := 1.0
+	for i in day - 1:
+		mul *= D.HP_DAY_MUL
+	return mul
 
 
 static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # force: 不受怪物上限限制 (精英)

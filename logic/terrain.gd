@@ -7,10 +7,14 @@ const Hero := preload("res://logic/hero.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
 
+const GROW_PAST := 1900.0  # 離跑最前面的英雄這麼遠才長, 和晶簇一樣 (logic/gather.gd): 英雄跑在戰車前面很遠時, 才不會在畫面裡憑空冒出來
+
+
 # 沿著巨獸的路往前長泥沼, 太後面的丟掉 (清單一直很短, 每幀查很便宜)
 static func grow(s: Sim) -> void:
+	var ahead := maxf(s.beast.x + 1600, s.lead_x() + GROW_PAST)
 	if D.MAPS[s.map].get("vents", false):
-		while s.vent_x < s.beast.x + 1600:
+		while s.vent_x < ahead:
 			s.vent_x += s.rng.randf_range(D.VENT_GAP * 0.6, D.VENT_GAP * 1.4)
 			var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 			s.vents.append(Vector2(s.vent_x, s.beast.y + side * s.rng.randf_range(D.VENT_REACH + 140.0, 600.0)))  # 不壓在巨獸的路上
@@ -18,7 +22,7 @@ static func grow(s: Sim) -> void:
 			s.vents.pop_front()
 	if not D.MAPS[s.map].mud:
 		return
-	while s.mud_x < s.beast.x + 1600:
+	while s.mud_x < ahead:
 		s.mud_x += s.rng.randf_range(D.MUD_GAP * 0.6, D.MUD_GAP * 1.4)
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 		s.mud.append(Vector2(s.mud_x, s.beast.y + side * s.rng.randf_range(D.MUD_REACH + 40.0, 600.0)))  # 不壓在巨獸的路上
