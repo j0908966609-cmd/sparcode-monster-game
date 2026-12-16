@@ -913,12 +913,35 @@ func run() -> void:
 		for m in s.mates:
 			chosen += int(m.weapons.size() + m.passives.size() > 1)
 		check(chosen == players - 1, "%d 人: 每位隊友都選到升級" % players)
+		for who in players:  # 每個人武器、被動都裝滿, 還各有一把能進化: 暫停頁最高的情況
+			s.swap(who)
+			s.weapons = {}
+			s.passives = {}
+			for w: String in D.EVOLVE_WITH.keys().slice(who, who + s.weapon_slots):
+				s.weapons[w] = D.WEAPON_MAX_LV
+			s.passives[D.EVOLVE_WITH[s.weapons.keys()[0]]] = 1
+			for skill: String in D.PASSIVES:
+				if s.passives.size() < D.PASSIVE_SLOTS:
+					s.passives[skill] = 1
+			s.swap(who)
 		await key(KEY_ESCAPE)
 		await frames(2)
 		var hp_rows := 0
 		for label: Label in g.main_menu.pause_build.find_children("*", "Label", true, false):
 			hp_rows += int(label.text.contains("P 血量"))
 		check(page() == "pause" and hp_rows == players, "%d 人: 暫停頁每人一行能力 (%d 行)" % [players, hp_rows])
+		var screen := Rect2(Vector2.ZERO, g.get_viewport_rect().size)
+		var cut: Array = []
+		for b: Button in g.main_menu.pages["pause"].find_children("*", "Button", true, false):
+			if not screen.encloses(b.get_global_rect()):
+				cut.append(b.text)
+		var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
+		check(cut.is_empty() and screen.encloses(frame), "%d 人: 配置全滿時暫停頁還在畫面內, 每顆按鈕都按得到 (外框 %s, 被切到的 %s)" % [players, frame, cut])
+		var reached := {held_text(): true}
+		for code: int in [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_DOWN, KEY_RIGHT] if players >= 3 else [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
+			await key(code)
+			reached[held_text()] = true
+		check(reached.size() == 6 and not reached.has(""), "%d 人: 暫停頁 6 顆按鈕用方向鍵都走得到 (走到 %s)" % [players, reached.keys()])
 		g.resume_run()
 		await frames(2)
 		s.beast_hp = 0.0
