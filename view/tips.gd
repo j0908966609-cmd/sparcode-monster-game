@@ -5,7 +5,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Works := preload("res://logic/works.gd")
-const SAVE := "user://meta.cfg"  # 和 game.gd 同一個檔, 自己用 [tips] 這一段
+const SAVE := "user://meta.cfg"  # 預設和 game.gd 同一個檔, 自己用 [tips] 這一段
 
 # 提示的句子: 一句話一件事, 畫面上已經看得到的不重複講 (快天黑的大字在 view/hud.gd)。順序就是優先順序: 同時符合好幾個時先講前面的
 const ALL := {
@@ -30,11 +30,16 @@ var showing := ""  # 現在顯示的是哪一句 (ALL 的鍵)
 var left := 0.0  # 還要顯示幾秒
 var wait := 2.0  # 還要等幾秒才講下一句
 var keep := true  # 講過的要不要寫進存檔 (測試關掉)
+var path := SAVE  # 讀寫哪個存檔: game.gd 讀進度時告訴我 (read), 破解版和測試用的是別的檔
 
 
-func _init() -> void:
+# 從 game.gd 現在用的那個存檔讀「講過哪些」。要等 game.gd 把舊存檔搬過來之後才讀、才寫:
+# 先寫的話會在新資料夾生出一個只有 [tips] 的存檔, 舊進度就不會被搬過來了 (logic/save_dir.gd 看到有檔就不搬)
+func read(from: String) -> void:
+	path = from
+	seen = []
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE) == OK:
+	if cfg.load(path) == OK:
 		var got = cfg.get_value("tips", "seen", [])
 		if got is Array:
 			seen = got
@@ -44,9 +49,9 @@ func save() -> void:
 	if not keep:
 		return
 	var cfg := ConfigFile.new()
-	cfg.load(SAVE)  # 保留檔案裡其他段落
+	cfg.load(path)  # 保留檔案裡其他段落
 	cfg.set_value("tips", "seen", seen)
-	cfg.save(SAVE)
+	cfg.save(path)
 
 
 # 設定頁的「重置新手提示」
