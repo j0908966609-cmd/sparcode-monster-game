@@ -130,6 +130,11 @@ static func heal(s: Sim, t: Sim.Tower, info: Dictionary, from: Vector2) -> void:
 	if t.lv >= D.TOWER_MAX_LV and s.hero_hp > 0.0 and s.hero.distance_to(s.beast) < 200.0 and s.hero_hp < s.hero_max:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + amount * 0.5)
 		healed = true
+	if t.lv >= D.TOWER_MAX_LV:  # 多人: 在戰車附近的隊友也一起回
+		for m: Dictionary in s.mates:
+			if m.hero_hp > 0.0 and m.hero_hp < m.hero_max and (m.hero as Vector2).distance_to(s.beast) < 200.0:
+				m.hero_hp = minf(m.hero_max, m.hero_hp + amount * 0.5)
+				healed = true
 	if healed:
 		s.bursts.append([from, 30.0, Color(0.5, 1.0, 0.6), 0.25, "修補塔+" if t.lv >= D.TOWER_MAX_LV else "修補塔"])
 		s.sounds.append("t_mend")

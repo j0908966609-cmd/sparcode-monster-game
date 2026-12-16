@@ -1604,6 +1604,7 @@ func _initialize() -> void:
 	codex_tests()
 	best_tests()
 	mate_pickup_tests()
+	party_fair_tests()
 	trig_tests()
 	check_same_as_before()
 	print("failed: ", failed)
@@ -2304,6 +2305,162 @@ func save_dir_tests() -> void:
 	check(SaveDir.adopt([root.path_join("沒有這個")], root.path_join("空的")) == 0, "沒有舊存檔時什麼都不做")
 	for d: String in [old[1], new_dir]:
 		DirAccess.remove_absolute(d.path_join("meta.cfg"))
+
+
+# 多人: 不能只照 1P 算的幾條規則 (塔的共鳴和回血、白天倒下、治療者、怪的上限、飛蝠、天亮清怪、自爆、酸液)
+func party_fair_tests() -> void:
+	var Resonance = load("res://logic/resonance.gd")
+	var Towers = load("res://logic/towers.gd")
+	var Enemies = load("res://logic/enemies.gd")
+	# 共鳴: 1P 走遠, 2P 帶著配對的武器守在車旁, 塔照樣加強; 換成 2P 的視角算出來也一樣
+	var s := fresh()
+	s.add_mates(1)
+	s.weapons = {"落雷": 1}
+	s.hero = s.beast + Vector2(D.RESONANCE_REACH + 300, 0)
+	var m: Dictionary = s.mates[0]
+	m.weapons = {"飛刀": 4}
+	m.hero = s.beast + Vector2(60, 0)
+	check(is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0 + D.RESONANCE_TOWER * 4), "多人: 隊友帶配對的武器守在車旁, 塔也有共鳴 (%.2f)" % Resonance.tower_mul(s, "箭塔"))
+	s.swap(1)
+	check(is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0 + D.RESONANCE_TOWER * 4), "多人: 換成隊友的視角, 塔的共鳴一樣")
+	s.swap(1)
+	m.down = 2.0
+	check(is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0), "多人: 守在車旁的隊友倒下, 塔的共鳴沒了")
+	m.down = 0.0
+	s.hero = s.beast + Vector2(60, 0)
+	s.weapons = {"飛刀": 2}
+	check(is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0 + D.RESONANCE_TOWER * 4), "多人: 兩人都在車旁, 取比較強的那把")
+	# 聖泉塔 (滿級修補塔): 在車旁的每個人都回血
+	s = fresh()
+	s.add_mates(2)
+	var mend := Sim.Tower.new()
+	mend.kind = "修補塔"
+	mend.slot = 0
+	mend.lv = D.TOWER_MAX_LV
+	s.towers.append(mend)
+	s.hero = s.beast + Vector2(50, 0)
+	s.hero_hp = 10.0
+	s.mates[0].hero = s.beast + Vector2(-50, 0)
+	s.mates[0].hero_hp = 10.0
+	s.mates[1].hero = s.beast + Vector2(900, 0)
+	s.mates[1].hero_hp = 10.0
+	Towers.heal(s, mend, D.TOWERS["修補塔"], s.beast)
+	check(s.hero_hp > 10.0 and is_equal_approx(s.mates[0].hero_hp, s.hero_hp) and is_equal_approx(s.mates[1].hero_hp, 10.0), "多人: 聖泉塔幫車旁的每個人回血, 走遠的不回 (%.1f %.1f %.1f)" % [s.hero_hp, s.mates[0].hero_hp, s.mates[1].hero_hp])
+	# 白天 1P 倒下、2P 還站著: 咬戰車的怪照咬
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.mates[0].hero = s.beast + Vector2(900, 400)
+	s.down = 4.0
+	s.hero_hp = 0.0
+	var biter := add(s, "重甲", s.beast + Vector2(0, -80))
+	biter.awake = true
+	var before := s.beast_hp
+	for i in 40:
+		s.move_enemies(0.05)
+	check(s.beast_hp < before, "多人白天: 1P 倒下、隊友還站著, 咬戰車的怪不會停 (戰車 %.1f → %.1f)" % [before, s.beast_hp])
+	s.mates[0].down = 4.0
+	before = s.beast_hp
+	for i in 40:
+		s.move_enemies(0.05)
+	check(s.beast_hp == before, "多人白天: 全部的人都倒下, 怪原地等")
+	# 白天倒下的 1P 不會被追: 怪去咬戰車
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.mates[0].hero = s.beast + Vector2(-900, 0)
+	s.hero = s.beast + Vector2(500, 0)
+	s.down = 4.0
+	var walker := add(s, "爬行者", s.beast + Vector2(520, 0))
+	walker.awake = true
+	for i in 20:
+		s.move_enemies(0.05)
+	check(walker.pos.x < 515.0 + s.beast.x, "多人白天: 倒下的 1P 身邊的怪不守著他, 走去咬戰車 (x %.0f)" % (walker.pos.x - s.beast.x))
+	# 治療者: 旁邊追隊友的怪也補得到
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.hero = s.beast + Vector2(0, 140)
+	s.mates[0].hero = s.beast + Vector2(700, 0)
+	var healer := add(s, "治療者", s.beast + Vector2(640, 60))
+	healer.cd = 0.01
+	var hurt_one := add(s, "爬行者", s.beast + Vector2(660, 30), 1000.0)
+	hurt_one.hp = 100.0
+	check(s.chaser(hurt_one) == 1 and s.chaser(healer) == 0, "(前提) 爬行者追 2P, 治療者去咬車, 兩隻分在不同群")
+	s.move_enemies(0.05)
+	check(is_equal_approx(hurt_one.hp, 100.0 + 1000.0 * D.HEAL_RATIO), "多人: 治療者補得到旁邊正在追隊友的怪 (%.0f)" % hurt_one.hp)
+	check(s.herd.is_empty() and s.elsewhere == 0 and s.enemies.size() == 2, "多人: 分群移動完, 怪一隻都沒少, 暫存的清單清掉")
+	# 怪的數量上限算全場: 分群移動時母巢不能多生
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.mates[0].hero = s.beast + Vector2(900, 0)
+	for i in D.ENEMY_CAP - 1:
+		add(s, "爬行者", s.mates[0].hero + Vector2(60 + i % 20, i % 30))
+	var brood := add(s, "深淵母巢", s.beast + Vector2(0, -400))
+	brood.cd = 0.01
+	var count := s.enemies.size()
+	s.move_enemies(0.02)
+	check(s.enemies.size() <= count, "多人: 場上已經滿了, 母巢不會因為怪分成兩群就多生 (%d → %d)" % [count, s.enemies.size()])
+	# 飛蝠追隊友的距離和追 1P 一樣
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.hero = s.beast + Vector2(0, 140)
+	s.mates[0].hero = s.beast + Vector2(1200, 0)
+	var bat := add(s, "飛蝠", s.mates[0].hero + Vector2((D.CHASE_RANGE + D.FLYER_CHASE) / 2.0, 0))
+	var crawler := add(s, "爬行者", s.mates[0].hero + Vector2((D.CHASE_RANGE + D.FLYER_CHASE) / 2.0, 0))
+	check(s.chaser(bat) == 1 and s.chaser(crawler) == 0, "多人: 飛蝠追隊友用飛蝠的距離 (追 %d), 一般的怪不變 (追 %d)" % [s.chaser(bat), s.chaser(crawler)])
+	# 天亮清怪: 每位玩家身邊的都留著
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.hero = s.beast + Vector2(0, 140)
+	s.mates[0].hero = s.beast + Vector2(1500, 0)
+	add(s, "重甲", s.hero + Vector2(100, 0))
+	add(s, "重甲", s.mates[0].hero + Vector2(100, 0))
+	add(s, "重甲", s.beast + Vector2(700, 600))
+	s.dawn()
+	check(s.enemies.size() == 2, "多人: 天亮時每位玩家身邊的怪都留著, 遠的清掉 (剩 %d 隻)" % s.enemies.size())
+	# 自爆蟲: 範圍內的人都炸到
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.hero = s.beast + Vector2(800, 0)
+	s.mates[0].hero = s.hero + Vector2(20, 0)
+	var hp0 := s.hero_hp
+	var hp1: float = s.mates[0].hero_hp
+	var bomb := add(s, "自爆蟲", s.hero + Vector2(10, 0))
+	Enemies.blast(s, bomb)
+	check(s.hero_hp < hp0 and s.mates[0].hero_hp < hp1, "多人: 自爆蟲炸到範圍內的每個人 (1P %.0f → %.0f, 2P %.0f → %.0f)" % [hp0, s.hero_hp, hp1, s.mates[0].hero_hp])
+	check(s.hero == s.beast + Vector2(800, 0) and s.actor == 0, "多人: 炸完每個人都換回原位")
+	s.mates[0].hero = s.hero + Vector2(D.BLAST_REACH + 50, 0)
+	hp1 = s.mates[0].hero_hp
+	s.mates[0].hero_hit = 0.0
+	Enemies.blast(s, add(s, "自爆蟲", s.hero + Vector2(10, 0)))
+	check(is_equal_approx(s.mates[0].hero_hp, hp1), "多人: 自爆範圍外的人不受傷")
+	# 酸液: 打到隊友的那一顆, 下一步不會再打到 1P
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.hero = s.beast + Vector2(600, 0)
+	s.mates[0].hero = s.hero + Vector2(-1.5, 0)  # 兩人幾乎疊在一起: 酸液先進到 2P 的範圍, 下一步才進到 1P 的
+	var acid := Sim.Bolt.new()
+	acid.pos = s.hero + Vector2(-40, 0)
+	acid.vel = Vector2(170, 0)
+	s.bolts.append(acid)
+	hp0 = s.hero_hp
+	hp1 = s.mates[0].hero_hp
+	for i in 12:
+		s.step(1.0 / 60.0, Vector2.ZERO)
+	check(int(s.hero_hp < hp0) + int(s.mates[0].hero_hp < hp1) == 1 and s.bolts.is_empty(), "多人: 一顆酸液只打到一個人 (1P %.0f → %.0f, 2P %.0f → %.0f)" % [hp0, s.hero_hp, hp1, s.mates[0].hero_hp])
 
 
 # 多人 (D-019 提議中): 地上的道具隊友走到也撿得到, 效果算在撿的人身上

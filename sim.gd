@@ -160,6 +160,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	actor = 0
 	party_hp = 1.0
 	party_count = 1.0
+	herd = []
+	elsewhere = 0
 	owed = [0]
 	seen_level = 1
 	npc_on = false
@@ -289,6 +291,8 @@ func step(delta: float, move: Vector2) -> void:
 				Hero.hurt(self, D.ENEMIES["吐酸者"].hit)
 				swap(p)
 				b.t = 0.0
+	if party() > 1:
+		bolts = bolts.filter(func(b: Bolt) -> bool: return b.t > 0.0)  # 打到隊友的那一顆馬上消失, 下一步才不會再打到 1P
 	if down <= 0.0:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
@@ -378,11 +382,21 @@ func dawn() -> void:
 	clock = D.DAY_LEN
 	rest = D.DAWN_REST
 	elite_done = false
-	enemies = enemies.filter(func(e: Enemy) -> bool: return e.elite or e.pos.distance_to(hero) < 400)  # 黑潮退去, 只留身邊的和精英
+	enemies = enemies.filter(func(e: Enemy) -> bool: return e.elite or near_anyone(e.pos, 400.0))  # 黑潮退去, 只留身邊的 (每位玩家身邊的都算) 和精英
 	for e in enemies:
 		if e.elite:
 			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
+
+
+# at 離任何一位玩家 reach 以內 (不管現在換進來的是誰)
+func near_anyone(at: Vector2, reach: float) -> bool:
+	if at.distance_to(hero) < reach:
+		return true
+	for m: Dictionary in mates:
+		if at.distance_to(m.hero) < reach:
+			return true
+	return false
 
 
 func clear_events() -> void:
@@ -463,6 +477,8 @@ var owed: Array[int] = [0]  # 每位玩家還有幾次升級沒選 (0 = 1P)
 var seen_level := 1  # own_picks 已經處理到第幾級
 var party_hp := 1.0  # 人數讓怪變硬的倍率
 var party_count := 1.0  # 人數讓怪變多的倍率
+var herd: Array[Enemy] = []  # move_enemies 分群跑的時候, 場上全部的怪 (enemies 暫時只剩一群; 治療者補血要看全部)。平常是空的
+var elsewhere := 0  # 分群跑的時候, 不在 enemies 裡的怪有幾隻 (怪的數量上限要算全部)。平常是 0
 
 
 func party() -> int:
@@ -556,7 +572,7 @@ func chaser(foe: Enemy) -> int:
 	if best == 0:
 		return 0
 	if night:
-		return best if D.ENEMIES[foe.kind].chase and best_d < D.CHASE_RANGE else 0
+		return best if D.ENEMIES[foe.kind].chase and best_d < (D.FLYER_CHASE if foe.kind == "飛蝠" else D.CHASE_RANGE) else 0  # 和 Enemies.move 用同一個距離
 	return best if best_d < foe.pos.distance_to(beast) else 0
 
 
@@ -571,13 +587,20 @@ func move_enemies(delta: float) -> void:
 	for e in enemies:
 		groups[chaser(e)].append(e)
 	var kept: Array[Enemy] = []
+	herd = enemies
+	var waiting := enemies.size()  # 還沒輪到的那幾群有幾隻
 	for p in party():
+		waiting -= groups[p].size()
+		elsewhere = kept.size() + waiting
 		swap(p)
+		enemies = []  # 換一個新的陣列, herd 才留得住全部
 		enemies.assign(groups[p])
 		Enemies.move(self, delta)
 		kept.append_array(enemies)
 		swap(p)
-	enemies.assign(kept)
+	enemies = kept
+	herd = []
+	elsewhere = 0
 
 
 func reroll(who := 0) -> bool:
