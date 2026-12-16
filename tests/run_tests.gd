@@ -906,6 +906,70 @@ func _initialize() -> void:
 	s = Sim.new()
 	s.reset(1234, {"重抽": 2})
 	check(s.rerolls == D.REROLLS + 2, "酒館的重抽加次數")
+	# 重抽出來還是同一組時不扣次數: 能選的只剩 3 個以下
+	s = fresh()
+	s.weapons = {}
+	var passive_names: Array = D.PASSIVES.keys()
+	for w in D.WEAPONS.keys().slice(0, s.weapon_slots):
+		s.weapons[w] = D.WEAPON_MAX_LV
+	s.passives = {}
+	for p in passive_names.slice(0, D.PASSIVE_SLOTS):
+		s.passives[p] = D.PASSIVE_MAX_LV
+	s.passives[passive_names[0]] = 1  # 只剩這一個沒滿
+	Levelup.roll(s)
+	var same := s.picks.duplicate()
+	check(Levelup.pool(s).size() == 1 and not Levelup.can_reroll(s) and not s.reroll() and s.rerolls == D.REROLLS and s.picks == same, "能選的只剩 1 個時重抽出來一樣, 不扣次數 (選項 %s, 剩 %d 次)" % [s.picks, s.rerolls])
+	s.passives[passive_names[1]] = 1
+	s.passives[passive_names[2]] = 1
+	Levelup.roll(s)
+	check(Levelup.pool(s).size() == 3 and not s.reroll() and s.rerolls == D.REROLLS, "能選的剛好 3 個時重抽只是換順序, 不扣次數")
+	s.passives[passive_names[3]] = 1
+	Levelup.roll(s)
+	check(Levelup.pool(s).size() == 4 and s.reroll() and s.rerolls == D.REROLLS - 1, "能選的有 4 個就可以重抽")
+	# 還沒解鎖的武器不出現在選項; 但已經在身上的 (工兵的十字弩) 照常能升級
+	var locked_all: Array = D.UNLOCKS.keys()
+	check(locked_all.has("十字弩"), "十字弩要在鐵匠鋪解鎖 (下面的檢查靠這個)")
+	s = Sim.new()
+	s.reset(7, {}, false, 0, locked_all, "工兵")
+	check(Levelup.pool(s).has("十字弩"), "工兵沒解鎖十字弩, 身上那把還是能升級")
+	check(locked_all.all(func(w: String) -> bool: return w == "十字弩" or not Levelup.pool(s).has(w)), "其他沒解鎖的武器不出現在選項")
+	s.weapons["十字弩"] = D.WEAPON_MAX_LV
+	check(not Levelup.pool(s).has("十字弩"), "十字弩滿級後不再出現")
+	# 最後一晚天亮的那一步已經過關, 同一步戰車被咬到 0 不改判成輸
+	s = fresh()
+	s.weapons = {}
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.clock = 0.001
+	s.beast_hp = 0.5
+	for i in 6:
+		add(s, "重甲", s.beast + Vector2(0, -60))
+	s.step(0.1, Vector2.ZERO)
+	check(s.state == "won", "最後一晚天亮的那一步戰車剛好被咬到 0: 算過關 (%s, 戰車 %.1f)" % [s.state, s.beast_hp])
+	s = fresh()
+	s.beast_hp = 0.0
+	s.step(0.1, Vector2.ZERO)
+	check(s.state == "lost", "戰車沒血照常算輸")
+	# 開新局: 上一局的受傷閃爍、畫面震動不留下來
+	s.quake = 9.0
+	s.hero_hit = 0.2
+	s.mate_moves[0] = Vector2.RIGHT
+	s.reset(1234)
+	check(s.quake == 0.0 and s.hero_hit == 0.0 and s.mate_moves[0] == Vector2.ZERO, "開新局時畫面震動、受傷閃爍、隊友的移動都歸零")
+	# 開局那一段的樹和石頭照這局的地圖長: 平原的湖不能擋到沼澤的
+	var lost_plain := 0
+	var lost_swamp := 0
+	for seed_value in range(1, 121):
+		var plain := Sim.new()
+		plain.reset(seed_value)
+		var swamp := Sim.new()
+		swamp.reset(seed_value, {}, false, 0, [], "獵人", "普通", "黑潮沼澤")
+		check(swamp.map == "黑潮沼澤", "reset 可以指定地圖")
+		var all := Sim.new()  # 對照: 完全不看水
+		all.reset(seed_value, {}, false, 0, [], "獵人", "普通", "灰燼荒原")
+		lost_plain += all.crystals.size() - plain.crystals.size()
+		lost_swamp += all.crystals.size() - swamp.crystals.size()
+	check(lost_plain > 0 and lost_swamp == 0, "平原的河、湖會擋掉開局的樹和石頭 (%d 個), 沼澤不會被平原的湖擋掉 (%d 個)" % [lost_plain, lost_swamp])
 
 	# 天亮時, 夜裡留在地上的經驗寶石會飛回英雄身上
 	s = fresh()

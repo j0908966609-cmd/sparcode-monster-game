@@ -152,7 +152,7 @@ var guard := 0.0  # 復活後還剩幾秒不會受傷 (D-043 提議中)
 var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒數
 
 
-func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
+func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通", map_name: String = D.MAP) -> void:  # upgrades: 局外強化等級
 	mates.clear()
 	dealt = {}
 	source = ""
@@ -236,7 +236,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	grown = 0
 	wood = 0
 	stone = 0
-	map = D.MAP
+	map = map_name  # 開局那一段的晶簇、樹、石頭要照這張地圖長 (平原的湖不能擋到別張地圖的)
 	mud.clear()
 	mud_x = beast.x - 1600.0
 	vents.clear()
@@ -252,6 +252,9 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	alert_t = 0.0
 	rest = 0.0
 	vacuum = 0.0
+	quake = 0.0
+	hero_hit = 0.0
+	mate_moves = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 	Meta.apply(self, upgrades)
 
@@ -313,7 +316,7 @@ func step(delta: float, move: Vector2) -> void:
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
-	if beast_hp <= 0.0:
+	if beast_hp <= 0.0 and state == "play":  # 最後一晚天亮的那一步已經過關, 同一步戰車被咬到 0 不改判成輸
 		state = "lost"
 	own_picks()
 
