@@ -180,8 +180,11 @@ static func announce(s: Sim, text: String, sound := "alert") -> void:  # sound: 
 
 static func move(s: Sim, delta: float) -> void:
 	var biting := 0  # 這一幀已經有幾隻在咬巨獸
+	var bite := bite_body(s)  # 這一步車身不會變: 先問一次, 不用每隻怪都重新做一份清單
+	var muddy := not s.mud.is_empty()  # 沒有泥沼的地圖不用每隻怪都去問一次「這裡會不會陷住」
 	for e: Sim.Enemy in s.enemies.duplicate():  # 自爆蟲會在迴圈中消失
-		var info: Dictionary = D.ENEMIES[e.kind]
+		var kind := e.kind  # 下面要比十次種類: 先拿出來放著, 比每次都回去跟怪要快
+		var info: Dictionary = D.ENEMIES[kind]
 		e.flash = maxf(0.0, e.flash - delta)
 		e.slow = maxf(0.0, e.slow - delta)
 		if e.kb != Vector2.ZERO:
@@ -199,16 +202,16 @@ static func move(s: Sim, delta: float) -> void:
 			continue  # 英雄倒下時白天的怪原地等 (多人: 全部的人都倒下才等; 咬戰車的怪都算在 1P 這群, 不能 1P 一倒就全部停住)
 		var chase: bool
 		if s.night:
-			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if e.kind == "飛蝠" else D.CHASE_RANGE)
+			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if kind == "飛蝠" else D.CHASE_RANGE)
 		else:
 			chase = s.down <= 0.0 and e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個 (倒下的人不追)
-		if e.kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
+		if kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
 			e.pos += s.hero.direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡
 			continue
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
-		var aim := target if chase else bite_aim(s, e.pos, info.size)  # 打巨獸的怪走到戰車邊緣就停 (前面的馬車不咬)
-		if e.kind == "吐酸者" and chase:
+		var aim := target if chase else bite_aim(s, e.pos, info.size, bite)  # 打巨獸的怪走到戰車邊緣就停 (前面的馬車不咬)
+		if kind == "吐酸者" and chase:
 			e.cd -= delta
 			if dist < D.SPIT_RANGE and e.cd <= 0.0:
 				e.cd = D.SPIT_EVERY
@@ -218,7 +221,7 @@ static func move(s: Sim, delta: float) -> void:
 				s.bolts.append(b)
 			if dist < D.SPIT_RANGE * 0.8:
 				continue  # 保持距離
-		if e.kind == "治療者":
+		if kind == "治療者":
 			e.cd -= delta
 			if e.cd <= 0.0:
 				e.cd = D.HEAL_EVERY
@@ -226,11 +229,11 @@ static func move(s: Sim, delta: float) -> void:
 				for o in (s.enemies if s.herd.is_empty() else s.herd):  # 多人分群移動時 s.enemies 只有一群, 旁邊追別人的怪也要補
 					if o.hp > 0.0 and o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and not is_boss(o.kind):  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
-		if e.kind == "深淵母巢" or e.kind == "酸霧女王":
+		if kind == "深淵母巢" or kind == "酸霧女王":
 			e.cd -= delta
 			if e.cd <= 0.0:
 				boss_skill(s, e)
-		if e.kind == "自爆蟲" and (dist if chase else e.pos.distance_to(aim)) < info.size + 30:
+		if kind == "自爆蟲" and (dist if chase else e.pos.distance_to(aim)) < info.size + 30:
 			blast(s, e)
 			continue
 		if e.kind == "攻城蟲" and target == s.beast and dist < D.SIEGE_RANGE:
@@ -241,20 +244,20 @@ static func move(s: Sim, delta: float) -> void:
 				s.shots.append([e.pos, s.beast, "攻城蟲"])
 				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 			continue  # 站在遠處丟, 不靠近
-		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if e.kind == "飛蝠" else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
-		if burrowed(s, e):
+		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if kind == "飛蝠" or not muddy else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
+		if kind == "鑽地蟲" and burrowed(s, e):  # 先看是不是鑽地蟲再問: 其他的怪不用白白多呼叫一次
 			speed = D.BURROW_SPEED
 			e.slow = 0.0
 			e.kb = Vector2.ZERO
 		var dir := e.pos.direction_to(aim)
-		if e.kind == "飛蝠":
+		if kind == "飛蝠":
 			e.cd += delta
 			dir = Trig.rotated(dir, sin(e.cd * 5.0) * 0.6)  # 左右晃著飛
 		if not chase and e.pos.distance_to(aim) <= speed * delta:
 			e.pos = aim  # 貼到車身邊緣就停, 不走進去
 		else:
 			e.pos += dir * speed * delta
-		if e.kind != "飛蝠":
+		if kind != "飛蝠":
 			e.pos = off_cart(s, e.pos, info.size)  # 不咬馬車, 但也不踩過去
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
 		if target == s.hero and hit > 0.0 and dist < info.size + 14:  # 攻城蟲不咬人 (hit 0): 貼著英雄不扣血, 也不要一直播受傷的聲音、震畫面
@@ -280,13 +283,14 @@ static func bite_body(s: Sim) -> Array[Rect2]:
 
 
 # 打車的怪往哪走: 戰車邊緣上最近的一點。怪在馬車那一側 (直走會穿過馬車) 時, 先繞到馬車靠戰車那頭的上角或下角
-static func bite_aim(s: Sim, p: Vector2, pad: float) -> Vector2:
+# parts: 已經問好的 bite_body(s) (一次要算很多隻怪時傳進來, 不用每隻都重做一份; 不給就自己問)
+static func bite_aim(s: Sim, p: Vector2, pad: float, parts: Array[Rect2] = []) -> Vector2:
 	var cart := D.CART_BODY.grow(pad)
 	cart.position += s.beast
 	if p.x > cart.position.x and p.y > cart.position.y and p.y < cart.end.y:
 		var top := p.y < cart.get_center().y
 		return Vector2(cart.position.x - 1.0, (cart.position.y - 1.0) if top else (cart.end.y + 1.0))
-	return body_point(s, p, pad, bite_body(s))
+	return body_point(s, p, pad, parts if not parts.is_empty() else bite_body(s))
 
 
 # p 走進馬車 (放寬 pad) 裡面時推到最近的邊; 不在裡面就原樣
