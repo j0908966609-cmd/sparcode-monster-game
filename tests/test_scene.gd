@@ -452,6 +452,36 @@ func back_focus_tests() -> void:
 	no_errors("返回時的選取框")
 
 
+# 城門: 選取框移到還沒開放的選項上, 那一排底下會寫它是什麼、怎麼開放 (原本只有滑鼠移上去才看得到)
+func gate_explain_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	g.progress = Meta.clean({"bones": 120})
+	await open_page("gate")
+	var menu: Node = g.main_menu
+	var rest := [menu.notes["英雄"].text, menu.notes["難度"].text, menu.notes["地圖"].text]
+	check(rest[0] == D.HEROES["獵人"].note, "城門: 平常英雄那排底下寫現在選的獵人")
+	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次後開放", D.MAPS["黑潮沼澤"].note], 2]]:
+		var hit: Button = null
+		for b: Button in (c[0] as Node).find_children("*", "Button", true, false):
+			if b.text.begins_with(c[1]):
+				hit = b
+		check(hit != null, "城門: 找得到「%s」的按鈕" % c[1])
+		if hit == null:
+			continue
+		hit.grab_focus()
+		await frames(1)
+		var shown: String = menu.notes[c[2]].text
+		check((c[3] as Array).all(func(part: String) -> bool: return shown.contains(part)), "城門: 選取框移到「%s」, 底下寫它是什麼、怎麼開放 (寫的是「%s」)" % [c[1], shown.replace("\n", "／")])
+		await key(KEY_DOWN)
+		check(menu.notes[c[2]].text == rest[c[4]], "城門: 選取框移開「%s」, 說明換回現在選的 (寫的是「%s」)" % [c[1], menu.notes[c[2]].text])
+	check(g.progress.bones == 120 and g.progress.hero == "獵人", "城門: 只是移動選取框, 沒有買也沒有換英雄")
+	await key(KEY_ESCAPE)
+	g.progress = keep
+	g.save_progress()
+	g.town.refresh()
+	no_errors("城門的選項說明")
+
+
 # 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
 func misbuy_tests() -> void:
 	var keep: Dictionary = g.progress.duplicate(true)
@@ -655,6 +685,7 @@ func run() -> void:
 	await town_tests()
 	await misbuy_tests()
 	await back_focus_tests()
+	await gate_explain_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)
