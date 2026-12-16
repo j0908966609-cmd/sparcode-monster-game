@@ -58,7 +58,7 @@ static func burn(s: Sim, delta: float) -> void:
 		s.swap(p)
 	for e in s.enemies.duplicate():
 		if on_vent(s, e.pos) and not Enemies.is_boss(e.kind):
-			Enemies.hurt(s, e, D.VENT_FOE * delta)
+			Enemies.hurt(s, e, D.VENT_FOE * delta, null, true)
 
 
 static func on_vent(s: Sim, at: Vector2) -> bool:
