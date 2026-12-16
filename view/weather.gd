@@ -98,6 +98,8 @@ static func fireflies(g: CanvasItem, now: float, area: Rect2, crowd: float, nigh
 	for i in int(FIREFLIES * crowd * night):
 		var at := loop_in(Vector2(rnd(i, 41), rnd(i, 42)), Vector2(4.0 * (rnd(i, 43) - 0.5), -3.0), now, area)
 		at += Vector2(sin(now * 0.7 + i * 2.3), cos(now * 1.1 + i * 1.9)) * 22.0
+		if not shows(at):
+			continue
 		var blink := maxf(0.0, sin(now * (0.9 + rnd(i, 44)) + i * 2.7)) * (1.0 if lit < 0.0 else lit)
 		halo(g, at, 6.0, Color(FIREFLY_COLOR, 0.15 * blink))
 		dot(g, at, 2.0, Color(FIREFLY_COLOR, 0.95 * blink))
@@ -110,6 +112,8 @@ static func motes(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 	for i in int(MOTES * crowd):
 		var at := loop_in(Vector2(rnd(i, 21), rnd(i, 22)), Vector2(6.0 + 8.0 * rnd(i, 23), -5.0 - 6.0 * rnd(i, 24)), now, area)
 		at += Vector2(sin(now * (0.4 + 0.5 * rnd(i, 25)) + i), cos(now * (0.3 + 0.4 * rnd(i, 26)) + i * 1.3)) * 9.0
+		if not shows(at):
+			continue
 		var twinkle := 0.5 + 0.5 * sin(now * (1.2 + rnd(i, 27)) + i * 2.1)
 		var a := day * twinkle * (0.35 + 0.5 * rnd(i, 28))
 		var s := 2.0 if rnd(i, 29) < 0.7 else 4.0
@@ -142,6 +146,8 @@ static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float
 		var fall := 26.0 + 30.0 * rnd(i, 1)
 		var at := loop_in(Vector2(rnd(i, 2), rnd(i, 3)), Vector2(-14.0, fall), now, area)
 		at.x += sin(now * (0.8 + rnd(i, 4)) + i) * 10.0  # 左右飄
+		if not shows(at):
+			continue
 		var size := 2.0 + 2.5 * rnd(i, 5)
 		var tilt := sin(now * 2.0 + i * 1.7)  # 翻面: 寬度忽大忽小
 		dot(g, at, size * maxf(absf(tilt), 0.3) * 1.5, Color(ASH_COLOR, 0.5 + 0.4 * rnd(i, 6)))
@@ -150,6 +156,8 @@ static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float
 		var age := fposmod(now + rnd(i, 12) * life, life) / life  # 0 生出來 ～ 1 熄掉
 		var at := loop_in(Vector2(rnd(i, 13), rnd(i, 14)), Vector2(8.0, -40.0 - 30.0 * rnd(i, 15)), now, area)
 		at.x += sin(now * 3.0 + i * 2.3) * 6.0
+		if not shows(at):
+			continue
 		var fade := sin(age * PI) * (1.0 if lit < 0.0 else lit)  # 慢慢亮起來再熄掉
 		var r := 2.0 + 1.6 * rnd(i, 16)
 		halo(g, at, r * 3.0, Color(EMBER_COLOR, 0.16 * fade))
@@ -175,6 +183,8 @@ static func swamp(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 	for i in count:
 		var at := loop_in(Vector2(rnd(i, 31), rnd(i, 32)), Vector2(6.0 * (rnd(i, 33) - 0.5), -5.0), now, area)
 		at += Vector2(sin(now * 0.9 + i * 2.1), cos(now * 1.3 + i * 1.7)) * 18.0  # 繞著小圈飛
+		if not shows(at):
+			continue
 		var blink := maxf(0.0, sin(now * (1.2 + rnd(i, 34)) + i * 3.1)) * (1.0 if lit < 0.0 else lit)
 		halo(g, at, 6.0, Color(GLOW_COLOR, 0.12 * blink))
 		dot(g, at, 2.0, Color(0.85, 1.0, 0.7, 0.95 * blink))
