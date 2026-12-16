@@ -25,6 +25,8 @@ const NAG := 5.0  # 升級選項出現幾秒還沒選, 小框開始閃
 static func update(g: Game) -> void:
 	var sim := g.sim
 	g.hud.visible = g.started
+	if not g.started:
+		Cinema.reset()  # 一局結束後 HUD 不畫了, Cinema.watch 跑不到: 上一局停在夜裡的話, 下一局開場會跳出「天亮了」的字卡
 	g.hint.get_parent().visible = false  # 左下的字改由 overlay 自己畫 (字變短時框才會跟著縮)
 
 	var tips := PackedStringArray()
@@ -416,7 +418,8 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 	var many := sim.party() > 1
 	var keys := build_keys(g, who)
 	var pads := not many and g.uses_pad(0)  # 單人接了手把: 鍵盤的鍵之外再寫手把的鍵
-	var busy := many and g.uses_pad(who) and not sim.offer(who).is_empty()  # 手把: 有升級還沒選時 A B X Y 是選升級, 蓋不了塔
+	# 有升級還沒選: 多人的手把 A B X Y 是選升級, 蓋不了塔; 單人遊戲暫停著, 什麼都蓋不了。這裡 sim 已經換成 who, 他的選項在 sim.picks (sim.offer(who) 會讀到被換出去的 1P)
+	var busy := not sim.picks.is_empty() and (not many or g.uses_pad(who))
 	var mine: Color = Draw.PLAYER_COLORS[who] if many else UI.BRONZE
 	if t != null:
 		var box := Rect2(x, bottom - 76, w, 76)
@@ -431,7 +434,7 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 		if top:
 			UI.label(c, Vector2(tx, box.position.y + 59), "滿級：" + D.TOWER_EVOLVED[t.kind][1], UI.SMALL, UI.DIM)
 		elif busy:
-			UI.label(c, Vector2(tx, box.position.y + 60), "先選完升級，才能用 A B X Y", UI.TEXT, UI.BAD)
+			UI.label(c, Vector2(tx, box.position.y + 60), "先選完升級，才能用 A B X Y" if many else "先選完升級，才能升級塔", UI.TEXT, UI.BAD)
 		else:
 			var cost := sim.upgrade_cost(t)
 			var can := sim.stored >= cost
@@ -446,7 +449,7 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 	var box := Rect2(x, bottom - 106, w, 106)
 	UI.panel(c, box, mine)
 	if busy:
-		UI.label(c, box.position + Vector2(14, 22), "%dP 先選完升級，才能用 A B X Y 蓋塔（LB RB 可以）" % (who + 1), UI.SMALL, UI.BAD)
+		UI.label(c, box.position + Vector2(14, 22), "%dP 先選完升級，才能用 A B X Y 蓋塔（LB RB 可以）" % (who + 1) if many else "先選完升級，才能蓋塔", UI.SMALL, UI.BAD)
 	else:
 		UI.label(c, box.position + Vector2(14, 22), ("%dP 蓋塔" % (who + 1)) if many else "按 1～6 蓋塔", UI.SMALL, mine if many else UI.GOLD)
 	var any := false
@@ -545,7 +548,7 @@ static func offers(g: Game) -> void:
 		var blink := 0.5 + 0.5 * sin(now / 1000.0 * 7.0)
 		var title := ("升級，選一個" if sim.party() == 1 else "%dP 升級，選一個" % (who + 1)) + ("（還有 %d 次）" % more if more > 0 else "")
 		var color: Color = Draw.PLAYER_COLORS[who]
-		var w := 250.0
+		var w := maxf(250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項說明長時 (「2P 升級，選一個（還有 2 次）」), 框跟著變寬
 		for row: Array in rows:
 			w = maxf(w, 46.0 + UI.font().get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
 		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + 46 * rows.size() + (26 if reroll else 0)))

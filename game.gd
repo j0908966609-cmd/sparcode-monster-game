@@ -41,8 +41,10 @@ const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C
 const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
 var mate_pad := true  # 2P 最近用的是手把 (不是方向鍵): 畫面上的按鍵提示照這個顯示。有分到手把時先當作用手把
 var offer_nag := [0, 0, 0, 0]  # 多人: 每人下一次「還沒選升級」提醒聲的時間 (毫秒)
+const PICK_LOCK := 350  # 升級選項剛出現、剛選完的一瞬間不收按鍵 (毫秒)
 const NAG_FIRST := 8000  # 選項出現後多久沒選就提醒一聲 (毫秒)
 const NAG_AGAIN := 12000  # 之後每隔多久再提醒
+var picked_at := [0, 0, 0, 0]  # 每人上一次選好升級的時間 (毫秒): 選升級和蓋塔共用同一顆鍵時, 剛選完的一瞬間不蓋塔
 var offer_at := [0, 0, 0, 0]  # 多人: 每人的升級選項出現的時間 (毫秒), 剛出現的一瞬間不收按鍵
 var started := false
 var camera := Camera2D.new()
@@ -93,7 +95,7 @@ func _ready() -> void:
 		cheat = true
 		save_path = CHEAT_SAVE
 	add_child(camera)
-	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: town.refresh())  # D-019 提議中: 插拔手把時更新城鎮的手把分配
+	Input.joy_connection_changed.connect(pads_changed)  # D-019 提議中: 插拔手把時更新城鎮和城門的手把分配
 	var back := CanvasLayer.new()
 	back.layer = 1
 	add_child(back)
@@ -363,6 +365,12 @@ func resume_run() -> void:
 	main_menu.visible = false
 
 
+func pads_changed(_device: int, _connected: bool) -> void:
+	town.refresh()
+	if main_menu.visible and main_menu.current == "gate":
+		main_menu.fill_gate_note()
+
+
 func locked() -> bool:  # 升級或開箱畫面剛跳出來的一瞬間不收按鍵
 	return Time.get_ticks_msec() < menu_lock
 
@@ -376,7 +384,7 @@ func choose(i: int) -> void:  # 升級三選一
 
 
 func choose_for(who: int, i: int) -> void:  # 多人升級: 第 who 位玩家選第 i 個 (-1 = 重抽), 遊戲不暫停
-	if sim.offer(who).is_empty() or Time.get_ticks_msec() < offer_at[who] + 350:
+	if sim.offer(who).is_empty() or Time.get_ticks_msec() < offer_at[who] + PICK_LOCK:
 		return
 	if i < 0:
 		if sim.reroll(who):
@@ -384,6 +392,7 @@ func choose_for(who: int, i: int) -> void:  # 多人升級: 第 who 位玩家選
 	else:
 		sim.pick(i, who)
 		play("pick")
+		picked_at[who] = Time.get_ticks_msec()
 	offer_at[who] = Time.get_ticks_msec()  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
 	offer_nag[who] = offer_at[who] + NAG_FIRST
 
@@ -590,7 +599,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if code == KEY_F2 and not started:  # D-019 提議中: 在城鎮按 F2 切換人數 1→2→3→4→1
+	if code == KEY_F2 and not started and (not main_menu.visible or main_menu.current == "gate"):  # D-019 提議中: 在城鎮、城門按 F2 切換人數 1→2→3→4→1 (結算和其他選單頁看不到人數, 不收)
 		players = players % 4 + 1
 		town.refresh()
 		play("build" if players > 1 else "deny")
@@ -626,6 +635,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if MATE_PICK_KEYS[code][0] == 1:
 			mate_pad = false
 		choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
+		return
+	if sim.paused() or (sim.party() == 1 and Time.get_ticks_msec() < picked_at[0] + PICK_LOCK):  # 單人升級選項等著選時遊戲暫停, 不能蓋塔; 剛選完的一瞬間也不收 (1 2 3 同時是選升級和蓋塔的鍵, 連按會多蓋一座)
 		return
 	if sim.party() > 1 and P2_BUILD.has(code):  # D-019 提議中: 2P 在自己站的塔位蓋塔
 		mate_pad = false
@@ -696,7 +707,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		reroll()
 	elif act.begins_with("build:"):
 		var who := pad_player(pad.device)  # D-019 提議中: 多人時蓋在拿這支手把的玩家站的塔位
-		if who >= 0:
+		if who >= 0 and not sim.paused() and Time.get_ticks_msec() >= picked_at[who] + PICK_LOCK:  # 暫停時、剛選完升級的一瞬間不蓋 (A B X Y 同時是選升級和蓋塔的鍵)
 			sim.swap(who)
 			try_build(act.trim_prefix("build:"))
 			sim.swap(who)

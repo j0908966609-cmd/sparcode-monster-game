@@ -10,6 +10,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Meta := preload("res://logic/meta.gd")
 const Bot := preload("res://tests/bot.gd")
+const Cinema := preload("res://view/cinema.gd")
 
 const SAVE := "user://_test_scene.cfg"
 const DT := 1.0 / 30.0
@@ -273,6 +274,49 @@ func back_to_town(label: String) -> void:
 	check(home_ok, "%s: 結算畫面有「回城鎮」, 鎖一下之後按得下去" % label)
 	await frames(2)
 	check(page() == "town", "%s: 回到城鎮 (在 %s)" % [label, page()])
+
+
+func flow_tests() -> void:
+	g.settings.sprites = true
+	await leave_town("獵人", "普通", D.MAP, 1)
+	var s: Sim = g.sim
+	s.enemies.clear()
+	s.hero = s.slot_pos(0)
+	s.stored = 500
+	var opts: Array[String] = ["力量", "腳程", "磁力"]
+	s.picks = opts
+	await frames(2)
+	await key(KEY_4)
+	check(s.paused() and s.towers.is_empty() and s.stored == 500, "單人升級選項等著選 (遊戲暫停) 時按 4 不會蓋塔 (塔 %d 座, 養分 %d)" % [s.towers.size(), s.stored])
+	g.offer_at[0] = 1  # 選項剛出現的一瞬間不收按鍵, 測試不等
+	await key(KEY_1)
+	check(s.picks.is_empty() and s.passives.has("力量") and s.towers.is_empty(), "選項在等時按 1 是選升級, 不是蓋塔 (選項 %s, 塔 %d 座)" % [s.picks, s.towers.size()])
+	g.picked_at[0] = Time.get_ticks_msec()
+	await key(KEY_1)
+	check(s.towers.is_empty(), "剛選完升級的一瞬間再按 1, 不會多蓋一座塔")
+	g.picked_at[0] = 0
+	await key(KEY_1)
+	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "過了那一瞬間, 按 1 照常蓋箭塔 (塔 %d 座)" % s.towers.size())
+	# 夜裡輸掉 → 結算
+	s.night = true
+	s.clock = 30.0
+	await frames(4)
+	s.beast_hp = 0.0
+	await frames(4)
+	check(page() == "result", "夜裡戰車被攻破進結算 (在 %s)" % page())
+	await key(KEY_F2)
+	check(g.players == 1, "結算畫面按 F2 不會偷偷換人數 (變成 %d 人)" % g.players)
+	await back_to_town("流程")
+	await open_page("gate")
+	await key(KEY_F2)
+	check(g.players == 2, "城門按 F2 照常換人數 (%d 人)" % g.players)
+	g.main_menu.back()
+	await leave_town("獵人", "普通", D.MAP, 1)
+	await frames(3)
+	check(Cinema.kind == "", "上一局在夜裡結束, 下一局開場不會跳出天亮的字卡 (字卡 %s, 第 %d 天)" % [Cinema.kind, Cinema.day])
+	g.quit_run()
+	await frames(2)
+	check(page() == "town", "放棄後回到城鎮 (在 %s)" % page())
 
 
 # 真正送入 Viewport 的滑鼠／鍵盤／手把事件，避免只直接呼叫 use() 而漏掉路由。
@@ -662,6 +706,10 @@ func run() -> void:
 		await back_to_town("%d 人" % players)
 	g.players = 1
 	no_errors("多人")
+
+	# ---- 7. 流程的小洞: 升級選項等著選時不能蓋塔、夜裡結束後下一局沒有天亮字卡、結算頁按 F2 不換人數 ----
+	await flow_tests()
+	no_errors("流程")
 
 	DirAccess.remove_absolute(SAVE)
 	DirAccess.remove_absolute(SAVE + ".bad")
