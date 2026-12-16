@@ -233,7 +233,7 @@ static func move(s: Sim, delta: float) -> void:
 		if e.kind == "自爆蟲" and (dist if chase else e.pos.distance_to(aim)) < info.size + 30:
 			blast(s, e)
 			continue
-		if e.kind == "攻城蟲" and target == s.beast and dist < D.SIEGE_RANGE:
+		if e.kind == "攻城蟲" and target == s.beast and (dist < D.SIEGE_RANGE or e.pos.distance_to(aim) <= D.BEAST_BITE_GAP):  # 從車頭那一側來的: 車身比射程長, 走到車邊離中心還是太遠, 貼到車邊也算到了
 			e.cd -= delta
 			if e.cd <= 0.0 and biting < D.BEAST_BITERS:  # 和咬巨獸的怪共用同時攻擊的上限
 				biting += 1
@@ -264,7 +264,7 @@ static func move(s: Sim, delta: float) -> void:
 				s.carried -= e.loot
 				s.bursts.append([e.pos, 40.0, Color(0.55, 1.0, 0.6), 0.5, "偷"])  # 畫面: 養分從英雄身上飛到牠身上
 				s.sounds.append("steal")
-		elif target == s.beast and e.pos.distance_to(body_point(s, e.pos, info.size, bite_body(s))) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 戰車身邊擠不下那麼多張嘴; 繞馬車的路上還咬不到
+		elif target == s.beast and hit > 0.0 and e.pos.distance_to(body_point(s, e.pos, info.size, bite_body(s))) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 戰車身邊擠不下那麼多張嘴; 繞馬車的路上還咬不到
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 
