@@ -171,6 +171,7 @@ func start_run() -> void:
 		sim.add_mates(players - 1)
 	last_reward = -1
 	loot_at = 0  # 上一局開箱畫面還沒跳出來就結束或放棄的話, 不要留到這一局
+	tips.new_run()  # 上一局講到一半的新手提示也是
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	beast_was = sim.beast_hp
 	down_was = false
