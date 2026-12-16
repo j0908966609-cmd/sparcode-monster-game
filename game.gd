@@ -39,6 +39,7 @@ var mate_face := [false, false, false]  # 2P～4P 面向左邊
 const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵); 小鍵盤 1–6、7 8 9 0 - = 備用
 const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 單人升級小框的鍵 (-1 = 重抽)
 const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
+var seats := {}  # 多人: 哪支手把是第幾位玩家的 (見 pad_seats)
 var mate_pad := true  # 2P 最近用的是手把 (不是方向鍵): 畫面上的按鍵提示照這個顯示。有分到手把時先當作用手把
 var offer_nag := [0, 0, 0, 0]  # 多人: 每人下一次「還沒選升級」提醒聲的時間 (毫秒)
 const PICK_LOCK := 350  # 升級選項剛出現、剛選完的一瞬間不收按鍵 (毫秒)
@@ -174,6 +175,7 @@ func start_run() -> void:
 	beast_was = sim.beast_hp
 	down_was = false
 	clear_fx()
+	seats = {}  # 手把座位照這一局的人數重排 (pad_seats)
 	started = true
 	main_menu.visible = false
 	town.visible = false
@@ -432,17 +434,17 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 
 func _process(delta: float) -> void:
 	var pads := Input.get_connected_joypads()
-	var owners := pad_owners(sim.party())
+	var seated := pad_seats() if sim.party() > 1 else {}
 	for p in range(1, sim.party()):  # D-019 提議中: 2P 用方向鍵, 手把先給沒有鍵盤的 3P、4P (見 pad_owners)
 		var v := Vector2.ZERO
 		if p == 1:
 			v = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
 			if v != Vector2.ZERO:
 				mate_pad = false
-		for i in mini(pads.size(), owners.size()):
-			if owners[i] != p:
+		for device in pads:
+			if seated.get(device, -1) != p:
 				continue
-			var stick := pad_move(pads[i])
+			var stick := pad_move(device)
 			if p == 1 and stick != Vector2.ZERO:
 				mate_pad = true
 			v += stick
@@ -464,9 +466,9 @@ func _process(delta: float) -> void:
 	elif started and not main_menu.visible:
 		var step := minf(delta, MAX_STEP)
 		sim.step(step, move)
-		tips.step(sim, step)  # 提示顯示的秒數跟著遊戲時間走
-	if sim.paused():
-		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱) 震動也要停下來
+		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
+	if sim.paused() or (started and main_menu.visible):
+		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱、Esc 選單) 模擬不跑, 震動也要停下來
 	if sim.state != "play" and last_reward < 0:
 		last_reward = Meta.farmed(progress, Meta.reward(sim))  # D-020 提議中: 農夫
 		progress.bones += last_reward
@@ -564,18 +566,24 @@ static func pad_owners(party: int) -> Array:
 func pad_player(device: int) -> int:
 	if sim.party() == 1:
 		return 0
-	var i := Input.get_connected_joypads().find(device)
-	var owners := pad_owners(sim.party())
-	return owners[i] if i >= 0 and i < owners.size() else -1
+	return pad_seats().get(device, -1)
+
+
+# 多人的手把座位 (哪支手把 → 第幾位玩家)。在城鎮每次照接著的順序重排 (和 pad_text 顯示的一樣);
+# 出城後固定下來: 戰鬥中有人的手把拔掉, 其他人的手把不會跟著換人 (Pad.seat)
+func pad_seats() -> Dictionary:
+	seats = Pad.seat(seats if started else {}, Input.get_connected_joypads(), pad_owners(sim.party()))
+	return seats
 
 
 # 第 who 位玩家 (0 = 1P) 現在是不是用手把: 畫面上的按鍵提示照這個寫。
 # 單人: 有接手把就算 (鍵盤和手把的鍵一起寫); 多人: 1P 一定是鍵盤, 3P、4P 一定是手把, 2P 兩種都能用, 看他最近按的是哪一種
 func uses_pad(who: int) -> bool:
-	var n := Input.get_connected_joypads().size()
+	var pads := Input.get_connected_joypads()
 	if sim.party() == 1:
-		return n > 0
-	return pad_owners(sim.party()).slice(0, n).has(who) and (who != 1 or mate_pad)
+		return not pads.is_empty()
+	var seated := pad_seats()
+	return pads.any(func(device: int) -> bool: return seated.get(device, -1) == who) and (who != 1 or mate_pad)
 
 
 # 現在的手把分配, 給城鎮和城門顯示; 有人沒手把就提醒

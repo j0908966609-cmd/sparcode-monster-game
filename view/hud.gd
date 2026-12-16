@@ -386,7 +386,7 @@ static func minimap(g: Game) -> void:
 static func build_keys(g: Game, who: int) -> Array:
 	if g.sim.party() == 1:
 		return ["1", "2", "3", "4", "5", "6"]
-	if g.uses_pad(who):
+	if g.uses_pad(who) or who >= 2:  # 3P、4P 只能用手把: 沒接也寫手把的鍵, 不要寫成 2P 的鍵盤鍵 (按了動的是 2P)
 		return BUILD_PADS
 	return ["1", "2", "3", "4", "5", "6"] if who == 0 else BUILD_P2
 
@@ -395,7 +395,7 @@ static func build_keys(g: Game, who: int) -> Array:
 static func pick_keys(g: Game, who: int) -> Array:
 	if g.sim.party() == 1 and not g.uses_pad(who):
 		return SOLO_KEYS
-	return PAD_PICKS if g.uses_pad(who) else PICK_KEYS[mini(who, 1)]
+	return PAD_PICKS if g.uses_pad(who) or who >= 2 else PICK_KEYS[who]
 
 
 # 一個按鍵的小方塊 (寬度照字的長短)。回傳方塊的寬
