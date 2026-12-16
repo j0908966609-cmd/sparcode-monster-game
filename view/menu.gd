@@ -604,6 +604,13 @@ func show_result() -> void:
 	var best := 0.0
 	for v: float in sim.dealt.values():
 		best = maxf(best, v)
+	var seats: Container = p
+	if sim.party() > 3:  # 4 人: 一排放兩位, 一人一排的話整頁比畫面高
+		seats = GridContainer.new()
+		seats.columns = 2
+		seats.add_theme_constant_override("h_separation", 28)
+		seats.add_theme_constant_override("v_separation", 10)
+		p.add_child(seats)
 	for who in sim.party():
 		sim.swap(who)
 		var gear: Array = []
@@ -619,7 +626,7 @@ func show_result() -> void:
 		row.add_child(strip(tag + "武器", gear))
 		if not skills.is_empty():
 			row.add_child(strip("被動", skills))
-		p.add_child(row)
+		seats.add_child(row)
 		sim.swap(who)
 	var built: Array = []
 	var counted := {}  # 同一種塔蓋了好幾座: 傷害只寫在第一座底下 (記的是那一種塔的總和)
@@ -889,7 +896,7 @@ func fill_gate_note() -> void:
 	if Meta.boss_next(g.progress):
 		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress)
 	else:
-		head += "再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
+		head += "這次之後再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)  # 數字是「這次不算」: 剩 1 = 下一次出城有頭目
 	if g.progress.threat > 0:
 		head += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
 	gate_head.text = head

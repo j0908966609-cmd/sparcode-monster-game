@@ -297,6 +297,25 @@ func flow_tests() -> void:
 	g.picked_at[0] = 0
 	await key(KEY_1)
 	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "過了那一瞬間, 按 1 照常蓋箭塔 (塔 %d 座)" % s.towers.size())
+	g.fx.rings.clear()
+	await key(KEY_1)
+	check(s.towers[0].lv == 2 and g.fx.rings.any(func(r) -> bool: return r.tag == "蓋塔"), "升級塔的當下就有金圈 (塔 Lv%d, 圈 %d 個)" % [s.towers[0].lv, g.fx.rings.size()])
+	# 暫停時畫面不該一直震、新手提示不該偷偷倒數
+	s.quake = 12.0
+	g.pause_run()
+	await frames(40)
+	check(page() == "pause" and s.quake < 12.0, "按 Esc 暫停後震動會停下來 (在 %s, 震動 %.1f)" % [page(), s.quake])
+	g.resume_run()
+	await frames(2)
+	g.tips.showing = "移動"
+	g.tips.left = 5.0
+	s.picks = opts
+	await frames(30)
+	check(s.paused() and g.tips.showing == "移動" and is_equal_approx(g.tips.left, 5.0), "單人選升級 (遊戲暫停) 時新手提示不倒數 (剩 %.2f 秒)" % g.tips.left)
+	g.offer_at[0] = 1
+	await key(KEY_2)
+	await frames(10)
+	check(s.picks.is_empty() and g.tips.left < 5.0, "選完繼續玩, 提示接著倒數 (剩 %.2f 秒)" % g.tips.left)
 	# 夜裡輸掉 → 結算
 	s.night = true
 	s.clock = 30.0

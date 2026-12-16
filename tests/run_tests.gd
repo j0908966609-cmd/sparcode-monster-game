@@ -1574,6 +1574,19 @@ func _initialize() -> void:
 	# 同螢幕多人 (D-019 提議中)
 	var G = load("res://game.gd")
 	check(G.pad_owners(3) == [2, 1] and G.pad_owners(2) == [1] and G.pad_owners(4) == [2, 3, 1], "手把先給沒有鍵盤的 3P、4P, 多的才給 2P")
+	# 手把座位: 出城時照順序排; 戰鬥中有人的手把拔掉, 別人的不換人
+	var own4: Array = G.pad_owners(4)
+	var seat0: Dictionary = Pad.seat({}, [0, 1], own4)
+	check(seat0 == {0: 2, 1: 3}, "手把座位: 兩支手把、4 人 → 3P、4P (%s)" % [seat0])
+	var seat1: Dictionary = Pad.seat(seat0, [1], own4)
+	check(seat1.get(1, -1) == 3, "手把座位: 3P 的手把拔掉, 4P 的手把還是 4P 的 (原本會變成 3P 的) (%s)" % [seat1])
+	check(Pad.seat(seat1, [0, 1], own4) == {0: 2, 1: 3}, "手把座位: 插回來還是原本那個人")
+	var seat2: Dictionary = Pad.seat(seat1, [1, 5], own4)
+	check(seat2.get(5, -1) == 2 and seat2.get(1, -1) == 3 and not seat2.has(0), "手把座位: 換一支新的手把, 補給沒有手把的 3P (%s)" % [seat2])
+	var seat3: Dictionary = Pad.seat(seat2, [1, 5, 7, 8], own4)
+	check(seat3.get(7, -1) == 1 and not seat3.has(8), "手把座位: 再多一支給 2P, 還有多的就沒人用 (%s)" % [seat3])
+	check(Pad.seat({0: 2, 1: 3}, [0, 1], G.pad_owners(2)) == {0: 1}, "手把座位: 人數變少時, 已經沒有的玩家的座位不留 (%s)" % [Pad.seat({0: 2, 1: 3}, [0, 1], G.pad_owners(2))])
+	check(Pad.seat({}, [3, 4, 9], G.pad_owners(3)) == {3: 2, 4: 1}, "手把座位: 重新排的時候照接著的順序, 和城鎮顯示的一樣")
 	s = Sim.new()
 	s.reset(1234, {"堅韌": 2})
 	s.add_mates(1)
@@ -1671,6 +1684,7 @@ func _initialize() -> void:
 	party_fair_tests()
 	combat_fix_tests()
 	siege_side_tests()
+	night_and_terrain_tests()
 	party_pull_tests()
 	trig_tests()
 	check_same_as_before()
@@ -1694,6 +1708,14 @@ func trig_tests() -> void:
 	var got := h.finish().hex_encode()
 	check(got == "0b279a6f58a9fb83b9b6483c78fbd2b7", "logic/trig.gd 算出來的 sin/cos 和記錄的不一樣: 現在 %s" % got)
 	check(Trig.from_angle(0.0) == Vector2.RIGHT and Trig.rotated(Vector2(3, 4), 0.0) == Vector2(3, 4), "角度 0 不能轉")
+	# 怪血量的天數倍率用連乘, 不用 pow() (Windows 的 pow(2.3, 3) 和 Linux、Mac 差最後一個位元)
+	var EnemyRules = load("res://logic/enemies.gd")
+	var mul := 1.0
+	var mul_ok := true
+	for day in range(1, 9):
+		mul_ok = mul_ok and EnemyRules.day_mul(day) == mul and is_equal_approx(mul, pow(D.HP_DAY_MUL, day - 1))
+		mul *= D.HP_DAY_MUL
+	check(mul_ok, "第 N 天的血量倍率是 HP_DAY_MUL 連乘 N-1 次 (每台電腦一樣), 和 pow() 只差在最後一位")
 	check(Trig.from_angle(1.0).distance_to(Vector2.from_angle(1.0)) < 1e-6 and Trig.rotated(Vector2(3, 4), 2.5).distance_to(Vector2(3, 4).rotated(2.5)) < 1e-5, "trig.gd 和引擎的 from_angle / rotated 要幾乎一樣")
 
 
@@ -1916,6 +1938,21 @@ func npc_tests() -> void:
 	check(job.build("箭塔") and job.towers.size() == 1, "工事加的塔位可以蓋塔")
 	job.hero = job.beast + D.WORKBENCH + Vector2(D.WORK_REACH + 5.0, 0)
 	check(not job.build("箭塔"), "離木頭堆太遠就不是工事")
+	# 新手提示「木頭石頭夠了」: 要真的有一項做得成才講 (錢夠但戰車滿血不用修、護欄加滿、塔位已滿都不算)
+	var WorksRules = load("res://logic/works.gd")
+	var tip := fresh()
+	tip.wood = D.WORKS["修車"].cost[0]
+	tip.stone = 0
+	check(not WorksRules.affordable(tip), "工事提示: 只夠修車、但戰車沒受傷, 不講")
+	tip.beast_hp -= 100.0
+	check(WorksRules.affordable(tip), "工事提示: 夠修車、戰車有受傷, 講")
+	tip.beast_hp = tip.beast_max
+	tip.wood = 60
+	tip.stone = 60
+	check(WorksRules.affordable(tip), "工事提示: 夠加護欄, 講")
+	tip.rails = D.RAIL_MAX
+	tip.slots = D.WAGON_SLOTS[tip.wagon_lv].size()
+	check(not WorksRules.affordable(tip), "工事提示: 護欄加滿、塔位已滿、戰車滿血, 木頭石頭再多也不講")
 	var Gather = load("res://logic/gather.gd")
 	var load_up := fresh()
 	check(load_up.cargo_cap == 60, "戰車 Lv1 的馬車木頭、石頭各裝 60")
@@ -2289,6 +2326,11 @@ func codex_tests() -> void:
 	check(progress.codex.hurt == {"毒池": 1234, "隕石": 2000}, "武器傷害只留單局最多的 %s" % [progress.codex.hurt])
 	check(progress.codex.weapons.count("毒池") == 1 and progress.codex.slain == {"爬行者": 2}, "同一把武器不重複記, 擊殺數往上加 %s" % [progress.codex])
 	check(Meta.clean(progress.duplicate(true)).codex == progress.codex, "存檔整理後圖鑑不變")
+	var huge := Meta.clean({"bones": 9223372036854775807, "runs": 9223372036854775807, "wood": 1e300, "stone": -5})
+	check(huge.bones == Meta.COUNT_MAX and huge.bones + 100000 > 0 and huge.runs + 1 > 0 and huge.wood == Meta.COUNT_MAX and huge.stone == 0, "存檔整理: 天文數字的獸骨、出城次數、木頭拉回上限, 再加也不會溢位成負數 (%s %s %s)" % [huge.bones, huge.runs, huge.wood])
+	var early := Meta.clean({"rescued": ["藥師"], "codex": {"slain": {"爬行者": 3}}})
+	check(early.codex.slain.get(D.CAPTOR, 0) == 1 and early.codex.slain["爬行者"] == 3, "存檔整理: 圖鑑上線前就救回藥師的舊存檔, 補上擄人怪那一格 %s" % [early.codex.slain])
+	check(not Meta.clean({"codex": {"slain": {"爬行者": 3}}}).codex.slain.has(D.CAPTOR) and Meta.clean({"rescued": ["藥師"], "codex": {"slain": {D.CAPTOR: 4}}}).codex.slain[D.CAPTOR] == 4, "存檔整理: 沒救過藥師的不補, 已經記過的不改")
 	var odd := Meta.codex({"weapons": ["不存在", "飛刀", "飛刀", 3], "evolved": "飛刀", "passives": ["急速"], "slain": {"爬行者": -3, "鐵殼蟲": 4.0, "舊的怪": 9, "重甲": "多"}, "hurt": {"飛刀": -5, "毒池": 30.0, "不存在": 9, "旋斧": "多"}})
 	check(odd == {"weapons": ["飛刀"], "evolved": [], "passives": ["急速"], "slain": {"鐵殼蟲": 4}, "hurt": {"毒池": 30}}, "圖鑑裡不存在、重複、型別不對的丟掉 %s" % [odd])
 	s.reset(5)
@@ -2885,3 +2927,62 @@ func siege_side_tests() -> void:
 	for i in 10 * 30:
 		Enemies.move(s, 1.0 / 30.0)
 	check(s.beast_hp < hp - 1.0, "攻城蟲貼在車邊等著丟石頭時, 不佔咬車的名額 (爬行者 10 秒咬了 %.1f)" % (hp - s.beast_hp))
+# 頭目加時一打倒就天亮; 破屋牢籠不蓋在水裡; 泥沼、火裂縫不在跑前面的英雄眼前冒出來
+func night_and_terrain_tests() -> void:
+	var Npc = load("res://logic/npc.gd")
+	# 頭目局最後一晚: 時鐘走完頭目還活著 → 加時; 加時中打倒 → 下一步就過關
+	var s := Sim.new()
+	s.reset(77, {}, true)
+	s.crystals = []
+	s.weapons = {}
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.clock = 0.2
+	s.rest = 0.0
+	var boss := add(s, s.boss_kind if s.boss_kind != "" else D.BOSS, s.beast + Vector2(900, 0), 99999.0)
+	for i in 20:
+		s.step(0.05, Vector2.ZERO)
+	check(s.state == "play" and s.night and s.late and s.clock > 3.0, "頭目局: 時鐘走完頭目還活著, 天不亮 (加時) (%s 時鐘 %.1f)" % [s.state, s.clock])
+	s.enemies.erase(boss)
+	s.step(0.05, Vector2.ZERO)
+	check(s.state == "won", "頭目局: 加時中打倒頭目, 馬上天亮過關 (原本最多再等 5 秒) (%s 時鐘 %.1f)" % [s.state, s.clock])
+	s.reset(78)
+	check(not s.late, "reset 把加時的記號清掉")
+	# 時鐘還沒走完就打倒頭目: 照舊等時鐘走完
+	s = Sim.new()
+	s.reset(79, {}, true)
+	s.crystals = []
+	s.weapons = {}
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.clock = 10.0
+	s.step(0.05, Vector2.ZERO)
+	check(s.state == "play" and not s.late, "頭目局: 時鐘還沒走完, 沒有頭目也不會提早天亮")
+	# 破屋、牢籠不蓋在河裡湖裡
+	var in_water := 0
+	var placed := 0
+	for seed_value in range(1, 13):
+		s = Sim.new()
+		s.reset(seed_value)
+		s.npc_on = true
+		s.crystals = []
+		var seen := {}
+		for i in 12:  # 戰車一路往前, 沿路把破屋牢籠生出來 (太後面的會被收掉, 所以每一段都看)
+			s.beast.x += 1500.0
+			Npc.sites(s, 0.0)
+			for site in s.sites:
+				if not seen.has(site.pos):
+					seen[site.pos] = true
+					placed += 1
+					if Terrain.wet(s, site.pos, 40.0):
+						in_water += 1
+	check(placed > 60 and in_water == 0, "破屋和牢籠不蓋在水裡 (%d 處裡有 %d 處在水裡)" % [placed, in_water])
+	# 英雄跑在戰車前面很遠: 新的泥沼、火裂縫長在他前方夠遠的地方
+	for map_name: String in ["黑潮沼澤", "灰燼荒原"]:
+		s = Sim.new()
+		s.reset(5, {}, false, 0, [], "獵人", "普通", map_name)
+		s.crystals = []
+		s.hero = s.beast + Vector2(1200, 0)
+		Terrain.grow(s)
+		var far: float = s.mud_x if map_name == "黑潮沼澤" else s.vent_x
+		check(far >= s.hero.x + Terrain.GROW_PAST, "%s: 英雄跑在前面 1200 時, 地形已經長到他前方 %d 以外 (長到 %.0f)" % [map_name, int(Terrain.GROW_PAST), far - s.hero.x])
