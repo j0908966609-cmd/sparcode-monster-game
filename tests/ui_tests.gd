@@ -104,6 +104,20 @@ static func run(check: Callable) -> void:
 	check.call(Cards.pick_info(s, "力量", "2", seen).tag == "新被動" and not Cards.pick_info(s, "力量", "2", seen).first, "升級卡片: 以前拿過、這局還沒拿的照舊標「新被動」")
 	check.call(not Cards.pick_info(s, "急速", "2").first and Cards.pick_info(s, "急速", "2", seen).first, "升級卡片: 沒給圖鑑就不標第一次")
 	check.call(not Cards.pick_info(s, "飛刀", "1", Meta.codex({})).first, "升級卡片: 這局已經有的武器不標第一次")
+	# 被動欄滿了、進化要的那個被動拿不到: 不要再叫人去配
+	var full := Sim.new()
+	full.reset(3)
+	full.weapons = {"飛刀": 3}
+	var pair: String = D.EVOLVE_WITH["飛刀"]
+	check.call(Cards.pair_note(full, "飛刀")[0] == "配〈%s〉可以進化" % pair and (Menu.evolve_line(full, "飛刀")[0] as String).contains("拿被動〈%s〉" % pair), "進化提示: 被動欄還有空位時, 叫人去拿配對的被動")
+	for p: String in D.PASSIVES:
+		if p != pair and full.passives.size() < D.PASSIVE_SLOTS:
+			full.passives[p] = 1
+	check.call(full.passives.size() == D.PASSIVE_SLOTS and Cards.pair_note(full, "飛刀")[0] == "被動欄滿了，這局不能進化", "進化提示: 被動欄滿了, 卡片不再寫「配〈%s〉可以進化」 (%s)" % [pair, Cards.pair_note(full, "飛刀")[0]])
+	check.call((Menu.evolve_line(full, "飛刀")[0] as String).begins_with("被動欄滿了"), "進化提示: 被動欄滿了, 暫停頁不再叫人去拿拿不到的被動 (%s)" % Menu.evolve_line(full, "飛刀")[0])
+	full.passives.erase(full.passives.keys()[0])
+	full.passives[pair] = 1
+	check.call(Cards.pair_note(full, "飛刀")[0] == "升到滿級就能進化", "進化提示: 已經有配對的被動, 照舊寫升到滿級")
 	s.weapons["飛刀"] = D.WEAPON_MAX_LV - 1
 	check.call(Cards.pick_info(s, "飛刀", "1").tag.ends_with("滿級"), "升級卡片: 升到滿級會寫滿級")
 	s.towers.append(t)
