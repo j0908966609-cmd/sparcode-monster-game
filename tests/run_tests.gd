@@ -1715,6 +1715,24 @@ func trig_tests() -> void:
 		mul_ok = mul_ok and EnemyRules.day_mul(day) == mul and is_equal_approx(mul, pow(D.HP_DAY_MUL, day - 1))
 		mul *= D.HP_DAY_MUL
 	check(mul_ok, "第 N 天的血量倍率是 HP_DAY_MUL 連乘 N-1 次 (每台電腦一樣), 和 pow() 只差在最後一位")
+	# 模擬 (sim.gd、logic/) 裡不能直接呼叫作業系統的數學函式: 掃原始碼, 有新的就紅燈
+	# 例外 (已知、只拿來比大小或只給畫面用, 差最後一位不影響結果): 血鐮的 angle_to()、angle()
+	var allowed := ["aim.angle_to(off)", "aim.angle()"]
+	var risky := RegEx.new()
+	risky.compile("(?<![\\w.])(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|pow|exp|log|randfn)\\(|Vector2\\.from_angle\\(|(?<!Trig)\\.rotated\\(|\\.angle\\(|\\.angle_to\\(|\\.angle_to_point\\(|\\.slerp\\(|\\.randfn\\(")
+	var files: Array = ["res://sim.gd"]
+	for f in DirAccess.get_files_at("res://logic"):
+		if f.ends_with(".gd") and f != "trig.gd":
+			files.append("res://logic/" + f)
+	var found: Array = []
+	for path: String in files:
+		var n := 0
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			n += 1
+			var code := line.split("#")[0]
+			if risky.search(code) != null and not allowed.any(func(ok: String) -> bool: return code.contains(ok)):
+				found.append("%s:%d %s" % [path.trim_prefix("res://"), n, code.strip_edges()])
+	check(files.size() > 10 and found.is_empty(), "sim.gd、logic/ 不能直接用作業系統的 sin/cos/pow… (改用 logic/trig.gd 或連乘): %s" % [found])
 	check(Trig.from_angle(1.0).distance_to(Vector2.from_angle(1.0)) < 1e-6 and Trig.rotated(Vector2(3, 4), 2.5).distance_to(Vector2(3, 4).rotated(2.5)) < 1e-5, "trig.gd 和引擎的 from_angle / rotated 要幾乎一樣")
 
 
