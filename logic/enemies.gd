@@ -261,7 +261,7 @@ static func move(s: Sim, delta: float) -> void:
 		var dir := e.pos.direction_to(aim)
 		if kind == "飛蝠":
 			e.cd += delta
-			dir = Trig.rotated(dir, sin(e.cd * 5.0) * 0.6)  # 左右晃著飛
+			dir = Trig.rotated(dir, Trig.from_angle(e.cd * 5.0).y * 0.6)  # 左右晃著飛 (sin 用 trig.gd 的: 引擎的 sin() 是作業系統的, 各平台可能差最後一位)
 		if not chase and e.pos.distance_to(aim) <= speed * delta:
 			e.pos = aim  # 貼到車身邊緣就停, 不走進去
 		else:
