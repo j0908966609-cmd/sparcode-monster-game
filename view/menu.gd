@@ -31,6 +31,7 @@ var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進
 var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
 var pause_build := VBoxContainer.new()  # 暫停頁: 身上的武器、被動, 每把武器還差什麼才能進化
+var pause_buttons := GridContainer.new()  # 暫停頁的按鈕: 平常一排直的; 3、4 人時配置佔掉很多高度, 改成兩欄才不會超出畫面
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
 const HELP := [
 	["目標", "撐過 %d 個夜晚就贏，戰車被攻破就輸。"],
@@ -177,12 +178,16 @@ func _ready() -> void:
 	pause.add_child(pause_note)
 	pause_build.add_theme_constant_override("separation", 4)
 	pause.add_child(pause_build)
-	UI.primary(button(pause, "繼續", g.resume_run))
-	button(pause, "操作和按鍵", show_page.bind("controls"))
-	button(pause, "設定", show_page.bind("settings"))
-	button(pause, "說明", show_page.bind("help"))
-	button(pause, "圖鑑", show_page.bind("codex"))
-	button(pause, "放棄這局，回城鎮", g.quit_run)
+	pause_buttons.add_theme_constant_override("h_separation", 12)
+	pause_buttons.add_theme_constant_override("v_separation", 10)
+	pause_buttons.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pause.add_child(pause_buttons)
+	UI.primary(button(pause_buttons, "繼續", g.resume_run))
+	button(pause_buttons, "操作和按鍵", show_page.bind("controls"))
+	button(pause_buttons, "設定", show_page.bind("settings"))
+	button(pause_buttons, "說明", show_page.bind("help"))
+	button(pause_buttons, "圖鑑", show_page.bind("codex"))
+	button(pause_buttons, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
 	for pair: Array in [["音效", "sfx"], ["音樂", "music"]]:
@@ -355,6 +360,7 @@ func show_page(id: String) -> void:
 	if id == "pause":
 		pause_note.text = "擊殺 %d　　木頭 %d　　石頭 %d　　難度 %s" % [g.sim.kills, g.sim.wood, g.sim.stone, g.sim.difficulty]
 		fill_build()
+		pause_buttons.columns = 2 if g.sim.party() >= 3 else 1  # 4 人時直排會到 823 高, 最下面的「放棄這局」被切掉
 	if id == "gate":
 		fill_gate_note()
 		fill_heroes()
