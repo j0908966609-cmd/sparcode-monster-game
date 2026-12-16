@@ -836,6 +836,8 @@ static func evolve_line(sim, w: String) -> Array:
 		need.append("升到 %d 級" % D.WEAPON_MAX_LV)
 	var pair: String = D.EVOLVE_WITH[w]
 	if not sim.passives.has(pair):
+		if not Levelup.can_take_passive(sim, pair):
+			return ["被動欄滿了，這局不能進化成〈%s〉" % into, false]  # 拿不到那個被動了, 不要再叫人去拿
 		need.append("拿被動〈%s〉" % pair)
 	return ["進化成〈%s〉還要%s" % [into, "、".join(need)], false]
 
