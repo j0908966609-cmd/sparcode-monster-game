@@ -105,6 +105,9 @@ static func fire_all(s: Sim, delta: float) -> void:
 			s.weapon_cd[w] = 2.2
 			var storm := evolved(s, w)
 			for i in mini(8 if storm else lv, near.size()):
+				near = near.filter(func(o: Sim.Enemy) -> bool: return o.hp > 0.0)  # 這一輪前幾道已經劈死的不再選, 才不會劈在屍體上 (活著的還是可能被劈兩道)
+				if near.is_empty():
+					break
 				var e: Sim.Enemy = near[s.rng.randi() % near.size()]
 				var at := e.pos
 				s.shots.append([at + Vector2(0, -320), at, look(s, w)])

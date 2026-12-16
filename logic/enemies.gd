@@ -203,7 +203,7 @@ static func move(s: Sim, delta: float) -> void:
 		else:
 			chase = s.down <= 0.0 and e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個 (倒下的人不追)
 		if e.kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
-			e.pos += s.hero.direction_to(e.pos) * info.speed * delta
+			e.pos += s.hero.direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡
 			continue
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
@@ -257,7 +257,7 @@ static func move(s: Sim, delta: float) -> void:
 		if e.kind != "飛蝠":
 			e.pos = off_cart(s, e.pos, info.size)  # 不咬馬車, 但也不踩過去
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
-		if target == s.hero and dist < info.size + 14:
+		if target == s.hero and hit > 0.0 and dist < info.size + 14:  # 攻城蟲不咬人 (hit 0): 貼著英雄不扣血, 也不要一直播受傷的聲音、震畫面
 			Hero.hurt(s, hit * delta)
 			if e.kind == "竊食蟲" and s.carried > 0:
 				e.loot = mini(s.carried, D.THIEF_TAKE)
@@ -371,10 +371,11 @@ static func apply_slow(e: Sim.Enemy, secs: float, mul: float) -> void:
 
 
 # from: 攻擊從哪裡來, 怪會往反方向退; 不給就不退
-static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
+# steady: 每幀燒一點的持續傷害 (火裂縫), 不是一下一下打的: 鐵殼蟲的殼不算 (殼是每一下扣固定的量, 每幀都扣的話幀數越高越痛)
+static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := false) -> void:
 	if e.hp <= 0.0:
 		return  # 已經死了 (同一次攻擊打到兩次), 不要再算一次擊殺和掉落
-	if e.kind == "鐵殼蟲":
+	if e.kind == "鐵殼蟲" and not steady:
 		if amount < D.SHELL_ARMOR * 1.5 and e.flash <= 0.0:  # 小傷害被殼擋掉: 冒火花、鏗一聲 (同一隻剛被打過就不再冒)
 			s.bursts.append([e.pos, 18.0, Color(0.9, 0.9, 1.0), 0.2, "鐵殼"])
 			s.sounds.append("clank")
