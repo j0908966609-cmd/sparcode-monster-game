@@ -11,6 +11,8 @@ const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 
+const SUB_PAGES := ["help", "settings", "controls", "codex"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
+
 var g: Node  # game.gd
 var pages := {}
 var current := "main"
@@ -25,6 +27,8 @@ var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
 var notes := {}  # 城門每一排按鈕底下的說明 (Label)
+var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進來, 當時選取框在哪顆按鈕]: 返回時回到那一頁的那一顆
+var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
 var pause_build := VBoxContainer.new()  # 暫停頁: 身上的武器、被動, 每把武器還差什麼才能進化
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
@@ -250,10 +254,18 @@ func back() -> void:
 	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
-	elif current in ["help", "settings", "controls", "codex"]:
+	elif current in SUB_PAGES:
 		if current == "settings":  # 用鍵盤調音量不會有 drag_ended, 離開設定頁時存一次
 			g.save_progress()
-		show_page("pause" if g.started else "main")
+		var top := "pause" if g.started else "main"
+		var from: Array = came_from.get(current, [top, null])
+		var to: String = from[0] if from[0] == top or (from[0] == "help" and current != "help") else top  # 從說明頁進來的 (操作和按鍵) 回說明頁; 記的是上一局的頁就不管它
+		returning = true
+		show_page(to)
+		returning = false
+		var b: Variant = from[1]
+		if to == from[0] and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled:
+			b.grab_focus()  # 選取框回到剛才按的那一顆, 不是這頁的第一顆
 
 
 # 一頁 = 標題、一條細線、內容
@@ -330,6 +342,9 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 
 
 func show_page(id: String) -> void:
+	if id in SUB_PAGES and id != current and not returning:
+		var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+		came_from[id] = [current, held if held is Button and pages[current].is_ancestor_of(held) else null]
 	current = id
 	for key in pages:
 		pages[key].visible = key == id

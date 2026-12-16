@@ -409,6 +409,49 @@ func hub_select_with_keys(id: String) -> void:
 	check(g.town.near() == id, "王城一覽: 方向鍵可以巡覽到 " + id)
 
 
+# 選取框現在在哪顆按鈕上 (回傳按鈕上的字)
+func held_text() -> String:
+	var held := g.get_viewport().gui_get_focus_owner()
+	return (held as Button).text if held is Button else ""
+
+
+# 把選取框往下移到文字含 label 的按鈕再按確定
+func key_to(label: String) -> void:
+	for i in 12:
+		if held_text().contains(label):
+			break
+		await key(KEY_DOWN)
+	check(held_text().contains(label), "方向鍵走得到「%s」 (停在「%s」)" % [label, held_text()])
+	await key(KEY_ENTER)
+
+
+# 從子頁按返回: 回到進來的那一頁, 選取框回到剛才按的那顆 (不是第一顆)
+func back_focus_tests() -> void:
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "回到城鎮", "王城按 Esc: 主選單, 選取框在第一顆")
+	await key_to("設定")
+	check(page() == "settings", "主選單 → 設定")
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "設定", "設定按返回: 選取框回到「設定」 (在 %s 的「%s」)" % [page(), held_text()])
+	await key(KEY_UP)
+	await key(KEY_UP)
+	check(held_text() == "說明", "主選單往上兩顆是說明 (停在「%s」)" % held_text())
+	await key(KEY_ENTER)
+	check(page() == "help" and held_text() != "", "主選單 → 說明")
+	await key_to("操作和按鍵")
+	check(page() == "controls", "說明 → 操作和按鍵")
+	await key(KEY_ESCAPE)
+	check(page() == "help" and held_text() == "操作和按鍵", "從說明頁進操作和按鍵, 返回是回說明頁, 不是跳回主選單 (在 %s 的「%s」)" % [page(), held_text()])
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "說明", "說明按返回: 回主選單, 選取框在「說明」 (在 %s 的「%s」)" % [page(), held_text()])
+	await key_to("操作和按鍵")
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "操作和按鍵", "從主選單直接進操作和按鍵: 返回是回主選單 (在 %s 的「%s」)" % [page(), held_text()])
+	await key(KEY_ESCAPE)
+	check(page() == "town", "主選單按 Esc 回王城")
+	no_errors("返回時的選取框")
+
+
 # 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
 func misbuy_tests() -> void:
 	var keep: Dictionary = g.progress.duplicate(true)
@@ -611,6 +654,7 @@ func run() -> void:
 	no_errors("空白存檔逛選單")
 	await town_tests()
 	await misbuy_tests()
+	await back_focus_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)
@@ -643,6 +687,10 @@ func run() -> void:
 	check(g.camera.offset == Vector2.ZERO, "關掉畫面震動: 鏡頭不晃 %s" % [g.camera.offset])
 	await key(KEY_ESCAPE)
 	check(page() == "pause", "設定按 Esc 回暫停 (在 %s)" % page())
+	await key_to("圖鑑")
+	check(page() == "codex", "暫停 → 圖鑑 (用方向鍵)")
+	await key(KEY_ESCAPE)
+	check(page() == "pause" and held_text() == "圖鑑", "圖鑑按返回: 回暫停頁, 選取框在「圖鑑」 (在 %s 的「%s」)" % [page(), held_text()])
 	await key(KEY_ESCAPE)
 	check(page() == "play", "再按 Esc 繼續 (在 %s)" % page())
 	await frames(3)
