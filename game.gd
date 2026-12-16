@@ -68,7 +68,7 @@ var music: Music
 var heard := not OS.has_feature("web")  # 網頁版: 玩家按過鍵或點過畫面, 瀏覽器才准出聲, 音樂等到那時才開始
 var beast_was := 0.0  # 上一幀巨獸的血量 (被咬的聲音用)
 var bitten_at := -100.0  # 戰車上一次掉血的時間 (秒): 畫面邊緣指出戰車在哪、血條閃一下 (view/hud.gd)
-var down_was := false
+var down_was: Array = []  # 上一幀每個人是不是倒著 (1P 在前, 隊友照順序): 有人復活的那一刻播音效
 var vent_was := "idle"  # 火裂縫上一幀的狀態: 發紅、噴火時各響一聲
 var link_was := false  # 上一幀有沒有塔在共鳴: 接上時響一聲
 var was_night := false
@@ -173,7 +173,7 @@ func start_run() -> void:
 	loot_at = 0  # 上一局開箱畫面還沒跳出來就結束或放棄的話, 不要留到這一局
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	beast_was = sim.beast_hp
-	down_was = false
+	down_was = []
 	clear_fx()
 	seats = {}  # 手把座位照這一局的人數重排 (pad_seats)
 	started = true
@@ -524,8 +524,13 @@ func _process(delta: float) -> void:
 			bitten_at = Time.get_ticks_msec() / 1000.0
 		if sim.beast_hp < sim.beast_max * 0.25 and not main_menu.visible and not sim.paused():
 			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來 (單人升級、開寶箱等著選的時候遊戲是停的, 和按暫停一樣不響)
-		if down_was and sim.down <= 0.0:
-			play("revive")
+		var downs: Array = [sim.down > 0.0]  # 原本只看 1P: 2P～4P 復活沒有聲音
+		for m: Dictionary in sim.mates:
+			downs.append(m.down > 0.0)
+		for i in mini(downs.size(), down_was.size()):
+			if down_was[i] and not downs[i]:
+				play("revive")
+				break
 		var vent := Terrain.vent_state(sim) if vent_near() else "idle"
 		if vent != vent_was and vent != "idle":
 			play("vent_warn" if vent == "warn" else "vent_on")
@@ -533,7 +538,7 @@ func _process(delta: float) -> void:
 		if link and not link_was:
 			play("link")
 		beast_was = sim.beast_hp
-		down_was = sim.down > 0.0
+		down_was = downs
 		vent_was = vent
 		link_was = link
 	var track := "town"
