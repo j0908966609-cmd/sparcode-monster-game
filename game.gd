@@ -631,6 +631,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if town.visible:
 		if code == KEY_ESCAPE:
+			if town.panel_id != "":  # 建築的升級面板開著: Esc 先關面板 (鍵盤原本沒有別的鍵能關)
+				town.close_panel()
+				return
 			main_menu.visible = true
 			main_menu.show_page("main")
 		return
@@ -731,7 +734,7 @@ func pad_focus() -> void:
 	if held != null and held.is_visible_in_tree() and page.is_ancestor_of(held):
 		return
 	for b: Button in page.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and not b.disabled:
+		if b.is_visible_in_tree() and not b.disabled and b.focus_mode != Control.FOCUS_NONE:
 			b.grab_focus()
 			return
 
