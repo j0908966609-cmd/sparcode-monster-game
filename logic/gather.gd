@@ -108,14 +108,15 @@ static func collect(s: Sim, delta: float) -> void:
 	var solo := s.mates.is_empty()
 	for g in s.gems:
 		var p := g
-		if not solo and not mine(s, p, true):
-			pass  # 別人比較近, 讓他吸
-		elif s.vacuum > 0.0:
-			p = p.move_toward(s.hero, 1100 * delta)
+		var pull := 0  # 這顆這一步往英雄飛多快 (0 = 吸不到)
+		if s.vacuum > 0.0:
+			pull = 1100
 		elif at_beast and p.distance_to(s.beast) < D.BEAST_PULL:
-			p = p.move_toward(s.hero, 420 * delta)
+			pull = 420
 		elif s.hero.distance_to(p) < s.magnet:
-			p = p.move_toward(s.hero, 420 * delta)
+			pull = 420
+		if pull > 0 and (solo or mine(s, p, true)):  # 多人: 自己吸得到的才去問「是不是別人比較近」(別人比較近就讓他吸); 大部分的經驗誰都吸不到, 不用每顆都問, 結果一樣
+			p = p.move_toward(s.hero, pull * delta)
 		if s.hero.distance_to(p) < 16:
 			got_xp += 1
 		else:
