@@ -103,6 +103,31 @@ static func run(check: Callable) -> void:
 	check.call(tips.text() == "", "新手提示: 講完就收起來")
 	tips.step(s, Tips.GAP + 0.1)
 	check.call(tips.showing == "身上養分", "新手提示: 隔一下再講下一句")
+	# 旁邊只有樹或石頭 (crystals 裡有 kind 的) 不講「綠色晶簇」
+	var woods := fresh()
+	woods.crystals = [{"pos": woods.hero + Vector2(60, 0), "hp": 3.0, "kind": "樹"}]
+	check.call(Tips.due(woods, ["移動"]) == "", "新手提示: 旁邊只有樹不講晶簇 (講了「%s」)" % Tips.due(woods, ["移動"]))
+	woods.crystals.append({"pos": woods.hero + Vector2(-60, 0), "hp": D.CRYSTAL_HP})
+	check.call(Tips.due(woods, ["移動"]) == "晶簇", "新手提示: 樹旁邊有真的晶簇照講")
+	# 才剛出現就被快天黑插隊的那句: 不算講過, 之後再講; 已經講了大半的就算講過
+	for shown: float in [1.5, Tips.SHOW - 2.0]:
+		var cut := fresh()
+		cut.crystals = [{"pos": cut.hero + Vector2(60, 0), "hp": D.CRYSTAL_HP}]
+		var said := Tips.new()
+		said.keep = false
+		said.seen = ["移動"]
+		said.step(cut, 2.1)
+		said.step(cut, shown)
+		var first := said.showing
+		cut.clock = 5.0
+		said.step(cut, 0.1)
+		check.call(first == "晶簇" and said.showing == "黃昏" and said.seen.has("晶簇") == (shown > Tips.SHOW * 0.5), "新手提示: 「晶簇」出現 %.1f 秒被快天黑插隊, %s (講過的: %s)" % [shown, "算講過" if shown > Tips.SHOW * 0.5 else "不算講過, 之後再講", said.seen])
+	# 新的一局: 上一局講到一半的那句收掉, 講過的照樣記著
+	tips.showing = "夜晚"
+	tips.left = 6.9
+	var told: Array = tips.seen.duplicate()
+	tips.new_run()
+	check.call(tips.text() == "" and tips.left == 0.0 and tips.seen == told, "新手提示: 新的一局開頭不留上一局講到一半的那句")
 	check.call(tips.take("升級") != "" and tips.take("升級") == "", "新手提示: 第一次升級的那句只給一次")
 	tips.reset()
 	check.call(tips.seen.is_empty() and tips.take("升級") != "", "新手提示: 重置後會重新出現")

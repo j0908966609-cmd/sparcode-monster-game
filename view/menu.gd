@@ -11,6 +11,8 @@ const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 
+const SUB_PAGES := ["help", "settings", "controls", "codex"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
+
 var g: Node  # game.gd
 var pages := {}
 var current := "main"
@@ -25,8 +27,11 @@ var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
 var notes := {}  # 城門每一排按鈕底下的說明 (Label)
+var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進來, 當時選取框在哪顆按鈕]: 返回時回到那一頁的那一顆
+var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
 var pause_build := VBoxContainer.new()  # 暫停頁: 身上的武器、被動, 每把武器還差什麼才能進化
+var pause_buttons := GridContainer.new()  # 暫停頁的按鈕: 平常一排直的; 3、4 人時配置佔掉很多高度, 改成兩欄才不會超出畫面
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
 const HELP := [
 	["目標", "撐過 %d 個夜晚就贏，戰車被攻破就輸。"],
@@ -173,12 +178,16 @@ func _ready() -> void:
 	pause.add_child(pause_note)
 	pause_build.add_theme_constant_override("separation", 4)
 	pause.add_child(pause_build)
-	UI.primary(button(pause, "繼續", g.resume_run))
-	button(pause, "操作和按鍵", show_page.bind("controls"))
-	button(pause, "設定", show_page.bind("settings"))
-	button(pause, "說明", show_page.bind("help"))
-	button(pause, "圖鑑", show_page.bind("codex"))
-	button(pause, "放棄這局，回城鎮", g.quit_run)
+	pause_buttons.add_theme_constant_override("h_separation", 12)
+	pause_buttons.add_theme_constant_override("v_separation", 10)
+	pause_buttons.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pause.add_child(pause_buttons)
+	UI.primary(button(pause_buttons, "繼續", g.resume_run))
+	button(pause_buttons, "操作和按鍵", show_page.bind("controls"))
+	button(pause_buttons, "設定", show_page.bind("settings"))
+	button(pause_buttons, "說明", show_page.bind("help"))
+	button(pause_buttons, "圖鑑", show_page.bind("codex"))
+	button(pause_buttons, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
 	for pair: Array in [["音效", "sfx"], ["音樂", "music"]]:
@@ -250,10 +259,18 @@ func back() -> void:
 	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
-	elif current in ["help", "settings", "controls", "codex"]:
+	elif current in SUB_PAGES:
 		if current == "settings":  # 用鍵盤調音量不會有 drag_ended, 離開設定頁時存一次
 			g.save_progress()
-		show_page("pause" if g.started else "main")
+		var top := "pause" if g.started else "main"
+		var from: Array = came_from.get(current, [top, null])
+		var to: String = from[0] if from[0] == top or (from[0] == "help" and current != "help") else top  # 從說明頁進來的 (操作和按鍵) 回說明頁; 記的是上一局的頁就不管它
+		returning = true
+		show_page(to)
+		returning = false
+		var b: Variant = from[1]
+		if to == from[0] and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled:
+			b.grab_focus()  # 選取框回到剛才按的那一顆, 不是這頁的第一顆
 
 
 # 一頁 = 標題、一條細線、內容
@@ -330,6 +347,9 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 
 
 func show_page(id: String) -> void:
+	if id in SUB_PAGES and id != current and not returning:
+		var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+		came_from[id] = [current, held if held is Button and pages[current].is_ancestor_of(held) else null]
 	current = id
 	for key in pages:
 		pages[key].visible = key == id
@@ -340,6 +360,7 @@ func show_page(id: String) -> void:
 	if id == "pause":
 		pause_note.text = "擊殺 %d　　木頭 %d　　石頭 %d　　難度 %s" % [g.sim.kills, g.sim.wood, g.sim.stone, g.sim.difficulty]
 		fill_build()
+		pause_buttons.columns = 2 if g.sim.party() >= 3 else 1  # 4 人時直排會到 823 高, 最下面的「放棄這局」被切掉
 	if id == "gate":
 		fill_gate_note()
 		fill_heroes()
@@ -518,9 +539,12 @@ func show_levelup() -> void:
 # 開寶箱：拿到的東西一樣一張卡, 按「收下」繼續
 func show_loot() -> void:
 	var p := clear("loot")
-	var deck := HBoxContainer.new()
-	deck.alignment = BoxContainer.ALIGNMENT_CENTER
-	deck.add_theme_constant_override("separation", 14)
+	var deck := GridContainer.new()  # 一排最多 4 張: 兩個寶箱同時打開、各開到 3 樣時有 6 張, 排成一排會超出畫面
+	var rows := ceili(g.sim.loot.size() / 4.0)
+	deck.columns = maxi(1, ceili(g.sim.loot.size() / float(maxi(1, rows))))
+	deck.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	deck.add_theme_constant_override("h_separation", 14)
+	deck.add_theme_constant_override("v_separation", 10)
 	var evolve := false
 	for line: String in g.sim.loot:
 		var info := Cards.loot_info(line)
@@ -905,11 +929,23 @@ func fill_gate_note() -> void:
 		head += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
 	gate_head.text = head
 	gate_head.add_theme_color_override("font_color", UI.DUSK if Meta.boss_next(g.progress) else UI.INK)
+	rest_notes()
+	gate_note.text = gate_text()
+
+
+# 城門每一排底下的說明: 平常寫「現在選的那個」
+func rest_notes() -> void:
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
 	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
 	var record := Meta.map_line(g.progress, g.progress.map)
 	notes["地圖"].text = D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
-	gate_note.text = gate_text()
+
+
+# 選取框 (鍵盤、手把) 移到某個選項上: 那一排底下的說明先換成它的 (還沒開放的寫怎麼開放); 移開就換回現在選的。
+# 原本這些只寫在滑鼠移上去的提示裡, 用鍵盤、手把的人選到不能按的選項, 按了沒反應也不知道為什麼
+func explain(b: Button, row: String, about: String) -> void:
+	b.focus_entered.connect(func() -> void: notes[row].text = about)
+	b.focus_exited.connect(rest_notes)
 
 
 # 城門最下面: 幾個人玩; 多人才列每個人的鍵 (只列這次有的人)
@@ -1011,6 +1047,7 @@ func fill_heroes() -> void:
 			fill_heroes())
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
+		explain(b, "英雄", D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"])
 		if refocus and g.progress.hero == h:
 			b.grab_focus()
 
@@ -1026,6 +1063,7 @@ func fill_map() -> void:
 			fill_map())
 		b.disabled = not open
 		b.tooltip_text = D.MAPS[m].note
+		explain(b, "地圖", D.MAPS[m].note if open else D.MAPS[m].note + "\n任何難度過關一次後開放")
 		if refocus and g.progress.map == m:
 			b.grab_focus()
 
@@ -1042,5 +1080,6 @@ func fill_difficulty() -> void:
 		b.disabled = not open
 		var after: String = D.DIFFICULTIES[d].after
 		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)
+		explain(b, "難度", D.DIFFICULTIES[d].note if open else D.DIFFICULTIES[d].note + "\n" + b.tooltip_text)
 		if refocus and g.progress.difficulty == d:
 			b.grab_focus()

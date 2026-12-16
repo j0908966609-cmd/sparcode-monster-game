@@ -187,8 +187,9 @@ static func announce(s: Sim, text: String, sound := "alert") -> void:  # sound: 
 	s.sounds.append(sound)
 
 
-static func move(s: Sim, delta: float) -> void:
-	var biting := 0  # 這一幀已經有幾隻在咬巨獸
+# bitten: 這一步前面已經有幾隻在咬巨獸 (多人分群各跑一次, sim.gd move_enemies); 回傳跑完後總共幾隻
+static func move(s: Sim, delta: float, bitten := 0) -> int:
+	var biting := bitten  # 這一幀已經有幾隻在咬巨獸
 	var bite := bite_body(s)  # 這一步車身不會變: 先問一次, 不用每隻怪都重新做一份清單
 	var muddy := not s.mud.is_empty()  # 沒有泥沼的地圖不用每隻怪都去問一次「這裡會不會陷住」
 	for e: Sim.Enemy in s.enemies.duplicate():  # 自爆蟲會在迴圈中消失
@@ -279,6 +280,7 @@ static func move(s: Sim, delta: float) -> void:
 		elif target == s.beast and hit > 0.0 and e.pos.distance_to(body_point(s, e.pos, info.size, bite_body(s))) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 戰車身邊擠不下那麼多張嘴; 繞馬車的路上還咬不到
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
+	return biting
 
 
 # 車身的每一塊 (相對巨獸位置): 這一級的戰車和車頭的馬車

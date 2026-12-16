@@ -303,7 +303,11 @@ func step(delta: float, move: Vector2) -> void:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
+		var mine := loot.size()
 		Chest.open_near(self)
+		if party() > 1:  # 多人: 1P 開的也標是誰的 (原本只有隊友的有標, 同時開箱時一張有寫 2P、一張什麼都沒寫)
+			for j in range(mine, loot.size()):
+				loot[j] = "1P：" + loot[j]
 	for p in range(1, party()):
 		swap(p)
 		if down <= 0.0:
@@ -609,13 +613,14 @@ func move_enemies(delta: float) -> void:
 	var kept: Array[Enemy] = []
 	herd = enemies
 	var waiting := enemies.size()  # 還沒輪到的那幾群有幾隻
+	var bitten := 0  # 前面幾群已經有幾隻在咬戰車: 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
 	for p in party():
 		waiting -= groups[p].size()
 		elsewhere = kept.size() + waiting
 		swap(p)
 		enemies = []  # 換一個新的陣列, herd 才留得住全部
 		enemies.assign(groups[p])
-		Enemies.move(self, delta)
+		bitten = Enemies.move(self, delta, bitten)
 		kept.append_array(enemies)
 		swap(p)
 	enemies = kept

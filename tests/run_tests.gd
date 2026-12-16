@@ -1139,6 +1139,18 @@ func _initialize() -> void:
 	s.chests.append(s.hero)
 	s.step(0.01, Vector2.ZERO)
 	check(s.chests.size() == 1 and s.loot.is_empty(), "英雄倒下時不會開寶箱")
+	# 多人: 開到的每一行都標是誰的, 1P 的也標 (同一步兩人各開一箱時才分得出來); 單人不標
+	s = fresh()
+	s.add_mates(1)
+	s.mates[0].hero = s.hero + Vector2(400, 0)
+	s.chests.append(s.hero)
+	s.chests.append(s.mates[0].hero)
+	s.step(0.01, Vector2.ZERO)
+	check(s.chests.is_empty() and s.loot.size() >= 2 and s.loot[0].begins_with("1P：") and s.loot[-1].begins_with("2P：") and s.loot.all(func(line: String) -> bool: return line.begins_with("1P：") or line.begins_with("2P：")), "2 人同一步各開一箱: 每一行都標 1P 或 2P (%s)" % [s.loot])
+	s = fresh()
+	s.chests.append(s.hero)
+	s.step(0.01, Vector2.ZERO)
+	check(s.loot.size() >= 1 and not s.loot.any(func(line: String) -> bool: return line.contains("P：")), "單人開箱不標是誰的 (%s)" % [s.loot])
 
 	# 精英怪 (§4 F2)
 	s = fresh()
@@ -1696,6 +1708,7 @@ func _initialize() -> void:
 	siege_side_tests()
 	night_and_terrain_tests()
 	party_pull_tests()
+	mutation_guard_tests()
 	trig_tests()
 	check_same_as_before()
 	print("failed: ", failed)
@@ -1728,9 +1741,17 @@ func trig_tests() -> void:
 	check(mul_ok, "第 N 天的血量倍率是 HP_DAY_MUL 連乘 N-1 次 (每台電腦一樣), 和 pow() 只差在最後一位")
 	# 模擬 (sim.gd、logic/) 裡不能直接呼叫作業系統的數學函式: 掃原始碼, 有新的就紅燈
 	# 例外 (只給畫面用, 差最後一位不影響結果): 血鐮揮的方向 angle()
+	# 函式名和括號中間可以有空白 (sin (x) 也是合法的寫法); 例外只把那一個呼叫拿掉再掃, 同一行的其他呼叫照樣要抓
 	var allowed := ["aim.angle()"]
 	var risky := RegEx.new()
-	risky.compile("(?<![\\w.])(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|pow|exp|log|randfn)\\(|Vector2\\.from_angle\\(|(?<!Trig)\\.rotated\\(|\\.angle\\(|\\.angle_to\\(|\\.angle_to_point\\(|\\.slerp\\(|\\.randfn\\(")
+	risky.compile("(?<![\\w.])(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|pow|exp|log|randfn)\\s*\\(|Vector2\\s*\\.\\s*from_angle\\s*\\(|(?<!Trig)\\.\\s*rotated\\s*\\(|\\.\\s*angle\\s*\\(|\\.\\s*angle_to\\s*\\(|\\.\\s*angle_to_point\\s*\\(|\\.\\s*slerp\\s*\\(|\\.\\s*randfn\\s*\\(")
+	var is_risky := func(code: String) -> bool:
+		for ok: String in allowed:
+			code = code.replace(ok, "")
+		return risky.search(code) != null
+	var caught := ["x = sin(a)", "x = sin (a)", "v = Vector2.from_angle(a)", "v = d.rotated (a)", "a = v.angle_to(w)", "x = aim.angle() + cos(a)", "x = rng.randfn(0.0, 1.0)", "x = pow (2.0, n)"]
+	var fine := ["x = aim.angle()", "v = Trig.rotated(d, a)", "x = Trig.sin(a)", "var cosine := 1.0", "x = my_pow(2.0)", "dialog(text)"]
+	check(caught.all(is_risky) and not fine.any(is_risky), "掃描規則本身: 該抓的 %s 都抓得到, 不該抓的 %s 不會誤抓" % [caught.filter(func(c: String) -> bool: return not is_risky.call(c)), fine.filter(is_risky)])
 	var files: Array = ["res://sim.gd"]
 	for f in DirAccess.get_files_at("res://logic"):
 		if f.ends_with(".gd") and f != "trig.gd":
@@ -1741,7 +1762,7 @@ func trig_tests() -> void:
 		for line in FileAccess.get_file_as_string(path).split("\n"):
 			n += 1
 			var code := line.split("#")[0]
-			if risky.search(code) != null and not allowed.any(func(ok: String) -> bool: return code.contains(ok)):
+			if is_risky.call(code):
 				found.append("%s:%d %s" % [path.trim_prefix("res://"), n, code.strip_edges()])
 	check(files.size() > 10 and found.is_empty(), "sim.gd、logic/ 不能直接用作業系統的 sin/cos/pow… (改用 logic/trig.gd 或連乘): %s" % [found])
 	check(Trig.from_angle(1.0).distance_to(Vector2.from_angle(1.0)) < 1e-6 and Trig.rotated(Vector2(3, 4), 2.5).distance_to(Vector2(3, 4).rotated(2.5)) < 1e-5, "trig.gd 和引擎的 from_angle / rotated 要幾乎一樣")
@@ -3025,3 +3046,805 @@ func night_and_terrain_tests() -> void:
 		Terrain.grow(s)
 		var far: float = s.mud_x if map_name == "黑潮沼澤" else s.vent_x
 		check(far >= s.hero.x + Terrain.GROW_PAST, "%s: 英雄跑在前面 1200 時, 地形已經長到他前方 %d 以外 (長到 %.0f)" % [map_name, int(Terrain.GROW_PAST), far - s.hero.x])
+
+
+# 突變測試 (r5) 補的檢查: 每一條都對應一個「把規則改壞了, 原本的測試卻照樣通過」的改法
+# (括號裡是那個改法改的地方。這裡紅燈 = 那條規則被改到了)
+func mutation_guard_tests() -> void:
+	var Npc = load("res://logic/npc.gd")
+
+	# ---- 塔 (logic/towers.gd) ----
+	var s := fresh()
+	var arrow: int = D.TOWERS["箭塔"].cost
+	s.hero = s.slot_pos(0)
+	s.stored = arrow
+	s.down = 3.0
+	check(s.slot_near_hero() == -1 and not s.build("箭塔") and s.towers.is_empty() and s.stored == arrow, "倒下時站在塔位上也不能蓋塔")
+	s.down = 0.0
+	check(s.build("箭塔") and s.towers.size() == 1 and s.stored == 0, "養分剛好等於價格就蓋得起來, 扣到 0")
+	s.stored = 100
+	s.build("箭塔")
+	check(s.towers[0].lv == 2 and s.stored == 100 - int(arrow * 1.4), "塔 1 升 2 級花價格的 1.4 倍 (箭塔 14), 現在扣了 %d" % (100 - s.stored))
+	s.stored = 100
+	s.build("箭塔")
+	check(s.towers[0].lv == 3 and s.stored == 100 - int(arrow * 2.0), "塔 2 升 3 級花價格的 2 倍 (箭塔 20), 現在扣了 %d" % (100 - s.stored))
+	s.stored = 999
+	check(not s.build("箭塔") and s.towers[0].lv == D.TOWER_MAX_LV and s.stored == 999, "滿級的塔養分再多也不能再升, 也不扣養分")
+	var near := fresh()
+	near.hero = near.slot_pos(1).lerp(near.slot_pos(3), 0.4)  # 兩格中間偏 1 (排在前面的那格)
+	check(near.hero.distance_to(near.slot_pos(3)) < D.SLOT_REACH and near.slot_near_hero() == 1, "兩格都夠近時選最近的那格 (最近的是排前面的那格也一樣)")
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	for i in 3:
+		s.build("修補塔")
+	s.hero = s.beast + Vector2(0, 400)
+	s.hero_hp = 10.0
+	s.run_towers(5.0)
+	check(s.towers[0].lv == D.TOWER_MAX_LV and s.hero_hp == 10.0, "聖泉塔: 英雄離戰車 200 以外不回血 (現在 %.1f)" % s.hero_hp)
+
+	# ---- 局內工事 (logic/works.gd) ----
+	var job := fresh()
+	job.hero = job.beast + D.WORKBENCH
+	job.wood = 60
+	job.stone = 60
+	job.beast_hp = 100.0
+	job.down = 3.0
+	check(not job.build("箭塔") and job.beast_hp == 100.0 and job.wood == 60, "倒下時不能做工事")
+	job.down = 0.0
+	job.beast_hp = job.beast_max - 10.0
+	check(job.build("箭塔") and job.beast_hp == job.beast_max, "修車不會修超過血量上限")
+	job.beast_hp = 300.0
+	check(job.build("砲塔") and is_equal_approx(job.beast_hp, 300.0 + D.BEAST_HP * D.RAIL_HP), "加護欄: 現在的血量跟著上限一起加 (現在 %.0f)" % job.beast_hp)
+	var thick := Sim.new()
+	thick.reset(1234, {"厚甲": 5})
+	thick.hero = thick.beast + D.WORKBENCH
+	thick.wood = 60
+	thick.beast_hp = 100.0
+	check(thick.beast_max > D.BEAST_HP and thick.build("箭塔") and is_equal_approx(thick.beast_hp, 100.0 + thick.beast_max * D.REPAIR), "修車修回的是現在血量上限的 20%% (厚甲加的也算; 現在 %.0f)" % thick.beast_hp)
+
+	# ---- 升級 (logic/levelup.gd) ----
+	s = fresh()
+	s.xp = 1000
+	Levelup.gain(s, 0)
+	check(s.level == 2 and s.picks.size() == 3 and s.xp == 1000 - 9, "經驗夠就升一級、出三選一, 多的經驗留著")
+	Levelup.gain(s, 5)
+	check(s.level == 2 and s.xp == 1000 - 9 + 5, "單人: 選項還沒選, 再拿到經驗也先不升 (不然選項被蓋掉, 少選一次)")
+	s.pick(0)
+	check(s.level == 3 and s.picks.size() == 3, "選完經驗還夠就接著升下一級, 再出一組選項")
+	s = fresh()
+	for i in 6:
+		Levelup.add_passive(s, "護甲")
+	check(s.armor < 0.6 + 0.0001, "護甲最多 -60%% (現在 %.2f)" % s.armor)
+
+	# ---- 救 NPC (logic/npc.gd) ----
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	s.beast.x = 2450.0  # 前方再長出兩處 (牢籠、破屋), 第一間破屋還沒被甩掉
+	s.step(0.1, Vector2.ZERO)
+	check(s.sites.map(func(x: Dictionary) -> String: return x.who) == ["獵戶", "老兵", "遊民"], "獵戶還在第一間破屋等人救時, 後面的破屋住的是遊民 (不會同時有兩位獵戶): %s" % [s.sites.map(func(x: Dictionary) -> String: return x.who)])
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	var hut: Dictionary = s.sites[0]
+	s.down = 100.0
+	s.hero = hut.pos
+	for i in 10:
+		s.enemies.clear()
+		s.step(0.1, Vector2.ZERO)
+	check(hut.t == 0.0 and hut.state == "closed", "倒下的人站在破屋前也救不了人")
+	s.down = 0.0
+	for i in 20:
+		s.enemies.clear()
+		s.hero = hut.pos
+		s.step(0.1, Vector2.ZERO)
+	check(hut.state == "closed" and absf(hut.t - 2.0) < 0.01, "在破屋前待 2 秒還救不出來 (要 %.0f 秒)" % D.FREE_TIME)
+	for i in 10:
+		s.enemies.clear()
+		s.hero = hut.pos + Vector2(500, 0)
+		s.step(0.1, Vector2.ZERO)
+	check(absf(hut.t - 1.5) < 0.01, "離開破屋時救人進度慢慢退回 (1 秒退 0.5 秒), 不是直接歸零 (現在 %.2f)" % hut.t)
+	s = fresh()
+	s.npc_on = true
+	s.day = 2
+	s.step(0.1, Vector2.ZERO)
+	s.enemies.erase(s.captor)  # 沒打倒就不見了 (天亮被黑潮帶走)
+	s.step(0.1, Vector2.ZERO)
+	check(s.captor == null and not s.rescued.has("藥師") and not s.riders.has("藥師"), "擄人怪沒打倒就不見 (天亮被黑潮帶走) 不算救到藥師")
+	s = fresh()
+	Npc.apply_perks(s, ["藥草"])
+	check(is_equal_approx(s.regen, D.PERK_REGEN), "藥草：英雄每秒回 %.1f 點血" % D.PERK_REGEN)
+	s = fresh()
+	s.npc_on = true
+	s.sites = [{"pos": s.beast + Vector2(300, 700), "kind": "牢籠", "who": "士兵", "t": 0.0, "state": "closed", "guarded": false}]
+	s.site_next = s.beast.x + 99999.0
+	s.hero = s.sites[0].pos + Vector2(D.GUARD_WAKE - 20.0, 0)
+	for i in 3:
+		s.step(0.01, Vector2.ZERO)
+	check(s.sites[0].guarded and s.enemies.size() == D.GUARD_BASE + s.day, "牢籠看守的怪只出現一批, 之後每一步不會再生 (現在 %d 隻)" % s.enemies.size())
+
+	# ---- 武器 (logic/weapons.gd) ----
+	s = fresh()
+	s.weapons = {"血鐮": 1}
+	s.evolved["血鐮"] = true
+	s.hero_hp = 50.0
+	add(s, "重甲", s.hero + Vector2(60, 0), 999.0)
+	add(s, "重甲", s.hero + Vector2(-60, 0), 999.0)
+	s.attack(0.01)
+	check(s.hero_hp == 54.0, "血月鐮一整圈都砍到, 每隻回 2 點血 (現在 %.0f)" % s.hero_hp)
+	s = fresh()
+	s.weapons = {"血鐮": 1}
+	s.hero_hp = 0.0
+	var reaped := add(s, "重甲", s.hero + Vector2(60, 0), 999.0)
+	s.attack(0.01)
+	check(reaped.hp < 999.0 and s.hero_hp == 0.0, "血量已經歸零時, 血鐮砍到怪也不會把自己補回來")
+	s = fresh()
+	s.weapons = {"聖光": 1}
+	s.attack(0.01)
+	check(s.beast_hp == s.beast_max, "聖光不會把戰車補超過血量上限")
+	s = fresh()
+	s.weapons = {"十字弩": 1}
+	s.evolved["十字弩"] = true
+	var ring: Array = []
+	for i in 8:
+		ring.append(add(s, "重甲", s.hero + Vector2.from_angle(TAU * i / 8.0) * 150.0, 999.0))
+	s.attack(0.01)
+	check(ring.all(func(e) -> bool: return e.hp < 999.0), "八方弩八個方向都射得到 (沒中的有 %d 個方向)" % ring.filter(func(e) -> bool: return e.hp == 999.0).size())
+	s = fresh()
+	s.weapons = {"震地錘": 1}
+	var king := add(s, D.BOSS, s.hero + Vector2(60, 0), 999.0)
+	var pawn := add(s, "重甲", s.hero + Vector2(-60, 0), 999.0)
+	s.attack(0.01)
+	check(king.hp < 999.0 and king.freeze == 0.0 and pawn.freeze > 0.0, "震地錘打得到頭目, 但頭目不會被定住")
+	check(is_equal_approx(s.weapon_cd["震地錘"], 2.6) and is_equal_approx(pawn.freeze, 0.45), "震地錘 1 級: 2.6 秒敲一次, 怪停 0.45 秒")
+	s.evolved["震地錘"] = true
+	s.weapon_cd["震地錘"] = 0.0
+	pawn.freeze = 0.0
+	s.attack(0.01)
+	check(is_equal_approx(s.weapon_cd["震地錘"], 1.8), "地裂敲得更快 (1.8 秒一次, 現在 %.1f)" % s.weapon_cd["震地錘"])
+	check(is_equal_approx(pawn.freeze, 0.9), "地裂讓怪停兩倍久 (0.9 秒, 現在 %.2f)" % pawn.freeze)
+	s = fresh()
+	s.weapons = {"旋風": 1}
+	var gale_a := add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
+	gale_a.elite = true
+	var gale_b := add(s, "重甲", s.hero + Vector2(260, 0), 999.0)
+	gale_b.elite = true
+	var gale_mob := add(s, "重甲", s.hero + Vector2(200, 60), 999.0)
+	s.attack(0.01)
+	check(gale_a.hp < 999.0 and gale_b.hp < 999.0 and gale_b.kb == Vector2.ZERO and gale_mob.kb != Vector2.ZERO, "旋風: 範圍內的精英只受傷不會被捲走, 一般的怪會被捲")
+	s = fresh()
+	s.weapons = {"旋風": 1}
+	s.evolved["旋風"] = true
+	var gale_left := add(s, "重甲", s.hero + Vector2(-300, 0), 999.0)
+	var gale_right := add(s, "重甲", s.hero + Vector2(300, 0), 999.0)
+	s.attack(0.01)
+	check(gale_left.hp < 999.0 and gale_right.hp < 999.0, "龍捲一次颳兩道 (分開的兩群怪各一道)")
+
+	# ---- 採集 (logic/gather.gd) ----
+	s = fresh()
+	s.stone = s.cargo_cap
+	Gather.load_cargo(s, 0, D.ROCK_STONE)
+	check(s.stone == s.cargo_cap and s.alert.contains("裝滿"), "裝不下的石頭丟掉 (和木頭一樣有上限), 提醒馬車滿了")
+	s = fresh()
+	s.add_mates(1)
+	s.crystals = []
+	s.hero = s.beast + Vector2(0, 600)
+	s.mates[0].hero = s.hero + Vector2(250, 0)
+	s.magnet = 200.0
+	s.vacuum = 3.0
+	s.gems = []
+	s.orbs = [s.hero + Vector2(150, 0)]  # 離 2P (100) 比離 1P (150) 近, 但 2P 的範圍 (70) 吸不到
+	s.collect(0.1)
+	check(s.orbs.size() == 1 and s.orbs[0].distance_to(s.hero) < 149.0, "多人: 天亮吸經驗的那幾秒, 養分照樣只看撿東西的範圍 (比較近但吸不到的隊友不會擋住吸得到的人)")
+
+	# ---- 敵人 (logic/enemies.gd) ----
+	var Enemies = load("res://logic/enemies.gd")
+	s = fresh()
+	for i in D.ENEMY_CAP + 5:
+		s.add_enemy("爬行者", s.beast + Vector2(3000 + i, 0))
+	check(s.enemies.size() == D.ENEMY_CAP, "場上的怪最多 %d 隻" % D.ENEMY_CAP)
+	s.add_enemy(D.BOSS, s.beast + Vector2(0, -700))
+	check(s.enemies.size() == D.ENEMY_CAP + 1 and s.boss() != null, "怪滿到上限時頭目照樣生得出來 (不然頭目局最後一晚等不到頭目)")
+	for night_now: bool in [true, false]:
+		s = fresh()
+		s.night = night_now
+		s.weapons = {}
+		s.hero = s.beast + Vector2(0, 2000)
+		s.beast_armor = 0.5
+		var thrower := add(s, "攻城蟲", s.beast + Vector2(50, 190), 999.0)
+		thrower.awake = true
+		thrower.cd = 0.0
+		Enemies.move(s, 0.1)
+		var rock: float = D.SIEGE_DAMAGE * (D.NIGHT_BITE_START if night_now else D.DAY_BEAST_HIT) * 0.5
+		check(is_equal_approx(s.beast_max - s.beast_hp, rock), "攻城蟲的石頭 (%s): 照咬戰車的倍率打折, 戰車的減傷也算 (該扣 %.2f, 現在扣 %.2f)" % ["第 1 晚" if night_now else "白天", rock, s.beast_max - s.beast_hp])
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 2000)
+	s.beast_armor = 0.5
+	add(s, "自爆蟲", s.beast + Vector2(100, 150))
+	Enemies.move(s, 0.1)
+	check(s.enemies.is_empty() and is_equal_approx(s.beast_max - s.beast_hp, D.BLAST_BEAST * 0.5), "自爆蟲炸戰車: 戰車的減傷也算 (現在扣 %.1f)" % (s.beast_max - s.beast_hp))
+	s = fresh()
+	s.add_mates(1)
+	s.crystals = []
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.hero = s.beast + Vector2(0, 600)
+	s.mates[0].hero = s.beast + Vector2(0, -1500)
+	s.down = 5.0
+	var hp_down := s.hero_hp
+	var biter := add(s, "爬行者", s.hero + Vector2(20, 0), 999.0)
+	biter.awake = true
+	var biter_gap := biter.pos.distance_to(s.beast)
+	for i in 5:
+		s.step(0.1, Vector2.ZERO)
+	check(s.hero_hp == hp_down and biter.pos.distance_to(s.beast) < biter_gap - 20.0, "白天: 1P 倒下、隊友還在時, 1P 身邊的怪改去打戰車, 不會繼續咬倒下的人")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 900)
+	s.carried = 10
+	add(s, "爬行者", s.hero + Vector2(10, 0), 999.0)
+	Enemies.move(s, 0.1)
+	check(s.carried == 10 and s.hero_hp < s.hero_max, "只有竊食蟲會偷養分, 別的怪咬到人不會偷")
+	s = fresh()
+	s.weapons = {}
+	s.spawn_cd = 0.0
+	var sleeper := add(s, "爬行者", s.beast + Vector2(-1000, 0), 999.0)
+	var waker := add(s, "爬行者", s.beast + Vector2(-1000, 50), 999.0)
+	waker.awake = true
+	s.step(0.1, Vector2.ZERO)
+	check(not s.enemies.has(sleeper) and s.enemies.has(waker), "白天: 被戰車甩在後面 900 以外、還沒醒的怪消失; 已經醒來在追的留著")
+
+	# ---- 局外 (logic/meta.gd) ----
+	s = fresh()
+	var reward_plain := Meta.reward(s)
+	s.boss_killed = true
+	check(Meta.reward(s) == reward_plain + D.BONES_BOSS, "打倒頭目多給 %d 獸骨 (現在多 %d)" % [D.BONES_BOSS, Meta.reward(s) - reward_plain])
+	var shop := {"bones": 999, "unlocked": ["毒池"]}
+	check(not Meta.unlock(shop, "毒池") and shop.bones == 999 and shop.unlocked == ["毒池"], "已經解鎖的武器不能再買一次 (不會再扣獸骨)")
+	var roster := {"bones": 999, "heroes": ["鬥士"]}
+	check(not Meta.unlock_hero(roster, "鬥士") and not Meta.unlock_hero(roster, "獵人") and roster.bones == 999 and roster.heroes == ["鬥士"], "已經有的英雄不能再買一次 (不會再扣獸骨)")
+	var quarry: Array = D.TOWN_BUILDS["採石場"].cost[0]
+	var town := {"wood": 100, "stone": 100}
+	check(Meta.build(town, "採石場") and town.wood == 100 - quarry[0] and town.stone == 100 - quarry[1], "蓋王城建築: 木頭、石頭都要扣")
+	town = {"wood": 999, "stone": quarry[1] - 1}
+	check(not Meta.build(town, "採石場") and town.wood == 999 and not town.has("build"), "石頭不夠不能蓋王城建築 (木頭再多也一樣)")
+
+	# ---- 主流程 (sim.gd) ----
+	s = fresh()
+	s.night = true
+	s.clock = 0.01
+	s.weapons = {}
+	s.add_elite("重甲", s.beast + Vector2(3000, 0))
+	var lingering: Sim.Enemy = s.enemies.back()
+	var acid := Sim.Bolt.new()
+	acid.pos = s.beast + Vector2(0, -2000)
+	s.bolts.append(acid)
+	s.step(0.1, Vector2.ZERO)
+	check(not s.night and s.day == 2 and s.enemies.has(lingering) and lingering.awake, "天亮: 夜裡沒打倒的精英留著, 而且白天繼續追 (不用等人靠近才醒)")
+	check(s.bolts.is_empty(), "天亮: 還在飛的酸液全部清掉")
+	s = fresh()
+	s.elite_done = true  # 白天已經出過精英
+	s.dusk()
+	s.clock = D.NIGHT_LEN / 2.0 - 1.0
+	s.step(0.1, Vector2.ZERO)
+	check(s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.elite).size() == 1, "入夜時重新算精英: 白天出過精英, 夜晚過一半還是會再來一隻")
+	s = fresh()
+	s.add_mates(1)
+	s.xp = s.need()
+	Levelup.gain(s, 0)
+	s.step(0.01, Vector2.ZERO)
+	s.pick(7, 1)
+	check(s.owed[1] == 1 and s.offer(1).size() == 3, "多人: 按到不存在的選項不算選過 (還欠一次, 選項還在)")
+	s = fresh()
+	s.add_mates(1)
+	s.hero = s.beast + Vector2(-900, 0)
+	s.mates[0].hero = s.beast + Vector2(900, 0)
+	var nibbler := add(s, "爬行者", s.beast + Vector2(300, 0))
+	check(s.chaser(nibbler) == 0, "白天: 離戰車比離隊友近的怪算在打戰車那一群 (1P 那群), 咬戰車的嘴數上限才不會每個人各算一次")
+	nibbler.pos = s.beast + Vector2(800, 0)
+	check(s.chaser(nibbler) == 1, "白天: 離隊友比離戰車近的怪去追那位隊友")
+	s = fresh()
+	s.add_mates(1)
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.hero = s.beast + Vector2(0, 900)
+	s.mates[0].hero = s.beast + Vector2(0, -900)
+	s.mates[0].down = 3.0
+	var mate_hp: float = s.mates[0].hero_hp
+	acid = Sim.Bolt.new()
+	acid.pos = s.mates[0].hero
+	s.bolts.append(acid)
+	s.step(0.1, Vector2.ZERO)
+	check(s.mates[0].hero_hp == mate_hp and s.bolts.size() == 1, "多人: 酸液打不到倒下的隊友 (不扣血, 酸液也不會消失)")
+	s = fresh()
+	Npc.apply_perks(s, ["操練"])
+	s.reset(1234)
+	check(s.weapon_slots == D.WEAPON_SLOTS, "重新開一局: 上一局操練多的武器欄不會留到下一局")
+
+	# ---- 地形 (logic/terrain.gd) ----
+	s = fresh()
+	s.weapons = {}
+	s.hero = s.beast + Vector2(900, 500)
+	s.vents = [s.hero + Vector2(D.VENT_REACH - 8.0, 0)]  # 英雄站在裂縫邊緣內側
+	var lava_foe := add(s, "重甲", s.vents[0] + Vector2(0, D.VENT_REACH - 8.0), 999.0)
+	var lava_boss := add(s, D.BOSS, s.vents[0], 999.0)
+	var lava_hp := s.hero_hp
+	s.vent_clock = D.VENT_EVERY - D.VENT_ON - D.VENT_WARN + 0.05
+	Terrain.burn(s, 0.1)
+	check(Terrain.vent_state(s) == "warn" and s.hero_hp == lava_hp and lava_foe.hp == 999.0, "火裂縫發紅預告的那 %.0f 秒還不會燒傷" % D.VENT_WARN)
+	s.vent_clock = D.VENT_EVERY - D.VENT_ON + 0.05
+	Terrain.burn(s, 0.1)
+	check(Terrain.vent_state(s) == "on" and is_equal_approx(s.hero_hp, lava_hp - D.VENT_HERO * 0.1), "噴火時站在裂縫範圍內 (邊緣內側也算) 的英雄每秒受 %.0f 傷害 (0.1 秒現在扣 %.2f)" % [D.VENT_HERO, lava_hp - s.hero_hp])
+	check(is_equal_approx(lava_foe.hp, 999.0 - D.VENT_FOE * 0.1), "噴火時站在裂縫上的怪每秒受 %.0f 傷害 (0.1 秒現在扣 %.2f)" % [D.VENT_FOE, 999.0 - lava_foe.hp])
+	check(lava_boss.hp == 999.0, "頭目不怕火裂縫")
+	lava_hp = s.hero_hp
+	s.hero = s.vents[0] + Vector2(D.VENT_REACH + 8.0, 0)
+	Terrain.burn(s, 0.1)
+	check(s.hero_hp == lava_hp, "站在裂縫範圍外不會被燒")
+	s.hero = s.vents[0]
+	s.down = 3.0
+	Terrain.burn(s, 0.1)
+	check(s.hero_hp == lava_hp, "倒下的英雄不會再被火裂縫燒")
+	s.down = 0.0
+	s.vent_clock = D.VENT_EVERY - 0.05
+	Terrain.burn(s, 0.1)
+	check(Terrain.vent_state(s) == "idle" and s.vent_clock < 0.1 and s.hero_hp == lava_hp, "火裂縫噴完一輪就停, 下一輪重新算 (不會一直噴)")
+	s = fresh()
+	var lake_at = null
+	for cx in range(0, 80):
+		var found: Array = Terrain.lake(cx, s.beast.y + D.ROAD_MID)
+		if not found.is_empty():
+			lake_at = found[1]
+			break
+	check(lake_at != null and Terrain.wet(s, lake_at, 0.0), "王國平原: 湖的正中間算水 (樹、石頭、破屋不會長在湖上)")
+
+	# ---- 說明文字和數值要一樣 (data.gd) ----
+	check(D.SNACKS["烤肉"] == "回 %d 點血" % int(D.SNACK_HEAL) and D.SNACKS["養分包"] == "車上養分 +%d" % D.SNACK_FOOD, "升級替代選項 (烤肉、養分包) 的說明和實際數值一樣")
+	s = fresh()
+	s.hero_hp = 10.0
+	s.picks = ["烤肉"]
+	s.pick(0)
+	check(s.hero_hp == 10.0 + D.SNACK_HEAL, "選烤肉回 %d 點血" % int(D.SNACK_HEAL))
+	s.hero_hp = s.hero_max - 5.0
+	s.picks = ["烤肉"]
+	s.pick(0)
+	check(s.hero_hp == s.hero_max, "選烤肉不會補超過血量上限")
+
+	# ======== 以下這幾條規則原本「只有 tests/perf_golden.gd 的指紋」會變, 紅燈時看不出是哪條規則壞了 ========
+	var Weapons = load("res://logic/weapons.gd")
+	var Resonance = load("res://logic/resonance.gd")
+	var Pickups = load("res://logic/pickups.gd")
+	# 塔: 每升一級傷害 +50%、射程、修補塔的冷卻
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("箭塔")
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 900)  # 走遠: 沒有共鳴
+	var dummy := add(s, "重甲", s.slot_pos(0) + Vector2(0, -D.TOWERS["箭塔"].reach - 10.0), 999.0)
+	s.run_towers(0.1)
+	check(dummy.hp == 999.0, "箭塔射程 %.0f: 再遠 10 的怪打不到" % D.TOWERS["箭塔"].reach)
+	dummy.pos = s.slot_pos(0) + Vector2(0, -D.TOWERS["箭塔"].reach + 10.0)
+	s.run_towers(0.1)
+	check(is_equal_approx(dummy.hp, 999.0 - D.TOWERS["箭塔"].power), "箭塔 1 級一箭 %.0f 傷害, 射程內就打得到 (現在扣 %.1f)" % [D.TOWERS["箭塔"].power, 999.0 - dummy.hp])
+	dummy.hp = 999.0
+	s.towers[0].lv = 2
+	s.towers[0].cd = 0.0
+	s.run_towers(0.1)
+	check(is_equal_approx(dummy.hp, 999.0 - D.TOWERS["箭塔"].power * 1.5), "塔每升一級傷害 +50%% (箭塔 2 級 12, 現在扣 %.1f)" % (999.0 - dummy.hp))
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("修補塔")
+	s.hero = s.beast + Vector2(0, 900)
+	s.beast_hp = 100.0
+	for i in 5:
+		s.run_towers(0.1)
+	check(is_equal_approx(s.beast_hp, 100.0 + D.TOWERS["修補塔"].power), "修補塔 %.1f 秒才補一次, 不是每一步都補 (0.5 秒內現在補了 %.0f)" % [D.TOWERS["修補塔"].cd, s.beast_hp - 100.0])
+	# 滿級的塔: 雷暴塔跳 6 隻、永凍塔凍 3 隻而且幾乎動不了、瘟疫塔的毒霧更大更久
+	s = fresh()
+	s.towers = []
+	var storm_tower := Sim.Tower.new()
+	storm_tower.kind = "雷塔"
+	storm_tower.slot = 0
+	storm_tower.lv = D.TOWER_MAX_LV
+	s.towers.append(storm_tower)
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 900)
+	var line: Array = []
+	for i in 8:
+		line.append(add(s, "重甲", s.slot_pos(0) + Vector2(0, -80.0 - 100.0 * i), 999.0))
+	s.run_towers(0.1)
+	check(line.filter(func(e) -> bool: return e.hp < 999.0).size() == 6, "雷暴塔 (滿級雷塔) 電流跳 6 隻 (現在 %d 隻)" % line.filter(func(e) -> bool: return e.hp < 999.0).size())
+	storm_tower.lv = 1
+	storm_tower.cd = 0.0
+	for e in line:
+		e.hp = 999.0
+	s.run_towers(0.1)
+	check(line.filter(func(e) -> bool: return e.hp < 999.0).size() == 3, "雷塔沒滿級跳 3 隻")
+	s.enemies.clear()
+	storm_tower.kind = "冰霜塔"
+	storm_tower.lv = D.TOWER_MAX_LV
+	storm_tower.cd = 0.0
+	line = []
+	for i in 4:
+		line.append(add(s, "重甲", s.slot_pos(0) + Vector2(0, -60.0 - 30.0 * i), 999.0))
+	s.run_towers(0.1)
+	check(line.filter(func(e) -> bool: return e.slow > 0.0).size() == 3 and is_equal_approx(line[0].slow_mul, 0.2), "永凍塔 (滿級冰霜塔) 一次凍最近的 3 隻, 速度剩 2 成")
+	s.enemies.clear()
+	storm_tower.kind = "毒霧塔"
+	storm_tower.cd = 0.0
+	add(s, "重甲", s.slot_pos(0) + Vector2(0, -80), 999.0)
+	s.run_towers(0.1)
+	check(s.zones.size() == 1 and is_equal_approx(s.zones[0].r, 90.0) and is_equal_approx(s.zones[0].t, 5.0), "瘟疫塔 (滿級毒霧塔) 的毒霧半徑 90、留 5 秒")
+	s.zones = []
+	storm_tower.lv = 1
+	storm_tower.cd = 0.0
+	s.run_towers(0.1)
+	check(s.zones.size() == 1 and is_equal_approx(s.zones[0].r, 55.0) and is_equal_approx(s.zones[0].t, 3.0), "毒霧塔沒滿級: 半徑 55、留 3 秒")
+	# 毒池: dps 是每秒傷害, 每 0.5 秒扣一半
+	s = fresh()
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 900)
+	var soaked := add(s, "重甲", s.beast + Vector2(0, -400), 999.0)
+	s.zones = [{"pos": soaked.pos, "r": 60.0, "t": 3.0, "dps": 10.0, "tick": 0.0}]
+	Weapons.tick_zones(s, 0.1)
+	check(is_equal_approx(soaked.hp, 994.0), "毒池每 0.5 秒扣一次, 一次扣每秒傷害的一半 (現在扣 %.1f)" % (999.0 - soaked.hp))
+	Weapons.tick_zones(s, 0.1)
+	check(is_equal_approx(soaked.hp, 994.0), "毒池兩次扣血中間隔 0.5 秒")
+	# 飛刀: 1 級 12、每級 +4; 3 級起一次兩把
+	s = fresh()
+	s.weapons = {"飛刀": 1}
+	s.hero = s.beast + Vector2(0, 900)
+	var target := add(s, "重甲", s.hero + Vector2(100, 0), 999.0)
+	s.attack(0.01)
+	check(is_equal_approx(target.hp, 999.0 - 12.0), "飛刀 1 級一把 12 傷害 (現在扣 %.1f)" % (999.0 - target.hp))
+	target.hp = 999.0
+	s.weapons["飛刀"] = 3
+	s.weapon_cd["飛刀"] = 0.0
+	s.attack(0.01)
+	check(is_equal_approx(target.hp, 999.0 - 2.0 * 20.0), "飛刀 3 級一次射兩把, 每把 20 (現在扣 %.1f)" % (999.0 - target.hp))
+	# 旋斧: 只有刀圈上的怪會中, 貼身的不中; 風暴斧傷害 x1.5
+	s = fresh()
+	s.weapons = {"旋斧": 1}
+	s.hero = s.beast + Vector2(0, 900)
+	var hugging := add(s, "重甲", s.hero + Vector2(20, 0), 999.0)
+	var on_ring := add(s, "重甲", s.hero + Vector2(-s.axe_reach(), 0), 999.0)
+	s.attack(0.01)
+	check(hugging.hp == 999.0 and is_equal_approx(on_ring.hp, 999.0 - 7.5), "旋斧只打刀圈上的怪 (1 級 7.5), 貼在身上的打不到")
+	s.evolved["旋斧"] = true
+	s.weapon_cd["旋斧"] = 0.0
+	on_ring.hp = 999.0
+	on_ring.pos = s.hero + Vector2(-s.axe_reach(), 0)
+	s.attack(0.01)
+	check(is_equal_approx(on_ring.hp, 999.0 - 7.5 * 1.5), "風暴斧傷害 x1.5 (現在扣 %.2f)" % (999.0 - on_ring.hp))
+	# 萬雷鏈連打 12 隻; 血鐮一次最多回 5 隻份的血
+	s = fresh()
+	s.weapons = {"連鎖閃電": 1}
+	s.evolved["連鎖閃電"] = true
+	s.hero = s.beast + Vector2(0, 900)
+	line = []
+	for i in 14:
+		line.append(add(s, "重甲", s.hero + Vector2(100.0 + 150.0 * i, 0), 999.0))
+	s.attack(0.01)
+	check(line.filter(func(e) -> bool: return e.hp < 999.0).size() == 12, "萬雷鏈連打 12 隻 (現在 %d 隻)" % line.filter(func(e) -> bool: return e.hp < 999.0).size())
+	s = fresh()
+	s.weapons = {"血鐮": 1}
+	s.hero_hp = 50.0
+	for i in 7:
+		add(s, "重甲", s.hero + Vector2(60, -30 + 10 * i), 999.0)
+	s.attack(0.01)
+	check(s.hero_hp == 55.0, "血鐮一次砍到 7 隻也只回 5 點血 (現在 %.0f)" % s.hero_hp)
+	# 被動: 腳程、磁力、體魄
+	s = fresh()
+	var speed_was := s.hero_speed
+	var magnet_was := s.magnet
+	s.hero_hp = 40.0
+	Levelup.add_passive(s, "腳程")
+	Levelup.add_passive(s, "磁力")
+	Levelup.add_passive(s, "體魄")
+	check(is_equal_approx(s.hero_speed, speed_was * 1.12), "腳程: 移動速度 +12%")
+	check(is_equal_approx(s.magnet, magnet_was + 40.0), "磁力: 撿東西的範圍 +40")
+	check(s.hero_hp == 60.0, "體魄: 上限 +20 的同時現在的血量也 +20")
+	# 英雄: 斜著走不會比較快、離戰車夠近才卸養分、復活回到戰車旁
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 900)
+	var from_at := s.hero
+	HeroRules.move(s, 0.1, Vector2(1, 1))
+	check(is_equal_approx(s.hero.distance_to(from_at), s.hero_speed * 0.1), "斜著走和直著走一樣快 (0.1 秒走了 %.1f)" % s.hero.distance_to(from_at))
+	s = fresh()
+	s.carried = 7
+	s.hero = s.beast + Vector2(0, D.BEAST_REACH + 15.0)
+	HeroRules.move(s, 0.1, Vector2.ZERO)
+	check(s.carried == 7 and s.stored == 0, "離戰車比 %.0f 遠不會卸養分" % D.BEAST_REACH)
+	s.hero = s.beast + Vector2(0, D.BEAST_REACH - 15.0)
+	HeroRules.move(s, 0.1, Vector2.ZERO)
+	check(s.carried == 0 and s.stored == 7, "走到戰車 %.0f 以內, 身上的養分全部交給戰車" % D.BEAST_REACH)
+	s = fresh()
+	s.hero = s.beast + Vector2(900, 900)
+	s.hero_hp = 0.0
+	s.down = 0.05
+	HeroRules.move(s, 0.1, Vector2.ZERO)
+	check(s.hero == s.beast + Vector2(0, 140) and s.hero_hp == s.hero_max and s.guard == D.REVIVE_GUARD, "倒下的時間到: 滿血回到戰車旁, 有幾秒不會受傷")
+	# 採集: 晶簇要敲 1 秒
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 900)
+	s.crystals = [{"pos": s.hero + Vector2(20, 0), "hp": D.CRYSTAL_HP}]
+	Gather.gather(s, 0.5)
+	check(s.crystals.size() == 1 and is_equal_approx(s.crystals[0].hp, D.CRYSTAL_HP - 15.0), "晶簇每秒敲掉 30 (敲 0.5 秒還剩一半)")
+	# 震波: 分裂者裂出來的爬行者也一起清掉
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 900)
+	add(s, "分裂者", s.hero + Vector2(100, 0))
+	Pickups.use(s, "震波")
+	check(s.enemies.is_empty() and s.kills == 3, "震波: 分裂者裂出來的兩隻爬行者也清掉 (場上還剩 %d 隻)" % s.enemies.size())
+	# 救 NPC: 擄人怪第 2 天才出現、破屋沒有看守
+	s = fresh()
+	s.npc_on = true
+	s.step(0.1, Vector2.ZERO)
+	check(s.captor == null and not s.captor_done, "第 1 天沒有擄人怪")
+	s.hero = s.sites[0].pos + Vector2(40, 0)
+	s.step(0.01, Vector2.ZERO)
+	check(s.enemies.is_empty() and not s.sites[0].guarded, "破屋沒有怪看守 (牢籠才有)")
+	# 共鳴: 塔看配對武器裡最強的那把; 隊友走遠就不算
+	s = fresh()
+	s.hero = s.beast
+	s.weapons = {"飛刀": 4, "十字弩": 1}
+	check(is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0 + D.RESONANCE_TOWER * 4), "塔的共鳴看配對武器裡最強的那把 (飛刀 4 級、十字弩 1 級 → 算 4 級)")
+	s.weapons = {}
+	s.add_mates(1)
+	s.mates[0].weapons = {"飛刀": 5}
+	s.mates[0].hero = s.beast + Vector2(0, D.RESONANCE_REACH + 50.0)
+	check(is_equal_approx(Resonance.tower_mul(s, "箭塔"), 1.0), "多人: 帶配對武器的隊友走遠了, 塔就沒有共鳴")
+	# 修補塔沒滿級不補英雄; 聖光沒進化不補英雄, 進化後補血加倍
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("修補塔")
+	s.hero = s.beast
+	s.hero_hp = 10.0
+	s.run_towers(0.1)
+	check(s.hero_hp == 10.0, "修補塔沒滿級只補戰車, 不補英雄")
+	s = fresh()
+	s.weapons = {"聖光": 1}
+	s.hero = s.beast
+	s.hero_hp = 50.0
+	s.beast_hp = 100.0
+	s.attack(0.01)
+	check(s.hero_hp == 50.0 and s.beast_hp == 104.5, "聖光沒進化只補戰車, 不補英雄")
+	s.evolved["聖光"] = true
+	s.weapon_cd["聖光"] = 0.0
+	s.attack(0.01)
+	check(s.beast_hp == 104.5 + 9.0 and s.hero_hp == 59.0, "天使庇護補血加倍 (1 級 9 點), 也補在範圍內的英雄")
+	# 長矛只刺前面; 寒霜減速幾秒、進化後幾乎動不了; 瘴氣沼、流星雨的範圍
+	s = fresh()
+	s.weapons = {"長矛": 1}
+	s.hero = s.beast + Vector2(0, 900)
+	var spear_front := add(s, "重甲", s.hero + Vector2(150, 0), 999.0)
+	var spear_back := add(s, "重甲", s.hero + Vector2(-200, 0), 999.0)
+	s.attack(0.01)
+	check(spear_front.hp < 999.0 and spear_back.hp == 999.0, "長矛只刺前面那一直線, 背後的怪不中")
+	s = fresh()
+	s.weapons = {"寒霜": 1}
+	s.hero = s.beast + Vector2(0, 900)
+	var chilly := add(s, "重甲", s.hero + Vector2(100, 0), 999.0)
+	s.attack(0.01)
+	check(is_equal_approx(chilly.slow, 2.4) and is_equal_approx(chilly.slow_mul, 0.5), "寒霜 1 級: 怪慢一半, 持續 2.4 秒 (每級 +0.4 秒)")
+	s.evolved["寒霜"] = true
+	s.weapon_cd["寒霜"] = 0.0
+	s.attack(0.01)
+	check(is_equal_approx(chilly.slow, 4.0) and is_equal_approx(chilly.slow_mul, 0.15), "冰封: 怪的速度剩 15%, 持續 4 秒")
+	s = fresh()
+	s.weapons = {"毒池": 1}
+	s.evolved["毒池"] = true
+	s.hero = s.beast + Vector2(0, 900)
+	add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
+	s.attack(0.01)
+	check(s.zones.size() == 1 and is_equal_approx(s.zones[0].r, 68.0 * 1.6) and is_equal_approx(s.zones[0].t, 5.0) and is_equal_approx(s.weapon_cd["毒池"], 2.0), "瘴氣沼: 毒池大 1.6 倍、留 5 秒、2 秒放一次")
+	s = fresh()
+	s.weapons = {"隕石": 1}
+	s.evolved["隕石"] = true
+	s.hero = s.beast + Vector2(0, 900)
+	add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
+	s.attack(0.01)
+	check(not s.bursts.is_empty() and is_equal_approx(s.bursts[0][1], 70.0 + 6.0 + 30.0), "流星雨落點半徑比隕石大 30")
+	# 寶箱要走到 CHEST_REACH 以內才會打開
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 900)
+	s.chests = [s.hero + Vector2(D.CHEST_REACH + 10.0, 0)]
+	s.step(0.01, Vector2.ZERO)
+	check(s.chests.size() == 1 and s.loot.is_empty(), "寶箱要走到 %.0f 以內才會打開" % D.CHEST_REACH)
+	# 怪: 咬戰車同時最多 6 隻、精英咬人打折、要貼到身上才咬得到、不追人的怪不追人、治療者不補精英
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 2000)
+	for i in 10:
+		add(s, "爬行者", s.beast + Vector2(20.0 + 20.0 * i, D.WAGON_BODY[0].end.y + D.ENEMIES["爬行者"].size), 999.0)
+	add(s, "攻城蟲", s.beast + Vector2(50, 190), 999.0).cd = 0.0  # 丟石頭的也算在同一個上限裡: 嘴都滿了就輪不到牠
+	Enemies.move(s, 0.1)
+	check(is_equal_approx(s.beast_max - s.beast_hp, D.BEAST_BITERS * D.ENEMIES["爬行者"].hit * 0.1 * D.NIGHT_BITE_START), "10 隻怪貼著戰車、再加一隻攻城蟲, 同時只有 %d 隻打得到 (第 1 晚 0.1 秒該扣 %.2f, 現在扣 %.2f)" % [D.BEAST_BITERS, D.BEAST_BITERS * D.ENEMIES["爬行者"].hit * 0.1 * D.NIGHT_BITE_START, s.beast_max - s.beast_hp])
+	# 多人也是同一個上限: 8 隻貼著車頂, 7 隻歸 1P 那群; 1 隻在 2P 的追擊範圍內、但這一步被擊退到範圍外 (改咬車, 卻算在 2P 那群)
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.clock = 60.0
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.elite_done = true
+	s.events_done = ["包圍", "衝鋒隊"]
+	s.enemies.clear()
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.hero = s.beast + Vector2(-2500, 0)
+	s.mates[0].hero = s.beast + Vector2(120, -82 - 169.5)
+	for n in 8:
+		var mouth := add(s, "爬行者", s.beast + Vector2(40 + 20 * n, -82), 9999.0)
+		mouth.awake = true
+		if mouth.pos.distance_to(s.mates[0].hero) < D.CHASE_RANGE:
+			mouth.kb = Vector2(0, 90)
+	var beast_before := s.beast_hp
+	s.step(1.0 / 30.0, Vector2.ZERO)
+	var mouths: float = (beast_before - s.beast_hp) / (D.ENEMIES["爬行者"].hit / 30.0 * D.NIGHT_BITE_START)
+	check(mouths > D.BEAST_BITERS - 0.01 and mouths < D.BEAST_BITERS + 0.01, "2 人: 有怪這一步被擊退到別群, 咬戰車的還是最多 %d 隻 (咬了 %.2f 口)" % [D.BEAST_BITERS, mouths])
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 900)
+	s.add_elite("重甲", s.hero + Vector2(10, 0))
+	Enemies.move(s, 0.1)
+	check(is_equal_approx(s.hero_max - s.hero_hp, D.ENEMIES["重甲"].hit * D.ELITE_HIT * 0.1), "精英咬人的傷害打 %.1f 折 (0.1 秒該扣 %.2f, 現在扣 %.2f)" % [D.ELITE_HIT * 10.0, D.ENEMIES["重甲"].hit * D.ELITE_HIT * 0.1, s.hero_max - s.hero_hp])
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 900)
+	add(s, "爬行者", s.hero + Vector2(60, 0), 999.0)
+	var charger := add(s, "衝鋒者", s.hero + Vector2(-50, 0), 999.0)
+	Enemies.move(s, 0.1)
+	check(s.hero_hp == s.hero_max, "怪要貼到身上才咬得到 (隔 60 咬不到)")
+	check(charger.pos.distance_to(s.hero) >= 50.0 and charger.pos.distance_to(s.beast) < (s.hero + Vector2(-50, 0)).distance_to(s.beast), "夜晚: 衝鋒者不追人, 就算英雄在旁邊也直衝戰車")
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 2000)
+	var medic := add(s, "治療者", s.beast + Vector2(0, 700), 999.0)
+	medic.cd = 0.0
+	var patient := add(s, "重甲", medic.pos + Vector2(40, 0), 100.0)
+	patient.hp = 50.0
+	s.add_elite("重甲", medic.pos + Vector2(-40, 0))
+	var vip: Sim.Enemy = s.enemies.back()
+	vip.hp = vip.max_hp * 0.5
+	Enemies.move(s, 0.1)
+	check(is_equal_approx(patient.hp, 50.0 + 100.0 * D.HEAL_RATIO) and is_equal_approx(vip.hp, vip.max_hp * 0.5), "治療者一次補一般怪最大血量的 %d%%, 不補精英" % roundi(D.HEAL_RATIO * 100.0))
+	# 吐酸者: 夠近就停下保持距離; 沒在追英雄 (打戰車) 的時候不吐
+	s = fresh()
+	s.night = true
+	s.weapons = {}
+	s.hero = s.beast + Vector2(0, 900)
+	var spitter := add(s, "吐酸者", s.hero + Vector2(100, 0), 999.0)
+	spitter.cd = 5.0
+	Enemies.move(s, 0.1)
+	check(spitter.pos == s.hero + Vector2(100, 0), "吐酸者離英雄夠近就停下保持距離, 不會貼上來")
+	s.enemies.clear()
+	s.hero = s.beast + Vector2(0, 2000)
+	spitter = add(s, "吐酸者", s.beast + Vector2(0, 170), 999.0)
+	spitter.cd = 0.0
+	Enemies.move(s, 0.1)
+	check(s.bolts.is_empty(), "吐酸者沒在追英雄 (去打戰車) 的時候不會吐酸液")
+	# 酸液: 打到人扣血後消失; 打不到倒下的英雄
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 900)
+	acid = Sim.Bolt.new()
+	acid.pos = s.hero
+	s.bolts.append(acid)
+	Enemies.move_bolts(s, 0.1)
+	check(is_equal_approx(s.hero_max - s.hero_hp, D.ENEMIES["吐酸者"].hit) and s.bolts.is_empty(), "酸液打到英雄扣 %.0f 血, 然後消失 (不會連續扣)" % D.ENEMIES["吐酸者"].hit)
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 900)
+	s.down = 3.0
+	acid = Sim.Bolt.new()
+	acid.pos = s.hero
+	s.bolts.append(acid)
+	Enemies.move_bolts(s, 0.1)
+	check(s.hero_hp == s.hero_max and s.bolts.size() == 1, "酸液打不到倒下的英雄")
+	# 擊退: 傷害越高退越遠, 最多 420
+	s = fresh()
+	var pushed := add(s, "重甲", s.beast + Vector2(0, 900), 999.0)
+	s.hurt(pushed, 5.0, pushed.pos + Vector2(-10, 0))
+	check(is_equal_approx(pushed.kb.length(), 170.0), "擊退力道 = 120 + 傷害 x 10 (5 傷害 → 170, 現在 %.0f)" % pushed.kb.length())
+	s.hurt(pushed, 100.0, pushed.pos + Vector2(-10, 0))
+	check(is_equal_approx(pushed.kb.length(), 420.0), "擊退力道最多 420 (現在 %.0f)" % pushed.kb.length())
+	# 夜晚的怪: 每波數量、包圍的數量、沒打倒過頭目不會有角獸
+	s = fresh()
+	s.night = true
+	s.day = 3
+	s.wave_cd = 0.0
+	s.fill_cd = 99.0
+	s.events_done = ["包圍", "衝鋒隊"]
+	Enemies.spawn(s, 0.1)
+	check(s.enemies.size() == D.WAVE_BASE + D.WAVE_GROWTH * 9, "夜晚每波數量 = WAVE_BASE + WAVE_GROWTH x 第幾天的平方 (第 3 晚 %d 隻, 現在 %d 隻)" % [D.WAVE_BASE + D.WAVE_GROWTH * 9, s.enemies.size()])
+	s = fresh()
+	s.night = true
+	s.day = 3
+	s.clock = D.NIGHT_LEN * 2.0 / 3.0 - 0.1
+	s.wave_cd = 99.0
+	s.fill_cd = 99.0
+	Enemies.spawn(s, 0.1)
+	check(s.events_done == ["包圍"] and s.enemies.size() == D.RING_BASE + D.RING_GROWTH * 3 and s.enemies.all(func(e: Sim.Enemy) -> bool: return e.kind == "爬行者"), "包圍: 夜晚過 1/3 時來一圈爬行者, 數量 = RING_BASE + RING_GROWTH x 第幾天 (第 3 晚 %d 隻, 現在 %d 隻)" % [D.RING_BASE + D.RING_GROWTH * 3, s.enemies.size()])
+	s = fresh()
+	s.night = true
+	s.day = 4
+	var horned := 0
+	for i in 300:
+		horned += int(Enemies.night_kind(s) == D.BOSS_MINION)
+	for seed_value in range(1, 21):
+		s.reset(seed_value)
+		s.night = true
+		s.day = 4
+		s.clock = D.NIGHT_LEN / 2.0 - 1.0
+		Enemies.spawn_elite(s)
+		horned += int(s.enemies.back().kind == D.BOSS_MINION)
+	check(horned == 0, "沒打倒過頭目 (威脅 0): 夜晚的怪和精英都不會是角獸 (現在出現 %d 次)" % horned)
+	# 多人: 怪的血量照人數變多、隊友用自己的速度、怪不追倒下的隊友
+	s = fresh()
+	s.add_mates(1)
+	var crawler_hp := add(s, "爬行者", s.beast + Vector2(0, 900)).max_hp
+	var boss_hp := add(s, D.BOSS, s.beast + Vector2(0, -900)).max_hp
+	check(is_equal_approx(crawler_hp, D.ENEMIES["爬行者"].hp * (1.0 + Sim.PARTY_HP)) and is_equal_approx(boss_hp, D.ENEMIES[D.BOSS].hp * (1.0 + Sim.PARTY_HP)), "每多一人, 怪和頭目的血量 +%d%% (2 人: 爬行者 %.1f)" % [roundi(Sim.PARTY_HP * 100.0), crawler_hp])
+	var mate_kind: String = s.mates[0].hero_kind
+	check(mate_kind != s.hero_kind and is_equal_approx(s.mates[0].hero_speed, D.HEROES[mate_kind].speed), "隊友用自己那位英雄的速度 (%s %.0f), 不是 1P 的" % [mate_kind, D.HEROES[mate_kind].speed])
+	s.enemies.clear()
+	s.night = true
+	s.hero = s.beast + Vector2(0, 900)
+	s.mates[0].hero = s.beast + Vector2(0, -900)
+	var hound := add(s, "爬行者", s.mates[0].hero + Vector2(20, 0))
+	check(s.chaser(hound) == 1, "夜晚: 隊友身邊的怪去追隊友")
+	s.mates[0].down = 3.0
+	check(s.chaser(hound) == 0, "夜晚: 隊友倒下了, 身邊的怪不再追他 (改去打戰車)")
+	# 天亮／磁石的吸力幾秒後就停; 泥沼的範圍
+	s = fresh()
+	s.vacuum = 0.05
+	s.step(0.1, Vector2.ZERO)
+	check(s.vacuum == 0.0, "天亮／磁石的吸力時間到就停")
+	s = fresh()
+	s.mud = [s.beast + Vector2(900, 500)]
+	check(Terrain.slow_at(s, s.mud[0] + Vector2(D.MUD_REACH - 10.0, 0)) == D.MUD_SLOW and Terrain.slow_at(s, s.mud[0] + Vector2(D.MUD_REACH + 10.0, 0)) == 1.0, "泥沼半徑 %.0f: 邊緣內側會變慢, 外側不會" % D.MUD_REACH)
+	# 修補塔也吃共鳴 (配血鐮、聖光); 第 1 天白天沒有吐酸者; 倒下的隊友不會擋住別人吸經驗; 血量歸零那一步回復救不回來
+	s = fresh()
+	s.hero = s.slot_pos(0)
+	s.stored = 999
+	s.build("修補塔")
+	s.weapons = {"血鐮": 2}
+	s.weapon_cd["血鐮"] = 99.0
+	s.hero = s.beast
+	s.beast_hp = 100.0
+	s.run_towers(0.1)
+	check(is_equal_approx(s.beast_hp, 100.0 + D.TOWERS["修補塔"].power * (1.0 + D.RESONANCE_TOWER * 2)), "修補塔的回血量也有共鳴加成 (血鐮 2 級 → +6%%, 現在補 %.2f)" % (s.beast_hp - 100.0))
+	var day_spitters := 0
+	for seed_value in range(1, 61):
+		s.reset(seed_value)
+		s.spawn_cd = 0.0
+		Enemies.spawn(s, 0.1)
+		day_spitters += s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.kind == "吐酸者").size()
+	check(day_spitters == 0, "第 1 天白天的怪群沒有吐酸者 (第 2 天起才有; 60 群裡現在有 %d 隻)" % day_spitters)
+	s = fresh()
+	s.add_mates(1)
+	s.crystals = []
+	s.hero = s.beast + Vector2(0, 600)
+	s.magnet = 200.0
+	s.mates[0].hero = s.hero + Vector2(200, 0)
+	s.mates[0].down = 3.0
+	s.orbs = []
+	s.gems = [s.hero + Vector2(150, 0)]  # 離倒下的 2P 比較近 (50), 但他倒下了
+	s.collect(0.1)
+	check(s.gems.size() == 1 and s.gems[0].distance_to(s.hero) < 149.0, "多人: 倒下的隊友不會擋住別人吸經驗")
+	s = fresh()
+	s.hero = s.beast + Vector2(0, 900)
+	s.regen = 5.0
+	s.hero_hp = -0.1
+	HeroRules.move(s, 0.1, Vector2.ZERO)
+	check(s.down == D.HERO_DOWN and s.hero_hp <= 0.0, "血量歸零的那一步, 被動回復不會把人救回來 (照樣倒下)")

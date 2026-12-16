@@ -11,6 +11,7 @@ const Sim := preload("res://sim.gd")
 const Meta := preload("res://logic/meta.gd")
 const Bot := preload("res://tests/bot.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Night := preload("res://view/night.gd")
 
 const SAVE := "user://_test_scene.cfg"
 const DT := 1.0 / 30.0
@@ -150,6 +151,8 @@ func sim_problem(s: Sim) -> String:
 	for e in s.enemies:
 		if not e.pos.is_finite() or is_nan(e.hp) or e.hp <= 0.0:
 			return "%s的位置或血量壞了" % e.kind
+		if e.kind == "竊食蟲" and e.loot > 0:
+			continue  # 偷到養分的竊食蟲會一直往外逃 (每秒 105, 半分鐘多就超過 4000), 不是跑丟; 要不要讓牠逃遠後消失等成員決定
 		if e.pos.distance_to(s.beast) > 4000.0:
 			return "%s離巨獸 %d 遠" % [e.kind, int(e.pos.distance_to(s.beast))]
 	for m in s.mates:
@@ -276,6 +279,75 @@ func split_checks(players: int) -> void:
 	g.fx.hurt_who = 0
 	g.fx.hurt_t = 0.0
 	mate.hero = s.hero + Vector2(60, 0)
+
+
+# 4 人的夜晚: 畫面上的晶簇都分得到光 (原本光源上限 16, 戰車 + 4 人之後只剩 11 個給晶簇, 有爆炸時更少)
+func light_checks() -> void:
+	var s: Sim = g.sim
+	var keep := [s.night, s.clock, s.crystals.duplicate(), s.hero]
+	s.night = true
+	s.clock = 30.0
+	s.hero = s.beast + Vector2(0, 160)
+	for i in s.mates.size():
+		s.mates[i].hero = s.hero + Vector2(60 * (i + 1), 0)
+	s.crystals.clear()
+	# 12 個: 實際玩畫面上最多量到 8 個; 巨獸 1 + 英雄 4 + 閃光最多 6 + 晶簇 12 = 23, 不管當下有幾個爆炸都放得進 24 格
+	for i in 12:
+		s.crystals.append({"pos": s.hero + Vector2(-330 + 60 * i, -220 if i % 2 == 0 else 120), "hp": D.CRYSTAL_HP})
+	await wait_for(func() -> bool: return g.camera.position.distance_to(s.hero) < 200.0)
+	await frames(2)
+	var mat := g.shade.material as ShaderMaterial
+	var count: int = mat.get_shader_parameter("count")
+	var lights: PackedVector2Array = mat.get_shader_parameter("lights")
+	var squash: PackedFloat32Array = mat.get_shader_parameter("squash")
+	var to_screen: Transform2D = g.get_viewport().get_canvas_transform()
+	var lit := 0  # 一顆一顆對: 只數光源總數的話, 剛好有爆炸的閃光也會湊到數
+	for c: Dictionary in s.crystals:
+		var spot: Vector2 = to_screen * ((c.pos as Vector2) + Vector2(0, 16))
+		for i in count:
+			if lights[i].distance_to(spot) < 2.0 and is_equal_approx(squash[i], Night.CRYSTAL_FLAT):
+				lit += 1
+				break
+	check(lit == 12 and count <= Night.LIGHTS, "4 人的夜晚: 畫面上 12 個晶簇每一個都有光 (有光的 %d 個, 光源共 %d 個)" % [lit, count])
+	s.night = keep[0]
+	s.clock = keep[1]
+	s.crystals.assign(keep[2])
+	s.hero = keep[3]
+	await frames(2)
+
+
+# 聲音: 隊友復活也有復活的聲音 (原本只有 1P 有); 剛換曲就要安靜時, 音樂直接淡出, 不會先變大聲
+func sound_checks() -> void:
+	var s: Sim = g.sim
+	var mate: Dictionary = s.mates[0]
+	mate.hero_hp = 0.0
+	mate.down = 0.3
+	await frames(3)
+	g.last_played.erase("revive")
+	await wait_for(func() -> bool: return mate.down <= 0.0)
+	await frames(2)
+	check(mate.down <= 0.0 and g.last_played.has("revive"), "2 人: 隊友復活有復活的聲音")
+	var music: Node = g.music
+	if music.streams.has("day") and music.streams.has("night"):
+		var keep := [music.live, music.on_air.duplicate(), music.gain.duplicate()]
+		music.live = 0
+		music.on_air = ["day", ""]
+		music.gain = [1.0, 0.0]
+		music.tick(0.0, "night", true)  # 白天曲換夜晚曲
+		music.tick(0.5, "night", true)  # 換到一半 (夜晚曲淡入到 1/3) 就結算: 要安靜了
+		var at_cut: float = music.gain[music.live]
+		var quiet_at := -1.0
+		for i in 30:
+			music.tick(0.1, "", true)
+			if quiet_at < 0.0 and music.gain[0] <= 0.0 and music.gain[1] <= 0.0:
+				quiet_at = 0.1 * (i + 1)
+		check(music.live == 1 and at_cut < 0.4 and music.gain[1] <= 0.0 and quiet_at > 0.0 and quiet_at <= 1.1, "剛換曲就要安靜: 新的那首直接淡出, 不會先淡入到最大聲 (%.1f 秒後全靜, 該在 1.1 秒內)" % quiet_at)
+		for p: AudioStreamPlayer in music.players:
+			p.stop()
+		music.live = keep[0]
+		music.on_air = ["", ""]
+		music.gain = [0.0, 0.0]
+	no_errors("聲音")
 
 
 # 結算畫面 → 回城鎮
@@ -407,6 +479,79 @@ func hub_select_with_keys(id: String) -> void:
 			return
 		await key(KEY_RIGHT)
 	check(g.town.near() == id, "王城一覽: 方向鍵可以巡覽到 " + id)
+
+
+# 選取框現在在哪顆按鈕上 (回傳按鈕上的字)
+func held_text() -> String:
+	var held := g.get_viewport().gui_get_focus_owner()
+	return (held as Button).text if held is Button else ""
+
+
+# 把選取框往下移到文字含 label 的按鈕再按確定
+func key_to(label: String) -> void:
+	for i in 12:
+		if held_text().contains(label):
+			break
+		await key(KEY_DOWN)
+	check(held_text().contains(label), "方向鍵走得到「%s」 (停在「%s」)" % [label, held_text()])
+	await key(KEY_ENTER)
+
+
+# 從子頁按返回: 回到進來的那一頁, 選取框回到剛才按的那顆 (不是第一顆)
+func back_focus_tests() -> void:
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "回到城鎮", "王城按 Esc: 主選單, 選取框在第一顆")
+	await key_to("設定")
+	check(page() == "settings", "主選單 → 設定")
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "設定", "設定按返回: 選取框回到「設定」 (在 %s 的「%s」)" % [page(), held_text()])
+	await key(KEY_UP)
+	await key(KEY_UP)
+	check(held_text() == "說明", "主選單往上兩顆是說明 (停在「%s」)" % held_text())
+	await key(KEY_ENTER)
+	check(page() == "help" and held_text() != "", "主選單 → 說明")
+	await key_to("操作和按鍵")
+	check(page() == "controls", "說明 → 操作和按鍵")
+	await key(KEY_ESCAPE)
+	check(page() == "help" and held_text() == "操作和按鍵", "從說明頁進操作和按鍵, 返回是回說明頁, 不是跳回主選單 (在 %s 的「%s」)" % [page(), held_text()])
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "說明", "說明按返回: 回主選單, 選取框在「說明」 (在 %s 的「%s」)" % [page(), held_text()])
+	await key_to("操作和按鍵")
+	await key(KEY_ESCAPE)
+	check(page() == "main" and held_text() == "操作和按鍵", "從主選單直接進操作和按鍵: 返回是回主選單 (在 %s 的「%s」)" % [page(), held_text()])
+	await key(KEY_ESCAPE)
+	check(page() == "town", "主選單按 Esc 回王城")
+	no_errors("返回時的選取框")
+
+
+# 城門: 選取框移到還沒開放的選項上, 那一排底下會寫它是什麼、怎麼開放 (原本只有滑鼠移上去才看得到)
+func gate_explain_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	g.progress = Meta.clean({"bones": 120})
+	await open_page("gate")
+	var menu: Node = g.main_menu
+	var rest := [menu.notes["英雄"].text, menu.notes["難度"].text, menu.notes["地圖"].text]
+	check(rest[0] == D.HEROES["獵人"].note, "城門: 平常英雄那排底下寫現在選的獵人")
+	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次後開放", D.MAPS["黑潮沼澤"].note], 2]]:
+		var hit: Button = null
+		for b: Button in (c[0] as Node).find_children("*", "Button", true, false):
+			if b.text.begins_with(c[1]):
+				hit = b
+		check(hit != null, "城門: 找得到「%s」的按鈕" % c[1])
+		if hit == null:
+			continue
+		hit.grab_focus()
+		await frames(1)
+		var shown: String = menu.notes[c[2]].text
+		check((c[3] as Array).all(func(part: String) -> bool: return shown.contains(part)), "城門: 選取框移到「%s」, 底下寫它是什麼、怎麼開放 (寫的是「%s」)" % [c[1], shown.replace("\n", "／")])
+		await key(KEY_DOWN)
+		check(menu.notes[c[2]].text == rest[c[4]], "城門: 選取框移開「%s」, 說明換回現在選的 (寫的是「%s」)" % [c[1], menu.notes[c[2]].text])
+	check(g.progress.bones == 120 and g.progress.hero == "獵人", "城門: 只是移動選取框, 沒有買也沒有換英雄")
+	await key(KEY_ESCAPE)
+	g.progress = keep
+	g.save_progress()
+	g.town.refresh()
+	no_errors("城門的選項說明")
 
 
 # 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
@@ -611,6 +756,8 @@ func run() -> void:
 	no_errors("空白存檔逛選單")
 	await town_tests()
 	await misbuy_tests()
+	await back_focus_tests()
+	await gate_explain_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)
@@ -643,10 +790,27 @@ func run() -> void:
 	check(g.camera.offset == Vector2.ZERO, "關掉畫面震動: 鏡頭不晃 %s" % [g.camera.offset])
 	await key(KEY_ESCAPE)
 	check(page() == "pause", "設定按 Esc 回暫停 (在 %s)" % page())
+	await key_to("圖鑑")
+	check(page() == "codex", "暫停 → 圖鑑 (用方向鍵)")
+	await key(KEY_ESCAPE)
+	check(page() == "pause" and held_text() == "圖鑑", "圖鑑按返回: 回暫停頁, 選取框在「圖鑑」 (在 %s 的「%s」)" % [page(), held_text()])
 	await key(KEY_ESCAPE)
 	check(page() == "play", "再按 Esc 繼續 (在 %s)" % page())
 	await frames(3)
 	check(s.clock < clock, "繼續後時間前進")
+	# 兩個寶箱疊在一起同時打開、各開到 3 樣: 6 張卡排成兩排, 整個框還在畫面裡 (原本排成一排, 寬 1750, 第 5、6 張在畫面外)
+	for n: int in [4, 6, 8]:
+		s.loot.clear()
+		for i in n:
+			s.loot.append("飛刀 Lv%d" % (i + 2))
+		await wait_for(func() -> bool: return page() == "loot")
+		await frames(2)
+		var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
+		check(page() == "loot" and Rect2(Vector2.ZERO, g.get_viewport_rect().size).encloses(frame), "開寶箱一次 %d 樣: 整個框在畫面內 (%s)" % [n, frame])
+		await wait_for(func() -> bool: return not g.locked())  # 剛跳出來會先鎖一下, 免得正在按的鍵誤收
+		g.take_loot()
+		await frames(2)
+		check(page() == "play" and s.loot.is_empty(), "開寶箱一次 %d 樣: 收下後回到戰鬥" % n)
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(page() == "pause", "視窗失焦自動暫停")
 	g.resume_run()
@@ -736,9 +900,12 @@ func run() -> void:
 	g.sim.chests.append(g.sim.hero)
 	await frames(3)
 	check(not g.sim.loot.is_empty() and g.loot_at > 0 and page() == "play", "開箱先等一下才跳畫面")
+	g.tips.showing = "夜晚"  # 上一局的提示講到一半就放棄
+	g.tips.left = 6.9
 	g.quit_run()
 	await leave_town("獵人", "普通", D.MAP, 1)
 	check(g.loot_at == 0 and g.sim.loot.is_empty(), "新的一局不會留著上一局沒開完的寶箱")
+	check(g.tips.showing != "夜晚", "新的一局開頭不會還寫著上一局講到一半的提示 (寫著「%s」)" % g.tips.text())
 	g.quit_run()
 	no_errors("每種英雄、地圖、難度各一段")
 
@@ -791,17 +958,44 @@ func run() -> void:
 			offered += int(not s.offer(p).is_empty())
 		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
 		await split_checks(players)
+		if players == 2:
+			await sound_checks()
+		if players == 4:
+			await light_checks()
 		await play(240.0, 20, true)
 		var chosen := 0
 		for m in s.mates:
 			chosen += int(m.weapons.size() + m.passives.size() > 1)
 		check(chosen == players - 1, "%d 人: 每位隊友都選到升級" % players)
+		for who in players:  # 每個人武器、被動都裝滿, 還各有一把能進化: 暫停頁最高的情況
+			s.swap(who)
+			s.weapons = {}
+			s.passives = {}
+			for w: String in D.EVOLVE_WITH.keys().slice(who, who + s.weapon_slots):
+				s.weapons[w] = D.WEAPON_MAX_LV
+			s.passives[D.EVOLVE_WITH[s.weapons.keys()[0]]] = 1
+			for skill: String in D.PASSIVES:
+				if s.passives.size() < D.PASSIVE_SLOTS:
+					s.passives[skill] = 1
+			s.swap(who)
 		await key(KEY_ESCAPE)
 		await frames(2)
 		var hp_rows := 0
 		for label: Label in g.main_menu.pause_build.find_children("*", "Label", true, false):
 			hp_rows += int(label.text.contains("P 血量"))
 		check(page() == "pause" and hp_rows == players, "%d 人: 暫停頁每人一行能力 (%d 行)" % [players, hp_rows])
+		var screen := Rect2(Vector2.ZERO, g.get_viewport_rect().size)
+		var cut: Array = []
+		for b: Button in g.main_menu.pages["pause"].find_children("*", "Button", true, false):
+			if not screen.encloses(b.get_global_rect()):
+				cut.append(b.text)
+		var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
+		check(cut.is_empty() and screen.encloses(frame), "%d 人: 配置全滿時暫停頁還在畫面內, 每顆按鈕都按得到 (外框 %s, 被切到的 %s)" % [players, frame, cut])
+		var reached := {held_text(): true}
+		for code: int in [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_DOWN, KEY_RIGHT] if players >= 3 else [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
+			await key(code)
+			reached[held_text()] = true
+		check(reached.size() == 6 and not reached.has(""), "%d 人: 暫停頁 6 顆按鈕用方向鍵都走得到 (走到 %s)" % [players, reached.keys()])
 		g.resume_run()
 		await frames(2)
 		s.beast_hp = 0.0
