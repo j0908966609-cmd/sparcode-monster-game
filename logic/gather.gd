@@ -82,14 +82,23 @@ static func load_cargo(s: Sim, wood: int, stone: int) -> void:
 		s.alert_t = D.ALERT_TIME
 
 
-# 多人: 這一點離現在這位玩家最近 (倒下的人不算)。經驗和養分只讓最近的那位吸,
+# 多人: 這一點離現在這位玩家最近 (倒下的人、吸不到這一點的人不算)。經驗和養分只讓最近的那位吸,
 # 不然兩人都在吸的時候, 同一顆這一幀往 1P 飛、下一幀往 2P 飛, 在兩人中間來回抖
-static func mine(s: Sim, p: Vector2) -> bool:
+# gem: 這一點是經驗 (多了磁石和「守在戰車旁」兩種吸法), 不是養分
+static func mine(s: Sim, p: Vector2, gem := false) -> bool:
 	var d := s.hero.distance_squared_to(p)
 	for m in s.mates:
-		if m.down <= 0.0 and (m.hero as Vector2).distance_squared_to(p) < d:
+		var at: Vector2 = m.hero
+		if m.down <= 0.0 and at.distance_squared_to(p) < d and pulls(s, at, m.magnet, p, gem):
 			return false
 	return true
+
+
+# 站在 at、撿東西範圍 magnet 的玩家吸不吸得到 p: 比較近但吸不到的人不該擋住吸得到的人 (那一顆會卡在原地)
+static func pulls(s: Sim, at: Vector2, magnet: float, p: Vector2, gem: bool) -> bool:
+	if at.distance_to(p) < magnet:
+		return true
+	return gem and (s.vacuum > 0.0 or (at.distance_to(s.beast) < D.BEAST_REACH and p.distance_to(s.beast) < D.BEAST_PULL))
 
 
 static func collect(s: Sim, delta: float) -> void:
@@ -99,7 +108,7 @@ static func collect(s: Sim, delta: float) -> void:
 	var solo := s.mates.is_empty()
 	for g in s.gems:
 		var p := g
-		if not solo and not mine(s, p):
+		if not solo and not mine(s, p, true):
 			pass  # 別人比較近, 讓他吸
 		elif s.vacuum > 0.0:
 			p = p.move_toward(s.hero, 1100 * delta)
@@ -120,9 +129,11 @@ static func collect(s: Sim, delta: float) -> void:
 		if s.hero.distance_to(p) < 16:
 			s.carried += 1
 			s.sounds.append("orb")
+			s.got.append(["orb", s.hero])
 		else:
 			keep_orbs.append(p)
 	s.orbs = keep_orbs
 	if got_xp > 0:
 		s.sounds.append("gem")
+		s.got.append(["gem", s.hero])
 		Levelup.gain(s, got_xp)

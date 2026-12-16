@@ -22,6 +22,7 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 		s.stored += s.carried
 		s.carried = 0
 		s.sounds.append("store")
+		s.got.append(["store", s.hero])
 	if s.hero_hp <= 0.0:
 		s.down = D.HERO_DOWN
 		s.carried = s.carried / 2  # 倒下掉一半
