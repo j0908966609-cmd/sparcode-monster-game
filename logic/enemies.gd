@@ -6,6 +6,7 @@ const Sim := preload("res://sim.gd")
 const Hero := preload("res://logic/hero.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Pickups := preload("res://logic/pickups.gd")
+const Trig := preload("res://logic/trig.gd")
 
 
 static func is_boss(kind: String) -> bool:
@@ -46,7 +47,7 @@ static func spawn_elite(s: Sim) -> void:
 	if s.night:
 		if s.clock > D.NIGHT_LEN / 2.0:
 			return
-		add_elite(s, kind, unseen(s, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * 700))
+		add_elite(s, kind, unseen(s, s.beast + Trig.from_angle(s.rng.randf() * TAU) * 700))
 	else:
 		if s.day < 2 or s.rest > 0.0 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
 			return
@@ -65,7 +66,7 @@ static func spawn(s: Sim, delta: float) -> void:
 		var side := s.rng.randf() * TAU  # 每一波從一個方向湧來
 		var count := roundi((D.WAVE_BASE + s.day * s.day * D.WAVE_GROWTH) * D.DIFFICULTIES[s.difficulty].count * s.party_count)
 		for i in count:
-			var at := unseen(s, s.beast + Vector2.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800))
+			var at := unseen(s, s.beast + Trig.from_angle(side + s.rng.randf_range(-0.6, 0.6)) * s.rng.randf_range(650, 800))
 			add(s, night_kind(s), at)
 	else:
 		if s.rest > 0.0:  # D-038 休整時不生新怪
@@ -79,7 +80,7 @@ static func spawn(s: Sim, delta: float) -> void:
 		var at := unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH)))
 		var spitter := s.rng.randf() < 0.2 and s.day >= 2  # 每群最多 1 隻吐酸者
 		for i in D.DAY_PACK_BASE + s.day:
-			var off := Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, D.DAY_PACK_SPREAD) if i > 0 else Vector2.ZERO
+			var off := Trig.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, D.DAY_PACK_SPREAD) if i > 0 else Vector2.ZERO
 			add(s, "吐酸者" if spitter and i == 0 else "爬行者", at + off)
 
 
@@ -149,7 +150,7 @@ static func fill(s: Sim, delta: float) -> void:
 	if s.fill_cd > 0.0 or s.enemies.size() >= night_min(s):
 		return
 	s.fill_cd = D.NIGHT_FILL_EVERY
-	add(s, night_kind(s), unseen(s, s.beast + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(650, 800)))
+	add(s, night_kind(s), unseen(s, s.beast + Trig.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(650, 800)))
 
 
 # 夜晚事件, 每晚各一次: 過 1/3 時「包圍」, 第 CHARGE_FROM_DAY 天起過 2/3 時再加「衝鋒隊」
@@ -160,12 +161,12 @@ static func night_events(s: Sim) -> void:
 		var count: int = D.RING_BASE + D.RING_GROWTH * s.day
 		var turn := s.rng.randf() * TAU
 		for i in count:  # 一圈爬行者同時從四面八方出現
-			add(s, "爬行者", unseen(s, s.beast + Vector2.from_angle(turn + TAU * i / count) * D.RING_REACH))
+			add(s, "爬行者", unseen(s, s.beast + Trig.from_angle(turn + TAU * i / count) * D.RING_REACH))
 		announce(s, "包圍！")
 	if s.day >= D.CHARGE_FROM_DAY and passed >= D.NIGHT_LEN * 2.0 / 3.0 and not s.events_done.has("衝鋒隊"):
 		s.events_done.append("衝鋒隊")
 		var count: int = D.CHARGE_BASE + D.CHARGE_GROWTH * s.day
-		var side := Vector2.from_angle(s.rng.randf() * TAU)
+		var side := Trig.from_angle(s.rng.randf() * TAU)
 		for i in count:  # 一排衝鋒者從同一側衝過來
 			add(s, "衝鋒者", unseen(s, s.beast + side * D.RING_REACH + side.orthogonal() * (i - (count - 1) / 2.0) * 36.0))
 		announce(s, "衝鋒隊！")
@@ -248,7 +249,7 @@ static func move(s: Sim, delta: float) -> void:
 		var dir := e.pos.direction_to(aim)
 		if e.kind == "飛蝠":
 			e.cd += delta
-			dir = dir.rotated(sin(e.cd * 5.0) * 0.6)  # 左右晃著飛
+			dir = Trig.rotated(dir, sin(e.cd * 5.0) * 0.6)  # 左右晃著飛
 		if not chase and e.pos.distance_to(aim) <= speed * delta:
 			e.pos = aim  # 貼到車身邊緣就停, 不走進去
 		else:
@@ -327,14 +328,14 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 	if e.kind == "深淵母巢":
 		e.cd = D.BROOD_EVERY
 		for i in D.BROOD_COUNT:
-			add(s, "爬行者", e.pos + Vector2.from_angle(TAU * i / D.BROOD_COUNT) * 50.0)
+			add(s, "爬行者", e.pos + Trig.from_angle(TAU * i / D.BROOD_COUNT) * 50.0)
 		s.bursts.append([e.pos, 70.0, Color(0.5, 0.3, 0.6)])
 	else:
 		e.cd = D.RING_EVERY
 		for i in D.RING_BOLTS:
 			var b := Sim.Bolt.new()
 			b.pos = e.pos
-			b.vel = Vector2.from_angle(TAU * i / D.RING_BOLTS + s.rng.randf()) * 170.0
+			b.vel = Trig.from_angle(TAU * i / D.RING_BOLTS + s.rng.randf()) * 170.0
 			s.bolts.append(b)
 	s.sounds.append("ring")
 
@@ -402,7 +403,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null) -> void:
 			for i in D.POD_BOLTS:
 				var b := Sim.Bolt.new()
 				b.pos = e.pos
-				b.vel = Vector2.from_angle(TAU * i / D.POD_BOLTS) * 150.0
+				b.vel = Trig.from_angle(TAU * i / D.POD_BOLTS) * 150.0
 				s.bolts.append(b)
 		if is_boss(e.kind):
 			s.boss_killed = true

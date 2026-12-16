@@ -6,6 +6,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Gather := preload("res://logic/gather.gd")
+const Trig := preload("res://logic/trig.gd")
 const Sim := preload("res://sim.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
@@ -52,7 +53,7 @@ static func sites(s: Sim, delta: float) -> void:
 			if site.kind == "牢籠" and not site.guarded and helper.distance_to(site.pos) < D.GUARD_WAKE:
 				site.guarded = true
 				for i in D.GUARD_BASE + s.day:
-					Enemies.add(s, "爬行者" if i % 3 else "重甲", site.pos + Vector2.from_angle(TAU * i / (D.GUARD_BASE + s.day)) * 140.0)
+					Enemies.add(s, "爬行者" if i % 3 else "重甲", site.pos + Trig.from_angle(TAU * i / (D.GUARD_BASE + s.day)) * 140.0)
 			var near: bool = helper.distance_to(site.pos) < D.FREE_REACH
 			site.t = minf(D.FREE_TIME, site.t + delta) if near else maxf(0.0, site.t - delta * 0.5)
 			if site.t >= D.FREE_TIME:

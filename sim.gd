@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Hero := preload("res://logic/hero.gd")
+const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
@@ -353,7 +354,7 @@ func dusk() -> void:
 	fill_cd = 0.0
 	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
-		Enemies.add(self, boss_kind, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
+		Enemies.add(self, boss_kind, beast + Trig.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("boss")
 
 
@@ -503,7 +504,7 @@ func add_mates(n: int) -> void:
 		var m := {}
 		for k in MATE_KEYS:
 			m[k] = get(k)
-		m.hero = hero + Vector2.from_angle(TAU * p / (n + 1)) * 60.0
+		m.hero = hero + Trig.from_angle(TAU * p / (n + 1)) * 60.0
 		m.hero_kind = kind
 		m.actor = p
 		m.hero_max = hero_max - D.HEROES[hero_kind].hp + D.HEROES[kind].hp  # 保留堅韌加的血量

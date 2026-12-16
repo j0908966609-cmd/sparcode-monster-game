@@ -1604,9 +1604,29 @@ func _initialize() -> void:
 	codex_tests()
 	best_tests()
 	mate_pickup_tests()
+	trig_tests()
 	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
+
+
+# logic/trig.gd 的 sin/cos 在每台電腦都要算出一模一樣的位元 (不然同一個種子在 Mac、Windows、Linux 會跑出不同的模擬)。
+# 這裡紅燈 = trig.gd 被改到或這台電腦算錯; 這裡綠燈但下面的指紋紅燈 = 模擬裡還有別的地方用到作業系統的數學函式
+func trig_tests() -> void:
+	var Trig := load("res://logic/trig.gd")
+	var out := PackedFloat32Array()
+	for i in 6000:
+		var a: Vector2 = Trig.from_angle((i - 3000) * 0.37)  # 大角度、負角度
+		var b: Vector2 = Trig.from_angle((i - 3000) * 0.0005)  # 小角度
+		var c: Vector2 = Trig.rotated(Vector2(i * 0.5 - 300.0, 7.25), i * 0.011)
+		out.append_array([a.x, a.y, b.x, b.y, c.x, c.y])
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(out.to_byte_array())
+	var got := h.finish().hex_encode()
+	check(got == "0b279a6f58a9fb83b9b6483c78fbd2b7", "logic/trig.gd 算出來的 sin/cos 和記錄的不一樣: 現在 %s" % got)
+	check(Trig.from_angle(0.0) == Vector2.RIGHT and Trig.rotated(Vector2(3, 4), 0.0) == Vector2(3, 4), "角度 0 不能轉")
+	check(Trig.from_angle(1.0).distance_to(Vector2.from_angle(1.0)) < 1e-6 and Trig.rotated(Vector2(3, 4), 2.5).distance_to(Vector2(3, 4).rotated(2.5)) < 1e-5, "trig.gd 和引擎的 from_angle / rotated 要幾乎一樣")
 
 
 # 加速遊戲邏輯不能改到結果: 固定情境每一步的狀態都要和優化前一樣 (細節和怎麼更新見 tests/perf_golden.gd)
