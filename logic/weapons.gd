@@ -232,7 +232,7 @@ static func scythe(s: Sim, w: String, lv: int) -> void:
 	var hit := 0
 	for e in s.enemies.duplicate():
 		var off: Vector2 = e.pos - s.hero
-		if off.length() < reach and (big or absf(aim.angle_to(off)) < PI / 3.0):
+		if off.length() < reach and (big or aim == Vector2.ZERO or aim.dot(off) >= off.length() * 0.5):  # 前方左右各 60 度 (cos 60° = 0.5)。用內積比, 不用 angle_to(): 那是作業系統的 atan2, 各平台可能差最後一位
 			Enemies.hurt(s, e, (8.0 + 3.0 * (lv - 1)) * power_of(s, w), s.hero)
 			hit += 1
 	if s.hero_hp > 0.0:
