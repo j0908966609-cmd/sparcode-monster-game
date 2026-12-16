@@ -173,6 +173,22 @@ static func mound(g: Game, p: Vector2, size: float, alpha: float) -> void:
 	oval(g, p + Vector2(-size * 0.2 - shake, size * 0.15), size * 0.3, size * 0.16, Color(0.64, 0.48, 0.3, alpha))
 
 
+# 牠現在往哪裡去, 圖就朝哪邊。和 logic/enemies.gd move() 同一套規則 (那邊改了這裡要跟著改):
+# 夜晚「會追的種類」英雄夠近才追 (飛蝠看得比較遠), 白天醒著的怪不分種類打比較近的那個; 倒下的人不追; 偷到養分的竊食蟲往反方向逃
+static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
+	var who := sim.chaser(e) if sim.party() > 1 else 0  # 多人: 牠追的是哪一位, 就朝那一位
+	var chased: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
+	var p := e.pos
+	if e.kind == "竊食蟲" and e.loot > 0:
+		return p + (p - chased)
+	if (sim.down if who == 0 else sim.mates[who - 1].down) > 0.0:
+		return sim.beast
+	var far := p.distance_to(chased)
+	if sim.night:
+		return chased if chaser and far < (D.FLYER_CHASE if e.kind == "飛蝠" else D.CHASE_RANGE) else sim.beast
+	return chased if far < p.distance_to(sim.beast) else sim.beast
+
+
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
 static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> void:
 	var sim := g.sim
@@ -186,9 +202,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var px: float = base.y  # 高
 	var pw: float = base.x  # 寬
 	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
-	var who := sim.chaser(e) if sim.party() > 1 else 0  # 多人: 牠追的是哪一位, 就朝那一位
-	var chased: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
-	var goal := chased if l.chase and p.distance_squared_to(chased) < D.CHASE_RANGE * D.CHASE_RANGE else sim.beast
+	var goal := heading(sim, e, l.chase)
 	var flip := goal.x < p.x
 	var feet := p + Vector2(0, px * 0.5)
 	var w := pw
