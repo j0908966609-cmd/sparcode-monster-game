@@ -11,6 +11,7 @@ const UI := preload("res://view/ui.gd")
 const Codex := preload("res://view/codex.gd")
 const Hud := preload("res://view/hud.gd")
 const Weapons := preload("res://logic/weapons.gd")
+const Units := preload("res://view/units.gd")
 
 
 static func fresh() -> Sim:
@@ -20,7 +21,44 @@ static func fresh() -> Sim:
 	return s
 
 
+# 把一隻怪放在英雄和戰車之間的某個情況下, 走一小步: 回傳 [畫面上牠朝左嗎, 牠實際往左走嗎]
+static func faces(night: bool, kind: String, hero_off: Vector2, down := 0.0, loot := 0) -> Array:
+	var s := fresh()
+	s.night = night
+	s.clock = 30.0
+	s.wave_cd = 999.0
+	s.spawn_cd = 999.0
+	s.weapons = {}
+	var at := s.beast + Vector2(-600, 300)  # 戰車在牠的右上
+	s.hero = at + hero_off
+	s.down = down
+	s.add_enemy(kind, at)
+	var e: Sim.Enemy = s.enemies[-1]
+	e.awake = true
+	e.loot = loot
+	var left: bool = Units.heading(s, e, D.ENEMIES[kind].chase).x < e.pos.x
+	s.step(1.0 / 30.0, Vector2.ZERO)
+	return [left, e.pos.x < at.x, absf(e.pos.x - at.x) > 0.01]
+
+
+static func facing_tests(check: Callable) -> void:
+	# 怪的圖朝哪邊 = 牠實際往哪邊走 (英雄都擺在牠左邊, 戰車在右邊)
+	for c: Array in [
+		["白天不追人的重甲, 英雄比戰車近: 往英雄走", false, "重甲", Vector2(-120, 0), 0.0, 0],
+		["白天的爬行者, 英雄在追的距離外但比戰車近: 往英雄走", false, "爬行者", Vector2(-300, 0), 0.0, 0],
+		["夜晚的飛蝠, 英雄在 300 外: 還是追", true, "飛蝠", Vector2(-300, 0), 0.0, 0],
+		["夜晚的爬行者, 英雄在 300 外: 去咬戰車", true, "爬行者", Vector2(-300, 0), 0.0, 0],
+		["夜晚的爬行者, 英雄很近: 追英雄", true, "爬行者", Vector2(-100, 0), 0.0, 0],
+		["夜晚不追人的重甲, 英雄很近: 去咬戰車", true, "重甲", Vector2(-100, 0), 0.0, 0],
+		["夜晚英雄倒在旁邊: 去咬戰車", true, "爬行者", Vector2(-100, 0), 5.0, 0],
+		["偷到養分的竊食蟲: 往英雄的反方向逃", true, "竊食蟲", Vector2(-100, 0), 0.0, 3],
+	]:
+		var r: Array = faces(c[1], c[2], c[3], c[4], c[5])
+		check.call(r[2] and r[0] == r[1], "怪的朝向: %s (圖朝%s, 實際往%s走%s)" % [c[0], "左" if r[0] else "右", "左" if r[1] else "右", "" if r[2] else ", 沒有動"])
+
+
 static func run(check: Callable) -> void:
+	facing_tests(check)
 	# 新手提示: 照順序、符合條件才講、講過不再講
 	var s := fresh()
 	check.call(Tips.due(s, []) == "移動", "新手提示: 開局先講怎麼移動")
