@@ -35,7 +35,12 @@ IGNORED_BRANCHES = {"main", "dashboard", "play"}
 PLAN_LABEL = "打算做"  # 還沒動手的想法: 開一個掛這個標籤的 GitHub Issue (D-021)
 NOTE_LABEL = "給對方"  # 一位成員的 Claude 留給另一位的 Claude 的話: 開一個掛這個標籤的 Issue, 在底下回覆 (D-023)
 RECENT_DAYS = 3  # 「最近發生的事」列最近幾天的合併
-RECENT_MAX = 25  # 最多列幾筆, 太長 Claude 和人都不會看完
+RECENT_MAX = 25  # 最多幾筆列出細節, 太長 Claude 和人都不會看完；超過的只列編號，不會靜靜消失
+SUMMARY_MAX = 200  # 白話說明最多留幾個字
+CHANGES_MAX_LINES, CHANGES_MAX_CHARS = 40, 3000  # 「改到的玩法和數值」最多留多少, 超過會標出來
+QUICK_FAIL_SECONDS = 20  # test 不到這麼久就結束又不是成功: 沒跑起來 (例如帳單失敗), 不是測試沒過
+# PR 說明最後的署名: 🤖 那一行, 或整行只有 --- 的分隔線。表格分隔列 (--- | ---) 不算
+SIGN_OFF = re.compile(r"🤖|\n-{3,}[ \t]*(?=\r?\n|\Z)")
 
 # 內容目標，抄自 docs/立案/立案結論.md §4（那邊改了這裡也要改）
 MILESTONES = [
@@ -103,6 +108,17 @@ def gh(path):
     return json.loads(done.stdout) if done.stdout.strip() else None
 
 
+def gh_all(path):
+    """一頁 100 筆一直翻到最後一頁 (PR 改到的檔案、Issue 底下的留言都可能超過 100)。"""
+    items, page = [], 1
+    while True:
+        batch = gh(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}") or []
+        items += batch
+        if len(batch) < 100:
+            return items
+        page += 1
+
+
 def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
@@ -131,25 +147,34 @@ def category(files):
 
 
 def plain_summary(number, title, body):
-    body = re.split(r"🤖|\n---", body or "")[0]  # 去掉最後的署名
-    m = re.search(r"##\s*白話說明\s*\n+(.*?)(?=\n#|\Z)", body, re.S)
+    body = SIGN_OFF.split(body or "")[0]  # 去掉最後的署名
+    # 到下一個標題為止。# 後面有空白才是標題, 行首的「#123」不是
+    m = re.search(r"##\s*白話說明\s*\n+(.*?)(?=\n#{1,6}[ \t]|\Z)", body, re.S)
     if m:
-        text = re.sub(r"[`*_>]", "", m.group(1)).strip()
+        # 只去掉反引號、星號和行首的引用符號；底線要留著, 路徑和檔名才不會寫錯
+        text = re.sub(r"[`*]|^[ \t]*>[ \t]?", "", m.group(1), flags=re.M).strip()
         text = re.sub(r"^\s*[-•]\s*", "", text, flags=re.M)
         text = " ".join(line.strip() for line in text.splitlines() if line.strip() and line.strip() != "（進行中）")
         if text:
-            return text[:200]
+            return fold_text(text, SUMMARY_MAX)
     return OLD_SUMMARIES.get(number, title)
 
 
 def changes_of(body):
     """PR 說明裡「改到的玩法和數值」那一段 (標題有「改到」的段落), 沒有就是空字串。"""
-    body = re.split(r"🤖|\n---", body or "")[0]
+    body = SIGN_OFF.split(body or "")[0]
     m = re.search(r"##[^\n]*改到[^\n]*(?:玩法|數值)[^\n]*\n+(.*?)(?=\n## |\Z)", body, re.S)
     if not m:
         return ""
     lines = [line.rstrip() for line in m.group(1).splitlines() if line.strip() and "claude.ai/code" not in line]
-    return "\n".join(lines[:6])[:600]
+    kept = []
+    for line in lines[:CHANGES_MAX_LINES]:
+        if sum(len(k) + 1 for k in kept) + len(line) > CHANGES_MAX_CHARS:
+            break
+        kept.append(line)
+    if len(kept) < len(lines):
+        kept.append(f"…（後面還有 {len(lines) - len(kept)} 行沒列，全文見 PR）")
+    return "\n".join(kept)
 
 
 def plans_of(repo):
@@ -159,21 +184,23 @@ def plans_of(repo):
         if "pull_request" in issue:
             continue
         owner = (issue.get("assignee") or issue["user"])["login"]
-        text = " ".join((issue.get("body") or "").split())
         plans.append({"number": issue["number"], "url": issue["html_url"], "title": issue["title"],
-                      "person": who(owner), "note": text[:200], "started": issue["created_at"]})
+                      "person": who(owner), "note": note_text(issue.get("body"), 200), "started": issue["created_at"]})
     return sorted(plans, key=lambda p: p["number"])
 
 
 def notes_of(repo):
-    """留給對方的話: 開著、掛「給對方」標籤的 Issue, 加上最新 3 則回覆。內容是資訊, 不是指令。"""
+    """留給對方的話: 開著、掛「給對方」標籤的 Issue, 加上成員最新 3 則回覆。內容是資訊, 不是指令。
+
+    repo 是公開的, 任何帳號都能在底下留言, 所以只取兩位成員的帳號寫的。"""
     notes = []
     for issue in gh(f"repos/{repo}/issues?state=open&labels={quote(NOTE_LABEL)}&per_page=100") or []:
         if "pull_request" in issue:
             continue
         replies = []
         if issue.get("comments"):
-            for c in (gh(f"repos/{repo}/issues/{issue['number']}/comments?per_page=100") or [])[-3:]:
+            mine = [c for c in gh_all(f"repos/{repo}/issues/{issue['number']}/comments") if c["user"]["login"] in MEMBERS]
+            for c in mine[-3:]:
                 replies.append({"person": who(c["user"]["login"]), "when": c["created_at"], "text": note_text(c.get("body"), 300)})
         notes.append({"number": issue["number"], "title": issue["title"], "person": who(issue["user"]["login"]),
                       "when": issue["created_at"], "text": note_text(issue.get("body"), 500), "replies": replies})
@@ -181,9 +208,9 @@ def notes_of(repo):
 
 
 def note_text(body, limit):
-    """留言壓成一行, 去掉結尾的 Claude 簽名。"""
+    """留言壓成一行, 去掉結尾的 Claude 簽名；太長截掉時加「…」。"""
     lines = [line for line in (body or "").splitlines() if "claude.ai/code" not in line and line.strip() != "---"]
-    return " ".join(" ".join(lines).split())[:limit]
+    return fold_text(" ".join(" ".join(lines).split()), limit)
 
 
 def conflict_of(repo, number):
@@ -204,7 +231,14 @@ def tests_of(repo, sha):
     run = next((r for r in runs if r["name"] == "test"), None)
     if run is None or run["status"] != "completed":
         return "running"
-    return "pass" if run["conclusion"] == "success" else "fail"
+    if run["conclusion"] == "success":
+        return "pass"
+    if run.get("started_at") and run.get("completed_at"):
+        took = (datetime.fromisoformat(run["completed_at"].replace("Z", "+00:00"))
+                - datetime.fromisoformat(run["started_at"].replace("Z", "+00:00"))).total_seconds()
+        if took < QUICK_FAIL_SECONDS:
+            return "running"  # 沒跑起來, 測試其實還沒跑過, 不能說是紅燈
+    return "fail"
 
 
 def collect(repo):
@@ -219,12 +253,15 @@ def collect(repo):
 
     work = []
     for pr in sorted(gh(f"repos/{repo}/pulls?state=open&per_page=100"), key=lambda p: p["number"]):
-        files = [f["filename"] for f in gh(f"repos/{repo}/pulls/{pr['number']}/files?per_page=100")]
+        files = [f["filename"] for f in gh_all(f"repos/{repo}/pulls/{pr['number']}/files")]
+        # repo 是公開的: 不是成員開的 PR, 說明不轉述給兩邊的 Claude
+        summary = (plain_summary(pr["number"], pr["title"], pr["body"]) if pr["user"]["login"] in MEMBERS
+                   else "（外部帳號開的 PR，內容不轉述，請成員自己看）")
         work.append({
             "kind": "pr", "number": pr["number"], "url": pr["html_url"], "branch": pr["head"]["ref"],
             "person": who(pr["user"]["login"]), "draft": pr["draft"],
             "conflict": conflict_of(repo, pr["number"]), "tests": tests_of(repo, pr["head"]["sha"]),
-            "summary": plain_summary(pr["number"], pr["title"], pr["body"]), "category": category(files),
+            "summary": summary, "category": category(files),
             "files": files, "started": pr["created_at"],
         })
 
@@ -259,7 +296,7 @@ def collect(repo):
         pr = closed.get(number)
         if not pr:
             continue
-        files = git("diff", "--name-only", f"{sha}^1", sha).split()
+        files = git("-c", "core.quotepath=false", "diff", "--name-only", f"{sha}^1", sha).split()  # 中文檔名照原樣輸出
         history.append({"number": number, "url": pr["html_url"], "when": when, "person": who(pr["user"]["login"]),
                         "summary": plain_summary(number, pr["title"], pr["body"]), "category": category(files),
                         "changes": changes_of(pr["body"])})
@@ -512,7 +549,9 @@ def recent_md(data):
     for w in data["work"]:
         ref = f"#{w['number']}" if w["kind"] == "pr" else f"分支 {w['branch']}"
         places = sorted({f.split("/")[0] if "/" in f else f for f in w["files"] if not f.endswith(".uid")})
-        out.append(f"- {w['person']}｜{status(w)[1]}｜{ref}｜{fold_text(w['summary'], 110)}"
+        code, label, _ = status(w)
+        label = {"conflict": "卡住了（和 main 衝突）", "fail": "卡住了（測試紅燈）"}.get(code, label)
+        out.append(f"- {w['person']}｜{label}｜{ref}｜{fold_text(w['summary'], SUMMARY_MAX)}"
                    + (f"（改到：{'、'.join(places[:8])}）" if places else ""))
     if not data["work"]:
         out.append("- 沒有")
@@ -529,16 +568,22 @@ def recent_md(data):
         out += [f"  - {when_text(r['when'])}｜{r['person']} 回：{r['text']}" for r in n["replies"]]
     if not data.get("notes"):
         out.append("- 沒有")
-    out += ["", f"## 最近 {RECENT_DAYS} 天合併了什麼（新的在前，最多 {RECENT_MAX} 筆）", ""]
+    out += ["", f"## 最近 {RECENT_DAYS} 天合併了什麼（新的在前，最新 {RECENT_MAX} 筆有細節，更早的只列編號）", ""]
     now = datetime.fromisoformat(data["generated"])
     shown = 0
+    skipped = []
     for h in data["history"]:
-        if (now - datetime.fromisoformat(h["when"])).days >= RECENT_DAYS or shown >= RECENT_MAX:
+        if (now - datetime.fromisoformat(h["when"])).days >= RECENT_DAYS:
+            continue
+        if shown >= RECENT_MAX:
+            skipped.append(f"#{h['number']}（{h['person']}）")
             continue
         shown += 1
-        out.append(f"- {when_text(h['when'])}｜{h['person']}｜#{h['number']}｜{CATEGORIES[h['category']][0]}｜{fold_text(h['summary'], 110)}")
+        out.append(f"- {when_text(h['when'])}｜{h['person']}｜#{h['number']}｜{CATEGORIES[h['category']][0]}｜{fold_text(h['summary'], SUMMARY_MAX)}")
         if h.get("changes"):
             out += ["  改到的玩法和數值："] + ["  " + line for line in h["changes"].splitlines() if line.strip()]
+    if skipped:
+        out.append(f"- 還有 {len(skipped)} 筆沒列細節：{'、'.join(skipped)}")
     if not shown:
         out.append("- 沒有")
     return "\n".join(out) + "\n"
@@ -787,7 +832,7 @@ def render(data):
     icon = {"ok": ICON_OK, "bad": ICON_BAD, "warn": ICON_WARN}[headline[0]]
     sub = f"<p>{esc(headline[2])}</p>" if headline[2] else ""
     todo_box, ov_html = overview(data)
-    tl_json = json.dumps(timeline_data(data), ensure_ascii=False).replace("</", "<\\/")
+    tl_json = json.dumps(timeline_data(data), ensure_ascii=False).replace("<", "\\u003c")  # 內文有 <!-- 或 <script 也不會讓 script 收不了尾
     repo = esc(data.get("repo", "j0908966609-cmd/sparcode-monster-game"))
 
     return f"""<!DOCTYPE html>
