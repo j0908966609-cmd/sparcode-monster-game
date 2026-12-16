@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # 選單右下角和載入畫面會顯示這行字（view/window.gd 讀 version.txt），試玩的人回報問題時才知道是哪一版。
-      # 只寫英數字：網頁版的字型只含程式裡出現過的字
+      # 只寫英數字（view/window.gd 會自己在前面加上「版本」兩個字）
       - name: 寫入版本字樣
         run: echo "$(TZ=Asia/Taipei date '+%m/%d %H:%M') $(git rev-parse --short HEAD)" > version.txt
 
