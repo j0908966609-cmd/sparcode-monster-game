@@ -23,25 +23,38 @@ static func gain(s: Sim, amount: int) -> void:
 
 # 重抽三選一 (每局次數有限)。成功回傳 true
 static func reroll(s: Sim) -> bool:
-	if s.picks.is_empty() or s.rerolls <= 0 or s.picks.all(func(p: String) -> bool: return D.SNACKS.has(p)):  # 只剩烤肉和養分包時重抽也一樣, 不扣次數
+	if not can_reroll(s):
 		return false
 	s.rerolls -= 1
 	roll(s)
 	return true
 
 
-# 從能選的武器和被動裡隨機挑 3 個
-static func roll(s: Sim) -> void:
-	var pool: Array[String] = []
+# 現在重抽有沒有用: 有選項在等、還有次數, 而且能選的東西比 3 個多 (3 個以下重抽出來還是同一組, 不扣次數)
+static func can_reroll(s: Sim) -> bool:
+	if s.picks.is_empty() or s.rerolls <= 0 or s.picks.all(func(p: String) -> bool: return D.SNACKS.has(p)):
+		return false
+	return pool(s).size() > 3
+
+
+# 現在能選的武器和被動 (照 D.PASSIVES、D.WEAPONS 的順序)
+static func pool(s: Sim) -> Array[String]:
+	var out: Array[String] = []
 	for p in D.PASSIVES:
 		if can_take_passive(s, p):
-			pool.append(p)
+			out.append(p)
 	for w in D.WEAPONS:
-		if s.locked.has(w):
-			continue
 		var owned: bool = s.weapons.has(w)
+		if s.locked.has(w) and not owned:  # 還沒在鐵匠鋪解鎖的不出現; 已經在身上的照常能升 (工兵的十字弩、隊友分到的英雄)
+			continue
 		if (owned and s.weapons[w] < D.WEAPON_MAX_LV) or (not owned and s.weapons.size() < s.weapon_slots):
-			pool.append(w)
+			out.append(w)
+	return out
+
+
+# 從能選的武器和被動裡隨機挑 3 個
+static func roll(s: Sim) -> void:
+	var pool := pool(s)
 	# 洗牌 (用自己的亂數, 測試才能重現)
 	for i in range(pool.size() - 1, 0, -1):
 		var j := s.rng.randi() % (i + 1)
