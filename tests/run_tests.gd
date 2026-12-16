@@ -316,6 +316,16 @@ func _initialize() -> void:
 	var back := add(s, "爬行者", s.hero + Vector2(-60, 0), 1.0)
 	s.attack(0.01)
 	check(s.enemies == [back] and s.hero_hp == 52.0, "血鐮砍前方扇形, 每隻回一點血")
+	# 扇形是瞄準方向左右各 60 度: 55 度砍得到, 65 度砍不到 (兩側都一樣); 正後方砍不到
+	for side: float in [1.0, -1.0]:
+		s = fresh()
+		s.weapons = {"血鐮": 1}
+		add(s, "爬行者", s.hero + Vector2(50, 0), 999.0)  # 最近的一隻: 瞄準方向朝右
+		var inside := add(s, "爬行者", s.hero + Vector2.from_angle(deg_to_rad(55.0) * side) * 70.0, 999.0)
+		var outside := add(s, "爬行者", s.hero + Vector2.from_angle(deg_to_rad(65.0) * side) * 70.0, 999.0)
+		var behind_me := add(s, "爬行者", s.hero + Vector2(-70, 0), 999.0)
+		s.attack(0.01)
+		check(inside.hp < 999.0 and outside.hp == 999.0 and behind_me.hp == 999.0, "血鐮的扇形是左右各 60 度 (55 度 %s, 65 度 %s, 正後方 %s)" % [inside.hp < 999.0, outside.hp < 999.0, behind_me.hp < 999.0])
 	s = fresh()
 	s.passives = {}
 	var max_before := s.hero_max
@@ -1716,8 +1726,8 @@ func trig_tests() -> void:
 		mul *= D.HP_DAY_MUL
 	check(mul_ok, "第 N 天的血量倍率是 HP_DAY_MUL 連乘 N-1 次 (每台電腦一樣), 和 pow() 只差在最後一位")
 	# 模擬 (sim.gd、logic/) 裡不能直接呼叫作業系統的數學函式: 掃原始碼, 有新的就紅燈
-	# 例外 (已知、只拿來比大小或只給畫面用, 差最後一位不影響結果): 血鐮的 angle_to()、angle()
-	var allowed := ["aim.angle_to(off)", "aim.angle()"]
+	# 例外 (只給畫面用, 差最後一位不影響結果): 血鐮揮的方向 angle()
+	var allowed := ["aim.angle()"]
 	var risky := RegEx.new()
 	risky.compile("(?<![\\w.])(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|pow|exp|log|randfn)\\(|Vector2\\.from_angle\\(|(?<!Trig)\\.rotated\\(|\\.angle\\(|\\.angle_to\\(|\\.angle_to_point\\(|\\.slerp\\(|\\.randfn\\(")
 	var files: Array = ["res://sim.gd"]
