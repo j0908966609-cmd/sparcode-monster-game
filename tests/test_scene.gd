@@ -51,10 +51,10 @@ func frames(n: int) -> void:
 func boot() -> void:
 	g = load("res://main.tscn").instantiate()
 	g.save_path = SAVE
-	g.tips.keep = false  # 新手提示自己讀寫玩家的存檔 (view/tips.gd): 測試裡不寫回去, 也不管玩家看過哪些
-	g.tips.seen = []
+	g.tips.keep = false  # 新手提示 (view/tips.gd) 跟著 save_path 讀寫: 測試裡不寫回去
 	root.add_child(g)
 	await frames(3)
+	check(g.tips.path == SAVE, "新手提示讀寫的是這次用的存檔 (%s), 不是玩家的" % g.tips.path)
 
 
 func reboot() -> void:

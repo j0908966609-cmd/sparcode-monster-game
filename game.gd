@@ -224,6 +224,7 @@ func buy(id: String) -> void:
 func load_progress() -> void:
 	if save_path == SAVE and not OS.has_feature("web"):
 		SaveDir.adopt(SaveDir.old_dirs(OS.get_data_dir()), OS.get_user_data_dir())  # 改名前的舊存檔搬過來 (D-030)
+	tips.read(save_path)  # 新手提示講過哪些: 和進度同一個檔 (破解版、測試各用各的)
 	var cfg := ConfigFile.new()
 	if cfg.load(save_path) == OK:
 		progress.bones = Meta.whole(cfg.get_value("meta", "bones", 0), 0)
@@ -320,7 +321,8 @@ func save_progress() -> void:
 	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.set_value("settings", "shake", settings.shake)
 	cfg.set_value("settings", "numbers", settings.numbers)
-	cfg.save(save_path)
+	if cfg.save(save_path) != OK:
+		push_error("存檔失敗（%s）：這次的進度沒有寫進去" % save_path)
 
 
 func apply_settings() -> void:
