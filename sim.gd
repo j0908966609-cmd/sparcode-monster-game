@@ -147,6 +147,7 @@ var pops: Array[Vector2] = []  # 怪死掉的位置
 var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英], 畫面照這個決定碎片的顏色和大小
 var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (後四格可省略)
 var sounds: Array[String] = []
+var got: Array = []  # [什麼, 位置]: 這一步誰撿到經驗 ("gem")、養分 ("orb")、把養分交給戰車 ("store"), 畫面的特效要畫在那位玩家身上
 var quake := 0.0
 var hero_hit := 0.0
 var guard := 0.0  # 復活後還剩幾秒不會受傷 (D-043 提議中)
@@ -409,6 +410,7 @@ func clear_events() -> void:
 	deaths = []
 	bursts = []
 	sounds = []
+	got = []
 
 
 # ---- 給畫面和測試用的捷徑 (實際做法在 logic/) ----
