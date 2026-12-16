@@ -923,11 +923,23 @@ func fill_gate_note() -> void:
 		head += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
 	gate_head.text = head
 	gate_head.add_theme_color_override("font_color", UI.DUSK if Meta.boss_next(g.progress) else UI.INK)
+	rest_notes()
+	gate_note.text = gate_text()
+
+
+# 城門每一排底下的說明: 平常寫「現在選的那個」
+func rest_notes() -> void:
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
 	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
 	var record := Meta.map_line(g.progress, g.progress.map)
 	notes["地圖"].text = D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
-	gate_note.text = gate_text()
+
+
+# 選取框 (鍵盤、手把) 移到某個選項上: 那一排底下的說明先換成它的 (還沒開放的寫怎麼開放); 移開就換回現在選的。
+# 原本這些只寫在滑鼠移上去的提示裡, 用鍵盤、手把的人選到不能按的選項, 按了沒反應也不知道為什麼
+func explain(b: Button, row: String, about: String) -> void:
+	b.focus_entered.connect(func() -> void: notes[row].text = about)
+	b.focus_exited.connect(rest_notes)
 
 
 # 城門最下面: 幾個人玩; 多人才列每個人的鍵 (只列這次有的人)
@@ -1029,6 +1041,7 @@ func fill_heroes() -> void:
 			fill_heroes())
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
+		explain(b, "英雄", D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"])
 		if refocus and g.progress.hero == h:
 			b.grab_focus()
 
@@ -1044,6 +1057,7 @@ func fill_map() -> void:
 			fill_map())
 		b.disabled = not open
 		b.tooltip_text = D.MAPS[m].note
+		explain(b, "地圖", D.MAPS[m].note if open else D.MAPS[m].note + "\n任何難度過關一次後開放")
 		if refocus and g.progress.map == m:
 			b.grab_focus()
 
@@ -1060,5 +1074,6 @@ func fill_difficulty() -> void:
 		b.disabled = not open
 		var after: String = D.DIFFICULTIES[d].after
 		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)
+		explain(b, "難度", D.DIFFICULTIES[d].note if open else D.DIFFICULTIES[d].note + "\n" + b.tooltip_text)
 		if refocus and g.progress.difficulty == d:
 			b.grab_focus()
