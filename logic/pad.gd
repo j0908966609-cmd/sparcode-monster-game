@@ -7,6 +7,32 @@ const BUILD := {JOY_BUTTON_A: "箭塔", JOY_BUTTON_B: "砲塔", JOY_BUTTON_X: "�
 const DPAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 
 
+# 多人這一局的手把座位 (哪支手把 device → 第幾位玩家)。owners 是發手把的順序 (game.gd pad_owners)。
+# 已經有座位的手把不動: 別人的手把拔掉, 自己的還是自己的 (不能照「接著的手把裡排第幾支」算, 前面的一拔後面的全部換人)。
+# 拔掉的手把座位先留著, 插回來還是同一個人; 新接上的手把補給現在沒有手把的人 (照 owners 的順序)
+static func seat(seats: Dictionary, pads: Array, owners: Array) -> Dictionary:
+	var out := {}
+	for d in seats:
+		if owners.has(seats[d]):
+			out[d] = seats[d]
+	for d in pads:
+		if out.has(d):
+			continue
+		var held: Array = []  # 現在手上有手把的人
+		for k in out:
+			if pads.has(k):
+				held.append(out[k])
+		for who in owners:
+			if held.has(who):
+				continue
+			for k in out.keys():  # 他原本那支拔掉了: 座位讓給新的這支
+				if out[k] == who:
+					out.erase(k)
+			out[d] = who
+			break
+	return out
+
+
 # 搖桿: 死區以內算 0, 以外從 0 平滑到 1 (輕推慢走, 推到底全速)
 static func stick(raw: Vector2, dead := DEADZONE) -> Vector2:
 	var amount := raw.length()

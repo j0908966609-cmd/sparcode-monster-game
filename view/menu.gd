@@ -604,6 +604,13 @@ func show_result() -> void:
 	var best := 0.0
 	for v: float in sim.dealt.values():
 		best = maxf(best, v)
+	var seats: Container = p
+	if sim.party() > 3:  # 4 人: 一排放兩位, 一人一排的話整頁比畫面高
+		seats = GridContainer.new()
+		seats.columns = 2
+		seats.add_theme_constant_override("h_separation", 28)
+		seats.add_theme_constant_override("v_separation", 10)
+		p.add_child(seats)
 	for who in sim.party():
 		sim.swap(who)
 		var gear: Array = []
@@ -619,7 +626,7 @@ func show_result() -> void:
 		row.add_child(strip(tag + "武器", gear))
 		if not skills.is_empty():
 			row.add_child(strip("被動", skills))
-		p.add_child(row)
+		seats.add_child(row)
 		sim.swap(who)
 	var built: Array = []
 	var counted := {}  # 同一種塔蓋了好幾座: 傷害只寫在第一座底下 (記的是那一種塔的總和)
