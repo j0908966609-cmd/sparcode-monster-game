@@ -366,7 +366,7 @@ static func whole(v: Variant, fallback: int) -> int:
 	if v is int:
 		return v
 	if v is float and is_finite(v):
-		return int(v)
+		return int(clampf(v, -9.0e18, 9.0e18))  # 超出整數範圍的 (1e300) 直接轉, 每個平台轉出來不一樣 (有的變最大、有的變負的)
 	return fallback
 
 
