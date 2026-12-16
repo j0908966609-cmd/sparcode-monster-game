@@ -15,7 +15,7 @@ static func open_near(s: Sim) -> void:
 			open(s)
 
 
-# 有湊齊條件的武器就進化一把; 沒有就隨機升級身上已有的武器或被動 (有機率一次 3 個); 都滿了給養分
+# 有湊齊條件的武器就進化一把; 沒有就隨機升級身上已有的武器或被動 (有機率一次 3 個); 都滿了給獸骨
 static func open(s: Sim) -> void:
 	s.sounds.append("chest")
 	var ready: Array = s.weapons.keys().filter(func(w: String) -> bool: return Weapons.can_evolve(s, w))
