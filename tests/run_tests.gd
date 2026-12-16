@@ -1706,6 +1706,14 @@ func trig_tests() -> void:
 	var got := h.finish().hex_encode()
 	check(got == "0b279a6f58a9fb83b9b6483c78fbd2b7", "logic/trig.gd 算出來的 sin/cos 和記錄的不一樣: 現在 %s" % got)
 	check(Trig.from_angle(0.0) == Vector2.RIGHT and Trig.rotated(Vector2(3, 4), 0.0) == Vector2(3, 4), "角度 0 不能轉")
+	# 怪血量的天數倍率用連乘, 不用 pow() (Windows 的 pow(2.3, 3) 和 Linux、Mac 差最後一個位元)
+	var EnemyRules = load("res://logic/enemies.gd")
+	var mul := 1.0
+	var mul_ok := true
+	for day in range(1, 9):
+		mul_ok = mul_ok and EnemyRules.day_mul(day) == mul and is_equal_approx(mul, pow(D.HP_DAY_MUL, day - 1))
+		mul *= D.HP_DAY_MUL
+	check(mul_ok, "第 N 天的血量倍率是 HP_DAY_MUL 連乘 N-1 次 (每台電腦一樣), 和 pow() 只差在最後一位")
 	check(Trig.from_angle(1.0).distance_to(Vector2.from_angle(1.0)) < 1e-6 and Trig.rotated(Vector2(3, 4), 2.5).distance_to(Vector2(3, 4).rotated(2.5)) < 1e-5, "trig.gd 和引擎的 from_angle / rotated 要幾乎一樣")
 
 
