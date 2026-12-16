@@ -95,6 +95,22 @@ var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡�
 var hurt_t := 0.0
 var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
 var host: Game  # draw_edge 要問現在畫面怎麼分 (view/split.gd)
+# 紅邊只留分隔線的一側 (和 view/split.gd 的 MASK 同一條線): side 0 = 整個螢幕, -1 = 只留 1P 那一側, 1 = 只留 2P 那一側
+const EDGE_SIDE := """
+shader_type canvas_item;
+uniform vec2 view_size = vec2(1280.0, 800.0);
+uniform vec2 normal = vec2(1.0, 0.0);
+uniform float side = 0.0;
+varying vec2 at;
+void vertex() {
+	at = VERTEX;
+}
+void fragment() {
+	if (side != 0.0 && dot(at - view_size * 0.5, normal) * side < 0.0) {
+		discard;
+	}
+}
+"""
 var last_hit := 0.0
 var seen_level := 1
 var level_due := false
@@ -129,6 +145,11 @@ func setup(g: Game) -> void:
 	edge.set_anchors_preset(Control.PRESET_FULL_RECT)
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edge.draw.connect(draw_edge)
+	var shader := Shader.new()
+	shader.code = EDGE_SIDE
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	edge.material = mat
 	layer.add_child(edge)
 
 
@@ -1166,11 +1187,22 @@ func draw_nums(g: Game) -> void:
 		UI.outlined(g, at, n.text, size, Color(color, alpha))
 
 
+# 紅邊要閃哪一側: 2 人分割畫面、只有一個人受傷時, 只閃他那一側 (-1 = 1P, 1 = 2P); 其餘整個螢幕 (0)
+func edge_side() -> float:
+	if not host.split.active() or hurt_who not in [1, 2]:
+		return 0.0
+	return -1.0 if hurt_who == 1 else 1.0
+
+
 # 英雄受傷: 畫面四邊往內淡掉的紅
 func draw_edge() -> void:
 	if hurt_t <= 0.0:
 		return
 	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * 0.55
+	var mat := edge.material as ShaderMaterial
+	mat.set_shader_parameter("side", edge_side())
+	mat.set_shader_parameter("view_size", edge.size)
+	mat.set_shader_parameter("normal", host.split.toward())
 	var areas: Array[Rect2] = [Rect2(Vector2.ZERO, edge.size)]
 	for area in areas:
 		var size := area.size

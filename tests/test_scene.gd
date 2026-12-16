@@ -253,12 +253,28 @@ func split_checks(players: int) -> void:
 		check(sp.sees(g, s.hero, 0) and sp.sees(g, mate.hero, 1) and not sp.sees(g, mate.hero, 0), "2 人離遠 %s: 各自看得到自己, 1P 的畫面裡沒有 2P" % gap)
 		check((g.get_viewport().get_canvas_transform() * s.hero).distance_to(p1) < 3.0, "2 人離遠 %s: 1P 的換算和實際畫面一致" % gap)
 		check(sp.eye(g) != g.camera and sp.eye(g).zoom.x < 1.0, "2 人離遠 %s: 「畫面外不畫」的範圍涵蓋兩個畫面" % gap)
+		# 受傷的紅邊: 誰受傷就只閃誰那一側
+		for who: int in [1, 2, 3]:
+			g.fx.hurt_who = who
+			g.fx.hurt_t = 0.35
+			await frames(1)
+			var mat := g.fx.edge.material as ShaderMaterial
+			var want_side: float = [-1.0, 1.0, 0.0][who - 1]
+			check(g.fx.edge_side() == want_side and mat.get_shader_parameter("side") == want_side and (mat.get_shader_parameter("normal") as Vector2).is_equal_approx(sp.toward()), "2 人離遠 %s: 受傷的是 %s, 紅邊只閃那一側 (side %s, 該是 %s)" % [gap, ["1P", "2P", "兩人"][who - 1], mat.get_shader_parameter("side"), want_side])
+		g.fx.hurt_who = 0
+		g.fx.hurt_t = 0.0
 	mate.hero = s.hero + Vector2(1000, 0)  # 比原本的分割門檻遠一點: 拉遠, 不分割
 	await wait_for(func() -> bool: return not sp.active() and g.camera.zoom.x < 0.95)
 	check(not sp.active() and g.camera.zoom.x < 0.95 and g.camera.zoom.x >= sp.ZOOM_OUT - 0.001, "2 人走遠一點: 先拉遠, 還是一個畫面 (倍率 %s)" % g.camera.zoom)
 	mate.hero = s.hero + Vector2(200, 0)
 	await wait_for(func() -> bool: return not sp.active() and g.camera.zoom == Vector2.ONE)
 	check(not sp.active() and not sp.shown.visible and sp.eye(g) == g.camera, "2 人再靠近: 合回一個畫面")
+	g.fx.hurt_who = 1
+	g.fx.hurt_t = 0.35
+	await frames(1)
+	check(g.fx.edge_side() == 0.0 and (g.fx.edge.material as ShaderMaterial).get_shader_parameter("side") == 0.0, "2 人共用一個畫面: 受傷的紅邊照舊閃整個螢幕")
+	g.fx.hurt_who = 0
+	g.fx.hurt_t = 0.0
 	mate.hero = s.hero + Vector2(60, 0)
 
 
