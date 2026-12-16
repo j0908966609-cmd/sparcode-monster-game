@@ -316,6 +316,16 @@ func _initialize() -> void:
 	var back := add(s, "爬行者", s.hero + Vector2(-60, 0), 1.0)
 	s.attack(0.01)
 	check(s.enemies == [back] and s.hero_hp == 52.0, "血鐮砍前方扇形, 每隻回一點血")
+	# 扇形是瞄準方向左右各 60 度: 55 度砍得到, 65 度砍不到 (兩側都一樣); 正後方砍不到
+	for side: float in [1.0, -1.0]:
+		s = fresh()
+		s.weapons = {"血鐮": 1}
+		add(s, "爬行者", s.hero + Vector2(50, 0), 999.0)  # 最近的一隻: 瞄準方向朝右
+		var inside := add(s, "爬行者", s.hero + Vector2.from_angle(deg_to_rad(55.0) * side) * 70.0, 999.0)
+		var outside := add(s, "爬行者", s.hero + Vector2.from_angle(deg_to_rad(65.0) * side) * 70.0, 999.0)
+		var behind_me := add(s, "爬行者", s.hero + Vector2(-70, 0), 999.0)
+		s.attack(0.01)
+		check(inside.hp < 999.0 and outside.hp == 999.0 and behind_me.hp == 999.0, "血鐮的扇形是左右各 60 度 (55 度 %s, 65 度 %s, 正後方 %s)" % [inside.hp < 999.0, outside.hp < 999.0, behind_me.hp < 999.0])
 	s = fresh()
 	s.passives = {}
 	var max_before := s.hero_max
@@ -1716,6 +1726,24 @@ func trig_tests() -> void:
 		mul_ok = mul_ok and EnemyRules.day_mul(day) == mul and is_equal_approx(mul, pow(D.HP_DAY_MUL, day - 1))
 		mul *= D.HP_DAY_MUL
 	check(mul_ok, "第 N 天的血量倍率是 HP_DAY_MUL 連乘 N-1 次 (每台電腦一樣), 和 pow() 只差在最後一位")
+	# 模擬 (sim.gd、logic/) 裡不能直接呼叫作業系統的數學函式: 掃原始碼, 有新的就紅燈
+	# 例外 (只給畫面用, 差最後一位不影響結果): 血鐮揮的方向 angle()
+	var allowed := ["aim.angle()"]
+	var risky := RegEx.new()
+	risky.compile("(?<![\\w.])(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|pow|exp|log|randfn)\\(|Vector2\\.from_angle\\(|(?<!Trig)\\.rotated\\(|\\.angle\\(|\\.angle_to\\(|\\.angle_to_point\\(|\\.slerp\\(|\\.randfn\\(")
+	var files: Array = ["res://sim.gd"]
+	for f in DirAccess.get_files_at("res://logic"):
+		if f.ends_with(".gd") and f != "trig.gd":
+			files.append("res://logic/" + f)
+	var found: Array = []
+	for path: String in files:
+		var n := 0
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			n += 1
+			var code := line.split("#")[0]
+			if risky.search(code) != null and not allowed.any(func(ok: String) -> bool: return code.contains(ok)):
+				found.append("%s:%d %s" % [path.trim_prefix("res://"), n, code.strip_edges()])
+	check(files.size() > 10 and found.is_empty(), "sim.gd、logic/ 不能直接用作業系統的 sin/cos/pow… (改用 logic/trig.gd 或連乘): %s" % [found])
 	check(Trig.from_angle(1.0).distance_to(Vector2.from_angle(1.0)) < 1e-6 and Trig.rotated(Vector2(3, 4), 2.5).distance_to(Vector2(3, 4).rotated(2.5)) < 1e-5, "trig.gd 和引擎的 from_angle / rotated 要幾乎一樣")
 
 
@@ -2815,6 +2843,17 @@ func check_town_hub() -> void:
 func party_pull_tests() -> void:
 	var Gather = load("res://logic/gather.gd")
 	var Hero = load("res://logic/hero.gd")
+	# 竊食蟲偷養分的光: 只從還站著的玩家身上飛出 (倒下的隊友躺得比較近也不算)
+	var FxView = load("res://view/fx.gd")
+	var two := fresh()
+	two.add_mates(1)
+	two.mates[0].hero = two.hero + Vector2(50, 0)
+	check(FxView.standing(two) == [two.hero, two.hero + Vector2(50, 0)], "兩個人都站著: 偷養分的光兩位都可以當起點")
+	two.mates[0].down = 3.0
+	check(FxView.standing(two) == [two.hero], "2P 倒下: 光只會從 1P 身上飛出")
+	two.mates[0].down = 0.0
+	two.down = 3.0
+	check(FxView.standing(two) == [two.hero + Vector2(50, 0)], "1P 倒下: 光只會從 2P 身上飛出")
 	# 1P 守在戰車旁 (車附近的經驗會飛過來), 2P 站得離那顆比較近、但沒近到撿得到 → 還是要飛向 1P
 	var s := fresh()
 	s.add_mates(1)

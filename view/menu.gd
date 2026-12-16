@@ -199,6 +199,7 @@ func _ready() -> void:
 		volume.drag_ended.connect(func(changed: bool) -> void:
 			if changed:
 				g.save_progress())
+		volume.focus_exited.connect(g.save_progress)  # 用鍵盤、手把調不會有 drag_ended: 移開就存 (不然沒按返回就關遊戲, 調的音量不見)
 		volume_row.add_child(volume)
 		settings.add_child(volume_row)
 	if not OS.has_feature("web"):
@@ -398,10 +399,11 @@ func refresh() -> void:
 		rows.add_child(row)
 
 
-# 清單重建後, 把選取框放回原本那一排的按鈕 (買完還能接著按); 那顆不能按了就照 focus_first
+# 清單重建後, 把選取框放回原本那一排的按鈕 (買完還能接著按)。
+# 那顆不能按了 (滿級、買不起) 也留在那一排: 跳去別排的話, 連按確定會買到沒想買的東西
 func focus_row(list: Control, id: String) -> void:
 	for b: Button in list.find_children("*", "Button", true, false):
-		if b.get_meta("row", "") == id and not b.disabled:
+		if b.get_meta("row", "") == id:
 			b.grab_focus()
 			return
 	focus_first()
@@ -836,6 +838,8 @@ static func evolve_line(sim, w: String) -> Array:
 		need.append("升到 %d 級" % D.WEAPON_MAX_LV)
 	var pair: String = D.EVOLVE_WITH[w]
 	if not sim.passives.has(pair):
+		if not Levelup.can_take_passive(sim, pair):
+			return ["被動欄滿了，這局不能進化成〈%s〉" % into, false]  # 拿不到那個被動了, 不要再叫人去拿
 		need.append("拿被動〈%s〉" % pair)
 	return ["進化成〈%s〉還要%s" % [into, "、".join(need)], false]
 

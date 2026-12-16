@@ -12,6 +12,7 @@ const Meta := preload("res://logic/meta.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Bot := preload("res://tests/bot.gd")
+const Levelup := preload("res://logic/levelup.gd")
 
 const DT := 0.05
 const RUN_LIMIT := 1100.0  # 一局連休整約 1008 秒 (5 × (白天 105 + 備戰 15 + 夜晚 75) + 4 次天亮整頓 8), 多留一點才看得到 won
@@ -108,7 +109,7 @@ func broken(s: Sim, before: Array, kills_before: int, level_before: int, day_bef
 	if s.enemies.size() > D.ENEMY_CAP + CAP_SLACK:
 		return "同屏 %d 隻怪, 超過上限 %d" % [s.enemies.size(), D.ENEMY_CAP]
 	for e in s.enemies:
-		if e.pos.distance_to(s.beast) > FAR:
+		if e.pos.distance_to(s.beast) > FAR and e.loot <= 0:  # 偷到養分的竊食蟲會一直往外逃, 天亮才消失: 不算跑丟
 			return "%s離巨獸 %d 遠, 永遠走不回來" % [e.kind, int(e.pos.distance_to(s.beast))]
 	for i in s.mates.size():  # 多人 (D-019 提議中): 每位隊友自己的數值
 		var m: Dictionary = s.mates[i]
@@ -130,8 +131,8 @@ func broken(s: Sim, before: Array, kills_before: int, level_before: int, day_bef
 	for n in s.owed:
 		if n < 0:
 			return "有人欠的升級次數是負的 %s" % [s.owed]
-	if s.weapons.size() > D.WEAPON_SLOTS:
-		return "武器 %d 把, 超過 %d 格" % [s.weapons.size(), D.WEAPON_SLOTS]
+	if s.weapons.size() > s.weapon_slots:  # 買了「操練」會多一格, 不能寫死 D.WEAPON_SLOTS
+		return "武器 %d 把, 超過 %d 格" % [s.weapons.size(), s.weapon_slots]
 	for w in s.weapons:
 		if s.weapons[w] < 1 or s.weapons[w] > D.WEAPON_MAX_LV:
 			return "%s等級 %d 超出範圍" % [w, s.weapons[w]]
@@ -142,6 +143,29 @@ func broken(s: Sim, before: Array, kills_before: int, level_before: int, day_bef
 		slots[t.slot] = true
 	if Meta.reward(s) < 0:
 		return "獸骨結算是負的"
+	if s.actor != 0 or not s.herd.is_empty() or s.elsewhere != 0 or s.source != "":
+		return "一步結束後還有人被換進來沒換回去 (actor %d, herd %d, elsewhere %d, source %s)" % [s.actor, s.herd.size(), s.elsewhere, s.source]
+	if s.towers.size() > s.slots or s.slots > D.WAGON_SLOTS[s.wagon_lv].size():
+		return "塔 %d 座、塔位 %d 格, 超過這一級戰車的 %d 格" % [s.towers.size(), s.slots, D.WAGON_SLOTS[s.wagon_lv].size()]
+	for t in s.towers:
+		if t.slot < 0 or t.slot >= s.slots:
+			return "塔蓋在不存在的第 %d 格" % t.slot
+	if s.wood < 0 or s.stone < 0 or s.wood > s.cargo_cap or s.stone > s.cargo_cap or s.rails > D.RAIL_MAX:
+		return "木頭、石頭或護欄超出範圍 (%d, %d, %d)" % [s.wood, s.stone, s.rails]
+	for p in s.party():  # 每位玩家的三選一: 每一個都要是現在真的能拿的 (滿級的、鎖住的、欄位滿了的新武器不該出現)
+		var offer: Array[String] = s.offer(p)
+		if offer.is_empty():
+			continue
+		s.swap(p)
+		var pool := Levelup.pool(s)
+		s.swap(p)
+		for o in offer:
+			if not pool.has(o) and not (D.SNACKS.has(o) and pool.size() < 3):
+				return "%dP 的升級選項 %s 現在不能拿 (%s)" % [p + 1, o, offer]
+	if s.party() > 1:
+		for p in s.party():
+			if s.state == "play" and (s.owed[p] > 0) != (not s.offer(p).is_empty()):
+				return "%dP 欠 %d 次升級, 選項卻是 %s" % [p + 1, s.owed[p], s.offer(p)]
 	return ""
 
 
@@ -414,12 +438,47 @@ func test_party() -> void:
 		print("party %d: %s at %ds, day %d, kills %d, level %d, beast %d" % [players, s.state, int(steps * DT), s.day, s.kills, s.level, int(s.beast_hp)])
 
 
+# ---- 5. 不變量檢查本身: 合法的狀態不能誤報, 壞掉的狀態要抓得到 ----
+# 長時間亂玩 (699 局) 時發現的兩個誤報: 買了「操練」多一格武器、偷到養分的竊食蟲往外逃
+func test_checks_themselves() -> void:
+	var Npc = load("res://logic/npc.gd")
+	var s := fresh()
+	check(broken(s, [], s.kills, s.level, s.day) == "", "剛開局的狀態沒有違反任何不變量 (%s)" % broken(s, [], s.kills, s.level, s.day))
+	Npc.apply_perks(s, ["操練"])
+	var names: Array = D.WEAPONS.keys()
+	s.weapons = {}
+	for i in s.weapon_slots:
+		s.weapons[names[i]] = 1
+	check(s.weapon_slots == D.WEAPON_SLOTS + 1 and broken(s, [], s.kills, s.level, s.day) == "", "買了「操練」拿滿 %d 把武器是合法的, 不能誤報 (%s)" % [s.weapon_slots, broken(s, [], s.kills, s.level, s.day)])
+	s.weapons[names[s.weapon_slots]] = 1
+	check(broken(s, [], s.kills, s.level, s.day) != "", "武器比格數多一把要抓得到")
+	s = fresh()
+	var thief := add(s, "竊食蟲", s.beast + Vector2(FAR + 500.0, 0))
+	thief.loot = 5
+	check(broken(s, [], s.kills, s.level, s.day) == "", "偷到養分的竊食蟲逃到很遠不算跑丟 (%s)" % broken(s, [], s.kills, s.level, s.day))
+	thief.loot = 0
+	check(broken(s, [], s.kills, s.level, s.day) != "", "沒偷到東西的怪離巨獸太遠要抓得到")
+	s = fresh()
+	s.actor = 1
+	check(broken(s, [], s.kills, s.level, s.day) != "", "有人被換進來沒換回去要抓得到")
+	s = fresh()
+	s.slots = D.WAGON_SLOTS[s.wagon_lv].size() + 1
+	check(broken(s, [], s.kills, s.level, s.day) != "", "塔位超過這一級戰車的格數要抓得到")
+	s = fresh()
+	s.wood = -1
+	check(broken(s, [], s.kills, s.level, s.day) != "", "木頭變成負的要抓得到")
+	s = fresh()
+	s.picks.assign(["不存在的東西", "也不存在", "還是不存在"])
+	check(broken(s, [], s.kills, s.level, s.day) != "", "升級選項裡有現在不能拿的東西要抓得到")
+
+
 func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	test_same_seed()
 	test_kill_count()
 	test_double_kill()
 	test_party()
+	test_checks_themselves()
 
 	print("time: %.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("failed: ", failed)

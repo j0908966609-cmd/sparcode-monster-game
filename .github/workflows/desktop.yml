@@ -7,6 +7,10 @@ on:
   pull_request:  # 改到匯出設定時順便確認匯得出來
     paths: [export_presets.cfg, .github/workflows/desktop.yml, ".github/desktop/**"]
 
+# 只需要讀程式碼（附件上傳不用寫入權限）；不寫的話會跟著 repo 的預設，可能是可寫
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest

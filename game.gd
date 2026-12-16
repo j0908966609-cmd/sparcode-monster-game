@@ -522,8 +522,8 @@ func _process(delta: float) -> void:
 		if sim.beast_hp < beast_was - 0.001:
 			play("bite")  # 最短間隔在 sfx.gd 的 RULES, 一直被咬也只是一口一口
 			bitten_at = Time.get_ticks_msec() / 1000.0
-		if sim.beast_hp < sim.beast_max * 0.25 and not main_menu.visible:
-			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來
+		if sim.beast_hp < sim.beast_max * 0.25 and not main_menu.visible and not sim.paused():
+			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來 (單人升級、開寶箱等著選的時候遊戲是停的, 和按暫停一樣不響)
 		if down_was and sim.down <= 0.0:
 			play("revive")
 		var vent := Terrain.vent_state(sim) if vent_near() else "idle"
@@ -631,6 +631,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if town.visible:
 		if code == KEY_ESCAPE:
+			if town.panel_id != "":  # 建築的升級面板開著: Esc 先關面板 (鍵盤原本沒有別的鍵能關)
+				town.close_panel()
+				return
 			main_menu.visible = true
 			main_menu.show_page("main")
 		return
@@ -731,7 +734,7 @@ func pad_focus() -> void:
 	if held != null and held.is_visible_in_tree() and page.is_ancestor_of(held):
 		return
 	for b: Button in page.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and not b.disabled:
+		if b.is_visible_in_tree() and not b.disabled and b.focus_mode != Control.FOCUS_NONE:
 			b.grab_focus()
 			return
 

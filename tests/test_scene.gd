@@ -253,12 +253,28 @@ func split_checks(players: int) -> void:
 		check(sp.sees(g, s.hero, 0) and sp.sees(g, mate.hero, 1) and not sp.sees(g, mate.hero, 0), "2 人離遠 %s: 各自看得到自己, 1P 的畫面裡沒有 2P" % gap)
 		check((g.get_viewport().get_canvas_transform() * s.hero).distance_to(p1) < 3.0, "2 人離遠 %s: 1P 的換算和實際畫面一致" % gap)
 		check(sp.eye(g) != g.camera and sp.eye(g).zoom.x < 1.0, "2 人離遠 %s: 「畫面外不畫」的範圍涵蓋兩個畫面" % gap)
+		# 受傷的紅邊: 誰受傷就只閃誰那一側
+		for who: int in [1, 2, 3]:
+			g.fx.hurt_who = who
+			g.fx.hurt_t = 0.35
+			await frames(1)
+			var mat := g.fx.edge.material as ShaderMaterial
+			var want_side: float = [-1.0, 1.0, 0.0][who - 1]
+			check(g.fx.edge_side() == want_side and mat.get_shader_parameter("side") == want_side and (mat.get_shader_parameter("normal") as Vector2).is_equal_approx(sp.toward()), "2 人離遠 %s: 受傷的是 %s, 紅邊只閃那一側 (side %s, 該是 %s)" % [gap, ["1P", "2P", "兩人"][who - 1], mat.get_shader_parameter("side"), want_side])
+		g.fx.hurt_who = 0
+		g.fx.hurt_t = 0.0
 	mate.hero = s.hero + Vector2(1000, 0)  # 比原本的分割門檻遠一點: 拉遠, 不分割
 	await wait_for(func() -> bool: return not sp.active() and g.camera.zoom.x < 0.95)
 	check(not sp.active() and g.camera.zoom.x < 0.95 and g.camera.zoom.x >= sp.ZOOM_OUT - 0.001, "2 人走遠一點: 先拉遠, 還是一個畫面 (倍率 %s)" % g.camera.zoom)
 	mate.hero = s.hero + Vector2(200, 0)
 	await wait_for(func() -> bool: return not sp.active() and g.camera.zoom == Vector2.ONE)
 	check(not sp.active() and not sp.shown.visible and sp.eye(g) == g.camera, "2 人再靠近: 合回一個畫面")
+	g.fx.hurt_who = 1
+	g.fx.hurt_t = 0.35
+	await frames(1)
+	check(g.fx.edge_side() == 0.0 and (g.fx.edge.material as ShaderMaterial).get_shader_parameter("side") == 0.0, "2 人共用一個畫面: 受傷的紅邊照舊閃整個螢幕")
+	g.fx.hurt_who = 0
+	g.fx.hurt_t = 0.0
 	mate.hero = s.hero + Vector2(60, 0)
 
 
@@ -309,13 +325,20 @@ func flow_tests() -> void:
 	await frames(2)
 	g.tips.showing = "移動"
 	g.tips.left = 5.0
+	var hp_was := s.beast_hp
 	s.picks = opts
+	await frames(2)
+	s.beast_hp = s.beast_max * 0.1  # 戰車快倒了: 平常心跳聲會一直響
+	g.last_played.erase("warn")
 	await frames(30)
 	check(s.paused() and g.tips.showing == "移動" and is_equal_approx(g.tips.left, 5.0), "單人選升級 (遊戲暫停) 時新手提示不倒數 (剩 %.2f 秒)" % g.tips.left)
+	check(not g.last_played.has("warn"), "單人選升級 (遊戲暫停) 時心跳聲不響, 和按暫停一樣")
 	g.offer_at[0] = 1
 	await key(KEY_2)
 	await frames(10)
 	check(s.picks.is_empty() and g.tips.left < 5.0, "選完繼續玩, 提示接著倒數 (剩 %.2f 秒)" % g.tips.left)
+	check(g.last_played.has("warn"), "選完繼續玩, 戰車還是快倒了: 心跳聲回來")
+	s.beast_hp = hp_was
 	# 夜裡輸掉 → 結算
 	s.night = true
 	s.clock = 30.0
@@ -384,6 +407,66 @@ func hub_select_with_keys(id: String) -> void:
 			return
 		await key(KEY_RIGHT)
 	check(g.town.near() == id, "王城一覽: 方向鍵可以巡覽到 " + id)
+
+
+# 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
+func misbuy_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	# 鐵匠鋪: 往下兩排買一把, 再連按兩下確定
+	g.progress = Meta.clean({"bones": 300})
+	await open_page("smith")
+	await key(KEY_DOWN)
+	await key(KEY_DOWN)
+	var held := g.get_viewport().gui_get_focus_owner()
+	var row: String = held.get_meta("row", "") if held != null else ""
+	await key(KEY_ENTER)
+	var bones_after: int = g.progress.bones
+	check(row != "" and g.progress.unlocked == [row] and bones_after < 300, "鐵匠鋪: 選到第三排按確定, 買到的是那一把 (%s, 買到 %s)" % [row, g.progress.unlocked])
+	await key(KEY_ENTER)
+	await key(KEY_ENTER)
+	held = g.get_viewport().gui_get_focus_owner()
+	check(g.progress.unlocked == [row] and g.progress.bones == bones_after, "鐵匠鋪: 買完再連按確定, 不會買到別排的武器 (買到 %s, 獸骨 %d)" % [g.progress.unlocked, g.progress.bones])
+	check(held != null and held.get_meta("row", "") == row, "鐵匠鋪: 買完焦點留在原本那一排")
+	await key(KEY_DOWN)
+	check(g.get_viewport().gui_get_focus_owner() != held, "鐵匠鋪: 焦點在不能按的按鈕上, 照樣可以往下移")
+	await key(KEY_ESCAPE)
+	# 酒館: 買到滿級之後再按
+	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
+	await open_page("shop")
+	for i in D.META.size():
+		held = g.get_viewport().gui_get_focus_owner()
+		if held != null and held.get_meta("row", "") == "重抽":
+			break
+		await key(KEY_DOWN)
+	await key(KEY_ENTER)
+	var lv_after: Dictionary = g.progress.lv.duplicate()
+	await key(KEY_ENTER)
+	check(lv_after.get("重抽", 0) == D.META["重抽"].max and g.progress.lv == lv_after, "酒館: 買到滿級後再按確定, 不會買到別的強化 (%s)" % [g.progress.lv])
+	await key(KEY_ESCAPE)
+	# 王城: 面板開著時按上、W 不會建造; Enter 才會; Esc 先關面板
+	g.progress = Meta.clean({"wood": 999, "stone": 999})
+	g.town.refresh()
+	await frames(2)
+	await hub_select_with_keys("伐木場")
+	await key(KEY_ENTER)
+	check(g.town.panel_id == "伐木場" and g.town.level("伐木場") == 0, "王城: 第一下確定只開面板")
+	await key(KEY_UP)
+	await key(KEY_W)
+	check(g.town.level("伐木場") == 0 and g.progress.wood == 999, "王城: 面板開著時按上或 W 不會直接建造 (Lv%d, 木頭 %d)" % [g.town.level("伐木場"), g.progress.wood])
+	await key(KEY_ESCAPE)
+	check(page() == "town" and g.town.panel_id == "", "王城: 面板開著時 Esc 先關面板, 不是開選單 (在 %s, 面板 %s)" % [page(), g.town.panel_id])
+	await key(KEY_ENTER)
+	await key(KEY_ENTER)
+	check(g.town.level("伐木場") == 1, "王城: 開面板後再按 Enter 照常建造")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	check(page() == "main", "王城: 面板關著時 Esc 照常開選單")
+	await key(KEY_ESCAPE)
+	g.progress = keep
+	g.save_progress()
+	g.town.refresh()
+	await frames(2)
+	no_errors("連按確定不誤買")
 
 
 # 王城一覽：點擊、巡覽、原有選單、升級價格／上限，以及關素材圖時的備援。
@@ -527,6 +610,7 @@ func run() -> void:
 	await tour_pages()
 	no_errors("空白存檔逛選單")
 	await town_tests()
+	await misbuy_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)

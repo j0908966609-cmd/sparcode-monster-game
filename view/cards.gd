@@ -153,6 +153,8 @@ static func pair_note(s, id: String) -> Array:
 	if D.EVOLVE_WITH.has(id) and not s.evolved.has(id):
 		var need: String = D.EVOLVE_WITH[id]
 		if not s.passives.has(need):
+			if not LevelUp.can_take_passive(s, need):
+				return ["被動欄滿了，這局不能進化", false]  # 拿不到那個被動了, 不要再叫人去配
 			return ["配〈%s〉可以進化" % need, false]
 		if s.weapons.get(id, 0) + 1 >= D.WEAPON_MAX_LV:
 			return ["★ 選它，開寶箱就進化", true]
