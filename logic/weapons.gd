@@ -5,6 +5,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Resonance := preload("res://logic/resonance.gd")
+const Trig := preload("res://logic/trig.gd")
 
 
 static func evolved(s: Sim, w: String) -> bool:
@@ -129,7 +130,7 @@ static func fire_all(s: Sim, delta: float) -> void:
 			s.weapon_cd[w] = 1.3
 			var aim := s.hero.direction_to(first.pos)
 			var length := 320.0 + 30.0 * lv
-			var dirs := [aim.rotated(-0.45), aim, aim.rotated(0.45)] if evolved(s, w) else [aim]
+			var dirs := [Trig.rotated(aim, -0.45), aim, Trig.rotated(aim, 0.45)] if evolved(s, w) else [aim]
 			for dir: Vector2 in dirs:
 				s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 				for e in s.enemies.duplicate():
@@ -356,7 +357,7 @@ static func crossbow(s: Sim, w: String, lv: int) -> void:
 		return
 	s.weapon_cd[w] = 1.1
 	for i in (8 if evolved(s, w) else 4):
-		var dir := Vector2.RIGHT.rotated(TAU * i / (8.0 if evolved(s, w) else 4.0))
+		var dir := Trig.rotated(Vector2.RIGHT, TAU * i / (8.0 if evolved(s, w) else 4.0))
 		s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 		for e in s.enemies.duplicate():
 			var off: Vector2 = e.pos - s.hero
