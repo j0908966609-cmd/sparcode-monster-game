@@ -1937,6 +1937,21 @@ func npc_tests() -> void:
 	check(job.build("箭塔") and job.towers.size() == 1, "工事加的塔位可以蓋塔")
 	job.hero = job.beast + D.WORKBENCH + Vector2(D.WORK_REACH + 5.0, 0)
 	check(not job.build("箭塔"), "離木頭堆太遠就不是工事")
+	# 新手提示「木頭石頭夠了」: 要真的有一項做得成才講 (錢夠但戰車滿血不用修、護欄加滿、塔位已滿都不算)
+	var WorksRules = load("res://logic/works.gd")
+	var tip := fresh()
+	tip.wood = D.WORKS["修車"].cost[0]
+	tip.stone = 0
+	check(not WorksRules.affordable(tip), "工事提示: 只夠修車、但戰車沒受傷, 不講")
+	tip.beast_hp -= 100.0
+	check(WorksRules.affordable(tip), "工事提示: 夠修車、戰車有受傷, 講")
+	tip.beast_hp = tip.beast_max
+	tip.wood = 60
+	tip.stone = 60
+	check(WorksRules.affordable(tip), "工事提示: 夠加護欄, 講")
+	tip.rails = D.RAIL_MAX
+	tip.slots = D.WAGON_SLOTS[tip.wagon_lv].size()
+	check(not WorksRules.affordable(tip), "工事提示: 護欄加滿、塔位已滿、戰車滿血, 木頭石頭再多也不講")
 	var Gather = load("res://logic/gather.gd")
 	var load_up := fresh()
 	check(load_up.cargo_cap == 60, "戰車 Lv1 的馬車木頭、石頭各裝 60")

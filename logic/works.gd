@@ -50,4 +50,4 @@ static func use(s: Sim, kind: String) -> bool:
 
 # 現在的木頭、石頭夠做至少一項 (新手提示用)
 static func affordable(s: Sim) -> bool:
-	return D.WORKS.values().any(func(w: Dictionary) -> bool: return s.wood >= w.cost[0] and s.stone >= w.cost[1])
+	return D.WORK_KEYS.keys().any(func(kind: String) -> bool: return block(s, kind) == "")  # 光看錢夠不夠的話, 戰車滿血、只夠修車時也會叫人去修
