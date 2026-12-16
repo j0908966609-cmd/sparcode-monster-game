@@ -368,7 +368,7 @@ func activate_id(id: String) -> void:
 
 
 func shut(id: String) -> bool:
-	return id == "收容所" and g.progress.get("rescued", []).is_empty()
+	return id == "收容所" and g.progress.get("rescued", []).is_empty() and int(g.progress.get("citizens", 0)) <= 0  # 只救到一般國民也要進得去派工
 
 
 func prompt(id: String) -> String:

@@ -2,6 +2,7 @@ extends RefCounted
 # 戰鬥中畫面上的資訊：左上狀態 (血、經驗、武器、養分)、上方時間和頭目、右下小地圖、下方蓋塔列和提示（選單在 view/menu.gd）
 
 const D := preload("res://data.gd")
+const Levelup := preload("res://logic/levelup.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
@@ -539,7 +540,7 @@ static func offers(g: Game) -> void:
 				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
 				tag = ("第一次" if card.first else "新") if lv == 0 else "Lv%d" % (lv + 1)
 			rows.append([keys[i], id, tag, card.body])
-		var reroll := sim.rerolls > 0 and not opts.all(func(x: String) -> bool: return D.SNACKS.has(x))
+		var reroll := Levelup.can_reroll(sim)  # 重抽出來還是同一組時不顯示
 		var left: int = sim.rerolls
 		sim.swap(who)
 		var more: int = sim.owed[who] - 1

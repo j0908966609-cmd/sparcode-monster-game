@@ -3,6 +3,7 @@ extends CanvasLayer
 # 顏色和按鈕樣式在 view/ui.gd, 升級和寶箱的卡片在 view/cards.gd
 
 const D := preload("res://data.gd")
+const Levelup := preload("res://logic/levelup.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
 const Sim := preload("res://sim.gd")
@@ -508,7 +509,7 @@ func show_levelup() -> void:
 		deck.add_child(card)
 	p.add_child(deck)
 	var again := button(p, "R 重抽（剩 %d 次）" % sim.rerolls, g.reroll)
-	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
+	again.disabled = not Levelup.can_reroll(sim)  # 重抽出來還是同一組時不能按
 	show_page("levelup")
 
 
