@@ -297,6 +297,9 @@ func flow_tests() -> void:
 	g.picked_at[0] = 0
 	await key(KEY_1)
 	check(s.towers.size() == 1 and s.towers[0].kind == "箭塔", "過了那一瞬間, 按 1 照常蓋箭塔 (塔 %d 座)" % s.towers.size())
+	g.fx.rings.clear()
+	await key(KEY_1)
+	check(s.towers[0].lv == 2 and g.fx.rings.any(func(r) -> bool: return r.tag == "蓋塔"), "升級塔的當下就有金圈 (塔 Lv%d, 圈 %d 個)" % [s.towers[0].lv, g.fx.rings.size()])
 	# 暫停時畫面不該一直震、新手提示不該偷偷倒數
 	s.quake = 12.0
 	g.pause_run()

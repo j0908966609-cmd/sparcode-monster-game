@@ -146,6 +146,8 @@ func clear(sim: Sim) -> void:
 	seen_level = sim.level
 	level_due = false
 	tower_lv.clear()
+	for t in sim.towers:  # 開局就在車上的塔 (收容所「陷阱」送的箭塔): 記成看過了, 不然第一次修車會被當成剛蓋好
+		tower_lv[t.slot] = t.lv
 	last_beast = sim.beast_hp
 	lag_beast = sim.beast_hp
 	bite_t = 0.0
@@ -188,7 +190,7 @@ func take(g: Game) -> void:
 				emit(GLINT, from, (sim.beast + Vector2(randf_range(-40, 40), randf_range(-30, 10)) - from) / 0.45, randf_range(0.35, 0.45), 6.0, Color("8cff7a"))
 			mend_t = 0.3
 	for id in sim.sounds:
-		if id == "build":
+		if id == "build" or id == "upgrade":  # 升級塔是另一個聲音: 只聽 build 的話, 升級的金圈要等到下一次蓋塔才一起冒出來
 			built(sim)
 		elif id == "down":
 			hurt_t = 0.7
