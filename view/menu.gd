@@ -533,9 +533,12 @@ func show_levelup() -> void:
 # 開寶箱：拿到的東西一樣一張卡, 按「收下」繼續
 func show_loot() -> void:
 	var p := clear("loot")
-	var deck := HBoxContainer.new()
-	deck.alignment = BoxContainer.ALIGNMENT_CENTER
-	deck.add_theme_constant_override("separation", 14)
+	var deck := GridContainer.new()  # 一排最多 4 張: 兩個寶箱同時打開、各開到 3 樣時有 6 張, 排成一排會超出畫面
+	var rows := ceili(g.sim.loot.size() / 4.0)
+	deck.columns = maxi(1, ceili(g.sim.loot.size() / float(maxi(1, rows))))
+	deck.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	deck.add_theme_constant_override("h_separation", 14)
+	deck.add_theme_constant_override("v_separation", 10)
 	var evolve := false
 	for line: String in g.sim.loot:
 		var info := Cards.loot_info(line)
