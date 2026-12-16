@@ -1727,9 +1727,17 @@ func trig_tests() -> void:
 	check(mul_ok, "第 N 天的血量倍率是 HP_DAY_MUL 連乘 N-1 次 (每台電腦一樣), 和 pow() 只差在最後一位")
 	# 模擬 (sim.gd、logic/) 裡不能直接呼叫作業系統的數學函式: 掃原始碼, 有新的就紅燈
 	# 例外 (只給畫面用, 差最後一位不影響結果): 血鐮揮的方向 angle()
+	# 函式名和括號中間可以有空白 (sin (x) 也是合法的寫法); 例外只把那一個呼叫拿掉再掃, 同一行的其他呼叫照樣要抓
 	var allowed := ["aim.angle()"]
 	var risky := RegEx.new()
-	risky.compile("(?<![\\w.])(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|pow|exp|log|randfn)\\(|Vector2\\.from_angle\\(|(?<!Trig)\\.rotated\\(|\\.angle\\(|\\.angle_to\\(|\\.angle_to_point\\(|\\.slerp\\(|\\.randfn\\(")
+	risky.compile("(?<![\\w.])(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|pow|exp|log|randfn)\\s*\\(|Vector2\\s*\\.\\s*from_angle\\s*\\(|(?<!Trig)\\.\\s*rotated\\s*\\(|\\.\\s*angle\\s*\\(|\\.\\s*angle_to\\s*\\(|\\.\\s*angle_to_point\\s*\\(|\\.\\s*slerp\\s*\\(|\\.\\s*randfn\\s*\\(")
+	var is_risky := func(code: String) -> bool:
+		for ok: String in allowed:
+			code = code.replace(ok, "")
+		return risky.search(code) != null
+	var caught := ["x = sin(a)", "x = sin (a)", "v = Vector2.from_angle(a)", "v = d.rotated (a)", "a = v.angle_to(w)", "x = aim.angle() + cos(a)", "x = rng.randfn(0.0, 1.0)", "x = pow (2.0, n)"]
+	var fine := ["x = aim.angle()", "v = Trig.rotated(d, a)", "x = Trig.sin(a)", "var cosine := 1.0", "x = my_pow(2.0)", "dialog(text)"]
+	check(caught.all(is_risky) and not fine.any(is_risky), "掃描規則本身: 該抓的 %s 都抓得到, 不該抓的 %s 不會誤抓" % [caught.filter(func(c: String) -> bool: return not is_risky.call(c)), fine.filter(is_risky)])
 	var files: Array = ["res://sim.gd"]
 	for f in DirAccess.get_files_at("res://logic"):
 		if f.ends_with(".gd") and f != "trig.gd":
@@ -1740,7 +1748,7 @@ func trig_tests() -> void:
 		for line in FileAccess.get_file_as_string(path).split("\n"):
 			n += 1
 			var code := line.split("#")[0]
-			if risky.search(code) != null and not allowed.any(func(ok: String) -> bool: return code.contains(ok)):
+			if is_risky.call(code):
 				found.append("%s:%d %s" % [path.trim_prefix("res://"), n, code.strip_edges()])
 	check(files.size() > 10 and found.is_empty(), "sim.gd、logic/ 不能直接用作業系統的 sin/cos/pow… (改用 logic/trig.gd 或連乘): %s" % [found])
 	check(Trig.from_angle(1.0).distance_to(Vector2.from_angle(1.0)) < 1e-6 and Trig.rotated(Vector2(3, 4), 2.5).distance_to(Vector2(3, 4).rotated(2.5)) < 1e-5, "trig.gd 和引擎的 from_angle / rotated 要幾乎一樣")

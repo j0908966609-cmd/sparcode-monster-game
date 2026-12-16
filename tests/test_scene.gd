@@ -11,6 +11,7 @@ const Sim := preload("res://sim.gd")
 const Meta := preload("res://logic/meta.gd")
 const Bot := preload("res://tests/bot.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Night := preload("res://view/night.gd")
 
 const SAVE := "user://_test_scene.cfg"
 const DT := 1.0 / 30.0
@@ -150,6 +151,8 @@ func sim_problem(s: Sim) -> String:
 	for e in s.enemies:
 		if not e.pos.is_finite() or is_nan(e.hp) or e.hp <= 0.0:
 			return "%s的位置或血量壞了" % e.kind
+		if e.kind == "竊食蟲" and e.loot > 0:
+			continue  # 偷到養分的竊食蟲會一直往外逃 (每秒 105, 半分鐘多就超過 4000), 不是跑丟; 要不要讓牠逃遠後消失等成員決定
 		if e.pos.distance_to(s.beast) > 4000.0:
 			return "%s離巨獸 %d 遠" % [e.kind, int(e.pos.distance_to(s.beast))]
 	for m in s.mates:
@@ -288,12 +291,24 @@ func light_checks() -> void:
 	for i in s.mates.size():
 		s.mates[i].hero = s.hero + Vector2(60 * (i + 1), 0)
 	s.crystals.clear()
-	for i in 16:
-		s.crystals.append({"pos": s.hero + Vector2(-450 + 60 * i, -220 if i % 2 == 0 else 120), "hp": D.CRYSTAL_HP})
+	# 12 個: 實際玩畫面上最多量到 8 個; 巨獸 1 + 英雄 4 + 閃光最多 6 + 晶簇 12 = 23, 不管當下有幾個爆炸都放得進 24 格
+	for i in 12:
+		s.crystals.append({"pos": s.hero + Vector2(-330 + 60 * i, -220 if i % 2 == 0 else 120), "hp": D.CRYSTAL_HP})
 	await wait_for(func() -> bool: return g.camera.position.distance_to(s.hero) < 200.0)
 	await frames(2)
-	var count: int = (g.shade.material as ShaderMaterial).get_shader_parameter("count")
-	check(count >= 1 + 4 + 16, "4 人的夜晚: 畫面上 16 個晶簇都有光 (光源 %d 個, 該有 21 個)" % count)
+	var mat := g.shade.material as ShaderMaterial
+	var count: int = mat.get_shader_parameter("count")
+	var lights: PackedVector2Array = mat.get_shader_parameter("lights")
+	var squash: PackedFloat32Array = mat.get_shader_parameter("squash")
+	var to_screen: Transform2D = g.get_viewport().get_canvas_transform()
+	var lit := 0  # 一顆一顆對: 只數光源總數的話, 剛好有爆炸的閃光也會湊到數
+	for c: Dictionary in s.crystals:
+		var spot: Vector2 = to_screen * ((c.pos as Vector2) + Vector2(0, 16))
+		for i in count:
+			if lights[i].distance_to(spot) < 2.0 and is_equal_approx(squash[i], Night.CRYSTAL_FLAT):
+				lit += 1
+				break
+	check(lit == 12 and count <= Night.LIGHTS, "4 人的夜晚: 畫面上 12 個晶簇每一個都有光 (有光的 %d 個, 光源共 %d 個)" % [lit, count])
 	s.night = keep[0]
 	s.clock = keep[1]
 	s.crystals.assign(keep[2])
