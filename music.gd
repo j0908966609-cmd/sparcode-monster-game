@@ -131,6 +131,8 @@ func tick(delta: float, want: String, ok: bool) -> void:
 	if not ok:
 		return
 	var other := 1 - live
+	if want == "" and on_air[live] != "":
+		on_air[live] = ""  # 要安靜: 現在這首直接開始淡出。原本要等另一個播放器淡完才換, 剛換曲就結算的話這首會先從頭淡入到最大聲再淡出 (多響 1.5 秒)
 	if on_air[live] != want and gain[other] <= 0.0 and (want == "" or streams.has(want)):  # 另一個播放器淡出完才換, 不會喀一聲
 		live = other
 		on_air[live] = want

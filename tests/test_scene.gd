@@ -316,6 +316,40 @@ func light_checks() -> void:
 	await frames(2)
 
 
+# 聲音: 隊友復活也有復活的聲音 (原本只有 1P 有); 剛換曲就要安靜時, 音樂直接淡出, 不會先變大聲
+func sound_checks() -> void:
+	var s: Sim = g.sim
+	var mate: Dictionary = s.mates[0]
+	mate.hero_hp = 0.0
+	mate.down = 0.3
+	await frames(3)
+	g.last_played.erase("revive")
+	await wait_for(func() -> bool: return mate.down <= 0.0)
+	await frames(2)
+	check(mate.down <= 0.0 and g.last_played.has("revive"), "2 人: 隊友復活有復活的聲音")
+	var music: Node = g.music
+	if music.streams.has("day") and music.streams.has("night"):
+		var keep := [music.live, music.on_air.duplicate(), music.gain.duplicate()]
+		music.live = 0
+		music.on_air = ["day", ""]
+		music.gain = [1.0, 0.0]
+		music.tick(0.0, "night", true)  # 白天曲換夜晚曲
+		music.tick(0.5, "night", true)  # 換到一半 (夜晚曲淡入到 1/3) 就結算: 要安靜了
+		var at_cut: float = music.gain[music.live]
+		var quiet_at := -1.0
+		for i in 30:
+			music.tick(0.1, "", true)
+			if quiet_at < 0.0 and music.gain[0] <= 0.0 and music.gain[1] <= 0.0:
+				quiet_at = 0.1 * (i + 1)
+		check(music.live == 1 and at_cut < 0.4 and music.gain[1] <= 0.0 and quiet_at > 0.0 and quiet_at <= 1.1, "剛換曲就要安靜: 新的那首直接淡出, 不會先淡入到最大聲 (%.1f 秒後全靜, 該在 1.1 秒內)" % quiet_at)
+		for p: AudioStreamPlayer in music.players:
+			p.stop()
+		music.live = keep[0]
+		music.on_air = ["", ""]
+		music.gain = [0.0, 0.0]
+	no_errors("聲音")
+
+
 # 結算畫面 → 回城鎮
 func back_to_town(label: String) -> void:
 	await frames(3)
@@ -924,6 +958,8 @@ func run() -> void:
 			offered += int(not s.offer(p).is_empty())
 		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
 		await split_checks(players)
+		if players == 2:
+			await sound_checks()
 		if players == 4:
 			await light_checks()
 		await play(240.0, 20, true)
