@@ -393,6 +393,66 @@ func hub_select_with_keys(id: String) -> void:
 	check(g.town.near() == id, "王城一覽: 方向鍵可以巡覽到 " + id)
 
 
+# 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
+func misbuy_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	# 鐵匠鋪: 往下兩排買一把, 再連按兩下確定
+	g.progress = Meta.clean({"bones": 300})
+	await open_page("smith")
+	await key(KEY_DOWN)
+	await key(KEY_DOWN)
+	var held := g.get_viewport().gui_get_focus_owner()
+	var row: String = held.get_meta("row", "") if held != null else ""
+	await key(KEY_ENTER)
+	var bones_after: int = g.progress.bones
+	check(row != "" and g.progress.unlocked == [row] and bones_after < 300, "鐵匠鋪: 選到第三排按確定, 買到的是那一把 (%s, 買到 %s)" % [row, g.progress.unlocked])
+	await key(KEY_ENTER)
+	await key(KEY_ENTER)
+	held = g.get_viewport().gui_get_focus_owner()
+	check(g.progress.unlocked == [row] and g.progress.bones == bones_after, "鐵匠鋪: 買完再連按確定, 不會買到別排的武器 (買到 %s, 獸骨 %d)" % [g.progress.unlocked, g.progress.bones])
+	check(held != null and held.get_meta("row", "") == row, "鐵匠鋪: 買完焦點留在原本那一排")
+	await key(KEY_DOWN)
+	check(g.get_viewport().gui_get_focus_owner() != held, "鐵匠鋪: 焦點在不能按的按鈕上, 照樣可以往下移")
+	await key(KEY_ESCAPE)
+	# 酒館: 買到滿級之後再按
+	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
+	await open_page("shop")
+	for i in D.META.size():
+		held = g.get_viewport().gui_get_focus_owner()
+		if held != null and held.get_meta("row", "") == "重抽":
+			break
+		await key(KEY_DOWN)
+	await key(KEY_ENTER)
+	var lv_after: Dictionary = g.progress.lv.duplicate()
+	await key(KEY_ENTER)
+	check(lv_after.get("重抽", 0) == D.META["重抽"].max and g.progress.lv == lv_after, "酒館: 買到滿級後再按確定, 不會買到別的強化 (%s)" % [g.progress.lv])
+	await key(KEY_ESCAPE)
+	# 王城: 面板開著時按上、W 不會建造; Enter 才會; Esc 先關面板
+	g.progress = Meta.clean({"wood": 999, "stone": 999})
+	g.town.refresh()
+	await frames(2)
+	await hub_select_with_keys("伐木場")
+	await key(KEY_ENTER)
+	check(g.town.panel_id == "伐木場" and g.town.level("伐木場") == 0, "王城: 第一下確定只開面板")
+	await key(KEY_UP)
+	await key(KEY_W)
+	check(g.town.level("伐木場") == 0 and g.progress.wood == 999, "王城: 面板開著時按上或 W 不會直接建造 (Lv%d, 木頭 %d)" % [g.town.level("伐木場"), g.progress.wood])
+	await key(KEY_ESCAPE)
+	check(page() == "town" and g.town.panel_id == "", "王城: 面板開著時 Esc 先關面板, 不是開選單 (在 %s, 面板 %s)" % [page(), g.town.panel_id])
+	await key(KEY_ENTER)
+	await key(KEY_ENTER)
+	check(g.town.level("伐木場") == 1, "王城: 開面板後再按 Enter 照常建造")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	check(page() == "main", "王城: 面板關著時 Esc 照常開選單")
+	await key(KEY_ESCAPE)
+	g.progress = keep
+	g.save_progress()
+	g.town.refresh()
+	await frames(2)
+	no_errors("連按確定不誤買")
+
+
 # 王城一覽：點擊、巡覽、原有選單、升級價格／上限，以及關素材圖時的備援。
 func town_tests() -> void:
 	var town: Node = g.town
@@ -534,6 +594,7 @@ func run() -> void:
 	await tour_pages()
 	no_errors("空白存檔逛選單")
 	await town_tests()
+	await misbuy_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)

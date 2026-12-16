@@ -101,6 +101,8 @@ static func files() -> Dictionary:
 	for id: String in FILES:
 		if ResourceLoader.exists(FILES[id]):
 			var s: AudioStream = load(FILES[id])
+			if s == null:  # 音檔在、但還沒匯入 (拉到新音樂後沒跑過匯入): 這首先用程式算的, 不要整個中斷
+				continue
 			s.set("loop", true)
 			out[id] = s
 	return out
