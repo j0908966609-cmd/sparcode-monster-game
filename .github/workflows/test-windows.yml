@@ -1,0 +1,52 @@
+# 在 Windows 上跑規則測試和不變量測試, 確認模擬結果和 Linux、Mac 一樣 (tests/perf_golden.gd 的指紋)。
+# 不擋 PR: 只有手動按 (Actions →「Windows 測試」→ Run workflow), 或推到 wt/windows- 開頭的分支時才跑。
+name: Windows 測試
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['wt/windows-*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GODOT_VERSION: 4.7.2
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 下載 Godot
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
+          unzip -q godot.zip
+          rm godot.zip
+          ls
+
+      - name: 匯入專案
+        run: timeout 600 "./Godot_v${GODOT_VERSION}-stable_win64_console.exe" --headless --path . --import || true
+
+      - name: 跑測試
+        run: |
+          set -o pipefail
+          timeout 900 "./Godot_v${GODOT_VERSION}-stable_win64_console.exe" --headless --path . -s tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/run_tests.log"
+          if grep -n "SCRIPT ERROR" "$RUNNER_TEMP/run_tests.log"; then
+            echo "::error::測試輸出裡有 SCRIPT ERROR"
+            exit 1
+          fi
+
+      - name: 跑不變量測試
+        if: always()
+        run: |
+          set -o pipefail
+          timeout 600 "./Godot_v${GODOT_VERSION}-stable_win64_console.exe" --headless --path . -s tests/test_invariants.gd 2>&1 | tee "$RUNNER_TEMP/test_invariants.log"
+          if grep -n "SCRIPT ERROR" "$RUNNER_TEMP/test_invariants.log"; then
+            echo "::error::測試輸出裡有 SCRIPT ERROR"
+            exit 1
+          fi
