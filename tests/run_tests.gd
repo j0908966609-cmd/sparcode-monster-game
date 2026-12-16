@@ -2832,6 +2832,17 @@ func check_town_hub() -> void:
 func party_pull_tests() -> void:
 	var Gather = load("res://logic/gather.gd")
 	var Hero = load("res://logic/hero.gd")
+	# 竊食蟲偷養分的光: 只從還站著的玩家身上飛出 (倒下的隊友躺得比較近也不算)
+	var FxView = load("res://view/fx.gd")
+	var two := fresh()
+	two.add_mates(1)
+	two.mates[0].hero = two.hero + Vector2(50, 0)
+	check(FxView.standing(two) == [two.hero, two.hero + Vector2(50, 0)], "兩個人都站著: 偷養分的光兩位都可以當起點")
+	two.mates[0].down = 3.0
+	check(FxView.standing(two) == [two.hero], "2P 倒下: 光只會從 1P 身上飛出")
+	two.mates[0].down = 0.0
+	two.down = 3.0
+	check(FxView.standing(two) == [two.hero + Vector2(50, 0)], "1P 倒下: 光只會從 2P 身上飛出")
 	# 1P 守在戰車旁 (車附近的經驗會飛過來), 2P 站得離那顆比較近、但沒近到撿得到 → 還是要飛向 1P
 	var s := fresh()
 	s.add_mates(1)

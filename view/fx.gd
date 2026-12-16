@@ -90,7 +90,7 @@ var bit_next := 0
 var bit_alive := 0
 
 var path := PackedVector2Array()  # 畫電用的暫存
-var heroes_at: Array[Vector2] = []  # 這一幀每位玩家在哪 (竊食蟲偷東西的光從離牠最近的那位身上飛出去)
+var heroes_at: Array[Vector2] = []  # 這一幀還站著的玩家在哪 (竊食蟲偷東西的光從離牠最近的那位身上飛出去)
 var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
 var hurt_t := 0.0
 var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
@@ -157,11 +157,20 @@ func clear(sim: Sim) -> void:
 
 # ---- 讀事件 ----
 
+# 還站著的玩家在哪 (倒下的不算: 怪不追倒下的人, 竊食蟲偷的一定是站著的; 不然光會從躺在旁邊的隊友身上飛出去)
+static func standing(sim: Sim) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if sim.down <= 0.0:
+		out.append(sim.hero)
+	for m: Dictionary in sim.mates:
+		if m.down <= 0.0:
+			out.append(m.hero)
+	return out
+
+
 func take(g: Game) -> void:
 	var sim := g.sim
-	heroes_at = [sim.hero]
-	for m: Dictionary in sim.mates:
-		heroes_at.append(m.hero)
+	heroes_at = standing(sim)
 	for s in sim.shots:
 		add_shot(s[0], s[1], s[2] if s.size() > 2 else "")
 	for b in sim.bursts:
