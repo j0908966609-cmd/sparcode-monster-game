@@ -491,6 +491,8 @@ func handle_input(event: InputEvent) -> bool:
 			navigate(1)
 			return true
 		if code in ACCEPT_KEYS:
+			if code in [KEY_W, KEY_UP] and panel_id != "" and panel_id == selected_id:
+				return true  # 面板已經開著: 「往上走進去」的鍵不當成購買 (面板上的按鈕上下排, 按上會直接花掉木頭石頭)
 			use()
 			return true
 	if event is InputEventJoypadButton:

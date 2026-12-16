@@ -199,6 +199,7 @@ func _ready() -> void:
 		volume.drag_ended.connect(func(changed: bool) -> void:
 			if changed:
 				g.save_progress())
+		volume.focus_exited.connect(g.save_progress)  # 用鍵盤、手把調不會有 drag_ended: 移開就存 (不然沒按返回就關遊戲, 調的音量不見)
 		volume_row.add_child(volume)
 		settings.add_child(volume_row)
 	if not OS.has_feature("web"):
@@ -398,10 +399,11 @@ func refresh() -> void:
 		rows.add_child(row)
 
 
-# 清單重建後, 把選取框放回原本那一排的按鈕 (買完還能接著按); 那顆不能按了就照 focus_first
+# 清單重建後, 把選取框放回原本那一排的按鈕 (買完還能接著按)。
+# 那顆不能按了 (滿級、買不起) 也留在那一排: 跳去別排的話, 連按確定會買到沒想買的東西
 func focus_row(list: Control, id: String) -> void:
 	for b: Button in list.find_children("*", "Button", true, false):
-		if b.get_meta("row", "") == id and not b.disabled:
+		if b.get_meta("row", "") == id:
 			b.grab_focus()
 			return
 	focus_first()
