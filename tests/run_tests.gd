@@ -1683,6 +1683,7 @@ func _initialize() -> void:
 	mate_pickup_tests()
 	party_fair_tests()
 	combat_fix_tests()
+	night_and_terrain_tests()
 	party_pull_tests()
 	trig_tests()
 	check_same_as_before()
@@ -2882,3 +2883,64 @@ func party_pull_tests() -> void:
 	Hero.move(s, 0.016, Vector2.ZERO)
 	s.swap(1)
 	check(s.got == [["store", there]] and int(s.mates[0].carried) == 0, "多人: 2P 把養分交給戰車, 事件記在 2P 的位置 %s" % [s.got])
+
+
+# 頭目加時一打倒就天亮; 破屋牢籠不蓋在水裡; 泥沼、火裂縫不在跑前面的英雄眼前冒出來
+func night_and_terrain_tests() -> void:
+	var Npc = load("res://logic/npc.gd")
+	# 頭目局最後一晚: 時鐘走完頭目還活著 → 加時; 加時中打倒 → 下一步就過關
+	var s := Sim.new()
+	s.reset(77, {}, true)
+	s.crystals = []
+	s.weapons = {}
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.clock = 0.2
+	s.rest = 0.0
+	var boss := add(s, s.boss_kind if s.boss_kind != "" else D.BOSS, s.beast + Vector2(900, 0), 99999.0)
+	for i in 20:
+		s.step(0.05, Vector2.ZERO)
+	check(s.state == "play" and s.night and s.late and s.clock > 3.0, "頭目局: 時鐘走完頭目還活著, 天不亮 (加時) (%s 時鐘 %.1f)" % [s.state, s.clock])
+	s.enemies.erase(boss)
+	s.step(0.05, Vector2.ZERO)
+	check(s.state == "won", "頭目局: 加時中打倒頭目, 馬上天亮過關 (原本最多再等 5 秒) (%s 時鐘 %.1f)" % [s.state, s.clock])
+	s.reset(78)
+	check(not s.late, "reset 把加時的記號清掉")
+	# 時鐘還沒走完就打倒頭目: 照舊等時鐘走完
+	s = Sim.new()
+	s.reset(79, {}, true)
+	s.crystals = []
+	s.weapons = {}
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.clock = 10.0
+	s.step(0.05, Vector2.ZERO)
+	check(s.state == "play" and not s.late, "頭目局: 時鐘還沒走完, 沒有頭目也不會提早天亮")
+	# 破屋、牢籠不蓋在河裡湖裡
+	var in_water := 0
+	var placed := 0
+	for seed_value in range(1, 13):
+		s = Sim.new()
+		s.reset(seed_value)
+		s.npc_on = true
+		s.crystals = []
+		var seen := {}
+		for i in 12:  # 戰車一路往前, 沿路把破屋牢籠生出來 (太後面的會被收掉, 所以每一段都看)
+			s.beast.x += 1500.0
+			Npc.sites(s, 0.0)
+			for site in s.sites:
+				if not seen.has(site.pos):
+					seen[site.pos] = true
+					placed += 1
+					if Terrain.wet(s, site.pos, 40.0):
+						in_water += 1
+	check(placed > 60 and in_water == 0, "破屋和牢籠不蓋在水裡 (%d 處裡有 %d 處在水裡)" % [placed, in_water])
+	# 英雄跑在戰車前面很遠: 新的泥沼、火裂縫長在他前方夠遠的地方
+	for map_name: String in ["黑潮沼澤", "灰燼荒原"]:
+		s = Sim.new()
+		s.reset(5, {}, false, 0, [], "獵人", "普通", map_name)
+		s.crystals = []
+		s.hero = s.beast + Vector2(1200, 0)
+		Terrain.grow(s)
+		var far: float = s.mud_x if map_name == "黑潮沼澤" else s.vent_x
+		check(far >= s.hero.x + Terrain.GROW_PAST, "%s: 英雄跑在前面 1200 時, 地形已經長到他前方 %d 以外 (長到 %.0f)" % [map_name, int(Terrain.GROW_PAST), far - s.hero.x])
