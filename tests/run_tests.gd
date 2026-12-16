@@ -3634,6 +3634,29 @@ func mutation_guard_tests() -> void:
 	add(s, "攻城蟲", s.beast + Vector2(50, 190), 999.0).cd = 0.0  # 丟石頭的也算在同一個上限裡: 嘴都滿了就輪不到牠
 	Enemies.move(s, 0.1)
 	check(is_equal_approx(s.beast_max - s.beast_hp, D.BEAST_BITERS * D.ENEMIES["爬行者"].hit * 0.1 * D.NIGHT_BITE_START), "10 隻怪貼著戰車、再加一隻攻城蟲, 同時只有 %d 隻打得到 (第 1 晚 0.1 秒該扣 %.2f, 現在扣 %.2f)" % [D.BEAST_BITERS, D.BEAST_BITERS * D.ENEMIES["爬行者"].hit * 0.1 * D.NIGHT_BITE_START, s.beast_max - s.beast_hp])
+	# 多人也是同一個上限: 8 隻貼著車頂, 7 隻歸 1P 那群; 1 隻在 2P 的追擊範圍內、但這一步被擊退到範圍外 (改咬車, 卻算在 2P 那群)
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.clock = 60.0
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.elite_done = true
+	s.events_done = ["包圍", "衝鋒隊"]
+	s.enemies.clear()
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.hero = s.beast + Vector2(-2500, 0)
+	s.mates[0].hero = s.beast + Vector2(120, -82 - 169.5)
+	for n in 8:
+		var mouth := add(s, "爬行者", s.beast + Vector2(40 + 20 * n, -82), 9999.0)
+		mouth.awake = true
+		if mouth.pos.distance_to(s.mates[0].hero) < D.CHASE_RANGE:
+			mouth.kb = Vector2(0, 90)
+	var beast_before := s.beast_hp
+	s.step(1.0 / 30.0, Vector2.ZERO)
+	var mouths: float = (beast_before - s.beast_hp) / (D.ENEMIES["爬行者"].hit / 30.0 * D.NIGHT_BITE_START)
+	check(mouths > D.BEAST_BITERS - 0.01 and mouths < D.BEAST_BITERS + 0.01, "2 人: 有怪這一步被擊退到別群, 咬戰車的還是最多 %d 隻 (咬了 %.2f 口)" % [D.BEAST_BITERS, mouths])
 	s = fresh()
 	s.night = true
 	s.weapons = {}
