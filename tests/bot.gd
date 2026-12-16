@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
+const Enemies := preload("res://logic/enemies.gd")
 
 const BUILD_ORDER := ["箭塔", "砲塔", "冰霜塔", "雷塔", "箭塔", "砲塔"]
 const DODGE := 110.0
@@ -46,7 +47,7 @@ func move(s: Sim) -> Vector2:
 	var biter: Sim.Enemy = null
 	var biters := 0
 	for e in s.enemies:
-		if e.pos.distance_to(s.beast) < 220:
+		if Enemies.dig_gap(s, e.pos) < 60.0:  # 量到車身邊緣, 不是量到戰車中心: 怪停在車身外緣咬 (#119), 角落離中心約 290, 原本的 220 看不到
 			biters += 1
 			if biter == null or s.hero.distance_to(e.pos) < s.hero.distance_to(biter.pos):
 				biter = e
