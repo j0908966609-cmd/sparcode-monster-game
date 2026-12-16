@@ -38,18 +38,25 @@ static func weapon_mul(s: Sim, w: String) -> float:
 
 # 這座塔配的武器裡, 英雄身上最強的那把算幾級 (進化過的算 RESONANCE_EVOLVED_LV 級); 沒有就是 0
 static func weapon_level(s: Sim, kind: String) -> int:
+	return level_in(s.weapons, s.evolved, kind)
+
+
+static func level_in(weapons: Dictionary, evolved: Dictionary, kind: String) -> int:
 	var best := 0
 	for w: String in D.RESONANCE.get(kind, []):
-		if s.weapons.has(w):
-			best = maxi(best, D.RESONANCE_EVOLVED_LV if s.evolved.has(w) else int(s.weapons[w]))
+		if weapons.has(w):
+			best = maxi(best, D.RESONANCE_EVOLVED_LV if evolved.has(w) else int(weapons[w]))
 	return best
 
 
 # 這座塔的威力倍率 (修補塔是回血量): 配的武器每一級 +RESONANCE_TOWER
+# 多人: 塔是大家共用的, 每位待在巨獸旁、沒倒下的玩家都算, 取最強的那把 (s.mates 放的是現在沒被換進來的那幾位)
 static func tower_mul(s: Sim, kind: String) -> float:
-	if not active(s):
-		return 1.0
-	return 1.0 + D.RESONANCE_TOWER * weapon_level(s, kind)
+	var best := weapon_level(s, kind) if active(s) else 0
+	for m: Dictionary in s.mates:
+		if m.down <= 0.0 and (m.hero as Vector2).distance_to(s.beast) < D.RESONANCE_REACH:
+			best = maxi(best, level_in(m.weapons, m.evolved, kind))
+	return 1.0 + D.RESONANCE_TOWER * best
 
 
 # 現在有在共鳴的塔 (給畫面畫連線用): 英雄在範圍內, 而且身上有這座塔配的武器

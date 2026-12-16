@@ -18,7 +18,7 @@ static func scale(s: Sim) -> float:
 
 
 static func add(s: Sim, kind: String, pos: Vector2, force := false) -> void:  # force: 不受怪物上限限制 (精英)
-	if s.enemies.size() >= D.ENEMY_CAP and not is_boss(kind) and not force:
+	if s.enemies.size() + s.elsewhere >= D.ENEMY_CAP and not is_boss(kind) and not force:  # elsewhere: 多人分群移動時不在這一群的 (sim.move_enemies)
 		return
 	var e := Sim.Enemy.new()
 	e.kind = kind
@@ -195,13 +195,13 @@ static func move(s: Sim, delta: float) -> void:
 				e.awake = true
 			else:
 				continue  # 白天的怪在路上等, 有人靠近才醒; 晚上全部衝向巨獸
-		if not s.night and s.down > 0.0:
-			continue  # 英雄倒下時白天的怪原地等
+		if not s.night and s.down > 0.0 and s.mates.all(func(m: Dictionary) -> bool: return m.down > 0.0):
+			continue  # 英雄倒下時白天的怪原地等 (多人: 全部的人都倒下才等; 咬戰車的怪都算在 1P 這群, 不能 1P 一倒就全部停住)
 		var chase: bool
 		if s.night:
 			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if e.kind == "飛蝠" else D.CHASE_RANGE)
 		else:
-			chase = e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個
+			chase = s.down <= 0.0 and e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個 (倒下的人不追)
 		if e.kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
 			e.pos += s.hero.direction_to(e.pos) * info.speed * delta
 			continue
@@ -223,8 +223,8 @@ static func move(s: Sim, delta: float) -> void:
 			if e.cd <= 0.0:
 				e.cd = D.HEAL_EVERY
 				s.bursts.append([e.pos, D.HEAL_REACH, Color(0.5, 1.0, 0.6), 0.25, "治療者"])
-				for o in s.enemies:
-					if o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and not is_boss(o.kind):  # 精英和頭目血太多, 照比例補會打不死
+				for o in (s.enemies if s.herd.is_empty() else s.herd):  # 多人分群移動時 s.enemies 只有一群, 旁邊追別人的怪也要補
+					if o.hp > 0.0 and o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and not is_boss(o.kind):  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
 		if e.kind == "深淵母巢" or e.kind == "酸霧女王":
 			e.cd -= delta
@@ -483,5 +483,10 @@ static func blast(s: Sim, e: Sim.Enemy) -> void:
 	s.quake = maxf(s.quake, 5.0)
 	if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
 		Hero.hurt(s, D.BLAST_HERO)
+	for i in s.mates.size():  # 多人: 範圍內的其他玩家也炸到 (s.mates 放的是現在沒被換進來的那幾位)
+		s.swap(i + 1)
+		if s.down <= 0.0 and e.pos.distance_to(s.hero) < D.BLAST_REACH:
+			Hero.hurt(s, D.BLAST_HERO)
+		s.swap(i + 1)
 	if e.pos.distance_to(body_point(s, e.pos, 0.0, bite_body(s))) < D.BLAST_REACH or bite_body(s)[0].has_point(e.pos - s.beast):  # 炸到戰車 (馬車不算)
 		s.beast_hp -= D.BLAST_BEAST * (1.0 - s.beast_armor)
