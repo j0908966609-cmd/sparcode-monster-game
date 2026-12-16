@@ -309,13 +309,20 @@ func flow_tests() -> void:
 	await frames(2)
 	g.tips.showing = "移動"
 	g.tips.left = 5.0
+	var hp_was := s.beast_hp
 	s.picks = opts
+	await frames(2)
+	s.beast_hp = s.beast_max * 0.1  # 戰車快倒了: 平常心跳聲會一直響
+	g.last_played.erase("warn")
 	await frames(30)
 	check(s.paused() and g.tips.showing == "移動" and is_equal_approx(g.tips.left, 5.0), "單人選升級 (遊戲暫停) 時新手提示不倒數 (剩 %.2f 秒)" % g.tips.left)
+	check(not g.last_played.has("warn"), "單人選升級 (遊戲暫停) 時心跳聲不響, 和按暫停一樣")
 	g.offer_at[0] = 1
 	await key(KEY_2)
 	await frames(10)
 	check(s.picks.is_empty() and g.tips.left < 5.0, "選完繼續玩, 提示接著倒數 (剩 %.2f 秒)" % g.tips.left)
+	check(g.last_played.has("warn"), "選完繼續玩, 戰車還是快倒了: 心跳聲回來")
+	s.beast_hp = hp_was
 	# 夜裡輸掉 → 結算
 	s.night = true
 	s.clock = 30.0
