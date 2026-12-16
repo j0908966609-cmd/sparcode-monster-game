@@ -215,7 +215,7 @@ static func move(s: Sim, delta: float) -> void:
 		else:
 			chase = s.down <= 0.0 and e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個 (倒下的人不追)
 		if kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
-			e.pos += s.hero.direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡
+			e.pos += nearest_player(s, e.pos).direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡。多人: 逃離最近的那一位 (原本只逃離換進來的這位, 偷了隊友就卡在隊友身邊不走)
 			continue
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
@@ -279,6 +279,18 @@ static func move(s: Sim, delta: float) -> void:
 		elif target == s.beast and e.pos.distance_to(body_point(s, e.pos, info.size, bite_body(s))) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 戰車身邊擠不下那麼多張嘴; 繞馬車的路上還咬不到
 			biting += 1
 			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
+
+
+# 離 at 最近、沒倒下的玩家站在哪 (多人分群時 s.hero 是現在換進來的那位, s.mates 是其他人); 都倒下就是 s.hero
+static func nearest_player(s: Sim, at: Vector2) -> Vector2:
+	var best := s.hero
+	var best_d := INF if s.down > 0.0 else at.distance_squared_to(s.hero)
+	for m: Dictionary in s.mates:
+		var d := at.distance_squared_to(m.hero)
+		if m.down <= 0.0 and d < best_d:
+			best = m.hero
+			best_d = d
+	return best
 
 
 # 車身的每一塊 (相對巨獸位置): 這一級的戰車和車頭的馬車
