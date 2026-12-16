@@ -764,6 +764,19 @@ func run() -> void:
 	check(page() == "play", "再按 Esc 繼續 (在 %s)" % page())
 	await frames(3)
 	check(s.clock < clock, "繼續後時間前進")
+	# 兩個寶箱疊在一起同時打開、各開到 3 樣: 6 張卡排成兩排, 整個框還在畫面裡 (原本排成一排, 寬 1750, 第 5、6 張在畫面外)
+	for n: int in [4, 6, 8]:
+		s.loot.clear()
+		for i in n:
+			s.loot.append("飛刀 Lv%d" % (i + 2))
+		await wait_for(func() -> bool: return page() == "loot")
+		await frames(2)
+		var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
+		check(page() == "loot" and Rect2(Vector2.ZERO, g.get_viewport_rect().size).encloses(frame), "開寶箱一次 %d 樣: 整個框在畫面內 (%s)" % [n, frame])
+		await wait_for(func() -> bool: return not g.locked())  # 剛跳出來會先鎖一下, 免得正在按的鍵誤收
+		g.take_loot()
+		await frames(2)
+		check(page() == "play" and s.loot.is_empty(), "開寶箱一次 %d 樣: 收下後回到戰鬥" % n)
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(page() == "pause", "視窗失焦自動暫停")
 	g.resume_run()
