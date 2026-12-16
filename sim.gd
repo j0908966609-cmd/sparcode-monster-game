@@ -49,6 +49,7 @@ var state := "play"  # play / won / lost
 var night := false
 var day := 1
 var clock := 0.0
+var late := false  # 頭目局最後一晚時鐘走完了、頭目還活著 (加時): 之後頭目一死就天亮, 不等下一次每 5 秒的檢查
 var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
 var wave_cd := 0.0
 var spawn_cd := 0.0
@@ -255,6 +256,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	alert = ""
 	alert_t = 0.0
 	rest = 0.0
+	late = false
 	vacuum = 0.0
 	quake = 0.0
 	hero_hit = 0.0
@@ -329,6 +331,9 @@ func step(delta: float, move: Vector2) -> void:
 
 # 時鐘: 休整中時鐘停著; 白天走完先備戰 DUSK_REST 秒才入夜
 func tick_clock(delta: float) -> void:
+	if late and night and boss() == null:  # 加時中打倒頭目: 馬上天亮 (原本最多再等 5 秒, 這段時間還在出怪, 戰車被攻破會判成輸)
+		dawn()
+		return
 	if rest > 0.0:
 		rest -= delta
 		if rest <= 0.0:
@@ -377,6 +382,7 @@ func dawn() -> void:
 	if day >= D.NIGHTS_TO_WIN:
 		if boss() != null:  # 頭目還活著, 天不會亮
 			clock = 5.0
+			late = true
 			return
 		state = "won"
 		return
@@ -391,6 +397,15 @@ func dawn() -> void:
 		if e.elite:
 			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
+
+
+# 跑在最前面的那位玩家的 x (倒下的不算; 都倒下就用巨獸的)
+func lead_x() -> float:
+	var lead := hero.x if down <= 0.0 else beast.x
+	for m: Dictionary in mates:
+		if m.down <= 0.0:
+			lead = maxf(lead, (m.hero as Vector2).x)
+	return lead
 
 
 # at 離任何一位玩家 reach 以內 (不管現在換進來的是誰)
