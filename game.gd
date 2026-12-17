@@ -47,6 +47,7 @@ const NAG_FIRST := 8000  # 選項出現後多久沒選就提醒一聲 (毫秒)
 const NAG_AGAIN := 12000  # 之後每隔多久再提醒
 var picked_at := [0, 0, 0, 0]  # 每人上一次選好升級的時間 (毫秒): 選升級和蓋塔共用同一顆鍵時, 剛選完的一瞬間不蓋塔
 var offer_at := [0, 0, 0, 0]  # 多人: 每人的升級選項出現的時間 (毫秒), 剛出現的一瞬間不收按鍵
+var offer_was := [[], [], [], []]  # 每人上一幀看到的升級選項: 寶箱把選項換掉時也要重新上鎖, 不然連按會選到還沒看到的
 var started := false
 var camera := Camera2D.new()
 var hud := Control.new()  # 血條、計時、小地圖畫在這上面 (view/hud.gd)
@@ -175,6 +176,9 @@ func start_run() -> void:
 	was_night = sim.night  # 上一局在夜裡結束的話, 不要一開場就播天亮音效
 	beast_was = sim.beast_hp
 	down_was = []
+	bitten_at = -100.0  # 上一局最後被咬的閃紅和箭頭不要帶進新的一局
+	note_until = 0
+	Cam.at = Vector2(INF, INF)  # 鏡頭位置和遠近都直接切到新的一局 (上一局 3、4 人拉遠的話, 不要再慢慢拉回來)
 	clear_fx()
 	seats = {}  # 手把座位照這一局的人數重排 (pad_seats)
 	started = true
@@ -406,6 +410,9 @@ func take_loot() -> void:  # 開箱畫面按「收下」
 		return
 	sim.take_loot()
 	play("take")
+	for p in sim.party():  # 開箱頁底下等著的升級選項現在才看得到: 重新上鎖, 連按收下不會順便選走一張
+		offer_at[p] = Time.get_ticks_msec()
+		picked_at[p] = offer_at[p]  # 收下和蓋塔也是同一顆鍵 (1、A): 剛收下的一瞬間不蓋塔
 	main_menu.visible = false
 
 
@@ -506,14 +513,18 @@ func _process(delta: float) -> void:
 			main_menu.visible = true
 			main_menu.show_loot()
 	for p in sim.party():
-		if sim.offer(p).is_empty():
+		var now_offer := sim.offer(p)
+		if now_offer.is_empty():
 			offer_at[p] = 0
 		elif offer_at[p] == 0:
 			offer_at[p] = Time.get_ticks_msec()
 			offer_nag[p] = offer_at[p] + NAG_FIRST
+		elif now_offer != offer_was[p]:  # 選項整組換了 (寶箱把裡面的東西升滿, 重新出一次): 和剛出現一樣先鎖一下
+			offer_at[p] = Time.get_ticks_msec()
 		elif sim.party() > 1 and started and not main_menu.visible and Time.get_ticks_msec() >= offer_nag[p]:  # 多人邊打邊選, 常常忘記: 隔一陣子提醒一聲 (view/hud.gd 的小框也會閃)
 			offer_nag[p] = Time.get_ticks_msec() + NAG_AGAIN
 			play("level")
+		offer_was[p] = now_offer.duplicate()
 	take_events()
 	age_fx(delta)
 	if sim.night != was_night:
