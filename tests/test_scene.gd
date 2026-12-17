@@ -589,8 +589,11 @@ func key_to(label: String) -> void:
 func back_focus_tests() -> void:
 	await key(KEY_ESCAPE)
 	check(page() == "main" and held_text() == "回到城鎮", "王城按 Esc: 主選單, 選取框在第一顆")
+	g.settings.fullscreen = true  # 設定說全螢幕, 視窗其實不是 (用系統按鈕退出全螢幕; 無畫面測試的視窗一定是視窗模式)
 	await key_to("設定")
 	check(page() == "settings", "主選單 → 設定")
+	var full_box: CheckButton = g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false).filter(func(b: CheckButton) -> bool: return b.has_meta("fullscreen"))[0]
+	check(not full_box.button_pressed and not g.settings.fullscreen, "設定頁的全螢幕開關照視窗現在的樣子 (勾選=%s)" % full_box.button_pressed)
 	await key(KEY_ESCAPE)
 	check(page() == "main" and held_text() == "設定", "設定按返回: 選取框回到「設定」 (在 %s 的「%s」)" % [page(), held_text()])
 	await key(KEY_UP)
