@@ -835,7 +835,8 @@ func _initialize() -> void:
 func run() -> void:
 	var t0 := Time.get_ticks_msec()
 	DirAccess.remove_absolute(SAVE)
-	DirAccess.remove_absolute(SAVE + ".bad")
+	for tail in ["", "2", "3", "4", "5", "6", "7", "8"]:  # 壞掉的存檔每次留一份 .bad、.bad2…
+		DirAccess.remove_absolute(SAVE + ".bad" + tail)
 
 	# ---- 1. 空白存檔: 一打開在城鎮, 每個選單頁都開得起來 ----
 	await boot()
@@ -954,6 +955,7 @@ func run() -> void:
 		"寫到一半斷掉": good.substr(0, good.length() / 2),
 		"型別全錯": "[meta]\nbones=[1, 2]\nlv=\"x\"\nruns={}\nthreat=\"高\"\nunlocked=3\nheroes=\"術士\"\nhero=5\nwins=[]\ndifficulty=3\nmap=[\"a\"]\nrescued={}\nperks=7\ncleared=\"困難\"\ncitizens=\"many\"\njobs=[]\n[settings]\nvolume=\"loud\"\nfullscreen=\"no\"\nsprites=[]\nshake=\"關\"\nnumbers=3\n",
 		"內容不合理": "[meta]\nbones=-50\nlv={\n\"堅韌\": 99,\n\"舊強化\": 3,\n\"利爪\": \"高\",\n\"厚甲\": -4\n}\nruns=-7\nunlocked=[\"不存在\", 5]\nheroes=[\"不存在\"]\nhero=\"術士\"\ndifficulty=\"惡夢\"\nmap=\"黑潮沼澤\"\nrescued=[\"不存在\", 4, \"獵戶\"]\nperks=[\"不存在\"]\ncitizens=2\njobs={\n\"農夫\": \"x\",\n\"礦工\": 99\n}\n[settings]\nvolume=900\n",
+		"檔頭壞掉 (只剩設定)": "garbage[meta]\nbones=9\n[settings]\nsfx=20\n",
 		"舊版 (只有幾欄)": "[meta]\nbones=50\nlv={\n\"堅韌\": 1\n}\nruns=3\n",
 	}
 	for label: String in broken:
@@ -970,7 +972,7 @@ func run() -> void:
 		await frames(1)
 		no_errors("存檔「%s」" % label, "ConfigFile parse error")
 	check(g.progress.bones == 50 and g.progress.lv == {"堅韌": 1} and g.progress.runs == 3 and g.progress.hero == "獵人", "舊版存檔: 有的欄位讀進來, 沒有的用預設 %s" % [g.progress])
-	check(FileAccess.get_file_as_string(SAVE + ".bad") != "", "讀不出來的存檔會先留一份備份, 不會直接被蓋掉")
+	check(FileAccess.get_file_as_string(SAVE + ".bad") != "" and FileAccess.get_file_as_string(SAVE + ".bad2") != "", "讀不出來的存檔會先留一份備份, 第二次壞掉不蓋掉第一份")
 
 	# ---- 4. 三位英雄 × 兩張地圖 × 四個難度都出得了城、打得了一段、畫得出來 ----
 	g.progress = Meta.clean({"heroes": D.HEROES.keys(), "wins": 1, "cleared": D.DIFFICULTIES.keys(), "bones": 999})
@@ -1107,7 +1109,8 @@ func run() -> void:
 	no_errors("流程")
 
 	DirAccess.remove_absolute(SAVE)
-	DirAccess.remove_absolute(SAVE + ".bad")
+	for tail in ["", "2", "3", "4", "5", "6", "7", "8"]:  # 壞掉的存檔每次留一份 .bad、.bad2…
+		DirAccess.remove_absolute(SAVE + ".bad" + tail)
 	print("time: %.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("failed: ", failed)
 	quit(1 if failed else 0)

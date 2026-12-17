@@ -2475,7 +2475,32 @@ func save_dir_tests() -> void:
 	var back := ConfigFile.new()
 	check(SaveDir.write(cfg, path) == OK and back.load(path) == OK and back.get_value("meta", "bones", 0) == 11 and back.get_value("meta", "wood", 0) == 77, "已經有存檔、旁邊還有半份暫存檔時照樣蓋過去, 讀回來每一欄都在")
 	check(not FileAccess.file_exists(path + ".tmp"), "存完不留暫存檔")
-	DirAccess.remove_absolute(path)
+	# 檔頭有 UTF-8 BOM (Windows 記事本存過) 的存檔照樣讀得到 [meta]
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]))
+	f.store_string("[meta]\nbones=1234\n\n[settings]\nsfx=30\n")
+	f.close()
+	var plain := ConfigFile.new()
+	plain.load(path)
+	check(not plain.has_section("meta"), "(前提) 直接 cfg.load 讀 BOM 檔會漏掉 [meta]")
+	back = ConfigFile.new()
+	check(SaveDir.read(back, path) == OK and back.get_value("meta", "bones", 0) == 1234 and back.get_value("settings", "sfx", 0) == 30 and not SaveDir.lost_progress(back), "檔頭有 BOM 的存檔讀得到獸骨和音量")
+	check(SaveDir.lost_progress(plain), "有設定、沒有進度那段的存檔當成壞掉")
+	check(SaveDir.read(ConfigFile.new(), path + ".none") == ERR_FILE_NOT_FOUND, "沒有存檔時回報找不到")
+	# 壞掉的存檔留備份: 第二次壞不蓋掉第一次的
+	for p: String in [path + ".bad", path + ".bad2"]:
+		DirAccess.remove_absolute(p)
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("first broken")
+	f.close()
+	var first := SaveDir.keep_bad(path)
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("second broken")
+	f.close()
+	var second := SaveDir.keep_bad(path)
+	check(first == path + ".bad" and second == path + ".bad2" and FileAccess.get_file_as_string(first) == "first broken" and FileAccess.get_file_as_string(second) == "second broken", "存檔壞兩次: 兩份備份都留著 (%s, %s)" % [first.get_file(), second.get_file()])
+	for p: String in [path, path + ".bad", path + ".bad2"]:
+		DirAccess.remove_absolute(p)
 
 
 # 戰鬥的幾個小洞: 落雷不劈屍體、鐵殼蟲被火裂縫燒的量不看幀數、攻城蟲貼著人不出聲、竊食蟲逃跑會被減速

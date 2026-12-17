@@ -233,7 +233,10 @@ func load_progress() -> void:
 		SaveDir.adopt(SaveDir.old_dirs(OS.get_data_dir()), OS.get_user_data_dir())  # 改名前的舊存檔搬過來 (D-030)
 	tips.read(save_path)  # 新手提示講過哪些: 和進度同一個檔 (破解版、測試各用各的)
 	var cfg := ConfigFile.new()
-	if cfg.load(save_path) == OK:
+	var err := SaveDir.read(cfg, save_path)
+	if err == OK and SaveDir.lost_progress(cfg):
+		err = ERR_PARSE_ERROR
+	if err == OK:
 		progress.bones = Meta.whole(cfg.get_value("meta", "bones", 0), 0)
 		var lv = cfg.get_value("meta", "lv", {})
 		if lv is Dictionary:
@@ -281,7 +284,7 @@ func load_progress() -> void:
 			var on = cfg.get_value("settings", key, true)
 			settings[key] = not on is bool or on
 	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
-		DirAccess.copy_absolute(save_path, save_path + ".bad")
+		SaveDir.keep_bad(save_path)
 	if cheat:
 		progress = Meta.cheat(progress)
 	apply_settings()
@@ -299,7 +302,7 @@ func save_progress() -> void:
 	if cheat:  # 破解版: 花掉的資源存檔前補回來 (買東西、蓋房子之後都會存檔)
 		progress = Meta.cheat(progress)
 	var cfg := ConfigFile.new()
-	cfg.load(save_path)  # 保留檔案裡其他段落
+	SaveDir.read(cfg, save_path)  # 保留檔案裡其他段落
 	cfg.set_value("meta", "bones", progress.bones)
 	cfg.set_value("meta", "lv", progress.lv)
 	cfg.set_value("meta", "runs", progress.runs)
