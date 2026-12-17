@@ -328,6 +328,9 @@ func save_progress() -> void:
 		push_error("存檔失敗（%s）：這次的進度沒有寫進去" % save_path)
 
 
+var full_applied := false  # 上一次照設定切過的全螢幕開關 (遊戲一開始是視窗)
+
+
 func apply_settings() -> void:
 	for pair: Array in [["Sfx", settings.sfx], ["Music", settings.music]]:
 		var bus := AudioServer.get_bus_index(pair[0])
@@ -335,8 +338,9 @@ func apply_settings() -> void:
 			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(pair[1], 1) / 100.0))
 			AudioServer.set_bus_mute(bus, pair[1] == 0)
 	var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
-	if not OS.has_feature("web") and full != settings.fullscreen:  # 有變才切: 拖音量也會走到這裡, 不要把放到最大的視窗縮回去
+	if not OS.has_feature("web") and settings.fullscreen != full_applied and full != settings.fullscreen:  # 設定的全螢幕開關改了才切: 拖音量也會走到這裡, 不要把放到最大的視窗、或用系統按鈕 (macOS 綠色按鈕) 進的全螢幕縮回去
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	full_applied = settings.fullscreen
 
 
 func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回來才不會發現巨獸已經倒了
