@@ -328,7 +328,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.set_value("settings", "shake", settings.shake)
 	cfg.set_value("settings", "numbers", settings.numbers)
-	if cfg.save(save_path) != OK:
+	if SaveDir.write(cfg, save_path) != OK:
 		push_error("存檔失敗（%s）：這次的進度沒有寫進去" % save_path)
 
 

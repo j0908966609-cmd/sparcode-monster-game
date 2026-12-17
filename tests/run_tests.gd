@@ -2462,6 +2462,20 @@ func save_dir_tests() -> void:
 	check(SaveDir.adopt([root.path_join("沒有這個")], root.path_join("空的")) == 0, "沒有舊存檔時什麼都不做")
 	for d: String in [old[1], new_dir]:
 		DirAccess.remove_absolute(d.path_join("meta.cfg"))
+	# 存檔先寫 .tmp 再換掉正式檔: 正式檔永遠是完整的一份, 不留 .tmp
+	var path := new_dir.path_join("meta.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "bones", 10)
+	cfg.set_value("meta", "wood", 77)
+	check(SaveDir.write(cfg, path) == OK, "沒有存檔時寫得進去")
+	f = FileAccess.open(path + ".tmp", FileAccess.WRITE)  # 上次存到一半當掉留下的半份暫存檔
+	f.store_string("[meta]\nbones=")
+	f.close()
+	cfg.set_value("meta", "bones", 11)
+	var back := ConfigFile.new()
+	check(SaveDir.write(cfg, path) == OK and back.load(path) == OK and back.get_value("meta", "bones", 0) == 11 and back.get_value("meta", "wood", 0) == 77, "已經有存檔、旁邊還有半份暫存檔時照樣蓋過去, 讀回來每一欄都在")
+	check(not FileAccess.file_exists(path + ".tmp"), "存完不留暫存檔")
+	DirAccess.remove_absolute(path)
 
 
 # 戰鬥的幾個小洞: 落雷不劈屍體、鐵殼蟲被火裂縫燒的量不看幀數、攻城蟲貼著人不出聲、竊食蟲逃跑會被減速
