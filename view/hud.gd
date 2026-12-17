@@ -40,9 +40,9 @@ static func update(g: Game) -> void:
 		elif sim.slot_near(who) >= 0:
 			var t2: Sim.Tower = sim.tower_at(sim.slot_near(who))
 			if t2 == null:
-				tips.append("%dP 蓋塔：%s" % [who + 1, "7 8 9 0 - =" if who == 1 else "A B X Y LB RB"])
+				tips.append("%dP 蓋塔：%s" % [who + 1, " ".join(build_keys(g, who))])  # 照這個人實際用鍵盤還是手把寫, 和下面的蓋塔列一致
 			elif t2.lv < D.TOWER_MAX_LV:
-				tips.append("%dP 按 %s 升級%s，%d 養分" % [who + 1, "7" if who == 1 else "A", t2.kind, sim.upgrade_cost(t2)])
+				tips.append("%dP 按 %s 升級%s，%d 養分" % [who + 1, build_keys(g, who)[0], t2.kind, sim.upgrade_cost(t2)])
 	for who in sim.party():  # D-033 提議中: 站在馬車的木頭石頭堆旁, 寫工事的按鍵和價格
 		sim.swap(who)
 		var here := Works.near(sim)
@@ -520,7 +520,25 @@ const PAD_PICKS := ["A", "B", "X", "Y"]  # 用手把時 (logic/pad.gd)
 const SOLO_KEYS := ["1", "2", "3", "R"]  # 單人用鍵盤 (game.gd 的 SOLO_PICK_KEYS, Z X C V 也可以)
 
 
+# 畫面上離 box 原位最近、不碰到 taken 任何一塊的位置 (每 20 像素試一格); 找不到就留在原位
+static func free_spot(box: Rect2, taken: Array[Rect2], screen: Vector2) -> Vector2:
+	var best := box.position
+	var best_d := INF
+	for x in range(4, int(screen.x - box.size.x - 3.0), 20):
+		for y in range(12, int(screen.y - box.size.y - 3.0), 20):
+			var spot := Rect2(Vector2(x, y), box.size)
+			var d := spot.position.distance_squared_to(box.position)
+			if d < best_d and not taken.any(func(o: Rect2) -> bool: return spot.intersects(o)):
+				best = spot.position
+				best_d = d
+	return best
+
+
+static var offer_boxes: Array[Rect2] = []  # 這一幀畫了哪些升級小框 (給測試看有沒有疊在一起)
+
+
 static func offers(g: Game) -> void:
+	offer_boxes.clear()
 	var sim := g.sim
 	var c := g.hud
 	var now := Time.get_ticks_msec()
@@ -559,7 +577,10 @@ static func offers(g: Game) -> void:
 			for other in taken:
 				if box.intersects(other):
 					box.position.y = minf(other.end.y + 4.0, c.size.y - box.size.y - 4.0)
+		if taken.any(func(o: Rect2) -> bool: return box.intersects(o)):  # 往下排到畫面底還是疊著 (4 人站在一起): 找離原位最近、不碰到別的東西的空位
+			box.position = free_spot(box, taken, c.size)
 		taken.append(box)
+		offer_boxes.append(box)
 		if nag:  # 放著沒選: 角色頭上一個上下跳的箭頭, 小框的外框變粗變亮
 			var tip := hero + Vector2(0, -52.0 - 6.0 * blink)
 			c.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 12), tip + Vector2(-9, 0), tip + Vector2(9, 0)]), UI.BRIGHT)
