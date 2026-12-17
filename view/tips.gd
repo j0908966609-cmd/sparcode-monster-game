@@ -40,7 +40,7 @@ func read(from: String) -> void:
 	path = from
 	seen = []
 	var cfg := ConfigFile.new()
-	if cfg.load(path) == OK:
+	if SaveDir.read(cfg, path) == OK:
 		var got = cfg.get_value("tips", "seen", [])
 		if got is Array:
 			seen = got
@@ -50,7 +50,7 @@ func save() -> void:
 	if not keep:
 		return
 	var cfg := ConfigFile.new()
-	cfg.load(path)  # 保留檔案裡其他段落
+	SaveDir.read(cfg, path)  # 保留檔案裡其他段落
 	cfg.set_value("tips", "seen", seen)
 	SaveDir.write(cfg, path)
 
