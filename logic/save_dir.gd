@@ -28,3 +28,17 @@ static func adopt(olds: Array, new_dir: String, files := FILES) -> int:
 					copied += 1
 				break
 	return copied
+
+
+# 存檔: 先寫到旁邊的 .tmp, 寫好才換掉正式檔。存到一半當掉或斷電, 正式檔還是上一次完整的那份
+# (直接覆寫的話, 檔案可能只寫了前半, 讀檔時後半的進度會悄悄變成 0)
+static func write(cfg: ConfigFile, path: String) -> Error:
+	var tmp := path + ".tmp"
+	var err := cfg.save(tmp)
+	if err != OK:
+		return err
+	err = DirAccess.rename_absolute(tmp, path)
+	if err != OK:  # 換不過去 (少數平台不能蓋過已經有的檔): 照舊直接寫
+		DirAccess.remove_absolute(tmp)
+		err = cfg.save(path)
+	return err

@@ -3,6 +3,7 @@ extends RefCounted
 # 只管畫面上的字, 不影響玩法
 
 const D := preload("res://data.gd")
+const SaveDir := preload("res://logic/save_dir.gd")
 const Sim := preload("res://sim.gd")
 const Works := preload("res://logic/works.gd")
 const SAVE := "user://meta.cfg"  # 預設和 game.gd 同一個檔, 自己用 [tips] 這一段
@@ -51,7 +52,7 @@ func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(path)  # 保留檔案裡其他段落
 	cfg.set_value("tips", "seen", seen)
-	cfg.save(path)
+	SaveDir.write(cfg, path)
 
 
 # 設定頁的「重置新手提示」
