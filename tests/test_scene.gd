@@ -1047,6 +1047,14 @@ func run() -> void:
 		for p in s.party():
 			offered += int(not s.offer(p).is_empty())
 		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
+		await frames(2)
+		var boxes: Array = load("res://view/hud.gd").offer_boxes
+		var screen_box := Rect2(Vector2.ZERO, g.hud.size)
+		var overlap := 0
+		for i in boxes.size():
+			for j in range(i + 1, boxes.size()):
+				overlap += int(boxes[i].intersects(boxes[j]))
+		check(boxes.size() == players and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人站在一起同時升級: 每人的小框都在畫面裡、互相不疊 (%d 個框, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
 		await split_checks(players)
 		if players == 2:
 			await sound_checks()
