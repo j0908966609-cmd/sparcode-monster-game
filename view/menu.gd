@@ -216,6 +216,7 @@ func _ready() -> void:
 		full.text = "全螢幕"
 		full.add_theme_font_size_override("font_size", UI.TEXT)
 		full.button_pressed = g.settings.fullscreen
+		full.set_meta("fullscreen", true)
 		full.toggled.connect(func(on: bool) -> void:
 			g.settings.fullscreen = on
 			g.apply_settings()
@@ -377,6 +378,8 @@ func show_page(id: String) -> void:
 			if b.has_meta("reset_tips"):  # 每次進設定頁都可以再按一次
 				b.text = "重置新手提示"
 				b.disabled = false
+			if b.has_meta("fullscreen"):  # 用系統按鈕進出全螢幕後, 開關照視窗現在的樣子
+				(b as CheckButton).set_pressed_no_signal(g.sync_fullscreen())
 	if id in ["levelup", "loot"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
 		g.menu_lock = Time.get_ticks_msec() + 350
 		var held := get_viewport().gui_get_focus_owner()

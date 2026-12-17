@@ -347,6 +347,14 @@ func apply_settings() -> void:
 	full_applied = settings.fullscreen
 
 
+# 設定頁打開時: 全螢幕開關照視窗現在的樣子 (用系統按鈕進出全螢幕時, 設定裡的值沒跟著變, 開關會顯示反了)
+func sync_fullscreen() -> bool:
+	if not OS.has_feature("web"):
+		settings.fullscreen = DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		full_applied = settings.fullscreen
+	return settings.fullscreen
+
+
 func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回來才不會發現巨獸已經倒了
 	# 桌機版收到的是 APPLICATION_FOCUS_OUT, 網頁版只會收到 WM_WINDOW_FOCUS_OUT, 兩個都接
 	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT:
