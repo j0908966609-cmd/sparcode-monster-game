@@ -350,6 +350,94 @@ func sound_checks() -> void:
 	no_errors("聲音")
 
 
+# 狀態剛好在邊界的時候: 上一局的東西不要帶進新的一局、選項換掉或剛看得到時先鎖一下
+func calm_run(players: int) -> Sim:
+	g.players = players
+	g.start_run()
+	await frames(2)
+	var s: Sim = g.sim
+	s.wave_cd = 999.0
+	s.spawn_cd = 999.0
+	s.fill_cd = 999.0
+	s.elite_done = true
+	s.enemies.clear()
+	return s
+
+
+func edge_state_tests() -> void:
+	var s := await calm_run(1)
+	g.bitten_at = Time.get_ticks_msec() / 1000.0  # 上一局最後一刻戰車被咬, 還有蓋塔失敗的字
+	g.note_until = Time.get_ticks_msec() + 5000
+	g.start_run()  # 結算頁一解鎖就按「再來一局」
+	await frames(2)
+	check(Time.get_ticks_msec() / 1000.0 - g.bitten_at > 5.0 and g.note_until == 0, "新的一局不帶上一局「戰車被咬」的閃紅和蓋塔失敗的字")
+	# 4 人拉遠的鏡頭 → 回城 → 1 人出城: 一開場就是 1 人的遠近
+	s = await calm_run(4)
+	s.mates[0].hero = s.hero + Vector2(-300, -900)
+	s.mates[1].hero = s.hero + Vector2(300, 900)
+	await frames(30)
+	var far: float = g.camera.zoom.x
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	s = await calm_run(1)
+	var first: float = g.camera.zoom.x
+	await frames(60)
+	var want: float = g.camera.zoom.x  # 停下來以後 1 人該有的遠近
+	check(far < want - 0.2 and absf(first - want) < 0.02, "4 人拉遠 (%.2f) 後開 1 人的新局, 鏡頭一開場就是 %.2f (實際 %.2f)" % [far, want, first])
+	# 單人: 升級和寶箱同一步, 開箱頁收下後馬上再按一次 1, 不會順便選走還沒看到的升級卡
+	s.xp = s.need() - 1
+	s.gems.append(s.hero)
+	s.chests.append(s.hero)
+	var until := Time.get_ticks_msec() + 3000
+	while page() != "loot" and Time.get_ticks_msec() < until:
+		await process_frame
+	var shown: Array = s.picks.duplicate()
+	g.menu_lock = 0
+	await key(KEY_1)
+	await key(KEY_1)
+	check(s.loot.is_empty() and shown.size() == 3 and s.picks == shown, "單人升級和開箱同時: 收下後馬上再按 1 不會選走升級卡 (選項 %s → %s)" % [shown, s.picks])
+	await wait_for(func() -> bool: return Time.get_ticks_msec() >= g.offer_at[0] + g.PICK_LOCK)
+	await key(KEY_1)
+	check(s.picks.is_empty(), "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	# 單人站在空塔位上: 按 1 收下寶箱, 手快再按一次 1 不會順便蓋一座箭塔
+	s = await calm_run(1)
+	s.stored = 9999
+	s.hero = s.slot_pos(1)
+	s.chests.append(s.hero)
+	until = Time.get_ticks_msec() + 3000
+	while page() != "loot" and Time.get_ticks_msec() < until:
+		await process_frame
+	g.menu_lock = 0
+	await key(KEY_1)
+	await key(KEY_1)
+	check(s.loot.is_empty() and s.towers.is_empty(), "站在塔位上收下寶箱後馬上再按 1, 不會多蓋一座塔 (蓋了 %d 座)" % s.towers.size())
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	# 多人: 1P 選項等著時開寶箱, 選項整組重抽: 換掉的那一刻先鎖一下, 不會選到還沒看到的
+	s = await calm_run(2)
+	s.level += 1
+	await frames(2)
+	await wait_for(func() -> bool: return g.offer_at[0] > 0 and Time.get_ticks_msec() >= g.offer_at[0] + g.PICK_LOCK)  # 選項出現時的鎖已經過了
+	var before: Array = s.offer(0).duplicate()
+	s.chests.append(s.hero)
+	until = Time.get_ticks_msec() + 3000
+	while s.loot.is_empty() and Time.get_ticks_msec() < until:
+		await process_frame
+	await frames(1)
+	var after: Array = s.offer(0).duplicate()
+	g.choose_for(0, 0)
+	check(before.size() == 3 and (after == before or s.offer(0) == after), "2 人: 寶箱把升級選項換掉 (%s → %s), 馬上按不會選走新的那組" % [before, after])
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	no_errors("狀態邊界")
+
+
 # 結算畫面 → 回城鎮
 func back_to_town(label: String) -> void:
 	await frames(3)
@@ -758,6 +846,7 @@ func run() -> void:
 	await misbuy_tests()
 	await back_focus_tests()
 	await gate_explain_tests()
+	await edge_state_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)
@@ -820,6 +909,7 @@ func run() -> void:
 	check(clock - s.clock <= 0.101, "一幀卡了 5 秒, 遊戲時間最多只前進 0.1 秒 (前進了 %.2f 秒)" % (clock - s.clock))
 	# 蓋塔失敗的提示
 	s.hero = s.slot_pos(0)
+	await wait_for(func() -> bool: return Time.get_ticks_msec() >= g.picked_at[0] + g.PICK_LOCK)  # 剛收下寶箱的一瞬間不蓋塔
 	await key(KEY_1)
 	check(s.towers.is_empty() and g.note.contains("養分不夠"), "養分不夠按蓋塔有提示")
 	s.hero = s.beast + Vector2(0, 140)
