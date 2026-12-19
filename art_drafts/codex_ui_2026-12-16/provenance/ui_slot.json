@@ -1,0 +1,25 @@
+{
+  "name": "ui_slot",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-1f99a486-11ef-4079-9e8f-0dd7a96a0eef.png",
+  "prompt": "Refine this into a small recessed iron socket distinct from a panel. Keep outer opaque bounds exactly square, centered on uniform pure magenta. Only a thin, dark iron stepped simple bevel of about 15% of width, muted bronze rivets no bigger than 5% of width, same four corners. Keep each corner cap fully within the outermost 22% of width and height. Continuous straight frame rails with uniform profile and no decoration between the corners. Flat solid #1a1420 center. Use dark browns and cool charcoal iron; make it read as a small empty inventory well at 24x24. No text.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "attempts/first/ui_slot.png",
+      "sha256": "c54cbc448017e4dde00099535d3d79019fbaa64210eb238cabce93db2c0791f7"
+    }
+  ],
+  "source_sha256": "a9f458e0709e7d172f3d378f83f20ea3db56d3fc4e04f86400831a076f0abc4e",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    24,
+    24
+  ],
+  "use": "武器、被動、塔的格子、圖鑑的格子",
+  "previous_attempt": "attempts/first/ui_slot.json"
+}
