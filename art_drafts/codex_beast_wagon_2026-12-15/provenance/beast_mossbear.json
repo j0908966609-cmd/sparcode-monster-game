@@ -1,0 +1,59 @@
+{
+  "id": "beast_mossbear",
+  "actual_prompt": "Side view character sprite of a giant beast of burden facing right. An original giant beast: an enormous gentle bear-like creature walking on all fours, its back covered in thick moss, ferns and small mushrooms, a long snout, dark claws, small kind eyes. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses in a 4-column, 2-row grid: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nRender an EXACT 4 columns × 2 rows contact sheet. Eight complete full-body illustrations, equal-size cells, row-major frames 1–4 then 5–8. Canvas ideally about 2.67:1. The subject faces right in every cell, harness and tiny strapped wooden hut fully visible in ALL cells, square to a consistent 45-degree 3/4 camera, no major body angle drift. This is an eight-frame in-place walk: near fore foot contacts, weight settles, far foot lifts, legs pass; opposite contact and mirrored leg stride in frames 5–8. Show a clear legal plant, lift and reach with visibly separated legs and natural joint changes. Make frames truly different by redrawing poses; do not slide or resize the whole silhouette. The same hut roof, attachment ropes and creature silhouette across the cycle. Give each creature a consistent hoof line with wide pure magenta gutters between every grid cell, no touching or clipping, no gridlines, no labels, no shadows. Keep margins so each body and hut fit fully in each of exactly 8 cells.",
+  "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+  "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+  "grid": [
+    4,
+    2
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-9d26bc91-fdf5-4a3e-8749-9710217286ea.png",
+  "source_size": [
+    1774,
+    887
+  ],
+  "source_sha256": "a8f80b7df0ea7241963a9f40b4ba1ac507fe21c55c342e5502f420bbc7de240c",
+  "target": [
+    2048,
+    192,
+    8
+  ],
+  "references": [],
+  "pose_scale": 0.48081841432225064,
+  "pose_offsets": [
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ]
+  ],
+  "placement_note": "Use the left rope end as the horizontal origin and preserve the original poses’ vertical relationship."
+}
