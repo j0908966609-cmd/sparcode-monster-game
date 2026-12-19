@@ -1705,6 +1705,7 @@ func _initialize() -> void:
 	mate_pickup_tests()
 	party_fair_tests()
 	combat_fix_tests()
+	siege_side_tests()
 	night_and_terrain_tests()
 	party_pull_tests()
 	mutation_guard_tests()
@@ -2992,6 +2993,39 @@ func party_pull_tests() -> void:
 	check(s.got == [["store", there]] and int(s.mates[0].carried) == 0, "多人: 2P 把養分交給戰車, 事件記在 2P 的位置 %s" % [s.got])
 
 
+# 攻城蟲從哪一側來都要丟得到石頭 (車身右緣離戰車中心比射程遠, 原本從車頭那一側來的永遠丟不到, 還白佔一個咬車的名額)
+func siege_side_tests() -> void:
+	var Enemies = load("res://logic/enemies.gd")
+	var sides := {"左邊": Vector2(-700, 30), "上面": Vector2(100, -600), "下面": Vector2(100, 600), "右上": Vector2(700, -300), "右下": Vector2(700, 420), "正前方": Vector2(900, 65)}
+	for side: String in sides:
+		var s := fresh()
+		s.crystals = []
+		s.weapons = {}
+		s.night = true
+		s.day = 5
+		s.hero = s.beast + Vector2(-3000, 0)  # 英雄走遠, 不干擾
+		var e := add(s, "攻城蟲", s.beast + sides[side], 99999.0)
+		var before := s.beast_hp
+		for i in 60 * 30:
+			Enemies.move(s, 1.0 / 30.0)
+		check(s.beast_hp < before - D.SIEGE_DAMAGE, "攻城蟲從%s來: 60 秒內丟得到石頭 (戰車扣 %.1f, 牠離戰車中心 %.0f)" % [side, before - s.beast_hp, e.pos.distance_to(s.beast)])
+	# 不咬人也不咬車的怪 (攻擊力 0) 貼在車邊不佔咬車的名額
+	var s := fresh()
+	s.crystals = []
+	s.weapons = {}
+	s.night = true
+	s.day = 5
+	s.hero = s.beast + Vector2(-3000, 0)
+	for i in D.BEAST_BITERS:
+		var worm := add(s, "攻城蟲", s.beast + Vector2(700, -300 + 20 * i), 99999.0)
+		worm.cd = 9999.0  # 這幾隻先不丟, 只看牠們會不會擋住後面咬車的
+	for i in 30 * 30:
+		Enemies.move(s, 1.0 / 30.0)
+	var hp := s.beast_hp
+	add(s, "爬行者", s.beast + Vector2(-140, 30), 99999.0)
+	for i in 10 * 30:
+		Enemies.move(s, 1.0 / 30.0)
+	check(s.beast_hp < hp - 1.0, "攻城蟲貼在車邊等著丟石頭時, 不佔咬車的名額 (爬行者 10 秒咬了 %.1f)" % (hp - s.beast_hp))
 # 頭目加時一打倒就天亮; 破屋牢籠不蓋在水裡; 泥沼、火裂縫不在跑前面的英雄眼前冒出來
 func night_and_terrain_tests() -> void:
 	var Npc = load("res://logic/npc.gd")
