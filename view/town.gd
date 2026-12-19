@@ -641,6 +641,11 @@ func walker_names() -> Array:
 		if Sprites.PEOPLE.has(npc):
 			names.append(npc)
 	var count := mini(WALKERS_MAX, maxi(names.size(), int(g.progress.get("citizens", 0))))
+	var jobs: Dictionary = g.progress.get("jobs", {})  # 派了工的國民換成那份工作的人 (農夫、礦工、工匠、伐木工、採石工)
+	for job: String in jobs:
+		for k in int(jobs[job]):
+			if names.size() < count and Sprites.PEOPLE.has(job):
+				names.append(job)
 	var i := 0
 	while names.size() < count:
 		names.append(TOWNSFOLK[i % TOWNSFOLK.size()])
@@ -691,7 +696,7 @@ func _walkers() -> void:
 		var img: Dictionary = row[1]
 		var w: Array = row[2]
 		var walking: bool = w[2] >= 0.0
-		var f := floori(w[2] / 2.2) if walking else 0  # 每走 2.2 原生像素換一格 (8 格一步週期)
+		var f := floori(w[2] / (2.2 * 8.0 / float(img.get("frames", 8)))) if walking else 0  # 每走 2.2 原生像素換一格 (8 格一步週期; 工人只有 4 格, 一格走 4.4)
 		var size := Vector2(img.frame) * WALKER_SIZE * hub_scale()
 		var feet := native_to_screen(w[0])
 		var bob := -roundf(absf(sin(w[2] * 0.7)) * hub_scale() * 0.5) if walking else 0.0

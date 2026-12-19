@@ -2114,7 +2114,7 @@ func check_sprites() -> void:
 			var img: Dictionary = tables[group][id]
 			if not img.has("frames"):
 				continue  # 籠子不會動
-			var want := 10 if group == "英雄" else 8
+			var want := 10 if group == "英雄" else 4 if group == "人物" and D.JOBS.has(id) else 8  # 王城的工人 (農夫、礦工...) 是 4 格走路
 			check(int(img.get("frames", 1)) == want and pixels.get(img.sheet, Vector2i.ZERO) == Vector2i(img.frame.x * want, img.frame.y), "%s %s 是 %d 格、圖剛好 %d 格寬" % [group, id, want, want])
 	var lamp: Dictionary = load("res://view/units.gd").LANTERN_IMG["油燈"]
 	check(pixels.get(lamp.sheet, Vector2i.ZERO) == Vector2i(lamp.frame.x * lamp.frames, lamp.frame.y) and Sprites.KEEP_FINE.has(lamp.sheet), "手提油燈的圖是 4 格、16 像素高不再粗化")
