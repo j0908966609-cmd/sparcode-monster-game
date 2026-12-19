@@ -509,6 +509,13 @@ func flow_tests() -> void:
 	await key(KEY_F2)
 	check(g.players == 1, "結算畫面按 F2 不會偷偷換人數 (變成 %d 人)" % g.players)
 	await back_to_town("流程")
+	var keep: Dictionary = g.progress.duplicate(true)  # 派了工的國民在城裡走的是那份工作的人 (農夫、礦工...), 沒派工的還是一般國民
+	g.progress.citizens = 4
+	g.progress.rescued = []
+	g.progress.jobs = {"農夫": 1, "礦工": 2}
+	var names: Array = g.town.walker_names()
+	check(names == ["農夫", "礦工", "礦工", "國民"], "城裡走的人: 派工的換成工人 (%s)" % [names])
+	g.progress = keep
 	await open_page("gate")
 	await key(KEY_F2)
 	check(g.players == 2, "城門按 F2 照常換人數 (%d 人)" % g.players)

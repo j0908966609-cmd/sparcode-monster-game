@@ -33,6 +33,11 @@ const SHEETS := {
 	"v2_hero_warlock": "res://assets/v2/hero_warlock.png",
 	"v2_hero_engineer": "res://assets/v2/hero_engineer.png",
 	"v2_npc_trapper": "res://assets/v2/npc_trapper.png",
+	"v2_worker_farmer": "res://assets/v2/worker_farmer.png",
+	"v2_worker_miner": "res://assets/v2/worker_miner.png",
+	"v2_worker_craftsman": "res://assets/v2/worker_craftsman.png",
+	"v2_worker_lumberjack": "res://assets/v2/worker_lumberjack.png",
+	"v2_worker_quarryman": "res://assets/v2/worker_quarryman.png",
 	"v2_npc_herbalist": "res://assets/v2/npc_herbalist.png",
 	"v2_npc_veteran": "res://assets/v2/npc_veteran.png",
 	"v2_npc_wanderer": "res://assets/v2/npc_wanderer.png",
@@ -366,6 +371,11 @@ const PEOPLE := {  # V2 人物: 8 格走路 (12/15 八格版), 每格 32×48; �
 	"士兵": {"sheet": "v2_npc_soldier", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
 	"老兵": {"sheet": "v2_npc_veteran", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
 	"藥師": {"sheet": "v2_npc_herbalist", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
+	"農夫": {"sheet": "v2_worker_farmer", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"礦工": {"sheet": "v2_worker_miner", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"工匠": {"sheet": "v2_worker_craftsman", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"伐木工": {"sheet": "v2_worker_lumberjack", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"採石工": {"sheet": "v2_worker_quarryman", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
 	"籠子": {"sheet": "v2_cage", "frame": Vector2i(48, 64), "scale": 1, "offset": Vector2(0, -8)},  # 鐵柵
 }
 
