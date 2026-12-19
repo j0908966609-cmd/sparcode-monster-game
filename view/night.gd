@@ -147,9 +147,61 @@ static func setup(shade: ColorRect) -> void:
 	glow_mat.shader = glow
 	sunlight.material = glow_mat
 	shade.add_child(sunlight)
+	moonlight = ColorRect.new()
+	moonlight.set_anchors_preset(Control.PRESET_FULL_RECT)
+	moonlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var moon_shader := Shader.new()
+	moon_shader.code = MOON_CODE
+	var moon_mat := ShaderMaterial.new()
+	moon_mat.shader = moon_shader
+	moonlight.material = moon_mat
+	shade.add_child(moonlight)
 
 
 static var sunlight: ColorRect
+static var moonlight: ColorRect
+# 夜晚的月光 (凱昀 12/19: 光影細節做到極致): 和白天的陽光同一套做法, 方向反過來 (月亮在右上), 顏色冷藍、淡很多:
+# 一道一道穿過樹梢的月光束、雲影底下沒有月光、地上細碎的月光斑、畫面下半飄著的低低一層夜霧
+const MOON_CODE := """
+shader_type canvas_item;
+render_mode blend_add;
+uniform float moon = 0.0;
+uniform vec2 cam = vec2(0.0);
+uniform vec2 cam2 = vec2(0.0);
+uniform float split = 0.0;
+uniform vec2 normal = vec2(1.0, 0.0);
+uniform float zoom = 1.0;
+uniform vec2 view_size = vec2(1280.0, 800.0);
+
+float hash21(vec2 q) {
+	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+
+void fragment() {
+	vec2 p = UV * view_size;
+	vec2 w = floor((split > 0.0 && dot(p - view_size * 0.5, normal) >= 0.0 ? cam2 : cam) + p / zoom);
+	vec2 across = vec2(0.45, 0.89);  // 月亮在右上: 光束的方向和陽光相反
+	float beam = noise(vec2(dot(w, across) / 190.0 + TIME * 0.02, 2.5)) * 0.7 + noise(vec2(dot(w, across) / 70.0 - TIME * 0.015, 7.5)) * 0.3;
+	beam = smoothstep(0.52, 0.85, beam);
+	float n = noise(w / 700.0 + vec2(TIME * 0.012, -TIME * 0.005)) * 0.65 + noise(w / 280.0 + vec2(-TIME * 0.02, TIME * 0.008)) * 0.35;
+	float clear = 1.0 - smoothstep(0.5, 0.78, n) * 0.85;  // 雲影底下月光暗下去
+	float pool = 1.0 - smoothstep(0.0, 0.75, length((UV - vec2(0.62, 0.38)) * vec2(1.1, 1.0)));  // 畫面中間偏右上一大圈冷光
+	float dapple = smoothstep(0.24, 0.08, noise(w / 34.0 + vec2(-TIME * 0.03, TIME * 0.015)));
+	float m = noise(w / 230.0 + vec2(TIME * 0.02, TIME * 0.006)) * 0.6 + noise(w / 95.0 + vec2(-TIME * 0.03, TIME * 0.01)) * 0.4;
+	float mist = smoothstep(0.3, 0.95, m) * (0.3 + 0.7 * UV.y);  // 夜霧: 越靠畫面下面越濃
+	float light = (beam * 0.19 + pool * 0.08 + dapple * beam * 0.12) * clear;
+	vec3 col = vec3(0.40, 0.56, 1.0) * light + vec3(0.30, 0.40, 0.66) * mist * 0.075;
+	COLOR = vec4(col * moon, 1.0);
+}
+"""
 const SUN_CODE := """
 shader_type canvas_item;
 render_mode blend_add;
@@ -315,6 +367,17 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		glow_mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
 		glow_mat.set_shader_parameter("normal", g.split.toward())
 		glow_mat.set_shader_parameter("view_size", shade.size)
+	if moonlight != null:
+		var moon_mat := moonlight.material as ShaderMaterial
+		var moon: float = light[0] if g.started and Sprites.on else 0.0
+		moonlight.visible = moon > 0.0
+		moon_mat.set_shader_parameter("moon", moon)
+		moon_mat.set_shader_parameter("zoom", zoom)
+		moon_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+		moon_mat.set_shader_parameter("cam2", corner2)
+		moon_mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
+		moon_mat.set_shader_parameter("normal", g.split.toward())
+		moon_mat.set_shader_parameter("view_size", shade.size)
 	mat.set_shader_parameter("zoom", zoom)
 	mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 	mat.set_shader_parameter("cam2", corner2)
