@@ -1,0 +1,25 @@
+{
+  "name": "ui_button_down",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-16f233a0-6450-480c-b53f-d72eebe9e3c2.png",
+  "prompt": "Perform a tiny color cleanup on this exact pressed button reference. Keep its geometry, canvas, transparency mask, central dark plum region and four corners exactly as is. Eliminate uneven shading along the long TOP horizontal edge between the two corner caps. Use flat uninterrupted DARK smooth bands without highlight dashes; each row of the central top rim must be identical tone across its whole width. Keep light warm lower bevel as a continuous strip so it still reads depressed. Flat muted materials, no textures or noise. No bloom, no new detail. Magenta unchanged everywhere outside. The only change is color consistency of the two long straight bevels.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "attempts/second/ui_button_down.png",
+      "sha256": "5fd3f2abed2e3809d7402fb347424ebff8d282fc172e25767f2b1c07d974648e"
+    }
+  ],
+  "source_sha256": "65ad5b1b83aabe817f04d8d9a3c50417b6a895a61f7f61534345951c5ea7f447",
+  "source_size": [
+    1774,
+    887
+  ],
+  "target_size": [
+    48,
+    24
+  ],
+  "use": "按鈕按下時",
+  "previous_attempt": "attempts/second/ui_button_down.json"
+}

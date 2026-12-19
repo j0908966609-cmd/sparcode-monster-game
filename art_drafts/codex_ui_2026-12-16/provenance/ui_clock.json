@@ -1,0 +1,24 @@
+{
+  "name": "ui_clock",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-29987e1f-c553-4f50-8c6e-92368add6d83.png",
+  "prompt": "Flat front-facing game interface element, no perspective, perfectly straight horizontal and vertical edges, symmetrical left and right. A wide plaque for a day and night clock: a dark wood plate with an iron rim, a round empty socket on the left end for a sun or moon icon, the rest plain so a day number and a timer can be written on it. Material theme shared by every interface image: dark aged oak wood and blackened iron, bronze corner rivets, a thin warm bronze inner line, a dark plum-black inner area (#1a1420) that is completely plain and flat. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×24 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nTransform the attached accepted UI art into the specified companion element. Use the source only for material, palette, light, shape language. Transform the button into a 4:1 horizontal empty clock plaque: visible footprint itself exactly 4 pixels wide per 1 high, with generous magenta top and bottom. Dark oak face, thin clean black iron rim and tiny bronze fasteners matching the supplied material. On left end only one empty recessed circular socket with about 65% of frame height for a 16px sun or moon icon. Leave the rest a completely blank flat plum-black panel. No symbol in the socket, no clock hands, no digits, no lettering. This is a native game sprite, not a UI mockup. Solid pure flat RGB magenta #FF00FF on all unpainted areas; no words, no scene, no checkerboard.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "source/ui_button.png",
+      "sha256": "c04ea1a084c535324a09923768c283f43fdb2f213e785929b40bbbfe894903c9"
+    }
+  ],
+  "source_sha256": "adca5771cafe1bddf0d01093af3a29ae77b97b60a3733e7fb2f7703086a83027",
+  "source_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    96,
+    24
+  ],
+  "use": "畫面上方中間的「第 1 天 105」"
+}
