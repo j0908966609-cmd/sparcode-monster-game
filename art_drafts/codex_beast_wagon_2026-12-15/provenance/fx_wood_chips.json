@@ -1,0 +1,23 @@
+{
+  "id": "fx_wood_chips",
+  "actual_prompt": "A tiny burst of light brown wood chips flying outward from the center and fading, 6 frames in a 3-column, 2-row grid, each frame clearly different, loops once. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 16×16 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nExactly 3 columns × 2 rows, six action drawings in row-major order. A readable diagonal amber and brown wood splinter burst, sharp short irregular wedges. Start with compact cluster, then spread more at each frame while pieces become smaller and fewer; final cell has one or two separated visible fading flecks. Each cell has a fixed center origin and empty magenta gutters all around, no contact, no ground, labels, frame borders or large bright effects. Pixel-readability at 16×16, use only a few clear material-colored particles, best readable chunky fragments.",
+  "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+  "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+  "grid": [
+    3,
+    2
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-ad3fa386-5915-4d41-8c46-d8b97d52bcf3.png",
+  "source_size": [
+    1536,
+    1024
+  ],
+  "source_sha256": "e82275e747d62333709a06eff8f59d8f9c2ce695d63d4307092f789c700db3a8",
+  "target": [
+    96,
+    16,
+    6
+  ],
+  "references": []
+}

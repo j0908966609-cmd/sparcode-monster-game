@@ -1,0 +1,28 @@
+{
+  "id": "wagon_new_lv1",
+  "actual_prompt": "A war wagon pulled to the right, a small rough wooden wagon with two big wheels on each side, patched planks. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The wagon faces right. The rear half (left side of the image) is a flat raised wooden deck with 7 empty square stone tower pads arranged in neat rows where defensive towers will stand (draw only the empty pads, no towers). The front half (right side of the image) is an open low cargo bed with side rails, empty, where logs and stones will be piled (draw it empty). At the very front, a wooden hitch beam sticks out to the right edge of the image to attach to the beast pulling it. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 304×128 pixels: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nRedesign the referenced wagon as a single independent sprite. Keep its rightward hitch, the original overhead side-on angle, chassis identity and level's size progression. Clear three zones with no cabin: LEFT half entirely deck for small beige flush square stone tower pads, RIGHT half visibly empty flat lumber cargo floor enclosed by low rails, and far-right wooden hitch bar projecting well beyond the cargo rail. Exactly 7 fully visible separate pads on the left; a row of four upstage and a row of three downstage. Pad counting is essential. Small low-profile pads, no stacked blocks, no fifth column, no towers, no pad or cargo on the right half. Hull grows sturdier higher levels while keeping overall 304×128 target, with right-most hitch aligned across levels; wide roughly 19:8 silhouette. Draw the full vehicle, all wheels inside frame, unobstructed empty deck, no driver, draft animals, horse, harness ropes beyond hitch, ground, shadow, or scenery. On solid #FF00FF.",
+  "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+  "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+  "grid": [
+    1,
+    1
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-0f0c9697-4292-4597-b296-494a836d5ccf.png",
+  "source_size": [
+    1933,
+    814
+  ],
+  "source_sha256": "97be751065b94a71f98b24ba56a7499a08a1023c69d1b369554cf202e7c62b7c",
+  "target": [
+    304,
+    128,
+    1
+  ],
+  "references": [
+    {
+      "path": "assets/beast/wagon_lv1.png",
+      "sha256": "69d1c1f16cd7dc3a9c87b6564714748a00ef02216ee2c8854e12afcd7b4e3c65"
+    }
+  ]
+}

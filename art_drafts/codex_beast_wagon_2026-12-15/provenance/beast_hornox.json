@@ -1,0 +1,123 @@
+{
+  "id": "beast_hornox",
+  "actual_prompt": "Anatomy correction to the attached exact artwork only: this fantasy ox must have SIX legs, three distinct pairs with independent shoulders and hooves. The attached defective sheet has only four visible hooves and is missing its MIDDLE pair. Redraw the creature with a longer rib cage and install the two missing walking legs beneath the rope ladder at the middle of the belly, halfway between front legs and rear legs, in EVERY one of the 8 cells. Each cell must have one hind pair, one middle pair and one front pair, all three NEAR legs visibly separated with clear magenta gaps, and the three FAR legs visible behind them as slightly raised shorter dark silhouettes with three separate stone hooves. Think of the six-leg joint placement of a giant insect, translated to a massive woolly ox with realistic bent mammal legs. Require SIX distinct readable dark-hoof shapes against magenta in each drawing. Preserve original 4 columns x 2 rows for the eight distinct successive gait phases and existing matching cabin, lighted window, rug, yoke, tail, rightward face, curling horns and horizontal ropes that run left. Same art style, same upper-left light, same solid magenta #FF00FF, dark brown outlines, muted browns; use clear gutters between sprites. Extend the ox torso, not the cabin. Full silhouette of every hoof inside each cell. No text, grid, watermark or ground.",
+  "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+  "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+  "grid": [
+    4,
+    2
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-b28b5e94-fdb7-43bf-956e-10b9e74f6a8e.png",
+  "source_size": [
+    1774,
+    887
+  ],
+  "source_sha256": "a98cacd142508878b0d58beea471fcef06ef262e8031e70b99f582d32bb85f5f",
+  "target": [
+    2048,
+    192,
+    8
+  ],
+  "references": [
+    {
+      "path": "art_drafts/codex_beast_wagon_2026-12-15/references/beast_hornox_first_pass.png",
+      "sha256": "bffb45019b546435a8022baf7d722986d9d088ba75c8e27262a1a76af9f70820"
+    }
+  ],
+  "pose_scale": 0.5222222222222223,
+  "pose_offsets": [
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ]
+  ],
+  "reference_generation": {
+    "id": "beast_hornox",
+    "actual_prompt": "Side view character sprite of a giant beast of burden facing right. An original giant beast: a massive six-legged ox with shaggy grey-brown hair, a broad armored forehead plate and two pairs of curling horns, a short tufted tail, hooves like stone. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses in a 4-column, 2-row grid: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nRender an EXACT 4 columns × 2 rows contact sheet. Eight complete full-body illustrations, equal-size cells, row-major frames 1–4 then 5–8. Canvas ideally about 2.67:1. The subject faces right in every cell, harness and tiny strapped wooden hut fully visible in ALL cells, square to a consistent 45-degree 3/4 camera, no major body angle drift. This is an eight-frame in-place walk: near fore foot contacts, weight settles, far foot lifts, legs pass; opposite contact and mirrored leg stride in frames 5–8. Show a clear legal plant, lift and reach with visibly separated legs and natural joint changes. Make frames truly different by redrawing poses; do not slide or resize the whole silhouette. The same hut roof, attachment ropes and creature silhouette across the cycle. Give each creature a consistent hoof line with wide pure magenta gutters between every grid cell, no touching or clipping, no gridlines, no labels, no shadows. Keep margins so each body and hut fit fully in each of exactly 8 cells.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+    "grid": [
+      4,
+      2
+    ],
+    "tool": "OpenAI image_gen (built-in)",
+    "generation_file": "exec-94726b68-bba1-48c6-b684-ee42e746b924.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "source_sha256": "bffb45019b546435a8022baf7d722986d9d088ba75c8e27262a1a76af9f70820",
+    "target": [
+      2048,
+      192,
+      8
+    ],
+    "references": [],
+    "pose_scale": 0.5067385444743935,
+    "pose_offsets": [
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        3
+      ]
+    ],
+    "placement_note": "Use the left rope end as the horizontal origin and preserve the original poses’ vertical relationship."
+  },
+  "placement_note": "Keep the left rope end aligned. The anatomy correction adds the middle pair of legs in all eight drawings."
+}
