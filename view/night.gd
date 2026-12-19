@@ -77,7 +77,8 @@ void fragment() {
 			continue;
 		}
 		float d = sqrt(d2);
-		float f = power[i] * (1.0 - smoothstep(r * 0.35, r, d));
+		float q = 1.0 - (d / r) * (d / r);  // 12/19: 光從中心順順地淡出去 (原本中間一塊平的、邊緣才收, 看起來像貼上去的黃圓)
+		float f = power[i] * q * q;
 		lit = max(lit, f);
 		warm += tints[i] * f;
 		weight += f;
@@ -85,12 +86,13 @@ void fragment() {
 		halo = max(halo, power[i] * h * h);
 	}
 	vec3 light_col = weight > 0.0 ? warm / weight : vec3(1.0);
+	light_col = mix(light_col, vec3(1.0, 0.96, 0.86), clamp(halo, 0.0, 1.0) * 0.55);  // 光源正中心偏白, 往外才是燈的顏色: 有「在發光」的感覺
 	float edge = smoothstep(0.5, 1.0, length(UV - 0.5) * 1.5);
 	// 四層由下往上疊: 傍晚的橘、夜晚的暗 (偏冷)、光源染上的顏色和光暈、天亮的光
 	vec3 col = vec3(1.0, 0.4, 0.1);
 	float a = dusk * (0.26 + 0.1 * UV.y);
 	float night = clamp(dark * mix(0.72, 0.08, lit) + dark * edge * 0.1, 0.0, 0.9);
-	vec3 tint = mix(vec3(0.02, 0.03, 0.13), vec3(0.09, 0.02, 0.16), edge);
+	vec3 tint = mix(vec3(0.03, 0.06, 0.18), vec3(0.09, 0.02, 0.16), edge);  // 12/19: 中間偏月光的冷藍, 邊緣才是黑潮的紫
 	float both = night + a * (1.0 - night);
 	col = mix(col, tint, night / max(both, 0.0001));
 	a = both;
