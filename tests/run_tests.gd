@@ -2554,6 +2554,25 @@ func combat_fix_tests() -> void:
 	for i in 20:
 		Enemies.move(s, 0.05)
 	check(s.hero_hp == hp and not s.sounds.has("hurt") and s.hero_hit == 0.0, "攻城蟲貼著英雄: 不扣血, 也不播受傷的聲音 (聲音 %s)" % [s.sounds])
+	# 多人: 竊食蟲偷了隊友一樣要逃走 (原本逃離的是「這一群換進來的那位」: 離隊友 170 後改歸 1P 那群, 1P 剛好在牠逃的那一側時就被推回來, 卡在隊友旁邊)
+	s = fresh()
+	s.add_mates(1)
+	s.night = true
+	s.clock = 60.0
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.elite_done = true
+	s.events_done = ["包圍", "衝鋒隊"]
+	s.enemies.clear()
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.mates[0].hero = s.beast + Vector2(1000, 0)
+	s.hero = s.mates[0].hero + Vector2(0, -1500)
+	var robber := add(s, "竊食蟲", s.mates[0].hero + Vector2(0, -20), 9999.0)
+	robber.loot = 3
+	for i in 240:
+		s.step(1.0 / 30.0, Vector2.ZERO)
+	check(robber.pos.distance_to(s.mates[0].hero) > 600.0, "2 人: 竊食蟲偷了 2P 照樣逃走, 不會卡在 2P 身邊 (8 秒後離 2P %.0f)" % robber.pos.distance_to(s.mates[0].hero))
 	# 竊食蟲偷到之後逃跑: 被冰住照樣變慢
 	s = fresh()
 	s.weapons = {}
