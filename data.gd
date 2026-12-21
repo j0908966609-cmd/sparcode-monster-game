@@ -13,13 +13,13 @@ const BEAST_PACE := 36.0  # 白天每秒前進的距離 (D-044 提議中: 原本
 const BEAST_REACH := 170.0  # 英雄離巨獸多近會自動卸下資源
 # 戰車上的塔位 (相對巨獸位置), 每一級戰車一組, 都在該級的甲板上 (圖見 view/sprites.gd 的 WAGON_LV_AT)
 # 前 BASE_SLOTS 格一開始就有, 後面的靠戰車等級 (WAGON_SLOT_EVERY) 或局內加塔位 (logic/works.gd) 打開; 一組有幾格就是那一級的上限
-# 小車甲板短: Lv1 排三排、最多 7 格; Lv2 起最多 8 格 (提議中, 沙子軒定的)
+# Lv1 最多 7 格; Lv2 起最多 8 格 (提議中, 沙子軒定的)。12/22 換 Codex 新戰車: 每一格都在圖上畫好的石座中間, 兩排都在車的後半
 const WAGON_SLOTS: Array = [
-	[Vector2(66, -40), Vector2(110, -40), Vector2(154, -40), Vector2(88, -12), Vector2(132, -12), Vector2(66, 14), Vector2(110, 14)],  # Lv1
-	[Vector2(21, -40), Vector2(65, -40), Vector2(109, -40), Vector2(153, -40), Vector2(43, -12), Vector2(131, -12), Vector2(87, -12), Vector2(65, 14)],  # Lv2
-	[Vector2(16, -40), Vector2(60, -40), Vector2(104, -40), Vector2(-6, 10), Vector2(38, 10), Vector2(82, 10), Vector2(-28, -40), Vector2(148, -40)],  # Lv3
-	[Vector2(-46, -34), Vector2(7, -46), Vector2(59, -46), Vector2(112, -34), Vector2(-60, 10), Vector2(70, 10), Vector2(-91, -6), Vector2(150, -6)],  # Lv4
-	[Vector2(-96, -34), Vector2(-32, -46), Vector2(32, -46), Vector2(96, -34), Vector2(-60, 18), Vector2(60, 18), Vector2(-150, -6), Vector2(150, -6)],  # Lv5
+	[Vector2(61, -36), Vector2(104, -36), Vector2(148, -36), Vector2(193, -36), Vector2(70, -1), Vector2(126, -1), Vector2(180, -1)],  # Lv1
+	[Vector2(67, -36), Vector2(112, -36), Vector2(160, -36), Vector2(206, -36), Vector2(64, -1), Vector2(112, -1), Vector2(158, -1), Vector2(206, -1)],  # Lv2
+	[Vector2(61, -32), Vector2(102, -32), Vector2(140, -32), Vector2(181, -32), Vector2(55, 0), Vector2(97, 0), Vector2(140, 0), Vector2(181, 0)],  # Lv3
+	[Vector2(55, -40), Vector2(97, -40), Vector2(140, -40), Vector2(186, -40), Vector2(54, -4), Vector2(97, -4), Vector2(140, -4), Vector2(186, -4)],  # Lv4
+	[Vector2(68, -37), Vector2(110, -37), Vector2(154, -37), Vector2(198, -37), Vector2(62, 0), Vector2(108, 0), Vector2(152, 0), Vector2(198, 0)],  # Lv5
 ]
 const BASE_SLOTS := 6  # 戰車 Lv1 能用的塔位
 const SLOT_REACH := 34.0
@@ -94,9 +94,9 @@ const WAVE_EVERY := 7.0  # 夜晚每幾秒一波
 const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 3  # D-044 提議中: 原本 4 (第 3 晚每波 41 隻 → 32 隻)
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
-# 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (車頭都對齊馬車, 小車往後短), 加上車頭的馬車 (D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT、CART_AT)
-const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
-const CART_BODY := Rect2(250, 5, 290, 120)
+# 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (12/22 新戰車五級一樣長: 後半是塔位), 加上前半的貨台和拉車的馬 (CART_BODY, D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT)
+const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(5, -70, 235, 200), Rect2(5, -70, 235, 200), Rect2(5, -70, 235, 200), Rect2(5, -70, 235, 200)]
+const CART_BODY := Rect2(250, -40, 290, 165)
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
@@ -353,7 +353,7 @@ const WORKS := {
 	"加塔位": {"cost": [12, 15], "note": "多一個塔位（這局，最多到這一級戰車的上限）"},
 }
 const WORK_KEYS := {"箭塔": "修車", "砲塔": "護欄", "冰霜塔": "加塔位"}  # 按蓋哪種塔的鍵 = 做哪一項工事
-const WORKBENCH := Vector2(292, 40)  # 工事的位置 (相對巨獸): 馬車後段的木頭石頭堆
+const WORKBENCH := Vector2(292, 40)  # 工事的位置 (相對巨獸): 戰車前半的貨台
 const WORK_REACH := 50.0
 const REPAIR := 0.2
 const RAIL_HP := 0.1

@@ -2052,7 +2052,7 @@ func check_wagon_slots() -> void:
 		check(car.slots == row.size(), "戰車 Lv%d: 局內加塔位加到 %d 格就停" % [lv + 1, row.size()])
 	check(fronts.all(func(x: float) -> bool: return absf(x - fronts[4]) <= 3.0), "每一級戰車的車頭都對到同一處接馬車: %s" % str(fronts))
 	var near := fresh()
-	near.hero = near.slot_pos(1).lerp(near.slot_pos(3), 0.6)  # 兩格中間偏 3
+	near.hero = near.slot_pos(2).lerp(near.slot_pos(3), 0.6)  # 兩格中間偏 3
 	check(near.slot_near_hero() == 3, "小車塔位排得近: 兩格都夠近時選最近的那格")
 
 
@@ -2081,7 +2081,7 @@ func check_sprites() -> void:
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
 			pixels[id] = image.get_size()
-	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "進化塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "採集": D.HEROES, "塔": D.TOWERS, "進化塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
 	var decor := {}
 	for i in Sprites.DECOR.size():
 		decor[i] = Sprites.DECOR[i]
@@ -2096,7 +2096,7 @@ func check_sprites() -> void:
 			field["%s地標%d" % [m, i]] = Sprites.LANDMARKS[m][i]
 	for k in Sprites.RESOURCE_ICONS:
 		field[k] = Sprites.RESOURCE_ICONS[k]
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor, "野外": field}
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor, "野外": field, "採集": Sprites.HERO_GATHER, "碎屑": Sprites.CHIPS, "倒下": Sprites.FELL, "樹樁": Sprites.STUMPS}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
@@ -2634,9 +2634,9 @@ func party_fair_tests() -> void:
 	s.weapons = {}
 	s.mates[0].weapons = {}
 	s.mates[0].hero = s.beast + Vector2(-900, 0)
-	s.hero = s.beast + Vector2(500, 0)
+	s.hero = s.beast + Vector2(500, 180)  # 在貨台 (CART_BODY) 外面
 	s.down = 4.0
-	var walker := add(s, "爬行者", s.beast + Vector2(520, 0))
+	var walker := add(s, "爬行者", s.beast + Vector2(520, 180))
 	walker.awake = true
 	for i in 20:
 		s.move_enemies(0.05)
@@ -3076,8 +3076,8 @@ func mutation_guard_tests() -> void:
 	s.stored = 999
 	check(not s.build("箭塔") and s.towers[0].lv == D.TOWER_MAX_LV and s.stored == 999, "滿級的塔養分再多也不能再升, 也不扣養分")
 	var near := fresh()
-	near.hero = near.slot_pos(1).lerp(near.slot_pos(3), 0.4)  # 兩格中間偏 1 (排在前面的那格)
-	check(near.hero.distance_to(near.slot_pos(3)) < D.SLOT_REACH and near.slot_near_hero() == 1, "兩格都夠近時選最近的那格 (最近的是排前面的那格也一樣)")
+	near.hero = near.slot_pos(2).lerp(near.slot_pos(3), 0.4)  # 兩格中間偏 2 (排在前面的那格)
+	check(near.hero.distance_to(near.slot_pos(3)) < D.SLOT_REACH and near.slot_near_hero() == 2, "兩格都夠近時選最近的那格 (最近的是排前面的那格也一樣)")
 	s = fresh()
 	s.hero = s.slot_pos(0)
 	s.stored = 999

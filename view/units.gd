@@ -379,7 +379,15 @@ static func hero(g: Game) -> void:
 	if sim.guard > 0.0 and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
 		return
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
-	if not img.is_empty():
+	var work := working(sim) if walk < 0.5 else []
+	var swing := Sprites.pick(Sprites.HERO_GATHER, sim.hero_kind) if not work.is_empty() else {}
+	if not swing.is_empty():  # 站著敲東西: 揮斧頭或十字鎬 (邊走邊敲照舊走路)
+		var f := posmod(floori(now * 10.0), 6)
+		var left: bool = work[0].x < p.x
+		stamp(g, swing, p + Vector2(0, 16), 64.0, 64.0, left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f + (0 if work[1] == "樹" else 6))
+		if f >= 2:  # 第 2 格敲到: 碎屑從工具那頭噴出來
+			Sprites.put(g, Sprites.pick(Sprites.CHIPS, "樹" if work[1] == "樹" else "石"), p + Vector2(-26.0 if left else 26.0, 4), left, Color.WHITE, false, 0, f - 2)
+	elif not img.is_empty():
 		var size := Sprites.dims(img)
 		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
 		var steps: int = img.get("frames", 6) - 2  # 走路有幾格: 頭尾是站和倒地 (12/15 八格版 10 格: 走 1-8 格)
@@ -394,6 +402,17 @@ static func hero(g: Game) -> void:
 		var color: Color = Color("ff5a5a") if hurt else Draw.HERO_COLORS[sim.hero_kind]  # 佔位: 之後換英雄美術
 		g.draw_circle(p + Vector2(0, -hop), 15, color)
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)
+
+
+# 英雄正在敲什麼: [位置, "樹"／"石"／""(晶簇)], 沒有就是空的。範圍和 logic/gather.gd 一樣
+static func working(sim: Sim) -> Array:
+	for c in sim.crystals:
+		if sim.hero.distance_to(c.pos) < 46:
+			return [c.pos, c.get("kind", "")]
+	for k: Vector2i in sim.woods:
+		if sim.hero.distance_to(sim.woods[k]) < 46 and sim.cut.get(k, 1.0) > 0.0:
+			return [sim.woods[k], "樹"]
+	return []
 
 
 # 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。走路時跟著步伐輕輕晃

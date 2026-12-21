@@ -63,6 +63,7 @@ static func world(g: Game) -> void:
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	Items.crystals(g, now, seen)
+	Items.falling(g)
 	g.fx.zones(g, now)  # 毒池
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
@@ -190,13 +191,18 @@ static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, 
 # 森林的樹 (凱昀 12/15 提議中: 都能砍): 記進 sim.woods 讓模擬知道哪裡有樹; 砍倒的畫樹樁, 範圍照原本的樹佔, 旁邊的東西不會重排
 const STUMP := {"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1}
 static var g_now: Game
+static var chopping := {}  # 砍到一半的樹 (倒下那一刻才演動畫, 早就倒的不演)
 
 
 static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	var k := Vector2i(at)
 	if g.sim.cut.get(k, 1.0) <= 0.0:
+		if chopping.erase(k):  # 剛剛砍倒
+			Items.fell(img, at, "樹")
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
 		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
+	if g.sim.cut.has(k):
+		chopping[k] = true
 	g.sim.woods[k] = at
 	return [foot, at, img, Color.WHITE, TREE]
 
@@ -552,7 +558,7 @@ static func fx(g: Game) -> void:
 	g.fx.draw(g, Time.get_ticks_msec() / 1000.0)
 
 
-const BEAST_BAR_AT := Vector2(-100, -130)  # 巨獸頭上那條血條的左上角 (相對巨獸) 和大小; view/fx.gd 的反應效果也照這個畫
+const BEAST_BAR_AT := Vector2(20, -130)  # 戰車塔位上方那條血條的左上角 (相對巨獸) 和大小; view/fx.gd 的反應效果也照這個畫
 const BEAST_BAR := Vector2(200, 12)
 
 

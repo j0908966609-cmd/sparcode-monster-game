@@ -16,8 +16,7 @@ const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
 const LIE_DOWN := 1.2  # 趴下 (或站起來) 要幾秒
 const DROP := 12.0  # 趴下時身體往下沉多少
 const SMOKE := [Vector2(-150, -40), Vector2(60, -76), Vector2(118, 24)]  # 現在只用中間那一處  # 冒煙的地方 (相對巨獸中心)
-const WAGON_SMOKE := [Vector2(-170, 10), Vector2(40, -70), Vector2(170, 20)]  # 戰車冒煙的地方 (Lv5; 小車照比例往車頭縮)
-const FRONT := 259.0  # 每一級戰車的車頭 (拉桿) 都在這 (相對巨獸位置, view/sprites.gd 的 WAGON_LV_AT)
+const WAGON_SMOKE := [Vector2(40, 10), Vector2(120, -60), Vector2(200, 20)]  # 戰車冒煙的地方
 const BUILT := &"built"  # 記在塔身上: 畫面第一次看到它的時間 (剛蓋好時從上面落下來)
 
 static var rest := 0.0  # 0 = 站著走, 1 = 趴著
@@ -26,16 +25,14 @@ static var last_hp := 0.0
 static var alarm := 0.0  # 剛被咬: 眼睛睜開幾秒
 
 
-# D-029 提議中: 戰車前面的馬車和拉車的馬; 車上坐著這局救回來的人 (木頭、石頭堆由 cargo() 畫在馬車後段)
+# D-029 提議中: 拉車的馬; 貨台上坐著這局救回來的人 (木頭、石頭堆由 cargo() 畫在貨台上)
 static func cart(g: Game, b: Vector2, now: float, walking: bool) -> void:
 	var sim := g.sim
-	var tex := Sprites.sheet("cart")
-	if tex == null:
-		return
-	Units.oval(g, b + Vector2(Sprites.HORSE_AT.x - 150.0, 122), 170.0, 30.0, Color(0, 0, 0, 0.22))
+	Units.oval(g, b + Sprites.HORSE_AT + Vector2(0, 24), 34.0, 9.0, Color(0, 0, 0, 0.22))
 	var trot := Vector2(0, -2.0 if walking and sin(now * 9.0) > 0.0 else 0.0)
 	Sprites.put(g, Sprites.HORSE, b + Sprites.HORSE_AT + trot, true)
-	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.WAGON_SCALE), false)
+	for y in [-4.0, 8.0]:
+		g.draw_line(b + Sprites.HITCH, b + Sprites.HORSE_AT + trot + Vector2(-6, y), Color("4a3222"), 3.0)
 	for i in mini(sim.riders.size(), Sprites.CART_SEATS.size()):
 		var who: String = sim.riders[i]
 		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
@@ -65,9 +62,8 @@ static func draw(g: Game, now: float) -> void:
 	var smoke := SMOKE
 	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
 		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
-		var long := wagon.get_size().x / 304.0  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
-		smoke = WAGON_SMOKE.map(func(p: Vector2) -> Vector2: return Vector2(FRONT - (FRONT - p.x) * long, p.y))
-		Units.oval(g, b + Vector2(FRONT - (FRONT - 24.0) * long, 112), 215.0 * long, 40.0, Color(0, 0, 0, 0.25))
+		smoke = WAGON_SMOKE
+		Units.oval(g, b + Vector2(205, 104), 205.0, 26.0, Color(0, 0, 0, 0.25))
 		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
 		cart(g, b + Vector2(0, body), now, walking)
 	else:
@@ -108,7 +104,7 @@ static func draw(g: Game, now: float) -> void:
 			g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
 	cargo(g, Vector2(0, body), wagon != null)
-	slots(g, now, Vector2(0, body), art)
+	slots(g, now, Vector2(0, body), art, wagon != null)
 	if hurt < BROKEN:  # 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)
 		for k in 3:
 			var t := fmod(now * 0.45 + k / 3.0, 1.0)  # 一團煙從冒出來到散掉
@@ -146,7 +142,7 @@ static func health(g: Game, now: float, hurt: float) -> void:
 
 
 # 塔位: 空的畫石座, 有人站在旁邊時亮起來、上面的加號跳動; 有塔的畫塔。shift: 跟著巨獸身體的起伏一起動
-const CARGO_WOOD := Vector2(-124, 22)  # 木頭堆、石頭堆在車上的位置 (相對巨獸; 甲板左右兩端, 不擋塔位)
+const CARGO_WOOD := Vector2(-124, 22)  # 沒有戰車圖時, 木頭堆、石頭堆在巨龜背上的位置 (相對巨獸)
 const CARGO_STONE := Vector2(126, 22)
 const CARGO_WIDE := 2  # 一排幾個
 const CARGO_ROWS := 7  # 最多疊幾排 (再多就不往上長了, 數字看左上角)
@@ -161,8 +157,8 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 		var have: int = sim.wood if k == 0 else sim.stone
 		if have <= 0:
 			continue
-		var at: Vector2 = (CARGO_WOOD if k == 0 else CARGO_STONE) * (Vector2.ONE if on_wagon else Vector2(0.62, 1.0) ) + sim.beast + shift
-		if on_wagon and Sprites.sheet("cart") != null:  # D-029 提議中: 有馬車就堆在馬車上
+		var at: Vector2 = (CARGO_WOOD if k == 0 else CARGO_STONE) * Vector2(0.62, 1.0) + sim.beast + shift
+		if on_wagon:  # 堆在戰車前半的貨台
 			at = (Sprites.CART_WOOD if k == 0 else Sprites.CART_STONE) + sim.beast + shift
 		var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
 		var row := 0
@@ -186,12 +182,12 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 			UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 
 
-static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
+static func slots(g: Game, now: float, shift: Vector2, art: Texture2D, on_wagon: bool) -> void:
 	var sim := g.sim
 	for i in sim.slots:
 		var at := (sim.slot_pos(i) + shift).round()
 		var t: Sim.Tower = sim.tower_at(i)
-		if art != null:
+		if art != null and not on_wagon:  # 戰車圖上已經畫好石座
 			g.draw_texture_rect_region(art, Rect2(at + Vector2(-21, -9), Vector2(42, 30)), Rect2(160, 40, 14, 10))
 		if t == null:
 			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)

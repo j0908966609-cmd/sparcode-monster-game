@@ -19,16 +19,23 @@ const SHEETS := {
 	"town": "res://assets/kenney_tiny_town/tilemap_packed.png",
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
 	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py); 格子的用法在 view/beast.gd
-	"cart": "res://assets/beast/cart.png",  # D-029 提議中: 戰車前面的馬車
 	"field": "res://assets/field/field.png",  # 野外的石頭、車上堆的木頭和石塊: 自己畫的 (assets/field/make_field.py)
 	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd); 下面 Lv 圖不見時才用
-	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): PixelLab 生成, 304×128 (來源見 docs/素材來源.md)
+	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): Codex 生成, 304×128 (來源見 docs/素材來源.md)
 	"wagon2": "res://assets/beast/wagon_lv2.png",
 	"wagon3": "res://assets/beast/wagon_lv3.png",
 	"wagon4": "res://assets/beast/wagon_lv4.png",
 	"wagon5": "res://assets/beast/wagon_lv5.png",
 	# V2 像素素材 (art_drafts/codex_v2_2026-12-11, 來源見 docs/素材來源.md): 一張圖一個角色, 動畫格橫排, 原尺寸畫 (scale 1)
 	"v2_hero_hunter": "res://assets/v2/hero_hunter.png",
+	"v2_hero_hunter_gather": "res://assets/v2/hero_hunter_gather.png",
+	"v2_hero_warrior_gather": "res://assets/v2/hero_warrior_gather.png",
+	"v2_hero_warlock_gather": "res://assets/v2/hero_warlock_gather.png",
+	"v2_hero_engineer_gather": "res://assets/v2/hero_engineer_gather.png",
+	"v2_fx_wood_chips": "res://assets/v2/fx_wood_chips.png",
+	"v2_fx_stone_chips": "res://assets/v2/fx_stone_chips.png",
+	"v2_tree_pine_fall": "res://assets/v2/tree_pine_fall.png",
+	"v2_stone_node_break": "res://assets/v2/stone_node_break.png",
 	"v2_hero_warrior": "res://assets/v2/hero_warrior.png",
 	"v2_hero_warlock": "res://assets/v2/hero_warlock.png",
 	"v2_hero_engineer": "res://assets/v2/hero_engineer.png",
@@ -153,7 +160,7 @@ const SHEETS := {
 	"v2_corrupt_crystal": "res://assets/v2/corrupt_crystal.png",
 	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
 	"v2_stump": "res://assets/v2/stump.png",
-	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (assets/v2/make_stumps.py)
+	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (Codex 生成)
 	"v2_stump_tree_tall": "res://assets/v2/stump_tree_tall.png",
 	"v2_stump_tree_s": "res://assets/v2/stump_tree_s.png",
 	"v2_stump_tree_m": "res://assets/v2/stump_tree_m.png",
@@ -323,16 +330,33 @@ const SHEETS := {
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
-# Lv1～Lv5 戰車圖左上角離巨獸位置多遠 (放大 1.5 倍後)。五張圖一樣高 (128)、寬 168～304, 車尾和底部對齊在圖的左下;
-# 車頭的拉桿都對到同一處接馬車 (CART_AT), 所以小車往後短。塔位和車身跟著每一級 (data.gd 的 WAGON_SLOTS、WAGON_BODY)
-const WAGON_LV_AT: Array[Vector2] = [Vector2(14, -76), Vector2(-34, -76), Vector2(-82, -76), Vector2(-130, -76), Vector2(-192, -76)]
-const WAGON_LV_SCALE := 1.5  # Lv5 放大後和舊戰車一樣寬 (456); 每一級都用同一個倍數, 大小差別才看得出來
+# Lv1～Lv5 戰車圖左上角離巨獸位置多遠 (放大 1.5 倍後)。12/22 換 Codex 生成的: 五張一樣大 (304×128), 後半是塔位、前半是貨台;
+# 貨台放在原本馬車的位置, 工事和碰撞框才不用跟著搬。塔位和車身見 data.gd 的 WAGON_SLOTS、WAGON_BODY
+const WAGON_LV_AT: Array[Vector2] = [Vector2(10, -76), Vector2(10, -76), Vector2(10, -76), Vector2(10, -76), Vector2(10, -76)]
+const WAGON_LV_SCALE := 1.5  # 放大後寬 456
 
 const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
 	"獵人": {"sheet": "v2_hero_hunter", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
 	"鬥士": {"sheet": "v2_hero_warrior", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
 	"術士": {"sheet": "v2_hero_warlock", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
 	"工兵": {"sheet": "v2_hero_engineer", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
+}
+
+# 採集時的樣子 (Codex 生成, assets/v2/make_gather.py): 前 6 格砍樹、後 6 格挖石頭
+const HERO_GATHER := {
+	"獵人": {"sheet": "v2_hero_hunter_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"鬥士": {"sheet": "v2_hero_warrior_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"術士": {"sheet": "v2_hero_warlock_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"工兵": {"sheet": "v2_hero_engineer_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+}
+const CHIPS := {
+	"樹": {"sheet": "v2_fx_wood_chips", "frame": Vector2i(16, 16), "frames": 6, "scale": 2},
+	"石": {"sheet": "v2_fx_stone_chips", "frame": Vector2i(16, 16), "frames": 6, "scale": 2},
+}
+# 樹倒下、石頭碎掉 (位置和原本那張圖一樣): 原本的圖 -> 動畫。只有松樹和大石頭有, 其他的樹直接變樹樁
+const FELL := {
+	"v2_tree_pine": {"sheet": "v2_tree_pine_fall", "frame": Vector2i(96, 112), "frames": 8, "scale": 1, "offset": Vector2(0, -38)},
+	"v2_stone_node": {"sheet": "v2_stone_node_break", "frame": Vector2i(80, 64), "frames": 8, "scale": 1, "offset": Vector2(0, -12)},
 }
 
 const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96、128)
@@ -391,13 +415,13 @@ const RUIN := [
 const RUIN_TINT := Color(0.78, 0.72, 0.68)
 const RUIN_DEBRIS := {"sheet": "town", "cell": Vector2i(10, 8), "scale": 2}  # 倒在旁邊的木頭
 
-# D-029 提議中: 戰車前面的馬車 (assets/beast/cart.png, 由 make_wagon.gd 一起拼) 和拉車的馬
-const CART_AT := Vector2(236, -26)  # 馬車圖左上角離巨獸位置多遠 (放大 3 倍後): 輪子底和戰車的輪子對齊
-const CART_SEATS := [Vector2(350, 24), Vector2(378, 28), Vector2(406, 24), Vector2(432, 30), Vector2(364, 8), Vector2(392, 10)]  # 坐上馬車的人畫在哪 (前 6 位)
-const CART_WOOD := Vector2(268, 36)  # 有馬車時, 木頭、石頭堆 (view/beast.gd 的 cargo) 改堆在馬車後段
-const CART_STONE := Vector2(316, 36)
+# D-029 提議中: 戰車前半的貨台 (畫在戰車圖上) 放什麼, 和拉車的馬
+const CART_SEATS := [Vector2(336, -28), Vector2(358, -26), Vector2(333, -14), Vector2(355, -12), Vector2(330, 0), Vector2(352, 2)]  # 坐上車的人畫在哪 (前 6 位): 貨台靠車頭那邊, 由後往前
+const CART_WOOD := Vector2(258, 6)  # 木頭、石頭堆 (view/beast.gd 的 cargo) 堆在貨台上
+const CART_STONE := Vector2(302, 6)
 const HORSE := {"sheet": "creatures", "cell": Vector2i(0, 5), "scale": 3}  # 棕色的馬
-const HORSE_AT := Vector2(515, 92)
+const HITCH := Vector2(456, 8)  # 拉桿的頭: 繩子從這裡拉到馬身上
+const HORSE_AT := Vector2(515, 76)
 
 # 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
 const DECOR := [
@@ -656,16 +680,16 @@ const ITEMS := {
 }
 
 # 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
-# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (寬和樹一樣, 樹幹在同一個 x; 大樹粗、小樹細)
+# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (Codex 畫的, 切面在圖中間; 腐化樹的樹幹偏左, 所以往左移)
 const STUMPS := {
-	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(64, 11), "scale": 1},
-	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(64, 14), "scale": 1},
-	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(64, 16), "scale": 1},
-	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(112, 28), "scale": 1},
-	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(144, 44), "scale": 1},
-	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(112, 36), "scale": 1},
-	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(80, 23), "scale": 1},
-	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(64, 22), "scale": 1},
+	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(64, 40), "scale": 1},
+	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(96, 56), "scale": 1},
+	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(80, 48), "scale": 1},
+	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(56, 36), "scale": 1},
+	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(48, 32), "scale": 1, "offset": Vector2(-16, 0)},
 }
 const TREES := {
 	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_l", "frame": Vector2i(144, 128), "scale": 1, "offset": Vector2(0, -46)}, {"sheet": "v2_tree_round", "frame": Vector2i(112, 128), "scale": 1, "offset": Vector2(0, -46)}],

@@ -43,6 +43,10 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 	for e in list:
 		if not e[1].is_empty():
 			Sprites.cast(g, e[1], e[0].pos, false, Units.dark)
+	for e in hit:  # 上一幀還在敲、現在沒了: 剛敲倒
+		if e[0].hp <= 0.0:
+			fell(e[1], e[0].pos, e[0].kind)
+	hit = list.filter(func(e: Array) -> bool: return e[0].has("kind") and e[0].hp < D.CRYSTAL_HP)
 	for e in list:
 		var c: Dictionary = e[0]
 		var p: Vector2 = c.pos
@@ -54,7 +58,8 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 				if Sprites.baked(raw):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
 					Sprites.put(g, raw, p + Vector2(0, 18))
 				else:
-					Sprites.put(g, raw, p)
+					var broken := Sprites.pick(Sprites.FELL, raw.sheet) if c.hp < D.CRYSTAL_HP else {}
+					Sprites.put(g, broken if not broken.is_empty() else raw, p, false, Color.WHITE, false, 0, mini(2, int((1.0 - c.hp / D.CRYSTAL_HP) * 3.0)))  # 敲到一半: 掉葉子、有缺口
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
@@ -71,6 +76,26 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
 			var label := "木頭" if kind == "樹" else "石頭"
 			UI.outlined(g, p + Vector2(-40, 44), label, UI.SMALL, Color("f4ecd8"), HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+# 剛敲倒的樹、石頭: 倒下 (碎掉) 的動畫加一把碎屑, 演完就不見。只管畫面
+const FALL_FPS := 9.0
+static var hit: Array = []  # 正在敲的樹、石頭 [那一筆, 圖]
+static var falls: Array = []  # [動畫, 位置, 樹或石, 開始的時間]
+
+
+static func fell(img: Dictionary, at: Vector2, kind: String) -> void:
+	falls.append([Sprites.pick(Sprites.FELL, img.get("sheet", "")), at, kind, Time.get_ticks_msec() / 1000.0])
+
+
+static func falling(g: Game) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	falls = falls.filter(func(e: Array) -> bool: return t - e[3] < 6.0 / FALL_FPS)
+	for e in falls:
+		var f := floori((t - e[3]) * FALL_FPS)
+		if f < 5:  # 動畫的第 3～7 格 (前 3 格是還沒倒)
+			Sprites.put(g, e[0], e[1], false, Color.WHITE, false, 0, 3 + f)
+		Sprites.put(g, Sprites.pick(Sprites.CHIPS, e[2]), e[1] + Vector2(0, 4), false, Color.WHITE, false, 0, f)
 
 
 # 12/15 試玩: 晶簇的光原本只是一個淡綠圓圈 -> 改成:
