@@ -2174,6 +2174,9 @@ func check_sprites() -> void:
 	kicked.kind = "修補塔"
 	kicked.cd = 5.0
 	check(BeastView.kick(kicked, 50.0) == 0.0, "修補塔補血不頓")
+	var turner := RefCounted.new()
+	var turns := [Units.facing(turner, -30.0), Units.facing(turner, 3.0), Units.facing(turner, -2.0), Units.facing(turner, Units.TURN_GAP + 1.0), Units.facing(turner, -1.0)]
+	check(turns == [true, true, true, false, false], "怪的目標在正上正下時不會左右翻來翻去, 偏到另一邊夠遠才轉身 (%s)" % [turns])
 	for kind in Units.MOVES:
 		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
 		var move: Dictionary = Units.MOVES[kind]
