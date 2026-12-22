@@ -2802,6 +2802,7 @@ func check_audio() -> void:
 		check(ok, "音樂 %s 的音符都排在循環裡" % id)
 	var cfg := ConfigFile.new()
 	check(Game.read_volumes(cfg) == [80, 60], "沒有存檔: 音效 80、音樂 60")
+	check(Game.read_shake(true) == 100 and Game.read_shake(false) == 0 and Game.read_shake(40) == 40 and Game.read_shake(250) == 100 and Game.read_shake("壞掉") == 100, "畫面震動: 舊存檔的開關換成 100 / 0, 數字限在 0～100, 型別不對當 100")
 	cfg.set_value("settings", "volume", 35)
 	check(Game.read_volumes(cfg) == [35, 35], "舊存檔只有一個音量: 音效和音樂都用它")
 	cfg.set_value("settings", "sfx", 90)
