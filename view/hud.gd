@@ -17,7 +17,6 @@ const Weapons := preload("res://logic/weapons.gd")
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
 const BUILD_KEYS := ["箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 鍵盤 1～6 (game.gd) 各蓋哪種塔
 const BUILD_PADS := ["A", "B", "X", "Y", "LB", "RB"]  # 手把 (logic/pad.gd)
-const BUILD_P2 := ["7", "8", "9", "0", "-", "="]  # 2P 用鍵盤時 (game.gd 的 P2_BUILD; Insert Home PageUp Delete End PageDown 和小鍵盤 1～6 也行, 畫面上只寫這一組)
 const NAG := 5.0  # 升級選項出現幾秒還沒選, 小框開始閃
 
 
@@ -384,12 +383,13 @@ static func minimap(g: Game) -> void:
 
 # 第 who 位玩家蓋塔的六個鍵 (畫面上寫的字)
 static func build_keys(g: Game, who: int) -> Array:
-	var mine: Array = Game.BINDS.slice(4).map(func(kind: String) -> String: return Game.key_name(g.keys[kind]))  # 設定裡可以改
+	var binds: Array = Game.P2_BINDS if who == 1 else Game.BINDS  # 設定裡可以改 (2P 的 Insert Home PageUp… 備用鍵畫面上不寫)
+	var mine: Array = binds.slice(4).map(func(kind: String) -> String: return Game.key_name(g.keys[kind]))
 	if g.sim.party() == 1:
 		return mine
 	if g.uses_pad(who) or who >= 2:  # 3P、4P 只能用手把: 沒接也寫手把的鍵, 不要寫成 2P 的鍵盤鍵 (按了動的是 2P)
 		return BUILD_PADS
-	return mine if who == 0 else BUILD_P2
+	return mine
 
 
 # 第 who 位玩家選升級的鍵 [第一個, 第二個, 第三個, 重抽]

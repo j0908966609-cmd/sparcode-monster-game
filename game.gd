@@ -38,9 +38,11 @@ const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或�
 var sim := Sim.new()
 var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
-const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵); 小鍵盤 1–6、7 8 9 0 - = 備用
+const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔"}  # D-019 提議中: 2P 蓋塔的備用鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵)、小鍵盤 1–6; 主要的鍵在 keys (預設 7 8 9 0 - =, 設定裡可以改); 被改成別的動作的鍵就不算
 const BINDS := ["上", "下", "左", "右", "箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 設定裡可以改的鍵 (1P 的移動和蓋塔)
-const DEFAULT_KEYS := {"上": KEY_W, "下": KEY_S, "左": KEY_A, "右": KEY_D, "箭塔": KEY_1, "砲塔": KEY_2, "冰霜塔": KEY_3, "雷塔": KEY_4, "毒霧塔": KEY_5, "修補塔": KEY_6}
+const P2_BINDS := ["2P上", "2P下", "2P左", "2P右", "2P箭塔", "2P砲塔", "2P冰霜塔", "2P雷塔", "2P毒霧塔", "2P修補塔"]  # 2P 用鍵盤時的同一組 (順序和 BINDS 一樣)
+const DEFAULT_KEYS := {"上": KEY_W, "下": KEY_S, "左": KEY_A, "右": KEY_D, "箭塔": KEY_1, "砲塔": KEY_2, "冰霜塔": KEY_3, "雷塔": KEY_4, "毒霧塔": KEY_5, "修補塔": KEY_6,
+	"2P上": KEY_UP, "2P下": KEY_DOWN, "2P左": KEY_LEFT, "2P右": KEY_RIGHT, "2P箭塔": KEY_7, "2P砲塔": KEY_8, "2P冰霜塔": KEY_9, "2P雷塔": KEY_0, "2P毒霧塔": KEY_MINUS, "2P修補塔": KEY_EQUAL}
 const BLOCKED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_ENTER, KEY_KP_ENTER]  # 選單、暫停、換人數要用的鍵不能拿去綁
 const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 單人升級小框的鍵 (-1 = 重抽)
 const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
@@ -311,12 +313,12 @@ func load_progress() -> void:
 # 存檔裡改過的鍵。舊存檔沒有、型別不對、或兩個動作搶同一個鍵: 那個動作用預設鍵
 static func read_keys(cfg: ConfigFile) -> Dictionary:
 	var out := DEFAULT_KEYS.duplicate()
-	for action in BINDS:
+	for action in BINDS + P2_BINDS:
 		var code = cfg.get_value("keys", action, DEFAULT_KEYS[action])
 		if code is int and code > 0 and not BLOCKED_KEYS.has(code):
 			out[action] = code
 	var taken: Array = out.values()
-	for action in BINDS:
+	for action in BINDS + P2_BINDS:
 		if taken.count(out[action]) > 1:
 			out[action] = DEFAULT_KEYS[action]
 	return out
@@ -324,7 +326,7 @@ static func read_keys(cfg: ConfigFile) -> Dictionary:
 
 # 把 action 換成 code; 別的動作原本用這個鍵就換成 action 原本的鍵 (不會有兩個動作同一個鍵)
 func bind_key(action: String, code: int) -> void:
-	for other in BINDS:
+	for other in BINDS + P2_BINDS:
 		if other != action and keys[other] == code:
 			keys[other] = keys[action]
 	keys[action] = code
@@ -380,7 +382,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "numbers", settings.numbers)
 	cfg.set_value("settings", "english", settings.english)
 	cfg.set_value("settings", "calm", settings.calm)
-	for action in BINDS:
+	for action in BINDS + P2_BINDS:
 		cfg.set_value("keys", action, keys[action])
 	if SaveDir.write(cfg, save_path) != OK:
 		push_error("存檔失敗（%s）：這次的進度沒有寫進去" % save_path)
@@ -513,7 +515,7 @@ func _process(delta: float) -> void:
 	for p in range(1, sim.party()):  # D-019 提議中: 2P 用方向鍵, 手把先給沒有鍵盤的 3P、4P (見 pad_owners)
 		var v := Vector2.ZERO
 		if p == 1:
-			v = Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
+			v = Vector2(float(Input.is_physical_key_pressed(keys["2P右"])) - float(Input.is_physical_key_pressed(keys["2P左"])), float(Input.is_physical_key_pressed(keys["2P下"])) - float(Input.is_physical_key_pressed(keys["2P上"])))
 			if v != Vector2.ZERO:
 				mate_pad = false
 		for device in pads:
@@ -738,16 +740,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if sim.paused() or (sim.party() == 1 and Time.get_ticks_msec() < picked_at[0] + PICK_LOCK):  # 單人升級選項等著選時遊戲暫停, 不能蓋塔; 剛選完的一瞬間也不收 (1 2 3 同時是選升級和蓋塔的鍵, 連按會多蓋一座)
 		return
-	if sim.party() > 1 and P2_BUILD.has(code):  # D-019 提議中: 2P 在自己站的塔位蓋塔
+	var mate_kind := mate_build(keys, code) if sim.party() > 1 else ""
+	if mate_kind != "":  # D-019 提議中: 2P 在自己站的塔位蓋塔
 		mate_pad = false
 		sim.swap(1)
-		try_build(P2_BUILD[code])
+		try_build(mate_kind)
 		sim.swap(1)
 		return
 	for kind in BINDS.slice(4):
 		if code == keys[kind]:
 			try_build(kind)
 			return
+
+
+# 2P 按 code 要蓋的塔 ("" = 不是 2P 的蓋塔鍵): 設定裡的鍵, 或還沒被別的動作拿走的備用鍵
+static func mate_build(keys: Dictionary, code: int) -> String:
+	for i in range(4, BINDS.size()):
+		if keys[P2_BINDS[i]] == code:
+			return BINDS[i]
+	return P2_BUILD.get(code, "") if not keys.values().has(code) else ""
 
 
 # ---- 手把 (鍵盤在上面的 _unhandled_key_input) ----
