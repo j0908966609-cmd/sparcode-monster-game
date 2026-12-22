@@ -81,6 +81,11 @@ var face_left := false
 
 # 局外養成
 var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
+const HITSTOP := {"elite": 0.08, "boss": 0.3, "down": 0.12}  # 打擊感: 精英死、頭目死、英雄倒下時遊戲放慢幾幀 (秒)
+const HITSTOP_SPEED := 0.1  # 放慢時遊戲時間走多快
+var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面震動」也一起關
+var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
+var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
@@ -522,6 +527,9 @@ func _process(delta: float) -> void:
 		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
 	elif started and not main_menu.visible:
 		var step := minf(delta, MAX_STEP)
+		if hitstop > 0.0:
+			hitstop -= delta
+			step *= HITSTOP_SPEED
 		sim.step(step, move)
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
@@ -801,6 +809,15 @@ func pad_focus() -> void:
 
 func take_events() -> void:
 	fx.take(self)
+	if settings.shake:
+		if sim.boss_killed and not last_boss:
+			hitstop = maxf(hitstop, HITSTOP.boss)
+		elif sim.chests.size() > last_chests:
+			hitstop = maxf(hitstop, HITSTOP.elite)
+		if sim.sounds.has("down"):
+			hitstop = maxf(hitstop, HITSTOP.down)
+	last_chests = sim.chests.size()
+	last_boss = sim.boss_killed
 	var heard_now := {}  # 同一幀同一種聲音只播一次 (三百隻怪時一幀會有上百個 hit)
 	for id in sim.sounds:
 		if not heard_now.has(id):
@@ -815,6 +832,9 @@ func age_fx(delta: float) -> void:
 
 func clear_fx() -> void:
 	fx.clear(sim)
+	hitstop = 0.0
+	last_chests = 0
+	last_boss = false
 
 
 # ---- 蓋塔失敗的回饋 ----
