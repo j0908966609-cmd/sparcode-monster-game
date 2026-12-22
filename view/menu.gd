@@ -12,7 +12,7 @@ const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 const Achieve := preload("res://logic/achieve.gd")
 
-const SUB_PAGES := ["help", "settings", "controls", "codex", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
+const SUB_PAGES := ["help", "settings", "controls", "codex", "records", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
 var g: Node  # game.gd
 var pages := {}
@@ -90,6 +90,7 @@ func _ready() -> void:
 	button(main, "回到城鎮", back)
 	button(main, "圖鑑", show_page.bind("codex"))
 	button(main, "成就", show_page.bind("achieve"))
+	button(main, "戰績", show_page.bind("records"))
 	button(main, "說明", show_page.bind("help"))
 	button(main, "操作和按鍵", show_page.bind("controls"))
 	button(main, "設定", show_page.bind("settings"))
@@ -279,6 +280,7 @@ func _ready() -> void:
 		fill_keys())
 	button(key_page, "返回", back)
 	page("achieve", "成就")  # 內容在 fill_achieve() 每次重建
+	page("records", "戰績")  # 內容在 fill_records() 每次重建
 
 	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
 	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
@@ -431,6 +433,8 @@ func show_page(id: String) -> void:
 		fill_keys()
 	if id == "achieve":
 		fill_achieve()
+	if id == "records":
+		fill_records()
 	if id == "smith":
 		fill_smith()
 	if id == "shelter":
@@ -496,6 +500,20 @@ func focus_row(list: Control, id: String) -> void:
 
 
 # 圖鑑: 每區一排小格子 (武器、進化、被動、怪物), 選到哪一格下面就寫那一格的名字和說明
+# 戰績: 打得最好的 10 局 (logic/records.gd)
+func fill_records() -> void:
+	var p := clear("records")
+	var list: Array = g.progress.get("records", [])
+	if list.is_empty():
+		p.add_child(text("還沒有戰績。出城打一局吧！", UI.TEXT))
+	for i in list.size():
+		var r: Dictionary = list[i]
+		var line := text("%d. %s　%s　%s（%s）　%d 人　擊殺 %d　等級 %d　%s" % [i + 1, "過關" if r.won else "撐過 %d 天" % r.days, r.hero, r.map, r.difficulty, r.party, r.kills, r.level, r.date], UI.SMALL)  # 一局一行: 十行才放得下
+		line.add_theme_color_override("font_color", UI.BRIGHT if r.won else UI.INK)
+		p.add_child(line)
+	button(p, "返回", back)
+
+
 func fill_achieve() -> void:
 	var p := clear("achieve")
 	var have: Array = g.progress.get("achieved", [])
@@ -682,6 +700,10 @@ func show_result() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", UI.INK if won else UI.DIM)
 	p.add_child(sub)
+	var run := text("%s・%s（%s）・%d 人" % [sim.hero_kind, sim.map, sim.difficulty, sim.party()], UI.SMALL)  # 這局的設定 (截圖分享時看得出打的是什麼)
+	run.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(run)
 
 	# 三個大數字
 	var stats := HBoxContainer.new()
@@ -788,6 +810,8 @@ func show_result() -> void:
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p.add_child(extra)
 	var found := found_line(g.last_found)
+	if g.last_rank > 0:
+		found = "戰績第 %d 名" % g.last_rank + ("\n" + found if found != "" else "")
 	if not g.last_achieved.is_empty():
 		found = "新成就：" + "、".join(PackedStringArray(g.last_achieved)) + ("\n" + found if found != "" else "")
 	if g.last_map != "":  # 這張地圖、這個難度的新成績

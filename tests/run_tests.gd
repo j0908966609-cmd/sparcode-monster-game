@@ -1698,6 +1698,7 @@ func _initialize() -> void:
 	check_town_hub()
 	check_cheat()
 	check_english()
+	check_records()
 	check_calm()
 	npc_tests()
 	save_tests()
@@ -3884,6 +3885,19 @@ func mutation_guard_tests() -> void:
 	check(s.down == D.HERO_DOWN and s.hero_hp <= 0.0, "血量歸零的那一步, 被動回復不會把人救回來 (照樣倒下)")
 
 
+# 戰績 (logic/records.gd): 過關在前、再比天數、難度、擊殺; 只留 10 名; 存檔壞掉的丟掉
+func check_records() -> void:
+	var R := preload("res://logic/records.gd")
+	var p := {}
+	check(R.add(p, R.entry("獵人", D.MAP, "普通", 1, 3, 500, 10, false, "")) == 1, "第一筆戰績排第 1 名")
+	check(R.add(p, R.entry("獵人", D.MAP, "普通", 1, 5, 100, 12, true, "")) == 1, "過關的排在沒過關的前面")
+	check(R.add(p, R.entry("獵人", D.MAP, "普通", 1, 3, 900, 10, false, "")) == 2, "同樣撐 3 天, 殺比較多的在前")
+	for i in 10:
+		R.add(p, R.entry("獵人", D.MAP, "普通", 1, 4, i, 10, false, ""))
+	check(p.records.size() == 10 and R.add(p, R.entry("獵人", D.MAP, "普通", 1, 1, 0, 1, false, "")) == 0, "只留 10 名, 擠不進去回 0")
+	var bad := [{"hero": "不存在", "map": D.MAP, "difficulty": "普通"}, "壞掉", {"hero": "獵人", "map": D.MAP, "difficulty": "普通", "days": "3", "won": 1}]
+	var kept := R.clean(bad)
+	check(kept.size() == 1 and kept[0].days == 0 and kept[0].won == false and kept[0].party == 1, "存檔裡長得不對的戰績: 名字不存在的丟掉, 型別不對的欄位用預設")
 # 設定「減少閃光」: 爆炸、砲彈落地不再照亮周圍 (view/night.gd)
 func check_calm() -> void:
 	var fx := preload("res://view/fx.gd").new()
