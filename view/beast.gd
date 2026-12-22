@@ -19,6 +19,10 @@ const SMOKE := [Vector2(-150, -40), Vector2(60, -76), Vector2(118, 24)]  # 現�
 const WAGON_SMOKE := [Vector2(-170, 10), Vector2(40, -70), Vector2(170, 20)]  # 戰車冒煙的地方 (Lv5; 小車照比例往車頭縮)
 const FRONT := 259.0  # 每一級戰車的車頭 (拉桿) 都在這 (相對巨獸位置, view/sprites.gd 的 WAGON_LV_AT)
 const BUILT := &"built"  # 記在塔身上: 畫面第一次看到它的時間 (剛蓋好時從上面落下來)
+const LAST_CD := &"last_cd"  # 記在塔身上: 上一幀的冷卻; 冷卻突然變長 = 剛開火
+const FIRED := &"fired"  # 記在塔身上: 上次開火的時間
+const KICK := 3.0  # 開火時塔往下頓幾像素 (後座力)
+const KICK_TIME := 0.14  # 頓下去再彈回來要幾秒
 
 static var rest := 0.0  # 0 = 站著走, 1 = 趴著
 static var last_frame := 0.0
@@ -186,6 +190,15 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 			UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 
 
+# 塔開火的後座力: 剛開火是 1, KICK_TIME 秒內退回 0。修補塔不是射東西, 不頓
+static func kick(t: Object, now: float) -> float:
+	var was: float = t.get_meta(LAST_CD, t.cd)
+	t.set_meta(LAST_CD, t.cd)
+	if t.cd > was + 0.05 and t.kind != "修補塔":
+		t.set_meta(FIRED, now)
+	return 1.0 - clampf((now - (t.get_meta(FIRED, -100.0) as float)) / KICK_TIME, 0.0, 1.0)
+
+
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
 	for i in sim.slots:
@@ -213,6 +226,7 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 		var fall := clampf((now - built) / 0.22, 0.0, 1.0)
 		var base := at  # 塔腳 (等級的小黃點畫在這, 不跟著落下)
 		at.y -= roundf((1.0 - fall) * (1.0 - fall) * 26.0)  # 剛蓋好: 從上面落下來
+		at.y += roundf(kick(t, now) * KICK)  # 開火: 往下頓一下再彈回來
 		var img := Sprites.pick(Sprites.TOWERS, t.kind)
 		if not img.is_empty():  # 素材圖: 一張圖一座塔; 滿級進化換進化的圖、描金邊; 等級的小黃點在塔腳
 			if t.lv >= D.TOWER_MAX_LV:
