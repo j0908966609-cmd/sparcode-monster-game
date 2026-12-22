@@ -14,6 +14,7 @@ const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
+const Records := preload("res://logic/records.gd")
 const Works := preload("res://logic/works.gd")
 const Menu := preload("res://view/menu.gd")
 const WindowInfo := preload("res://view/window.gd")
@@ -93,6 +94,7 @@ var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
 var last_best: Array = []  # 這局破了哪幾項個人紀錄 (結算畫面那格標「新紀錄」)
 var last_achieved: Array = []  # 這局新拿到的成就名字 (結算畫面寫出來)
+var last_rank := 0  # 這局在戰績排第幾名 (0 = 沒進前 10 名)
 var last_map := ""  # 這局在這張地圖、這個難度的新成績 (結算畫面寫出來), 沒有就空字串
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
@@ -286,6 +288,7 @@ func load_progress() -> void:
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		progress.achieved = cfg.get_value("meta", "achieved", [])
 		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
+		progress.records = Records.clean(cfg.get_value("meta", "records", []))  # 戰績 (舊存檔沒有: 空的)
 		var volumes := read_volumes(cfg)
 		settings.sfx = volumes[0]
 		settings.music = volumes[1]
@@ -369,6 +372,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "maps", progress.maps)
 	Achieve.note(progress)  # 局外買東西、解鎖英雄也可能做到成就; 成就上線前的舊存檔第一次存檔時補上 (都不寫在結算畫面)
 	cfg.set_value("meta", "achieved", progress.achieved)
+	cfg.set_value("meta", "records", progress.get("records", []))
 	cfg.set_value("settings", "volume", settings.sfx)  # 舊版遊戲只讀這一欄
 	cfg.set_value("settings", "sfx", settings.sfx)
 	cfg.set_value("settings", "music", settings.music)
@@ -568,6 +572,7 @@ func _process(delta: float) -> void:
 		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
 		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
 		last_achieved = Achieve.note(progress)
+		last_rank = Records.add(progress, Records.entry(sim.hero_kind, sim.map, sim.difficulty, sim.party(), map_days, sim.kills, sim.level, good, Time.get_date_string_from_system()))
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
 		started = false
