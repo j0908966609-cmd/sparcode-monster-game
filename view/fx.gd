@@ -5,6 +5,7 @@ extends RefCounted
 # 數量都有上限 (見下面的常數), 怪再多也不會越畫越慢。
 
 const D := preload("res://data.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const UI := preload("res://view/ui.gd")
@@ -122,6 +123,12 @@ var bite_t := 0.0
 var bite_cd := 0.0
 var mend_t := 0.0
 var gem_cd := 0.0
+var dust_at := {}  # 第幾位玩家 -> 上次揚起腳下塵土的位置
+var wheel_x := NAN  # 戰車上次揚起輪子塵土時的位置
+const DUST := Color(0.88, 0.8, 0.66, 0.5)  # 腳步和車輪揚起的土 (半透明, 晚上會跟著變暗)
+const STEP_GAP := 24.0  # 英雄每走這麼遠揚一小撮土 (大約一步)
+const WHEEL_GAP := 18.0  # 戰車每走這麼遠, 每個輪子揚一撮土
+const FEET := Vector2(0, 16)  # 英雄腳底在身體中間下面多少 (和腳下記號同一處)
 var orb_cd := 0.0
 
 static var tri: ArrayMesh  # 尖端朝右的三角形: (1,0) (0,-1) (0,1), 用變形拉成刀尖、箭頭、火舌
@@ -548,6 +555,7 @@ func age(delta: float, g: Game) -> void:
 		elif num_at.get(n.key) == n:
 			num_at.erase(n.key)
 	nums.resize(keep)
+	dust(sim)
 	if bit_alive > 0:
 		var alive := 0
 		for i in MAX_BITS:
@@ -569,6 +577,42 @@ func age(delta: float, g: Game) -> void:
 				bit_vel[i] = v
 			bit_pos[i] += v * delta
 		bit_alive = alive
+
+
+# 走路、戰車在走時揚起一點土: 英雄每走一步腳下一小撮, 戰車輪子 (和前面馬車的輪子) 後面一撮。水上 (河、湖、橋) 不揚
+func dust(sim: Sim) -> void:
+	if sim.state != "play":
+		return
+	for who in sim.party():
+		var m: Dictionary = {} if who == 0 else sim.mates[who - 1]
+		var at: Vector2 = sim.hero if who == 0 else m.hero
+		var down: float = sim.down if who == 0 else m.down
+		var last: Vector2 = dust_at.get(who, at)
+		if down > 0.0 or not dust_at.has(who) or last.distance_to(at) > STEP_GAP * 4.0:  # 第一次、倒下、復活、被傳送: 從新的位置重新算
+			dust_at[who] = at
+			continue
+		if last.distance_to(at) < STEP_GAP:
+			continue
+		dust_at[who] = at
+		var feet := at + FEET
+		if Terrain.wet(sim, feet, 0.0):
+			continue
+		var back := last.direction_to(at) * -1.0
+		for i in 2:
+			emit(SMOKE, feet + Vector2(randf_range(-4, 4), randf_range(-2, 2)), back * randf_range(10, 26) + Vector2(randf_range(-12, 12), randf_range(-14, -4)), randf_range(0.35, 0.5), randf_range(2.5, 4.0), DUST)
+	if is_nan(wheel_x) or absf(sim.beast.x - wheel_x) > WHEEL_GAP * 4.0:
+		wheel_x = sim.beast.x
+		return
+	if sim.beast.x - wheel_x < WHEEL_GAP:
+		return
+	wheel_x = sim.beast.x
+	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+	for wheel in [Vector2(body.position.x + body.size.x * 0.3, body.end.y - 24.0), Vector2(body.position.x + body.size.x * 0.68, body.end.y - 24.0),
+			Vector2(D.CART_BODY.position.x + D.CART_BODY.size.x * 0.22, D.CART_BODY.end.y - 14.0), Vector2(D.CART_BODY.position.x + D.CART_BODY.size.x * 0.55, D.CART_BODY.end.y - 14.0)]:
+		var p: Vector2 = sim.beast + wheel
+		if Terrain.wet(sim, p, 0.0):
+			continue
+		emit(SMOKE, p + Vector2(randf_range(-10, -2), randf_range(-3, 3)), Vector2(randf_range(-40, -18), randf_range(-16, -4)), randf_range(0.5, 0.75), randf_range(3.5, 5.5), DUST)
 
 
 # 飛的東西到了: 冰碎開、毒液濺開、石頭砸在巨獸身上

@@ -2208,6 +2208,23 @@ func check_sprites() -> void:
 	check(Ground.slim(Image.create(420, 2400, false, Image.FORMAT_RGBA8)).get_size() == Vector2(210, 1200), "粗化過的水圖邊長是偶數: 存一半大小 (畫的時候放大回去)")
 	check(Ground.slim(Image.create(99, 94, false, Image.FORMAT_RGBA8)).get_size() == Vector2(99, 94), "邊長是奇數的照原大小存 (縮一半會差一格)")
 	var Units = load("res://view/units.gd")
+	var BeastView = load("res://view/beast.gd")
+	var kicked := Sim.Tower.new()
+	kicked.kind = "箭塔"
+	kicked.cd = -0.3
+	var kicks := [BeastView.kick(kicked, 10.0)]
+	kicked.cd = 0.8  # 開火: 冷卻重新算
+	kicks.append(BeastView.kick(kicked, 10.0))
+	kicked.cd = 0.7
+	kicks.append(BeastView.kick(kicked, 10.0 + BeastView.KICK_TIME * 0.5))
+	kicks.append(BeastView.kick(kicked, 10.0 + BeastView.KICK_TIME))
+	check(kicks[0] == 0.0 and kicks[1] == 1.0 and is_equal_approx(kicks[2], 0.5) and kicks[3] == 0.0, "塔開火時往下頓一下再彈回來 (%s)" % [kicks])
+	kicked.kind = "修補塔"
+	kicked.cd = 5.0
+	check(BeastView.kick(kicked, 50.0) == 0.0, "修補塔補血不頓")
+	var turner := RefCounted.new()
+	var turns := [Units.facing(turner, -30.0), Units.facing(turner, 3.0), Units.facing(turner, -2.0), Units.facing(turner, Units.TURN_GAP + 1.0), Units.facing(turner, -1.0)]
+	check(turns == [true, true, true, false, false], "怪的目標在正上正下時不會左右翻來翻去, 偏到另一邊夠遠才轉身 (%s)" % [turns])
 	for kind in Units.MOVES:
 		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
 		var move: Dictionary = Units.MOVES[kind]
@@ -3985,6 +4002,23 @@ func check_calm() -> void:
 	host.settings.calm = true
 	fx.add_shot(Vector2.ZERO, Vector2(100, 0), "箭塔")
 	check(sparks == 3 and knife == 0 and fx.bit_alive == before + sparks, "塔開火時塔口有火光 (%d 點), 英雄的武器沒有, 減少閃光時也沒有" % sparks)
+	var dusty := fresh()
+	var puffs: int = fx.bit_alive
+	fx.dust(dusty)
+	dusty.hero += Vector2(fx.STEP_GAP * 0.5, 0)
+	fx.dust(dusty)
+	var half: int = fx.bit_alive - puffs
+	dusty.hero += Vector2(fx.STEP_GAP, 0)
+	fx.dust(dusty)
+	var step: int = fx.bit_alive - puffs - half
+	dusty.hero += Vector2(500, 0)
+	fx.dust(dusty)
+	var jump: int = fx.bit_alive - puffs - half - step
+	check(half == 0 and step == 2 and jump == 0, "英雄走一步揚一小撮土, 沒走滿一步不揚, 一下跳很遠 (復活、傳送) 不揚 (%d, %d, %d)" % [half, step, jump])
+	puffs = fx.bit_alive
+	dusty.beast.x += fx.WHEEL_GAP + 1.0
+	fx.dust(dusty)
+	check(fx.bit_alive - puffs == 4, "戰車在走: 四個輪子後面各揚一撮土 (%d)" % (fx.bit_alive - puffs))
 	host.free()
 
 
