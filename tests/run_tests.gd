@@ -1115,6 +1115,7 @@ func _initialize() -> void:
 	check(s.loot.is_empty() and not s.paused(), "收下後繼續")
 	Chest.open(s)
 	check(s.evolved.size() == 2 and Weapons.evolved(s, "飛刀") and Weapons.evolved(s, "旋斧"), "再開一個寶箱進化第二把")
+	check(s.bursts.any(func(b: Array) -> bool: return b.size() > 4 and b[4] == "寶箱+"), "開寶箱進化: 光柱標成最亮的那種")
 	s.take_loot()
 
 	# 寶箱在沒東西可進化時升級身上已有的東西; 都滿了給養分
@@ -1133,8 +1134,11 @@ func _initialize() -> void:
 	for i in 200:
 		s.weapons = {"飛刀": 1, "旋斧": 1}
 		s.passives = {"力量": 1}
+		s.bursts.clear()
 		Chest.open(s)
 		chest_sizes[s.loot.size()] = true
+		var beam: Array = s.bursts.filter(func(b: Array) -> bool: return b.size() > 4 and b[4] == "寶箱")
+		check(beam.size() == 1 and beam[0][2] == (Chest.CHEST_GOLD if s.loot.size() == 3 else Chest.CHEST_BRONZE), "開寶箱的光柱: 開到 3 樣金色、1 樣銅色")
 		s.take_loot()
 	check(chest_sizes.has(1) and chest_sizes.has(3) and chest_sizes.size() == 2, "寶箱升 1 個, 偶爾一次升 3 個")
 	s = fresh()

@@ -1106,6 +1106,13 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 			g.draw_rect(Rect2(at + Vector2(-w / 6.0, -170), Vector2(w / 3.0, 180)), Color(1, 1, 1, 0.5 * fade))
 			g.draw_arc(at, b.r * grow, 0, TAU, 36, Color(GOLD, fade), 5.0)
 			g.draw_arc(at, b.r * grow * 0.7, 0, TAU, 30, Color(1, 1, 1, 0.7 * fade), 2.0)
+		"寶箱":  # 開寶箱: 一道光柱加往外的圈; 顏色和粗細看開到什麼 (進化最亮最粗、3 樣金色、1 樣銅色)
+			var w := (46.0 if b.big else 30.0) * fade
+			g.draw_rect(Rect2(at + Vector2(-w / 2.0, -220), Vector2(w, 230)), Color(b.color, 0.32 * fade))
+			g.draw_rect(Rect2(at + Vector2(-w / 6.0, -220), Vector2(w / 3.0, 230)), Color(1, 1, 1, (0.6 if b.big else 0.4) * fade))
+			var r := b.r * (0.4 + 0.6 * grow)
+			dot(g, at, r, Color(b.color.lightened(0.3), 0.22 * fade))
+			g.draw_arc(at, r, 0, TAU, 40, Color(b.color, 0.8 * fade), 4)
 		"蓋塔":  # 塔腳一圈金光, 塔身亮一下
 			g.draw_set_transform(at + Vector2(0, 8), 0, Vector2(1, 0.5))
 			g.draw_arc(Vector2.ZERO, b.r * grow, 0, TAU, 28, Color(GOLD, fade), 4.0)
