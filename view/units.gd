@@ -375,6 +375,8 @@ static func hero(g: Game) -> void:
 	var walk: float = hero_walk[who]
 	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
 	oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
+	if sim.party() > 1:
+		feet_mark(g, p + Vector2(0, 16), who)
 	var hurt := sim.hero_hit > 0.15
 	if sim.guard > 0.0 and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
 		return
@@ -416,3 +418,20 @@ static func lantern(g: Game, hand: Vector2, step: float, on: float) -> void:
 	g.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(2, 2)), Color(1, 1, 0.9, a))  # 最亮的芯
 	g.draw_rect(Rect2(at + Vector2(-4, 2), Vector2(8, 2)), Color(LANTERN_FRAME, a))  # 底
 
+
+# 多人時腳下的記號: 1P 圓、2P 菱形、3P 三角、4P 方形, 用自己的顏色。分不清顏色的玩家看形狀也認得出自己
+const FEET_SHAPES := [[], [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)], [Vector2(0, -1), Vector2(0.87, 0.5), Vector2(-0.87, 0.5)], [Vector2(-0.75, -0.75), Vector2(0.75, -0.75), Vector2(0.75, 0.75), Vector2(-0.75, 0.75)]]
+const FEET_SIZE := Vector2(20, 8)  # 壓扁的: 看起來是畫在地上
+
+
+static func feet_mark(g: Game, at: Vector2, who: int) -> void:
+	var color := Color(Draw.PLAYER_COLORS[who], 0.85)
+	var shape: Array = FEET_SHAPES[who]
+	if shape.is_empty():
+		g.draw_set_transform(at, 0.0, Vector2(1.0, FEET_SIZE.y / FEET_SIZE.x))
+		g.draw_arc(Vector2.ZERO, FEET_SIZE.x, 0.0, TAU, 24, color, 2.0)
+		g.draw_set_transform(Vector2.ZERO)
+		return
+	var points := PackedVector2Array(shape.map(func(v: Vector2) -> Vector2: return at + v * FEET_SIZE))
+	points.append(points[0])
+	g.draw_polyline(points, color, 2.0)
