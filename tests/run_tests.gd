@@ -3908,6 +3908,15 @@ func check_calm() -> void:
 	var lit: int = Night.flashes_of(fx).size()
 	host.settings.calm = true
 	check(lit == 1 and Night.flashes_of(fx).is_empty(), "減少閃光: 爆炸照常會亮 (%d 個), 開了就不亮" % lit)
+	host.settings.calm = false
+	var before: int = fx.bit_alive
+	fx.add_shot(Vector2.ZERO, Vector2(100, 0), "箭塔")
+	var sparks: int = fx.bit_alive - before
+	fx.add_shot(Vector2.ZERO, Vector2(100, 0), "飛刀")
+	var knife: int = fx.bit_alive - before - sparks
+	host.settings.calm = true
+	fx.add_shot(Vector2.ZERO, Vector2(100, 0), "箭塔")
+	check(sparks == 3 and knife == 0 and fx.bit_alive == before + sparks, "塔開火時塔口有火光 (%d 點), 英雄的武器沒有, 減少閃光時也沒有" % sparks)
 	host.free()
 
 
