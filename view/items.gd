@@ -51,10 +51,11 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		if kind != "":  # D-025 提議中: 樹、石頭 (不是晶簇, 不發光): 有素材圖畫圖, 沒有畫色塊
 			var raw: Dictionary = e[1]
 			if not raw.is_empty():
-				if Sprites.baked(raw):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
-					Sprites.put(g, raw, p + Vector2(0, 18))
-				else:
-					Sprites.put(g, raw, p)
+				var spot := p + Vector2(0, 18) if Sprites.baked(raw) else p  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
+				if kind == "樹":  # 凱昀 12/23: 路邊可以砍的樹也和人、怪照腳底排前後 (view/draw.gd depth); 血條和字等樹畫完再畫
+					Draw.tall["c%d,%d" % [roundi(p.x), roundi(p.y)]] = [e[2], spot, raw, Color.WHITE, marks.bind(g, c, p, kind)]
+					continue
+				Sprites.put(g, raw, spot)
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
@@ -66,11 +67,16 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			glow_of(g, img, p, now)
 		else:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
-		if c.hp < D.CRYSTAL_HP:
-			Draw.bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
-		if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
-			var label := "木頭" if kind == "樹" else "石頭"
-			UI.outlined(g, p + Vector2(-40, 44), label, UI.SMALL, Color("f4ecd8"), HORIZONTAL_ALIGNMENT_CENTER, 80)
+		marks(g, c, p, kind)
+
+
+# 晶簇、樹、石頭底下的血條, 走近時寫敲了拿到什麼
+static func marks(g: Game, c: Dictionary, p: Vector2, kind: String) -> void:
+	if c.hp < D.CRYSTAL_HP:
+		Draw.bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
+	if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
+		var label := "木頭" if kind == "樹" else "石頭"
+		UI.outlined(g, p + Vector2(-40, 44), label, UI.SMALL, Color("f4ecd8"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 
 
 # 12/15 試玩: 晶簇的光原本只是一個淡綠圓圈 -> 改成:
