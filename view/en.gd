@@ -500,6 +500,7 @@ const WORDS := {
 	"牢籠關不住老骨頭。只是沒想到，救我出來的是一台戰車。": "No cage holds old bones. I just never thought a wagon would be what freed me.",
 	"英雄待在戰車旁邊，塔會打得更兇。這是老規矩。": "Heroes near the wagon make the towers hit harder. Old rule.",
 	"陛下，城牆的每一塊石頭，我都記得原本在哪裡。": "Your Majesty, I remember where every stone of the wall once stood.",
+	"減少閃光": "Reduce flashing",
 	"改按鍵": "Rebind Keys",
 	"重置新手提示": "Reset tutorial tips",
 	"新手提示會重新出現": "Tutorial tips will show again",

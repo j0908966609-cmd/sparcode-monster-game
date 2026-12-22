@@ -1699,6 +1699,7 @@ func _initialize() -> void:
 	check_cheat()
 	check_english()
 	check_talk()
+	check_calm()
 	npc_tests()
 	save_tests()
 	dealt_tests()
@@ -3899,6 +3900,17 @@ func check_talk() -> void:
 				missing.append(row[1])
 	Lang.use(false)
 	check(missing.is_empty(), "收容所的台詞都有英文 %s" % [missing])
+# 設定「減少閃光」: 爆炸、砲彈落地不再照亮周圍 (view/night.gd)
+func check_calm() -> void:
+	var fx := preload("res://view/fx.gd").new()
+	fx.add_ring(Vector2.ZERO, 60.0, Color.ORANGE, 0.5, "爆炸", 0.0)  # 砲塔的圈會晚一點才出現, 用一般的
+	var host := Game.new()
+	fx.host = host
+	var Night := preload("res://view/night.gd")
+	var lit: int = Night.flashes_of(fx).size()
+	host.settings.calm = true
+	check(lit == 1 and Night.flashes_of(fx).is_empty(), "減少閃光: 爆炸照常會亮 (%d 個), 開了就不亮" % lit)
+	host.free()
 
 
 func check_english() -> void:
