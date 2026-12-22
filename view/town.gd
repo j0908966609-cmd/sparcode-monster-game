@@ -83,6 +83,7 @@ func _ready() -> void:
 	_label(title, "王城", UI.HUGE, UI.GOLD)
 	_label(lore, "失落的王國：派英雄跟著戰車出征，救回國民，重建王城。", UI.SMALL, UI.INK)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.resized.connect(_layout)  # 切換語言時標題變寬
 	lore.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.96), UI.BRONZE, 8.0))
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -141,8 +142,8 @@ func _layout() -> void:
 		return
 	var s := _viewport_size()
 	title.position = Vector2(24, 14)
-	lore.position = Vector2(124, 31)
-	lore.size = Vector2(maxf(100.0, s.x - 150.0), 40)
+	lore.position = Vector2(maxf(124.0, title.position.x + title.size.x + 16.0), 31)  # 英文的標題比較長, 說明往後排
+	lore.size = Vector2(maxf(100.0, s.x - lore.position.x - 26.0), 40)
 	var bh := 50.0
 	bar.position = Vector2(0, s.y - bh)
 	bar.size = Vector2(s.x, bh)

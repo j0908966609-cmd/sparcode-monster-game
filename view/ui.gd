@@ -163,7 +163,7 @@ static func bar(c: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
 
 
 static func label(c: CanvasItem, at: Vector2, s: String, size: int, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	c.draw_string(font(), at, s, align, width, size, color)
+	c.draw_string(font(), at, TranslationServer.translate(s), align, width, size, color)
 
 
 # 量表上面直接寫數字 (血量): 靠左、有描邊, 壓在什麼顏色的條上都看得清楚
@@ -177,6 +177,7 @@ static func outlined(c: CanvasItem, at: Vector2, s: String, size: int, color: Co
 	var step := maxf(1.0, roundf(size / float(PIXEL)))
 	var base := at.round()
 	var dark := Color(edge, edge.a * color.a)
+	s = TranslationServer.translate(s)  # 英文版 (view/lang.gd)
 	for d in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]:
 		c.draw_string(font(), base + d * step, s, align, width, size, dark)
 	c.draw_string(font(), base, s, align, width, size, color)
