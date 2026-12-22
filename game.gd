@@ -95,6 +95,7 @@ var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
 var last_best: Array = []  # 這局破了哪幾項個人紀錄 (結算畫面那格標「新紀錄」)
 var last_achieved: Array = []  # 這局新拿到的成就名字 (結算畫面寫出來)
+var last_run := {}  # 上一局打得怎樣 (收容所的人看這個說話, logic/talk.gd); 這次開遊戲還沒打過是空的
 var last_map := ""  # 這局在這張地圖、這個難度的新成績 (結算畫面寫出來), 沒有就空字串
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
@@ -570,6 +571,7 @@ func _process(delta: float) -> void:
 		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
 		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
 		last_achieved = Achieve.note(progress)
+		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed}
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
 		started = false

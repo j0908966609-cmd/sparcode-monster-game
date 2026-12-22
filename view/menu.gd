@@ -11,6 +11,7 @@ const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 const Achieve := preload("res://logic/achieve.gd")
+const Talk := preload("res://logic/talk.gd")
 
 const SUB_PAGES := ["help", "settings", "controls", "codex", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
@@ -1088,6 +1089,10 @@ func fill_shelter() -> void:
 			b.set_meta("row", n)
 			b.disabled = owned or g.progress.bones < info.cost
 		p.add_child(row)
+		if saved:  # 救回來的人說一句話 (看上一局打得怎樣)
+			var said := text("「%s」" % Talk.line(n, g.last_run, g.progress.runs), UI.SMALL)
+			said.add_theme_color_override("font_color", UI.DIM)
+			p.add_child(said)
 	# D-020 提議中: 救回的國民派去工作
 	var folk := text("國民 %d 位，%d 位閒著" % [g.progress.citizens, Meta.idle(g.progress)], UI.TEXT)
 	folk.add_theme_color_override("font_color", UI.BRIGHT)
