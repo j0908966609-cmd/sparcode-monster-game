@@ -480,6 +480,7 @@ const WORDS := {
 	"素材圖": "Sprite art",
 	"畫面震動、打擊停頓": "Screen shake, hit stop",
 	"傷害數字": "Damage numbers",
+	"減少閃光": "Reduce flashing",
 	"改按鍵": "Rebind Keys",
 	"重置新手提示": "Reset tutorial tips",
 	"新手提示會重新出現": "Tutorial tips will show again",
