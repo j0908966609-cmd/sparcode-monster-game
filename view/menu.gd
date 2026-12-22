@@ -61,7 +61,7 @@ const CONTROL_NOTES := [
 	"站在蓋好的塔上，按任何一個蓋塔鍵都是升級這座塔。",
 	"手把有升級還沒選的時候，A B X Y 是選升級，選完才能用來蓋塔。",
 	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）；3、4 人時先給 3P、4P。",
-	"Esc 或手把 Start 暫停。1P 的移動和蓋塔鍵可以在「設定 → 改按鍵」改，表上寫的是預設鍵。",
+	"Esc 或手把 Start 暫停。1P、2P 的移動和蓋塔鍵可以在「設定 → 改按鍵」改，表上寫的是預設鍵。",
 ]
 
 
@@ -263,13 +263,16 @@ func _ready() -> void:
 	button(settings, "返回", back)
 
 	var key_page := page("keys", "改按鍵")
-	key_page.add_child(text("1P 的移動和蓋塔。點一下再按新的鍵，Esc 取消。\n選的鍵別人在用時，兩個互換。", UI.SMALL))
+	key_page.add_child(text("1P、2P 的移動和蓋塔。點一下再按新的鍵，Esc 取消。\n選的鍵別人在用時，兩個互換。", UI.SMALL))
 	var key_grid := GridContainer.new()
-	key_grid.columns = 2
+	key_grid.columns = 3
 	key_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for action: String in g.BINDS:
-		key_grid.add_child(text(action, UI.TEXT))
-		key_buttons[action] = button(key_grid, "", start_bind.bind(action))
+	for head in ["", "1P", "2P"]:
+		key_grid.add_child(text(head, UI.TEXT))
+	for i in g.BINDS.size():
+		key_grid.add_child(text(g.BINDS[i], UI.TEXT))
+		for action: String in [g.BINDS[i], g.P2_BINDS[i]]:
+			key_buttons[action] = button(key_grid, "", start_bind.bind(action))
 	key_page.add_child(key_grid)
 	button(key_page, "全部改回預設", func() -> void:
 		g.keys = g.DEFAULT_KEYS.duplicate()
@@ -1061,7 +1064,8 @@ func gate_text() -> String:
 	if g.players == 1:
 		return t
 	var k: Dictionary = g.keys
-	t += "\n1P：%s 移動，%s 蓋塔\n2P：方向鍵移動，7 8 9 0 - = 蓋塔" % ["".join(["上", "左", "下", "右"].map(func(a: String) -> String: return g.key_name(k[a]))), " ".join(g.BINDS.slice(4).map(func(a: String) -> String: return g.key_name(k[a])))]
+	var named := func(actions: Array) -> String: return " ".join(actions.map(func(a: String) -> String: return g.key_name(k[a])))
+	t += "\n1P：%s 移動，%s 蓋塔\n2P：%s 移動，%s 蓋塔" % [named.call(["上", "左", "下", "右"]), named.call(g.BINDS.slice(4)), named.call(["2P上", "2P左", "2P下", "2P右"]), named.call(g.P2_BINDS.slice(4))]
 	if g.players > 2:
 		t += "\n3P、4P：手把，A B X Y LB RB 蓋塔"
 	return t + "\n" + g.pad_text()
