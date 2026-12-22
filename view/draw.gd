@@ -121,6 +121,7 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 		if not r.intersects(seen):
 			continue
 		order.append([t[0], 0, t])
+		r = r.grow(48.0)  # 怪的中心在樹的方框外, 圖還是會疊到樹腳
 		for cx in range(floori(r.position.x / NEAR_CELL), floori(r.end.x / NEAR_CELL) + 1):
 			for cy in range(floori(r.position.y / NEAR_CELL), floori(r.end.y / NEAR_CELL) + 1):
 				cells[Vector2i(cx, cy)] = true

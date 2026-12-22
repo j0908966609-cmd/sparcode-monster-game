@@ -52,10 +52,9 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			var raw: Dictionary = e[1]
 			if not raw.is_empty():
 				var spot := p + Vector2(0, 18) if Sprites.baked(raw) else p  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
-				if kind == "樹":  # 凱昀 12/23: 路邊可以砍的樹也和人、怪照腳底排前後 (view/draw.gd depth); 血條和字等樹畫完再畫
-					Draw.tall["c%d,%d" % [roundi(p.x), roundi(p.y)]] = [e[2], spot, raw, Color.WHITE, marks.bind(g, c, p, kind)]
-					continue
-				Sprites.put(g, raw, spot)
+				# 凱昀 12/23: 路邊可以砍的樹、可以敲的石頭也和人、怪照腳底排前後 (view/draw.gd depth); 血條和字等圖畫完再畫
+				Draw.tall["c%d,%d" % [roundi(p.x), roundi(p.y)]] = [e[2], spot, raw, Color.WHITE, marks.bind(g, c, p, kind)]
+				continue
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
