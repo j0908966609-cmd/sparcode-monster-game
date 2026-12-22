@@ -494,6 +494,7 @@ const WORDS := {
 	"%d 獸骨": "%d bones",
 	"拿到 %d／%d": "Got %d/%d",
 	"戰績": "Records",
+	"%s・%s（%s）・%d 人": "%s · %s (%s) · %d P",
 	"還沒有戰績。出城打一局吧！": "No records yet. Set out on a run!",
 	"%d. %s　%s　%s（%s）　%d 人": "%d. %s　%s　%s (%s)　%d P",
 	"　　擊殺 %d　等級 %d　%s": "　　Kills %d　Level %d　%s",

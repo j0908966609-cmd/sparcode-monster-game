@@ -703,6 +703,10 @@ func show_result() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", UI.INK if won else UI.DIM)
 	p.add_child(sub)
+	var run := text("%s・%s（%s）・%d 人" % [sim.hero_kind, sim.map, sim.difficulty, sim.party()], UI.SMALL)  # 這局的設定 (截圖分享時看得出打的是什麼)
+	run.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(run)
 
 	# 三個大數字
 	var stats := HBoxContainer.new()
