@@ -38,8 +38,8 @@ static func cart(g: Game, b: Vector2, now: float, walking: bool) -> void:
 		return
 	Units.oval(g, b + Vector2(Sprites.HORSE_AT.x - 150.0, 122), 170.0, 30.0, Color(0, 0, 0, 0.22))
 	var trot := Vector2(0, -2.0 if walking and sin(now * 9.0) > 0.0 else 0.0)
-	Sprites.put(g, Sprites.HORSE, b + Sprites.HORSE_AT + trot, true)
-	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.WAGON_SCALE), false)
+	Sprites.put(g, Sprites.horse(), b + Sprites.HORSE_AT + trot, true)
+	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.scale_of("cart")), false)
 	for i in mini(sim.riders.size(), Sprites.CART_SEATS.size()):
 		var who: String = sim.riders[i]
 		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
@@ -69,7 +69,7 @@ static func draw(g: Game, now: float) -> void:
 	var smoke := SMOKE
 	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
 		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
-		var long := wagon.get_size().x / 304.0  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
+		var long: float = wagon.get_size().x * look[2] / (304.0 * Sprites.WAGON_LV_SCALE)  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
 		smoke = WAGON_SMOKE.map(func(p: Vector2) -> Vector2: return Vector2(FRONT - (FRONT - p.x) * long, p.y))
 		Units.oval(g, b + Vector2(FRONT - (FRONT - 24.0) * long, 112), 215.0 * long, 40.0, Color(0, 0, 0, 0.25))
 		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
