@@ -404,7 +404,7 @@ static func vec(c: Color) -> Vector3:
 # 正在爆開的大特效 (view/fx.gd 的 rings: 砲彈、隕石、火環、自爆蟲...), 越新越亮。回傳 [[位置, 範圍, 亮度, 顏色], ...], 最亮的在前面
 static func flashes_of(fx) -> Array:
 	var out := []
-	if fx == null:
+	if fx == null or fx.host != null and fx.host.settings.calm:  # 設定「減少閃光」: 爆炸不照亮周圍
 		return out
 	for r in fx.rings:
 		if r.age < 0.0 or r.life <= 0.0 or r.r < 24.0:

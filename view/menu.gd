@@ -234,7 +234,7 @@ func _ready() -> void:
 		g.settings.sprites = on
 		g.save_progress())
 	settings.add_child(art)
-	for pair: Array in [["畫面震動、打擊停頓", "shake"], ["傷害數字", "numbers"]]:
+	for pair: Array in [["畫面震動、打擊停頓", "shake"], ["傷害數字", "numbers"], ["減少閃光", "calm"]]:
 		var toggle := CheckButton.new()
 		toggle.text = pair[0]
 		toggle.add_theme_font_size_override("font_size", UI.TEXT)
