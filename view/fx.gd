@@ -835,7 +835,7 @@ func draw_bolt(g: Game, s: Shot) -> void:
 		core = Color.WHITE
 		wide = 5.0
 		amp = 12.0
-	var frame := floorf(s.age / 0.04)
+	var frame := 0.0 if g.settings.calm else floorf(s.age / 0.04)  # 減少閃光: 電的形狀不跟著翻
 	if s.tag == "落雷" or s.tag == "連鎖閃電" or s.tag == "雷塔":  # V2 的電: 拉成起點到終點那麼長, 每 0.04 秒左右翻一次 (閃爍); 外面那層光照畫
 		var d := s.to - s.from
 		var id: String = {"落雷": "thunder", "連鎖閃電": "chain"}.get(s.tag, "lightning")
@@ -1198,7 +1198,7 @@ func edge_side() -> float:
 func draw_edge() -> void:
 	if hurt_t <= 0.0:
 		return
-	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * 0.55
+	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * (0.28 if host.settings.calm else 0.55)
 	var mat := edge.material as ShaderMaterial
 	mat.set_shader_parameter("side", edge_side())
 	mat.set_shader_parameter("view_size", edge.size)
