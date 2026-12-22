@@ -77,7 +77,7 @@ const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}, "endless": false}  # endless: 無盡模式開關 (提議中); wood、stone、build: D-025 提議中; codex: 圖鑑
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
@@ -160,6 +160,7 @@ func enter_town() -> void:
 func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, progress.map)
 	sim.boss_kind = Meta.boss_kind(progress)
+	sim.endless = progress.get("endless", false) == true and Meta.has_endless(progress)  # 提議中
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
@@ -206,6 +207,12 @@ func choose_map(m: String) -> void:
 func choose_difficulty(d: String) -> void:
 	if Meta.has_difficulty(progress, d):
 		progress.difficulty = d
+		save_progress()
+
+
+func toggle_endless() -> void:  # 城門: 無盡模式開關 (提議中)
+	if Meta.has_endless(progress):
+		progress.endless = not progress.get("endless", false)
 		save_progress()
 
 
@@ -271,6 +278,7 @@ func load_progress() -> void:
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
 		progress.map = map_name if D.MAPS.has(map_name) and Meta.has_map(progress, map_name) else D.MAP
+		progress.endless = cfg.get_value("meta", "endless", false) == true
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
 		var volumes := read_volumes(cfg)
@@ -324,6 +332,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "codex", progress.codex)
 	cfg.set_value("meta", "best", progress.best)
 	cfg.set_value("meta", "maps", progress.maps)
+	cfg.set_value("meta", "endless", progress.get("endless", false))
 	cfg.set_value("settings", "volume", settings.sfx)  # 舊版遊戲只讀這一欄
 	cfg.set_value("settings", "sfx", settings.sfx)
 	cfg.set_value("settings", "music", settings.music)

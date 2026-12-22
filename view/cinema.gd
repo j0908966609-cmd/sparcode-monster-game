@@ -18,6 +18,7 @@ static var had_boss := false
 static var kind := ""  # 現在的字卡: "dusk"、"dawn"、"boss"、"" 沒有
 static var since := 0.0  # 字卡出現的時間 (秒)
 static var day := 0  # 字卡是哪一天的
+static var endless := false  # 無盡模式 (提議中): 沒有最後一晚、不寫還剩幾晚
 static var boss_name := ""
 
 
@@ -30,6 +31,7 @@ static func reset() -> void:
 # 每幀看一次天色和頭目有沒有變。g: game.gd
 static func watch(g: Node, now: float) -> void:
 	var sim = g.sim
+	endless = sim.endless
 	if not g.started or sim.state != "play":
 		reset()
 		return
@@ -95,12 +97,12 @@ static func draw(c: Control, now: float) -> void:
 		"dusk":
 			title = "第 %d 晚" % day
 			color = Color("b9a8ff")
-			sub = "最後一晚" if day >= D.NIGHTS_TO_WIN else "黑潮湧上來了，守住戰車"
+			sub = "無盡模式：撐越久越好" if endless and day > D.NIGHTS_TO_WIN else "最後一晚" if day >= D.NIGHTS_TO_WIN and not endless else "黑潮湧上來了，守住戰車"
 		"dawn":
 			title = "天亮了"
 			color = Color("ffd479")
 			var left := D.NIGHTS_TO_WIN - day
-			sub = "撐過第 %d 晚，還剩 %d 晚" % [day, left]
+			sub = "撐過第 %d 晚" % day if endless and left <= 0 else "撐過第 %d 晚，還剩 %d 晚" % [day, left]
 		"boss":
 			title = boss_name
 			color = Color("ff6a5a")
