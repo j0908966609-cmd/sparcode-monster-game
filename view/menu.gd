@@ -10,8 +10,9 @@ const Sim := preload("res://sim.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
+const Achieve := preload("res://logic/achieve.gd")
 
-const SUB_PAGES := ["help", "settings", "controls", "codex", "keys"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
+const SUB_PAGES := ["help", "settings", "controls", "codex", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
 var g: Node  # game.gd
 var pages := {}
@@ -88,6 +89,7 @@ func _ready() -> void:
 	var main := page("main", "暗潮紀元")  # 城鎮裡按 Esc
 	button(main, "回到城鎮", back)
 	button(main, "圖鑑", show_page.bind("codex"))
+	button(main, "成就", show_page.bind("achieve"))
 	button(main, "說明", show_page.bind("help"))
 	button(main, "操作和按鍵", show_page.bind("controls"))
 	button(main, "設定", show_page.bind("settings"))
@@ -264,6 +266,7 @@ func _ready() -> void:
 		g.save_progress()
 		fill_keys())
 	button(key_page, "返回", back)
+	page("achieve", "成就")  # 內容在 fill_achieve() 每次重建
 
 	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
 	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
@@ -414,6 +417,8 @@ func show_page(id: String) -> void:
 		fill_codex()
 	if id == "keys":
 		fill_keys()
+	if id == "achieve":
+		fill_achieve()
 	if id == "smith":
 		fill_smith()
 	if id == "shelter":
@@ -479,6 +484,26 @@ func focus_row(list: Control, id: String) -> void:
 
 
 # 圖鑑: 每區一排小格子 (武器、進化、被動、怪物), 選到哪一格下面就寫那一格的名字和說明
+func fill_achieve() -> void:
+	var p := clear("achieve")
+	var have: Array = g.progress.get("achieved", [])
+	var head := text("拿到 %d／%d" % [have.size(), Achieve.LIST.size()], UI.SMALL)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for row: Array in Achieve.LIST:
+		var got := have.has(row[0])
+		var line := text(("✔ " if got else "　 ") + "%s：%s" % [row[1], row[2]], UI.SMALL)
+		line.add_theme_color_override("font_color", UI.BRIGHT if got else UI.DIM)
+		grid.add_child(line)
+	p.add_child(grid)
+	button(p, "返回", back)
+
+
 func fill_codex() -> void:
 	var p := clear("codex")
 	var book: Dictionary = g.progress.get("codex", {})
@@ -751,6 +776,8 @@ func show_result() -> void:
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p.add_child(extra)
 	var found := found_line(g.last_found)
+	if not g.last_achieved.is_empty():
+		found = "新成就：" + "、".join(PackedStringArray(g.last_achieved)) + ("\n" + found if found != "" else "")
 	if g.last_map != "":  # 這張地圖、這個難度的新成績
 		found = g.last_map + ("\n" + found if found != "" else "")
 	if found != "":
