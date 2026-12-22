@@ -317,6 +317,22 @@ func light_checks() -> void:
 
 
 # 聲音: 隊友復活也有復活的聲音 (原本只有 1P 有); 剛換曲就要安靜時, 音樂直接淡出, 不會先變大聲
+func hitstop_checks() -> void:  # 打擊停頓: 精英死 (寶箱變多) 放慢一下; 關掉畫面震動就不放慢
+	var s: Sim = g.sim
+	var keep: bool = g.settings.shake
+	for on in [true, false]:
+		g.settings.shake = on
+		g.hitstop = 0.0
+		g.take_events()
+		s.chests.append(s.hero)
+		g.take_events()
+		check((g.hitstop > 0.0) == on, "精英死掉的打擊停頓: 畫面震動%s時%s" % ["開" if on else "關", "有" if on else "沒有"])
+		s.chests.pop_back()
+		g.take_events()
+	g.hitstop = 0.0
+	g.settings.shake = keep
+
+
 func sound_checks() -> void:
 	var s: Sim = g.sim
 	var mate: Dictionary = s.mates[0]
@@ -881,7 +897,7 @@ func run() -> void:
 	for toggle: CheckButton in g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false):
 		if toggle.text == "素材圖":
 			toggle.button_pressed = false  # 接下來這一局用色塊畫
-		elif toggle.text in ["畫面震動", "傷害數字"]:
+		elif toggle.text in ["畫面震動、打擊停頓", "傷害數字"]:
 			toggle.button_pressed = false
 	check(not g.settings.sprites, "設定可以關掉素材圖")
 	check(not g.settings.shake and not g.settings.numbers, "設定可以關掉畫面震動和傷害數字 %s" % [g.settings])
@@ -1070,6 +1086,7 @@ func run() -> void:
 		await split_checks(players)
 		if players == 2:
 			await sound_checks()
+			hitstop_checks()
 		if players == 4:
 			await light_checks()
 		await play(240.0, 20, true)

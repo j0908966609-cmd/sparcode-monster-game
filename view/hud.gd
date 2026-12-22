@@ -384,11 +384,12 @@ static func minimap(g: Game) -> void:
 
 # 第 who 位玩家蓋塔的六個鍵 (畫面上寫的字)
 static func build_keys(g: Game, who: int) -> Array:
+	var mine: Array = Game.BINDS.slice(4).map(func(kind: String) -> String: return Game.key_name(g.keys[kind]))  # 設定裡可以改
 	if g.sim.party() == 1:
-		return ["1", "2", "3", "4", "5", "6"]
+		return mine
 	if g.uses_pad(who) or who >= 2:  # 3P、4P 只能用手把: 沒接也寫手把的鍵, 不要寫成 2P 的鍵盤鍵 (按了動的是 2P)
 		return BUILD_PADS
-	return ["1", "2", "3", "4", "5", "6"] if who == 0 else BUILD_P2
+	return mine if who == 0 else BUILD_P2
 
 
 # 第 who 位玩家選升級的鍵 [第一個, 第二個, 第三個, 重抽]
@@ -452,7 +453,7 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 	if busy:
 		UI.label(c, box.position + Vector2(14, 22), "%dP 先選完升級，才能用 A B X Y 蓋塔（LB RB 可以）" % (who + 1) if many else "先選完升級，才能蓋塔", UI.SMALL, UI.BAD)
 	else:
-		UI.label(c, box.position + Vector2(14, 22), ("%dP 蓋塔" % (who + 1)) if many else "按 1～6 蓋塔", UI.SMALL, mine if many else UI.GOLD)
+		UI.label(c, box.position + Vector2(14, 22), ("%dP 蓋塔" % (who + 1)) if many else "按 %s～%s 蓋塔" % [keys[0], keys[5]], UI.SMALL, mine if many else UI.GOLD)
 	var any := false
 	for i in BUILD_KEYS.size():
 		var kind: String = BUILD_KEYS[i]
