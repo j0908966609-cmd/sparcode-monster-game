@@ -1708,6 +1708,7 @@ func _initialize() -> void:
 	check_english()
 	check_records()
 	check_calm()
+	check_feet()
 	npc_tests()
 	save_tests()
 	dealt_tests()
@@ -3907,6 +3908,13 @@ func check_records() -> void:
 	var kept := R.clean(bad)
 	check(kept.size() == 1 and kept[0].days == 0 and kept[0].won == false and kept[0].party == 1, "存檔裡長得不對的戰績: 名字不存在的丟掉, 型別不對的欄位用預設")
 # 設定「減少閃光」: 爆炸、砲彈落地不再照亮周圍 (view/night.gd)
+# 多人時腳下的記號: 4 位玩家的形狀都不一樣 (分不清顏色也認得出來)
+func check_feet() -> void:
+	var Units := preload("res://view/units.gd")
+	var sizes := Units.FEET_SHAPES.map(func(shape: Array) -> int: return shape.size())
+	check(sizes.size() == 4 and sizes == [0, 4, 3, 4] and Units.FEET_SHAPES[1] != Units.FEET_SHAPES[3], "1P～4P 腳下的形狀都不一樣 (圓、菱形、三角、方形)")
+
+
 func check_calm() -> void:
 	var fx := preload("res://view/fx.gd").new()
 	fx.add_ring(Vector2.ZERO, 60.0, Color.ORANGE, 0.5, "爆炸", 0.0)  # 砲塔的圈會晚一點才出現, 用一般的
