@@ -194,7 +194,7 @@ func _ready() -> void:
 	button(pause_buttons, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
-	for pair: Array in [["音效", "sfx"], ["音樂", "music"]]:
+	for pair: Array in [["音效", "sfx"], ["音樂", "music"], ["畫面震動、打擊停頓", "shake"]]:  # 震動拉到 0 也不會打擊停頓
 		var volume_row := HBoxContainer.new()
 		volume_row.add_child(text(pair[0], UI.TEXT))
 		var volume := HSlider.new()
@@ -234,7 +234,7 @@ func _ready() -> void:
 		g.settings.sprites = on
 		g.save_progress())
 	settings.add_child(art)
-	for pair: Array in [["畫面震動、打擊停頓", "shake"], ["傷害數字", "numbers"]]:
+	for pair: Array in [["傷害數字", "numbers"]]:
 		var toggle := CheckButton.new()
 		toggle.text = pair[0]
 		toggle.add_theme_font_size_override("font_size", UI.TEXT)
