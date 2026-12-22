@@ -291,3 +291,43 @@ Next Fest 日期、送審天數、上架費、抽成、退款已在 `docs/核對
 | 截圖比例 | `project.godot`：1280 × 800（16:10） | 16:9、至少 1920 × 1080 | 截圖與錄影前要處理輸出比例 |
 | 手把 | `main` 沒有手把操作 | 商店頁要填手把支援；Deck 評級看手把 | 3 月照實填；試玩版前再評估 |
 | 聲音 | `docs/美術待辦.md`：全部是合成音，沒有音樂 | 預告片沒有聲音方面的硬性規定 | 預告片的觀感問題，不是規定問題 |
+
+---
+
+## 8. 無障礙功能（商店頁的 Accessibility Feature Wizard）
+
+查詢日期：**2026-12-22**。官方頁面：[Accessibility Features](https://partner.steamgames.com/doc/accessibility_features?l=english)
+
+Steam 規定的部分（**已確認**，出自上面的官方頁）：
+
+- 在商店頁後台「Basic Info」分頁的 Accessibility Feature Wizard 回答一連串問題，勾出遊戲支援哪些功能。
+- 勾了的功能會顯示在商店頁側邊一個可以展開的區塊，玩家也能用這些功能篩選搜尋。
+- 官方頁沒有說這一項必填。每個功能只附「為什麼重要」和建議做法，沒有合格標準。
+- 共 4 類 20 項：
+  - Gameplay：Adjustable Difficulty、Save Anytime
+  - Audio：Custom Volume Controls、Narrated Game Menus、Stereo Sound、Surround Sound、Captions
+  - Visual：Adjustable Text Size、Subtitle Options、Color Alternatives、Contrast Controls、Camera Comfort、Playable without Vision
+  - Input：Keyboard Only Option、Mouse Only Option、Touch Only Option、Playable without Quick Time Events、Playable at Your Own Pace、Chat Text-to-speech、Chat Speech-to-text
+
+對照本專案（依 2026-12-22 的 `main` 程式判斷；「建議」欄是 AI 的**推論**，送審前要兩位成員照當時的版本再確認一次）：
+
+| 功能 | 官方建議（節錄） | 本專案現在 | 建議 |
+|---|---|---|---|
+| Adjustable Difficulty | 難度盡量能細調 | 城門有 5 級難度；簡單、普通一開始就能選，困難以上要先過關才解鎖 | 可以勾 |
+| Save Anytime | 隨時都能存檔 | 一局打完才存局外進度，局中不能存 | 不勾 |
+| Custom Volume Controls | 音樂、音效、環境音、語音分開調 | 設定裡音效、音樂分開兩條（沒有環境音和語音） | 可以勾 |
+| Narrated Game Menus | 選單能被讀出來 | 沒有 | 不勾 |
+| Stereo Sound／Surround Sound | 聲音能分左右／環繞 | 沒查到聲音依位置分左右 | 不勾 |
+| Captions／Subtitle Options | 對話和重要聲音有字幕 | 沒有語音，遊戲裡的文字本來就是字 | 不勾（沒有語音可上字幕） |
+| Adjustable Text Size | 1080p 至少能放大到 38 像素高 | 沒有字級設定 | 不勾；研究報告的待做項目 |
+| Color Alternatives | 重要資訊不只用顏色分 | 多人頭上寫 1P～4P，畫面外的隊友箭頭也寫幾 P | 可以勾（腳下形狀的 PR 合併後更完整） |
+| Contrast Controls | 能調對比 | 沒有 | 不勾 |
+| Camera Comfort | 震動、閃光等效果能調小或關掉 | 畫面震動 0～100% 滑桿、「減少閃光」開關 | 可以勾 |
+| Playable without Vision | 不看畫面也能玩 | 不行 | 不勾 |
+| Keyboard Only Option | 所有動作都能綁在鍵盤上 | 只用鍵盤就能玩完整局和選單；1P、2P 可以改鍵 | 可以勾 |
+| Mouse Only Option／Touch Only Option | 只用滑鼠／觸控就能玩 | 移動要用鍵盤或手把 | 不勾 |
+| Playable without Quick Time Events | 不需要連打或限時按鍵 | 沒有限時按鍵事件 | 可以勾 |
+| Playable at Your Own Pace | 不趕時間 | 隨時可以暫停，但夜晚和怪物是即時的 | 先不勾，等兩位判斷 |
+| Chat Text-to-speech／Speech-to-text | 語音聊天轉文字 | 遊戲沒有聊天 | 不勾 |
+
+研究報告（`reports/倖存者守城類遊戲特點研究.md` 第 1 項）提到的「字級選項」「手把和 3P、4P 改鍵」做好之後，Adjustable Text Size 可以重新評估。
