@@ -16,7 +16,6 @@ const Weapons := preload("res://logic/weapons.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
 const BUILD_KEYS := ["箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 鍵盤 1～6 (game.gd) 各蓋哪種塔
-const BUILD_PADS := ["A", "B", "X", "Y", "LB", "RB"]  # 手把 (logic/pad.gd)
 const NAG := 5.0  # 升級選項出現幾秒還沒選, 小框開始閃
 
 
@@ -391,8 +390,13 @@ static func build_keys(g: Game, who: int) -> Array:
 	if g.sim.party() == 1:
 		return mine
 	if g.uses_pad(who) or who >= 2:  # 3P、4P 只能用手把: 沒接也寫手把的鍵, 不要寫成 2P 的鍵盤鍵 (按了動的是 2P)
-		return BUILD_PADS
+		return pad_names(g)
 	return mine
+
+
+# 手把的六顆蓋塔鈕 (設定裡可以改, 所有手把共用), 照 BUILD_KEYS 的塔排
+static func pad_names(g: Game) -> Array:
+	return BUILD_KEYS.map(func(kind: String) -> String: return Game.Pad.label(g.pad_keys[kind]))
 
 
 # 第 who 位玩家選升級的鍵 [第一個, 第二個, 第三個, 重抽]
@@ -444,7 +448,7 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 			var cost := sim.upgrade_cost(t)
 			var can := sim.stored >= cost
 			var what: String = "進化成" + D.TOWER_EVOLVED[t.kind][0] if t.lv + 1 >= D.TOWER_MAX_LV else "升級"
-			var ask := "按 %s%s %s" % [keys[0], "／A" if pads else "", what]
+			var ask := "按 %s%s %s" % [keys[0], "／" + Game.Pad.label(g.pad_keys[BUILD_KEYS[0]]) if pads else "", what]
 			UI.label(c, Vector2(tx, box.position.y + 60), ask, UI.TEXT, UI.GOLD)
 			var cx := tx + UI.font().get_string_size(ask, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x + 22
 			orb(c, Vector2(cx, box.position.y + 53), 5.0)
@@ -454,7 +458,9 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 	var box := Rect2(x, bottom - 106, w, 106)
 	UI.panel(c, box, mine)
 	if busy:
-		UI.label(c, box.position + Vector2(14, 22), "%dP 先選完升級，才能用 A B X Y 蓋塔（LB RB 可以）" % (who + 1) if many else "先選完升級，才能蓋塔", UI.SMALL, UI.BAD)
+		var free := pad_names(g).filter(func(n: String) -> bool: return not n in ["A", "B", "X", "Y"])  # 不是選升級的鈕: 現在就能蓋
+		var wait := ("%dP 先選完升級，才能用 A B X Y 蓋塔（%s 可以）" % [who + 1, " ".join(free)] if not free.is_empty() else "%dP 先選完升級，才能用 A B X Y 蓋塔" % (who + 1)) if many else "先選完升級，才能蓋塔"
+		UI.label(c, box.position + Vector2(14, 22), wait, UI.SMALL, UI.BAD)
 	else:
 		UI.label(c, box.position + Vector2(14, 22), ("%dP 蓋塔" % (who + 1)) if many else "按 %s～%s 蓋塔" % [keys[0], keys[5]], UI.SMALL, mine if many else UI.GOLD)
 	var any := false
@@ -477,8 +483,8 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 		orb(c, cell.position + Vector2(54, 41 if pads else 47), 5.0)
 		UI.label(c, cell.position + Vector2(63, 48 if pads else 54), str(cost), UI.TEXT, UI.BRIGHT if can else UI.BAD)
 		if pads:
-			UI.label(c, cell.position + Vector2(49, 66), BUILD_PADS[i], UI.SMALL, UI.GOLD)
-		if not can or busy and i < 4:  # 買不起, 或手把這顆鍵現在是選升級: 整格壓暗
+			UI.label(c, cell.position + Vector2(49, 66), Game.Pad.label(g.pad_keys[kind]), UI.SMALL, UI.GOLD)
+		if not can or busy and Game.Pad.pick(g.pad_keys[kind]) != Game.Pad.NO_PICK:  # 買不起, 或手把這顆鍵現在是選升級: 整格壓暗
 			c.draw_rect(cell, Color(UI.BG, 0.55))
 		UI.frame(c, cell, UI.BRIGHT if tuned and can else UI.LINE)
 	if any and not busy:

@@ -105,6 +105,7 @@ var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收�
 var main_menu: CanvasLayer
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
+var pad_keys := Pad.DEFAULT_KEYS.duplicate()  # 手把蓋塔鈕 (所有手把共用): 塔 -> 按鈕, 存在存檔的 [pad]
 var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
@@ -309,6 +310,7 @@ func load_progress() -> void:
 		var calm = cfg.get_value("settings", "calm", false)  # 舊存檔沒有、或型別不對: 照常閃
 		settings.calm = calm is bool and calm
 		keys = read_keys(cfg)
+		pad_keys = Pad.clean(cfg.get_value("pad", "keys", {}))
 	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
 		SaveDir.keep_bad(save_path)
 	if cheat:
@@ -336,6 +338,11 @@ func bind_key(action: String, code: int) -> void:
 		if other != action and keys[other] == code:
 			keys[other] = keys[action]
 	keys[action] = code
+	save_progress()
+
+
+func bind_pad(tower: String, button: int) -> void:
+	Pad.bind(pad_keys, tower, button)
 	save_progress()
 
 
@@ -398,6 +405,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "calm", settings.calm)
 	for action in BINDS + P2_BINDS:
 		cfg.set_value("keys", action, keys[action])
+	cfg.set_value("pad", "keys", pad_keys)
 	if SaveDir.write(cfg, save_path) != OK:
 		push_error("存檔失敗（%s）：這次的進度沒有寫進去" % save_path)
 
@@ -811,7 +819,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if who >= 0 and i > Pad.NO_PICK and not sim.offer(who).is_empty():
 			choose_for(who, i)
 			return
-	var act := Pad.action(pad.button_index, where)
+	var act := Pad.action(pad.button_index, where, Pad.towers(pad_keys))
 	if act == "focus":
 		pad_focus()
 	elif act == "pause":
