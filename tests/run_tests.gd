@@ -2160,6 +2160,20 @@ func check_sprites() -> void:
 	check(Ground.slim(Image.create(420, 2400, false, Image.FORMAT_RGBA8)).get_size() == Vector2(210, 1200), "粗化過的水圖邊長是偶數: 存一半大小 (畫的時候放大回去)")
 	check(Ground.slim(Image.create(99, 94, false, Image.FORMAT_RGBA8)).get_size() == Vector2(99, 94), "邊長是奇數的照原大小存 (縮一半會差一格)")
 	var Units = load("res://view/units.gd")
+	var BeastView = load("res://view/beast.gd")
+	var kicked := Sim.Tower.new()
+	kicked.kind = "箭塔"
+	kicked.cd = -0.3
+	var kicks := [BeastView.kick(kicked, 10.0)]
+	kicked.cd = 0.8  # 開火: 冷卻重新算
+	kicks.append(BeastView.kick(kicked, 10.0))
+	kicked.cd = 0.7
+	kicks.append(BeastView.kick(kicked, 10.0 + BeastView.KICK_TIME * 0.5))
+	kicks.append(BeastView.kick(kicked, 10.0 + BeastView.KICK_TIME))
+	check(kicks[0] == 0.0 and kicks[1] == 1.0 and is_equal_approx(kicks[2], 0.5) and kicks[3] == 0.0, "塔開火時往下頓一下再彈回來 (%s)" % [kicks])
+	kicked.kind = "修補塔"
+	kicked.cd = 5.0
+	check(BeastView.kick(kicked, 50.0) == 0.0, "修補塔補血不頓")
 	for kind in Units.MOVES:
 		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
 		var move: Dictionary = Units.MOVES[kind]
