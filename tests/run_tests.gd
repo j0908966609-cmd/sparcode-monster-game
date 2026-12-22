@@ -1698,6 +1698,7 @@ func _initialize() -> void:
 	check_town_hub()
 	check_cheat()
 	check_english()
+	check_calm()
 	npc_tests()
 	save_tests()
 	dealt_tests()
@@ -3873,6 +3874,19 @@ func mutation_guard_tests() -> void:
 	s.hero_hp = -0.1
 	HeroRules.move(s, 0.1, Vector2.ZERO)
 	check(s.down == D.HERO_DOWN and s.hero_hp <= 0.0, "血量歸零的那一步, 被動回復不會把人救回來 (照樣倒下)")
+
+
+# 設定「減少閃光」: 爆炸、砲彈落地不再照亮周圍 (view/night.gd)
+func check_calm() -> void:
+	var fx := preload("res://view/fx.gd").new()
+	fx.add_ring(Vector2.ZERO, 60.0, Color.ORANGE, 0.5, "爆炸", 0.0)  # 砲塔的圈會晚一點才出現, 用一般的
+	var host := Game.new()
+	fx.host = host
+	var Night := preload("res://view/night.gd")
+	var lit: int = Night.flashes_of(fx).size()
+	host.settings.calm = true
+	check(lit == 1 and Night.flashes_of(fx).is_empty(), "減少閃光: 爆炸照常會亮 (%d 個), 開了就不亮" % lit)
+	host.free()
 
 
 func check_english() -> void:
