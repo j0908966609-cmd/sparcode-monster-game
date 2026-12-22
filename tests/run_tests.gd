@@ -2813,6 +2813,13 @@ func check_audio() -> void:
 	check(bound.上 == KEY_I and bound.箭塔 == KEY_1 and bound.砲塔 == KEY_2, "改過的鍵讀得回來; Esc 和型別不對的用預設")
 	cfg.set_value("keys", "下", KEY_I)
 	check(Game.read_keys(cfg).上 == KEY_W and Game.read_keys(cfg).下 == KEY_S, "兩個動作搶同一個鍵: 兩個都用預設")
+	var k2 := Game.DEFAULT_KEYS.duplicate()
+	check(k2["2P右"] == KEY_RIGHT and Game.mate_build(k2, KEY_7) == "箭塔" and Game.mate_build(k2, KEY_HOME) == "砲塔" and Game.mate_build(k2, KEY_1) == "", "2P 預設: 方向鍵移動, 7 和 Home 都是蓋塔, 1P 的 1 不算")
+	k2["2P箭塔"] = KEY_J
+	k2["箭塔"] = KEY_INSERT
+	check(Game.mate_build(k2, KEY_J) == "箭塔" and Game.mate_build(k2, KEY_INSERT) == "" and Game.mate_build(k2, KEY_7) == "", "2P 改過的鍵算; 被 1P 拿走的備用鍵不算 2P 的")
+	cfg.set_value("keys", "2P上", KEY_I)
+	check(Game.read_keys(cfg)["2P上"] == KEY_UP, "1P、2P 搶同一個鍵: 都用預設")
 	var Achieve := preload("res://logic/achieve.gd")
 	var prog := Meta.clean({})
 	check(Achieve.note(prog).is_empty() and prog.achieved.is_empty(), "全新存檔: 沒有成就")
