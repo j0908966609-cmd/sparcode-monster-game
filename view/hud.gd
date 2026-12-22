@@ -214,6 +214,9 @@ static func marks(g: Game) -> void:
 	if Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
 		list.append([sim.beast, "戰車被咬", UI.BAD])
 	# D-029 提議中: 破屋、牢籠、被抓走的人都不標箭頭, 要玩家自己找
+	if sim.party() > 2:  # 3、4 人共用一個畫面, 鏡頭拉到最遠還是可能有人走出去: 指出他在哪 (寫幾 P, 不只靠顏色)
+		for who in sim.party():
+			list.append([sim.hero if who == 0 else sim.mates[who - 1].hero, "%dP" % (who + 1), Draw.PLAYER_COLORS[who]])
 	if g.split.active():  # 2 人分割畫面 (view/split.gd): 沒有固定的「自己那一塊的邊緣」, 改成在每個人身邊指方向
 		for who in 2:
 			var me: Vector2 = sim.hero if who == 0 else sim.mates[0].hero
