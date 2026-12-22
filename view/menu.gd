@@ -508,12 +508,9 @@ func fill_records() -> void:
 		p.add_child(text("還沒有戰績。出城打一局吧！", UI.TEXT))
 	for i in list.size():
 		var r: Dictionary = list[i]
-		var line := text("%d. %s　%s　%s（%s）　%d 人" % [i + 1, "過關" if r.won else "撐過 %d 天" % r.days, r.hero, r.map, r.difficulty, r.party], UI.TEXT)
+		var line := text("%d. %s　%s　%s（%s）　%d 人　擊殺 %d　等級 %d　%s" % [i + 1, "過關" if r.won else "撐過 %d 天" % r.days, r.hero, r.map, r.difficulty, r.party, r.kills, r.level, r.date], UI.SMALL)  # 一局一行: 十行才放得下
 		line.add_theme_color_override("font_color", UI.BRIGHT if r.won else UI.INK)
 		p.add_child(line)
-		var sub := text("　　擊殺 %d　等級 %d　%s" % [r.kills, r.level, r.date], UI.SMALL)
-		sub.add_theme_color_override("font_color", UI.DIM)
-		p.add_child(sub)
 	button(p, "返回", back)
 
 
