@@ -38,6 +38,9 @@ var sim := Sim.new()
 var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
 const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔", KEY_7: "箭塔", KEY_8: "砲塔", KEY_9: "冰霜塔", KEY_0: "雷塔", KEY_MINUS: "毒霧塔", KEY_EQUAL: "修補塔"}  # D-019 提議中: 2P 蓋塔的鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵); 小鍵盤 1–6、7 8 9 0 - = 備用
+const BINDS := ["上", "下", "左", "右", "箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 設定裡可以改的鍵 (1P 的移動和蓋塔)
+const DEFAULT_KEYS := {"上": KEY_W, "下": KEY_S, "左": KEY_A, "右": KEY_D, "箭塔": KEY_1, "砲塔": KEY_2, "冰霜塔": KEY_3, "雷塔": KEY_4, "毒霧塔": KEY_5, "修補塔": KEY_6}
+const BLOCKED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_ENTER, KEY_KP_ENTER]  # 選單、暫停、換人數要用的鍵不能拿去綁
 const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 單人升級小框的鍵 (-1 = 重抽)
 const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
 var seats := {}  # 多人: 哪支手把是第幾位玩家的 (見 pad_seats)
@@ -79,6 +82,11 @@ var face_left := false
 
 # 局外養成
 var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
+const HITSTOP := {"elite": 0.08, "boss": 0.3, "down": 0.12}  # 打擊感: 精英死、頭目死、英雄倒下時遊戲放慢幾幀 (秒)
+const HITSTOP_SPEED := 0.1  # 放慢時遊戲時間走多快
+var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面震動」也一起關
+var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
+var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
@@ -89,6 +97,7 @@ var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
 var town: CanvasLayer
+var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
 var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": true, "numbers": true}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動; numbers: 傷害數字
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
@@ -286,11 +295,39 @@ func load_progress() -> void:
 		for key in ["shake", "numbers"]:  # 舊存檔沒有、或型別不對: 當成開
 			var on = cfg.get_value("settings", key, true)
 			settings[key] = not on is bool or on
+		keys = read_keys(cfg)
 	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
 		SaveDir.keep_bad(save_path)
 	if cheat:
 		progress = Meta.cheat(progress)
 	apply_settings()
+
+
+# 存檔裡改過的鍵。舊存檔沒有、型別不對、或兩個動作搶同一個鍵: 那個動作用預設鍵
+static func read_keys(cfg: ConfigFile) -> Dictionary:
+	var out := DEFAULT_KEYS.duplicate()
+	for action in BINDS:
+		var code = cfg.get_value("keys", action, DEFAULT_KEYS[action])
+		if code is int and code > 0 and not BLOCKED_KEYS.has(code):
+			out[action] = code
+	var taken: Array = out.values()
+	for action in BINDS:
+		if taken.count(out[action]) > 1:
+			out[action] = DEFAULT_KEYS[action]
+	return out
+
+
+# 把 action 換成 code; 別的動作原本用這個鍵就換成 action 原本的鍵 (不會有兩個動作同一個鍵)
+func bind_key(action: String, code: int) -> void:
+	for other in BINDS:
+		if other != action and keys[other] == code:
+			keys[other] = keys[action]
+	keys[action] = code
+	save_progress()
+
+
+static func key_name(code: int) -> String:
+	return OS.get_keycode_string(code)
 
 
 # 存檔裡的 [音效, 音樂] 音量。舊存檔只有一個 volume: 兩個都用它; 什麼都沒有就用預設
@@ -336,6 +373,8 @@ func save_progress() -> void:
 	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.set_value("settings", "shake", settings.shake)
 	cfg.set_value("settings", "numbers", settings.numbers)
+	for action in BINDS:
+		cfg.set_value("keys", action, keys[action])
 	if SaveDir.write(cfg, save_path) != OK:
 		push_error("存檔失敗（%s）：這次的進度沒有寫進去" % save_path)
 
@@ -481,8 +520,8 @@ func _process(delta: float) -> void:
 			mate_face[p - 1] = v.x < 0.0
 	var solo := sim.party() == 1
 	var move := Vector2(
-		float(Input.is_physical_key_pressed(KEY_D) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or solo and Input.is_key_pressed(KEY_LEFT)),
-		float(Input.is_physical_key_pressed(KEY_S) or solo and Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or solo and Input.is_key_pressed(KEY_UP)))
+		float(Input.is_physical_key_pressed(keys.右) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(keys.左) or solo and Input.is_key_pressed(KEY_LEFT)),
+		float(Input.is_physical_key_pressed(keys.下) or solo and Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(keys.上) or solo and Input.is_key_pressed(KEY_UP)))
 	if solo:
 		move = Pad.merge(move, Input.get_connected_joypads().map(pad_move))  # 單人: 接著的每支手把都能控制英雄
 	else:
@@ -493,6 +532,9 @@ func _process(delta: float) -> void:
 		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
 	elif started and not main_menu.visible:
 		var step := minf(delta, MAX_STEP)
+		if hitstop > 0.0:
+			hitstop -= delta
+			step *= HITSTOP_SPEED
 		sim.step(step, move)
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
@@ -694,18 +736,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		try_build(P2_BUILD[code])
 		sim.swap(1)
 		return
-	if code == KEY_1:
-		try_build("箭塔")
-	elif code == KEY_2:
-		try_build("砲塔")
-	elif code == KEY_3:
-		try_build("冰霜塔")
-	elif code == KEY_4:
-		try_build("雷塔")
-	elif code == KEY_5:
-		try_build("毒霧塔")
-	elif code == KEY_6:
-		try_build("修補塔")
+	for kind in BINDS.slice(4):
+		if code == keys[kind]:
+			try_build(kind)
+			return
 
 
 # ---- 手把 (鍵盤在上面的 _unhandled_key_input) ----
@@ -781,6 +815,15 @@ func pad_focus() -> void:
 
 func take_events() -> void:
 	fx.take(self)
+	if settings.shake:
+		if sim.boss_killed and not last_boss:
+			hitstop = maxf(hitstop, HITSTOP.boss)
+		elif sim.chests.size() > last_chests:
+			hitstop = maxf(hitstop, HITSTOP.elite)
+		if sim.sounds.has("down"):
+			hitstop = maxf(hitstop, HITSTOP.down)
+	last_chests = sim.chests.size()
+	last_boss = sim.boss_killed
 	var heard_now := {}  # 同一幀同一種聲音只播一次 (三百隻怪時一幀會有上百個 hit)
 	for id in sim.sounds:
 		if not heard_now.has(id):
@@ -795,6 +838,9 @@ func age_fx(delta: float) -> void:
 
 func clear_fx() -> void:
 	fx.clear(sim)
+	hitstop = 0.0
+	last_chests = 0
+	last_boss = false
 
 
 # ---- 蓋塔失敗的回饋 ----

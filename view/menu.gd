@@ -12,7 +12,7 @@ const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 const Achieve := preload("res://logic/achieve.gd")
 
-const SUB_PAGES := ["help", "settings", "controls", "codex", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
+const SUB_PAGES := ["help", "settings", "controls", "codex", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
 var g: Node  # game.gd
 var pages := {}
@@ -28,6 +28,8 @@ var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
 var notes := {}  # 城門每一排按鈕底下的說明 (Label)
+var waiting := ""  # 改按鍵頁: 等著按新鍵的動作 ("" = 沒在等)
+var key_buttons := {}  # 動作 -> 改按鍵頁上那顆按鈕
 var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進來, 當時選取框在哪顆按鈕]: 返回時回到那一頁的那一顆
 var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
@@ -59,7 +61,7 @@ const CONTROL_NOTES := [
 	"站在蓋好的塔上，按任何一個蓋塔鍵都是升級這座塔。",
 	"手把有升級還沒選的時候，A B X Y 是選升級，選完才能用來蓋塔。",
 	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）；3、4 人時先給 3P、4P。",
-	"Esc 或手把 Start 暫停。按鍵目前不能自己改。",
+	"Esc 或手把 Start 暫停。1P 的移動和蓋塔鍵可以在「設定 → 改按鍵」改，表上寫的是預設鍵。",
 ]
 
 
@@ -232,7 +234,7 @@ func _ready() -> void:
 		g.settings.sprites = on
 		g.save_progress())
 	settings.add_child(art)
-	for pair: Array in [["畫面震動", "shake"], ["傷害數字", "numbers"]]:
+	for pair: Array in [["畫面震動、打擊停頓", "shake"], ["傷害數字", "numbers"]]:
 		var toggle := CheckButton.new()
 		toggle.text = pair[0]
 		toggle.add_theme_font_size_override("font_size", UI.TEXT)
@@ -241,6 +243,7 @@ func _ready() -> void:
 			g.settings[pair[1]] = on
 			g.save_progress())
 		settings.add_child(toggle)
+	button(settings, "改按鍵", show_page.bind("keys"))
 	var again := button(settings, "重置新手提示", func() -> void: pass)
 	again.pressed.connect(func() -> void:
 		g.tips.reset()
@@ -249,6 +252,20 @@ func _ready() -> void:
 	again.set_meta("reset_tips", true)
 	button(settings, "返回", back)
 
+	var key_page := page("keys", "改按鍵")
+	key_page.add_child(text("1P 的移動和蓋塔。點一下再按新的鍵，Esc 取消。\n選的鍵別人在用時，兩個互換。", UI.SMALL))
+	var key_grid := GridContainer.new()
+	key_grid.columns = 2
+	key_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for action: String in g.BINDS:
+		key_grid.add_child(text(action, UI.TEXT))
+		key_buttons[action] = button(key_grid, "", start_bind.bind(action))
+	key_page.add_child(key_grid)
+	button(key_page, "全部改回預設", func() -> void:
+		g.keys = g.DEFAULT_KEYS.duplicate()
+		g.save_progress()
+		fill_keys())
+	button(key_page, "返回", back)
 	page("achieve", "成就")  # 內容在 fill_achieve() 每次重建
 
 	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
@@ -269,13 +286,38 @@ func back() -> void:
 			g.save_progress()
 		var top := "pause" if g.started else "main"
 		var from: Array = came_from.get(current, [top, null])
-		var to: String = from[0] if from[0] == top or (from[0] == "help" and current != "help") else top  # 從說明頁進來的 (操作和按鍵) 回說明頁; 記的是上一局的頁就不管它
+		var to: String = from[0] if from[0] == top or (from[0] in ["help", "settings"] and current != from[0]) else top  # 從說明頁進來的 (操作和按鍵) 回說明頁、從設定進來的 (改按鍵) 回設定; 記的是上一局的頁就不管它
 		returning = true
 		show_page(to)
 		returning = false
 		var b: Variant = from[1]
 		if to == from[0] and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled:
 			b.grab_focus()  # 選取框回到剛才按的那一顆, 不是這頁的第一顆
+
+
+func fill_keys() -> void:
+	waiting = ""
+	for action in key_buttons:
+		key_buttons[action].text = g.key_name(g.keys[action])
+
+
+func start_bind(action: String) -> void:
+	fill_keys()
+	waiting = action
+	key_buttons[action].text = "按新的鍵…"
+
+
+func _input(event: InputEvent) -> void:  # 改按鍵: 在 game.gd 和按鈕之前先把鍵收走
+	var key := event as InputEventKey
+	if waiting == "" or key == null or not key.pressed or key.echo:
+		return
+	get_viewport().set_input_as_handled()
+	var code := key.physical_keycode
+	if code != KEY_ESCAPE and not g.BLOCKED_KEYS.has(code):
+		g.bind_key(waiting, code)
+	var was := waiting
+	fill_keys()
+	key_buttons[was].grab_focus()
 
 
 # 一頁 = 標題、一條細線、內容
@@ -373,6 +415,8 @@ func show_page(id: String) -> void:
 		fill_map()
 	if id == "codex":
 		fill_codex()
+	if id == "keys":
+		fill_keys()
 	if id == "achieve":
 		fill_achieve()
 	if id == "smith":
@@ -984,7 +1028,8 @@ func gate_text() -> String:
 	var t := "%d 人玩，按 F2 換人數" % g.players
 	if g.players == 1:
 		return t
-	t += "\n1P：WASD 移動，1～6 蓋塔\n2P：方向鍵移動，7 8 9 0 - = 蓋塔"
+	var k: Dictionary = g.keys
+	t += "\n1P：%s 移動，%s 蓋塔\n2P：方向鍵移動，7 8 9 0 - = 蓋塔" % ["".join(["上", "左", "下", "右"].map(func(a: String) -> String: return g.key_name(k[a]))), " ".join(g.BINDS.slice(4).map(func(a: String) -> String: return g.key_name(k[a])))]
 	if g.players > 2:
 		t += "\n3P、4P：手把，A B X Y LB RB 蓋塔"
 	return t + "\n" + g.pad_text()
