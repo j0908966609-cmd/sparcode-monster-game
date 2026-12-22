@@ -25,6 +25,7 @@ const MERGE := 0.45  # 同一個位置這麼短的時間內的傷害加成一個
 const SHARD := 0
 const SMOKE := 1
 const GLINT := 2
+const MUZZLE := {"箭塔": Color("ffe7a8"), "砲塔": Color("ff9a3a"), "冰霜塔": Color("bff3ff"), "雷塔": Color("fff3a0"), "毒霧塔": Color("b6ff3a")}  # 塔開火時塔口火光的顏色
 const PLUS := 3
 const CROSS := 4
 const CLAW := 5
@@ -273,6 +274,10 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 	s.to = to
 	s.seed = randf() * 100.0
 	var dist := from.distance_to(to)
+	if MUZZLE.has(s.tag) and not (host != null and host.settings.calm):  # 塔開火: 塔口往目標噴兩三點火光, 才看得出是哪座塔在打
+		var dir := from.direction_to(to)
+		for i in 3:
+			emit(GLINT, from + dir * 10.0, (dir.rotated(randf_range(-0.6, 0.6)) * randf_range(60, 140)), randf_range(0.12, 0.2), 5.0, MUZZLE[s.tag])
 	match s.tag:
 		"飛刀":
 			s.life = clampf(dist / 1700.0, 0.07, 0.16)
