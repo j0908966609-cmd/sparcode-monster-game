@@ -243,6 +243,15 @@ func _ready() -> void:
 			g.settings[pair[1]] = on
 			g.save_progress())
 		settings.add_child(toggle)
+	var english := CheckButton.new()  # 語言: 開了就是英文版 (view/lang.gd)
+	english.text = "English"
+	english.add_theme_font_size_override("font_size", UI.TEXT)
+	english.button_pressed = g.settings.english
+	english.toggled.connect(func(on: bool) -> void:
+		g.settings.english = on
+		g.apply_settings()
+		g.save_progress())
+	settings.add_child(english)
 	button(settings, "改按鍵", show_page.bind("keys"))
 	var again := button(settings, "重置新手提示", func() -> void: pass)
 	again.pressed.connect(func() -> void:

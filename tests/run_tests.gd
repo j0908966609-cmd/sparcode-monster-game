@@ -1697,6 +1697,7 @@ func _initialize() -> void:
 	check_weather()
 	check_town_hub()
 	check_cheat()
+	check_english()
 	npc_tests()
 	save_tests()
 	dealt_tests()
@@ -3872,3 +3873,25 @@ func mutation_guard_tests() -> void:
 	s.hero_hp = -0.1
 	HeroRules.move(s, 0.1, Vector2.ZERO)
 	check(s.down == D.HERO_DOWN and s.hero_hp <= 0.0, "血量歸零的那一步, 被動回復不會把人救回來 (照樣倒下)")
+
+
+func check_english() -> void:
+	var Lang := preload("res://view/lang.gd")
+	var EN := preload("res://view/en.gd")
+	var tr := TranslationServer.translate
+	Lang.use(true)
+	check(tr.call("暫停") == "Paused", "英文版: 整句查表")
+	check(tr.call("第 3 晚") == "Night 3", "英文版: 樣板填回數字")
+	check(tr.call("飛刀 進化成 千刃") == "Knives evolved into Thousand Blades", "英文版: 樣板裡的名字也翻")
+	check(tr.call("倒在第 3 晚，離過關還差 2 晚") == "Fell on night 3, 2 nights short of victory", "英文版: 樣板可以換順序")
+	check(tr.call("出征 3 喵") == "Set Out 3 喵", "英文版: 查不到的詞留中文, 不會壞掉")
+	check(tr.call("HP 20") == "HP 20", "英文版: 沒有中文的字不動")
+	Lang.use(false)
+	check(tr.call("暫停") == "暫停", "切回中文")
+	var src := ""
+	for dir in ["res://", "res://logic/", "res://view/"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd") and f != "en.gd":
+				src += FileAccess.get_file_as_string(dir + f)
+	var stale: Array = EN.WORDS.keys().filter(func(k: String) -> bool: return not ("\"%s\"" % k.c_escape()) in src)
+	check(stale.is_empty(), "英文對照表的中文在程式裡都找得到 (改了中文要一起改對照表): %s" % str(stale.slice(0, 5)))

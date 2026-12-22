@@ -248,7 +248,7 @@ func _draw() -> void:
 	UI.icon(self, info.get("icon", ""), Vector2(w / 2 - 36, 52), 72, accent if lit or info.get("gold", false) else UI.LINE, info.get("gold", false))
 	UI.label(self, Vector2(0, 162), info.get("title", ""), UI.HEAD, accent if lit or info.get("gold", false) else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
 	# 這一級會變什麼
-	draw_multiline_string(UI.font(), Vector2(16, BODY_Y), info.get("body", ""), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3, UI.INK)
+	draw_multiline_string(UI.font(), Vector2(16, BODY_Y), TranslationServer.translate(info.get("body", "")), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3, UI.INK)
 	# 底下: 共鳴、進化配對 (有才畫), 緊接在說明字下面
 	var notes: Array = info.get("notes", [])
 	var top := notes_top(info, w)
@@ -256,5 +256,5 @@ func _draw() -> void:
 		draw_rect(Rect2(16, top, w - 32, p), UI.LINE)
 	var y := top + 24.0
 	for note: Array in notes:
-		draw_multiline_string(UI.font(), Vector2(16, y), note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2, note[1])
+		draw_multiline_string(UI.font(), Vector2(16, y), TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2, note[1])
 		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0

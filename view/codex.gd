@@ -132,7 +132,7 @@ static func draw_cell(c: CanvasItem, part: String, id: String, seen: bool, r: Re
 		if seen:  # 怪物沒有素材圖 (設定關掉素材圖): 寫名字的第一個字
 			mark = id.left(1)
 		var size := int(r.size.x * 0.56)
-		c.draw_string(UI.font(), r.position + Vector2(0, r.size.y * 0.5 + size * 0.36).round(), mark, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, UI.INK if seen else UI.DIM)
+		c.draw_string(UI.font(), r.position + Vector2(0, r.size.y * 0.5 + size * 0.36).round(), TranslationServer.translate(mark), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, UI.INK if seen else UI.DIM)
 	elif seen:
 		Sprites.put(c, img, r.get_center(), false, Color.WHITE, false, scale)
 	else:

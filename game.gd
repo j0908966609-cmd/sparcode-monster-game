@@ -6,6 +6,7 @@ const Sim := preload("res://sim.gd")
 const Sfx := preload("res://sfx.gd")
 const Music := preload("res://music.gd")
 const Draw := preload("res://view/draw.gd")
+const Lang := preload("res://view/lang.gd")
 const Hud := preload("res://view/hud.gd")
 const UI := preload("res://view/ui.gd")
 const Night := preload("res://view/night.gd")
@@ -98,7 +99,7 @@ var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收�
 var main_menu: CanvasLayer
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
-var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": true, "numbers": true}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動; numbers: 傷害數字
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": true, "numbers": true, "english": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動; numbers: 傷害數字; english: 英文版
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
@@ -295,6 +296,8 @@ func load_progress() -> void:
 		for key in ["shake", "numbers"]:  # 舊存檔沒有、或型別不對: 當成開
 			var on = cfg.get_value("settings", key, true)
 			settings[key] = not on is bool or on
+		var en = cfg.get_value("settings", "english", false)  # 舊存檔沒有、或型別不對: 中文
+		settings.english = en is bool and en
 		keys = read_keys(cfg)
 	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
 		SaveDir.keep_bad(save_path)
@@ -373,6 +376,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.set_value("settings", "shake", settings.shake)
 	cfg.set_value("settings", "numbers", settings.numbers)
+	cfg.set_value("settings", "english", settings.english)
 	for action in BINDS:
 		cfg.set_value("keys", action, keys[action])
 	if SaveDir.write(cfg, save_path) != OK:
@@ -383,6 +387,7 @@ var full_applied := false  # 上一次照設定切過的全螢幕開關 (遊戲�
 
 
 func apply_settings() -> void:
+	Lang.use(settings.english)
 	for pair: Array in [["Sfx", settings.sfx], ["Music", settings.music]]:
 		var bus := AudioServer.get_bus_index(pair[0])
 		if bus >= 0:
