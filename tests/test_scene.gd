@@ -965,11 +965,30 @@ func run() -> void:
 		g.main_menu.back()
 		check(page() == "town", "%s返回城鎮" % door)
 	check(g.progress.lv.size() == D.META.size() and g.progress.unlocked.size() == D.UNLOCKS.size() and g.progress.perks.size() == D.NPCS.size() and Meta.idle(g.progress) == 0, "三間店都買得到東西: %s" % [g.progress])
+	g.main_menu.visible = true  # 改按鍵頁: 手把的蓋塔鈕 (按真的手把鈕)
+	g.main_menu.show_page("keys")
+	await frames(2)
+	g.main_menu.start_bind("pad:箭塔")
+	check(g.main_menu.key_buttons["pad:箭塔"].text == "按手把的鈕…", "改手把鈕: 等著按新的鈕")
+	for down in [true, false]:
+		var rb := InputEventJoypadButton.new()
+		rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
+		rb.pressed = down
+		Input.parse_input_event(rb)
+		await frames(2)
+	check(g.pad_keys.箭塔 == JOY_BUTTON_RIGHT_SHOULDER and g.pad_keys.修補塔 == JOY_BUTTON_A and g.main_menu.key_buttons["pad:箭塔"].text == "RB" and g.main_menu.key_buttons["pad:修補塔"].text == "A", "改手把鈕: 箭塔改成 RB, 原本 RB 的修補塔換成 A %s" % [g.pad_keys])
+	g.main_menu.start_bind("pad:砲塔")
+	await key(KEY_ESCAPE)
+	check(g.pad_keys.砲塔 == JOY_BUTTON_B and g.main_menu.waiting == "", "改手把鈕時按 Esc: 取消, 不改")
+	g.main_menu.show_page("main")
+	g.main_menu.back()
 	g.choose_hero("術士")
 	g.settings.sprites = true
 	g.save_progress()
 	var before: Dictionary = g.progress.duplicate(true)
 	await reboot()
+	check(g.pad_keys.箭塔 == JOY_BUTTON_RIGHT_SHOULDER and g.pad_keys.修補塔 == JOY_BUTTON_A, "重開遊戲手把的蓋塔鈕還在 %s" % [g.pad_keys])
+	g.pad_keys = g.Pad.DEFAULT_KEYS.duplicate()
 	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
 	check(g.settings.sfx == 55 and g.settings.sprites and g.settings.shake == 0 and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
 	g.settings.shake = 100

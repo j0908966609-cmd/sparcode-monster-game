@@ -29,7 +29,8 @@ var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
 var notes := {}  # 城門每一排按鈕底下的說明 (Label)
 var waiting := ""  # 改按鍵頁: 等著按新鍵的動作 ("" = 沒在等)
-var key_buttons := {}  # 動作 -> 改按鍵頁上那顆按鈕
+var key_buttons := {}  # 動作 -> 改按鍵頁上那顆按鈕 (手把的蓋塔鈕是 "pad:塔名")
+var pad_help: Label  # 操作和按鍵頁: 手把那列的蓋塔鈕 (設定裡改過就跟著換)
 var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進來, 當時選取框在哪顆按鈕]: 返回時回到那一頁的那一顆
 var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
@@ -130,6 +131,8 @@ func _ready() -> void:
 	for r in CONTROLS.size():
 		for col in CONTROLS[r].size():
 			var cell := text(CONTROLS[r][col], UI.TEXT)
+			if CONTROLS[r][0] == "手把" and col == 2:
+				pad_help = cell
 			if r == 0 or col == 0:
 				cell.add_theme_color_override("font_color", UI.GOLD)
 			table.add_child(cell)
@@ -263,19 +266,26 @@ func _ready() -> void:
 	button(settings, "返回", back)
 
 	var key_page := page("keys", "改按鍵")
-	key_page.add_child(text("1P、2P 的移動和蓋塔。點一下再按新的鍵，Esc 取消。\n選的鍵別人在用時，兩個互換。", UI.SMALL))
+	key_page.add_child(text("1P、2P 的移動和蓋塔，和手把的蓋塔鈕（所有手把共用）。點一下再按新的鍵，Esc 取消。\n選的鍵別人在用時，兩個互換。", UI.SMALL))
 	var key_grid := GridContainer.new()
-	key_grid.columns = 3
+	key_grid.columns = 4
 	key_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for head in ["", "1P", "2P"]:
+	for head in ["", "1P", "2P", "手把"]:
 		key_grid.add_child(text(head, UI.TEXT))
 	for i in g.BINDS.size():
 		key_grid.add_child(text(g.BINDS[i], UI.TEXT))
 		for action: String in [g.BINDS[i], g.P2_BINDS[i]]:
 			key_buttons[action] = button(key_grid, "", start_bind.bind(action))
+		if g.pad_keys.has(g.BINDS[i]):
+			key_buttons["pad:" + g.BINDS[i]] = button(key_grid, "", start_bind.bind("pad:" + g.BINDS[i]))
+		else:  # 移動: 手把固定用左搖桿、十字鍵
+			var stick := text("左搖桿" if i == 0 else "", UI.SMALL)
+			stick.add_theme_color_override("font_color", UI.DIM)
+			key_grid.add_child(stick)
 	key_page.add_child(key_grid)
 	button(key_page, "全部改回預設", func() -> void:
 		g.keys = g.DEFAULT_KEYS.duplicate()
+		g.pad_keys = g.Pad.DEFAULT_KEYS.duplicate()
 		g.save_progress()
 		fill_keys())
 	button(key_page, "返回", back)
@@ -311,17 +321,29 @@ func back() -> void:
 
 func fill_keys() -> void:
 	waiting = ""
-	for action in key_buttons:
-		key_buttons[action].text = g.key_name(g.keys[action])
+	for action: String in key_buttons:
+		key_buttons[action].text = g.Pad.label(g.pad_keys[action.trim_prefix("pad:")]) if action.begins_with("pad:") else g.key_name(g.keys[action])
 
 
 func start_bind(action: String) -> void:
 	fill_keys()
 	waiting = action
-	key_buttons[action].text = "按新的鍵…"
+	key_buttons[action].text = "按手把的鈕…" if action.begins_with("pad:") else "按新的鍵…"
 
 
 func _input(event: InputEvent) -> void:  # 改按鍵: 在 game.gd 和按鈕之前先把鍵收走
+	if waiting.begins_with("pad:"):  # 手把的蓋塔鈕: 按能綁的鈕就換; Start、十字鍵或鍵盤上任何鍵都是取消
+		var pressed: bool = (event is InputEventJoypadButton or event is InputEventKey) and event.is_pressed() and not event.is_echo()
+		if not pressed:
+			return
+		get_viewport().set_input_as_handled()
+		var jb := event as InputEventJoypadButton
+		if jb != null and g.Pad.NAMES.has(jb.button_index):
+			g.bind_pad(waiting.trim_prefix("pad:"), jb.button_index)
+		var was_pad := waiting
+		fill_keys()
+		key_buttons[was_pad].grab_focus()
+		return
 	var key := event as InputEventKey
 	if waiting == "" or key == null or not key.pressed or key.echo:
 		return
@@ -431,6 +453,8 @@ func show_page(id: String) -> void:
 		fill_codex()
 	if id == "keys":
 		fill_keys()
+	if id == "controls":
+		pad_help.text = " ".join(g.Hud.pad_names(g))
 	if id == "achieve":
 		fill_achieve()
 	if id == "records":
@@ -1068,7 +1092,7 @@ func gate_text() -> String:
 	var named := func(actions: Array) -> String: return " ".join(actions.map(func(a: String) -> String: return g.key_name(k[a])))
 	t += "\n1P：%s 移動，%s 蓋塔\n2P：%s 移動，%s 蓋塔" % [named.call(["上", "左", "下", "右"]), named.call(g.BINDS.slice(4)), named.call(["2P上", "2P左", "2P下", "2P右"]), named.call(g.P2_BINDS.slice(4))]
 	if g.players > 2:
-		t += "\n3P、4P：手把，A B X Y LB RB 蓋塔"
+		t += "\n3P、4P：手把，%s 蓋塔" % " ".join(g.Hud.pad_names(g))
 	return t + "\n" + g.pad_text()
 
 
