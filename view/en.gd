@@ -258,7 +258,7 @@ const WORDS := {
 	"撐過幾天": "Days survived",
 	"%s（%s）新成績：%s": "%s (%s) new record: %s",
 	"過關": "Won",
-	"撐過 %d 天": "Survived %d days",
+	"撐過 %d 天": "Days survived: %d",  # 不寫成 Survived %d days: 1 天會變成「1 days」
 	"這張地圖的成績：": "Records on this map:",
 	"破屋": "Ruined Hut",
 	"遊民": "Drifter",
