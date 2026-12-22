@@ -70,6 +70,8 @@ var speakers: Array[AudioStreamPlayer] = []
 var speaker_id: Array[String] = []  # 每個喇叭現在 (或上一次) 播的是哪個聲音
 var speaker_at: Array[float] = []  # 每個喇叭什麼時候開始播的
 var last_played := {}
+var gem_step := 0  # 連著撿經驗第幾顆 (撿經驗的聲音一顆比一顆高)
+var gem_at := -9.0
 const SPEAKERS := 14
 const NOISE_SPEAKERS := 8  # 戰鬥雜音 (優先度 0) 最多同時佔幾個喇叭
 var music: Music
@@ -929,6 +931,10 @@ func play(id: String, _gap := 0.0) -> void:  # _gap 沒有用 (間隔改看 sfx.
 	speakers[free].stream = sounds[id]
 	speakers[free].volume_db = SPEAKER_DB + Sfx.gain(id)
 	speakers[free].pitch_scale = 1.0 + randf_range(-rule[3], rule[3])
+	if id == "gem":  # 連著撿經驗: 一顆比一顆高半音, 最多高八度; 停 0.6 秒就回到原本的音
+		gem_step = gem_step + 1 if now - gem_at < 0.6 else 0
+		gem_at = now
+		speakers[free].pitch_scale = pow(2.0, mini(gem_step, 12) / 12.0)
 	speakers[free].play()
 
 
