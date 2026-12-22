@@ -2812,6 +2812,17 @@ func check_audio() -> void:
 	check(bound.上 == KEY_I and bound.箭塔 == KEY_1 and bound.砲塔 == KEY_2, "改過的鍵讀得回來; Esc 和型別不對的用預設")
 	cfg.set_value("keys", "下", KEY_I)
 	check(Game.read_keys(cfg).上 == KEY_W and Game.read_keys(cfg).下 == KEY_S, "兩個動作搶同一個鍵: 兩個都用預設")
+	var Achieve := preload("res://logic/achieve.gd")
+	var prog := Meta.clean({})
+	check(Achieve.note(prog).is_empty() and prog.achieved.is_empty(), "全新存檔: 沒有成就")
+	prog.runs = 1
+	prog.best = {"kills": 1200, "level": 1, "days": 1}
+	prog.achieved = ["不存在的"]
+	var got := Achieve.note(prog)
+	check(got == ["第一次出征", "千刃"] and prog.achieved == ["first_run", "kills_1000"], "出城一次、殺 1000: 拿到兩個成就, 不認得的 id 丟掉 (%s)" % [got])
+	check(Achieve.note(prog).is_empty(), "已經拿過的不會再寫一次")
+	prog.codex.slain = {"角獸王": 1, "深淵母巢": 1, "酸霧女王": 2}
+	check(Achieve.note(prog) == ["屠獸者", "三王落幕"], "三隻頭目都打倒過: 屠獸者和三王落幕")
 	var s := fresh()
 	s.stored = 999
 	s.hero = s.slot_pos(0)
