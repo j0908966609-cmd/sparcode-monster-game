@@ -101,7 +101,7 @@ var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收�
 var main_menu: CanvasLayer
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
-var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "english": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
@@ -301,6 +301,8 @@ func load_progress() -> void:
 			settings[key] = not on is bool or on
 		var en = cfg.get_value("settings", "english", false)  # 舊存檔沒有、或型別不對: 中文
 		settings.english = en is bool and en
+		var calm = cfg.get_value("settings", "calm", false)  # 舊存檔沒有、或型別不對: 照常閃
+		settings.calm = calm is bool and calm
 		keys = read_keys(cfg)
 	elif FileAccess.file_exists(save_path):  # 存檔壞到讀不出來: 從頭開始, 但先留一份, 不然下次存檔就把它蓋掉了
 		SaveDir.keep_bad(save_path)
@@ -387,6 +389,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "shake", settings.shake)
 	cfg.set_value("settings", "numbers", settings.numbers)
 	cfg.set_value("settings", "english", settings.english)
+	cfg.set_value("settings", "calm", settings.calm)
 	for action in BINDS + P2_BINDS:
 		cfg.set_value("keys", action, keys[action])
 	if SaveDir.write(cfg, save_path) != OK:
