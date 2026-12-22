@@ -3926,6 +3926,7 @@ func check_english() -> void:
 	Lang.use(true)
 	check(tr.call("暫停") == "Paused", "英文版: 整句查表")
 	check(tr.call("第 3 晚") == "Night 3", "英文版: 樣板填回數字")
+	check(tr.call("撐過 1 天") == "Days survived: 1", "英文版: 撐過 1 天不會寫成 1 days")
 	check(tr.call("飛刀 進化成 千刃") == "Knives evolved into Thousand Blades", "英文版: 樣板裡的名字也翻")
 	check(tr.call("倒在第 3 晚，離過關還差 2 晚") == "Fell on night 3, 2 nights short of victory", "英文版: 樣板可以換順序")
 	check(tr.call("出征 3 次") == "Set Out 3 次", "英文版: 查不到的詞留中文, 不會壞掉")
