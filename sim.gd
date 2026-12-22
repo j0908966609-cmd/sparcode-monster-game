@@ -16,6 +16,7 @@ const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Npc := preload("res://logic/npc.gd")
+const Collide := preload("res://logic/collide.gd")
 
 class Enemy:
 	var kind: String
@@ -288,6 +289,7 @@ func step(delta: float, move: Vector2) -> void:
 	Enemies.spawn(self, delta)
 	Enemies.spawn_elite(self)
 	move_enemies(delta)
+	Collide.crowd(self)  # 怪和怪不疊在一起 (D-050 提議中); 多人分群移動完才做, 不同群的怪也會互相推開
 	Enemies.move_bolts(self, delta)
 	for p in range(1, party()):  # 酸液也打得到隊友
 		var m: Dictionary = mates[p - 1]

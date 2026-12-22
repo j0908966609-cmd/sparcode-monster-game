@@ -539,6 +539,54 @@ func _initialize() -> void:
 	for i in 60:
 		Gather.gather(s, 0.1)
 	check(s.cut.get(Vector2i(tree), 1.0) <= 0.0 and s.wood == wood0 + D.TREE_WOOD, "森林的樹走過去就會砍倒, 給木頭, 留樹樁")
+	# D-050 提議中: 碰撞
+	var Collide = load("res://logic/collide.gd")
+	var ColE = load("res://logic/enemies.gd")
+	var col := fresh()
+	col.woods.clear()
+	var col_trunk := col.hero + Vector2(40, 0)
+	col.woods[Vector2i(col_trunk)] = col_trunk
+	col.hero = col_trunk - Collide.FEET + Vector2(-30, 3)
+	for i in 4:
+		HeroRules.move(col, 0.05, Vector2.RIGHT)
+	var col_feet: Vector2 = col.hero + Collide.FEET
+	check(col_feet.distance_to(col_trunk) >= Collide.FOOT_R + Collide.TRUNK_R - 0.01 and col_feet.y > col_trunk.y + 3, "英雄的腳撞到樹幹被擋住, 往旁邊滑開")
+	check(col.hero.distance_to(col_trunk) < 46, "被樹擋住時還在砍樹的距離內")
+	col.cut[Vector2i(col_trunk)] = 0.0
+	col.hero = col_trunk - Collide.FEET + Vector2(-10, 0)
+	HeroRules.move(col, 0.01, Vector2.ZERO)
+	check(col.hero == col_trunk - Collide.FEET + Vector2(-10, 0), "砍倒的樹樁不擋路")
+	var col_cart_r: Rect2 = D.CART_BODY
+	col.hero = col.beast + col_cart_r.get_center()
+	HeroRules.move(col, 0.01, Vector2.ZERO)
+	check(not col_cart_r.grow(Collide.FOOT_R - 0.5).has_point(col.hero + Collide.FEET - col.beast), "英雄的腳被推出前面的馬車")
+	col.hero = col.beast + D.WAGON_SLOTS[0][0]
+	HeroRules.move(col, 0.01, Vector2.ZERO)
+	check(col.hero == col.beast + D.WAGON_SLOTS[0][0], "戰車本體不擋英雄: 塔位在車上")
+	col.enemies.clear()
+	for i in 3:
+		ColE.add(col, "爬行者", col.hero + Vector2(400, 0), true)
+	ColE.add(col, "飛蝠", col.hero + Vector2(400, 0), true)
+	for i in 30:
+		Collide.crowd(col)
+	var col_spread: float = col.enemies[0].pos.distance_to(col.enemies[1].pos)
+	check(col_spread > D.ENEMIES["爬行者"].size * 2.0 * Collide.GIVE * 0.9, "疊在同一點的怪會散開 (%.1f)" % col_spread)
+	check(col.enemies[3].pos == col.hero + Vector2(400, 0), "飛蝠用飛的, 不被推")
+	col.enemies.clear()
+	var wagon_edge: Rect2 = D.WAGON_BODY[col.wagon_lv]
+	for i in 6:
+		ColE.add(col, "爬行者", col.beast + Vector2(wagon_edge.position.x + 40 + i * 4, wagon_edge.position.y - D.ENEMIES["爬行者"].size), true)
+	for i in 30:
+		Collide.crowd(col)
+	check(col.enemies.all(func(e) -> bool: return not wagon_edge.grow(D.ENEMIES["爬行者"].size - 1.5).has_point(e.pos - col.beast)), "咬車的怪擠開時沿著車邊散開, 不會被擠進車裡")
+	col.enemies.clear()
+	for i in 300:
+		ColE.add(col, "爬行者", col.beast + Vector2(-300 + (i % 20) * 9, 200 + (i / 20) * 9), true)
+	for i in 20:
+		Collide.crowd(col)  # 先散開: 量的是平常擠在一起的樣子, 不是 300 隻疊在同一小塊的第一幀
+	var col_t0 := Time.get_ticks_usec()
+	Collide.crowd(col)
+	print("怪互相推開 300 隻: %d 微秒" % (Time.get_ticks_usec() - col_t0))
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")

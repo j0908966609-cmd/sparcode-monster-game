@@ -189,6 +189,7 @@ static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, 
 
 # 森林的樹 (凱昀 12/15 提議中: 都能砍): 記進 sim.woods 讓模擬知道哪裡有樹; 砍倒的畫樹樁, 範圍照原本的樹佔, 旁邊的東西不會重排
 const STUMP := {"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1}
+const TRUNK_UP := 20.0  # 圖的最下面往上多少是樹幹底 (圖底下還有樹根和影子)
 static var g_now: Game
 
 
@@ -197,7 +198,7 @@ static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	if g.sim.cut.get(k, 1.0) <= 0.0:
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
 		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
-	g.sim.woods[k] = at
+	g.sim.woods[k] = Vector2(at.x, foot - TRUNK_UP)  # 記樹幹的位置 (不是整張圖的中間): 砍樹、撞到樹都看樹幹
 	return [foot, at, img, Color.WHITE, TREE]
 
 
