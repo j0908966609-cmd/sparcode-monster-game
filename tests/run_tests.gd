@@ -2160,6 +2160,9 @@ func check_sprites() -> void:
 	check(Ground.slim(Image.create(420, 2400, false, Image.FORMAT_RGBA8)).get_size() == Vector2(210, 1200), "粗化過的水圖邊長是偶數: 存一半大小 (畫的時候放大回去)")
 	check(Ground.slim(Image.create(99, 94, false, Image.FORMAT_RGBA8)).get_size() == Vector2(99, 94), "邊長是奇數的照原大小存 (縮一半會差一格)")
 	var Units = load("res://view/units.gd")
+	var turner := RefCounted.new()
+	var turns := [Units.facing(turner, -30.0), Units.facing(turner, 3.0), Units.facing(turner, -2.0), Units.facing(turner, Units.TURN_GAP + 1.0), Units.facing(turner, -1.0)]
+	check(turns == [true, true, true, false, false], "怪的目標在正上正下時不會左右翻來翻去, 偏到另一邊夠遠才轉身 (%s)" % [turns])
 	for kind in Units.MOVES:
 		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
 		var move: Dictionary = Units.MOVES[kind]

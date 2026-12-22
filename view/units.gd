@@ -11,6 +11,8 @@ const Enemies := preload("res://logic/enemies.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
 const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
+const FACING := &"facing"  # 記在怪身上: 現在朝左 (true) 還是朝右 (只有畫面用)
+const TURN_GAP := 8.0  # 目標要偏到另一邊這麼遠才轉身: 目標剛好在正上、正下方時不會每一幀左右翻來翻去
 const SHADOW := Color(0, 0, 0, 0.25)
 const GOLD := Color("ffd45e")
 const BOSS_RIM := Color(0.62, 0.05, 0.12)
@@ -189,6 +191,15 @@ static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
 	return chased if far < p.distance_to(sim.beast) else sim.beast
 
 
+# 怪朝左嗎: 目標在左邊夠遠就朝左、右邊夠遠就朝右, 差不多正上正下時維持原本的方向
+static func facing(e: Object, dx: float) -> bool:
+	var left: bool = e.get_meta(FACING, dx < 0.0)
+	if left and dx > TURN_GAP or not left and dx < -TURN_GAP:
+		left = not left
+	e.set_meta(FACING, left)
+	return left
+
+
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
 static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> void:
 	var sim := g.sim
@@ -203,7 +214,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var pw: float = base.x  # 寬
 	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
 	var goal := heading(sim, e, l.chase)
-	var flip := goal.x < p.x
+	var flip := facing(e, goal.x - p.x)
 	var feet := p + Vector2(0, px * 0.5)
 	var w := pw
 	var h := px
