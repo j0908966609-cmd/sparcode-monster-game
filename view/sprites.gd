@@ -396,7 +396,8 @@ const CART_AT := Vector2(236, -26)  # 馬車圖左上角離巨獸位置多遠 (�
 const CART_SEATS := [Vector2(350, 24), Vector2(378, 28), Vector2(406, 24), Vector2(432, 30), Vector2(364, 8), Vector2(392, 10)]  # 坐上馬車的人畫在哪 (前 6 位)
 const CART_WOOD := Vector2(268, 36)  # 有馬車時, 木頭、石頭堆 (view/beast.gd 的 cargo) 改堆在馬車後段
 const CART_STONE := Vector2(316, 36)
-const HORSE := {"sheet": "creatures", "cell": Vector2i(0, 5), "scale": 3}  # 棕色的馬
+const HORSE := {"sheet": "creatures", "cell": Vector2i(0, 5), "scale": 3}  # 棕色的馬 (換不成一格 2 時才用這個, 見 REGRID)
+const HORSE_FINE := {"sheet": "horse", "frame": Vector2i(24, 24), "scale": 2}  # 同一隻馬換成一格 2 的圖, 畫面上一樣大 (48)
 const HORSE_AT := Vector2(515, 92)
 
 # 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
@@ -760,6 +761,84 @@ static func chunky(img: Image) -> Image:
 static var unbaked := {}
 
 
+# 凱昀 12/23: 畫面上每一格像素要一樣粗 (PIXEL; V2、Gemini、地面都是 2)。戰車 Lv1～Lv5 (PixelLab) 一格只有 1.5,
+# 馬車和馬 (素材包放大 3 倍) 一格 3 -> 載入時換成一格 2 的圖, 畫面上的大小不變 (原圖不動, 無頭模式拿不到圖就照原圖畫)
+const PIXEL := 2.0
+const REGRID := {"cart": 3.0, "wagon1": 1.5, "wagon2": 1.5, "wagon3": 1.5, "wagon4": 1.5, "wagon5": 1.5}  # 圖 -> 原本畫的倍數
+static var regridded := {}  # 換好的圖 -> 現在畫的倍數 (PIXEL)
+
+
+# 原本一格 from 的圖換成一格 PIXEL: 1.5 -> 寬高 3/4; 3 -> 先放大 2 倍 (EPX, 斜邊不會變鋸齒) 再 3/4。換不了回傳 null
+static func regrid(img: Image, from: float) -> Image:
+	if from == 3.0:
+		img = epx(img)
+	if from not in [1.5, 3.0] or img.get_width() % 4 != 0 or img.get_height() % 4 != 0:
+		return null
+	return shrink34(img)
+
+
+# 每 4×4 格縮成 3×3: 新的一格看蓋到哪幾個舊格 (面積權重 COVER), 取權重最大的顏色; 平手取暗的 (1 格的細外框不會不見, 也不會變 2 格)
+const COVER := [[[0, 1.0], [1, 1.0 / 3.0]], [[1, 2.0 / 3.0], [2, 2.0 / 3.0]], [[2, 1.0 / 3.0], [3, 1.0]]]
+static func shrink34(src: Image) -> Image:
+	src = src.duplicate() as Image
+	src.convert(Image.FORMAT_RGBA8)
+	var sw := src.get_width()
+	var data := src.get_data()
+	var w := sw / 4 * 3
+	var h := src.get_height() / 4 * 3
+	var out := PackedByteArray()
+	out.resize(w * h * 4)
+	for ty in h:
+		var rows: Array = COVER[ty % 3]
+		for tx in w:
+			var cols: Array = COVER[tx % 3]
+			var picks: Array[int] = []
+			var weights: Array[float] = []
+			for r: Array in rows:
+				for c: Array in cols:
+					var i: int = ((ty / 3 * 4 + r[0]) * sw + tx / 3 * 4 + c[0]) * 4
+					var px := data.decode_u32(i) if data[i + 3] >= 128 else 0  # 半透明以下都算透明
+					var k := picks.find(px)
+					if k < 0:
+						picks.append(px)
+						weights.append(r[1] * c[1])
+					else:
+						weights[k] += r[1] * c[1]
+			var best := 0
+			for k in picks.size():
+				if weights[k] > weights[best] + 0.001 or absf(weights[k] - weights[best]) <= 0.001 and darker(picks[k], picks[best]):
+					best = k
+			out.encode_u32((ty * w + tx) * 4, picks[best])
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, out)
+
+
+# a 比 b 暗 (透明的最亮: 平手時留下不透明的那格)
+static func darker(a: int, b: int) -> bool:
+	var lum := func(p: int) -> float: return 1e9 if p == 0 else (p & 255) * 0.3 + (p >> 8 & 255) * 0.59 + (p >> 16 & 255) * 0.11
+	return lum.call(a) < lum.call(b)
+
+
+# 像素圖放大 2 倍 (EPX / Scale2x): 斜的邊放大後還是斜的, 不是一階一階的大方塊
+static func epx(src: Image) -> Image:
+	src = src.duplicate() as Image
+	src.convert(Image.FORMAT_RGBA8)
+	var w := src.get_width()
+	var h := src.get_height()
+	var out := Image.create(w * 2, h * 2, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var p := src.get_pixel(x, y)
+			var a := src.get_pixel(x, maxi(y - 1, 0))
+			var b := src.get_pixel(mini(x + 1, w - 1), y)
+			var c := src.get_pixel(maxi(x - 1, 0), y)
+			var d := src.get_pixel(x, mini(y + 1, h - 1))
+			out.set_pixel(x * 2, y * 2, a if c == a and c != d and a != b else p)
+			out.set_pixel(x * 2 + 1, y * 2, b if a == b and a != c and b != d else p)
+			out.set_pixel(x * 2, y * 2 + 1, c if d == c and d != b and c != a else p)
+			out.set_pixel(x * 2 + 1, y * 2 + 1, d if b == d and b != a and d != c else p)
+	return out
+
+
 static func baked(img: Dictionary) -> bool:
 	return img.get("baked", false) and not unbaked.has(img.sheet)
 
@@ -779,6 +858,17 @@ static func setup() -> void:
 			var raw := tex.get_image()  # 無頭模式拿不到圖, 就照原圖
 			if raw != null and not raw.is_empty():
 				tex = ImageTexture.create_from_image(chunky(raw))
+		if REGRID.has(id):
+			var raw := tex.get_image()
+			var fine := regrid(raw, REGRID[id]) if raw != null and not raw.is_empty() else null
+			if fine != null:
+				tex = ImageTexture.create_from_image(fine)
+				regridded[id] = PIXEL
+		if id == "creatures":  # 拉車的馬 (HORSE 那一格) 也換成一格 2 的圖, 另存成 "horse"
+			var raw := tex.get_image()
+			if raw != null and not raw.is_empty():
+				var cut := Rect2i(Vector2i(HORSE.cell) * CELL, Vector2i(CELL, CELL))
+				textures["horse"] = crisp(ImageTexture.create_from_image(regrid(raw.get_region(cut), float(HORSE.scale))))
 		textures[id] = crisp(tex)
 		if id.begins_with("wagon"):
 			continue  # 戰車不用受傷閃白的剪影 (大圖逐點處理會拖慢開遊戲)
@@ -797,9 +887,19 @@ static func setup() -> void:
 static func wagon(lv: int) -> Array:
 	var tex := sheet("wagon%d" % clampi(lv, 1, 5))
 	if tex != null:
-		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], WAGON_LV_SCALE]
+		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], scale_of("wagon%d" % clampi(lv, 1, 5))]
 	tex = sheet("wagon")
 	return [tex, WAGON_AT, float(WAGON_SCALE)] if tex != null else []
+
+
+# 這張圖畫的倍數: 換成一格 2 的用 PIXEL, 沒換的照原本 (REGRID)
+static func scale_of(id: String) -> float:
+	return regridded.get(id, REGRID.get(id, 1.0))
+
+
+# 拉車的馬: 換好一格 2 的圖就用那張
+static func horse() -> Dictionary:
+	return HORSE_FINE if textures.has("horse") else HORSE
 
 
 # 查對照表: 有圖回傳那一筆, 沒有 (或開關關掉、圖檔不見) 回傳空字典

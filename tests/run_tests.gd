@@ -2036,6 +2036,21 @@ func check_wagon_slots() -> void:
 	var Enemies = load("res://logic/enemies.gd")
 	check(D.WAGON_SLOTS.size() == 5 and D.WAGON_BODY.size() == 5 and Sprites.WAGON_LV_AT.size() == 5, "戰車五級各有一組塔位、車身、圖的位置")
 	check(D.WAGON_SLOTS.map(func(row: Array) -> int: return row.size()) == [7, 8, 8, 8, 8], "塔位上限: 戰車 Lv1 7 格, Lv2 起 8 格")
+	# 凱昀 12/23: 畫面上每格像素一樣粗 -> 戰車圖載入時換成一格 2, 畫面上一樣大; 1 格的細線換完還是 1 格
+	var px_line := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	px_line.fill(Color(0.8, 0.6, 0.4))
+	for y in 4:
+		px_line.set_pixel(1, y, Color(0.1, 0.1, 0.1))
+	var px_small: Image = Sprites.shrink34(px_line)
+	var px_dark := 0
+	for x in 3:
+		px_dark += 1 if px_small.get_pixel(x, 0).get_luminance() < 0.3 else 0
+	check(px_small.get_size() == Vector2i(3, 3) and px_dark == 1, "4×4 縮成 3×3: 1 格寬的深色線還是 1 格寬 (%d)" % px_dark)
+	var px_wagon := Image.load_from_file(ProjectSettings.globalize_path(Sprites.SHEETS["wagon5"]))
+	var px_fine: Image = Sprites.regrid(px_wagon, Sprites.WAGON_LV_SCALE)
+	check(px_fine != null and Vector2(px_fine.get_size()) * Sprites.PIXEL == Vector2(px_wagon.get_size()) * Sprites.WAGON_LV_SCALE, "戰車圖換成一格 2 以後, 畫面上的大小和原本一樣")
+	var px_horse: Image = Sprites.regrid(Image.create(16, 16, false, Image.FORMAT_RGBA8), 3.0)
+	check(px_horse.get_size() == Vector2i(24, 24), "16 像素放大 3 倍的馬換成 24 像素放大 2 倍 (一樣 48 大)")
 	var fronts := []
 	for lv in 5:
 		var image := Image.load_from_file(ProjectSettings.globalize_path(Sprites.SHEETS["wagon%d" % (lv + 1)]))
