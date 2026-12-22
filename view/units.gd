@@ -146,25 +146,37 @@ static func look(kind: String) -> Look:
 	return l
 
 
-static func enemies(g: Game, seen: Rect2) -> void:
-	var sim := g.sim
+# later: 這幾隻先不畫 (站在樹後面或前面, 要和樹一起照腳底排前後, view/draw.gd 等一下一隻一隻畫)
+static func enemies(g: Game, seen: Rect2, later := {}) -> void:
+	for e in g.sim.enemies:
+		if not later.has(e):
+			enemy(g, e, seen)
+
+
+# 怪的腳底大約在哪一排 (排前後用): 圖的下緣; 沒有圖的照身體大小
+static func feet_y(e: Sim.Enemy) -> float:
+	var l := look(e.kind)
+	var h: float = Sprites.dims(l.img).y if Sprites.on and not l.img.is_empty() else l.size * 2.0
+	return e.pos.y + h * (D.ELITE_SIZE if e.elite else 1.0) * 0.5
+
+
+static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 	var sprites := Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
 	var wide := seen.grow(40.0)  # 一般大小的怪 (含影子、血條) 超出這個範圍就整隻在畫面外
-	for e in sim.enemies:
-		var born: float = e.get_meta(BORN, -1.0)
-		if born < 0.0:
-			born = now
-			e.set_meta(BORN, now)
-		var l := look(e.kind)
-		var size := l.size
-		if e.elite:
-			size *= D.ELITE_SIZE  # 精英大一圈
-		if not (wide.has_point(e.pos) if size < 20.0 else seen.grow(size * 1.5 + 12.0).has_point(e.pos)):
-			continue
-		if sprites and not l.img.is_empty():
-			sprite(g, e, l, size, born)
-		else:
-			blob(g, e, size, born)
+	var born: float = e.get_meta(BORN, -1.0)
+	if born < 0.0:
+		born = now
+		e.set_meta(BORN, now)
+	var l := look(e.kind)
+	var size := l.size
+	if e.elite:
+		size *= D.ELITE_SIZE  # 精英大一圈
+	if not (wide.has_point(e.pos) if size < 20.0 else seen.grow(size * 1.5 + 12.0).has_point(e.pos)):
+		return
+	if sprites and not l.img.is_empty():
+		sprite(g, e, l, size, born)
+	else:
+		blob(g, e, size, born)
 
 
 # 鑽地蟲在地下時的土堆; 一邊走一邊抖

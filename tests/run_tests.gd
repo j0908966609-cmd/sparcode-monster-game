@@ -2161,6 +2161,12 @@ func check_sprites() -> void:
 	check(Ground.slim(Image.create(99, 94, false, Image.FORMAT_RGBA8)).get_size() == Vector2(99, 94), "邊長是奇數的照原大小存 (縮一半會差一格)")
 	var Units = load("res://view/units.gd")
 	var BeastView = load("res://view/beast.gd")
+	var DrawView = load("res://view/draw.gd")
+	var dep_tree := Rect2(-40, -100, 80, 110)  # 大樹的圖佔的方框 (腳底在 y = 10)
+	var dep_heroes: Array[Vector2] = [Vector2(0, -40), Vector2(300, 0)]
+	var dep_holes: Array[Vector2] = DrawView.holes_for(dep_tree, dep_heroes)
+	check(dep_holes.size() == 1 and dep_holes[0].x == 0.0, "英雄走到樹後面: 擋住他的樹要在他身上挖一圈半透明, 離很遠的人不挖 (%s)" % [dep_holes])
+	check(DrawView.holes_for(dep_tree, [] as Array[Vector2]).is_empty(), "沒有人被擋住時整棵樹照原樣畫")
 	var kicked := Sim.Tower.new()
 	kicked.kind = "箭塔"
 	kicked.cd = -0.3
