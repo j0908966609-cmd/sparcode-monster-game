@@ -324,7 +324,7 @@ Steam 規定的部分（**已確認**，出自上面的官方頁）：
 | Contrast Controls | 能調對比 | 沒有 | 不勾 |
 | Camera Comfort | 震動、閃光等效果能調小或關掉 | 畫面震動 0～100% 滑桿、「減少閃光」開關 | 可以勾 |
 | Playable without Vision | 不看畫面也能玩 | 不行 | 不勾 |
-| Keyboard Only Option | 所有動作都能綁在鍵盤上 | 只用鍵盤就能玩完整局和選單；1P、2P 可以改鍵 | 可以勾 |
+| Keyboard Only Option | 所有動作都能綁在鍵盤上 | 只用鍵盤就能玩完整局和選單。1P、2P 的移動和蓋塔可以改鍵；選升級（Z X C V、1 2 3 R 等）、暫停（Esc）、選單確定（Enter）的鍵是固定的，不能改 | 可以勾（能用鍵盤玩完）；但官方建議「所有動作」都能綁，固定的鍵要照實知道 |
 | Mouse Only Option／Touch Only Option | 只用滑鼠／觸控就能玩 | 移動要用鍵盤或手把 | 不勾 |
 | Playable without Quick Time Events | 不需要連打或限時按鍵 | 沒有限時按鍵事件 | 可以勾 |
 | Playable at Your Own Pace | 不趕時間 | 隨時可以暫停，但夜晚和怪物是即時的 | 先不勾，等兩位判斷 |
