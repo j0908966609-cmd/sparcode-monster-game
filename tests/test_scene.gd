@@ -319,9 +319,9 @@ func light_checks() -> void:
 # 聲音: 隊友復活也有復活的聲音 (原本只有 1P 有); 剛換曲就要安靜時, 音樂直接淡出, 不會先變大聲
 func hitstop_checks() -> void:  # 打擊停頓: 精英死 (寶箱變多) 放慢一下; 關掉畫面震動就不放慢
 	var s: Sim = g.sim
-	var keep: bool = g.settings.shake
+	var keep: int = g.settings.shake
 	for on in [true, false]:
-		g.settings.shake = on
+		g.settings.shake = 100 if on else 0
 		g.hitstop = 0.0
 		g.take_events()
 		s.chests.append(s.hero)
@@ -897,10 +897,11 @@ func run() -> void:
 	for toggle: CheckButton in g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false):
 		if toggle.text == "素材圖":
 			toggle.button_pressed = false  # 接下來這一局用色塊畫
-		elif toggle.text in ["畫面震動、打擊停頓", "傷害數字"]:
+		elif toggle.text == "傷害數字":
 			toggle.button_pressed = false
+	(g.main_menu.pages["settings"].find_children("*", "HSlider", true, false)[2] as HSlider).value = 0  # 第三條是畫面震動
 	check(not g.settings.sprites, "設定可以關掉素材圖")
-	check(not g.settings.shake and not g.settings.numbers, "設定可以關掉畫面震動和傷害數字 %s" % [g.settings])
+	check(g.settings.shake == 0 and not g.settings.numbers, "設定可以關掉畫面震動和傷害數字 %s" % [g.settings])
 	s.quake = 10.0
 	await frames(2)
 	check(g.camera.offset == Vector2.ZERO, "關掉畫面震動: 鏡頭不晃 %s" % [g.camera.offset])
@@ -970,8 +971,8 @@ func run() -> void:
 	var before: Dictionary = g.progress.duplicate(true)
 	await reboot()
 	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
-	check(g.settings.sfx == 55 and g.settings.sprites and not g.settings.shake and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
-	g.settings.shake = true
+	check(g.settings.sfx == 55 and g.settings.sprites and g.settings.shake == 0 and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
+	g.settings.shake = 100
 	g.settings.numbers = true
 	no_errors("存檔再載入")
 	var good := FileAccess.get_file_as_string(SAVE)

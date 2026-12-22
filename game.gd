@@ -103,7 +103,7 @@ var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收�
 var main_menu: CanvasLayer
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
-var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": true, "numbers": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動; numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
@@ -297,7 +297,8 @@ func load_progress() -> void:
 		settings.fullscreen = full is bool and full
 		var art = cfg.get_value("settings", "sprites", true)  # 舊存檔沒有這一欄: 當成開
 		settings.sprites = not art is bool or art
-		for key in ["shake", "numbers"]:  # 舊存檔沒有、或型別不對: 當成開
+		settings.shake = read_shake(cfg.get_value("settings", "shake", 100))
+		for key in ["numbers"]:  # 舊存檔沒有、或型別不對: 當成開
 			var on = cfg.get_value("settings", key, true)
 			settings[key] = not on is bool or on
 		var en = cfg.get_value("settings", "english", false)  # 舊存檔沒有、或型別不對: 中文
@@ -337,6 +338,13 @@ func bind_key(action: String, code: int) -> void:
 
 static func key_name(code: int) -> String:
 	return OS.get_keycode_string(code)
+
+
+# 存檔裡的畫面震動強度 (0～100)。舊存檔是開關: 開 = 100、關 = 0; 型別不對的當成 100
+static func read_shake(v: Variant) -> int:
+	if v is bool:
+		return 100 if v else 0
+	return clampi(Meta.whole(v, 100), 0, 100)
 
 
 # 存檔裡的 [音效, 音樂] 音量。舊存檔只有一個 volume: 兩個都用它; 什麼都沒有就用預設
@@ -836,7 +844,7 @@ func pad_focus() -> void:
 
 func take_events() -> void:
 	fx.take(self)
-	if settings.shake:
+	if settings.shake > 0:
 		if sim.boss_killed and not last_boss:
 			hitstop = maxf(hitstop, HITSTOP.boss)
 		elif sim.chests.size() > last_chests:
