@@ -3940,6 +3940,23 @@ func check_calm() -> void:
 	host.settings.calm = true
 	fx.add_shot(Vector2.ZERO, Vector2(100, 0), "箭塔")
 	check(sparks == 3 and knife == 0 and fx.bit_alive == before + sparks, "塔開火時塔口有火光 (%d 點), 英雄的武器沒有, 減少閃光時也沒有" % sparks)
+	var dusty := fresh()
+	var puffs: int = fx.bit_alive
+	fx.dust(dusty)
+	dusty.hero += Vector2(fx.STEP_GAP * 0.5, 0)
+	fx.dust(dusty)
+	var half: int = fx.bit_alive - puffs
+	dusty.hero += Vector2(fx.STEP_GAP, 0)
+	fx.dust(dusty)
+	var step: int = fx.bit_alive - puffs - half
+	dusty.hero += Vector2(500, 0)
+	fx.dust(dusty)
+	var jump: int = fx.bit_alive - puffs - half - step
+	check(half == 0 and step == 2 and jump == 0, "英雄走一步揚一小撮土, 沒走滿一步不揚, 一下跳很遠 (復活、傳送) 不揚 (%d, %d, %d)" % [half, step, jump])
+	puffs = fx.bit_alive
+	dusty.beast.x += fx.WHEEL_GAP + 1.0
+	fx.dust(dusty)
+	check(fx.bit_alive - puffs == 4, "戰車在走: 四個輪子後面各揚一撮土 (%d)" % (fx.bit_alive - puffs))
 	host.free()
 
 
