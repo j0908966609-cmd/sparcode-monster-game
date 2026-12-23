@@ -1,0 +1,22 @@
+{
+  "candidate_count": 1,
+  "frames": 1,
+  "native_size": [
+    256,
+    192
+  ],
+  "zoom": 3,
+  "alpha_values": [
+    0,
+    255
+  ],
+  "source_sha256": "dad3e8dafde08f2bd3970c86d5f174e59fa160933ec2a9571355bec091cd7ffc",
+  "pixel_sha256": "856b7a677bededb78345845abf2f4b2b83d4c448895634e74c4a58991bf42292",
+  "prompt_sha256": "6efca9671b07532a3ac8e913d278dd9e72f9004dd319815ab3d281b5fdc18688",
+  "game_reference_sha256": "ba932efc74b160a93ec6b3d24d38f6e3de8b774c51de1fdb6aeec5ca6dbdc835",
+  "tool": "image_gen.imagegen",
+  "angle_acceptance": "pending_user_review",
+  "animation": "blocked_until_angle_accepted",
+  "remaining_beasts": "blocked_until_angle_accepted",
+  "game_integration": "not_started"
+}
