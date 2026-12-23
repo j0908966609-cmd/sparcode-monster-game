@@ -91,8 +91,8 @@ func key(code: int) -> void:
 # 每個選單頁都打開一次 (包含還沒開放的), 畫一幀
 func tour_pages() -> void:
 	for id in g.main_menu.pages:
-		if id in ["levelup", "loot", "result"]:
-			continue  # 這三頁要有戰鬥中的資料, 在 play() 裡測
+		if id in ["levelup", "loot", "result", "route"]:
+			continue  # 這幾頁要有戰鬥中的資料, 在 play() 裡測
 		g.main_menu.visible = true
 		g.main_menu.show_page(id)
 		await frames(2)

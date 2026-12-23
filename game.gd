@@ -177,7 +177,10 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
-	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, progress.map)
+	var routed := route_on and Meta.has_route(progress)
+	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
+	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
+		sim.begin_route(D.MAPS.keys().filter(func(m: String) -> bool: return Meta.has_map(progress, m)))
 	sim.boss_kind = Meta.boss_kind(progress)
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.known = progress.rescued.duplicate()
@@ -219,7 +222,23 @@ func buy_perk(n: String) -> void:  # D-018 提議中: 收容所用獸骨買救�
 func choose_map(m: String) -> void:
 	if Meta.has_map(progress, m):
 		progress.map = m
+		route_on = false
 		save_progress()
+
+
+var route_on := false  # 城門選了「遠征路線」(D-050 提議中, 試玩用: 不存檔, 每次開遊戲要再選)
+
+
+func choose_route() -> void:
+	route_on = Meta.has_route(progress)
+
+
+func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
+	if locked() or i < 0 or i >= sim.fork.size():
+		return
+	sim.go(i)
+	play("take")
+	main_menu.visible = false
 
 
 func choose_difficulty(d: String) -> void:
@@ -608,6 +627,9 @@ func _process(delta: float) -> void:
 			loot_at = 0
 			main_menu.visible = true
 			main_menu.show_loot()
+	elif started and not main_menu.visible and not sim.fork.is_empty():
+		main_menu.visible = true
+		main_menu.show_route()
 	for p in sim.party():
 		var now_offer := sim.offer(p)
 		if now_offer.is_empty():
@@ -739,6 +761,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif main_menu.current == "loot":
 			if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1]:
 				take_loot()
+		elif main_menu.current == "route":  # 一定要選一條才能繼續, Esc 不關
+			if code >= KEY_1 and code < KEY_1 + sim.fork.size():
+				take_route(code - KEY_1)
+			elif code in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D, KEY_ENTER, KEY_KP_ENTER]:
+				pad_focus()
 		elif code == KEY_ESCAPE:
 			main_menu.back()
 		return

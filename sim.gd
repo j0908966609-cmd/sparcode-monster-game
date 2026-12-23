@@ -16,6 +16,7 @@ const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Npc := preload("res://logic/npc.gd")
+const Route := preload("res://logic/route.gd")
 
 class Enemy:
 	var kind: String
@@ -94,6 +95,9 @@ var locked: Array = []  # 還沒在鐵匠鋪解鎖的武器, 不會出現在升�
 
 var level := 1
 var xp := 0
+var route: Array = []  # 遠征路線 (D-050 提議中, logic/route.gd): 空的 = 沒有開, 整局同一張地圖
+var node := 0  # 現在在路線的哪個節點
+var fork: Array = []  # 非空: 天亮了, 等玩家選下一個節點 (遊戲暫停)
 var picks: Array[String] = []  # 非空代表升級三選一中 (遊戲暫停)
 var loot_bones := 0  # 這局從寶箱拿到的獸骨, 結算時加進去
 var rerolls := 0  # 這局還能重抽升級選項幾次
@@ -241,6 +245,9 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	grown = 0
 	wood = 0
 	stone = 0
+	route = []
+	node = 0
+	fork = []
 	map = map_name  # 開局那一段的晶簇、樹、石頭要照這張地圖長 (平原的湖不能擋到別張地圖的)
 	mud.clear()
 	mud_x = beast.x - 1600.0
@@ -266,7 +273,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 
 
 func paused() -> bool:
-	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
+	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty() or not fork.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
 
 
 func step(delta: float, move: Vector2) -> void:
@@ -401,6 +408,7 @@ func dawn() -> void:
 		if e.elite:
 			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
+	fork = Route.choices(route, node)  # 只有一條路 (例如接下來是頭目) 也停下來給玩家看走到哪了
 
 
 # 跑在最前面的那位玩家的 x (倒下的不算; 都倒下就用巨獸的)
@@ -445,6 +453,30 @@ func add_enemy(kind: String, pos: Vector2) -> void:
 
 func add_elite(kind: String, pos: Vector2) -> void:
 	Enemies.add_elite(self, kind, pos)
+
+
+# 開遠征路線 (reset 之後叫): 這一局照路線圖走, 每天亮選下一個節點。maps: 這位玩家開放了的地圖
+func begin_route(maps: Array) -> void:
+	route = Route.make(rng.randi(), maps)
+	node = 0
+	fork = []
+
+
+# 選路: 去 fork 裡的第 i 個節點, 地圖跟著換
+func go(i: int) -> void:
+	if i < 0 or i >= fork.size():
+		return
+	node = fork[i]
+	fork = []
+	var to: String = route[node].map
+	if to == map:
+		return
+	map = to
+	mud.clear()  # 上一張地圖的泥沼、火裂縫不帶過來; 新的從戰車後面一路長到前面, 和開局一樣
+	mud_x = beast.x - 1600.0
+	vents.clear()
+	vent_x = beast.x - 1600.0
+	crystals = crystals.filter(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(self, c.pos))  # 前面已經長好的樹、石頭不能泡在新地圖的河、湖裡
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」

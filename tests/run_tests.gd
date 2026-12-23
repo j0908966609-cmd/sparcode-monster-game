@@ -4063,3 +4063,39 @@ func route_tests() -> void:
 	var r := Route.make(3, all_maps)
 	check(Route.choices(r, 0) == r[0].next and Route.choices(r, r.size() - 1).is_empty() and Route.choices(r, 99).is_empty(), "路線圖: 問得到可以去哪, 頭目之後沒有了")
 	check(Route.make(5, []).all(func(n: Dictionary) -> bool: return n.map == D.MAP), "路線圖: 沒給地圖時用預設的")
+	# 接進遊戲: 天亮停下來選路, 選了換地圖
+	var s := fresh()
+	check(s.route.is_empty() and s.fork.is_empty(), "沒開遠征路線: 沒有路線圖")
+	s.dusk()
+	s.dawn()
+	check(s.fork.is_empty() and not s.paused(), "沒開遠征路線: 天亮不用選路")
+	s = fresh()
+	s.begin_route(all_maps)
+	check(s.route.size() > D.ROUTE_LAYERS and s.node == 0 and s.map == D.MAP and s.fork.is_empty(), "遠征路線: 從王國平原的起點出發, 第一天不用選")
+	var seen := {}
+	for night in D.NIGHTS_TO_WIN - 1:
+		s.dusk()
+		s.dawn()
+		var want: Array = s.route[s.node].next
+		check(s.fork == want and s.paused() and s.day == night + 2, "遠征路線: 第 %d 天天亮停下來選路" % (night + 2))
+		var x0 := s.beast.x
+		s.step(0.1, Vector2.ZERO)
+		check(s.beast.x == x0, "遠征路線: 還沒選路時遊戲暫停")
+		s.go(99)
+		check(s.fork == want, "遠征路線: 亂選不算")
+		s.mud.append(s.beast + Vector2(300, 300))
+		s.vents.append(s.beast + Vector2(300, -300))
+		var from := s.map
+		var to: int = want[want.size() - 1]
+		s.go(want.size() - 1)
+		seen[s.map] = true
+		check(s.node == to and s.map == s.route[to].map and s.fork.is_empty() and not s.paused(), "遠征路線: 選了就到那個節點, 地圖跟著換")
+		check(s.map == from or (s.mud.is_empty() and s.vents.is_empty()), "遠征路線: 換地圖時上一張的泥沼、火裂縫不帶過來")
+		check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "遠征路線: 換地圖後樹、石頭不泡在水裡")
+		for i in 20:
+			s.step(0.1, Vector2.ZERO)
+	check(Route.is_boss(s.route, s.node) and s.day == D.NIGHTS_TO_WIN, "遠征路線: 走完 %d 個節點到最後一晚" % D.ROUTE_LAYERS)
+	s.dusk()
+	s.dawn()
+	check(s.state == "won" and s.fork.is_empty(), "遠征路線: 最後一晚撐過就過關, 不再選路")
+	check(Meta.has_route({"wins": 1}) and not Meta.has_route({"wins": 0}), "遠征路線: 過關一次 (開了別的地圖) 才能選")
