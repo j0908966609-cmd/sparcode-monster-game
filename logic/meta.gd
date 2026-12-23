@@ -131,6 +131,10 @@ static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要
 	return D.MAPS[m].after == "" or progress.wins > 0
 
 
+static func has_route(progress: Dictionary) -> bool:  # 遠征路線 (D-050 提議中): 至少開了兩張地圖才有岔路可以選
+	return D.MAPS.keys().filter(func(m: String) -> bool: return has_map(progress, m)).size() > 1
+
+
 # ---- D-025 提議中 (範本): 木頭、石頭和王城建築 ----
 
 # 這局帶回王城的 [木頭, 石頭]: 局內採到的, 加上伐木工、採石工 (要有伐木場、採石場, 等級越高產越多)

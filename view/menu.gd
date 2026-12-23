@@ -294,6 +294,7 @@ func _ready() -> void:
 
 	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
 	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
+	page("route", "遠征路線")  # D-050 提議中, 內容在 show_route() 每次重建
 	page("result", "")  # 內容在 show_result() 每次重建
 	show_page("main")
 
@@ -470,7 +471,7 @@ func show_page(id: String) -> void:
 				b.disabled = false
 			if b.has_meta("fullscreen"):  # 用系統按鈕進出全螢幕後, 開關照視窗現在的樣子
 				(b as CheckButton).set_pressed_no_signal(g.sync_fullscreen())
-	if id in ["levelup", "loot"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
+	if id in ["levelup", "loot", "route"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
 		g.menu_lock = Time.get_ticks_msec() + 350
 		var held := get_viewport().gui_get_focus_owner()
 		if held != null:
@@ -685,6 +686,126 @@ func show_loot() -> void:
 	show_page("loot")
 	if evolve:
 		box_style.border_color = UI.BRIGHT
+
+
+# 遠征路線 (D-050 提議中): 天亮時跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是最後一晚), 下面一條路一顆按鈕
+const ROUTE_NOTE := "從王國平原出發，每天天亮從岔路選下一站，最後一晚都回到王國平原"
+const ROUTE_COLORS := {"王國平原": Color("7fbf5a"), "黑潮沼澤": Color("8f7ad6"), "灰燼荒原": Color("e0703a")}
+const ROUTE_MAP := Vector2(620, 300)
+
+
+func route_name(n: Dictionary) -> String:
+	if n.kind == D.ROUTE_BOSS:
+		return "頭目" if g.sim.boss_run else "最後一晚"
+	return "%s・%s" % [n.map, n.kind]
+
+
+func show_route() -> void:
+	var p := clear("route")
+	var sim: Sim = g.sim
+	var title: Label = p.get_child(0)
+	title.text = "第 %d 天・選下一站" % sim.day
+	var map := Control.new()
+	map.custom_minimum_size = ROUTE_MAP
+	map.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map.draw.connect(func() -> void: draw_route(map))
+	p.add_child(map)
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	row.add_theme_constant_override("separation", 12)
+	p.add_child(row)
+	var about := text("", UI.SMALL)
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	about.custom_minimum_size = Vector2(0, 48)
+	for i in sim.fork.size():
+		var n: Dictionary = sim.route[sim.fork[i]]
+		var b := button(row, "%d　%s" % [i + 1, route_name(n)], func() -> void: g.take_route(i))
+		b.custom_minimum_size = Vector2(250, 44)
+		var note: String = D.MAPS[n.map].note if n.kind != D.ROUTE_BOSS else "所有的路都到這裡"
+		b.tooltip_text = note
+		b.focus_entered.connect(func() -> void:
+			about.text = note
+			route_focus = sim.fork[i]
+			map.queue_redraw())
+		b.mouse_entered.connect(b.grab_focus)
+	p.add_child(about)
+	route_focus = -1
+	show_page("route")
+
+
+var route_focus := -1  # 選取框在哪個節點的按鈕上 (圖上那一條路畫亮)
+
+
+func route_at(n: Dictionary, width: int) -> Vector2:
+	var x := ROUTE_MAP.x * float(n.slot + 1) / float(width + 1)
+	var y := ROUTE_MAP.y - 28.0 - (ROUTE_MAP.y - 56.0) * float(n.layer) / float(D.ROUTE_LAYERS)
+	return Vector2(x, y)
+
+
+func draw_route(c: Control) -> void:
+	var sim: Sim = g.sim
+	var r: Array = sim.route
+	var widths := {}
+	for n: Dictionary in r:
+		widths[n.layer] = widths.get(n.layer, 0) + 1
+	var at: Array = r.map(func(n: Dictionary) -> Vector2: return route_at(n, widths[n.layer]))
+	var ahead := {sim.node: true}  # 從現在這裡還走得到的節點 (編號小的在下層, 照順序走一遍就好)
+	for i in r.size():
+		if ahead.has(i):
+			for t: int in r[i].next:
+				ahead[t] = true
+	for i in r.size():
+		for t: int in r[i].next:
+			var live: bool = i == sim.node and sim.fork.has(t)
+			c.draw_line(at[i], at[t], UI.BRIGHT if live and t == route_focus else UI.GOLD if live else UI.BRONZE if ahead.has(i) else UI.LINE, 3.0 if live else 2.0)
+	for i in r.size():
+		var n: Dictionary = r[i]
+		var here: bool = i == sim.node
+		var open: bool = sim.fork.has(i)
+		var color: Color = ROUTE_COLORS.get(n.map, UI.INK)
+		if n.kind == D.ROUTE_BOSS:
+			color = UI.BAD
+		if not here and not open:
+			color = color.darkened(0.3) if ahead.has(i) else color.darkened(0.75)  # 之後走得到的稍微暗一點 (還是要看得出是什麼, 才能先想好怎麼走), 過去的、走不到的很暗
+		var size := 15.0 if open or here else 12.0
+		var shape := route_shape(n.kind, at[i], size)
+		c.draw_colored_polygon(shape, color)
+		shape.append(shape[0])
+		c.draw_polyline(shape, UI.BRIGHT if i == route_focus else UI.INK if here else UI.GOLD if open else UI.LINE, 3.0 if i == route_focus or here else 2.0)
+		if here:
+			UI.label(c, at[i] + Vector2(size + 8.0, 6.0), "現在", UI.SMALL, UI.INK)
+		elif open:
+			UI.label(c, at[i] + Vector2(size + 8.0, 6.0), "%d" % (sim.fork.find(i) + 1), UI.SMALL, UI.BRIGHT if i == route_focus else UI.GOLD)
+
+
+	var y := 24.0  # 左邊: 形狀是什麼種類; 右邊: 顏色是哪張地圖
+	for kind: String in D.ROUTE_KINDS.keys() + [D.ROUTE_BOSS]:
+		var mark := route_shape(kind, Vector2(14, y), 8.0)
+		c.draw_colored_polygon(mark, UI.BAD if kind == D.ROUTE_BOSS else UI.DIM)
+		UI.label(c, Vector2(32, y + 6.0), route_name({"kind": kind}) if kind == D.ROUTE_BOSS else kind, UI.SMALL, UI.DIM)
+		y += 26.0
+	y = 24.0
+	for m: String in ROUTE_COLORS:
+		if r.any(func(n: Dictionary) -> bool: return n.map == m):
+			c.draw_rect(Rect2(ROUTE_MAP.x - 104.0, y - 8.0, 16, 16), ROUTE_COLORS[m])
+			UI.label(c, Vector2(ROUTE_MAP.x - 82.0, y + 6.0), m, UI.SMALL, UI.DIM)
+			y += 26.0
+
+
+func route_shape(kind: String, at: Vector2, size: float) -> PackedVector2Array:
+	var shape := PackedVector2Array()
+	match kind:
+		"採集地":
+			for k in 16:
+				shape.append(at + Vector2.from_angle(TAU * k / 16.0) * size)
+		"獵場":
+			shape = PackedVector2Array([at + Vector2(0, -size * 1.2), at + Vector2(size * 1.1, size * 0.8), at + Vector2(-size * 1.1, size * 0.8)])
+		"遺跡":
+			shape = PackedVector2Array([at + Vector2(-size, -size), at + Vector2(size, -size), at + Vector2(size, size), at + Vector2(-size, size)])
+		_:
+			shape = PackedVector2Array([at + Vector2(0, -size * 1.4), at + Vector2(size * 1.4, 0), at + Vector2(0, size * 1.4), at + Vector2(-size * 1.4, 0)])
+	return shape
 
 
 # 這局的獸骨是怎麼算出來的 (照 logic/meta.gd 的 reward 和 farmed)。回傳 [[說明, 數字的字], ...], 最後一列是合計
@@ -1073,7 +1194,7 @@ func rest_notes() -> void:
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
 	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
 	var record := Meta.map_line(g.progress, g.progress.map)
-	notes["地圖"].text = D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
+	notes["地圖"].text = ROUTE_NOTE if g.route_on else D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
 
 
 # 選取框 (鍵盤、手把) 移到某個選項上: 那一排底下的說明先換成它的 (還沒開放的寫怎麼開放); 移開就換回現在選的。
@@ -1194,15 +1315,25 @@ func fill_map() -> void:
 	var refocus := empty(map_row)
 	for m in D.MAPS:
 		var open := Meta.has_map(g.progress, m)
-		var b := option(map_row, m if open else m + "　過關後開放", g.progress.map == m, 304, func() -> void:
+		var b := option(map_row, m if open else m + "　過關後開放", g.progress.map == m and not g.route_on, 228, func() -> void:
 			g.choose_map(m)
 			fill_gate_note()
 			fill_map())
 		b.disabled = not open
 		b.tooltip_text = D.MAPS[m].note
 		explain(b, "地圖", D.MAPS[m].note if open else D.MAPS[m].note + "\n任何難度過關一次後開放")
-		if refocus and g.progress.map == m:
+		if refocus and g.progress.map == m and not g.route_on:
 			b.grab_focus()
+	var can := Meta.has_route(g.progress)  # D-050 提議中: 第四個選項, 不是一張地圖而是一路選
+	var r := option(map_row, "遠征路線（試玩）" if can else "遠征路線　過關後開放", g.route_on, 228, func() -> void:
+		g.choose_route()
+		fill_gate_note()
+		fill_map())
+	r.disabled = not can
+	r.tooltip_text = ROUTE_NOTE
+	explain(r, "地圖", ROUTE_NOTE if can else ROUTE_NOTE + "\n任何難度過關一次後開放")
+	if refocus and g.route_on:
+		r.grab_focus()
 
 
 # 城門的選難度：困難要先過關一次, 惡夢要先在困難過關
