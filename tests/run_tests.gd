@@ -7,6 +7,7 @@ const D := preload("res://data.gd")
 const HeroRules := preload("res://logic/hero.gd")
 const Meta := preload("res://logic/meta.gd")
 const Terrain := preload("res://logic/terrain.gd")
+const Route := preload("res://logic/route.gd")
 const Gather := preload("res://logic/gather.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Pad := preload("res://logic/pad.gd")
@@ -1725,6 +1726,7 @@ func _initialize() -> void:
 	party_pull_tests()
 	mutation_guard_tests()
 	trig_tests()
+	route_tests()
 	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
@@ -4018,3 +4020,46 @@ func check_english() -> void:
 				src += FileAccess.get_file_as_string(dir + f)
 	var stale: Array = EN.WORDS.keys().filter(func(k: String) -> bool: return not k.c_escape() in src)
 	check(stale.is_empty(), "英文對照表的中文在程式裡都找得到 (改了中文要一起改對照表; 單詞只要出現在某句裡): %s" % str(stale.slice(0, 5)))
+
+
+# 遠征路線 (D-050 提議中): 每張路線圖都走得通, 同一個種子每次一樣
+func route_tests() -> void:
+	var all_maps := D.MAPS.keys()
+	var ok_shape := true
+	var ok_reach := true
+	var ok_cross := true
+	var ok_differ := true
+	var widths := {}
+	for seed_value in 300:
+		var maps: Array = all_maps if seed_value % 2 == 0 else [D.MAP]
+		var r := Route.make(seed_value, maps)
+		var boss := r.size() - 1
+		ok_shape = ok_shape and r[0].layer == 0 and r[0].map == D.MAP and r[0].kind == D.ROUTE_START and r[boss].kind == D.ROUTE_BOSS and r[boss].next.is_empty() and Route.is_boss(r, boss) and not Route.is_boss(r, 0)
+		var into := {}
+		for i in r.size():
+			var n: Dictionary = r[i]
+			widths[r.filter(func(o: Dictionary) -> bool: return o.layer == n.layer).size()] = true
+			ok_shape = ok_shape and maps.has(n.map) and (i == boss or D.ROUTE_KINDS.has(n.kind))
+			ok_reach = ok_reach and (i == boss or not n.next.is_empty())
+			for t: int in n.next:
+				into[t] = true
+				ok_shape = ok_shape and r[t].layer == n.layer + 1  # 只能往下一層走: 每條路都是 ROUTE_LAYERS 個節點再到頭目
+			for j in i:
+				var o: Dictionary = r[j]
+				if o.layer != n.layer:
+					continue
+				ok_differ = ok_differ and (o.map != n.map or o.kind != n.kind)
+				for a: int in o.next:  # o 在 n 左邊: o 去的不能在 n 去的右邊
+					for b: int in n.next:
+						ok_cross = ok_cross and r[a].slot <= r[b].slot
+		ok_reach = ok_reach and into.size() == r.size() - 1  # 起點以外每個節點都有路進來
+		ok_shape = ok_shape and r[boss].layer == D.ROUTE_LAYERS
+	check(ok_shape, "路線圖: 起點是王國平原的採集地, 最後是頭目, 每一步都往下一層, 只用開放的地圖")
+	check(ok_reach, "路線圖: 每個節點都走得到, 也都走得到頭目")
+	check(ok_cross, "路線圖: 線不交叉")
+	check(ok_differ, "路線圖: 同一層的節點兩兩不一樣")
+	check(widths.has(2) and widths.has(3) and not widths.has(4), "路線圖: 一層有 2 個或 3 個可以選")
+	check(Route.make(7, all_maps) == Route.make(7, all_maps) and Route.make(7, all_maps) != Route.make(8, all_maps), "路線圖: 同一個種子一樣, 不同種子不一樣")
+	var r := Route.make(3, all_maps)
+	check(Route.choices(r, 0) == r[0].next and Route.choices(r, r.size() - 1).is_empty() and Route.choices(r, 99).is_empty(), "路線圖: 問得到可以去哪, 頭目之後沒有了")
+	check(Route.make(5, []).all(func(n: Dictionary) -> bool: return n.map == D.MAP), "路線圖: 沒給地圖時用預設的")

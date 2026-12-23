@@ -216,6 +216,16 @@ const MAPS := {
 	"灰燼荒原": {"note": "地上有裂縫，每隔幾秒噴火，英雄和怪站在上面都會受傷", "after": "任一", "mud": false, "vents": true},
 }
 const MAP := "王國平原"  # 預設地圖
+# 遠征路線 (D-050 提議中, 還沒接進遊戲): 一局走 ROUTE_LAYERS 個節點 (每個一個晝夜) 再打頭目, 和 NIGHTS_TO_WIN 一樣長
+const ROUTE_LAYERS := 4
+const ROUTE_WIDTH := 3  # 一層最多幾個節點可以選
+const ROUTE_START := "採集地"  # 起點固定是王國平原的採集地: 第一天和現在一樣
+const ROUTE_BOSS := "頭目"
+const ROUTE_KINDS := {  # 節點的種類 (各自的數值之後接進遊戲時再定)
+	"採集地": {"note": "樹、石頭、晶簇多，怪少"},
+	"獵場": {"note": "怪多、精英多，經驗和獸骨多"},
+	"遺跡": {"note": "寶箱多，有等著救的人"},
+}
 const MUD_REACH := 85.0  # 泥沼半徑
 const MUD_SLOW := 0.55  # 在泥沼裡的速度倍率
 const MUD_GAP := 260.0  # 泥沼平均間隔 (沿著路)
