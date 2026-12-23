@@ -2,6 +2,7 @@ extends RefCounted
 # 天黑、天亮、頭目出現的那一刻: 畫面上下滑進黑邊, 中間一張大字卡; 頭目出現時鏡頭拉遠, 把英雄和頭目一起框進來。
 # 只有畫面, 不暫停遊戲、不改玩法 (sim 照常在跑, 所以字卡沒有底板、放在英雄下方, 不擋戰鬥)。
 
+const BANNER := preload("res://assets/ui/ui_banner.png")
 const D := preload("res://data.gd")
 const UI := preload("res://view/ui.gd")
 
@@ -107,9 +108,12 @@ static func draw(c: Control, now: float) -> void:
 			sub = "打倒牠，天才會亮"
 	var slide := (1.0 - ease) * 18.0  # 字從上面輕輕落下來
 	var plate := Rect2(0, y - 46 - slide, size.x, 120)
-	c.draw_rect(Rect2(size.x * 0.3, plate.position.y, size.x * 0.4, 2), Color(color, 0.7 * ease))
-	c.draw_rect(Rect2(size.x * 0.3, plate.end.y - 2, size.x * 0.4, 2), Color(color, 0.7 * ease))
+	if kind == "dusk":  # 入夜: 紫色布條 (Codex 的圖, 放大 2 倍), 標題寫在上面
+		c.draw_texture(BANNER, Vector2((size.x - BANNER.get_width()) / 2.0, y + 9 - slide - BANNER.get_height() / 2.0).round(), Color(1, 1, 1, ease))
+	else:
+		c.draw_rect(Rect2(size.x * 0.3, plate.position.y, size.x * 0.4, 2), Color(color, 0.7 * ease))
+		c.draw_rect(Rect2(size.x * 0.3, plate.end.y - 2, size.x * 0.4, 2), Color(color, 0.7 * ease))
 	if kind == "boss":
 		UI.outlined(c, Vector2(0, y - 22 - slide), "頭目出現", UI.TEXT, Color(1.0, 0.75, 0.7, ease), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	UI.outlined(c, Vector2(0, y + 24 - slide), title, UI.HUGE, Color(color, ease), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	UI.outlined(c, Vector2(0, y + 58 - slide), sub, UI.TEXT, Color(UI.INK, ease), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	UI.outlined(c, Vector2(0, y + (68 if kind == "dusk" else 58) - slide), sub, UI.TEXT, Color(UI.INK, ease), HORIZONTAL_ALIGNMENT_CENTER, size.x)
