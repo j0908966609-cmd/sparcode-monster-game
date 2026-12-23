@@ -9,6 +9,7 @@ const MIN_SIZE := Vector2i(640, 400)  # 和畫面同樣是 16:10; 再小字就�
 
 var g: Node
 var label := Label.new()
+var cheat_tag := Label.new()  # 破解版 (12/15 測畫面用): 右上角一直標著, 截圖時分得出是哪一版
 
 
 func _init(game: Node) -> void:
@@ -31,6 +32,19 @@ func _ready() -> void:
 	label.offset_top = -6
 	label.offset_bottom = -6
 	add_child(label)
+	if g.cheat:
+		cheat_tag.text = "破解版：資源用不完（存檔和正常版分開）"
+		cheat_tag.add_theme_font_size_override("font_size", UI.SMALL)
+		cheat_tag.add_theme_color_override("font_color", Color("ffd27a"))
+		cheat_tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		cheat_tag.add_theme_constant_override("outline_size", 4)
+		cheat_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cheat_tag.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		cheat_tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		cheat_tag.offset_left = -10
+		cheat_tag.offset_right = -10
+		cheat_tag.offset_top = 6
+		add_child(cheat_tag)
 	fit_window()
 
 

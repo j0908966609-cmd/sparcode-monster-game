@@ -1,0 +1,117 @@
+{
+  "hub_wall_lv0": {
+    "opaque_pixels": 4289,
+    "visible_pixels": 669,
+    "visible_percent": 15.6
+  },
+  "hub_wall_lv1": {
+    "opaque_pixels": 7922,
+    "visible_pixels": 2446,
+    "visible_percent": 30.88
+  },
+  "hub_wall_lv2": {
+    "opaque_pixels": 12444,
+    "visible_pixels": 4756,
+    "visible_percent": 38.22
+  },
+  "hub_wall_lv3": {
+    "opaque_pixels": 10359,
+    "visible_pixels": 2880,
+    "visible_percent": 27.8
+  },
+  "hub_shelter_shut": {
+    "opaque_pixels": 4273,
+    "visible_pixels": 4229,
+    "visible_percent": 98.97
+  },
+  "hub_shelter": {
+    "opaque_pixels": 4404,
+    "visible_pixels": 4357,
+    "visible_percent": 98.93
+  },
+  "hub_lumberyard_lv0": {
+    "opaque_pixels": 2575,
+    "visible_pixels": 2575,
+    "visible_percent": 100.0
+  },
+  "hub_lumberyard_lv1": {
+    "opaque_pixels": 1380,
+    "visible_pixels": 1380,
+    "visible_percent": 100.0
+  },
+  "hub_lumberyard_lv2": {
+    "opaque_pixels": 6851,
+    "visible_pixels": 6851,
+    "visible_percent": 100.0
+  },
+  "hub_lumberyard_lv3": {
+    "opaque_pixels": 9158,
+    "visible_pixels": 9158,
+    "visible_percent": 100.0
+  },
+  "hub_tavern": {
+    "opaque_pixels": 8209,
+    "visible_pixels": 7842,
+    "visible_percent": 95.53
+  },
+  "hub_gate": {
+    "opaque_pixels": 8823,
+    "visible_pixels": 8823,
+    "visible_percent": 100.0
+  },
+  "hub_workshop_lv0": {
+    "opaque_pixels": 2031,
+    "visible_pixels": 2027,
+    "visible_percent": 99.8
+  },
+  "hub_workshop_lv1": {
+    "opaque_pixels": 3757,
+    "visible_pixels": 3757,
+    "visible_percent": 100.0
+  },
+  "hub_workshop_lv2": {
+    "opaque_pixels": 3836,
+    "visible_pixels": 3836,
+    "visible_percent": 100.0
+  },
+  "hub_workshop_lv3": {
+    "opaque_pixels": 5699,
+    "visible_pixels": 5699,
+    "visible_percent": 100.0
+  },
+  "hub_workshop_lv4": {
+    "opaque_pixels": 8273,
+    "visible_pixels": 8266,
+    "visible_percent": 99.92
+  },
+  "hub_smith": {
+    "opaque_pixels": 13178,
+    "visible_pixels": 13178,
+    "visible_percent": 100.0
+  },
+  "hub_quarry_lv0": {
+    "opaque_pixels": 12201,
+    "visible_pixels": 12201,
+    "visible_percent": 100.0
+  },
+  "hub_quarry_lv1": {
+    "opaque_pixels": 13717,
+    "visible_pixels": 13717,
+    "visible_percent": 100.0
+  },
+  "hub_quarry_lv2": {
+    "opaque_pixels": 11176,
+    "visible_pixels": 11176,
+    "visible_percent": 100.0
+  },
+  "hub_quarry_lv3": {
+    "opaque_pixels": 13740,
+    "visible_pixels": 13740,
+    "visible_percent": 100.0
+  },
+  "shelter_roof_anchor": [
+    17,
+    50,
+    65
+  ]
+}

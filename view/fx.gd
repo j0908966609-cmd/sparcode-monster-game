@@ -5,6 +5,7 @@ extends RefCounted
 # 數量都有上限 (見下面的常數), 怪再多也不會越畫越慢。
 
 const D := preload("res://data.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const UI := preload("res://view/ui.gd")
@@ -25,6 +26,7 @@ const MERGE := 0.45  # 同一個位置這麼短的時間內的傷害加成一個
 const SHARD := 0
 const SMOKE := 1
 const GLINT := 2
+const MUZZLE := {"箭塔": Color("ffe7a8"), "砲塔": Color("ff9a3a"), "冰霜塔": Color("bff3ff"), "雷塔": Color("fff3a0"), "毒霧塔": Color("b6ff3a")}  # 塔開火時塔口火光的顏色
 const PLUS := 3
 const CROSS := 4
 const CLAW := 5
@@ -90,11 +92,27 @@ var bit_next := 0
 var bit_alive := 0
 
 var path := PackedVector2Array()  # 畫電用的暫存
-var hero_at := Vector2.INF  # 這一幀英雄在哪 (竊食蟲偷東西的光從這裡飛出去)
+var heroes_at: Array[Vector2] = []  # 這一幀還站著的玩家在哪 (竊食蟲偷東西的光從離牠最近的那位身上飛出去)
 var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
 var hurt_t := 0.0
 var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
 var host: Game  # draw_edge 要問現在畫面怎麼分 (view/split.gd)
+# 紅邊只留分隔線的一側 (和 view/split.gd 的 MASK 同一條線): side 0 = 整個螢幕, -1 = 只留 1P 那一側, 1 = 只留 2P 那一側
+const EDGE_SIDE := """
+shader_type canvas_item;
+uniform vec2 view_size = vec2(1280.0, 800.0);
+uniform vec2 normal = vec2(1.0, 0.0);
+uniform float side = 0.0;
+varying vec2 at;
+void vertex() {
+	at = VERTEX;
+}
+void fragment() {
+	if (side != 0.0 && dot(at - view_size * 0.5, normal) * side < 0.0) {
+		discard;
+	}
+}
+"""
 var last_hit := 0.0
 var seen_level := 1
 var level_due := false
@@ -105,6 +123,12 @@ var bite_t := 0.0
 var bite_cd := 0.0
 var mend_t := 0.0
 var gem_cd := 0.0
+var dust_at := {}  # 第幾位玩家 -> 上次揚起腳下塵土的位置
+var wheel_x := NAN  # 戰車上次揚起輪子塵土時的位置
+const DUST := Color(0.88, 0.8, 0.66, 0.5)  # 腳步和車輪揚起的土 (半透明, 晚上會跟著變暗)
+const STEP_GAP := 24.0  # 英雄每走這麼遠揚一小撮土 (大約一步)
+const WHEEL_GAP := 18.0  # 戰車每走這麼遠, 每個輪子揚一撮土
+const FEET := Vector2(0, 16)  # 英雄腳底在身體中間下面多少 (和腳下記號同一處)
 var orb_cd := 0.0
 
 static var tri: ArrayMesh  # 尖端朝右的三角形: (1,0) (0,-1) (0,1), 用變形拉成刀尖、箭頭、火舌
@@ -129,6 +153,11 @@ func setup(g: Game) -> void:
 	edge.set_anchors_preset(Control.PRESET_FULL_RECT)
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edge.draw.connect(draw_edge)
+	var shader := Shader.new()
+	shader.code = EDGE_SIDE
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	edge.material = mat
 	layer.add_child(edge)
 
 
@@ -146,6 +175,8 @@ func clear(sim: Sim) -> void:
 	seen_level = sim.level
 	level_due = false
 	tower_lv.clear()
+	for t in sim.towers:  # 開局就在車上的塔 (收容所「陷阱」送的箭塔): 記成看過了, 不然第一次修車會被當成剛蓋好
+		tower_lv[t.slot] = t.lv
 	last_beast = sim.beast_hp
 	lag_beast = sim.beast_hp
 	bite_t = 0.0
@@ -155,9 +186,20 @@ func clear(sim: Sim) -> void:
 
 # ---- 讀事件 ----
 
+# 還站著的玩家在哪 (倒下的不算: 怪不追倒下的人, 竊食蟲偷的一定是站著的; 不然光會從躺在旁邊的隊友身上飛出去)
+static func standing(sim: Sim) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if sim.down <= 0.0:
+		out.append(sim.hero)
+	for m: Dictionary in sim.mates:
+		if m.down <= 0.0:
+			out.append(m.hero)
+	return out
+
+
 func take(g: Game) -> void:
 	var sim := g.sim
-	hero_at = sim.hero
+	heroes_at = standing(sim)
 	for s in sim.shots:
 		add_shot(s[0], s[1], s[2] if s.size() > 2 else "")
 	for b in sim.bursts:
@@ -172,19 +214,21 @@ func take(g: Game) -> void:
 	var crowd := sim.deaths.size() > 2 or bit_alive > 60
 	for d in sim.deaths:
 		die(d[0], d[1], d[2], crowd)
-	for id in sim.sounds:
-		if id == "gem" and gem_cd <= 0.0:
+	for e in sim.got:  # [什麼, 發生在哪位玩家身上]: 多人時不一定是 1P
+		var at: Vector2 = e[1]
+		if e[0] == "gem" and gem_cd <= 0.0:
 			gem_cd = 0.1
-			got(sim.hero, Color("6ee7ff"))
-		elif id == "orb" and orb_cd <= 0.0:
+			got(at, Color("6ee7ff"))
+		elif e[0] == "orb" and orb_cd <= 0.0:
 			orb_cd = 0.1
-			got(sim.hero, Color("8cff7a"))
-		elif id == "store":  # 把身上的養分交給巨獸: 一串綠光飛過去
+			got(at, Color("8cff7a"))
+		elif e[0] == "store":  # 把身上的養分交給巨獸: 一串綠光飛過去
 			for i in 8:
-				var from := sim.hero + Vector2(randf_range(-10, 10), randf_range(-14, 6))
+				var from := at + Vector2(randf_range(-10, 10), randf_range(-14, 6))
 				emit(GLINT, from, (sim.beast + Vector2(randf_range(-40, 40), randf_range(-30, 10)) - from) / 0.45, randf_range(0.35, 0.45), 6.0, Color("8cff7a"))
 			mend_t = 0.3
-		elif id == "build":
+	for id in sim.sounds:
+		if id == "build" or id == "upgrade":  # 升級塔是另一個聲音: 只聽 build 的話, 升級的金圈要等到下一次蓋塔才一起冒出來
 			built(sim)
 		elif id == "down":
 			hurt_t = 0.7
@@ -237,6 +281,10 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 	s.to = to
 	s.seed = randf() * 100.0
 	var dist := from.distance_to(to)
+	if MUZZLE.has(s.tag) and not (host != null and host.settings.calm):  # 塔開火: 塔口往目標噴兩三點火光, 才看得出是哪座塔在打
+		var dir := from.direction_to(to)
+		for i in 3:
+			emit(GLINT, from + dir * 10.0, (dir.rotated(randf_range(-0.6, 0.6)) * randf_range(60, 140)), randf_range(0.12, 0.2), 5.0, MUZZLE[s.tag])
 	match s.tag:
 		"飛刀":
 			s.life = clampf(dist / 1700.0, 0.07, 0.16)
@@ -332,7 +380,11 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			b.life = 0.3
 		"偷":  # 竊食蟲偷到養分: 一串綠光從英雄身上飛到牠身上
 			b.life = 0.5
-			if hero_at != Vector2.INF:
+			if not heroes_at.is_empty():
+				var hero_at := heroes_at[0]
+				for at in heroes_at:
+					if pos.distance_squared_to(at) < pos.distance_squared_to(hero_at):
+						hero_at = at
 				for i in 6:
 					emit(GLINT, hero_at + Vector2(randf_range(-10, 10), randf_range(-24, 0)), (pos - hero_at) / 0.35 + Vector2(randf_range(-40, 40), randf_range(-40, 40)), 0.35, 7.0, Color("8cff7a"))
 		"鐵殼":  # 小傷害被殼擋掉: 一小撮白色火花
@@ -503,6 +555,7 @@ func age(delta: float, g: Game) -> void:
 		elif num_at.get(n.key) == n:
 			num_at.erase(n.key)
 	nums.resize(keep)
+	dust(sim)
 	if bit_alive > 0:
 		var alive := 0
 		for i in MAX_BITS:
@@ -524,6 +577,42 @@ func age(delta: float, g: Game) -> void:
 				bit_vel[i] = v
 			bit_pos[i] += v * delta
 		bit_alive = alive
+
+
+# 走路、戰車在走時揚起一點土: 英雄每走一步腳下一小撮, 戰車輪子 (和前面馬車的輪子) 後面一撮。水上 (河、湖、橋) 不揚
+func dust(sim: Sim) -> void:
+	if sim.state != "play":
+		return
+	for who in sim.party():
+		var m: Dictionary = {} if who == 0 else sim.mates[who - 1]
+		var at: Vector2 = sim.hero if who == 0 else m.hero
+		var down: float = sim.down if who == 0 else m.down
+		var last: Vector2 = dust_at.get(who, at)
+		if down > 0.0 or not dust_at.has(who) or last.distance_to(at) > STEP_GAP * 4.0:  # 第一次、倒下、復活、被傳送: 從新的位置重新算
+			dust_at[who] = at
+			continue
+		if last.distance_to(at) < STEP_GAP:
+			continue
+		dust_at[who] = at
+		var feet := at + FEET
+		if Terrain.wet(sim, feet, 0.0):
+			continue
+		var back := last.direction_to(at) * -1.0
+		for i in 2:
+			emit(SMOKE, feet + Vector2(randf_range(-4, 4), randf_range(-2, 2)), back * randf_range(10, 26) + Vector2(randf_range(-12, 12), randf_range(-14, -4)), randf_range(0.35, 0.5), randf_range(2.5, 4.0), DUST)
+	if is_nan(wheel_x) or absf(sim.beast.x - wheel_x) > WHEEL_GAP * 4.0:
+		wheel_x = sim.beast.x
+		return
+	if sim.beast.x - wheel_x < WHEEL_GAP:
+		return
+	wheel_x = sim.beast.x
+	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+	for wheel in [Vector2(body.position.x + body.size.x * 0.3, body.end.y - 24.0), Vector2(body.position.x + body.size.x * 0.68, body.end.y - 24.0),
+			Vector2(D.CART_BODY.position.x + D.CART_BODY.size.x * 0.22, D.CART_BODY.end.y - 14.0), Vector2(D.CART_BODY.position.x + D.CART_BODY.size.x * 0.55, D.CART_BODY.end.y - 14.0)]:
+		var p: Vector2 = sim.beast + wheel
+		if Terrain.wet(sim, p, 0.0):
+			continue
+		emit(SMOKE, p + Vector2(randf_range(-10, -2), randf_range(-3, 3)), Vector2(randf_range(-40, -18), randf_range(-16, -4)), randf_range(0.5, 0.75), randf_range(3.5, 5.5), DUST)
 
 
 # 飛的東西到了: 冰碎開、毒液濺開、石頭砸在巨獸身上
@@ -795,7 +884,7 @@ func draw_bolt(g: Game, s: Shot) -> void:
 		core = Color.WHITE
 		wide = 5.0
 		amp = 12.0
-	var frame := floorf(s.age / 0.04)
+	var frame := 0.0 if g.settings.calm else floorf(s.age / 0.04)  # 減少閃光: 電的形狀不跟著翻
 	if s.tag == "落雷" or s.tag == "連鎖閃電" or s.tag == "雷塔":  # V2 的電: 拉成起點到終點那麼長, 每 0.04 秒左右翻一次 (閃爍); 外面那層光照畫
 		var d := s.to - s.from
 		var id: String = {"落雷": "thunder", "連鎖閃電": "chain"}.get(s.tag, "lightning")
@@ -839,6 +928,58 @@ func jag(from: Vector2, to: Vector2, seed: float, amp: float) -> void:
 		path[i] = p
 
 
+# 火環的像素動畫 (12/15 試玩: 原本是一張圖直接往外放大, 看不出在燒)。一秒 FIRE_FPS 格, 像手繪的逐格動畫, 全部對齊 2×2 的格子:
+# 1. 火圈往外推, 圈上一根根火舌往外、往上竄 (火往上燒), 前半段長高、後半段縮短碎掉;
+# 2. 火舌底部白黃、中間橘、尖端深紅, 每格高度都跳一下 (火在晃);
+# 3. 圈後面留一圈暗紅的餘燼, 最後幾格火舌變成往上飄的火星。煉獄環: 火舌更密更高, 裡面多一圈慢一拍的火
+const FIRE_FPS := 20.0
+const FIRE_PX := 2.0
+const FIRE_HOT := Color("fff2b0")  # 火舌底部
+const FIRE_DEEP := Color("c2361c")  # 火舌尖端、餘燼
+const FIRE_GAP := 10.0  # 火舌之間隔多遠 (世界座標)
+func fire_ring(g: Game, b: Ring, t: float, now: float) -> void:
+	var k := floorf(b.age * FIRE_FPS)  # 第幾格
+	var tf := clampf(k / maxf(1.0, b.life * FIRE_FPS - 1.0), 0.0, 1.0)  # 逐格的進度 (0 ～ 1)
+	var r := b.r * (0.3 + 0.7 * ease_out(tf))
+	var alpha := 0.8 * (1.0 - tf * tf)  # 半透明: 火圈畫在英雄和巨獸身上, 太實會整個蓋住 (Mac 實機檢查問題 7)
+	var tall := (1.0 - absf(tf * 2.0 - 0.6) / 1.4) * (1.4 if b.big else 1.0)  # 火舌多高: 前段長高, 後段縮短
+	var block := FIRE_PX * 2.0  # 一塊 = 2×2 個美術像素
+	for ring: float in ([1.0, 0.62] if b.big else [1.0]):
+		var rr: float = r if ring == 1.0 else b.r * (0.3 + 0.7 * ease_out(maxf(0.0, tf - 0.25))) * ring  # 煉獄環裡面那圈慢一拍
+		var n := maxi(10, int(TAU * rr / FIRE_GAP))
+		for i in n:
+			var a := b.seed + TAU * i / n
+			var out := Vector2.from_angle(a)
+			var side := out.orthogonal()
+			var root := b.pos + out * rr
+			ember_px(g, root - out * block, Color(FIRE_DEEP, alpha * 0.55), block)  # 圈的內緣: 暗紅的餘燼
+			ember_px(g, root, Color(FIRE.lerp(FIRE_HOT, 0.4), alpha * 0.9), block)  # 火圈本身 (連成一整圈)
+			if i % 2 == 1:
+				continue  # 隔一個長一根火舌, 中間只有火圈
+			var h := int(roundf((3.0 + 4.0 * rnd(i * 3.1 + b.seed + k * 0.37)) * tall))  # 這一格火舌幾塊高 (每格都跳)
+			var up := (out * 0.6 + Vector2(0, -0.8)).normalized()  # 往外又往上 (火往上燒)
+			for j in maxi(h, 0):
+				var f := float(j) / maxf(1.0, h - 1.0)  # 0 底部 ～ 1 尖端
+				var col := FIRE_HOT.lerp(FIRE, minf(1.0, f * 2.2)) if f < 0.45 else FIRE.lerp(FIRE_DEEP, (f - 0.45) / 0.55)
+				var wob := side * sin(now * 19.0 + i * 1.7 + j * 0.9) * FIRE_PX * 1.5 * f  # 越上面晃越大
+				var at := root + up * block * (j + 1) + wob
+				var wide := 1 if f > 0.55 else 2 if f > 0.2 else 3  # 底部 3 塊寬, 往上變尖
+				for w in wide:
+					ember_px(g, at + side * block * (w - (wide - 1) / 2.0), Color(col, alpha * (1.0 - 0.3 * f)), block)
+			if tf > 0.5 and rnd(i * 7.7 + b.seed) < 0.5:  # 後段: 火舌碎成往上飄的火星
+				var rise := (tf - 0.5) / 0.5
+				ember_px(g, root + up * (10.0 + 30.0 * rise) + side * 6.0 * (rnd(i + 2.0) - 0.5), Color(EMBER if i % 4 == 0 else FIRE, alpha * 1.4 * (1.0 - rise)), FIRE_PX)
+	if tf < 0.2:  # 剛爆開: 英雄身上一小團白黃的光
+		dot(g, b.pos, 26.0 * (1.0 - tf * 5.0), Color(FIRE_HOT, 0.3 * (1.0 - tf * 5.0)))
+
+
+# 一塊方形的火 (邊長 size, 對齊 2 像素的格子)
+static func ember_px(g: Game, at: Vector2, color: Color, size: float) -> void:
+	if color.a <= 0.01:
+		return
+	g.draw_rect(Rect2((at / FIRE_PX).floor() * FIRE_PX - Vector2(size, size) / 2.0, Vector2(size, size)), color)
+
+
 func draw_ring(g: Game, b: Ring, now: float) -> void:
 	var t := b.age / b.life
 	var fade := 1.0 - t
@@ -846,11 +987,12 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 	var at := b.pos
 	match b.tag:
 		"火環":  # 一圈往外燒的火: 橘色的圈、圈上一根根火舌
+			if Sprites.on:  # 12/15 試玩: 原本把一張火圈圖直接放大 -> 改成一格一格的像素動畫 (fire_ring)
+				fire_ring(g, b, t, now)
+				return
 			var r := b.r * (0.3 + 0.7 * grow)
 			fade = (1.0 - t * t) * 0.45  # 半透明: 火圈就畫在英雄和巨獸身上, 太實會把他們整個蓋住 (Mac 實機檢查問題 7)
 			dot(g, at, r, Color(1.0, 0.5, 0.1, 0.05 * (1.0 - t)))
-			if art(g, "firering", b.big, at, Vector2(r, r) * 2.2, 0.0, Color(1, 1, 1, fade * 1.6)):  # V2: 火圈的圖拉成圈那麼大 (半透明, 不蓋住英雄)
-				return
 			g.draw_arc(at, r, 0, TAU, 40, Color(Color("ff4a1a") if b.big else FIRE, fade), 7.0 if b.big else 5.0)
 			g.draw_arc(at, r - 4.0, 0, TAU, 40, Color(EMBER, fade), 2.0)
 			if b.big:  # 煉獄環: 裡面再一圈慢一拍的火
@@ -1008,6 +1150,13 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 			g.draw_rect(Rect2(at + Vector2(-w / 6.0, -170), Vector2(w / 3.0, 180)), Color(1, 1, 1, 0.5 * fade))
 			g.draw_arc(at, b.r * grow, 0, TAU, 36, Color(GOLD, fade), 5.0)
 			g.draw_arc(at, b.r * grow * 0.7, 0, TAU, 30, Color(1, 1, 1, 0.7 * fade), 2.0)
+		"寶箱":  # 開寶箱: 一道光柱加往外的圈; 顏色和粗細看開到什麼 (進化最亮最粗、3 樣金色、1 樣銅色)
+			var w := (46.0 if b.big else 30.0) * fade
+			g.draw_rect(Rect2(at + Vector2(-w / 2.0, -220), Vector2(w, 230)), Color(b.color, 0.32 * fade))
+			g.draw_rect(Rect2(at + Vector2(-w / 6.0, -220), Vector2(w / 3.0, 230)), Color(1, 1, 1, (0.6 if b.big else 0.4) * fade))
+			var r := b.r * (0.4 + 0.6 * grow)
+			dot(g, at, r, Color(b.color.lightened(0.3), 0.22 * fade))
+			g.draw_arc(at, r, 0, TAU, 40, Color(b.color, 0.8 * fade), 4)
 		"蓋塔":  # 塔腳一圈金光, 塔身亮一下
 			g.draw_set_transform(at + Vector2(0, 8), 0, Vector2(1, 0.5))
 			g.draw_arc(Vector2.ZERO, b.r * grow, 0, TAU, 28, Color(GOLD, fade), 4.0)
@@ -1094,11 +1243,22 @@ func draw_nums(g: Game) -> void:
 		UI.outlined(g, at, n.text, size, Color(color, alpha))
 
 
+# 紅邊要閃哪一側: 2 人分割畫面、只有一個人受傷時, 只閃他那一側 (-1 = 1P, 1 = 2P); 其餘整個螢幕 (0)
+func edge_side() -> float:
+	if not host.split.active() or hurt_who not in [1, 2]:
+		return 0.0
+	return -1.0 if hurt_who == 1 else 1.0
+
+
 # 英雄受傷: 畫面四邊往內淡掉的紅
 func draw_edge() -> void:
 	if hurt_t <= 0.0:
 		return
-	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * 0.55
+	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * (0.28 if host.settings.calm else 0.55)
+	var mat := edge.material as ShaderMaterial
+	mat.set_shader_parameter("side", edge_side())
+	mat.set_shader_parameter("view_size", edge.size)
+	mat.set_shader_parameter("normal", host.split.toward())
 	var areas: Array[Rect2] = [Rect2(Vector2.ZERO, edge.size)]
 	for area in areas:
 		var size := area.size

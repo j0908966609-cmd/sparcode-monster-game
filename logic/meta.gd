@@ -162,14 +162,35 @@ static func build(progress: Dictionary, id: String) -> bool:
 	return true
 
 
+# ---- 破解版 (12/15 子軒、凱昀測畫面用) ----
+# 雙擊「破解版」開的遊戲: 養成要用的資源 (獸骨、木頭、石頭、國民) 補滿, 路邊的人全部算救回來 (收容所才買得到東西)。
+# 只用在另一份存檔 (game.gd CHEAT_SAVE), 正常遊玩的存檔不受影響。每次存檔前補一次, 所以花了也馬上補回來
+const CHEAT_BONES := 999999
+const CHEAT_MATERIAL := 99999  # 木頭、石頭
+
+
+static func cheat(progress: Dictionary) -> Dictionary:
+	progress.bones = maxi(int(progress.get("bones", 0)), CHEAT_BONES)
+	progress.wood = maxi(int(progress.get("wood", 0)), CHEAT_MATERIAL)
+	progress.stone = maxi(int(progress.get("stone", 0)), CHEAT_MATERIAL)
+	progress.citizens = maxi(int(progress.get("citizens", 0)), D.JOBS.size() * D.JOB_MAX)  # 每種工作都派得滿
+	var rescued: Array = progress.get("rescued", [])
+	for npc in D.NPCS:
+		if not rescued.has(npc):
+			rescued.append(npc)
+	progress.rescued = rescued
+	return progress
+
+
 # ---- 存檔整理 ----
+const COUNT_MAX := 999999999  # 獸骨、木頭這些數字最大到這裡: 手動改成天文數字的存檔, 再加一點就溢位成負數, 下次讀檔整個歸零
 # 存檔讀進來的東西 (raw) 整理成能用的進度: 少的欄位補預設值; 型別不對、名字已經不存在、數字超出範圍的丟掉或拉回來
 # 舊版存檔、手動改過或壞掉的存檔都走這裡, 之後的程式才能放心直接用
 static func clean(raw: Dictionary) -> Dictionary:
 	var p := raw.duplicate()  # 這裡不認得的欄位原樣留著 (之後新加的欄位不會被丟掉)
 	p.merge({"lv": {}, "hero": "獵人", "difficulty": "普通", "map": D.MAP, "jobs": {}, "build": {}}, true)
 	for key in ["bones", "runs", "threat", "wins", "citizens", "wood", "stone"]:
-		p[key] = maxi(0, whole(raw.get(key), 0))
+		p[key] = clampi(whole(raw.get(key), 0), 0, COUNT_MAX)
 	var lv = raw.get("lv")
 	if lv is Dictionary:
 		for id in D.META:
@@ -190,6 +211,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 			if n > 0:
 				p.jobs[job] = n
 	p.codex = codex(raw.get("codex"))
+	if p.rescued.has("藥師") and not p.codex.slain.has(D.CAPTOR):  # 圖鑑上線前就救回藥師的舊存檔: 擄人怪不會再出現, 那一格永遠補不到, 這裡補上 (救到藥師 = 打倒過牠)
+		p.codex.slain[D.CAPTOR] = 1
 	p.best = best(raw.get("best"))
 	p.maps = maps(raw.get("maps"))
 	var built = raw.get("build")  # D-025 提議中: 王城建築的等級
@@ -343,7 +366,7 @@ static func whole(v: Variant, fallback: int) -> int:
 	if v is int:
 		return v
 	if v is float and is_finite(v):
-		return int(v)
+		return int(clampf(v, -9.0e18, 9.0e18))  # 超出整數範圍的 (1e300) 直接轉, 每個平台轉出來不一樣 (有的變最大、有的變負的)
 	return fallback
 
 

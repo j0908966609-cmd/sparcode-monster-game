@@ -11,6 +11,7 @@ const UI := preload("res://view/ui.gd")
 const Codex := preload("res://view/codex.gd")
 const Hud := preload("res://view/hud.gd")
 const Weapons := preload("res://logic/weapons.gd")
+const Units := preload("res://view/units.gd")
 
 
 static func fresh() -> Sim:
@@ -20,7 +21,44 @@ static func fresh() -> Sim:
 	return s
 
 
+# 把一隻怪放在英雄和戰車之間的某個情況下, 走一小步: 回傳 [畫面上牠朝左嗎, 牠實際往左走嗎]
+static func faces(night: bool, kind: String, hero_off: Vector2, down := 0.0, loot := 0) -> Array:
+	var s := fresh()
+	s.night = night
+	s.clock = 30.0
+	s.wave_cd = 999.0
+	s.spawn_cd = 999.0
+	s.weapons = {}
+	var at := s.beast + Vector2(-600, 300)  # 戰車在牠的右上
+	s.hero = at + hero_off
+	s.down = down
+	s.add_enemy(kind, at)
+	var e: Sim.Enemy = s.enemies[-1]
+	e.awake = true
+	e.loot = loot
+	var left: bool = Units.heading(s, e, D.ENEMIES[kind].chase).x < e.pos.x
+	s.step(1.0 / 30.0, Vector2.ZERO)
+	return [left, e.pos.x < at.x, absf(e.pos.x - at.x) > 0.01]
+
+
+static func facing_tests(check: Callable) -> void:
+	# 怪的圖朝哪邊 = 牠實際往哪邊走 (英雄都擺在牠左邊, 戰車在右邊)
+	for c: Array in [
+		["白天不追人的重甲, 英雄比戰車近: 往英雄走", false, "重甲", Vector2(-120, 0), 0.0, 0],
+		["白天的爬行者, 英雄在追的距離外但比戰車近: 往英雄走", false, "爬行者", Vector2(-300, 0), 0.0, 0],
+		["夜晚的飛蝠, 英雄在 300 外: 還是追", true, "飛蝠", Vector2(-300, 0), 0.0, 0],
+		["夜晚的爬行者, 英雄在 300 外: 去咬戰車", true, "爬行者", Vector2(-300, 0), 0.0, 0],
+		["夜晚的爬行者, 英雄很近: 追英雄", true, "爬行者", Vector2(-100, 0), 0.0, 0],
+		["夜晚不追人的重甲, 英雄很近: 去咬戰車", true, "重甲", Vector2(-100, 0), 0.0, 0],
+		["夜晚英雄倒在旁邊: 去咬戰車", true, "爬行者", Vector2(-100, 0), 5.0, 0],
+		["偷到養分的竊食蟲: 往英雄的反方向逃", true, "竊食蟲", Vector2(-100, 0), 0.0, 3],
+	]:
+		var r: Array = faces(c[1], c[2], c[3], c[4], c[5])
+		check.call(r[2] and r[0] == r[1], "怪的朝向: %s (圖朝%s, 實際往%s走%s)" % [c[0], "左" if r[0] else "右", "左" if r[1] else "右", "" if r[2] else ", 沒有動"])
+
+
 static func run(check: Callable) -> void:
+	facing_tests(check)
 	# 新手提示: 照順序、符合條件才講、講過不再講
 	var s := fresh()
 	check.call(Tips.due(s, []) == "移動", "新手提示: 開局先講怎麼移動")
@@ -65,9 +103,55 @@ static func run(check: Callable) -> void:
 	check.call(tips.text() == "", "新手提示: 講完就收起來")
 	tips.step(s, Tips.GAP + 0.1)
 	check.call(tips.showing == "身上養分", "新手提示: 隔一下再講下一句")
+	# 旁邊只有樹或石頭 (crystals 裡有 kind 的) 不講「綠色晶簇」
+	var woods := fresh()
+	woods.crystals = [{"pos": woods.hero + Vector2(60, 0), "hp": 3.0, "kind": "樹"}]
+	check.call(Tips.due(woods, ["移動"]) == "", "新手提示: 旁邊只有樹不講晶簇 (講了「%s」)" % Tips.due(woods, ["移動"]))
+	woods.crystals.append({"pos": woods.hero + Vector2(-60, 0), "hp": D.CRYSTAL_HP})
+	check.call(Tips.due(woods, ["移動"]) == "晶簇", "新手提示: 樹旁邊有真的晶簇照講")
+	# 才剛出現就被快天黑插隊的那句: 不算講過, 之後再講; 已經講了大半的就算講過
+	for shown: float in [1.5, Tips.SHOW - 2.0]:
+		var cut := fresh()
+		cut.crystals = [{"pos": cut.hero + Vector2(60, 0), "hp": D.CRYSTAL_HP}]
+		var said := Tips.new()
+		said.keep = false
+		said.seen = ["移動"]
+		said.step(cut, 2.1)
+		said.step(cut, shown)
+		var first := said.showing
+		cut.clock = 5.0
+		said.step(cut, 0.1)
+		check.call(first == "晶簇" and said.showing == "黃昏" and said.seen.has("晶簇") == (shown > Tips.SHOW * 0.5), "新手提示: 「晶簇」出現 %.1f 秒被快天黑插隊, %s (講過的: %s)" % [shown, "算講過" if shown > Tips.SHOW * 0.5 else "不算講過, 之後再講", said.seen])
+	# 新的一局: 上一局講到一半的那句收掉, 講過的照樣記著
+	tips.showing = "夜晚"
+	tips.left = 6.9
+	var told: Array = tips.seen.duplicate()
+	tips.new_run()
+	check.call(tips.text() == "" and tips.left == 0.0 and tips.seen == told, "新手提示: 新的一局開頭不留上一局講到一半的那句")
 	check.call(tips.take("升級") != "" and tips.take("升級") == "", "新手提示: 第一次升級的那句只給一次")
 	tips.reset()
 	check.call(tips.seen.is_empty() and tips.take("升級") != "", "新手提示: 重置後會重新出現")
+	# 讀寫跟著 game.gd 用的那個存檔 (破解版、測試各用各的), 沒被告知之前不碰玩家的存檔
+	var tip_dir := OS.get_user_data_dir().path_join("_test_tips")
+	DirAccess.make_dir_recursive_absolute(tip_dir)
+	var tip_file := tip_dir.path_join("meta.cfg")
+	var other := ConfigFile.new()
+	other.set_value("meta", "bones", 7)
+	other.set_value("tips", "seen", ["移動"])
+	other.save(tip_file)
+	tips = Tips.new()
+	check.call(tips.seen.is_empty() and tips.path == Tips.SAVE, "新手提示: 建立時不讀檔 (等 game.gd 把舊存檔搬好再讀)")
+	tips.read(tip_file)
+	check.call(tips.seen == ["移動"], "新手提示: 從指定的存檔讀講過哪些 %s" % [tips.seen])
+	tips.seen.append("夜晚")
+	tips.save()
+	other = ConfigFile.new()
+	other.load(tip_file)
+	check.call(other.get_value("tips", "seen", []) == ["移動", "夜晚"] and other.get_value("meta", "bones", 0) == 7, "新手提示: 寫回同一個存檔, 其他段落留著")
+	tips.read(tip_dir.path_join("沒有這個.cfg"))
+	check.call(tips.seen.is_empty(), "新手提示: 換到沒有的存檔就當成都沒講過")
+	DirAccess.remove_absolute(tip_file)
+	DirAccess.remove_absolute(tip_dir)
 
 	# 升級卡片
 	s = fresh()
@@ -83,6 +167,20 @@ static func run(check: Callable) -> void:
 	check.call(Cards.pick_info(s, "力量", "2", seen).tag == "新被動" and not Cards.pick_info(s, "力量", "2", seen).first, "升級卡片: 以前拿過、這局還沒拿的照舊標「新被動」")
 	check.call(not Cards.pick_info(s, "急速", "2").first and Cards.pick_info(s, "急速", "2", seen).first, "升級卡片: 沒給圖鑑就不標第一次")
 	check.call(not Cards.pick_info(s, "飛刀", "1", Meta.codex({})).first, "升級卡片: 這局已經有的武器不標第一次")
+	# 被動欄滿了、進化要的那個被動拿不到: 不要再叫人去配
+	var full := Sim.new()
+	full.reset(3)
+	full.weapons = {"飛刀": 3}
+	var pair: String = D.EVOLVE_WITH["飛刀"]
+	check.call(Cards.pair_note(full, "飛刀")[0] == "配〈%s〉可以進化" % pair and (Menu.evolve_line(full, "飛刀")[0] as String).contains("拿被動〈%s〉" % pair), "進化提示: 被動欄還有空位時, 叫人去拿配對的被動")
+	for p: String in D.PASSIVES:
+		if p != pair and full.passives.size() < D.PASSIVE_SLOTS:
+			full.passives[p] = 1
+	check.call(full.passives.size() == D.PASSIVE_SLOTS and Cards.pair_note(full, "飛刀")[0] == "被動欄滿了，這局不能進化", "進化提示: 被動欄滿了, 卡片不再寫「配〈%s〉可以進化」 (%s)" % [pair, Cards.pair_note(full, "飛刀")[0]])
+	check.call((Menu.evolve_line(full, "飛刀")[0] as String).begins_with("被動欄滿了"), "進化提示: 被動欄滿了, 暫停頁不再叫人去拿拿不到的被動 (%s)" % Menu.evolve_line(full, "飛刀")[0])
+	full.passives.erase(full.passives.keys()[0])
+	full.passives[pair] = 1
+	check.call(Cards.pair_note(full, "飛刀")[0] == "升到滿級就能進化", "進化提示: 已經有配對的被動, 照舊寫升到滿級")
 	s.weapons["飛刀"] = D.WEAPON_MAX_LV - 1
 	check.call(Cards.pick_info(s, "飛刀", "1").tag.ends_with("滿級"), "升級卡片: 升到滿級會寫滿級")
 	s.towers.append(t)

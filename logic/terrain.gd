@@ -7,10 +7,14 @@ const Hero := preload("res://logic/hero.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
 
+const GROW_PAST := 1900.0  # 離跑最前面的英雄這麼遠才長, 和晶簇一樣 (logic/gather.gd): 英雄跑在戰車前面很遠時, 才不會在畫面裡憑空冒出來
+
+
 # 沿著巨獸的路往前長泥沼, 太後面的丟掉 (清單一直很短, 每幀查很便宜)
 static func grow(s: Sim) -> void:
+	var ahead := maxf(s.beast.x + 1600, s.lead_x() + GROW_PAST)
 	if D.MAPS[s.map].get("vents", false):
-		while s.vent_x < s.beast.x + 1600:
+		while s.vent_x < ahead:
 			s.vent_x += s.rng.randf_range(D.VENT_GAP * 0.6, D.VENT_GAP * 1.4)
 			var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 			s.vents.append(Vector2(s.vent_x, s.beast.y + side * s.rng.randf_range(D.VENT_REACH + 140.0, 600.0)))  # 不壓在巨獸的路上
@@ -18,7 +22,7 @@ static func grow(s: Sim) -> void:
 			s.vents.pop_front()
 	if not D.MAPS[s.map].mud:
 		return
-	while s.mud_x < s.beast.x + 1600:
+	while s.mud_x < ahead:
 		s.mud_x += s.rng.randf_range(D.MUD_GAP * 0.6, D.MUD_GAP * 1.4)
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 		s.mud.append(Vector2(s.mud_x, s.beast.y + side * s.rng.randf_range(D.MUD_REACH + 40.0, 600.0)))  # 不壓在巨獸的路上
@@ -58,11 +62,46 @@ static func burn(s: Sim, delta: float) -> void:
 		s.swap(p)
 	for e in s.enemies.duplicate():
 		if on_vent(s, e.pos) and not Enemies.is_boss(e.kind):
-			Enemies.hurt(s, e, D.VENT_FOE * delta)
+			Enemies.hurt(s, e, D.VENT_FOE * delta, null, true)
 
 
 static func on_vent(s: Sim, at: Vector2) -> bool:
 	for v in s.vents:
 		if at.distance_squared_to(v) < D.VENT_REACH * D.VENT_REACH:
+			return true
+	return false
+
+
+# 王國平原的河、湖在哪 (view/ground.gd 照這個畫圖)。凱昀 12/15: 可以砍的樹、敲的石頭不要長在水上
+# 離 x 最近的那條河: [第幾條, 中心 x]
+static func river_at(x: float) -> Array:
+	var n := roundi((x - D.RIVER_AT) / D.RIVER_EVERY)
+	return [n, n * D.RIVER_EVERY + D.RIVER_AT]
+
+
+# 沿著路第 cx 格的湖: [第幾張, 中心]; 這格沒有湖或太靠近河回傳 [] (road: 路中間的 y)
+static func lake(cx: int, road: float) -> Array:
+	var h := absi(hash(Vector2i(cx, 5)))
+	if h % 100 >= D.LAKE_CHANCE:
+		return []
+	var k := mini(h / 100 % 11, D.LAKE_SIZES.size() - 1) if h / 7 % 3 != 0 else h / 100 % 4  # 大的湖多一點, 也有小水塘
+	var size: Vector2 = D.LAKE_SIZES[k]
+	var side := 1.0 if h / 13 % 2 == 0 else -1.0
+	var at := Vector2((cx + 0.3 + 0.4 * float(h / 1100 % 97) / 97.0) * D.LAKE_GAP, road + side * (D.LAKE_ROAD + size.y / 2.0 + 90.0 * float(h / 9700 % 89) / 89.0)).round()
+	if absf(at.x - river_at(at.x)[1]) < size.x / 2.0 + D.RIVER_HALF + 60.0:
+		return []
+	return [k, at]
+
+
+# at 離河、湖 margin 以內 (河看整條的寬度、湖看橢圓: 比圖上真的水寬一點, 寧可多讓開)
+static func wet(s: Sim, at: Vector2, margin := 40.0) -> bool:
+	if s.map != D.WATER_MAP:
+		return false
+	if absf(at.x - river_at(at.x)[1]) < D.RIVER_HALF + margin:
+		return true
+	var c := floori(at.x / D.LAKE_GAP)
+	for dx in [-1, 0, 1]:
+		var l := lake(c + dx, s.beast.y + D.ROAD_MID)
+		if not l.is_empty() and ((at - (l[1] as Vector2)) / ((D.LAKE_SIZES[l[0]] as Vector2) / 2.0 + Vector2(margin, margin))).length() < 1.0:
 			return true
 	return false

@@ -1,0 +1,89 @@
+{
+  "name": "hero_warrior",
+  "width": 320,
+  "height": 48,
+  "frames": 10,
+  "source_sha256": "d3f1c1dd5a800dabe8caf3b9677c398577dffb17eaa3a07366beb07b6114cd25",
+  "pixel_sha256": "c72c1ea6ab582fc3c8fc11c0815e551628b014b7b2355abeca3745c3dd329727",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      1,
+      0,
+      30,
+      48
+    ],
+    [
+      1,
+      0,
+      30,
+      48
+    ],
+    [
+      1,
+      0,
+      31,
+      48
+    ],
+    [
+      2,
+      0,
+      29,
+      48
+    ],
+    [
+      2,
+      0,
+      30,
+      48
+    ],
+    [
+      1,
+      0,
+      30,
+      48
+    ],
+    [
+      1,
+      0,
+      30,
+      48
+    ],
+    [
+      2,
+      0,
+      30,
+      48
+    ],
+    [
+      2,
+      0,
+      29,
+      48
+    ],
+    [
+      0,
+      20,
+      32,
+      48
+    ]
+  ],
+  "cycle_changed_pixels": [
+    692,
+    734,
+    632,
+    781,
+    662,
+    704,
+    694,
+    792
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Character sprite of a sturdy warrior in heavy dented plate and fur, a big hand axe in one hand. The top of the head and the shoulders are visible, the body faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 10 poses of the same character side by side in 10 equal columns, left to right: standing idle, walk 1 to walk 8, knocked down lying on the ground. Columns 2 to 9 are the walk cycle. This is a smooth looping walk cycle, in columns 2 to 9: 1 contact (front foot just touching the ground), 2 down (body at its lowest), 3 passing (legs crossing), 4 up (body at its highest), 5 contact with the other foot in front, 6 down, 7 passing, 8 up, and then it loops back to 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels: keep shapes big and readable, every detail at least one twentieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nUse attached old 6-cell sheet ONLY as character appearance reference. Output a NEW single-row 10-cell sheet: idle, EIGHT genuinely distinct consecutive walk poses, prone. Exact equal-width columns, all feet same baseline, same body scale. Do not repeat the old 4-frame cycle. Keep every sprite within its own cell and a clean magenta gutter. Widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-cff19e80-627e-444f-820b-6222f7635990.png",
+  "reference": "art_drafts/codex_v2_2026-12-11/raw/hero_warrior.png",
+  "reference_sha256": "2493132e2f6dc248394068b2aad73b205f2b248cf6dee025ef5f2d8ffb278239"
+}

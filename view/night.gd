@@ -7,15 +7,18 @@ const Game := preload("res://game.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Sprites := preload("res://view/sprites.gd")
 
-const BEAST_LIGHT := 400.0  # 巨獸身邊亮的範圍 (世界座標的距離)
-const HERO_LIGHT := 210.0
+const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一點、照在地上壓扁 (BEAST_FLAT)、顏色淡一點  # 巨獸身邊亮的範圍 (世界座標的距離)
+const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
+const HERO_POWER := 0.7
+const BEAST_FLAT := 0.6
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
-const LIGHTS := 16  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的幾個晶簇
+const CRYSTAL_FLAT := 0.45  # 12/15: 晶簇的光照在地上, 壓扁成橢圓 (原本是一個圓圈)
+const LIGHTS := 24  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的晶簇、火裂縫 (shader 的陣列就是 24 格; 原本 16: 4 人時晶簇分不到光, 有爆炸時還會一閃一閃)
 const SPLIT_LIGHTS := 24  # 2 人分割畫面: 兩個畫面各算各的光, 一個最多 12 個
 const FLASHES := 6  # 同時最多幾個爆炸、命中的閃光 (一個畫面)
 # 光的顏色: 巨獸的燈籠偏橘、英雄偏暖白、晶簇綠; 爆炸照特效的顏色 (火是橘、冰是藍)
-const BEAST_TINT := Color(1.0, 0.66, 0.34)
-const HERO_TINT := Color(1.0, 0.8, 0.52)  # 凱昀 12/15: 英雄提油燈 (view/units.gd lantern), 光偏暖黃
+const BEAST_TINT := Color(1.0, 0.8, 0.58)
+const HERO_TINT := Color(1.0, 0.9, 0.74)  # 英雄提油燈 (view/units.gd lantern); 凱昀 12/15 太黃 -> 偏暖白
 const VENT_TINT := Color(1.0, 0.45, 0.18)  # 火裂縫的光
 const CRYSTAL_TINT := Color(0.45, 1.0, 0.6)
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
@@ -33,11 +36,13 @@ uniform float reach[24];
 uniform float power[24];
 uniform float side[24];
 uniform vec3 tints[24];
+uniform float squash[24];  // 光照在地上壓扁多少 (1 = 圓的; 晶簇 0.45: 照在地面上的一片橢圓)
 uniform float split = 0.0;
 uniform vec2 normal = vec2(1.0, 0.0);
 // 白天的光影 (凱昀 12/12: 光影做到極致): 雲影在地上慢慢飄過、左上來的暖色陽光、四個角暗一點
 uniform float sun = 0.0;  // 0 不畫 ～ 1 大白天
 uniform vec2 cam = vec2(0.0);  // 螢幕左上角在世界的哪裡 (雲影跟著地面走, 不是黏在螢幕上)
+uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面: 2P 那一側用 2P 鏡頭的左上角 (12/15 試玩: 原本兩側都用 1P 的, 2P 那邊的雲影跟著 1P 跑)
 uniform float zoom = 1.0;
 
 float hash21(vec2 q) {
@@ -65,13 +70,15 @@ void fragment() {
 			continue;
 		}
 		vec2 off = p - lights[i];
+		off.y /= max(squash[i], 0.05);
 		float r = reach[i];
 		float d2 = dot(off, off);
 		if (d2 >= r * r) {  // 照不到這裡: 後面都不用算 (大部分的像素只在一兩盞燈的範圍裡)
 			continue;
 		}
 		float d = sqrt(d2);
-		float f = power[i] * (1.0 - smoothstep(r * 0.35, r, d));
+		float q = 1.0 - (d / r) * (d / r);  // 12/19: 光從中心順順地淡出去 (原本中間一塊平的、邊緣才收, 看起來像貼上去的黃圓)
+		float f = power[i] * q * q;
 		lit = max(lit, f);
 		warm += tints[i] * f;
 		weight += f;
@@ -79,12 +86,13 @@ void fragment() {
 		halo = max(halo, power[i] * h * h);
 	}
 	vec3 light_col = weight > 0.0 ? warm / weight : vec3(1.0);
+	light_col = mix(light_col, vec3(1.0, 0.96, 0.86), clamp(halo, 0.0, 1.0) * 0.55);  // 光源正中心偏白, 往外才是燈的顏色: 有「在發光」的感覺
 	float edge = smoothstep(0.5, 1.0, length(UV - 0.5) * 1.5);
 	// 四層由下往上疊: 傍晚的橘、夜晚的暗 (偏冷)、光源染上的顏色和光暈、天亮的光
 	vec3 col = vec3(1.0, 0.4, 0.1);
 	float a = dusk * (0.26 + 0.1 * UV.y);
 	float night = clamp(dark * mix(0.72, 0.08, lit) + dark * edge * 0.1, 0.0, 0.9);
-	vec3 tint = mix(vec3(0.02, 0.03, 0.13), vec3(0.09, 0.02, 0.16), edge);
+	vec3 tint = mix(vec3(0.03, 0.06, 0.18), vec3(0.09, 0.02, 0.16), edge);  // 12/19: 中間偏月光的冷藍, 邊緣才是黑潮的紫
 	float both = night + a * (1.0 - night);
 	col = mix(col, tint, night / max(both, 0.0001));
 	a = both;
@@ -96,7 +104,7 @@ void fragment() {
 	both = glow + a * (1.0 - glow);
 	col = mix(col, vec3(1.0, 0.93, 0.68), glow / max(both, 0.0001));
 	if (sun > 0.0) {  // 疊在最上面, 晚上 (sun 變 0) 就沒有
-		vec2 w = floor(cam + p / zoom);  // 這個像素在世界的哪個像素格: 光斑、雲影跟著地面走, 一格一格的
+		vec2 w = floor((split > 0.0 && mine > 0.0 ? cam2 : cam) + p / zoom);  // 這個像素在世界的哪個像素格: 光斑、雲影跟著地面走, 一格一格的
 		// 陽光從左上斜斜照下來 (和影子同一個方向 SUN): 沿著光的方向是一道一道的光束, 慢慢飄動
 		vec2 across = vec2(-0.45, 0.89);
 		float beam = noise(vec2(dot(w, across) / 150.0 + TIME * 0.04, 0.5)) * 0.7 + noise(vec2(dot(w, across) / 55.0 - TIME * 0.03, 3.5)) * 0.3;
@@ -139,14 +147,29 @@ static func setup(shade: ColorRect) -> void:
 	glow_mat.shader = glow
 	sunlight.material = glow_mat
 	shade.add_child(sunlight)
+	moonlight = ColorRect.new()
+	moonlight.set_anchors_preset(Control.PRESET_FULL_RECT)
+	moonlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var moon_shader := Shader.new()
+	moon_shader.code = MOON_CODE
+	var moon_mat := ShaderMaterial.new()
+	moon_mat.shader = moon_shader
+	moonlight.material = moon_mat
+	shade.add_child(moonlight)
 
 
 static var sunlight: ColorRect
-const SUN_CODE := """
+static var moonlight: ColorRect
+# 夜晚的月光 (凱昀 12/19: 光影細節做到極致): 和白天的陽光同一套做法, 方向反過來 (月亮在右上), 顏色冷藍、淡很多:
+# 一道一道穿過樹梢的月光束、雲影底下沒有月光、地上細碎的月光斑、畫面下半飄著的低低一層夜霧
+const MOON_CODE := """
 shader_type canvas_item;
 render_mode blend_add;
-uniform float sun = 0.0;
+uniform float moon = 0.0;
 uniform vec2 cam = vec2(0.0);
+uniform vec2 cam2 = vec2(0.0);
+uniform float split = 0.0;
+uniform vec2 normal = vec2(1.0, 0.0);
 uniform float zoom = 1.0;
 uniform vec2 view_size = vec2(1280.0, 800.0);
 
@@ -163,7 +186,48 @@ float noise(vec2 q) {
 
 
 void fragment() {
-	vec2 w = floor(cam + UV * view_size / zoom);
+	vec2 p = UV * view_size;
+	vec2 w = floor((split > 0.0 && dot(p - view_size * 0.5, normal) >= 0.0 ? cam2 : cam) + p / zoom);
+	vec2 across = vec2(0.45, 0.89);  // 月亮在右上: 光束的方向和陽光相反
+	float beam = noise(vec2(dot(w, across) / 190.0 + TIME * 0.02, 2.5)) * 0.7 + noise(vec2(dot(w, across) / 70.0 - TIME * 0.015, 7.5)) * 0.3;
+	beam = smoothstep(0.52, 0.85, beam);
+	float n = noise(w / 700.0 + vec2(TIME * 0.012, -TIME * 0.005)) * 0.65 + noise(w / 280.0 + vec2(-TIME * 0.02, TIME * 0.008)) * 0.35;
+	float clear = 1.0 - smoothstep(0.5, 0.78, n) * 0.85;  // 雲影底下月光暗下去
+	float pool = 1.0 - smoothstep(0.0, 0.75, length((UV - vec2(0.62, 0.38)) * vec2(1.1, 1.0)));  // 畫面中間偏右上一大圈冷光
+	float dapple = smoothstep(0.24, 0.08, noise(w / 34.0 + vec2(-TIME * 0.03, TIME * 0.015)));
+	float m = noise(w / 230.0 + vec2(TIME * 0.02, TIME * 0.006)) * 0.6 + noise(w / 95.0 + vec2(-TIME * 0.03, TIME * 0.01)) * 0.4;
+	float mist = smoothstep(0.3, 0.95, m) * (0.3 + 0.7 * UV.y);  // 夜霧: 越靠畫面下面越濃
+	float light = (beam * 0.19 + pool * 0.08 + dapple * beam * 0.12) * clear;
+	vec3 col = vec3(0.40, 0.56, 1.0) * light + vec3(0.30, 0.40, 0.66) * mist * 0.075;
+	COLOR = vec4(col * moon, 1.0);
+}
+"""
+const SUN_CODE := """
+shader_type canvas_item;
+render_mode blend_add;
+uniform float sun = 0.0;
+uniform vec2 cam = vec2(0.0);
+uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面時 2P 那一側用的 (同上面的夜色)
+uniform float split = 0.0;
+uniform vec2 normal = vec2(1.0, 0.0);
+uniform float zoom = 1.0;
+uniform vec2 view_size = vec2(1280.0, 800.0);
+
+float hash21(vec2 q) {
+	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+
+void fragment() {
+	vec2 p = UV * view_size;
+	vec2 w = floor((split > 0.0 && dot(p - view_size * 0.5, normal) >= 0.0 ? cam2 : cam) + p / zoom);
 	vec2 across = vec2(-0.45, 0.89);  // 和光的方向垂直: 光束沿著光的方向拉長
 	float beam = noise(vec2(dot(w, across) / 150.0 + TIME * 0.04, 0.5)) * 0.7 + noise(vec2(dot(w, across) / 55.0 - TIME * 0.03, 3.5)) * 0.3;
 	beam = smoothstep(0.5, 0.82, beam);
@@ -214,6 +278,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	var power := PackedFloat32Array()
 	var side := PackedFloat32Array()
 	var tints := PackedVector3Array()
+	var flat := PackedFloat32Array()
 	var flashes := flashes_of(g.fx)
 	var flicker := 0.3  # 不閃 (原本 0.55 上下 0.1)
 	var parts := g.split.sights(g)  # 平常一塊; 2 人分割畫面時左右各一塊, 各算各的光 (view/split.gd)
@@ -237,9 +302,10 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 			if whole or area.grow(far).has_point(here):  # 分割時不在這一半的不用佔位子
 				at.append(here)
 				reach.append(far)
-				power.append(1.0)
+				power.append(1.0 if j == 0 else HERO_POWER)
 				side.append(tag)
 				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
+				flat.append(BEAST_FLAT if j == 0 else 1.0)
 		var used := 0
 		for f: Array in flashes:  # 爆炸、砲彈落地: 短短亮一下, 把周圍照成特效的顏色
 			if used >= FLASHES or at.size() >= room:
@@ -252,6 +318,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				power.append(f[2])
 				side.append(tag)
 				tints.append(vec(f[3]))
+				flat.append(1.0)
 				used += 1
 		var vent := Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 		var vent_far := D.VENT_REACH * (2.6 if vent == "on" else 1.8) * zoom
@@ -265,35 +332,55 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				power.append(1.0 if vent == "on" else 0.55 if vent == "warn" else 0.3)
 				side.append(tag)
 				tints.append(vec(VENT_TINT))
-		var screen := area.grow(CRYSTAL_LIGHT * zoom)
+				flat.append(1.0)
+		var screen := area.grow(CRYSTAL_LIGHT * 1.5 * zoom)
 		for c in sim.crystals:
 			if at.size() >= room:
 				break
 			if c.has("kind"):  # 樹和石頭不發光
 				continue
-			var spot: Vector2 = to_screen * (c.pos as Vector2)
+			var spot: Vector2 = to_screen * ((c.pos as Vector2) + Vector2(0, 16))  # 光的中心在晶簇腳下, 照在地上
 			if screen.has_point(spot):
+				var phase: float = c.pos.x * 0.013 + c.pos.y * 0.007  # 和 view/items.gd glow_of 同一個節奏: 晶簇亮的時候地上也亮
 				at.append(spot)
-				reach.append(CRYSTAL_LIGHT * zoom)
-				power.append(flicker)
+				reach.append(CRYSTAL_LIGHT * 1.5 * zoom)
+				power.append(flicker + 0.12 * (0.5 + 0.5 * sin(now * 1.6 + phase * 6.0)))
 				side.append(tag)
 				tints.append(vec(CRYSTAL_TINT))
+				flat.append(CRYSTAL_FLAT)
 	var count := at.size()
 	at.resize(SPLIT_LIGHTS)
 	reach.resize(SPLIT_LIGHTS)
 	power.resize(SPLIT_LIGHTS)
 	side.resize(SPLIT_LIGHTS)
 	tints.resize(SPLIT_LIGHTS)
+	flat.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("sun", sun)
+	var corner2: Vector2 = g.split.cam.position + g.split.cam.offset - shade.size / 2.0 / zoom  # 2P 畫面左上角在世界的哪裡 (分割時才用)
 	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
 	if glow_mat != null:
 		sunlight.visible = sun > 0.0
 		glow_mat.set_shader_parameter("sun", sun)
 		glow_mat.set_shader_parameter("zoom", zoom)
 		glow_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+		glow_mat.set_shader_parameter("cam2", corner2)
+		glow_mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
+		glow_mat.set_shader_parameter("normal", g.split.toward())
 		glow_mat.set_shader_parameter("view_size", shade.size)
+	if moonlight != null:
+		var moon_mat := moonlight.material as ShaderMaterial
+		var moon: float = light[0] if g.started and Sprites.on else 0.0
+		moonlight.visible = moon > 0.0
+		moon_mat.set_shader_parameter("moon", moon)
+		moon_mat.set_shader_parameter("zoom", zoom)
+		moon_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+		moon_mat.set_shader_parameter("cam2", corner2)
+		moon_mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
+		moon_mat.set_shader_parameter("normal", g.split.toward())
+		moon_mat.set_shader_parameter("view_size", shade.size)
 	mat.set_shader_parameter("zoom", zoom)
 	mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+	mat.set_shader_parameter("cam2", corner2)
 	mat.set_shader_parameter("dark", light[0])
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
@@ -304,6 +391,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	mat.set_shader_parameter("power", power)
 	mat.set_shader_parameter("side", side)
 	mat.set_shader_parameter("tints", tints)
+	mat.set_shader_parameter("squash", flat)
 	mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
 	mat.set_shader_parameter("normal", g.split.toward())
 
@@ -316,7 +404,7 @@ static func vec(c: Color) -> Vector3:
 # 正在爆開的大特效 (view/fx.gd 的 rings: 砲彈、隕石、火環、自爆蟲...), 越新越亮。回傳 [[位置, 範圍, 亮度, 顏色], ...], 最亮的在前面
 static func flashes_of(fx) -> Array:
 	var out := []
-	if fx == null:
+	if fx == null or fx.host != null and fx.host.settings.calm:  # 設定「減少閃光」: 爆炸不照亮周圍
 		return out
 	for r in fx.rings:
 		if r.age < 0.0 or r.life <= 0.0 or r.r < 24.0:

@@ -47,6 +47,7 @@ static func world(g: Game) -> void:
 	var sim := g.sim
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
+	tall.clear()
 	Units.begin(now)
 	Units.lamp = sim.beast
 	Units.dark = Night.dark_now
@@ -64,6 +65,7 @@ static func world(g: Game) -> void:
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	Items.crystals(g, now, seen)
 	g.fx.zones(g, now)  # 毒池
+	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
 	Items.orbs(g, now, small)
@@ -74,27 +76,145 @@ static func world(g: Game) -> void:
 			npc(g, site, now)
 	for p in sim.pickups:
 		Items.pickup(g, p, now)
-	Units.enemies(g, seen)  # 怪 (view/units.gd)
+	depth(g, now, seen)  # 怪、英雄、樹和建築照腳底排前後; 人被擋住時擋住的那一圈變半透明
 	for b in sim.bolts:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
-	hero(g, now)
-	if g.sim.party() > 1:  # D-019 提議中: 隊友借用同一個畫法, 頭上標 1P～4P
-		var face := g.face_left
-		for who in range(1, g.sim.party()):
-			g.face_left = g.mate_face[who - 1]
-			g.sim.swap(who)
-			hero(g, now)
-			g.sim.swap(who)
-		g.face_left = face
-		for who in g.sim.party():
-			g.sim.swap(who)
-			if g.sim.down <= 0.0:
+	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
+		g.sim.swap(who)
+		if g.sim.down <= 0.0:
+			bar(g, g.sim.hero + Vector2(0, -30), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
+			if g.sim.party() > 1:
 				UI.outlined(g, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
-			g.sim.swap(who)
+		g.sim.swap(who)
 	fx(g)
-	Weather.draw(g, sim.map, now, Rect2(g.camera.position + g.camera.offset - half, half * 2.0), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光
+	Weather.draw(g, sim.map, now, Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
+
+
+# 圖在畫面上佔的方框
+static func box_of(img: Dictionary, at: Vector2) -> Rect2:
+	var size := Sprites.dims(img)
+	return Rect2((at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round(), size)
+
+
+# 戰車後面、和戰車疊在一起的高東西 (路邊可以砍的樹) 先畫, 不然會蓋到戰車上 (英雄站在車上蓋塔, 戰車不和人排前後)
+static func behind_wagon(g: Game) -> void:
+	var sim := g.sim
+	var wagon: Rect2 = D.WAGON_BODY[sim.wagon_lv].grow_individual(0, 110, 0, 0).merge(D.CART_BODY)  # 往上多算塔和巨獸的高度
+	wagon.position += sim.beast
+	for k in tall.keys():
+		var t: Array = tall[k]
+		if t[0] < wagon.end.y and box_of(t[2], t[1]).intersects(wagon):
+			put_tall(g, t, [])
+			tall.erase(k)
+
+
+# 怪、英雄 (和隊友)、樹、建築照腳底由上往下畫: 腳底在上面的先畫, 被下面的蓋住。
+# 怪很多: 沒有站在任何高東西旁邊的怪照原本一次畫完 (和樹沒有前後問題), 只有樹旁邊的才拿出來一起排
+static func depth(g: Game, now: float, seen: Rect2) -> void:
+	var sim := g.sim
+	var cells := {}  # 格子 -> 這一格裡有高東西
+	var order: Array = []  # [腳底的 y, 種類 (0 高東西、1 怪、2 英雄), 東西]
+	for t: Array in tall.values():
+		var r := box_of(t[2], t[1])
+		if not r.intersects(seen):
+			continue
+		order.append([t[0], 0, t])
+		r = r.grow(48.0)  # 怪的中心在樹的方框外, 圖還是會疊到樹腳
+		for cx in range(floori(r.position.x / NEAR_CELL), floori(r.end.x / NEAR_CELL) + 1):
+			for cy in range(floori(r.position.y / NEAR_CELL), floori(r.end.y / NEAR_CELL) + 1):
+				cells[Vector2i(cx, cy)] = true
+	var later := {}
+	for e in sim.enemies:
+		if cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
+			later[e] = true
+			order.append([Units.feet_y(e), 1, e])
+	Units.enemies(g, seen, later)
+	for who in sim.party():
+		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
+		order.append([at.y + HERO_FEET, 2, who])
+	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
+	var drawn: Array[Vector2] = []  # 已經畫好的英雄 (被後面才畫的高東西擋住時要挖一圈)
+	var face := g.face_left
+	for o: Array in order:
+		match o[1]:
+			0:
+				var t: Array = o[2]
+				put_tall(g, t, holes_for(box_of(t[2], t[1]), drawn))
+			1:
+				Units.enemy(g, o[2], seen)
+			2:
+				var who: int = o[2]
+				if who > 0:
+					g.face_left = g.mate_face[who - 1]
+					sim.swap(who)
+				Units.hero_n = who  # 照前後順序畫, 不是照 1P、2P 的順序: 告訴它現在畫的是第幾位 (各自的走路步伐)
+				hero(g, now)
+				if sim.down <= 0.0:
+					drawn.append(sim.hero)
+				if who > 0:
+					sim.swap(who)
+					g.face_left = face
+
+
+# 已經畫好的英雄裡, 哪些被這個方框 (後畫的高東西) 擋到: 回傳每一位要挖洞的圓心
+static func holes_for(r: Rect2, heroes: Array[Vector2]) -> Array[Vector2]:
+	var holes: Array[Vector2] = []
+	for p in heroes:
+		if r.intersects(Rect2(p + HERO_BOX.position, HERO_BOX.size)):
+			holes.append(p + Vector2(0, HERO_BOX.position.y + HERO_BOX.size.y / 2.0))
+	return holes
+
+
+# 畫一個高東西; holes: 被它擋住的英雄在哪裡, 每個英雄周圍挖一圈半透明 (一排一排照圖的像素畫, 圈的邊是一格一格的像素)
+static func put_tall(g: Game, t: Array, holes: Array[Vector2]) -> void:
+	see_through(g, t[2], t[1], t[3], holes)
+	var after: Callable = t[4]
+	if after.is_valid():
+		after.call()
+
+
+static func see_through(g: Game, img: Dictionary, at: Vector2, tint: Color, holes: Array[Vector2]) -> void:
+	if holes.is_empty() or img.is_empty() or not Sprites.textures.has(img.sheet):
+		Sprites.put(g, img, at, false, tint)
+		return
+	var r := box_of(img, at)
+	var src := Sprites.region(img)
+	var k := r.size / src.size  # 圖的一格在畫面上多大
+	var tex: Texture2D = Sprites.textures[img.sheet]
+	var color: Color = tint * img.get("tint", Color.WHITE)
+	var faint := Color(color, color.a * SEE_THROUGH)
+	var w := int(src.size.x)
+	var rows := int(src.size.y)
+	var y := 0
+	while y < rows:
+		var mid := r.position.y + (y + 0.5) * k.y
+		var cuts: Array = []
+		for h in holes:
+			var dy := mid - h.y
+			if absf(dy) < HOLE_R:
+				var half := sqrt(HOLE_R * HOLE_R - dy * dy)
+				cuts.append([clampi(roundi((h.x - half - r.position.x) / k.x), 0, w), clampi(roundi((h.x + half - r.position.x) / k.x), 0, w)])
+		if cuts.is_empty():  # 這一排沒有挖到: 往下連著幾排沒挖到的一起畫
+			var end := y + 1
+			while end < rows and not holes.any(func(h: Vector2) -> bool: return absf(r.position.y + (end + 0.5) * k.y - h.y) < HOLE_R):
+				end += 1
+			g.draw_texture_rect_region(tex, Rect2(r.position.x, r.position.y + y * k.y, r.size.x, (end - y) * k.y), Rect2(src.position.x, src.position.y + y, w, end - y), color)
+			y = end
+			continue
+		cuts.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var x := 0
+		for c: Array in cuts:
+			var from: int = maxi(c[0], x)
+			if from > x:
+				g.draw_texture_rect_region(tex, Rect2(r.position.x + x * k.x, r.position.y + y * k.y, (from - x) * k.x, k.y), Rect2(src.position.x + x, src.position.y + y, from - x, 1), color)
+			if c[1] > from:
+				g.draw_texture_rect_region(tex, Rect2(r.position.x + from * k.x, r.position.y + y * k.y, (c[1] - from) * k.x, k.y), Rect2(src.position.x + from, src.position.y + y, c[1] - from, 1), faint)
+			x = maxi(x, c[1])
+		if x < w:
+			g.draw_texture_rect_region(tex, Rect2(r.position.x + x * k.x, r.position.y + y * k.y, (w - x) * k.x, k.y), Rect2(src.position.x + x, src.position.y + y, w - x, 1), color)
+		y += 1
 
 
 # D-029 提議中: 野外的破屋 (遊民、獵戶) 和牢籠 (士兵、老兵)。還關著時畫屋子或籠子和救援進度圈, 救出來後只畫人跟著走
@@ -103,11 +223,11 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
 	if t.state == "follow":
 		Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
-		if not who.is_empty():  # 凱昀 12/15: 跟著走時照走過的距離換走路的 4 格、一步一跳 (原本只有第一格上下抖 1 像素)
+		if not who.is_empty():  # 凱昀 12/15: 跟著走時照走過的距離換走路的格子、一步一跳 (原本只有第一格上下抖 1 像素); 八格版一步換兩格
 			var walk := Units.walked_by("npc%d" % Units.npc_n, at, Units.npc_n * 40.0)
 			Units.npc_n += 1
 			var step: float = walk[0] * 0.052
-			Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * 2.0) if walk[1] else 0)
+			Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
 		else:
 			g.draw_circle(at, 10, Color("7fe0ff"))
 		UI.outlined(g, at + Vector2(-40, -26), t.who, UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
@@ -144,6 +264,12 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 # 小的 (草、裝飾) 和它們的影子先畫, 大的 (樹、地標、建築) 的影子再蓋上去 (影子裡的草會變暗), 最後大的照腳底由上往下畫
 static var smalls: Array = []  # [腳底的 y, 位置, 圖, 顏色, 種類]
 static var bigs: Array = []
+static var tall := {}  # 這一幀要和人、怪照腳底排前後的高東西 (樹、建築、路邊可以砍的樹): 名字 -> [腳底的 y, 位置, 圖, 顏色, 畫完圖之後再畫的東西 (血條、字)]
+const SEE_THROUGH := 0.3  # 人被樹、建築擋住時, 擋住的那一圈剩幾成不透明
+const HOLE_R := 30.0  # 那一圈多大 (半徑)
+const HERO_BOX := Rect2(-16, -30, 32, 48)  # 英雄的圖大約佔哪裡 (相對英雄的位置): 和這一塊重疊才算被擋住
+const HERO_FEET := 16.0  # 英雄腳底在位置下面多少 (和腳下的記號同一處)
+const NEAR_CELL := 128.0  # 找「站在樹旁邊的怪」用的格子
 static var taken := {}  # 格子 -> 這一格裡已經放的東西的範圍
 const SPOT_CELL := 64
 enum { FLAT, ITEM, TREE }  # FLAT: 舊素材的裝飾, 沒有影子; TREE: 森林的樹 (腳下淡影 + 小草)
@@ -184,7 +310,21 @@ static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, 
 	if not room(r):
 		return
 	take(r)
-	list.append([Sprites.foot(img, at), at, img, tint, kind])
+	list.append(stand(g_now, Sprites.foot(img, at), at, img) if kind == TREE else [Sprites.foot(img, at), at, img, tint, kind])
+
+
+# 森林的樹 (凱昀 12/15 提議中: 都能砍): 記進 sim.woods 讓模擬知道哪裡有樹; 砍倒的畫樹樁, 範圍照原本的樹佔, 旁邊的東西不會重排
+const STUMP := {"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1}
+static var g_now: Game
+
+
+static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
+	var k := Vector2i(at)
+	if g.sim.cut.get(k, 1.0) <= 0.0:
+		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
+		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
+	g.sim.woods[k] = at
+	return [foot, at, img, Color.WHITE, TREE]
 
 
 # 凱昀 12/12: 分布要像野外, 不要每個地方都一樣雜 -> 地圖分成一區一區, 用變化很慢的雜訊決定:
@@ -230,6 +370,7 @@ static func choose(list: Array, at: Vector2, h: int) -> Dictionary:
 
 
 static func decor(g: Game, view: Rect2) -> void:
+	g_now = g
 	smalls.clear()
 	bigs.clear()
 	taken.clear()
@@ -284,8 +425,8 @@ static func decor(g: Game, view: Rect2) -> void:
 			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
 	for t in bigs:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
-	for t in bigs:
-		Sprites.put(g, t[2], t[1], false, t[3])
+	for t in bigs:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
+		tall["%d,%d,%s" % [roundi(t[1].x), roundi(t[1].y), t[2].get("sheet", "")]] = [t[0], t[1], t[2], t[3], Callable()]  # 分割畫面時兩個鏡頭都會放到同一棵: 用位置和圖當名字, 只記一次
 
 
 # 王國平原地上一叢一叢的草和小花 (凱昀 12/12: 草還太少): Codex V2 的小草圖, 很密, 一塊多一塊少 (照大格子決定這一帶的密度)
@@ -433,7 +574,7 @@ static func forests(g: Game, view: Rect2) -> void:
 					continue
 				spots.append(at)
 				take(t[2])
-				trees.append([t[3], at, t[1], Color.WHITE, TREE])
+				trees.append(stand(g, t[3], at, t[1]))
 	# 凱昀 12/12: 小樹不能跑到後面大樹的葉子上 -> 在 decor 裡和其他大東西一起照「腳底」由上往下畫
 	bigs.append_array(trees)
 
@@ -527,9 +668,7 @@ static func hero(g: Game, now: float) -> void:
 	if sim.down > 0.0:
 		Units.hero_n += 1  # 倒下的人不畫, 但還是佔掉自己那一格: 後面的人才不會接到前一位的走路步伐 (1P 倒下時 2P 的腳步會跳一下)
 		return
-	var p := sim.hero
-	Units.hero(g)  # 影子和身體 (view/units.gd)
-	bar(g, p + Vector2(0, -30), 40, sim.hero_hp / sim.hero_max, Color("7dff6a"))
+	Units.hero(g)  # 影子和身體 (view/units.gd); 血條在 world() 最後才畫, 不會被樹蓋住
 
 
 # 特效 (武器和塔的攻擊、碎片、傷害數字) 都在 view/fx.gd

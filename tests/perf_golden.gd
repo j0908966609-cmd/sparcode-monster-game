@@ -3,6 +3,7 @@ extends RefCounted
 # 1. 幾種固定情境各跑固定步數, 把每一步的狀態 (每隻怪的位置、血量、亂數狀態……) 壓成一串指紋, 和 GOLDEN 比。
 #    不一樣就代表改到了模擬結果 (怪的順序、亂數呼叫次數、浮點運算順序都算)。只想讓程式跑快一點的改動, 指紋不能變。
 #    故意改玩法或數值時指紋一定會變: 確認是預期的之後, 把測試失敗訊息裡「現在」的那串貼回 GOLDEN 就好。
+#    指紋在 Mac、Windows、Linux 都要一樣: 模擬和這裡轉角度都用 logic/trig.gd, 不要用 Vector2.from_angle() / .rotated() (各作業系統的 sinf/cosf 最後一個位元不一樣)。
 # 2. queries_differ(): 加速過的查詢和原本的寫法直接比, 這個不受玩法和數值影響。
 
 const Sim := preload("res://sim.gd")
@@ -10,6 +11,7 @@ const D := preload("res://data.gd")
 const Bot := preload("res://tests/bot.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
+const Trig := preload("res://logic/trig.gd")
 
 const ALL_WEAPONS := {"飛刀": 5, "旋斧": 5, "落雷": 5, "火環": 5, "長矛": 5, "連鎖閃電": 5, "毒池": 5, "寒霜": 5, "迴旋鏢": 5, "血鐮": 5, "隕石": 5, "聖光": 5}
 const KINDS := ["爬行者", "重甲", "衝鋒者", "吐酸者", "分裂者", "自爆蟲", "治療者", "飛蝠", "鑽地蟲", "攻城蟲", "角獸", "爬行者", "爬行者"]
@@ -37,15 +39,15 @@ const CASES := {
 
 # 還沒優化的程式 (PR #104 合併後的 main) 算出來的指紋
 const GOLDEN := {
-	"白天開局": "ed32befd6970efda445b51350dfc0082 9隻 殺21 Lv3",
-	"白天術士困難": "e603aeb06264404c0173f8177bbb1a26 41隻 殺5 Lv1",
-	"入夜到天亮": "57688542a3efeae4864c73872e4eda52 117隻 殺133 Lv8",
-	"第5晚全武器": "c3ca9a415cbe911e6f37fb4bb471701b 243隻 殺1813 Lv29",
-	"第5晚全進化": "ef162016a70d4fb0f9391d3a1ec739bf 266隻 殺738 Lv19",
-	"四人第4晚": "2dbbd3b5fe12a49a21d737a41cadcbf2 258隻 殺764 Lv21",
-	"四人白天": "f509da920e1c984422351b562a2b3ada 10隻 殺16 Lv3",
-	"母巢頭目": "8f889bff3066e86daf5d65064390380c 274隻 殺6 Lv1",
-	"女王頭目兩人": "16fd4452b59dbc0a7d9ead7baed920ca 238隻 殺61 Lv4",
+	"白天開局": "6e57246d6e4aeeb865347bec92161a2e 9隻 殺21 Lv2",
+	"白天術士困難": "17abf1cfced5ccdc2e1119214250b848 33隻 殺13 Lv2",
+	"入夜到天亮": "693dda4b00d71dcfea5af19470165e74 105隻 殺129 Lv8",
+	"第5晚全武器": "3b3f8de0104f43ca24a43f3bcb983920 239隻 殺1433 Lv28",
+	"第5晚全進化": "ba092978eed75e8df97bc91894fffbc6 292隻 殺705 Lv20",
+	"四人第4晚": "40268168846ad1bb4e0ac9d8e01f6228 254隻 殺768 Lv20",
+	"四人白天": "65fea5c711aebbbf43f03c6d5c9c68c5 13隻 殺13 Lv2",
+	"母巢頭目": "58c1a71027e8a5a5b16d4e3cc7f34f9d 274隻 殺6 Lv1",
+	"女王頭目兩人": "3375be34a3111c3c7bfd4f7841b1b0c3 244隻 殺62 Lv4",
 }
 
 
@@ -97,7 +99,7 @@ static func top_up(s: Sim, c: Dictionary, step: int) -> void:
 	var i := 0
 	while s.enemies.size() < want and i < want:
 		var n := step * 7 + i
-		var at := s.beast + Vector2.from_angle(n * 2.399963) * (70.0 + fmod(n * 53.0, 520.0))
+		var at := s.beast + Trig.from_angle(n * 2.399963) * (70.0 + fmod(n * 53.0, 520.0))
 		s.add_enemy(KINDS[n % KINDS.size()], at)
 		if n % 97 == 0:
 			s.enemies.back().elite = true
@@ -109,7 +111,7 @@ static func advance(s: Sim, c: Dictionary, bot: Bot, step: int) -> void:
 	if step % 10 == 0:
 		top_up(s, c, step)
 	for p in s.mates.size():
-		s.mate_moves[p] = Vector2.from_angle(step * 0.02 + p * 2.0)
+		s.mate_moves[p] = Trig.from_angle(step * 0.02 + p * 2.0)
 	s.step(c.dt, bot.move(s))
 	if not s.loot.is_empty():
 		s.take_loot()

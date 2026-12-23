@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Hero := preload("res://logic/hero.gd")
+const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
@@ -48,6 +49,7 @@ var state := "play"  # play / won / lost
 var night := false
 var day := 1
 var clock := 0.0
+var late := false  # 頭目局最後一晚時鐘走完了、頭目還活著 (加時): 之後頭目一死就天亮, 不等下一次每 5 秒的檢查
 var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
 var wave_cd := 0.0
 var spawn_cd := 0.0
@@ -121,6 +123,9 @@ var enemies: Array[Enemy] = []
 var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
 var crystals: Array[Dictionary] = []  # {pos, hp, kind}; kind: 沒有 = 養分晶簇, "樹"、"石" (D-025 提議中)
+# 凱昀 12/15 (提議中): 森林的樹也都能砍, 砍完留樹樁。樹的位置照畫面怎麼排 (view/draw.gd 畫的時候填進 woods), 模擬只看這份
+var woods := {}  # Vector2i(位置) -> 位置: 畫面上有的森林樹 (沒有畫面時是空的)
+var cut := {}  # Vector2i(位置) -> 剩的血; <= 0 是樹樁
 var grown := 0  # 這局長過幾個晶簇 (決定哪幾個旁邊有樹、石頭)
 var wood := 0  # 這局採到的木頭、石頭, 結束時帶回王城 (D-025 提議中)
 var stone := 0
@@ -143,19 +148,22 @@ var pops: Array[Vector2] = []  # 怪死掉的位置
 var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英], 畫面照這個決定碎片的顏色和大小
 var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (後四格可省略)
 var sounds: Array[String] = []
+var got: Array = []  # [什麼, 位置]: 這一步誰撿到經驗 ("gem")、養分 ("orb")、把養分交給戰車 ("store"), 畫面的特效要畫在那位玩家身上
 var quake := 0.0
 var hero_hit := 0.0
 var guard := 0.0  # 復活後還剩幾秒不會受傷 (D-043 提議中)
 var vacuum := 0.0  # 天亮時地上的經驗寶石全部飛向英雄, 剩餘秒數
 
 
-func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通") -> void:  # upgrades: 局外強化等級
+func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, locked_weapons: Array = [], hero_name := "獵人", difficulty_name := "普通", map_name: String = D.MAP) -> void:  # upgrades: 局外強化等級
 	mates.clear()
 	dealt = {}
 	source = ""
 	actor = 0
 	party_hp = 1.0
 	party_count = 1.0
+	herd = []
+	elsewhere = 0
 	owed = [0]
 	seen_level = 1
 	npc_on = false
@@ -233,7 +241,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	grown = 0
 	wood = 0
 	stone = 0
-	map = D.MAP
+	map = map_name  # 開局那一段的晶簇、樹、石頭要照這張地圖長 (平原的湖不能擋到別張地圖的)
 	mud.clear()
 	mud_x = beast.x - 1600.0
 	vents.clear()
@@ -241,12 +249,18 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	vent_clock = 0.0
 	zones = []
 	pickups = []
+	woods = {}
+	cut = {}
 	fill_cd = 0.0
 	events_done = []
 	alert = ""
 	alert_t = 0.0
 	rest = 0.0
+	late = false
 	vacuum = 0.0
+	quake = 0.0
+	hero_hit = 0.0
+	mate_moves = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 	Gather.spawn_crystals(self, beast.x + 200, beast.x + 1400)
 	Meta.apply(self, upgrades)
 
@@ -283,11 +297,17 @@ func step(delta: float, move: Vector2) -> void:
 				Hero.hurt(self, D.ENEMIES["吐酸者"].hit)
 				swap(p)
 				b.t = 0.0
+	if party() > 1:
+		bolts = bolts.filter(func(b: Bolt) -> bool: return b.t > 0.0)  # 打到隊友的那一顆馬上消失, 下一步才不會再打到 1P
 	if down <= 0.0:
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
+		var mine := loot.size()
 		Chest.open_near(self)
+		if party() > 1:  # 多人: 1P 開的也標是誰的 (原本只有隊友的有標, 同時開箱時一張有寫 2P、一張什麼都沒寫)
+			for j in range(mine, loot.size()):
+				loot[j] = "1P：" + loot[j]
 	for p in range(1, party()):
 		swap(p)
 		if down <= 0.0:
@@ -308,13 +328,16 @@ func step(delta: float, move: Vector2) -> void:
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
-	if beast_hp <= 0.0:
+	if beast_hp <= 0.0 and state == "play":  # 最後一晚天亮的那一步已經過關, 同一步戰車被咬到 0 不改判成輸
 		state = "lost"
 	own_picks()
 
 
 # 時鐘: 休整中時鐘停著; 白天走完先備戰 DUSK_REST 秒才入夜
 func tick_clock(delta: float) -> void:
+	if late and night and boss() == null:  # 加時中打倒頭目: 馬上天亮 (原本最多再等 5 秒, 這段時間還在出怪, 戰車被攻破會判成輸)
+		dawn()
+		return
 	if rest > 0.0:
 		rest -= delta
 		if rest <= 0.0:
@@ -348,7 +371,7 @@ func dusk() -> void:
 	fill_cd = 0.0
 	events_done = []
 	if boss_run and day >= D.NIGHTS_TO_WIN:
-		Enemies.add(self, boss_kind, beast + Vector2.from_angle(rng.randf() * TAU) * 700)
+		Enemies.add(self, boss_kind, beast + Trig.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("boss")
 
 
@@ -363,6 +386,7 @@ func dawn() -> void:
 	if day >= D.NIGHTS_TO_WIN:
 		if boss() != null:  # 頭目還活著, 天不會亮
 			clock = 5.0
+			late = true
 			return
 		state = "won"
 		return
@@ -372,11 +396,30 @@ func dawn() -> void:
 	clock = D.DAY_LEN
 	rest = D.DAWN_REST
 	elite_done = false
-	enemies = enemies.filter(func(e: Enemy) -> bool: return e.elite or e.pos.distance_to(hero) < 400)  # 黑潮退去, 只留身邊的和精英
+	enemies = enemies.filter(func(e: Enemy) -> bool: return e.elite or near_anyone(e.pos, 400.0))  # 黑潮退去, 只留身邊的 (每位玩家身邊的都算) 和精英
 	for e in enemies:
 		if e.elite:
 			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
+
+
+# 跑在最前面的那位玩家的 x (倒下的不算; 都倒下就用巨獸的)
+func lead_x() -> float:
+	var lead := hero.x if down <= 0.0 else beast.x
+	for m: Dictionary in mates:
+		if m.down <= 0.0:
+			lead = maxf(lead, (m.hero as Vector2).x)
+	return lead
+
+
+# at 離任何一位玩家 reach 以內 (不管現在換進來的是誰)
+func near_anyone(at: Vector2, reach: float) -> bool:
+	if at.distance_to(hero) < reach:
+		return true
+	for m: Dictionary in mates:
+		if at.distance_to(m.hero) < reach:
+			return true
+	return false
 
 
 func clear_events() -> void:
@@ -386,6 +429,7 @@ func clear_events() -> void:
 	deaths = []
 	bursts = []
 	sounds = []
+	got = []
 
 
 # ---- 給畫面和測試用的捷徑 (實際做法在 logic/) ----
@@ -457,6 +501,8 @@ var owed: Array[int] = [0]  # 每位玩家還有幾次升級沒選 (0 = 1P)
 var seen_level := 1  # own_picks 已經處理到第幾級
 var party_hp := 1.0  # 人數讓怪變硬的倍率
 var party_count := 1.0  # 人數讓怪變多的倍率
+var herd: Array[Enemy] = []  # move_enemies 分群跑的時候, 場上全部的怪 (enemies 暫時只剩一群; 治療者補血要看全部)。平常是空的
+var elsewhere := 0  # 分群跑的時候, 不在 enemies 裡的怪有幾隻 (怪的數量上限要算全部)。平常是 0
 
 
 func party() -> int:
@@ -498,7 +544,7 @@ func add_mates(n: int) -> void:
 		var m := {}
 		for k in MATE_KEYS:
 			m[k] = get(k)
-		m.hero = hero + Vector2.from_angle(TAU * p / (n + 1)) * 60.0
+		m.hero = hero + Trig.from_angle(TAU * p / (n + 1)) * 60.0
 		m.hero_kind = kind
 		m.actor = p
 		m.hero_max = hero_max - D.HEROES[hero_kind].hp + D.HEROES[kind].hp  # 保留堅韌加的血量
@@ -550,7 +596,7 @@ func chaser(foe: Enemy) -> int:
 	if best == 0:
 		return 0
 	if night:
-		return best if D.ENEMIES[foe.kind].chase and best_d < D.CHASE_RANGE else 0
+		return best if D.ENEMIES[foe.kind].chase and best_d < (D.FLYER_CHASE if foe.kind == "飛蝠" else D.CHASE_RANGE) else 0  # 和 Enemies.move 用同一個距離
 	return best if best_d < foe.pos.distance_to(beast) else 0
 
 
@@ -565,13 +611,21 @@ func move_enemies(delta: float) -> void:
 	for e in enemies:
 		groups[chaser(e)].append(e)
 	var kept: Array[Enemy] = []
+	herd = enemies
+	var waiting := enemies.size()  # 還沒輪到的那幾群有幾隻
+	var bitten := 0  # 前面幾群已經有幾隻在咬戰車: 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
 	for p in party():
+		waiting -= groups[p].size()
+		elsewhere = kept.size() + waiting
 		swap(p)
+		enemies = []  # 換一個新的陣列, herd 才留得住全部
 		enemies.assign(groups[p])
-		Enemies.move(self, delta)
+		bitten = Enemies.move(self, delta, bitten)
 		kept.append_array(enemies)
 		swap(p)
-	enemies.assign(kept)
+	enemies = kept
+	herd = []
+	elsewhere = 0
 
 
 func reroll(who := 0) -> bool:

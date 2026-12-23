@@ -6,6 +6,8 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Gather := preload("res://logic/gather.gd")
+const Terrain := preload("res://logic/terrain.gd")
+const Trig := preload("res://logic/trig.gd")
 const Sim := preload("res://sim.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
@@ -43,6 +45,8 @@ static func sites(s: Sim, delta: float) -> void:
 		var kind := "破屋" if s.site_count % 2 == 0 else "牢籠"
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 		var at := Vector2(s.site_next, s.beast.y + side * s.rng.randf_range(D.SITE_SIDE.x, D.SITE_SIDE.y))
+		while Terrain.wet(s, at, 60.0):  # 不蓋在河裡、湖裡 (樹、石頭、路邊的裝飾都會避開水): 往前挪到岸上
+			at.x += 100.0
 		s.sites.append({"pos": at, "kind": kind, "who": resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})
 		s.site_count += 1
 		s.site_next += D.SITE_GAP
@@ -52,7 +56,7 @@ static func sites(s: Sim, delta: float) -> void:
 			if site.kind == "牢籠" and not site.guarded and helper.distance_to(site.pos) < D.GUARD_WAKE:
 				site.guarded = true
 				for i in D.GUARD_BASE + s.day:
-					Enemies.add(s, "爬行者" if i % 3 else "重甲", site.pos + Vector2.from_angle(TAU * i / (D.GUARD_BASE + s.day)) * 140.0)
+					Enemies.add(s, "爬行者" if i % 3 else "重甲", site.pos + Trig.from_angle(TAU * i / (D.GUARD_BASE + s.day)) * 140.0)
 			var near: bool = helper.distance_to(site.pos) < D.FREE_REACH
 			site.t = minf(D.FREE_TIME, site.t + delta) if near else maxf(0.0, site.t - delta * 0.5)
 			if site.t >= D.FREE_TIME:

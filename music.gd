@@ -1,5 +1,5 @@
 extends Node
-# 背景音樂, 用程式算出來 (不放音檔): 城鎮 town、白天 day、夜晚 night、頭目 boss 四段, 每段 8 小節, 頭尾接得起來。
+# 背景音樂: assets/music 有音檔就用音檔 (FILES), 沒有才用程式算出來。城鎮 town、白天 day、夜晚 night、頭目 boss 四段, 每段 8 小節, 頭尾接得起來。
 # 算一段要一兩秒, 所以每幀只算幾毫秒 (網頁版沒有執行緒), 算好才播。
 # 換曲用兩個播放器交叉淡入淡出; 音量用 bus 調, 因為網頁版播放中改播放器的音量不一定有反應。
 
@@ -101,6 +101,8 @@ static func files() -> Dictionary:
 	for id: String in FILES:
 		if ResourceLoader.exists(FILES[id]):
 			var s: AudioStream = load(FILES[id])
+			if s == null:  # 音檔在、但還沒匯入 (拉到新音樂後沒跑過匯入): 這首先用程式算的, 不要整個中斷
+				continue
 			s.set("loop", true)
 			out[id] = s
 	return out
@@ -129,6 +131,8 @@ func tick(delta: float, want: String, ok: bool) -> void:
 	if not ok:
 		return
 	var other := 1 - live
+	if want == "" and on_air[live] != "":
+		on_air[live] = ""  # 要安靜: 現在這首直接開始淡出。原本要等另一個播放器淡完才換, 剛換曲就結算的話這首會先從頭淡入到最大聲再淡出 (多響 1.5 秒)
 	if on_air[live] != want and gain[other] <= 0.0 and (want == "" or streams.has(want)):  # 另一個播放器淡出完才換, 不會喀一聲
 		live = other
 		on_air[live] = want

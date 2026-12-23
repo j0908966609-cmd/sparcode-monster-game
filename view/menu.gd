@@ -3,12 +3,16 @@ extends CanvasLayer
 # 顏色和按鈕樣式在 view/ui.gd, 升級和寶箱的卡片在 view/cards.gd
 
 const D := preload("res://data.gd")
+const Levelup := preload("res://logic/levelup.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
 const Sim := preload("res://sim.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
+const Achieve := preload("res://logic/achieve.gd")
+
+const SUB_PAGES := ["help", "settings", "controls", "codex", "records", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
 var g: Node  # game.gd
 var pages := {}
@@ -24,8 +28,14 @@ var hero_row := HBoxContainer.new()  # 城門的選英雄按鈕
 var diff_row := HBoxContainer.new()  # 城門的選難度按鈕
 var map_row := HBoxContainer.new()  # 城門的選地圖按鈕
 var notes := {}  # 城門每一排按鈕底下的說明 (Label)
+var waiting := ""  # 改按鍵頁: 等著按新鍵的動作 ("" = 沒在等)
+var key_buttons := {}  # 動作 -> 改按鍵頁上那顆按鈕 (手把的蓋塔鈕是 "pad:塔名")
+var pad_help: Label  # 操作和按鍵頁: 手把那列的蓋塔鈕 (設定裡改過就跟著換)
+var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進來, 當時選取框在哪顆按鈕]: 返回時回到那一頁的那一顆
+var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
 var pause_build := VBoxContainer.new()  # 暫停頁: 身上的武器、被動, 每把武器還差什麼才能進化
+var pause_buttons := GridContainer.new()  # 暫停頁的按鈕: 平常一排直的; 3、4 人時配置佔掉很多高度, 改成兩欄才不會超出畫面
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
 const HELP := [
 	["目標", "撐過 %d 個夜晚就贏，戰車被攻破就輸。"],
@@ -52,7 +62,7 @@ const CONTROL_NOTES := [
 	"站在蓋好的塔上，按任何一個蓋塔鍵都是升級這座塔。",
 	"手把有升級還沒選的時候，A B X Y 是選升級，選完才能用來蓋塔。",
 	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）；3、4 人時先給 3P、4P。",
-	"Esc 或手把 Start 暫停。按鍵目前不能自己改。",
+	"Esc 或手把 Start 暫停。1P、2P 的移動和蓋塔鍵可以在「設定 → 改按鍵」改，表上寫的是預設鍵。",
 ]
 
 
@@ -80,6 +90,8 @@ func _ready() -> void:
 	var main := page("main", "暗潮紀元")  # 城鎮裡按 Esc
 	button(main, "回到城鎮", back)
 	button(main, "圖鑑", show_page.bind("codex"))
+	button(main, "成就", show_page.bind("achieve"))
+	button(main, "戰績", show_page.bind("records"))
 	button(main, "說明", show_page.bind("help"))
 	button(main, "操作和按鍵", show_page.bind("controls"))
 	button(main, "設定", show_page.bind("settings"))
@@ -119,6 +131,8 @@ func _ready() -> void:
 	for r in CONTROLS.size():
 		for col in CONTROLS[r].size():
 			var cell := text(CONTROLS[r][col], UI.TEXT)
+			if CONTROLS[r][0] == "手把" and col == 2:
+				pad_help = cell
 			if r == 0 or col == 0:
 				cell.add_theme_color_override("font_color", UI.GOLD)
 			table.add_child(cell)
@@ -172,15 +186,19 @@ func _ready() -> void:
 	pause.add_child(pause_note)
 	pause_build.add_theme_constant_override("separation", 4)
 	pause.add_child(pause_build)
-	UI.primary(button(pause, "繼續", g.resume_run))
-	button(pause, "操作和按鍵", show_page.bind("controls"))
-	button(pause, "設定", show_page.bind("settings"))
-	button(pause, "說明", show_page.bind("help"))
-	button(pause, "圖鑑", show_page.bind("codex"))
-	button(pause, "放棄這局，回城鎮", g.quit_run)
+	pause_buttons.add_theme_constant_override("h_separation", 12)
+	pause_buttons.add_theme_constant_override("v_separation", 10)
+	pause_buttons.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pause.add_child(pause_buttons)
+	UI.primary(button(pause_buttons, "繼續", g.resume_run))
+	button(pause_buttons, "操作和按鍵", show_page.bind("controls"))
+	button(pause_buttons, "設定", show_page.bind("settings"))
+	button(pause_buttons, "說明", show_page.bind("help"))
+	button(pause_buttons, "圖鑑", show_page.bind("codex"))
+	button(pause_buttons, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
-	for pair: Array in [["音效", "sfx"], ["音樂", "music"]]:
+	for pair: Array in [["音效", "sfx"], ["音樂", "music"], ["畫面震動、打擊停頓", "shake"]]:  # 震動拉到 0 也不會打擊停頓
 		var volume_row := HBoxContainer.new()
 		volume_row.add_child(text(pair[0], UI.TEXT))
 		var volume := HSlider.new()
@@ -198,6 +216,7 @@ func _ready() -> void:
 		volume.drag_ended.connect(func(changed: bool) -> void:
 			if changed:
 				g.save_progress())
+		volume.focus_exited.connect(g.save_progress)  # 用鍵盤、手把調不會有 drag_ended: 移開就存 (不然沒按返回就關遊戲, 調的音量不見)
 		volume_row.add_child(volume)
 		settings.add_child(volume_row)
 	if not OS.has_feature("web"):
@@ -205,6 +224,7 @@ func _ready() -> void:
 		full.text = "全螢幕"
 		full.add_theme_font_size_override("font_size", UI.TEXT)
 		full.button_pressed = g.settings.fullscreen
+		full.set_meta("fullscreen", true)
 		full.toggled.connect(func(on: bool) -> void:
 			g.settings.fullscreen = on
 			g.apply_settings()
@@ -218,7 +238,7 @@ func _ready() -> void:
 		g.settings.sprites = on
 		g.save_progress())
 	settings.add_child(art)
-	for pair: Array in [["畫面震動", "shake"], ["傷害數字", "numbers"]]:
+	for pair: Array in [["傷害數字", "numbers"], ["減少閃光", "calm"]]:
 		var toggle := CheckButton.new()
 		toggle.text = pair[0]
 		toggle.add_theme_font_size_override("font_size", UI.TEXT)
@@ -227,6 +247,16 @@ func _ready() -> void:
 			g.settings[pair[1]] = on
 			g.save_progress())
 		settings.add_child(toggle)
+	var english := CheckButton.new()  # 語言: 開了就是英文版 (view/lang.gd)
+	english.text = "English"
+	english.add_theme_font_size_override("font_size", UI.TEXT)
+	english.button_pressed = g.settings.english
+	english.toggled.connect(func(on: bool) -> void:
+		g.settings.english = on
+		g.apply_settings()
+		g.save_progress())
+	settings.add_child(english)
+	button(settings, "改按鍵", show_page.bind("keys"))
 	var again := button(settings, "重置新手提示", func() -> void: pass)
 	again.pressed.connect(func() -> void:
 		g.tips.reset()
@@ -234,6 +264,33 @@ func _ready() -> void:
 		again.disabled = true)
 	again.set_meta("reset_tips", true)
 	button(settings, "返回", back)
+
+	var key_page := page("keys", "改按鍵")
+	key_page.add_child(text("1P、2P 的移動和蓋塔，和手把的蓋塔鈕（所有手把共用）。點一下再按新的鍵，Esc 取消。\n選的鍵別人在用時，兩個互換。", UI.SMALL))
+	var key_grid := GridContainer.new()
+	key_grid.columns = 4
+	key_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for head in ["", "1P", "2P", "手把"]:
+		key_grid.add_child(text(head, UI.TEXT))
+	for i in g.BINDS.size():
+		key_grid.add_child(text(g.BINDS[i], UI.TEXT))
+		for action: String in [g.BINDS[i], g.P2_BINDS[i]]:
+			key_buttons[action] = button(key_grid, "", start_bind.bind(action))
+		if g.pad_keys.has(g.BINDS[i]):
+			key_buttons["pad:" + g.BINDS[i]] = button(key_grid, "", start_bind.bind("pad:" + g.BINDS[i]))
+		else:  # 移動: 手把固定用左搖桿、十字鍵
+			var stick := text("左搖桿" if i == 0 else "", UI.SMALL)
+			stick.add_theme_color_override("font_color", UI.DIM)
+			key_grid.add_child(stick)
+	key_page.add_child(key_grid)
+	button(key_page, "全部改回預設", func() -> void:
+		g.keys = g.DEFAULT_KEYS.duplicate()
+		g.pad_keys = g.Pad.DEFAULT_KEYS.duplicate()
+		g.save_progress()
+		fill_keys())
+	button(key_page, "返回", back)
+	page("achieve", "成就")  # 內容在 fill_achieve() 每次重建
+	page("records", "戰績")  # 內容在 fill_records() 每次重建
 
 	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
 	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
@@ -248,10 +305,55 @@ func back() -> void:
 	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
-	elif current in ["help", "settings", "controls", "codex"]:
+	elif current in SUB_PAGES:
 		if current == "settings":  # 用鍵盤調音量不會有 drag_ended, 離開設定頁時存一次
 			g.save_progress()
-		show_page("pause" if g.started else "main")
+		var top := "pause" if g.started else "main"
+		var from: Array = came_from.get(current, [top, null])
+		var to: String = from[0] if from[0] == top or (from[0] in ["help", "settings"] and current != from[0]) else top  # 從說明頁進來的 (操作和按鍵) 回說明頁、從設定進來的 (改按鍵) 回設定; 記的是上一局的頁就不管它
+		returning = true
+		show_page(to)
+		returning = false
+		var b: Variant = from[1]
+		if to == from[0] and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled:
+			b.grab_focus()  # 選取框回到剛才按的那一顆, 不是這頁的第一顆
+
+
+func fill_keys() -> void:
+	waiting = ""
+	for action: String in key_buttons:
+		key_buttons[action].text = g.Pad.label(g.pad_keys[action.trim_prefix("pad:")]) if action.begins_with("pad:") else g.key_name(g.keys[action])
+
+
+func start_bind(action: String) -> void:
+	fill_keys()
+	waiting = action
+	key_buttons[action].text = "按手把的鈕…" if action.begins_with("pad:") else "按新的鍵…"
+
+
+func _input(event: InputEvent) -> void:  # 改按鍵: 在 game.gd 和按鈕之前先把鍵收走
+	if waiting.begins_with("pad:"):  # 手把的蓋塔鈕: 按能綁的鈕就換; Start、十字鍵或鍵盤上任何鍵都是取消
+		var pressed: bool = (event is InputEventJoypadButton or event is InputEventKey) and event.is_pressed() and not event.is_echo()
+		if not pressed:
+			return
+		get_viewport().set_input_as_handled()
+		var jb := event as InputEventJoypadButton
+		if jb != null and g.Pad.NAMES.has(jb.button_index):
+			g.bind_pad(waiting.trim_prefix("pad:"), jb.button_index)
+		var was_pad := waiting
+		fill_keys()
+		key_buttons[was_pad].grab_focus()
+		return
+	var key := event as InputEventKey
+	if waiting == "" or key == null or not key.pressed or key.echo:
+		return
+	get_viewport().set_input_as_handled()
+	var code := key.physical_keycode
+	if code != KEY_ESCAPE and not g.BLOCKED_KEYS.has(code):
+		g.bind_key(waiting, code)
+	var was := waiting
+	fill_keys()
+	key_buttons[was].grab_focus()
 
 
 # 一頁 = 標題、一條細線、內容
@@ -328,6 +430,9 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 
 
 func show_page(id: String) -> void:
+	if id in SUB_PAGES and id != current and not returning:
+		var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+		came_from[id] = [current, held if held is Button and pages[current].is_ancestor_of(held) else null]
 	current = id
 	for key in pages:
 		pages[key].visible = key == id
@@ -338,6 +443,7 @@ func show_page(id: String) -> void:
 	if id == "pause":
 		pause_note.text = "擊殺 %d　　木頭 %d　　石頭 %d　　難度 %s" % [g.sim.kills, g.sim.wood, g.sim.stone, g.sim.difficulty]
 		fill_build()
+		pause_buttons.columns = 2 if g.sim.party() >= 3 else 1  # 4 人時直排會到 823 高, 最下面的「放棄這局」被切掉
 	if id == "gate":
 		fill_gate_note()
 		fill_heroes()
@@ -345,6 +451,14 @@ func show_page(id: String) -> void:
 		fill_map()
 	if id == "codex":
 		fill_codex()
+	if id == "keys":
+		fill_keys()
+	if id == "controls":
+		pad_help.text = " ".join(g.Hud.pad_names(g))
+	if id == "achieve":
+		fill_achieve()
+	if id == "records":
+		fill_records()
 	if id == "smith":
 		fill_smith()
 	if id == "shelter":
@@ -354,6 +468,8 @@ func show_page(id: String) -> void:
 			if b.has_meta("reset_tips"):  # 每次進設定頁都可以再按一次
 				b.text = "重置新手提示"
 				b.disabled = false
+			if b.has_meta("fullscreen"):  # 用系統按鈕進出全螢幕後, 開關照視窗現在的樣子
+				(b as CheckButton).set_pressed_no_signal(g.sync_fullscreen())
 	if id in ["levelup", "loot"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
 		g.menu_lock = Time.get_ticks_msec() + 350
 		var held := get_viewport().gui_get_focus_owner()
@@ -397,16 +513,51 @@ func refresh() -> void:
 		rows.add_child(row)
 
 
-# 清單重建後, 把選取框放回原本那一排的按鈕 (買完還能接著按); 那顆不能按了就照 focus_first
+# 清單重建後, 把選取框放回原本那一排的按鈕 (買完還能接著按)。
+# 那顆不能按了 (滿級、買不起) 也留在那一排: 跳去別排的話, 連按確定會買到沒想買的東西
 func focus_row(list: Control, id: String) -> void:
 	for b: Button in list.find_children("*", "Button", true, false):
-		if b.get_meta("row", "") == id and not b.disabled:
+		if b.get_meta("row", "") == id:
 			b.grab_focus()
 			return
 	focus_first()
 
 
 # 圖鑑: 每區一排小格子 (武器、進化、被動、怪物), 選到哪一格下面就寫那一格的名字和說明
+# 戰績: 打得最好的 10 局 (logic/records.gd)
+func fill_records() -> void:
+	var p := clear("records")
+	var list: Array = g.progress.get("records", [])
+	if list.is_empty():
+		p.add_child(text("還沒有戰績。出城打一局吧！", UI.TEXT))
+	for i in list.size():
+		var r: Dictionary = list[i]
+		var line := text("%d. %s　%s　%s（%s）　%d 人　擊殺 %d　等級 %d　%s" % [i + 1, "過關" if r.won else "撐過 %d 天" % r.days, r.hero, r.map, r.difficulty, r.party, r.kills, r.level, r.date], UI.SMALL)  # 一局一行: 十行才放得下
+		line.add_theme_color_override("font_color", UI.BRIGHT if r.won else UI.INK)
+		p.add_child(line)
+	button(p, "返回", back)
+
+
+func fill_achieve() -> void:
+	var p := clear("achieve")
+	var have: Array = g.progress.get("achieved", [])
+	var head := text("拿到 %d／%d" % [have.size(), Achieve.LIST.size()], UI.SMALL)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for row: Array in Achieve.LIST:
+		var got := have.has(row[0])
+		var line := text(("✔ " if got else "　 ") + "%s：%s" % [row[1], row[2]], UI.SMALL)
+		line.add_theme_color_override("font_color", UI.BRIGHT if got else UI.DIM)
+		grid.add_child(line)
+	p.add_child(grid)
+	button(p, "返回", back)
+
+
 func fill_codex() -> void:
 	var p := clear("codex")
 	var book: Dictionary = g.progress.get("codex", {})
@@ -508,16 +659,19 @@ func show_levelup() -> void:
 		deck.add_child(card)
 	p.add_child(deck)
 	var again := button(p, "R 重抽（剩 %d 次）" % sim.rerolls, g.reroll)
-	again.disabled = sim.rerolls <= 0 or sim.picks.all(func(x: String) -> bool: return D.SNACKS.has(x))  # 只剩烤肉和養分包時重抽也一樣
+	again.disabled = not Levelup.can_reroll(sim)  # 重抽出來還是同一組時不能按
 	show_page("levelup")
 
 
 # 開寶箱：拿到的東西一樣一張卡, 按「收下」繼續
 func show_loot() -> void:
 	var p := clear("loot")
-	var deck := HBoxContainer.new()
-	deck.alignment = BoxContainer.ALIGNMENT_CENTER
-	deck.add_theme_constant_override("separation", 14)
+	var deck := GridContainer.new()  # 一排最多 4 張: 兩個寶箱同時打開、各開到 3 樣時有 6 張, 排成一排會超出畫面
+	var rows := ceili(g.sim.loot.size() / 4.0)
+	deck.columns = maxi(1, ceili(g.sim.loot.size() / float(maxi(1, rows))))
+	deck.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	deck.add_theme_constant_override("h_separation", 14)
+	deck.add_theme_constant_override("v_separation", 10)
 	var evolve := false
 	for line: String in g.sim.loot:
 		var info := Cards.loot_info(line)
@@ -570,6 +724,10 @@ func show_result() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", UI.INK if won else UI.DIM)
 	p.add_child(sub)
+	var run := text("%s・%s（%s）・%d 人" % [sim.hero_kind, sim.map, sim.difficulty, sim.party()], UI.SMALL)  # 這局的設定 (截圖分享時看得出打的是什麼)
+	run.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(run)
 
 	# 三個大數字
 	var stats := HBoxContainer.new()
@@ -603,6 +761,13 @@ func show_result() -> void:
 	var best := 0.0
 	for v: float in sim.dealt.values():
 		best = maxf(best, v)
+	var seats: Container = p
+	if sim.party() > 3:  # 4 人: 一排放兩位, 一人一排的話整頁比畫面高
+		seats = GridContainer.new()
+		seats.columns = 2
+		seats.add_theme_constant_override("h_separation", 28)
+		seats.add_theme_constant_override("v_separation", 10)
+		p.add_child(seats)
 	for who in sim.party():
 		sim.swap(who)
 		var gear: Array = []
@@ -618,7 +783,7 @@ func show_result() -> void:
 		row.add_child(strip(tag + "武器", gear))
 		if not skills.is_empty():
 			row.add_child(strip("被動", skills))
-		p.add_child(row)
+		seats.add_child(row)
 		sim.swap(who)
 	var built: Array = []
 	var counted := {}  # 同一種塔蓋了好幾座: 傷害只寫在第一座底下 (記的是那一種塔的總和)
@@ -669,6 +834,10 @@ func show_result() -> void:
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p.add_child(extra)
 	var found := found_line(g.last_found)
+	if g.last_rank > 0:
+		found = "戰績第 %d 名" % g.last_rank + ("\n" + found if found != "" else "")
+	if not g.last_achieved.is_empty():
+		found = "新成就：" + "、".join(PackedStringArray(g.last_achieved)) + ("\n" + found if found != "" else "")
 	if g.last_map != "":  # 這張地圖、這個難度的新成績
 		found = g.last_map + ("\n" + found if found != "" else "")
 	if found != "":
@@ -828,6 +997,8 @@ static func evolve_line(sim, w: String) -> Array:
 		need.append("升到 %d 級" % D.WEAPON_MAX_LV)
 	var pair: String = D.EVOLVE_WITH[w]
 	if not sim.passives.has(pair):
+		if not Levelup.can_take_passive(sim, pair):
+			return ["被動欄滿了，這局不能進化成〈%s〉" % into, false]  # 拿不到那個被動了, 不要再叫人去拿
 		need.append("拿被動〈%s〉" % pair)
 	return ["進化成〈%s〉還要%s" % [into, "、".join(need)], false]
 
@@ -888,16 +1059,28 @@ func fill_gate_note() -> void:
 	if Meta.boss_next(g.progress):
 		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress)
 	else:
-		head += "再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)
+		head += "這次之後再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)  # 數字是「這次不算」: 剩 1 = 下一次出城有頭目
 	if g.progress.threat > 0:
 		head += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
 	gate_head.text = head
 	gate_head.add_theme_color_override("font_color", UI.DUSK if Meta.boss_next(g.progress) else UI.INK)
+	rest_notes()
+	gate_note.text = gate_text()
+
+
+# 城門每一排底下的說明: 平常寫「現在選的那個」
+func rest_notes() -> void:
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
 	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
 	var record := Meta.map_line(g.progress, g.progress.map)
 	notes["地圖"].text = D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
-	gate_note.text = gate_text()
+
+
+# 選取框 (鍵盤、手把) 移到某個選項上: 那一排底下的說明先換成它的 (還沒開放的寫怎麼開放); 移開就換回現在選的。
+# 原本這些只寫在滑鼠移上去的提示裡, 用鍵盤、手把的人選到不能按的選項, 按了沒反應也不知道為什麼
+func explain(b: Button, row: String, about: String) -> void:
+	b.focus_entered.connect(func() -> void: notes[row].text = about)
+	b.focus_exited.connect(rest_notes)
 
 
 # 城門最下面: 幾個人玩; 多人才列每個人的鍵 (只列這次有的人)
@@ -905,9 +1088,11 @@ func gate_text() -> String:
 	var t := "%d 人玩，按 F2 換人數" % g.players
 	if g.players == 1:
 		return t
-	t += "\n1P：WASD 移動，1～6 蓋塔\n2P：方向鍵移動，7 8 9 0 - = 蓋塔"
+	var k: Dictionary = g.keys
+	var named := func(actions: Array) -> String: return " ".join(actions.map(func(a: String) -> String: return g.key_name(k[a])))
+	t += "\n1P：%s 移動，%s 蓋塔\n2P：%s 移動，%s 蓋塔" % [named.call(["上", "左", "下", "右"]), named.call(g.BINDS.slice(4)), named.call(["2P上", "2P左", "2P下", "2P右"]), named.call(g.P2_BINDS.slice(4))]
 	if g.players > 2:
-		t += "\n3P、4P：手把，A B X Y LB RB 蓋塔"
+		t += "\n3P、4P：手把，%s 蓋塔" % " ".join(g.Hud.pad_names(g))
 	return t + "\n" + g.pad_text()
 
 
@@ -999,6 +1184,7 @@ func fill_heroes() -> void:
 			fill_heroes())
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
+		explain(b, "英雄", D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"])
 		if refocus and g.progress.hero == h:
 			b.grab_focus()
 
@@ -1014,6 +1200,7 @@ func fill_map() -> void:
 			fill_map())
 		b.disabled = not open
 		b.tooltip_text = D.MAPS[m].note
+		explain(b, "地圖", D.MAPS[m].note if open else D.MAPS[m].note + "\n任何難度過關一次後開放")
 		if refocus and g.progress.map == m:
 			b.grab_focus()
 
@@ -1030,5 +1217,6 @@ func fill_difficulty() -> void:
 		b.disabled = not open
 		var after: String = D.DIFFICULTIES[d].after
 		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)
+		explain(b, "難度", D.DIFFICULTIES[d].note if open else D.DIFFICULTIES[d].note + "\n" + b.tooltip_text)
 		if refocus and g.progress.difficulty == d:
 			b.grab_focus()

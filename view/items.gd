@@ -51,10 +51,10 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		if kind != "":  # D-025 提議中: 樹、石頭 (不是晶簇, 不發光): 有素材圖畫圖, 沒有畫色塊
 			var raw: Dictionary = e[1]
 			if not raw.is_empty():
-				if Sprites.baked(raw):  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
-					Sprites.put(g, raw, p + Vector2(0, 18))
-				else:
-					Sprites.put(g, raw, p)
+				var spot := p + Vector2(0, 18) if Sprites.baked(raw) else p  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
+				# 凱昀 12/23: 路邊可以砍的樹、可以敲的石頭也和人、怪照腳底排前後 (view/draw.gd depth); 血條和字等圖畫完再畫
+				Draw.tall["c%d,%d" % [roundi(p.x), roundi(p.y)]] = [e[2], spot, raw, Color.WHITE, marks.bind(g, c, p, kind)]
+				continue
 			elif kind == "樹":
 				g.draw_rect(Rect2(p + Vector2(-5, -6), Vector2(10, 22)), Color("6b4a2e"))
 				g.draw_circle(p + Vector2(0, -20), 20, Color("2f7a3a"))
@@ -63,20 +63,51 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 				g.draw_colored_polygon(PackedVector2Array([p + Vector2(-20, 12), p + Vector2(-14, -8), p + Vector2(2, -16), p + Vector2(18, -4), p + Vector2(20, 12)]), Color("8a8a94"))
 				g.draw_line(p + Vector2(-6, -6), p + Vector2(4, 6), Color("5c5c66"), 2.0)
 		elif not img.is_empty():
-			Units.oval(g, p + Vector2(0, 16), 18.0, 6.0, Color(0, 0, 0, 0.25))
-			Units.oval(g, p + Vector2(0, -4), 30.0, 30.0, Color(0.4, 1.0, 0.55, 0.13))
-			Sprites.put(g, img, p)
-			var beat := now * 0.7 + p.x * 0.01
-			var t := fmod(beat, 1.0)  # 一顆亮點從亮起來到熄掉
-			var at := p + Vector2(0, -8) + Vector2.from_angle(p.x + floorf(beat) * 1.9) * 24.0
-			twinkle(g, at + Vector2(0, -8.0 * t), 5.0 * sin(t * PI), Color(0.85, 1.0, 0.85, sin(t * PI)))
+			glow_of(g, img, p, now)
 		else:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
-		if c.hp < D.CRYSTAL_HP:
-			Draw.bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
-		if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
-			var label := "木頭" if kind == "樹" else "石頭"
-			UI.outlined(g, p + Vector2(-40, 44), label, UI.SMALL, Color("f4ecd8"), HORIZONTAL_ALIGNMENT_CENTER, 80)
+		marks(g, c, p, kind)
+
+
+# 晶簇、樹、石頭底下的血條, 走近時寫敲了拿到什麼
+static func marks(g: Game, c: Dictionary, p: Vector2, kind: String) -> void:
+	if c.hp < D.CRYSTAL_HP:
+		Draw.bar(g, p + Vector2(0, 22), 36, c.hp / D.CRYSTAL_HP, Color("f4ecd8"))
+	if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
+		var label := "木頭" if kind == "樹" else "石頭"
+		UI.outlined(g, p + Vector2(-40, 44), label, UI.SMALL, Color("f4ecd8"), HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+# 12/15 試玩: 晶簇的光原本只是一個淡綠圓圈 -> 改成:
+# 地上一圈壓扁的光 (三層一格一格的光暈, 照在地面上), 晶簇本身慢慢一明一暗地發光,
+# 幾顆 2×2 的綠色光點從晶簇往上飄、慢慢熄掉, 加上原本的十字亮點。每個晶簇的節奏照位置錯開
+const CRYSTAL_GREEN := Color(0.4, 1.0, 0.55)
+const CRYSTAL_SPARK := Color(0.85, 1.0, 0.85)
+const CRYSTAL_MOTES := 3  # 往上飄的光點有幾顆
+static func glow_of(g: Game, img: Dictionary, p: Vector2, now: float) -> void:
+	var phase := p.x * 0.013 + p.y * 0.007
+	var pulse := 0.5 + 0.5 * sin(now * 1.6 + phase * 6.0)  # 0 ～ 1, 大約 4 秒一輪
+	var foot := (p + Vector2(0, 16)).snapped(Vector2(2, 2))
+	Units.oval(g, foot, 18.0, 6.0, Color(0, 0, 0, 0.25))  # 影子
+	for k in 3:  # 地上的光: 外圈大而淡, 內圈小而亮, 一層一層 (像素畫的漸層)
+		var w := 36.0 - k * 10.0 + pulse * 2.0
+		Units.oval(g, foot, roundf(w / 2.0) * 2.0, roundf(w * 0.3 / 2.0) * 2.0, Color(CRYSTAL_GREEN, 0.07 + 0.05 * k + 0.04 * pulse))
+	Sprites.put(g, img, p)
+	Sprites.put(g, img, p, false, Color(CRYSTAL_GREEN, 0.05 + 0.13 * pulse), true)  # 晶簇本身發光: 疊一層綠色剪影, 一明一暗
+	for i in CRYSTAL_MOTES:  # 往上飄的光點
+		var life := 2.2 + 0.4 * i
+		var t := fmod(now + phase * 5.0 + i * life / CRYSTAL_MOTES, life) / life  # 0 冒出來 ～ 1 熄掉
+		var side := sin(phase * 13.0 + i * 2.4) * 12.0
+		var at := p + Vector2(side + sin(t * TAU + i) * 3.0, -6.0 - 34.0 * t)
+		var a := sin(t * PI)
+		g.draw_rect(Rect2(at.snapped(Vector2(2, 2)) - Vector2(1, 1), Vector2(2, 2)), Color(CRYSTAL_SPARK, 0.85 * a))
+		if a > 0.6:  # 最亮的時候外面多一圈淡淡的光
+			g.draw_rect(Rect2(at.snapped(Vector2(2, 2)) - Vector2(3, 1), Vector2(6, 2)), Color(CRYSTAL_GREEN, 0.25 * a))
+			g.draw_rect(Rect2(at.snapped(Vector2(2, 2)) - Vector2(1, 3), Vector2(2, 6)), Color(CRYSTAL_GREEN, 0.25 * a))
+	var beat := now * 0.7 + p.x * 0.01
+	var t := fmod(beat, 1.0)  # 一顆十字亮點從亮起來到熄掉
+	var at := p + Vector2(0, -8) + Vector2.from_angle(p.x + floorf(beat) * 1.9) * 24.0
+	twinkle(g, at + Vector2(0, -8.0 * t), 5.0 * sin(t * PI), Color(CRYSTAL_SPARK, sin(t * PI)))
 
 
 const ORBS_MANY := 120  # 地上的養分加經驗超過這麼多顆: 畫小一半

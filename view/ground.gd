@@ -21,20 +21,16 @@ const PLAINS_GRASS := "res://assets/field/plains_grass.png"  # SIZE x SIZE, 四�
 const PLAINS_PATH := "res://assets/field/plains_path.png"  # SIZE x PATH_H, 左右接得起來, 放大 SCALE 倍 (戰車的輪子才踩得在路上)
 # 王國平原的河和湖 (只是畫面, 不擋路; assets/field/make_water.py 產生, 原尺寸畫):
 # 每 RIVER_EVERY 一條彎來彎去的河 (3 種輪流, 有的左右翻), 路過河的地方有橋 (放大 SCALE 倍); 路邊零星大大小小的湖
-const RIVER_EVERY := 4096.0
-const RIVER_AT := 1800.0  # 第一條河在 x 多少 (開局不要正好在河上)
+const RIVER_EVERY := D.RIVER_EVERY  # 河、湖的位置在 data.gd (logic/terrain.gd 也要知道: 可以砍的樹不長在水上)
 const RIVERS := 3
 const LAKES := 8  # plains_lake_0 (最小) ～ 7 (最大)
-const LAKE_GAP := 1100.0
-const LAKE_CHANCE := 55
-const LAKE_ROAD := 90.0  # 湖邊離路中間至少這麼遠
+const LAKE_GAP := D.LAKE_GAP
 static var river_tex: Array[Texture2D] = []
 static var river_img: Array[Image] = []  # 拿來查哪裡是水 (透明度)
 static var lake_tex: Array[Texture2D] = []
 static var lake_img: Array[Image] = []
 # 水面的反光動畫 (凱昀 12/12: 反光要會動): *_glint.png 是 GLINT_FRAMES 格左右排, 每格和水一樣大; 疊在水上輪流播
 const GLINT_FRAMES := 4
-const GLINT_FPS := 5.0
 static var river_glint: Array[Texture2D] = []
 static var lake_glint: Array[Texture2D] = []
 static var bridge_tex: Texture2D
@@ -452,8 +448,7 @@ static func draw(g: Game) -> bool:
 
 # 離 x 最近的那條河: [第幾條, 中心 x]
 static func river_at(x: float) -> Array:
-	var n := roundi((x - RIVER_AT) / RIVER_EVERY)
-	return [n, n * RIVER_EVERY + RIVER_AT]
+	return Terrain.river_at(x)
 
 
 # 第 n 條河用哪張圖、要不要左右翻 (翻了還是從橋那裡過路)
@@ -462,18 +457,9 @@ static func river_kind(n: int) -> Vector2i:
 	return Vector2i(h % RIVERS, h / 7 % 2)
 
 
-# 沿著路第 cx 格的湖: [第幾張, 中心]; 這格沒有湖或太靠近河回傳 [] (road: 路中間的 y)
+# 沿著路第 cx 格的湖: [第幾張, 中心]; 這格沒有湖回傳 [] (road: 路中間的 y)
 static func lake(cx: int, road: float) -> Array:
-	var h := absi(hash(Vector2i(cx, 5)))
-	if h % 100 >= LAKE_CHANCE or lake_img.is_empty():
-		return []
-	var k := mini(h / 100 % 11, LAKES - 1) if h / 7 % 3 != 0 else h / 100 % 4  # 大的湖多一點, 也有小水塘
-	var size := Vector2(lake_img[k].get_size())
-	var side := 1.0 if h / 13 % 2 == 0 else -1.0
-	var at := Vector2((cx + 0.3 + 0.4 * float(h / 1100 % 97) / 97.0) * LAKE_GAP, road + side * (LAKE_ROAD + size.y / 2.0 + 90.0 * float(h / 9700 % 89) / 89.0)).round()
-	if absf(at.x - river_at(at.x)[1]) < size.x / 2.0 + Vector2(river_img[0].get_size()).x / 2.0 + 60.0:
-		return []
-	return [k, at]
+	return [] if lake_img.is_empty() else Terrain.lake(cx, road)
 
 
 # 圖上 local 這一點 (以圖的左上角為原點) 附近 margin 內是不是水 (看透明度)
@@ -529,7 +515,7 @@ static func water_here(at: Vector2, margin: float) -> bool:
 # 王國平原的河、橋、湖 (畫在路後面: 河蓋過路, 橋再蓋在河上); road: 路中間的 y
 static func water(g: Game, view: Rect2, road: float) -> void:
 	last_road = road
-	var f := int(Time.get_ticks_msec() / 1000.0 * GLINT_FPS)
+	var f := 0  # 凱昀 12/15: 水面的光不要一直動 -> 停在第一格
 	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
 		var l := lake(cx, road)
 		if not l.is_empty():

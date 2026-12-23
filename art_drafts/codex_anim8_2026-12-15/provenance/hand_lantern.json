@@ -1,0 +1,48 @@
+{
+  "name": "hand_lantern",
+  "width": 64,
+  "height": 16,
+  "frames": 4,
+  "source_sha256": "32689708a1d9d1a9ab98b490f6260c69fd87adc93b73cde5fba7b980410fc8a1",
+  "pixel_sha256": "bee7948d44747694bc9218648b6c82dbff828b3c4221026b8bb63c89db3b1c03",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      3,
+      0,
+      13,
+      16
+    ],
+    [
+      3,
+      0,
+      13,
+      16
+    ],
+    [
+      3,
+      0,
+      13,
+      16
+    ],
+    [
+      3,
+      0,
+      13,
+      16
+    ]
+  ],
+  "cycle_changed_pixels": [
+    14,
+    21,
+    21,
+    17
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Item sprite of a small hand-held oil lantern: a dark iron frame with a ring handle on top, four small glass panes, a warm yellow-orange flame inside. Seen from the side, slightly from above, the same high top-down 3/4 camera as every other image in the set. Draw 4 poses of the same lantern side by side in 4 equal columns: the flame flickers a little (slightly taller, leaning left, slightly shorter, leaning right), everything else stays exactly the same in every column, same spot, same size. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette, light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 16×16 pixels: use 3 to 4 big shapes only, the flame must be one clear bright block.\nSprite sheet with exactly 4 equal-width cells, no labels or borders, same lantern position in every cell, flame differences only. Solid #FF00FF background. Wide 4:1 composition.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-c60a83b3-b00c-4297-9f2a-be843d793e88.png",
+  "reference": null
+}

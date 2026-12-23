@@ -11,6 +11,8 @@ const Enemies := preload("res://logic/enemies.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
 const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
+const FACING := &"facing"  # 記在怪身上: 現在朝左 (true) 還是朝右 (只有畫面用)
+const TURN_GAP := 8.0  # 目標要偏到另一邊這麼遠才轉身: 目標剛好在正上、正下方時不會每一幀左右翻來翻去
 const SHADOW := Color(0, 0, 0, 0.25)
 const GOLD := Color("ffd45e")
 const BOSS_RIM := Color(0.62, 0.05, 0.12)
@@ -144,25 +146,37 @@ static func look(kind: String) -> Look:
 	return l
 
 
-static func enemies(g: Game, seen: Rect2) -> void:
-	var sim := g.sim
+# later: 這幾隻先不畫 (站在樹後面或前面, 要和樹一起照腳底排前後, view/draw.gd 等一下一隻一隻畫)
+static func enemies(g: Game, seen: Rect2, later := {}) -> void:
+	for e in g.sim.enemies:
+		if not later.has(e):
+			enemy(g, e, seen)
+
+
+# 怪的腳底大約在哪一排 (排前後用): 圖的下緣; 沒有圖的照身體大小
+static func feet_y(e: Sim.Enemy) -> float:
+	var l := look(e.kind)
+	var h: float = Sprites.dims(l.img).y if Sprites.on and not l.img.is_empty() else l.size * 2.0
+	return e.pos.y + h * (D.ELITE_SIZE if e.elite else 1.0) * 0.5
+
+
+static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 	var sprites := Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
 	var wide := seen.grow(40.0)  # 一般大小的怪 (含影子、血條) 超出這個範圍就整隻在畫面外
-	for e in sim.enemies:
-		var born: float = e.get_meta(BORN, -1.0)
-		if born < 0.0:
-			born = now
-			e.set_meta(BORN, now)
-		var l := look(e.kind)
-		var size := l.size
-		if e.elite:
-			size *= D.ELITE_SIZE  # 精英大一圈
-		if not (wide.has_point(e.pos) if size < 20.0 else seen.grow(size * 1.5 + 12.0).has_point(e.pos)):
-			continue
-		if sprites and not l.img.is_empty():
-			sprite(g, e, l, size, born)
-		else:
-			blob(g, e, size, born)
+	var born: float = e.get_meta(BORN, -1.0)
+	if born < 0.0:
+		born = now
+		e.set_meta(BORN, now)
+	var l := look(e.kind)
+	var size := l.size
+	if e.elite:
+		size *= D.ELITE_SIZE  # 精英大一圈
+	if not (wide.has_point(e.pos) if size < 20.0 else seen.grow(size * 1.5 + 12.0).has_point(e.pos)):
+		return
+	if sprites and not l.img.is_empty():
+		sprite(g, e, l, size, born)
+	else:
+		blob(g, e, size, born)
 
 
 # 鑽地蟲在地下時的土堆; 一邊走一邊抖
@@ -171,6 +185,31 @@ static func mound(g: Game, p: Vector2, size: float, alpha: float) -> void:
 	oval(g, p + Vector2(0, size * 0.5), size * 1.15, size * 0.5, Color(0.3, 0.2, 0.12, alpha))
 	oval(g, p + Vector2(shake * 2.0, size * 0.3), size * 0.8, size * 0.42 + shake, Color(0.5, 0.36, 0.22, alpha))
 	oval(g, p + Vector2(-size * 0.2 - shake, size * 0.15), size * 0.3, size * 0.16, Color(0.64, 0.48, 0.3, alpha))
+
+
+# 牠現在往哪裡去, 圖就朝哪邊。和 logic/enemies.gd move() 同一套規則 (那邊改了這裡要跟著改):
+# 夜晚「會追的種類」英雄夠近才追 (飛蝠看得比較遠), 白天醒著的怪不分種類打比較近的那個; 倒下的人不追; 偷到養分的竊食蟲往反方向逃
+static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
+	var who := sim.chaser(e) if sim.party() > 1 else 0  # 多人: 牠追的是哪一位, 就朝那一位
+	var chased: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
+	var p := e.pos
+	if e.kind == "竊食蟲" and e.loot > 0:
+		return p + (p - chased)
+	if (sim.down if who == 0 else sim.mates[who - 1].down) > 0.0:
+		return sim.beast
+	var far := p.distance_to(chased)
+	if sim.night:
+		return chased if chaser and far < (D.FLYER_CHASE if e.kind == "飛蝠" else D.CHASE_RANGE) else sim.beast
+	return chased if far < p.distance_to(sim.beast) else sim.beast
+
+
+# 怪朝左嗎: 目標在左邊夠遠就朝左、右邊夠遠就朝右, 差不多正上正下時維持原本的方向
+static func facing(e: Object, dx: float) -> bool:
+	var left: bool = e.get_meta(FACING, dx < 0.0)
+	if left and dx > TURN_GAP or not left and dx < -TURN_GAP:
+		left = not left
+	e.set_meta(FACING, left)
+	return left
 
 
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
@@ -186,8 +225,8 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var px: float = base.y  # 高
 	var pw: float = base.x  # 寬
 	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
-	var goal := sim.hero if l.chase and p.distance_squared_to(sim.hero) < D.CHASE_RANGE * D.CHASE_RANGE else sim.beast
-	var flip := goal.x < p.x
+	var goal := heading(sim, e, l.chase)
+	var flip := facing(e, goal.x - p.x)
 	var feet := p + Vector2(0, px * 0.5)
 	var w := pw
 	var h := px
@@ -260,9 +299,10 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
 	var age := now - born
 	var tint := Color.WHITE
-	var f := 0 if still else floori(step * 0.65)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
+	var beat: float = img.get("frames", 4) / 4.0  # 12/15 八格版: 一輪走路走一樣遠、拍翅一樣快, 格數多一倍就換得快一倍
+	var f := 0 if still else floori(step * 0.65 * beat)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
 	if kind == "飛蝠" and not still:
-		f = floori(now * 8.0 + born * 5.0)  # 一直拍翅膀
+		f = floori((now * 8.0 + born * 5.0) * beat)  # 一直拍翅膀
 	if age < RISE and kind != "鑽地蟲":  # 剛出現: 飛蝠從上面淡入, 其他的從地面冒出來, 腳邊揚起一圈土
 		var t := age / RISE
 		tint.a = minf(1.0, t * 2.0)
@@ -358,6 +398,8 @@ static func hero(g: Game) -> void:
 	var walk: float = hero_walk[who]
 	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
 	oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
+	if sim.party() > 1:
+		feet_mark(g, p + Vector2(0, 16), who)
 	var hurt := sim.hero_hit > 0.15
 	if sim.guard > 0.0 and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
 		return
@@ -365,7 +407,8 @@ static func hero(g: Game) -> void:
 	if not img.is_empty():
 		var size := Sprites.dims(img)
 		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
-		var f := 1 + posmod(floori(hero_step[who] / PI * 2.0), 4) if walk > 0.5 else 0  # 站: 第 0 格, 走: 1-4 格
+		var steps: int = img.get("frames", 6) - 2  # 走路有幾格: 頭尾是站和倒地 (12/15 八格版 10 格: 走 1-8 格)
+		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
@@ -378,14 +421,19 @@ static func hero(g: Game) -> void:
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)
 
 
-# 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。一格 2×2 的像素畫, 走路時跟著步伐輕輕晃
+# 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。走路時跟著步伐輕輕晃
+# 有 Codex 畫的油燈圖 (#255, 4 格火焰在晃) 就用圖; 沒有 (素材圖關掉) 用一格 2×2 的像素畫
 const LANTERN_DARK := 0.15  # 比這暗就拿出來
 const LANTERN_FRAME := Color("3a2418")
 const LANTERN_GLOW := Color("ffd27a")
+const LANTERN_IMG := {"油燈": {"sheet": "v2_hand_lantern", "frame": Vector2i(16, 16), "frames": 4, "scale": 1}}
 static func lantern(g: Game, hand: Vector2, step: float, on: float) -> void:
 	var at := (hand + Vector2(roundf(sin(step) * 1.0) * 2.0, 0.0)).snapped(Vector2(2, 2))
 	var a := clampf(on * 2.0, 0.0, 1.0)
-	oval(g, at + Vector2(0, 2), 24.0, 22.0, Color(1.0, 0.75, 0.35, 0.3 * a))  # 燈旁邊一圈暖光
+	var img := Sprites.pick(LANTERN_IMG, "油燈")
+	if not img.is_empty():
+		Sprites.put(g, img, at + Vector2(0, -2), false, Color(1, 1, 1, a), false, 0, floori(now * 6.0))
+		return
 	g.draw_rect(Rect2(at + Vector2(-2, -10), Vector2(4, 2)), Color(LANTERN_FRAME, a))  # 提把
 	g.draw_rect(Rect2(at + Vector2(-4, -8), Vector2(8, 2)), Color(LANTERN_FRAME, a))  # 蓋子
 	g.draw_rect(Rect2(at + Vector2(-4, -6), Vector2(8, 8)), Color(LANTERN_FRAME, a))  # 框
@@ -393,3 +441,20 @@ static func lantern(g: Game, hand: Vector2, step: float, on: float) -> void:
 	g.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(2, 2)), Color(1, 1, 0.9, a))  # 最亮的芯
 	g.draw_rect(Rect2(at + Vector2(-4, 2), Vector2(8, 2)), Color(LANTERN_FRAME, a))  # 底
 
+
+# 多人時腳下的記號: 1P 圓、2P 菱形、3P 三角、4P 方形, 用自己的顏色。分不清顏色的玩家看形狀也認得出自己
+const FEET_SHAPES := [[], [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)], [Vector2(0, -1), Vector2(0.87, 0.5), Vector2(-0.87, 0.5)], [Vector2(-0.75, -0.75), Vector2(0.75, -0.75), Vector2(0.75, 0.75), Vector2(-0.75, 0.75)]]
+const FEET_SIZE := Vector2(20, 8)  # 壓扁的: 看起來是畫在地上
+
+
+static func feet_mark(g: Game, at: Vector2, who: int) -> void:
+	var color := Color(Draw.PLAYER_COLORS[who], 0.85)
+	var shape: Array = FEET_SHAPES[who]
+	if shape.is_empty():
+		g.draw_set_transform(at, 0.0, Vector2(1.0, FEET_SIZE.y / FEET_SIZE.x))
+		g.draw_arc(Vector2.ZERO, FEET_SIZE.x, 0.0, TAU, 24, color, 2.0)
+		g.draw_set_transform(Vector2.ZERO)
+		return
+	var points := PackedVector2Array(shape.map(func(v: Vector2) -> Vector2: return at + v * FEET_SIZE))
+	points.append(points[0])
+	g.draw_polyline(points, color, 2.0)

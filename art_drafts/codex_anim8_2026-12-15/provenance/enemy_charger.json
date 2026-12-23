@@ -1,0 +1,77 @@
+{
+  "name": "enemy_charger",
+  "width": 256,
+  "height": 32,
+  "frames": 8,
+  "source_sha256": "cea6cf62f81056c2f110b3203fa8ba55d20393c43fcf589878517ffa2443805f",
+  "pixel_sha256": "09fda60e0cf3e6c9147ebcead1057ee47d6b8db58f96ab391cf03f05d81083de",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      0,
+      12,
+      32,
+      32
+    ],
+    [
+      1,
+      12,
+      32,
+      32
+    ],
+    [
+      0,
+      12,
+      31,
+      32
+    ],
+    [
+      0,
+      11,
+      31,
+      32
+    ],
+    [
+      1,
+      11,
+      31,
+      32
+    ],
+    [
+      0,
+      12,
+      32,
+      32
+    ],
+    [
+      1,
+      12,
+      32,
+      32
+    ],
+    [
+      1,
+      12,
+      32,
+      32
+    ]
+  ],
+  "cycle_changed_pixels": [
+    181,
+    243,
+    330,
+    201,
+    288,
+    246,
+    213,
+    140
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Monster sprite of a lean beast with a sharp forward horn, built to charge in a straight line, a creature of the dark tide: black and dark purple body, sickly teal glow. The top of its back is visible, it moves to the right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a smooth looping movement cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step or crawl cycle (legs, body and tail move like a real walking animal), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×32 pixels: use 3 to 5 big shapes, every detail must be at least one tenth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-be6825c5-c1f2-424a-bc2c-fff8cb1cffb2.png",
+  "reference": "art_drafts/codex_anim8_2026-12-15/references/enemy_charger.png",
+  "reference_sha256": "2a3f96ce5d1f16fb2058afb623b8e47b2ccaf72938e65c15e7ecf93f373308ba"
+}

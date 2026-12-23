@@ -1,0 +1,77 @@
+{
+  "name": "boss_broodmother",
+  "width": 1024,
+  "height": 128,
+  "frames": 8,
+  "source_sha256": "210eec2b8a77abeaf83822ffe296b6b00ac702272c81bc314c75e1c5d1fa8dcd",
+  "pixel_sha256": "99abfee589ad712561fe1c9fcc95b4cf91bebb1a480837ad03b9bd915b899988",
+  "source_size": [
+    2172,
+    724
+  ],
+  "frame_bounds": [
+    [
+      4,
+      0,
+      124,
+      128
+    ],
+    [
+      5,
+      0,
+      122,
+      128
+    ],
+    [
+      6,
+      0,
+      122,
+      128
+    ],
+    [
+      7,
+      0,
+      121,
+      128
+    ],
+    [
+      7,
+      0,
+      121,
+      128
+    ],
+    [
+      6,
+      0,
+      122,
+      128
+    ],
+    [
+      5,
+      0,
+      123,
+      128
+    ],
+    [
+      5,
+      0,
+      122,
+      128
+    ]
+  ],
+  "cycle_changed_pixels": [
+    5779,
+    7105,
+    6577,
+    7571,
+    7742,
+    7329,
+    7026,
+    6586
+  ],
+  "tool": "OpenAI image_gen",
+  "actual_prompt": "Boss monster sprite of a huge pulsing nest-mother creature rooted in the ground, many egg sacs, small crawlers emerging, a creature of the dark tide. The top of its body is visible, it faces right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses of the same character side by side in 8 equal columns. This is a slow, heavy looping stomp cycle, read left to right: frames 1 to 8 are evenly spaced moments of one full step (weight shifting, legs lifting and landing, head and body swaying a little), and frame 8 leads straight back into frame 1. Each frame changes only a little from the one before (limbs, head, cloth and tails move a few pixels per frame), so the 8 frames play back smoothly instead of jumping. The body stays at the same spot and the same size in every column, the feet are on the same line, the design, colors and size stay exactly the same in every column. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 128×128 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\nThe attached image is APPEARANCE REFERENCE ONLY of the existing character. Preserve its anatomy, clothing, colors and silhouette. Generate a NEW SINGLE-ROW sheet, exactly EIGHT distinct successive motion poses, equal-width cells, right-facing, consistent scale and baseline. No idle or death pose. Frame 8 transitions smoothly back to frame 1. Visible alternating limb articulation, not eight identical copies. Keep all appendages inside each cell, leave clean vertical magenta gutters. Widest landscape canvas.",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-04ef5b93-1fdd-43c1-b21a-d34e9970c4a1.png",
+  "reference": "art_drafts/codex_anim8_2026-12-15/references/boss_broodmother.png",
+  "reference_sha256": "321aca229705ec0fddfea972a9f48265995ef77177c001e78fc7ab2157e82dad"
+}

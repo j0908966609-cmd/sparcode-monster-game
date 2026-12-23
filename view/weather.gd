@@ -1,7 +1,8 @@
 extends RefCounted
 # 地圖的環境粒子: 灰燼荒原飄落的灰燼和往上竄的火星、黑潮沼澤貼地的霧和螢光。只有畫面, sim 不知道這些。
-# 不存狀態: 每顆粒子的起點用編號算雜湊, 位置 = 起點 + 速度 × 時間, 再繞回鏡頭看得到的範圍裡 (所以不用每幀生、刪)。
-# 粒子跟著世界走 (鏡頭移動時不會黏在螢幕上), 走出畫面一邊就從另一邊回來。
+# 不存狀態: 每顆粒子的起點用編號算雜湊, 位置 = 起點 + 速度 × 時間, 再繞回一塊固定大小的世界格子 TILE 裡 (所以不用每幀生、刪)。
+# 世界鋪滿一樣的格子, 鏡頭看到哪幾格就畫哪幾格: 粒子釘在世界上, 鏡頭拉遠拉近、2 人分割畫面都不會亂跑
+# (12/15 試玩: 原本繞回「鏡頭看得到的範圍」, 範圍一變大小 (2 人拉遠、分割) 全部的粒子就一起滑動, 2P 那半邊最明顯)。
 
 const ASH := 90  # 灰燼片
 const EMBERS := 30  # 火星
@@ -15,6 +16,9 @@ const MOTES := 48  # 王國平原白天陽光裡飄的金色光點 (凱昀 12/12
 const MOTE_COLOR := Color(1.0, 0.88, 0.5)
 const FIREFLIES := 30  # 王國平原晚上草叢裡的螢火蟲 (凱昀 12/12)
 const FIREFLY_COLOR := Color(0.95, 1.0, 0.45)
+const TILE := Vector2(1300, 800)  # 一塊世界格子多大: 每格的粒子數照原本一個畫面的數量, 密度不變
+const EDGE := 60.0  # 粒子會繞小圈、霧團很寬: 看得到的範圍外多畫這麼多
+static var seen: Array[Rect2] = []  # 這一幀看得到的範圍 (世界座標, 已經加上 EDGE), 外面的點不畫
 
 
 static func rnd(i: int, k: int) -> float:
@@ -28,20 +32,43 @@ static func loop_in(base: Vector2, vel: Vector2, t: float, view: Rect2) -> Vecto
 	return view.position + Vector2(fposmod(p.x, view.size.x), fposmod(p.y, view.size.y))
 
 
-# view: 鏡頭看得到的範圍 (世界座標); night: 0 白天 ～ 1 深夜
+# 看得到的範圍蓋到哪幾塊世界格子 (幾個範圍重疊的格子只算一次)
+static func tiles(views: Array[Rect2]) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for v in views:
+		var lo := Vector2i((v.position / TILE).floor())
+		var hi := Vector2i((v.end / TILE).floor())
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				if not out.has(Vector2i(x, y)):
+					out.append(Vector2i(x, y))
+	return out
+
+
+static func shows(at: Vector2) -> bool:
+	for v in seen:
+		if v.has_point(at):
+			return true
+	return false
+
+
+# views: 每個畫面看得到的範圍 (世界座標; 2 人分割時兩個); night: 0 白天 ～ 1 深夜
 # lit < 0: 畫在世界裡 (全部); lit >= 0: 畫在夜色上面, 只畫會發光的火星和螢光, 亮度 × lit
-static func draw(g: CanvasItem, map: String, now: float, view: Rect2, night: float, lit := -1.0) -> void:
-	var area := view.grow(40.0)
-	var crowd := clampf(area.get_area() / (1300.0 * 800.0), 0.6, 2.0)  # 鏡頭拉遠看到的範圍大, 粒子跟著多一點, 密度才一樣
-	match map:
-		"灰燼荒原":
-			ash(g, now, area, crowd, lit)
-		"黑潮沼澤":
-			swamp(g, now, area, crowd, night, lit)
-		"王國平原":
-			if lit < 0.0:
-				motes(g, now, area, crowd, night)
-			fireflies(g, now, area, crowd, night, lit)
+static func draw(g: CanvasItem, map: String, now: float, views: Array[Rect2], night: float, lit := -1.0) -> void:
+	seen.clear()
+	for v in views:
+		seen.append(v.grow(EDGE))
+	for t in tiles(seen):
+		var area := Rect2(Vector2(t) * TILE, TILE)
+		match map:
+			"灰燼荒原":
+				ash(g, now, area, 1.0, lit)
+			"黑潮沼澤":
+				swamp(g, now, area, 1.0, night, lit)
+			"王國平原":
+				if lit < 0.0:
+					motes(g, now, area, 1.0, night)
+				fireflies(g, now, area, 1.0, night, lit)
 
 
 # 陽光裡慢慢往右上飄的小光點 (一格一格的小方塊, 外面一圈很淡的光), 忽明忽暗; 天黑就沒有
@@ -50,12 +77,16 @@ const PX := 2.0
 
 
 static func dot(g: CanvasItem, at: Vector2, size: float, color: Color) -> void:
+	if not shows(at):
+		return
 	var s := maxf(PX, roundf(size / PX) * PX)
 	g.draw_rect(Rect2((at / PX).floor() * PX - Vector2(s, s) / 2.0, Vector2(s, s)), color)
 
 
 # 像素的光暈: 一個十字 (中間一塊、上下左右各一塊), 不是平滑的圓
 static func halo(g: CanvasItem, at: Vector2, r: float, color: Color) -> void:
+	if not shows(at):
+		return
 	var s := maxf(PX, roundf(r / PX) * PX)
 	var c := (at / PX).floor() * PX
 	g.draw_rect(Rect2(c - Vector2(s, s * 0.5), Vector2(s * 2.0, s)), color)
@@ -67,6 +98,8 @@ static func fireflies(g: CanvasItem, now: float, area: Rect2, crowd: float, nigh
 	for i in int(FIREFLIES * crowd * night):
 		var at := loop_in(Vector2(rnd(i, 41), rnd(i, 42)), Vector2(4.0 * (rnd(i, 43) - 0.5), -3.0), now, area)
 		at += Vector2(sin(now * 0.7 + i * 2.3), cos(now * 1.1 + i * 1.9)) * 22.0
+		if not shows(at):
+			continue
 		var blink := maxf(0.0, sin(now * (0.9 + rnd(i, 44)) + i * 2.7)) * (1.0 if lit < 0.0 else lit)
 		halo(g, at, 6.0, Color(FIREFLY_COLOR, 0.15 * blink))
 		dot(g, at, 2.0, Color(FIREFLY_COLOR, 0.95 * blink))
@@ -79,6 +112,8 @@ static func motes(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 	for i in int(MOTES * crowd):
 		var at := loop_in(Vector2(rnd(i, 21), rnd(i, 22)), Vector2(6.0 + 8.0 * rnd(i, 23), -5.0 - 6.0 * rnd(i, 24)), now, area)
 		at += Vector2(sin(now * (0.4 + 0.5 * rnd(i, 25)) + i), cos(now * (0.3 + 0.4 * rnd(i, 26)) + i * 1.3)) * 9.0
+		if not shows(at):
+			continue
 		var twinkle := 0.5 + 0.5 * sin(now * (1.2 + rnd(i, 27)) + i * 2.1)
 		var a := day * twinkle * (0.35 + 0.5 * rnd(i, 28))
 		var s := 2.0 if rnd(i, 29) < 0.7 else 4.0
@@ -92,11 +127,18 @@ static func over_night(g: Node2D, dark: float) -> void:
 	if not g.started or g.town.visible or g.split.active() or dark <= 0.02:
 		return
 	var c: Control = g.sparks
-	var half: Vector2 = g.get_viewport_rect().size / 2.0 / g.camera.zoom
-	var view := Rect2(g.camera.position + g.camera.offset - half, half * 2.0)
 	c.draw_set_transform_matrix(g.get_viewport().get_canvas_transform())
-	draw(c, g.sim.map, Time.get_ticks_msec() / 1000.0, view, dark, dark)
+	draw(c, g.sim.map, Time.get_ticks_msec() / 1000.0, views_of([g.camera], g.get_viewport_rect().size), dark, dark)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# 每台鏡頭看得到的範圍 (世界座標, 含震動的位移)
+static func views_of(cams: Array, size: Vector2) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for c: Camera2D in cams:
+		var half := size / 2.0 / c.zoom
+		out.append(Rect2(c.position + c.offset - half, half * 2.0))
+	return out
 
 
 static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float) -> void:
@@ -104,6 +146,8 @@ static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float
 		var fall := 26.0 + 30.0 * rnd(i, 1)
 		var at := loop_in(Vector2(rnd(i, 2), rnd(i, 3)), Vector2(-14.0, fall), now, area)
 		at.x += sin(now * (0.8 + rnd(i, 4)) + i) * 10.0  # 左右飄
+		if not shows(at):
+			continue
 		var size := 2.0 + 2.5 * rnd(i, 5)
 		var tilt := sin(now * 2.0 + i * 1.7)  # 翻面: 寬度忽大忽小
 		dot(g, at, size * maxf(absf(tilt), 0.3) * 1.5, Color(ASH_COLOR, 0.5 + 0.4 * rnd(i, 6)))
@@ -112,6 +156,8 @@ static func ash(g: CanvasItem, now: float, area: Rect2, crowd: float, lit: float
 		var age := fposmod(now + rnd(i, 12) * life, life) / life  # 0 生出來 ～ 1 熄掉
 		var at := loop_in(Vector2(rnd(i, 13), rnd(i, 14)), Vector2(8.0, -40.0 - 30.0 * rnd(i, 15)), now, area)
 		at.x += sin(now * 3.0 + i * 2.3) * 6.0
+		if not shows(at):
+			continue
 		var fade := sin(age * PI) * (1.0 if lit < 0.0 else lit)  # 慢慢亮起來再熄掉
 		var r := 2.0 + 1.6 * rnd(i, 16)
 		halo(g, at, r * 3.0, Color(EMBER_COLOR, 0.16 * fade))
@@ -123,6 +169,8 @@ static func swamp(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 	for i in int(MIST * crowd) if lit < 0.0 else 0:  # 貼地慢慢飄的霧: 好幾個壓扁的圓疊起來, 邊緣才軟
 		var at := loop_in(Vector2(rnd(i, 21), rnd(i, 22)), Vector2(12.0 + 10.0 * rnd(i, 23), 2.0), now, area)
 		var w := 170.0 + 140.0 * rnd(i, 24)
+		if not shows(at) and not shows(at + Vector2(w, 0)) and not shows(at - Vector2(w, 0)):
+			continue
 		var breathe := 0.75 + 0.25 * sin(now * 0.4 + i * 1.3)
 		for k in 4:
 			var s := 1.0 - k * 0.2
@@ -135,6 +183,8 @@ static func swamp(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 	for i in count:
 		var at := loop_in(Vector2(rnd(i, 31), rnd(i, 32)), Vector2(6.0 * (rnd(i, 33) - 0.5), -5.0), now, area)
 		at += Vector2(sin(now * 0.9 + i * 2.1), cos(now * 1.3 + i * 1.7)) * 18.0  # 繞著小圈飛
+		if not shows(at):
+			continue
 		var blink := maxf(0.0, sin(now * (1.2 + rnd(i, 34)) + i * 3.1)) * (1.0 if lit < 0.0 else lit)
 		halo(g, at, 6.0, Color(GLOW_COLOR, 0.12 * blink))
 		dot(g, at, 2.0, Color(0.85, 1.0, 0.7, 0.95 * blink))

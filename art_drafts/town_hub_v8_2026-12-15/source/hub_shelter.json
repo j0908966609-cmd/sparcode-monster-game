@@ -1,0 +1,38 @@
+{
+  "name": "hub_shelter",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-51c0f11b-d89f-4196-8bd1-6011f85d5f8a.png",
+  "prompt": "Use the attached APPROVED SUNSET MASTER as the exact camera, architecture, silhouette and lighting reference. This is an asset extraction task: preserve the existing town layout and building design, not a redesign. The small stone shelter with an arched door on the left side of the road from the reference image, open and lived in: door open with warm light inside, a small cooking fire and bedrolls in front. Exactly the same art style, colors, lighting and level of detail as the attached reference image (a refined sunset royal town with reduced red cast): bold simple shapes, flat shading with three tones per material, crisp dark outlines, earthy browns, slate grey stone, moss greens, a soft orange sunset, warm amber window light, no texture noise, no thin lines, no soft gradients, no blur, no text, no characters or people. Drawn from exactly the same camera position, perspective and lighting as this building has in the reference image, the building alone, nothing else. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground. It will be shrunk to 96×88 pixels: every detail must still be at least one thirtieth of the image wide. Complete silhouette, modest margin, no cropping. Match aspect ratio 96:88. No surrounding ground plane, paved island, landscape, sky, neighboring buildings or new terrain. Attached workshop equipment or quarry rock is allowed only when specifically part of this asset. Keep grey slate roofs, natural timber and grey stone, subdued green accents, reduced-red soft sunset. No flag cloth, visible flames, smoke, birds, sparks, water highlights or ripples: these are reserved for later animations, not this task. Retain small static warm amber window color. No people, text, UI or grid.",
+  "reference": "source/hub_master_sunset.png",
+  "reference_sha256": "2a2f511f768baacedf450aa4f84cd46098eaf83c168d9eb922658027f25823c3",
+  "source_sha256": "3cbb00841403de84c57d2108314fe12d7db0c149441d663d44fe8aec0e3493d7",
+  "source_size": [
+    1310,
+    1200
+  ],
+  "target_size": [
+    96,
+    88
+  ],
+  "part": "A",
+  "edits": [
+    {
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a2795b-6a3f-7df0-8b36-b1851bdf202a/exec-89382b43-fe59-43d2-9a09-be3717942399.png",
+      "prompt": "Use case: precise-object-edit. Image 1 is the EXACT building to edit; image 2 shows only the desired open/lived-in state and must NOT replace the architecture. Make image 1 into its OPEN shelter state. Preserve canvas dimensions, camera, framing, silhouette, main grey slate roof, chimney position, timber beams, stone walls, little left lean-to, barrel and vegetation at the EXACT same pixel positions as image 1. Change only the door and window boarding: remove the loose crossed barricade planks from the arched doorway and small square window; open the same wooden door INWARD into the doorway so no door projects outside the existing building silhouette. Subtle static amber interior color visible in the doorway and window; no visible lamp flame. Put TWO small rolled bedrolls and one simple unlit grey stone campfire ring with dark logs neatly on the existing foreground footprint at the feet of the doorway, without enlarging the overall building bounding box or moving/scaling the building. NO FIRE OR FLAMES, no orange or yellow tongues in the campfire: the fire animation will be a separate overlay later. Do not change the roof, chimney, walls or camera. Flat pure magenta #FF00FF background everywhere including gaps. No ground, cast shadow, text, people, smoke, flags or birds. Output exact same aspect and framing as image 1, intended to convert to 96x88 pixels. Keep clean dark outlines and soft reduced-red sunset.",
+      "reference": "source/hub_shelter_shut.png",
+      "reference_sha256": "80bbe7fe1e1231dc8d24821a082bb9f6935ddc5649ee59f43230f26cf98b209e",
+      "references": [
+        {
+          "reference": "source/hub_shelter_shut.png",
+          "reference_sha256": "80bbe7fe1e1231dc8d24821a082bb9f6935ddc5649ee59f43230f26cf98b209e"
+        },
+        {
+          "reference": "attempts/polish_A_before/hub_shelter/hub_shelter.png",
+          "reference_sha256": "442ab39de39013ea46f75a5528361219cc405e0970fcee58940d40c11b1f7382"
+        }
+      ],
+      "reason": "A素材完善：等級地形連續、同棟建築開關狀態、清空火焰動畫位置"
+    }
+  ],
+  "final_source_tool_path": "/Users/jefferysha/.codex/generated_images/01a2795b-6a3f-7df0-8b36-b1851bdf202a/exec-89382b43-fe59-43d2-9a09-be3717942399.png"
+}

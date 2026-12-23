@@ -1,0 +1,34 @@
+{
+  "name": "hub_smith",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a264da-a031-72d3-b649-8d964db20026/exec-4eea8646-3fbd-4fce-a339-d051d0112046.png",
+  "prompt": "Use the attached APPROVED SUNSET MASTER as the exact camera, architecture, silhouette and lighting reference. This is an asset extraction task: preserve the existing town layout and building design, not a redesign. The blacksmith at the bottom left corner of the reference image: a timber and stone building with an open front, a glowing orange forge, an anvil and a rack of weapons, a chimney with a red glow. Exactly the same art style, colors, lighting and level of detail as the attached reference image (a refined sunset royal town with reduced red cast): bold simple shapes, flat shading with three tones per material, crisp dark outlines, earthy browns, slate grey stone, moss greens, a soft orange sunset, warm amber window light, no texture noise, no thin lines, no soft gradients, no blur, no text, no characters or people. Drawn from exactly the same camera position, perspective and lighting as this building has in the reference image, the building alone, nothing else. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground. It will be shrunk to 176×120 pixels: every detail must still be at least one thirtieth of the image wide. Complete silhouette, modest margin, no cropping. Match aspect ratio 176:120. No surrounding ground plane, paved island, landscape, sky, neighboring buildings or new terrain. Attached workshop equipment or quarry rock is allowed only when specifically part of this asset. Keep grey slate roofs, natural timber and grey stone, subdued green accents, reduced-red soft sunset. No flag cloth, visible flames, smoke, birds, sparks, water highlights or ripples: these are reserved for later animations, not this task. Retain small static warm amber window color. No people, text, UI or grid.",
+  "reference": "source/hub_master_sunset.png",
+  "reference_sha256": "2a2f511f768baacedf450aa4f84cd46098eaf83c168d9eb922658027f25823c3",
+  "source_sha256": "6cc1a5a3a41f7932eca85ab67e2856b68bf68721ff74e3527d37c5f948cbb1c1",
+  "source_size": [
+    1518,
+    1036
+  ],
+  "target_size": [
+    176,
+    120
+  ],
+  "part": "A",
+  "edits": [
+    {
+      "tool_path": "/Users/jefferysha/.codex/generated_images/01a2795b-6a3f-7df0-8b36-b1851bdf202a/exec-a08bbe7a-4162-4c22-a297-8fd75ff6de55.png",
+      "prompt": "Use case: precise-object-edit. Make a minimal localized edit to this existing blacksmith sprite. Remove ONLY the drawn flame tongues from inside the central arched forge opening. Replace them with an empty dark burnt-brown refractory-brick recess, with a few dull dark red/brown coals lying flat along its floor, and no yellow/orange flame-shaped pixels. Leave this clear empty recess ready for a separate fire-animation overlay later. Remove the bright orange glow from the hole on top of the chimney too, leaving a dark chimney opening. Preserve ALL other architecture, exact roof outline and slates, chimney, weapons, anvil, stool, timber, wall, plants, barrel, sizes, camera, framing, window colors and the pure magenta #FF00FF background exactly. Do not move, add or resize anything. No fire, smoke, flags, people or text. Same aspect 176:120, high-resolution source, complete silhouette uncropped. Only the forge interior and chimney opening should change.",
+      "reference": "attempts/polish_A_before/hub_smith/hub_smith.png",
+      "reference_sha256": "6f244db546986624f191ce919e656e9aa12664552dc3696d7b3673d8ecefb891",
+      "references": [
+        {
+          "reference": "attempts/polish_A_before/hub_smith/hub_smith.png",
+          "reference_sha256": "6f244db546986624f191ce919e656e9aa12664552dc3696d7b3673d8ecefb891"
+        }
+      ],
+      "reason": "A素材完善：等級地形連續、同棟建築開關狀態、清空火焰動畫位置"
+    }
+  ],
+  "final_source_tool_path": "/Users/jefferysha/.codex/generated_images/01a2795b-6a3f-7df0-8b36-b1851bdf202a/exec-a08bbe7a-4162-4c22-a297-8fd75ff6de55.png"
+}

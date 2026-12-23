@@ -11,7 +11,7 @@ extends RefCounted
 #   offset  畫的位置往哪邊移幾個畫面像素 (可省略)
 #   faces_left  原圖朝左就寫 true (可省略; 沒寫當作朝右或正面)
 #   frame   一格多大 (像素, 可以不是正方形)。有寫就是「一張圖一個角色, 動畫格由左往右排」的 V2 素材, cell 不用
-#   frames  有幾格動畫 (配 frame)。英雄 6 格: 站、走 4 格、倒地; 人物、怪 4 格 (走路)
+#   frames  有幾格動畫 (配 frame)。12/15 八格版 (#255): 英雄 10 格: 站、走 8 格、倒地; 人物、怪、頭目 8 格 (走路)
 
 const CELL := 16
 const SHEETS := {
@@ -33,6 +33,11 @@ const SHEETS := {
 	"v2_hero_warlock": "res://assets/v2/hero_warlock.png",
 	"v2_hero_engineer": "res://assets/v2/hero_engineer.png",
 	"v2_npc_trapper": "res://assets/v2/npc_trapper.png",
+	"v2_worker_farmer": "res://assets/v2/worker_farmer.png",
+	"v2_worker_miner": "res://assets/v2/worker_miner.png",
+	"v2_worker_craftsman": "res://assets/v2/worker_craftsman.png",
+	"v2_worker_lumberjack": "res://assets/v2/worker_lumberjack.png",
+	"v2_worker_quarryman": "res://assets/v2/worker_quarryman.png",
 	"v2_npc_herbalist": "res://assets/v2/npc_herbalist.png",
 	"v2_npc_veteran": "res://assets/v2/npc_veteran.png",
 	"v2_npc_wanderer": "res://assets/v2/npc_wanderer.png",
@@ -56,6 +61,7 @@ const SHEETS := {
 	"v2_boss_hornking": "res://assets/v2/boss_hornking.png",
 	"v2_boss_broodmother": "res://assets/v2/boss_broodmother.png",
 	"v2_boss_acidqueen": "res://assets/v2/boss_acidqueen.png",
+	"v2_hand_lantern": "res://assets/v2/hand_lantern.png",  # 12/15 晚上英雄手提的油燈, 4 格火焰
 	"v2_tower_arrow": "res://assets/v2/tower_arrow.png",
 	"v2_tower_arrow_evo": "res://assets/v2/tower_arrow_evo.png",
 	"v2_tower_cannon": "res://assets/v2/tower_cannon.png",
@@ -147,6 +153,14 @@ const SHEETS := {
 	"v2_corrupt_crystal": "res://assets/v2/corrupt_crystal.png",
 	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
 	"v2_stump": "res://assets/v2/stump.png",
+	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (assets/v2/make_stumps.py)
+	"v2_stump_tree_tall": "res://assets/v2/stump_tree_tall.png",
+	"v2_stump_tree_s": "res://assets/v2/stump_tree_s.png",
+	"v2_stump_tree_m": "res://assets/v2/stump_tree_m.png",
+	"v2_stump_tree_l": "res://assets/v2/stump_tree_l.png",
+	"v2_stump_tree_round": "res://assets/v2/stump_tree_round.png",
+	"v2_stump_tree_dead": "res://assets/v2/stump_tree_dead.png",
+	"v2_stump_corrupt_tree": "res://assets/v2/stump_corrupt_tree.png",
 	"v2_log_fallen": "res://assets/v2/log_fallen.png",
 	# 介面的資源小圖、更多野外裝飾、野外地標 (只是畫面)
 	"v2_icon_wood": "res://assets/v2/icon_wood.png",
@@ -315,31 +329,31 @@ const WAGON_LV_AT: Array[Vector2] = [Vector2(14, -76), Vector2(-34, -76), Vector
 const WAGON_LV_SCALE := 1.5  # Lv5 放大後和舊戰車一樣寬 (456); 每一級都用同一個倍數, 大小差別才看得出來
 
 const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
-	"獵人": {"sheet": "v2_hero_hunter", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
-	"鬥士": {"sheet": "v2_hero_warrior", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
-	"術士": {"sheet": "v2_hero_warlock", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
-	"工兵": {"sheet": "v2_hero_engineer", "frame": Vector2i(32, 48), "frames": 6, "scale": 1},
+	"獵人": {"sheet": "v2_hero_hunter", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
+	"鬥士": {"sheet": "v2_hero_warrior", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
+	"術士": {"sheet": "v2_hero_warlock", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
+	"工兵": {"sheet": "v2_hero_engineer", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
 }
 
 const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96、128)
-	"爬行者": {"sheet": "v2_enemy_crawler", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"重甲": {"sheet": "v2_enemy_armored", "frame": Vector2i(64, 64), "frames": 4, "scale": 1},
-	"衝鋒者": {"sheet": "v2_enemy_charger", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"吐酸者": {"sheet": "v2_enemy_spitter", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"分裂者": {"sheet": "v2_enemy_splitter", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
-	"自爆蟲": {"sheet": "v2_enemy_bomber", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"治療者": {"sheet": "v2_enemy_healer", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"角獸": {"sheet": "v2_enemy_horned", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
-	"角獸王": {"sheet": "v2_boss_hornking", "frame": Vector2i(96, 96), "frames": 4, "scale": 1},
-	"飛蝠": {"sheet": "v2_enemy_bat", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"鑽地蟲": {"sheet": "v2_enemy_burrower", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
-	"攻城蟲": {"sheet": "v2_enemy_siege", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
-	"深淵母巢": {"sheet": "v2_boss_broodmother", "frame": Vector2i(128, 128), "frames": 4, "scale": 1},
-	"酸霧女王": {"sheet": "v2_boss_acidqueen", "frame": Vector2i(96, 96), "frames": 4, "scale": 1},
-	"擄人怪": {"sheet": "v2_enemy_kidnapper", "frame": Vector2i(64, 64), "frames": 4, "scale": 1},
-	"竊食蟲": {"sheet": "v2_enemy_thief", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"爆囊蟲": {"sheet": "v2_enemy_pod", "frame": Vector2i(32, 32), "frames": 4, "scale": 1},
-	"鐵殼蟲": {"sheet": "v2_enemy_shell", "frame": Vector2i(48, 48), "frames": 4, "scale": 1},
+	"爬行者": {"sheet": "v2_enemy_crawler", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"重甲": {"sheet": "v2_enemy_armored", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},
+	"衝鋒者": {"sheet": "v2_enemy_charger", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"吐酸者": {"sheet": "v2_enemy_spitter", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"分裂者": {"sheet": "v2_enemy_splitter", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+	"自爆蟲": {"sheet": "v2_enemy_bomber", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"治療者": {"sheet": "v2_enemy_healer", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"角獸": {"sheet": "v2_enemy_horned", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+	"角獸王": {"sheet": "v2_boss_hornking", "frame": Vector2i(96, 96), "frames": 8, "scale": 1},
+	"飛蝠": {"sheet": "v2_enemy_bat", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"鑽地蟲": {"sheet": "v2_enemy_burrower", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+	"攻城蟲": {"sheet": "v2_enemy_siege", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+	"深淵母巢": {"sheet": "v2_boss_broodmother", "frame": Vector2i(128, 128), "frames": 8, "scale": 1},
+	"酸霧女王": {"sheet": "v2_boss_acidqueen", "frame": Vector2i(96, 96), "frames": 8, "scale": 1},
+	"擄人怪": {"sheet": "v2_enemy_kidnapper", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},
+	"竊食蟲": {"sheet": "v2_enemy_thief", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"爆囊蟲": {"sheet": "v2_enemy_pod", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
+	"鐵殼蟲": {"sheet": "v2_enemy_shell", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
 }
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
@@ -350,13 +364,18 @@ const SHOTS := {
 }
 
 # 路邊被困的人 (D-018 提議中) 和籠子
-const PEOPLE := {  # V2 人物: 4 格走路, 每格 32×48; 籠子還是舊圖
-	"獵戶": {"sheet": "v2_npc_trapper", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
-	"國民": {"sheet": "v2_npc_villager", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
-	"遊民": {"sheet": "v2_npc_wanderer", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
-	"士兵": {"sheet": "v2_npc_soldier", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
-	"老兵": {"sheet": "v2_npc_veteran", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
-	"藥師": {"sheet": "v2_npc_herbalist", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+const PEOPLE := {  # V2 人物: 8 格走路 (12/15 八格版), 每格 32×48; 籠子還是舊圖
+	"獵戶": {"sheet": "v2_npc_trapper", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
+	"國民": {"sheet": "v2_npc_villager", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
+	"遊民": {"sheet": "v2_npc_wanderer", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
+	"士兵": {"sheet": "v2_npc_soldier", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
+	"老兵": {"sheet": "v2_npc_veteran", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
+	"藥師": {"sheet": "v2_npc_herbalist", "frame": Vector2i(32, 48), "frames": 8, "scale": 1},
+	"農夫": {"sheet": "v2_worker_farmer", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"礦工": {"sheet": "v2_worker_miner", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"工匠": {"sheet": "v2_worker_craftsman", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"伐木工": {"sheet": "v2_worker_lumberjack", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
+	"採石工": {"sheet": "v2_worker_quarryman", "frame": Vector2i(32, 48), "frames": 4, "scale": 1},
 	"籠子": {"sheet": "v2_cage", "frame": Vector2i(48, 64), "scale": 1, "offset": Vector2(0, -8)},  # 鐵柵
 }
 
@@ -377,7 +396,8 @@ const CART_AT := Vector2(236, -26)  # 馬車圖左上角離巨獸位置多遠 (�
 const CART_SEATS := [Vector2(350, 24), Vector2(378, 28), Vector2(406, 24), Vector2(432, 30), Vector2(364, 8), Vector2(392, 10)]  # 坐上馬車的人畫在哪 (前 6 位)
 const CART_WOOD := Vector2(268, 36)  # 有馬車時, 木頭、石頭堆 (view/beast.gd 的 cargo) 改堆在馬車後段
 const CART_STONE := Vector2(316, 36)
-const HORSE := {"sheet": "creatures", "cell": Vector2i(0, 5), "scale": 3}  # 棕色的馬
+const HORSE := {"sheet": "creatures", "cell": Vector2i(0, 5), "scale": 3}  # 棕色的馬 (換不成一格 2 時才用這個, 見 REGRID)
+const HORSE_FINE := {"sheet": "horse", "frame": Vector2i(24, 24), "scale": 2}  # 同一隻馬換成一格 2 的圖, 畫面上一樣大 (48)
 const HORSE_AT := Vector2(515, 92)
 
 # 野外的裝飾 (只是畫面, 不擋路、不能採): 每 DECOR_GAP 見方一格, 照位置決定放不放、放哪一個, 每次都一樣
@@ -637,6 +657,17 @@ const ITEMS := {
 }
 
 # 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
+# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (寬和樹一樣, 樹幹在同一個 x; 大樹粗、小樹細)
+const STUMPS := {
+	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(64, 11), "scale": 1},
+	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(64, 14), "scale": 1},
+	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(64, 16), "scale": 1},
+	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(112, 28), "scale": 1},
+	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(144, 44), "scale": 1},
+	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(112, 36), "scale": 1},
+	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(80, 23), "scale": 1},
+	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(64, 22), "scale": 1},
+}
 const TREES := {
 	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_l", "frame": Vector2i(144, 128), "scale": 1, "offset": Vector2(0, -46)}, {"sheet": "v2_tree_round", "frame": Vector2i(112, 128), "scale": 1, "offset": Vector2(0, -46)}],
 	"黑潮沼澤": [{"sheet": "v2_corrupt_tree", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}],
@@ -706,7 +737,9 @@ static func crisp(tex: Texture2D) -> CanvasTexture:
 # 凱昀 12/12: 場景的東西 (含 Gemini 的 g_ 圖、寶箱、牢籠) 和影子都要一樣粗
 const CHUNK := 2
 # 凱昀 12/13: 人物、塔、圖示、道具也一樣粗, 全部同樣大的像素。例外: 16 像素高的投射物本來就放大 2 倍畫 (一格 = 2×2), 再粗會整支不見
-const KEEP_FINE := ["v2_shot_arrow", "v2_shot_cannon", "v2_shot_frost", "v2_shot_lightning"]
+# 12/15 試玩: 地上的經驗、養分、道具 (16×16, 放大 2 倍畫) 再粗就是 4×4 一格, 比背景粗一倍 -> 一樣不再粗, 畫出來剛好 2×2 一格
+const KEEP_FINE := ["v2_shot_arrow", "v2_shot_cannon", "v2_shot_frost", "v2_shot_lightning", "v2_hand_lantern",  # 油燈 16 像素高, 一樣不再粗
+	"v2_orb_xp", "v2_orb_nutrient", "v2_pickup_meat", "v2_pickup_magnet", "v2_pickup_shockwave", "v2_pickup_hourglass"]
 const COARSE_DIR := "res://assets/coarse/%s.png"  # 先算好的粗圖 (保留外框; assets/coarse/make_coarse.py), 沒有才在載入時用最近點粗化
 
 
@@ -728,6 +761,84 @@ static func chunky(img: Image) -> Image:
 static var unbaked := {}
 
 
+# 凱昀 12/23: 畫面上每一格像素要一樣粗 (PIXEL; V2、Gemini、地面都是 2)。戰車 Lv1～Lv5 (PixelLab) 一格只有 1.5,
+# 馬車和馬 (素材包放大 3 倍) 一格 3 -> 載入時換成一格 2 的圖, 畫面上的大小不變 (原圖不動, 無頭模式拿不到圖就照原圖畫)
+const PIXEL := 2.0
+const REGRID := {"cart": 3.0, "wagon1": 1.5, "wagon2": 1.5, "wagon3": 1.5, "wagon4": 1.5, "wagon5": 1.5}  # 圖 -> 原本畫的倍數
+static var regridded := {}  # 換好的圖 -> 現在畫的倍數 (PIXEL)
+
+
+# 原本一格 from 的圖換成一格 PIXEL: 1.5 -> 寬高 3/4; 3 -> 先放大 2 倍 (EPX, 斜邊不會變鋸齒) 再 3/4。換不了回傳 null
+static func regrid(img: Image, from: float) -> Image:
+	if from == 3.0:
+		img = epx(img)
+	if from not in [1.5, 3.0] or img.get_width() % 4 != 0 or img.get_height() % 4 != 0:
+		return null
+	return shrink34(img)
+
+
+# 每 4×4 格縮成 3×3: 新的一格看蓋到哪幾個舊格 (面積權重 COVER), 取權重最大的顏色; 平手取暗的 (1 格的細外框不會不見, 也不會變 2 格)
+const COVER := [[[0, 1.0], [1, 1.0 / 3.0]], [[1, 2.0 / 3.0], [2, 2.0 / 3.0]], [[2, 1.0 / 3.0], [3, 1.0]]]
+static func shrink34(src: Image) -> Image:
+	src = src.duplicate() as Image
+	src.convert(Image.FORMAT_RGBA8)
+	var sw := src.get_width()
+	var data := src.get_data()
+	var w := sw / 4 * 3
+	var h := src.get_height() / 4 * 3
+	var out := PackedByteArray()
+	out.resize(w * h * 4)
+	for ty in h:
+		var rows: Array = COVER[ty % 3]
+		for tx in w:
+			var cols: Array = COVER[tx % 3]
+			var picks: Array[int] = []
+			var weights: Array[float] = []
+			for r: Array in rows:
+				for c: Array in cols:
+					var i: int = ((ty / 3 * 4 + r[0]) * sw + tx / 3 * 4 + c[0]) * 4
+					var px := data.decode_u32(i) if data[i + 3] >= 128 else 0  # 半透明以下都算透明
+					var k := picks.find(px)
+					if k < 0:
+						picks.append(px)
+						weights.append(r[1] * c[1])
+					else:
+						weights[k] += r[1] * c[1]
+			var best := 0
+			for k in picks.size():
+				if weights[k] > weights[best] + 0.001 or absf(weights[k] - weights[best]) <= 0.001 and darker(picks[k], picks[best]):
+					best = k
+			out.encode_u32((ty * w + tx) * 4, picks[best])
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, out)
+
+
+# a 比 b 暗 (透明的最亮: 平手時留下不透明的那格)
+static func darker(a: int, b: int) -> bool:
+	var lum := func(p: int) -> float: return 1e9 if p == 0 else (p & 255) * 0.3 + (p >> 8 & 255) * 0.59 + (p >> 16 & 255) * 0.11
+	return lum.call(a) < lum.call(b)
+
+
+# 像素圖放大 2 倍 (EPX / Scale2x): 斜的邊放大後還是斜的, 不是一階一階的大方塊
+static func epx(src: Image) -> Image:
+	src = src.duplicate() as Image
+	src.convert(Image.FORMAT_RGBA8)
+	var w := src.get_width()
+	var h := src.get_height()
+	var out := Image.create(w * 2, h * 2, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var p := src.get_pixel(x, y)
+			var a := src.get_pixel(x, maxi(y - 1, 0))
+			var b := src.get_pixel(mini(x + 1, w - 1), y)
+			var c := src.get_pixel(maxi(x - 1, 0), y)
+			var d := src.get_pixel(x, mini(y + 1, h - 1))
+			out.set_pixel(x * 2, y * 2, a if c == a and c != d and a != b else p)
+			out.set_pixel(x * 2 + 1, y * 2, b if a == b and a != c and b != d else p)
+			out.set_pixel(x * 2, y * 2 + 1, c if d == c and d != b and c != a else p)
+			out.set_pixel(x * 2 + 1, y * 2 + 1, d if b == d and b != a and d != c else p)
+	return out
+
+
 static func baked(img: Dictionary) -> bool:
 	return img.get("baked", false) and not unbaked.has(img.sheet)
 
@@ -747,6 +858,17 @@ static func setup() -> void:
 			var raw := tex.get_image()  # 無頭模式拿不到圖, 就照原圖
 			if raw != null and not raw.is_empty():
 				tex = ImageTexture.create_from_image(chunky(raw))
+		if REGRID.has(id):
+			var raw := tex.get_image()
+			var fine := regrid(raw, REGRID[id]) if raw != null and not raw.is_empty() else null
+			if fine != null:
+				tex = ImageTexture.create_from_image(fine)
+				regridded[id] = PIXEL
+		if id == "creatures":  # 拉車的馬 (HORSE 那一格) 也換成一格 2 的圖, 另存成 "horse"
+			var raw := tex.get_image()
+			if raw != null and not raw.is_empty():
+				var cut := Rect2i(Vector2i(HORSE.cell) * CELL, Vector2i(CELL, CELL))
+				textures["horse"] = crisp(ImageTexture.create_from_image(regrid(raw.get_region(cut), float(HORSE.scale))))
 		textures[id] = crisp(tex)
 		if id.begins_with("wagon"):
 			continue  # 戰車不用受傷閃白的剪影 (大圖逐點處理會拖慢開遊戲)
@@ -765,9 +887,19 @@ static func setup() -> void:
 static func wagon(lv: int) -> Array:
 	var tex := sheet("wagon%d" % clampi(lv, 1, 5))
 	if tex != null:
-		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], WAGON_LV_SCALE]
+		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], scale_of("wagon%d" % clampi(lv, 1, 5))]
 	tex = sheet("wagon")
 	return [tex, WAGON_AT, float(WAGON_SCALE)] if tex != null else []
+
+
+# 這張圖畫的倍數: 換成一格 2 的用 PIXEL, 沒換的照原本 (REGRID)
+static func scale_of(id: String) -> float:
+	return regridded.get(id, REGRID.get(id, 1.0))
+
+
+# 拉車的馬: 換好一格 2 的圖就用那張
+static func horse() -> Dictionary:
+	return HORSE_FINE if textures.has("horse") else HORSE
 
 
 # 查對照表: 有圖回傳那一筆, 沒有 (或開關關掉、圖檔不見) 回傳空字典

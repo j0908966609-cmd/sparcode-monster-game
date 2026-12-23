@@ -5,6 +5,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Resonance := preload("res://logic/resonance.gd")
+const Trig := preload("res://logic/trig.gd")
 
 
 static func evolved(s: Sim, w: String) -> bool:
@@ -104,6 +105,9 @@ static func fire_all(s: Sim, delta: float) -> void:
 			s.weapon_cd[w] = 2.2
 			var storm := evolved(s, w)
 			for i in mini(8 if storm else lv, near.size()):
+				near = near.filter(func(o: Sim.Enemy) -> bool: return o.hp > 0.0)  # 這一輪前幾道已經劈死的不再選, 才不會劈在屍體上 (活著的還是可能被劈兩道)
+				if near.is_empty():
+					break
 				var e: Sim.Enemy = near[s.rng.randi() % near.size()]
 				var at := e.pos
 				s.shots.append([at + Vector2(0, -320), at, look(s, w)])
@@ -129,7 +133,7 @@ static func fire_all(s: Sim, delta: float) -> void:
 			s.weapon_cd[w] = 1.3
 			var aim := s.hero.direction_to(first.pos)
 			var length := 320.0 + 30.0 * lv
-			var dirs := [aim.rotated(-0.45), aim, aim.rotated(0.45)] if evolved(s, w) else [aim]
+			var dirs := [Trig.rotated(aim, -0.45), aim, Trig.rotated(aim, 0.45)] if evolved(s, w) else [aim]
 			for dir: Vector2 in dirs:
 				s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 				for e in s.enemies.duplicate():
@@ -228,7 +232,7 @@ static func scythe(s: Sim, w: String, lv: int) -> void:
 	var hit := 0
 	for e in s.enemies.duplicate():
 		var off: Vector2 = e.pos - s.hero
-		if off.length() < reach and (big or absf(aim.angle_to(off)) < PI / 3.0):
+		if off.length() < reach and (big or aim == Vector2.ZERO or aim.dot(off) >= off.length() * 0.5):  # 前方左右各 60 度 (cos 60° = 0.5)。用內積比, 不用 angle_to(): 那是作業系統的 atan2, 各平台可能差最後一位
 			Enemies.hurt(s, e, (8.0 + 3.0 * (lv - 1)) * power_of(s, w), s.hero)
 			hit += 1
 	if s.hero_hp > 0.0:
@@ -356,7 +360,7 @@ static func crossbow(s: Sim, w: String, lv: int) -> void:
 		return
 	s.weapon_cd[w] = 1.1
 	for i in (8 if evolved(s, w) else 4):
-		var dir := Vector2.RIGHT.rotated(TAU * i / (8.0 if evolved(s, w) else 4.0))
+		var dir := Trig.rotated(Vector2.RIGHT, TAU * i / (8.0 if evolved(s, w) else 4.0))
 		s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
 		for e in s.enemies.duplicate():
 			var off: Vector2 = e.pos - s.hero
