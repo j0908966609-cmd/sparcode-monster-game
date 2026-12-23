@@ -207,6 +207,7 @@ func _ready() -> void:
 		volume.step = 5
 		volume.value = g.settings[pair[1]]
 		volume.custom_minimum_size = Vector2(240, 30)
+		volume.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END  # 三條一樣長、靠右對齊
 		volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		volume.value_changed.connect(func(v: float) -> void:
 			g.settings[pair[1]] = int(v)
@@ -419,6 +420,7 @@ func line_of(cols: Array) -> HBoxContainer:
 		l.custom_minimum_size.x = col[1]
 		l.add_theme_color_override("font_color", col[2])
 		row.add_child(l)
+	row.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL  # 右邊的按鈕才會排成一直線
 	return row
 
 
@@ -1225,7 +1227,7 @@ func fill_smith() -> void:
 	p.add_child(head)
 	for w in D.UNLOCKS:
 		var owned: bool = g.progress.unlocked.has(w)
-		var row := line_of([[w, 84, UI.GOLD], [D.WEAPONS[w], 500, UI.INK]])
+		var row := line_of([[w, 100, UI.GOLD], [D.WEAPONS[w], 500, UI.INK]])
 		row.add_child(icon(w, 40))
 		row.move_child(row.get_child(row.get_child_count() - 1), 0)
 		var b := small(row, "已解鎖" if owned else "%d 獸骨" % Meta.unlock_cost(g.progress, w), func() -> void:
@@ -1263,7 +1265,6 @@ func fill_shelter() -> void:
 	p.add_child(folk)
 	for job in D.JOBS:
 		var row := line_of([[job, 64, UI.GOLD], ["%d/%d" % [g.progress.jobs.get(job, 0), D.JOB_MAX], 48, UI.INK], [D.JOBS[job], 300, UI.INK]])
-		row.get_child(2).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for change in [-1, 1]:
 			var b := small(row, "－" if change < 0 else "＋", func() -> void:
 				g.assign_job(job, change)
