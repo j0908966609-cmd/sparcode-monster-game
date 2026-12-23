@@ -115,6 +115,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("cheat"):
 		cheat = true
 		save_path = CHEAT_SAVE
+	if OS.get_cmdline_user_args().has("route"):  # 雙擊「測遠征」: 存檔也和正常遊玩的分開
+		route_test = true
+		save_path = CHEAT_SAVE
 	add_child(camera)
 	Input.joy_connection_changed.connect(pads_changed)  # D-019 提議中: 插拔手把時更新城鎮和城門的手把分配
 	var back := CanvasLayer.new()
@@ -226,6 +229,7 @@ func choose_map(m: String) -> void:
 		save_progress()
 
 
+var route_test := false  # 雙擊「測遠征」(godot --path . -- route) 開的: 遠征路線先選好, 出城後按 F9 直接跳到天亮選路
 var route_on := false  # 城門選了「遠征路線」(D-050 提議中, 試玩用: 不存檔, 每次開遊戲要再選)
 
 
@@ -334,6 +338,9 @@ func load_progress() -> void:
 		SaveDir.keep_bad(save_path)
 	if cheat:
 		progress = Meta.cheat(progress)
+	if route_test:  # 不用先過關: 當作過關過一次 (別的地圖都開), 城門先選好遠征路線
+		progress.wins = maxi(int(progress.wins), 1)
+		route_on = true
 	apply_settings()
 
 
@@ -779,6 +786,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if code == KEY_ESCAPE:
 		pause_run()
+		return
+	if route_test and code == KEY_F9 and started and sim.state == "play" and sim.fork.is_empty():  # 測遠征: 不用等一整個晝夜
+		if not sim.night:
+			sim.dusk()
+		sim.dawn()
 		return
 	if sim.party() == 1 and SOLO_PICK_KEYS.has(code) and not sim.picks.is_empty():  # 凱昀 12/15: 單人升級也用角色旁邊的小框 (大卡片會擋視野), 遊戲照樣暫停
 		choose_for(0, SOLO_PICK_KEYS[code])
