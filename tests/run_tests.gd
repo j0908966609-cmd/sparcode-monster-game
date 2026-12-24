@@ -2164,7 +2164,6 @@ func check_sprites() -> void:
 	var Ground = load("res://view/ground.gd")
 	for m in D.MAPS:
 		check(Ground.LOOKS.has(m), "%s有自己的地面樣子" % m)
-	check(Ground.VENT_FIRE.get_size() == Vector2(72 * Ground.VENT_FRAMES, 64) and Ground.VENT_LAVA.get_size() * Ground.SCALE == Ground.VENT_SIZE * Vector2(2, 1), "火裂縫的火和岩漿的圖, 格數和大小對得上")
 	for look in Ground.LOOKS.values():
 		for c in look.cells + look.extra:
 			check(c[0].x < sizes["town"].x and c[0].y < sizes["town"].y, "地面的格子在圖裡面")
@@ -2177,6 +2176,7 @@ func check_sprites() -> void:
 	check(is_equal_approx(Ground.wave(0, 37), Ground.wave(Ground.SIZE, 37)) and is_equal_approx(Ground.wave(81, 0), Ground.wave(81, Ground.SIZE)), "草地的深淺一大塊接得起來 (左右、上下邊一樣)")
 	check(Ground.slim(Image.create(420, 2400, false, Image.FORMAT_RGBA8)).get_size() == Vector2(210, 1200), "粗化過的水圖邊長是偶數: 存一半大小 (畫的時候放大回去)")
 	check(Ground.slim(Image.create(99, 94, false, Image.FORMAT_RGBA8)).get_size() == Vector2(99, 94), "邊長是奇數的照原大小存 (縮一半會差一格)")
+	check(Ground.VENT_FIRE.get_size() == Vector2(72 * Ground.VENT_FRAMES, 64) and Ground.VENT_LAVA.get_size() * Ground.SCALE == Ground.VENT_SIZE * Vector2(2, 1), "火裂縫的火和岩漿的圖, 格數和大小對得上")
 	var Units = load("res://view/units.gd")
 	var BeastView = load("res://view/beast.gd")
 	var DrawView = load("res://view/draw.gd")
