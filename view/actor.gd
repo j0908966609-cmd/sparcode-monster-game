@@ -1,0 +1,174 @@
+extends RefCounted
+# 小方塊堆的 3D 戰車和猛獁 (模型: assets/voxel/make_voxel.py)。住在 view/stage.gd 的 3D 世界裡, 所以樹、塔、人的影子會落在它們身上。
+# 另外開一張跟著戰車走的小畫面把它們畫出來, 再像一張圖一樣貼進 2D (view/beast.gd): 模型和鏡頭的位置永遠一樣, 像素不會閃。
+# 只換畫面: 塔位、車身、碰撞照 data.gd, 一格都沒動
+
+const MODELS := preload("res://assets/voxel/models.res")
+const TEX := {
+	"mammoth": [preload("res://assets/voxel/mammoth.png"), preload("res://assets/voxel/mammoth_n.png")],
+	"wheel": [preload("res://assets/voxel/wheel.png"), preload("res://assets/voxel/wheel_n.png")],
+	"wagon1": [preload("res://assets/voxel/wagon1.png"), preload("res://assets/voxel/wagon1_n.png")],
+	"wagon2": [preload("res://assets/voxel/wagon2.png"), preload("res://assets/voxel/wagon2_n.png")],
+	"wagon3": [preload("res://assets/voxel/wagon3.png"), preload("res://assets/voxel/wagon3_n.png")],
+	"wagon4": [preload("res://assets/voxel/wagon4.png"), preload("res://assets/voxel/wagon4_n.png")],
+	"wagon5": [preload("res://assets/voxel/wagon5.png"), preload("res://assets/voxel/wagon5_n.png")],
+}
+const PX := 2.0  # 一個方塊幾個世界單位
+const LAYER := 8  # 只有這裡的鏡頭看得到
+const GROUND := 76.0  # 模型站的地方: 巨獸位置往下多少 (路的中間)
+const DECK := 78.0  # 甲板離地多高 (世界單位)
+const MAMMOTH_X := 133.0  # 猛獁在哪 (方塊; 繩子剛好接到車頭的拉桿)
+const WHEEL_Z := 32.0
+const AREA := Rect2(-212, -200, 832, 368)  # 小畫面蓋住哪一塊 (相對巨獸位置)
+const SPLIT := 272.0  # 這條線左邊是戰車, 右邊是猛獁
+const STEP := 50.7  # 走一輪 (四隻腳各踏一次) 前進多遠: 照模型的步幅算的, 腳才不會在地上滑
+const SPOKE := 30.3 / 6.0  # 輪子換一格轉過多遠
+const FEET := 44.0  # 猛獁腳底在 GROUND 下面多少 (排前後用)
+
+const LOOK := """
+shader_type spatial;
+render_mode ambient_light_disabled, specular_disabled, cull_disabled;
+uniform sampler2D tex : source_color, filter_nearest;
+uniform sampler2D nor : filter_nearest;
+uniform vec4 box;
+uniform int frame = 0;
+uniform float dark = 0.0;
+varying vec3 at;
+varying flat float flat_part;
+void vertex() { at = VERTEX; }
+void fragment() {
+	ivec2 q = ivec2(floor(vec2(at.x, at.z - at.y) - box.xy));
+	if (q.x < 0 || q.y < 0 || q.x >= int(box.z) || q.y >= int(box.w)) { discard; }
+	q.x += frame * int(box.z);
+	vec4 c = texelFetch(tex, q, 0);
+	if (c.a < 0.1) { discard; }
+	NORMAL = normalize((VIEW_MATRIX * vec4(texelFetch(nor, q, 0).xyz * 2.0 - 1.0, 0.0)).xyz);
+	bool own = c.a < 0.9;  // 外框、燈: 不管光
+	ALBEDO = own ? vec3(0.0) : c.rgb;
+	EMISSION = own ? c.rgb : vec3(0.0);
+}
+void light() {
+	float d = dot(NORMAL, LIGHT);
+	if (LIGHT_IS_DIRECTIONAL) {
+		float s = floor(clamp(d * 0.75 + 0.25, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
+		vec3 shade = mix(vec3(0.34, 0.33, 0.50), vec3(0.42, 0.44, 0.66), dark);
+		vec3 lit = mix(vec3(1.28, 1.16, 0.96), vec3(0.98, 1.02, 1.16), dark);
+		DIFFUSE_LIGHT += mix(shade, lit, s);
+	} else {
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * vec3(0.75, 0.42, 0.18) * floor(clamp(d, 0.0, 1.0) * ATTENUATION * 4.0 + 0.5) / 4.0;
+	}
+}
+"""
+
+
+class Part:
+	var node := MeshInstance3D.new()
+	var shade := MeshInstance3D.new()  # 同一個形狀, 只投影子
+	var mat := ShaderMaterial.new()
+	var id := ""
+
+	func _init(home: Node, code: Shader) -> void:
+		mat.shader = code
+		for n: MeshInstance3D in [node, shade]:
+			n.material_override = mat
+			n.scale = Vector3(PX, PX * sqrt(2.0), PX * sqrt(2.0)) / 64.0
+			home.add_child(n)
+		node.layers = LAYER
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+	# origin: 3D 的原點; at: 往右、往上、往前幾個方塊
+	func put(name: String, frame: int, origin: Vector3, at: Vector3, dark: float) -> void:
+		var info: Dictionary = MODELS.get_meta(name)
+		if id != name:
+			id = name
+			mat.set_shader_parameter("tex", TEX[name][0])
+			mat.set_shader_parameter("nor", TEX[name][1])
+			mat.set_shader_parameter("box", Vector4(info.at.x, info.at.y, info.size.x, info.size.y))
+		mat.set_shader_parameter("frame", frame)
+		mat.set_shader_parameter("dark", dark)
+		for n: MeshInstance3D in [node, shade]:
+			n.mesh = info.meshes[frame]
+			n.position = origin + at * n.scale
+			n.visible = true
+
+
+var view := SubViewport.new()
+var cam := Camera3D.new()
+var body: Part
+var beast: Part
+var wheels: Array[Part] = []
+var corner := Vector2.ZERO  # 小畫面左上角在世界的哪裡
+var bob := 0.0  # 車身現在往上顛多少 (世界單位; 塔、人跟著動)
+var down := 0.0  # 猛獁現在趴低多少 (世界單位)
+var last_x := 0.0
+var still := 0.0  # 車停了幾秒
+
+
+func _init(host: Node, home: Node, world: World3D) -> void:
+	var code := Shader.new()
+	code.code = LOOK
+	body = Part.new(home, code)
+	beast = Part.new(home, code)
+	for i in 4:
+		wheels.append(Part.new(home, code))
+	for w: Part in [body] + wheels:
+		w.shade.layers = 32
+	view.world_3d = world
+	view.transparent_bg = true
+	view.positional_shadow_atlas_size = 1024
+	view.size = Vector2i(AREA.size / PX)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.rotation_degrees.x = -45.0
+	cam.far = 80.0
+	cam.size = AREA.size.y / 64.0
+	cam.cull_mask = LAYER | 1 | 4 | 32  # 自己, 加上會投影子到車上的 (樹、塔 1, 英雄 4, 戰車 32; 見 stage.gd)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	cam.environment = env
+	view.add_child(cam)
+	host.add_child(view)
+
+
+# lv: 戰車 0～4; rest: 0 站著 ～ 1 趴著; at: 巨獸位置
+func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float) -> void:
+	still = 0.0 if absf(at.x - last_x) > 0.001 else still + dt
+	last_x = at.x
+	var on := still < 0.15 and rest < 0.05
+	var frame := posmod(floori(at.x / STEP * 12.0), 12) if on else 12 if rest < 0.3 else 13 if rest < 0.75 else 15 if sin(now * 1.4) > 0.3 else 14
+	bob = PX if on and fposmod(at.x, 46.0) < 9.0 else 0.0  # 路不平: 車身偶爾顛一下, 輪子不動
+	down = {13: 7.0, 14: 14.0, 15: 13.0}.get(frame, 0.0) * PX
+	var p := at.round()
+	corner = p + AREA.position
+	var k := sqrt(2.0)
+	var origin := Vector3(p.x, 0.0, (p.y + GROUND) * k) / 64.0
+	var mid := corner + AREA.size / 2.0
+	cam.position = Vector3(mid.x, 0.0, mid.y * k) / 64.0 + Vector3(0, 1, 1) / k * 40.0
+	body.put("wagon%d" % (lv + 1), 0, origin, Vector3(0, bob / PX, 0), dark)
+	beast.put("mammoth", frame, origin, Vector3(MAMMOTH_X, 0, 0), dark)
+	var spots: Array = MODELS.get_meta("wheels")[lv]
+	for i in wheels.size():
+		var w := wheels[i]
+		if i < spots.size():
+			w.put("wheel", posmod(floori(at.x / SPOKE), 6), origin, Vector3(spots[i], 0, WHEEL_Z), dark)
+		else:
+			w.node.visible = false
+			w.shade.visible = false
+
+
+# 猛獁在世界上佔的方框
+func beast_box() -> Rect2:
+	return Rect2(corner.x + SPLIT - AREA.position.x, corner.y, AREA.end.x - SPLIT, AREA.size.y)
+
+
+# 站在甲板上的東西離地多高 (feet: 腳底的世界座標)
+static func deck(sim: Object, feet: Vector2) -> float:
+	var r: Rect2 = preload("res://data.gd").WAGON_BODY[sim.wagon_lv]
+	return DECK if Rect2(r.position.x, GROUND - DECK - 62.0, r.size.x, 100.0).has_point(feet - sim.beast) else 0.0
+
+
+# 貼戰車 (猛獁排前後, 由 Draw.depth 貼)
+func paint_wagon(g: CanvasItem) -> void:
+	var w := SPLIT - AREA.position.x
+	g.draw_texture_rect_region(view.get_texture(), Rect2(corner, Vector2(w, AREA.size.y)), Rect2(0, 0, w / PX, AREA.size.y / PX))

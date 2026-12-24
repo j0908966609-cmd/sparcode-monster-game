@@ -160,6 +160,8 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 	for who in sim.party():
 		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
 		order.append([at.y + HERO_FEET, 2, who])
+	if Stage.live != null:
+		order.append([sim.beast.y + Stage.Actor.GROUND + Stage.Actor.FEET, 3, null])
 	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
 	var drawn: Array[Vector2] = []  # 已經畫好的英雄 (被後面才畫的高東西擋住時要挖一圈)
 	var face := g.face_left
@@ -182,6 +184,14 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				if who > 0:
 					sim.swap(who)
 					g.face_left = face
+			3:  # 拉車的猛獁
+				var actor: Stage.Actor = g.stage.actor
+				var r := actor.beast_box()
+				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
+				Beast.pack(g, now)
+				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪
+					if BEHIND_BEAST.has_point(e.pos - sim.beast) and Units.feet_y(e) < o[0]:
+						Sprites.put(g, Units.look(e.kind).img, e.pos, false, Color(1.0, 0.35, 0.3, 0.4), true)
 
 
 # 已經畫好的英雄裡, 哪些被這個方框 (後畫的高東西) 擋到: 回傳每一位要挖洞的圓心
@@ -205,11 +215,12 @@ static func see_through(g: Game, img: Dictionary, at: Vector2, tint: Color, hole
 	if holes.is_empty() or img.is_empty() or not Sprites.textures.has(img.sheet):
 		Sprites.put(g, img, at, false, tint)
 		return
-	var r := box_of(img, at)
-	var src := Sprites.region(img)
+	punch(g, Sprites.textures[img.sheet], Sprites.region(img), box_of(img, at), tint * img.get("tint", Color.WHITE), holes)
+
+
+# 把圖的 src 那一塊畫在 r, 每個洞周圍一圈半透明
+static func punch(g: Game, tex: Texture2D, src: Rect2, r: Rect2, color: Color, holes: Array[Vector2]) -> void:
 	var k := r.size / src.size  # 圖的一格在畫面上多大
-	var tex: Texture2D = Sprites.textures[img.sheet]
-	var color: Color = tint * img.get("tint", Color.WHITE)
 	var faint := Color(color, color.a * SEE_THROUGH)
 	var w := int(src.size.x)
 	var rows := int(src.size.y)
@@ -295,6 +306,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 static var smalls: Array = []  # [腳底的 y, 位置, 圖, 顏色, 種類]
 static var bigs: Array = []
 static var tall := {}  # 這一幀要和人、怪照腳底排前後的高東西 (樹、建築、路邊可以砍的樹): 名字 -> [腳底的 y, 位置, 圖, 顏色, 畫完圖之後再畫的東西 (血條、字)]
+const BEHIND_BEAST := Rect2(286, -120, 270, 190)  # 猛獁擋住的那一塊 (相對巨獸位置)
 const SEE_THROUGH := 0.3  # 人被樹、建築擋住時, 擋住的那一圈剩幾成不透明
 const HOLE_R := 30.0  # 那一圈多大 (半徑)
 const HERO_BOX := Rect2(-16, -30, 32, 48)  # 英雄的圖大約佔哪裡 (相對英雄的位置): 和這一塊重疊才算被擋住

@@ -418,7 +418,7 @@ static func hero(g: Game) -> void:
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		if Draw.Stage.live != null:
-			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y), size), g.face_left, f, hop, true)
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y), size), g.face_left, f, hop + Draw.Stage.Actor.deck(sim, p + Vector2(0, 16)), true)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
 		g.draw_set_transform(Vector2.ZERO)

@@ -67,6 +67,14 @@ static func draw(g: Game, now: float) -> void:
 	var art := Sprites.sheet("beast")
 	var hurt := sim.beast_hp / sim.beast_max
 	var smoke := SMOKE
+	if Draw.Stage.live != null:  # 2.5D: 立體的戰車和猛獁 (view/actor.gd); 猛獁和人、樹排前後, 由 Draw.depth 貼
+		var actor: Draw.Stage.Actor = g.stage.actor
+		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark)
+		actor.paint_wagon(g)
+		slots(g, now, Vector2(0, -actor.bob), art)
+		smoking(g, now, hurt, WAGON_SMOKE[1])
+		health(g, now, hurt)
+		return
 	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
 		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
 		var long: float = wagon.get_size().x * look[2] / (304.0 * Sprites.WAGON_LV_SCALE)  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
@@ -113,12 +121,36 @@ static func draw(g: Game, now: float) -> void:
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
 	cargo(g, Vector2(0, body), wagon != null)
 	slots(g, now, Vector2(0, body), art)
-	if hurt < BROKEN:  # 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)
-		for k in 3:
-			var t := fmod(now * 0.45 + k / 3.0, 1.0)  # 一團煙從冒出來到散掉
-			var at: Vector2 = b + smoke[1] + Vector2(sin(now * 1.3 + k * 2.0) * 6.0 - 26.0 * t, body - 64.0 * t)
-			Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.32 * (1.0 - t) * minf(1.0, t * 6.0)))
+	smoking(g, now, hurt, smoke[1] + Vector2(0, body))
 	health(g, now, hurt)
+
+
+# 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)
+static func smoking(g: Game, now: float, hurt: float, from: Vector2) -> void:
+	if hurt >= BROKEN:
+		return
+	for k in 3:
+		var t := fmod(now * 0.45 + k / 3.0, 1.0)  # 一團煙從冒出來到散掉
+		var at := g.sim.beast + from + Vector2(sin(now * 1.3 + k * 2.0) * 6.0 - 26.0 * t, -64.0 * t)
+		Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.32 * (1.0 - t) * minf(1.0, t * 6.0)))
+
+
+# 2.5D: 猛獁背上的東西 (救回來的人、木頭、石頭), 貼完猛獁再畫
+const PACK_WOOD := Vector2(328, -84)
+const PACK_STONE := Vector2(328, -50)
+const PACK_SEATS := [Vector2(378, -86), Vector2(400, -86), Vector2(422, -86), Vector2(382, -62), Vector2(404, -62), Vector2(426, -62)]
+
+
+static func pack(g: Game, now: float) -> void:
+	var sim := g.sim
+	var actor: Draw.Stage.Actor = g.stage.actor
+	var low := Vector2(0, actor.down)
+	pile(g, 0, sim.wood, sim.beast.round() + PACK_WOOD + low)
+	pile(g, 1, sim.stone, sim.beast.round() + PACK_STONE + low)
+	for i in mini(sim.riders.size(), PACK_SEATS.size()):
+		var who: String = sim.riders[i]
+		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
+		Sprites.put(g, Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民"), sim.beast.round() + PACK_SEATS[i] + low + nod, false)
 
 
 const LOW := 0.35  # 血量低於這個比例: 血條變紅、一閃一閃 (和 view/hud.gd 的全畫面警告同一個門檻)
@@ -160,34 +192,38 @@ const CARGO_PER := [3, 2]  # 多少木頭畫一根、多少石頭畫一塊 (一�
 # 這局採到的木頭、石頭堆在車上, 拿越多疊越高 (只是畫面; 數字在左上角)。巨龜沒有甲板, 堆在背上兩側
 static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 	var sim := g.sim
-	var sheet := Sprites.sheet("field")
 	for k in 2:
-		var have: int = sim.wood if k == 0 else sim.stone
-		if have <= 0:
-			continue
 		var at: Vector2 = (CARGO_WOOD if k == 0 else CARGO_STONE) * (Vector2.ONE if on_wagon else Vector2(0.62, 1.0) ) + sim.beast + shift
 		if on_wagon and Sprites.sheet("cart") != null:  # D-029 提議中: 有馬車就堆在馬車上
 			at = (Sprites.CART_WOOD if k == 0 else Sprites.CART_STONE) + sim.beast + shift
-		var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
-		var row := 0
-		while left > 0:
-			var n := mini(left, CARGO_WIDE)
-			for i in n:
-				var spot := (at + Vector2((i - (CARGO_WIDE - 1) / 2.0) * (26.0 if k == 0 else 22.0) + (4.0 if row % 2 == 1 else 0.0), -row * 8.0)).round()
-				if sheet != null:
-					var cut := Rect2(16, 10, 14, 5) if k == 0 else Rect2(32, 10, 12, 5)
-					g.draw_texture_rect_region(sheet, Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0), cut)
-				else:
-					g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
-			left -= n
-			row += 1
-		# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
-		var icon := Sprites.pick(Sprites.RESOURCE_ICONS, "木頭" if k == 0 else "石頭")
-		if not icon.is_empty():  # V2 的木頭、石頭小圖加數字
-			Sprites.put(g, icon, (at + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)
-			UI.outlined(g, (at + Vector2(-2.0, 16.0)).round(), str(have), UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
-		else:
-			UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+		pile(g, k, sim.wood if k == 0 else sim.stone, at)
+
+
+# 一堆木頭 (k = 0) 或石頭 (k = 1), 旁邊寫有幾個
+static func pile(g: Game, k: int, have: int, at: Vector2) -> void:
+	if have <= 0:
+		return
+	var sheet := Sprites.sheet("field")
+	var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
+	var row := 0
+	while left > 0:
+		var n := mini(left, CARGO_WIDE)
+		for i in n:
+			var spot := (at + Vector2((i - (CARGO_WIDE - 1) / 2.0) * (26.0 if k == 0 else 22.0) + (4.0 if row % 2 == 1 else 0.0), -row * 8.0)).round()
+			if sheet != null:
+				var cut := Rect2(16, 10, 14, 5) if k == 0 else Rect2(32, 10, 12, 5)
+				g.draw_texture_rect_region(sheet, Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0), cut)
+			else:
+				g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
+		left -= n
+		row += 1
+	# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
+	var icon := Sprites.pick(Sprites.RESOURCE_ICONS, "木頭" if k == 0 else "石頭")
+	if not icon.is_empty():  # V2 的木頭、石頭小圖加數字
+		Sprites.put(g, icon, (at + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)
+		UI.outlined(g, (at + Vector2(-2.0, 16.0)).round(), str(have), UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+	else:
+		UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 
 
 # 塔開火的後座力: 剛開火是 1, KICK_TIME 秒內退回 0。修補塔不是射東西, 不頓
@@ -234,6 +270,8 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 				if not evo.is_empty():
 					img = evo
 				Sprites.rim(g, img, at, false, Color("ffd45e"), 2.0)
+			if Draw.Stage.live != null:
+				g.stage.cast_img(img, Draw.box_of(img, at), false, 0, Draw.Stage.Actor.DECK)
 			Sprites.put(g, img, at)
 			for l in t.lv:
 				g.draw_rect(Rect2(base + Vector2(-15 + l * 11, 12), Vector2(8, 8)), Color("14101c"))

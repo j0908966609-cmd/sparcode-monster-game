@@ -1,0 +1,345 @@
+# 用小方塊堆出猛獁和戰車 (docs/2.5D做法.md)。單位 = 一個方塊 = 畫面上 2 個像素; x 往右, y 往上, z 往鏡頭。
+# 用法 (在專案資料夾): python assets/voxel/make_voxel.py 暫存資料夾   再跑   godot --headless --path . -s assets/voxel/make_mesh.gd -- 暫存資料夾
+# 鏡頭不會轉, 所以只留看得到的面。每個模型輸出:
+#   <名字>.png    顏色, 各格動作左右排 (透明度 255 = 照光, 200 = 自己發光, 150 = 外框)
+#   <名字>_n.png  法線
+#   <名字>.res    形狀 (每格動作一個 surface), 只用來接影子、投影子; 顏色照畫面位置貼上去
+# 造型照沙子軒的 Codex 圖 (#371 的猛獁、#341 的戰車)。戰車每一級的大小照 data.gd 的 WAGON_BODY
+import json, os, sys
+from multiprocessing import Pool
+import numpy as np
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__))
+hx = lambda s: np.array([int(s[i:i+2], 16) for i in (0, 2, 4)]) / 255
+LINE = hx('1a1721')
+def h(*a):  # 固定的亂數 0..1
+    v = sum(np.asarray(k) * m for k, m in zip(a, (127.1, 311.7, 74.7)))
+    return np.modf(np.abs(np.sin(v) * 43758.5453))[0]
+def blur(a, r):
+    a = a.astype(np.float32)
+    for ax in range(3):
+        for _ in range(2):
+            p = np.pad(a, [(r + 1, r) if i == ax else (0, 0) for i in range(3)])
+            c = np.cumsum(p, ax)
+            n = a.shape[ax]
+            a = (np.take(c, range(2 * r + 1, 2 * r + 1 + n), ax) - np.take(c, range(0, n), ax)) / (2 * r + 1)
+    return a
+
+class Model:
+    def __init__(s, X, Y, Z, x0, z0):
+        s.occ = np.zeros((X, Y, Z), bool)
+        s.col = np.zeros((X, Y, Z, 3), np.float32)
+        s.glow = np.zeros((X, Y, Z), bool)
+        s.x0, s.z0 = x0, z0
+        s.x, s.y, s.z = np.meshgrid(np.arange(X) + x0, np.arange(Y), np.arange(Z) + z0, indexing='ij')
+    def put(s, m, c):
+        s.occ |= m
+        c = np.asarray(c, np.float32)
+        s.col[m] = c if c.ndim == 1 else c[m]
+
+    def shoot(s, smooth, edge):
+        """從鏡頭看過去的一張圖: 顏色、法線、每個像素的深度 (y + z) 和是哪一種面。smooth: 圓滾滾的 (法線用算的); edge: 前後差這麼多就描線"""
+        X, Y, Z = s.occ.shape
+        o = np.pad(s.occ, 1)
+        f = blur(o, 3)
+        g = -np.stack(np.gradient(f), -1)[1:-1, 1:-1, 1:-1]
+        g /= np.linalg.norm(g, axis=-1, keepdims=True) + 1e-6
+        ao = blur(o, 4)[1:-1, 1:-1, 1:-1]
+        H = Y + Z + 2  # 第幾排 = z - y, 從 -(Y) 開始
+        deep = np.full((X, H), -1, int)
+        rgb = np.zeros((X, H, 4), np.float32); nor = np.zeros((X, H, 3), np.float32)
+        kind = np.zeros((X, H), int); ys = np.zeros((X, H), int); zs = np.zeros((X, H), int)
+        for t in (0, 1):  # 0 朝上的面, 1 朝前的面
+            nb = o[1:-1, 2:, 1:-1] if t == 0 else o[1:-1, 1:-1, 2:]
+            i, j, k = np.nonzero(s.occ & ~nb)
+            row = k - j - (1 - t) + Y + 1
+            d = j + k
+            order = np.argsort(d, kind='stable')  # 靠近鏡頭的最後寫
+            i, j, k, row, d = (a[order] for a in (i, j, k, row, d))
+            keep = d > deep[i, row]
+            i, j, k, row, d = (a[keep] for a in (i, j, k, row, d))
+            c = s.col[i, j, k].copy()
+            m = np.select([ao[i, j, k] > .72, ao[i, j, k] > .6], [.66, .84], 1.0)  # 凹進去的地方暗一階
+            if not smooth:
+                up = o[i + 1, np.minimum(j + 2, Y + 1), k + 1]; fr = o[i + 1, j + 1, np.minimum(k + 2, Z + 1)]
+                m = np.where(up, m, 1.28) if t else np.where(fr, m, 1.2)  # 木頭的邊亮一條
+            n = g[i, j, k] if smooth else np.tile([0, 1, 0] if t == 0 else [0, 0, 1], (len(i), 1))
+            deep[i, row] = d
+            rgb[i, row, :3] = np.clip(c * m[:, None], 0, 1)
+            rgb[i, row, 3] = np.where(s.glow[i, j, k], 200 / 255, 1)
+            nor[i, row] = n; kind[i, row] = t; ys[i, row] = j; zs[i, row] = k
+        far = deep.copy()
+        for ax in (0, 1):  # 外框和裡面前後差很多的地方描一條深色
+            for sg in (1, -1):
+                nb = np.roll(deep, sg, ax)
+                hit = (nb >= 0) & (deep < 0) & (far < 0)
+                far[hit] = nb[hit]; kind[hit] = 1; zs[hit] = np.roll(zs, sg, ax)[hit]
+                inner = (deep >= 0) & (nb - deep > edge)
+                rgb[inner, :3] *= .42
+        rim = (deep < 0) & (far >= 0)
+        rgb[rim] = [*LINE, 150 / 255]
+        nor[rim] = [0, 0, 1]
+        for a, b in ((i, j) for i, j in zip(*np.nonzero(rim))):  # 外框貼在旁邊那個面的同一個前後位置
+            ys[a, b] = zs[a, b] - (b - Y - 1)
+        return rgb, nor, kind, ys, zs, far
+
+def rects(kind, ys, zs, far, x0, z0, Y):
+    """一樣平面、連在一起的像素併成長方形"""
+    X, H = far.shape
+    plane = np.where(far < 0, -9999, np.where(kind == 0, ys * 2, zs * 2 + 1))
+    runs = {}; out = []
+    for b in range(H):
+        now = {}; a = 0
+        while a < X:
+            p = plane[a, b]
+            e = a + 1
+            while e < X and plane[e, b] == p:
+                e += 1
+            if p != -9999:
+                now[(a, e, p)] = runs.pop((a, e, p), b)
+            a = e
+        out += [(*k, s, b) for k, s in runs.items()]
+        runs = now
+    out += [(*k, s, H) for k, s in runs.items()]
+    V = []
+    for a, e, p, s, b in out:
+        r0, r1 = s - Y - 1, b - Y - 1  # 排 = z - y
+        if p % 2 == 0:
+            y = p // 2 + 1
+            V.append([(a, y, r0 + y), (e, y, r0 + y), (e, y, r1 + y), (a, y, r1 + y)])
+        else:
+            z = p // 2 + 1
+            V.append([(a, z - r0, z), (e, z - r0, z), (e, z - r1, z), (a, z - r1, z)])
+    return np.array(V, float) + [x0, 0, z0 * 1.0]
+
+def sheet(far, x0, z0, Y, step=3):
+    """圓滾滾的模型: 每 step 個像素一格的起伏的布, 顏色和洞照圖 (面數少很多)"""
+    X, H = far.shape
+    d = np.where(far < 0, np.nan, far + 1.5)
+    for _ in range(step + 2):  # 往外多長幾格, 邊緣的格子才有深度
+        p = np.pad(d, 1, constant_values=np.nan)
+        with np.errstate(all='ignore'):
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                m = np.nanmean([p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]], 0)
+        d = np.where(np.isnan(d), m, d)
+    V = []
+    def at(a, b):
+        a_, b_ = min(a, X - 1), min(b, H - 1)
+        q = d[max(a_ - 1, 0):a_ + 1, max(b_ - 1, 0):b_ + 1]
+        r = b - Y - 1; D = np.nanmean(q) if not np.isnan(q).all() else 0
+        return (a, (D - r) / 2, (D + r) / 2)
+    for a in range(0, X, step):
+        for b in range(0, H, step):
+            if (far[a:a + step, b:b + step] >= 0).any():
+                e, c = min(a + step, X), min(b + step, H)
+                V.append([at(a, b), at(e, b), at(e, c), at(a, c)])
+    return np.array(V, float) + [x0, 0, z0 * 1.0]
+
+def shot(a):  # 一個模型的一格: (哪一個, 第幾格)
+    name, k = a
+    if name == 'mammoth': m, smooth, edge = mammoth(k), True, 9
+    elif name == 'wheel': m, smooth, edge = wheel(k), False, 99
+    else: m, smooth, edge = wagon(int(name[-1]) - 1), False, 14
+    return m.shoot(smooth, edge) + (m.occ.shape[1], m.x0, m.z0)
+
+def save(name, shots, out):
+    """shots: 幾格動作 (同樣大小); 全部裁成同一個範圍"""
+    smooth = name == 'mammoth'
+    any_ = np.any([s[5] >= 0 for s in shots], 0)
+    a = np.nonzero(any_.any(1))[0]; b = np.nonzero(any_.any(0))[0]
+    a0, a1, b0, b1 = a[0], a[-1] + 1, b[0], b[-1] + 1
+    Y, x0, z0 = shots[0][6:]
+    cut = lambda i: np.concatenate([s[i][a0:a1, b0:b1] for s in shots], 0).transpose(1, 0, 2)
+    Image.fromarray((cut(0) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{HERE}/{name}.png')
+    Image.fromarray((cut(1) * 127.5 + 128).clip(0, 255).astype(np.uint8), 'RGB').save(f'{HERE}/{name}_n.png')
+    counts = []
+    with open(f'{out}/{name}.v', 'wb') as f:
+        for s in shots:
+            V = sheet(s[5], x0, z0, Y) if smooth else rects(*s[2:6], x0, z0, Y)
+            if name[:5] == 'wagon':  # 車頭、車尾的側面: 鏡頭看不到 (剛好是一條線), 但是要擋住太陽
+                c, d = SPAN[int(name[-1]) - 1]
+                V = np.concatenate([V, [[(q, DECK, -31), (q, DECK, 32), (q, 14, 32), (q, 14, -31)] for q in (c + .5, d + .5)]])
+            V.reshape(-1, 3).astype('<f4').tofile(f); counts.append(len(V))
+    # 圖的左上角在哪: x 和 排 (z - y)
+    json.dump({'at': [int(a0 + x0), int(b0 - Y - 1 + z0)], 'size': [int(a1 - a0), int(b1 - b0)], 'quads': counts}, open(f'{out}/{name}.json', 'w'))
+    print(name, (a1 - a0, b1 - b0), '每格面數', counts[:3], flush=True)
+
+def wood(al,ac,w,base,seed=0,joint=46):  # 木板: al 沿著木紋, ac 橫的
+    i=np.floor(ac/w); t=h(i+seed,3.); c=np.stack([hx(base[0])]*1)[0]*np.ones(al.shape+(3,))
+    c=np.where((t>.4)[...,None],hx(base[1]),c); c=np.where((t>.75)[...,None],hx(base[2]),c)
+    g=h(np.floor(al/9)+i*7,ac,seed)<.2; c=np.where(g[...,None],c*.84,c)
+    j=(np.mod(al+np.floor(t*joint),joint)<1)|(np.mod(ac,w)<1); return np.where(j[...,None],hx('3a2824'),c)
+
+SIZE = .74  # 比樣本小一點: 太大會擋住打架的地方
+def mammoth(pose):
+    """pose: 0～11 走路, 12 站著, 13 蹲到一半, 14 趴著, 15 趴著吸氣"""
+    m = Model(182, 100, 64, -8, -32)
+    walk = pose < 12; ph = pose / 12 * 2 * np.pi
+    down = {13: 7, 14: 14, 15: 13}.get(pose, 0) + (int(np.sin(ph * 2) > .3) if walk else 0)  # 身體沉幾個方塊
+    low = down / SIZE
+    x, y, z = m.x / np.float32(SIZE), m.y / np.float32(SIZE), m.z / np.float32(SIZE)
+    ground = y; y = y + np.float32(low)  # 身體的座標: 整個往下沉
+    nod = (1.8 * np.sin(ph * 2 + .8) if walk else {14: -5, 15: -4}.get(pose, 0)); sway = 5 * np.sin(ph) if walk else 0
+    y = y - np.float32(nod) * np.clip((x - 128) / 30, 0, 1)  # 點頭: 頭、鼻子、牙一起動
+    az = np.abs(z)
+    ell=lambda c,r:(np.sqrt(((x-c[0])/r[0])**2+((y-c[1])/r[1])**2+((z-c[2])/r[2])**2)-1)*min(r)
+    def smin(a,b,k=9): q=np.clip(.5+.5*(b-a)/k,0,1); return b*(1-q)+a*q-k*q*(1-q)
+    def cap(a,b,ra,rb):
+        a,b=np.array(a,float),np.array(b,float); d=b-a; t=np.clip(((x-a[0])*d[0]+(y-a[1])*d[1]+(z-a[2])*d[2])/(d@d),0,1)
+        return np.sqrt((x-a[0]-t*d[0])**2+(y-a[1]-t*d[1])**2+(z-a[2]-t*d[2])**2)-(ra+(rb-ra)*t)
+    def capg(a, b, ra, rb):  # 腳: 照地面的座標算, 不跟著身體沉
+        a, b = np.array(a, float), np.array(b, float); d = b - a; t = np.clip(((x-a[0])*d[0]+(ground-a[1])*d[1]+(z-a[2])*d[2])/(d@d+1e-6), 0, 1)
+        return np.sqrt((x-a[0]-t*d[0])**2+(ground-a[1]-t*d[1])**2+(z-a[2]-t*d[2])**2)-(ra+(rb-ra)*t)
+    legs = np.full(x.shape, 99., np.float32); feet = [(38, 17, 0), (122, 18, .25), (58, -17, .5), (146, -16, .75)]  # 象的走法: 同一邊的後腳、前腳接著走
+    paws = []
+    for lx, lz, late in feet:
+        t = (pose / 12 + late) % 1.0 if walk else 0
+        fx_, up = (9 - 24 * t / .7, 0) if walk and t < .7 else (-15 + 24 * (t - .7) / .3, 8 * np.sin((t - .7) / .3 * np.pi)) if walk else (0, 0)  # 踩著往後推, 再抬起來往前跨
+        hip = 36 - low; hip = max(hip, 15)
+        g_ = lambda a, b, ra, rb: capg((a[0], a[1], a[2]), (b[0], b[1], b[2]), ra, rb)
+        legs = np.minimum(legs, g_((lx + 2 + fx_ * .25, hip, lz * .9), (lx + fx_, 14 + up, lz), 15.5, 13.5))
+        legs = np.minimum(legs, np.maximum(g_((lx + fx_, 7 + up, lz), (lx + 3 + fx_, 7 + up, lz), 15, 15), up - ground))
+        paws.append((lx + fx_, up, lz))
+    body=smin(ell((78,62,0),(66,33,30)),ell((122,70,0),(38,36,30)),14)
+    head=smin(ell((160,80,0),(25,29,22)),ell((158,101,0),(19,15,17)),8)
+    fur=smin(body,head,9)
+    # 毛: 一撮一撮往下尖
+    th=np.arctan2(y-62,az+.01)*34; W,H=11.,17.
+    vv=th+.12*x; j=np.floor(vv/H); u=x+.30*th+h(j,1.)*9; i=np.floor(u/W); fx=u/W-i; fv=vv/H-j+.35*(h(i,j)-.5); inside=np.abs(fx-.5)<.5*np.clip(fv*1.5+.05,0,1)
+    fur=fur-np.where(inside,2.6*np.clip(1.1-fv,0,1),0)
+    hem=33-10*np.abs(np.mod(x/13+h(np.floor(x/13),2.)*.3,1)-.5)*2-5*h(np.floor(x/6.5),5.)
+    skirt=(np.abs(az-24.5+.0022*(x-85)**2*.6)<3.5)&(y>hem)&(y<64)&(x>18)&(x<150)
+    chin=(az<15)&(x>150)&(x<176)&(y<66)&(y>44-9*np.abs(np.mod(x/9,1)-.5)*2+.5*az)
+    furm=(fur<0)|skirt|chin
+    m.put(legs<0,np.where((h(np.floor(x/3),np.floor(y/7),np.floor(z/3))<.28)[...,None],hx('48352e'),hx('66503a')))
+    for lx, up, lz in paws:  # 腳趾甲
+        for a in (-9,0,9):
+            m.put(np.sqrt(((x-lx-4-a)/4.4)**2+((ground-4-up)/6)**2+((z-lz-13.5+abs(a)*.25)/4)**2)<1,hx('94705e'))
+    c=np.where((fx<.42)[...,None],hx('958f4e'),hx('7e793c')); c=np.where((fv>.72)[...,None],hx('6a6534'),c)
+    c=np.where((~inside)[...,None],hx('4b4629'),c); c=np.where(((y<40)&(h(i,j,2.)<.55))[...,None],hx('5b4a30'),c)
+    m.put(furm,c)
+    m.put((cap((10,66,0),(0,34,0),4,3)<0),hx('5b4a30'))
+    # 象鼻、耳朵
+    pts=[(181,76),(189,60),(192,44),(192,30),(196,18),(205,13),(212,18)]
+    pts=[(px+sway*(k/6)**1.5,py+min(low,12)*(k/6)) for k,(px,py) in enumerate(pts)]  # 越靠鼻尖甩越多; 趴下時鼻尖不要插進地裡
+    for a,(p,q) in enumerate(zip(pts,pts[1:])):
+        d=cap((*p,0),(*q,0),12.5-a*1.45,11.2-a*1.45)<0
+        m.put(d,np.where((np.mod(y+x*.35,5)<1.2)[...,None],hx('4b3a34'),hx('75604c')))
+    ear=ell((139,80,0),(13,21,99))<0
+    m.put(ear&(np.abs(az-28+.05*(139-x))<2.6),np.where((((x-139)/9)**2+((y-79)/16)**2<1)[...,None],hx('5c4538'),hx('6a6534')))
+    # 青石板 (身體兩側、腳上) 和頭上的石面
+    surf=m.occ
+    def plate(px,py,rx,ry,sk,on,y=y):
+        a=np.abs((x-px)+sk*(y-py))/rx; b=np.abs(y-py)/ry; d=np.maximum(np.maximum(a,b),(a+b)*.72)
+        near=(np.abs(on)<3.2)&(az>12)&(d<1); c=np.where((d>.80)[...,None],hx('3f3a3e'),hx('64806c'))
+        c=np.where(((d<.8)&(h(np.floor((x+y)/5),np.floor(y/4),px)<.25))[...,None],hx('7d9882'),c); c=np.where(((d<.8)&(h(np.floor(x/3),np.floor(y/3),py)<.09))[...,None],hx('86744c'),c)
+        m.put(near&(z>0),c); m.put(near&(z<0),c)
+    for a in ((44,64,15,16,.25,body),(106,60,15,15,-.3,body),(paws[0][0],24+paws[0][1]-low*.6,9,8,.2,legs,ground),(paws[1][0],25+paws[1][1]-low*.6,10,9,-.2,legs,ground)): plate(*a)
+    mask=(blur(surf,2)>.10)&(x>146)&(y>90+.45*(170-x))&(y+0*x>0)
+    pat=np.abs(np.sin((x*.9+y)*.16)*7+(y-103)-az*.35)<1.7
+    m.put(mask,np.where(pat[...,None],hx('b98a48'),np.where((h(np.floor(x/4),np.floor(y/4),np.floor(z/4))<.3)[...,None],hx('4c6666'),hx('5f7b76'))))
+    eye=(blur(m.occ,1)>.25)&(((x-174)/4.2)**2+((y-82)/3.2)**2<1)&(az>8); m.put(eye,hx('201f2c'))
+    e2=eye&(np.abs(x-175)<1.6)&(np.abs(y-82.5)<1.3); m.put(e2,hx('f0b04c')); m.glow|=e2
+    # 長牙
+    prev=None
+    for k in range(15):
+        t=k/14; p=np.array([176+34*t+4*np.sin(t*3),62-52*t+58*t*t,14+7*np.sin(t*2.6)])
+        if prev is not None:
+            for sg in (1,-1):
+                a,b=prev*[1,1,sg],p*[1,1,sg]; d=cap(a,b,5-3*t,4.8-3*t)<0
+                m.put(d,np.where((y+x*.2>p[1]+x*.2+1)[...,None],hx('f3e4bb'),hx('d2b888')))
+        prev=p
+    # 皮帶、木軛
+    band=np.abs(x-133-(y-62)*.22)<3.6
+    m.put(band&(blur(m.occ,2)>.16)&(y>46)&(x<150),np.where((np.abs(x-133-(y-62)*.22)>2.4)[...,None],hx('5c3a2c'),hx('a8703f')))
+    for sg in (1,-1): m.put(ell((134,64,sg*30),(5,5,3.5))<0,hx('c9a25a'))
+    # 背上的平台 (不要房子): 放木頭、石頭, 坐救回來的人。直接用方塊的座標, 木板的縫才會整齊
+    x, y, z = m.x, m.y + down, m.z; az = np.abs(z)
+    X0, X1, Y0, Z1 = 14, 84, 70, 22
+    m.occ[(x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0 - 4)] = False
+    m.put((x >= X0) & (x <= X1) & (y >= Y0 - 4) & (y < Y0) & (az <= Z1), wood(x, az, 6, ('6b4a35', '7a5540', '5b4030')))
+    m.put((x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0) & (y < Y0 + 2) & (az <= Z1 + 2), wood(x, z, 6, ('a45a4c', 'b56c50', '8f5546'), 2))
+    for px in (X0, X0 + 22, X0 + 45, X1 - 2):
+        for sz in (1, -1): m.put((x >= px - 1) & (x <= px + 2) & (y >= Y0) & (y < Y0 + 12) & (z * sz >= Z1 - 1) & (z * sz <= Z1 + 2), hx('c0844e'))
+    m.put((x >= X0) & (x <= X1) & (y >= Y0 + 7) & (y < Y0 + 9) & (np.abs(az - Z1 - .5) < 1.1), wood(x, y, 9, ('a8703f', 'b87d48', '9a6440'), 5))
+    for px in (X0, X1): m.put((np.abs(x - px) < 1.1) & (y >= Y0 + 7) & (y < Y0 + 9) & (az <= Z1), hx('a8703f'))
+    lad = (z >= 23) & (z <= 24) & (y >= 32) & (y < Y0)  # 梯子
+    m.put(lad & ((np.abs(x - 49.5) < 1) | (np.abs(x - 62.5) < 1)), hx('c0844e')); m.put(lad & (x > 50) & (x < 62) & (np.mod(y, 7) < 2), hx('b07a48'))
+    for sg in (1, -1):  # 拉車的繩子: 一頭在車的拉桿 (不跟著身體動), 一頭在身上
+        a, b = np.array([-6, 22, sg * 2]), np.array([13, 43 - down, sg * 15]); d = b - a; q = np.stack([m.x - a[0], m.y - a[1], m.z - a[2]], -1); t = np.clip(q @ d / (d @ d), 0, 1)
+        m.put(np.linalg.norm(q - t[..., None] * d, axis=-1) < 1.5, np.where((np.mod(m.x + m.y, 4) < 1)[..., None], hx('8a6a48'), hx('c9a878')))
+    return m
+
+# 戰車: 每一級的車尾、車頭 (方塊), 照 data.gd 的 WAGON_BODY; 原點 = 巨獸位置
+SPAN = [(2, 119), (-23, 119), (-47, 119), (-68, 119), (-102, 119)]
+WHEELS = [2, 2, 3, 3, 4]
+DECK = 38  # 甲板多高
+LOOK = [  # 甲板、車身、欄杆 的木頭顏色
+    (('8a6e52', '957859', '7a6048'), ('5e4a38', '6b5540', '4f3e30'), ('8a6a48', '97764f', '7a5c3e')),
+    (('94684a', 'a07352', '835b41'), ('63462f', '70513a', '543b29'), ('9a6c40', 'a8783f', '875d38')),
+    (('9c5c48', 'aa694e', '8a4f40'), ('6b4a35', '7a5540', '5b4030'), ('a8703f', 'b87d48', '9a6440')),
+    (('a0524a', 'ae5f50', '8d4742'), ('5f3f38', '6e4a40', '50342f'), ('ab6e3c', 'bd7f46', '98603a')),
+    (('a34a45', 'b2574a', '8f403e'), ('56343a', '654046', '472b31'), ('b87a3e', 'cc8f48', 'a3683a'))]
+
+def wheels(lv):
+    a, b = SPAN[lv]
+    return [round(v) for v in np.linspace(a + 25, b - 24, WHEELS[lv])]
+
+def wagon(lv):
+    x0, x1 = SPAN[lv]
+    m = Model(x1 - x0 + 44, DECK + 26, 76, x0 - 4, -38); x, y, z = m.x, m.y, m.z; az = np.abs(z)
+    deck, side, rail = LOOK[lv]; DK = DECK; L = x1
+    box = lambda a, b, c, d, e, f: (x >= a) & (x <= b) & (y >= c) & (y <= d) & (z >= e) & (z <= f)
+    m.put(box(x0 + 4, L - 4, 16, DK - 3, -27, 27), wood(x, y, 7, side, 1, 60))
+    m.put(box(x0, L, DK - 2, DK, -31, 31), wood(x, z, 7, deck, 2))
+    m.put((x >= x0) & (x <= L) & (y >= DK - 5) & (y <= DK - 1) & (az >= 31) & (az <= 32), wood(x, y, 9, rail, 3))
+    step = 34 if lv else 28; n = round((L - x0) / step); posts = [round(v) for v in np.linspace(x0, L - 4, n + 1)]
+    iron = hx('77776f') if lv < 4 else hx('c99a4a')
+    for q, px in enumerate(posts):  # 車身的直柱、欄杆的柱子
+        f = (x >= px) & (x <= px + 4) & (y >= 14) & (y < DK - 4) & (az >= 27) & (az <= 29)
+        m.put(f, hx(rail[2])); m.put(f & (np.abs(x - px - 2) < 1) & ((np.abs(y - 19) < 1.1) | (np.abs(y - 29) < 1.1)), hx('b9b6a6'))
+        tall = (12, 13, 14, 15, 16)[lv] + (3 if q in (0, n) else 0)
+        f = (x >= px) & (x <= px + 4) & (y >= DK - 4) & (y <= DK + tall) & (az >= 28) & (az <= 33)
+        m.put(f, hx(rail[1])); m.put(f & (y > DK + tall - 2), hx('d49a5e') if lv < 4 else hx('e0b45a'))
+        if lv >= 2: m.put(f & (y >= DK - 3) & (y <= DK - 1), iron)
+    for yy in ((8,) if lv == 0 else (5, 11)):
+        m.put((x >= x0) & (x <= L) & (y >= DK + yy) & (y <= DK + yy + 1) & (np.abs(az - 30.5) < 1.6), wood(x, y, 9, rail, 4 + yy))
+        for px in (x0 + 1, L - 2): m.put((np.abs(x - px) < 1.6) & (y >= DK + yy) & (y <= DK + yy + 1) & (az <= 30), hx(rail[0]))
+    if lv >= 2:  # 車身的鐵條
+        m.put((x >= x0 + 4) & (x <= L - 4) & (np.abs(y - 24) < 1.1) & (az >= 27) & (az <= 28), iron)
+        m.put((x >= x0 + 4) & (x <= L - 4) & (np.abs(y - 24) < .6) & (np.mod(x - x0, 8) < 1) & (az >= 28) & (az <= 28), hx('b9b6a6'))
+    cx = wheels(lv); gaps = [(a + b) // 2 for a, b in zip(cx, cx[1:])]
+    mid = min(gaps, key=lambda v: abs(v - (x0 + L) // 2))  # 梯子和旗子都放在兩個輪子中間, 才不會被輪子擋住
+    for px in [v for v in gaps if v != mid] if lv >= 3 else []:  # 掛在車身上的紅布和徽章
+        f = (np.abs(x - px) <= 7) & (y >= 10 + np.abs(np.abs(x - px) - 3.5) * .9) & (y <= DK - 4) & (z >= 30) & (z <= 31)
+        m.put(f, np.where((np.abs(np.abs(x - px) - 6) < .6)[..., None], hx('d9a441'), np.where((np.mod(x, 5) < 2)[..., None], hx('8e2f35'), hx('a83a3c'))))
+        m.put(f & (np.abs(x - px) + np.abs(y - 24) < 4.6) & (np.abs(x - px) + np.abs(y - 24) > 1.6), hx('e8bd5c'))
+    lad = (z >= 33) & (z <= 34) & (y >= 2) & (y <= DK + 1)
+    m.put(lad & ((np.abs(x - mid + 7) < 1.1) | (np.abs(x - mid - 7) < 1.1)), hx(rail[1])); m.put(lad & (np.abs(x - mid) < 6.5) & (np.mod(y, 6) < 2), hx(rail[0]))
+    m.occ[(np.abs(x - mid) < 7) & (y > DK) & (z > 27)] = False  # 欄杆在梯子那裡開一個口
+    for c in cx: m.put((np.hypot(x - c, y - 19) < 3) & (az < 32), hx('4b3a34'))
+    for s in (1, -1): m.put((np.abs(z * s - (21 - 19 * (x - L) / 18.)) < 2.2) & (x >= L) & (x <= L + 18) & (y >= 20) & (y <= 23), hx(rail[0]))  # 拉桿
+    m.put(box(L + 14, L + 30, 20, 24, -2, 2), wood(x, y, 9, rail, 8)); m.put(box(L + 26, L + 30, 18, 26, -4, 4), iron)
+    for s in (1, -1) if lv else (1,):  # 車頭的油燈
+        m.put((x >= L - 1) & (x <= L + 6) & (y >= DK + 13) & (y <= DK + 14) & (np.abs(z * s - 30) < 1.2), hx(rail[2]))
+        f = (np.abs(x - L - 6) <= 3) & (y >= DK + 3) & (y <= DK + 12) & (np.abs(z * s - 30) <= 3)
+        m.put(f, hx('4b4a48')); g = f & (np.abs(y - DK - 7.5) < 3.2) & ((np.abs(x - L - 6) < 2) | (np.abs(z * s - 30) < 2)); m.put(g, hx('ffd27a')); m.glow |= g
+    return m
+
+def wheel(f):
+    m = Model(46, 42, 12, -23, 0); x, y, z = m.x, m.y, m.z; r = np.hypot(x, y - 19); a = np.arctan2(y - 19, x) + f * np.pi / 24  # 8 根輪輻, 6 格轉一根
+    m.put((r <= 19.3) & (r >= 14.4) & (z >= 1) & (z <= 5), np.where(((np.abs(r - 16.8) < 1.1) & (np.abs(np.mod(a / (np.pi / 4) + .5, 1) - .5) < .1))[..., None], hx('c9c6b4'), np.where((r > 17.7)[..., None], hx('5b5650'), hx('7a5540'))))
+    m.put((r < 15) & (np.abs(np.sin(a * 4)) * r / 4 < 1.35) & (z >= 2) & (z <= 4), hx('b06a4c'))
+    m.put((r < 5) & (z >= 1) & (z <= 7), hx('9a6440')); m.put((r < 2.2) & (z >= 7) & (z <= 8), hx('c9c6b4'))
+    return m
+
+FRAMES = {'mammoth': 16, 'wheel': 6}
+if __name__ == '__main__':
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+    names = sys.argv[2:] or ['mammoth', 'wheel'] + ['wagon%d' % k for k in range(1, 6)]
+    todo = [(n, k) for n in names for k in range(FRAMES.get(n, 1))]
+    with Pool(6) as pool: done = dict(zip(todo, pool.map(shot, todo, 1)))
+    for n in names: save(n, [done[n, k] for k in range(FRAMES.get(n, 1))], out)
+    json.dump([wheels(k) for k in range(5)], open(out + '/wheels.json', 'w'))

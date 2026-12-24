@@ -5,14 +5,17 @@ extends Node
 # 只管畫面, 不影響玩法。設定 view3d 關掉、素材圖關掉、沒有畫面 (自動測試) 時不建立, 走原本的 2D
 
 const Sprites := preload("res://view/sprites.gd")
+const Actor := preload("res://view/actor.gd")
 
 const U := 64.0
 const K := sqrt(2.0)
 const PX := 2  # 影子一格幾個世界單位 (和圖的像素一樣粗)
 const FAR := 40.0  # 鏡頭離地面多遠 (3D 單位)
 const LAMPS := 5  # 會投影子的燈: 戰車 + 最多 4 位英雄
-const SOLID := 1  # 地面和一般的東西
+const SOLID := 1  # 會投影子的東西
 const MIRROR := 2  # 只有水面倒影的鏡頭看得到
+const CAR := 32  # 戰車自己一層: 車上的大燈不會被車身擋住
+const GROUND := 16  # 接影子的地面
 const PERSON := 4  # 英雄自己一層: 手上的燈不會照出自己的影子 (不然背後黑一大塊)
 
 # 地面: 每一點「照得到多少光」, 1 = 完全沒被擋。各盞燈照該有的亮度平均 (want), 所以沒有東西擋時永遠是 1
@@ -77,7 +80,7 @@ class Eye:
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		cam.rotation_degrees.x = -45.0
 		cam.far = FAR * 2.0
-		cam.cull_mask = SOLID | PERSON  # 影子也只算鏡頭看得到的層
+		cam.cull_mask = GROUND | SOLID | PERSON | CAR  # 影子也只算鏡頭看得到的層
 		view.add_child(cam)
 		ink.add_child(view)  # 放在 ink 裡面: 先畫 3D 再畫 2D, 同一幀就用得到
 		ink.transparent_bg = true
@@ -121,6 +124,7 @@ class Batch:
 
 var world := World3D.new()
 var eyes: Array[Eye] = []
+var actor: Actor  # 立體的戰車和猛獁
 var sun := DirectionalLight3D.new()
 var floor_mat := ShaderMaterial.new()
 var ground := MeshInstance3D.new()
@@ -150,6 +154,8 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.WHITE
 	world.environment = env
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)  # 影子邊緣一格一格, 不要糊
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 	sun.shadow_enabled = true
 	sun.shadow_normal_bias = 0.5
 	sun.shadow_bias = 0.03
@@ -162,7 +168,7 @@ func _ready() -> void:
 		l.shadow_enabled = true
 		l.shadow_bias = 0.05
 		l.visible = false
-		l.shadow_caster_mask = SOLID | PERSON if i == 0 else SOLID
+		l.shadow_caster_mask = SOLID | PERSON if i == 0 else SOLID | CAR
 		home.add_child(l)
 		lamps.append(l)
 	var plane := PlaneMesh.new()
@@ -171,6 +177,7 @@ func _ready() -> void:
 	floor_mat.shader.code = CATCH
 	ground.mesh = plane
 	ground.material_override = floor_mat
+	ground.layers = GROUND
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	home.add_child(ground)
 	quad.size = Vector2.ONE
@@ -178,6 +185,7 @@ func _ready() -> void:
 	board.code = BOARD
 	for i in 2:
 		eyes.append(Eye.new(self, world))
+	actor = Actor.new(self, home, world)
 
 
 # 每幀畫世界之前: 鏡頭對好位置, 清空上一幀的板子。views: 每個畫面正中間看著世界的哪裡
