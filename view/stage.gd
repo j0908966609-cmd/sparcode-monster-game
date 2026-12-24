@@ -240,8 +240,10 @@ class Batch:
 	var twin := MultiMeshInstance3D.new()  # 同一批板子, 給水面倒影看的
 	var data := PackedFloat32Array()
 	var n := 0
+	var fresh := true
 
 
+var frame_at := Vector3.INF  # 板子的範圍框以哪裡為中心
 var world := World3D.new()
 var under := World3D.new()  # 水裡的世界: 同樣的板子和戰車, 沒有光, 只給倒影看
 var below := SubViewport.new()
@@ -254,6 +256,7 @@ var lamps: Array[OmniLight3D] = []
 var batches := {}  # 圖 -> Batch
 var quad := QuadMesh.new()
 var board := Shader.new()
+var awake := true
 static var live: Node = null  # 這一幀 2.5D 有沒有開 (Draw.world 開頭設好); null = 照原本 2D 畫
 
 
@@ -316,13 +319,26 @@ func _ready() -> void:
 	actor = Actor.new(self, home, world, below)
 
 
+# 2.5D 關掉時整個停下來, 不花時間
+func rest() -> void:
+	if not awake:
+		return
+	awake = false
+	for e in eyes:
+		e.run(false)
+	actor.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
 # 每幀畫世界之前: 鏡頭對好位置, 清空上一幀的板子。views: 每個畫面正中間看著世界的哪裡
 func begin(views: Array[Vector2], size: Vector2, zoom: float) -> void:
+	awake = true
+	actor.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for b: Batch in batches.values():
 		b.n = 0
 	for i in eyes.size():
 		if i < views.size():
 			eyes[i].look(views[i], size, zoom)
+			eyes[i].drain()
 		else:
 			eyes[i].run(false)
 			eyes[i].box = Rect2()
@@ -346,7 +362,7 @@ static var blanks := {}  # 圖 -> 最下面幾排是空的
 
 
 static func blank(img: Dictionary) -> int:
-	var key: String = "%s%s" % [img.sheet, img.get("cell", "")]
+	var key: String = img.sheet if img.has("frame") else "%s%s" % [img.sheet, img.cell]
 	if not blanks.has(key):
 		var n := 0
 		if Sprites.alphas.has(img.sheet):
@@ -412,16 +428,22 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 
 # 所有板子都放好以後: 送進 3D。lights: [[世界位置, 離地多高, 照多遠, 多亮], ...]; dark: 現在多暗; day: 白天過了多少 (0～1)
 func finish(lights: Array, dark: float, day: float) -> void:
+	var moved := frame_at.distance_to(ground.position) > 6.0
+	if moved:
+		frame_at = ground.position
 	for b: Batch in batches.values():
 		var mm := b.node.multimesh
 		if mm.instance_count * 20 != b.data.size():
 			mm.instance_count = b.data.size() / 20
 		mm.visible_instance_count = b.n
-		b.node.visible = b.n > 0
-		b.twin.visible = b.n > 0
+		if b.node.visible != (b.n > 0):
+			b.node.visible = b.n > 0
+			b.twin.visible = b.n > 0
 		if b.n > 0:
 			mm.buffer = b.data
-			b.node.custom_aabb = AABB(ground.position - Vector3(30, 1, 30), Vector3(60, 9, 60))  # 只框鏡頭附近: 框太大, 陰影圖的深度會不夠細
+		if moved or b.fresh:
+			b.fresh = false
+			b.node.custom_aabb = AABB(frame_at - Vector3(36, 1, 36), Vector3(72, 9, 72))  # 只框鏡頭附近: 框太大, 陰影圖的深度會不夠細
 			b.twin.custom_aabb = b.node.custom_aabb
 	# 太陽從左前方照, 一天裡慢慢移: 早上影子長、偏右, 中午短, 傍晚又長; 晚上換成淡淡的月光
 	var high := lerpf(lerpf(36.0, 52.0, sin(day * PI)), 48.0, dark)
@@ -454,6 +476,22 @@ func finish(lights: Array, dark: float, day: float) -> void:
 	floor_mat.set_shader_parameter("sun", bright)
 	floor_mat.set_shader_parameter("lamps", spots)
 	floor_mat.set_shader_parameter("glow", glow)
+
+
+# 放一塊水 (兩個鏡頭看得到的都放)
+func pour(tex: Texture2D, glint: Texture2D, frame: float, frames: int, rect: Rect2) -> void:
+	for e in eyes:
+		if e.box.has_area():
+			e.pour(tex, glint, frame, frames, rect)
+
+
+# 水貼到地面上。兩個鏡頭重疊的地方貼兩次也一樣 (不透明, 內容相同)
+func fill(g: CanvasItem) -> void:
+	for e in eyes:
+		if e.box.has_area():
+			e.fill()
+			if e.wet:
+				g.draw_texture_rect(e.pool.get_texture(), e.box, false)
 
 
 # 把影子疊到畫面上。兩個鏡頭重疊的地方只疊一次

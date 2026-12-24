@@ -125,7 +125,7 @@ func _init(host: Node, home: Node, world: World3D, below: Node) -> void:
 		w.shade.layers = 32
 	view.world_3d = world
 	view.transparent_bg = true
-	view.positional_shadow_atlas_size = 1024
+	view.positional_shadow_atlas_size = 0  # 燈照得到車, 但不另外算影子 (省時間)
 	view.size = Vector2i(AREA.size / PX)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

@@ -54,6 +54,8 @@ static func world(g: Game) -> void:
 	Units.dark = Night.dark_now
 	Stage.live = g.stage if Sprites.on and g.settings.get("view3d", false) else null  # 2.5D (view/stage.gd)
 	Sprites.back = Stage.live != null
+	if Stage.live == null and g.stage != null:
+		g.stage.rest()
 	if Stage.live != null:
 		var views: Array[Vector2] = []
 		for s in g.split.sights(g):

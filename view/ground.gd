@@ -516,17 +516,15 @@ static func water_here(at: Vector2, margin: float) -> bool:
 # 王國平原的河、橋、湖 (畫在路後面: 河蓋過路, 橋再蓋在河上); road: 路中間的 y
 static func water(g: Game, view: Rect2, road: float) -> void:
 	last_road = road
-	var eye: RefCounted = Stage.live.eyes[0 if Stage.live.eyes[0].box.has_point(view.get_center()) else 1] if Stage.live != null else null  # 2.5D: 凹下去、有倒影的水
-	if eye != null:
-		eye.drain()
+	var stage: Stage = Stage.live  # 2.5D: 凹下去、有倒影的水
 	var f := 0  # 凱昀 12/15: 水面的光不要一直動 -> 停在第一格
 	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
 		var l := lake(cx, road)
 		if not l.is_empty():
 			var size := Vector2(lake_img[l[0]].get_size())
 			var corner: Vector2 = (l[1] - size / 2.0).round()
-			if eye != null:
-				eye.pour(lake_tex[l[0]], lake_glint[l[0]], (f + cx) % GLINT_FRAMES, GLINT_FRAMES, Rect2(corner, size))
+			if stage != null:
+				stage.pour(lake_tex[l[0]], lake_glint[l[0]], (f + cx) % GLINT_FRAMES, GLINT_FRAMES, Rect2(corner, size))
 				continue
 			g.draw_texture_rect(lake_tex[l[0]], Rect2(corner, size), false)
 			glint(g, lake_glint[l[0]], Rect2(corner, size), (f + cx) % GLINT_FRAMES)
@@ -545,8 +543,8 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		var y := road - size.y / 2.0 + floorf((view.position.y - (road - size.y / 2.0)) / size.y) * size.y
 		while y < view.end.y:  # 上下接著畫 (圖的頭尾都在中線上, 接得起來)
 			var rect := Rect2(roundf(x - size.x / 2.0), y, -size.x if kind.y == 1 else size.x, size.y)
-			if eye != null:
-				eye.pour(tex, river_glint[kind.x], f % GLINT_FRAMES, GLINT_FRAMES, rect)
+			if stage != null:
+				stage.pour(tex, river_glint[kind.x], f % GLINT_FRAMES, GLINT_FRAMES, rect)
 			else:
 				g.draw_texture_rect(tex, rect, false)
 				glint(g, river_glint[kind.x], rect, f % GLINT_FRAMES)
@@ -555,10 +553,8 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		bridges.append(Rect2((Vector2(x, road) - bs / 2.0).round(), bs))
 		x += RIVER_EVERY
 		n += 1
-	if eye != null:
-		eye.fill()
-		if eye.wet:
-			g.draw_texture_rect(eye.pool.get_texture(), eye.box, false)
+	if stage != null:
+		stage.fill(g)
 	for b in bridges:
 		g.draw_texture_rect(bridge_tex, b, false)
 
