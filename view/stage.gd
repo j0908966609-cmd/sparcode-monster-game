@@ -482,19 +482,20 @@ func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, pe
 	cast(tex, src, rect, flip != img.get("faces_left", false), up, person, bright)
 
 
-static var blanks := {}  # 圖 -> 最下面幾排是空的
+static var blanks := {}  # 圖 -> 格 -> 最下面幾排是空的 (每幀每片板子都要查, 不要組字串當鑰匙)
 
 
 static func blank(img: Dictionary) -> int:
-	var key: String = img.sheet if img.has("frame") else "%s%s" % [img.sheet, img.cell]
-	if not blanks.has(key):
+	var cells: Dictionary = blanks.get_or_add(img.sheet, {})
+	var key: Vector2i = img.get("cell", Vector2i(-1, -1))  # 整張一個動作的圖 (frame) 沒有 cell
+	if not cells.has(key):
 		var n := 0
 		if Sprites.alphas.has(img.sheet):
 			var r := Rect2i(Sprites.region(img))
 			var used: Rect2i = (Sprites.alphas[img.sheet] as Image).get_region(r).get_used_rect()
 			n = r.size.y - used.end.y if used.has_area() else 0
-		blanks[key] = n
-	return blanks[key]
+		cells[key] = n
+	return cells[key]
 
 
 # 放一片板子。rect: 圖在世界上佔的方框 (下緣 = 腳底); up: 腳底離地多高 (飛的、站在車上的)
