@@ -138,7 +138,7 @@ void fragment() {
 		shade_amt = shade_amt + (1.0 - beam) * 0.1 * (1.0 - shade_amt) + smoothstep(0.62, 0.8, dapple) * 0.06;
 		float shadow = clamp(shade_amt, 0.0, 0.85) * sun;  // 不分階不加網點 (凱昀 12/12: 草地上不要有奇怪的格子)
 #ifdef LIT
-		cloudy = shadow * 0.6;  // 2.5D 有真的影子了, 四個角不用再壓那麼暗
+		cloudy = shadow * 0.8;  // 2.5D 有真的影子了, 四個角不用再壓那麼暗
 #else
 		both = shadow + a * (1.0 - shadow);
 		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));
@@ -169,6 +169,10 @@ void fragment() {
 		if (d < 1.0) { now += hue[i] * floor((1.0 - d) * (1.0 - d) * 6.0 + 0.5) / 6.0 * 0.42; }
 	}
 	seen = mix(seen, now, dark);
+	vec3 day = mix(seen, seen * seen * (3.0 - 2.0 * seen), 0.36);  // 白天調色: 亮的更亮、暗的更暗, 亮處偏暖、暗處偏冷
+	float bright = dot(day, LUM);
+	day = mix(vec3(bright), day, 1.08) * mix(vec3(0.94, 0.98, 1.08), vec3(1.07, 1.03, 0.94), smoothstep(0.12, 0.55, bright));
+	seen = mix(seen, max(day, vec3(0.0)), sun * (1.0 - 0.8 * dusk));
 	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
 	seen = mix(seen, seen * vec3(1.16, 0.84, 0.60) + vec3(0.05, 0.012, 0.035), dusk * (1.0 - 0.75 * dark));  // 夕陽: 亮的地方金黃, 暗的地方帶一點紫紅
 	COLOR = vec4(mix(seen, col, a), 1.0);
