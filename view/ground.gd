@@ -77,6 +77,8 @@ static var vent_tex: Texture2D  # V2 的火裂縫 (沒有就照舊用程式畫�
 const VENT_LAVA := preload("res://assets/field/vent_lava.png")  # 縫裡岩漿的位置 (白色, 畫的時候染色): 左半平常, 右半漫出來的 (assets/field/make_vent.py)
 const VENT_FIRE := preload("res://assets/field/vent_fire.png")  # 噴火, VENT_FRAMES 格左右排
 const VENT_FRAMES := 14
+static var vent_lava: Texture2D  # 上面兩張, 最近點取樣 (不然放大 2 倍會糊)
+static var vent_fire: Texture2D
 static var grass: Texture2D
 static var path: Texture2D
 static var mud_tex: Texture2D
@@ -116,6 +118,8 @@ static func ready(map: String) -> bool:
 			vent = vent.duplicate()
 			vent.resize(roundi(VENT_SIZE.x / 2.0), roundi(VENT_SIZE.y / 2.0), Image.INTERPOLATE_NEAREST)
 		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
+		vent_lava = Sprites.crisp(VENT_LAVA)
+		vent_fire = Sprites.crisp(VENT_FIRE)
 		grass_px = SIZE
 		if plains:
 			var g_img := image_at(PLAINS_GRASS)
@@ -565,7 +569,7 @@ static func vent(g: Game, v: Vector2, state: String, t: float, glow: float) -> v
 			g.draw_rect(Rect2((at / SCALE).floor() * SCALE - Vector2(2, 0), Vector2(4, 2)), Color(1.0, 0.5, 0.18))
 	elif state == "on":
 		lava = Color(1.0, 0.85, 0.4)
-	g.draw_texture_rect_region(VENT_LAVA, box, part, lava)
+	g.draw_texture_rect_region(vent_lava, box, part, lava)
 
 
 # 噴出來的火: 蓋過地上的草, 人和怪再畫在火上面 (不然看不到自己站在火裡)
@@ -577,7 +581,7 @@ static func fires(g: Game, view: Rect2) -> void:
 	var size := Vector2(VENT_FIRE.get_width() / float(VENT_FRAMES), VENT_FIRE.get_height())
 	for v: Vector2 in sim.vents:
 		if view.grow(D.VENT_REACH * 2.0).has_point(v):
-			g.draw_texture_rect_region(VENT_FIRE, Rect2(((v / SCALE).round() - Vector2(36, 46)) * SCALE, size * SCALE), Rect2(Vector2(f * size.x, 0), size))
+			g.draw_texture_rect_region(vent_fire, Rect2(((v / SCALE).round() - Vector2(36, 46)) * SCALE, size * SCALE), Rect2(Vector2(f * size.x, 0), size))
 
 
 # 灰燼荒原的火裂縫: 平常是黑色裂口, 快噴時發紅, 噴的時候整圈火光
