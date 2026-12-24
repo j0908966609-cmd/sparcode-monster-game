@@ -287,9 +287,10 @@ class Eye:
 		for t: Array in [[face, INK], [coat, COAT]]:
 			t[0].texture = view.get_texture()
 			t[0].texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			t[0].material = ShaderMaterial.new()
-			t[0].material.shader = Shader.new()
-			t[0].material.shader.code = t[1]
+			var mat := ShaderMaterial.new()
+			mat.shader = Shader.new()
+			mat.shader.code = t[1]
+			t[0].material = mat  # 要最後才掛上去: 先掛空的再填, 畫出來是沒有材質的樣子
 			ink.add_child(t[0])
 		host.add_child(ink)
 		lit.world_3d = world
