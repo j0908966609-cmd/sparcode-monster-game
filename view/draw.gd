@@ -158,7 +158,7 @@ static func torches(g: Game, now: float) -> void:
 			continue
 		tall["torch%d" % i] = [at.y, at, img, Color.WHITE, embers.bind(g, at + Vector2(0, -44), now, i)]
 		g.stage.flame(at + Vector2(0, -38), 46.0, FLAME)
-		g.stage.lamp(at + Vector2(0, 2), 86.0, 390.0, 1.75 * lit, FLAME, i < 2)  # 光源比火焰高: 怪貼著火把走過時, 影子不會蓋掉半邊地
+		g.stage.lamp(at + Vector2(0, 2), 86.0, 390.0, 1.75 * lit, FLAME, i < 2, false, 38.0)  # 光源比火焰高: 怪貼著火把走過時, 影子不會蓋掉半邊地
 
 
 static func lamps(g: Game) -> void:
@@ -172,11 +172,11 @@ static func lamps(g: Game) -> void:
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
-			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 62.0 + Stage.Actor.deck(sim, sim.hero + Vector2(0, HERO_FEET)), 270.0, 1.05, Color(1.0, 0.80, 0.52), true)
+			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 62.0 + Stage.Actor.deck(sim, sim.hero + Vector2(0, HERO_FEET)), 270.0, 1.15, Color(1.0, 0.80, 0.52), true, false, 20.0)
 		sim.swap(who)
 	for f: Array in Night.flashes_of(g.fx):
 		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
-	for s in g.fx.flying:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走
+	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
 		var tint: Color = SHOT_LIGHT.get(s.tag, Color(1.0, 0.86, 0.62))
 		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)
 	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""

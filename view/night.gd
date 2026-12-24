@@ -135,7 +135,7 @@ void fragment() {
 		shade_amt = shade_amt + (1.0 - beam) * 0.1 * (1.0 - shade_amt) + smoothstep(0.62, 0.8, dapple) * 0.06;
 		float shadow = clamp(shade_amt, 0.0, 0.85) * sun;  // 不分階不加網點 (凱昀 12/12: 草地上不要有奇怪的格子)
 #ifdef LIT
-		cloudy = shadow;
+		cloudy = shadow * 0.6;  // 2.5D 有真的影子了, 四個角不用再壓那麼暗
 #else
 		both = shadow + a * (1.0 - shadow);
 		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));
@@ -151,10 +151,9 @@ void fragment() {
 	vec3 now = seen * l;
 	now += max(max(now.r, max(now.g, now.b)) - 1.0, 0.0) * vec3(0.5, 0.4, 0.25);  // 太亮的地方往黃白走
 	vec2 cell = floor(spot / 2.0);
-	float grain = hash21(cell) - 0.5;
 	for (int i = 0; i < fires; i++) {  // 火焰周圍的光暈: 幾階, 一格一格的
 		float d = distance(cell * 2.0 + 1.0, fire[i].xy) / fire[i].z;
-		if (d < 1.0) { now += hue[i] * floor((1.0 - d) * (1.0 - d) * 6.0 + 0.5 + grain * 0.8) / 6.0 * 0.42; }
+		if (d < 1.0) { now += hue[i] * floor((1.0 - d) * (1.0 - d) * 6.0 + 0.5) / 6.0 * 0.42; }
 	}
 	seen = mix(seen, now, dark);
 	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
