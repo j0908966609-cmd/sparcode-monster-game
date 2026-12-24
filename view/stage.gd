@@ -173,6 +173,7 @@ void fragment() {
 				vec3 e = floor(m.rgb * 10.0 + 0.5) / 10.0;
 				c.rgb = mix(c.rgb, e * vec3(0.62, 0.78, 0.92), 0.58);
 			}
+			c.rgb *= mix(vec3(1.0), vec3(0.80, 0.70, 0.56), dark);  // 夜裡的水比草地暗, 不要像自己在發光
 			for (int i = 0; i < 8; i++) {  // 燈的反光: 一段一段的短線, 三個顏色
 				float near = (1.0 - abs(cell.y - lamps[i].y) / 26.0) * step(0.01, lamps[i].z);
 				vec2 seed = vec2(floor(cell.y / 2.0), float(i) * 13.0 + 1.0);
@@ -646,6 +647,7 @@ func finish(dark: float, day: float) -> void:
 				spots2.append(Vector3(((all[i][0] + Vector2(0, all[i][1] + SINK * 2.0)) / PX).round().x, roundf((all[i][0].y + all[i][1] + SINK * 2.0) / PX), minf(dark * 1.3, 1.0)) if i < all.size() and dark > 0.02 else Vector3.ZERO)
 			for w: Array in eye.waters.values():
 				w[1].set_shader_parameter("lamps", spots2)
+				w[1].set_shader_parameter("dark", dark)
 
 
 # 放一塊水 (兩個鏡頭看得到的都放)

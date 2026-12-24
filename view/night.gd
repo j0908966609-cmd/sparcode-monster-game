@@ -337,7 +337,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	var flicker := 0.3  # 不閃 (原本 0.55 上下 0.1)
 	var parts := g.split.sights(g)  # 平常一塊; 2 人分割畫面時左右各一塊, 各算各的光 (view/split.gd)
 	var whole := parts.size() == 1
-	for i in parts.size():
+	for i in 0 if lit else parts.size():  # 2.5D 的光在 view/stage.gd 算, 這些光圈用不到
 		var to_screen := g.get_viewport().get_canvas_transform()
 		if i > 0:
 			to_screen = Transform2D(0.0, Vector2(zoom, zoom), 0.0, parts[i][0].get_center() - (parts[i][1] + g.camera.offset) * zoom)  # 2P 的鏡頭和 1P 同倍率
