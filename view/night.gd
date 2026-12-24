@@ -53,6 +53,9 @@ uniform vec4 box_b;
 uniform int fires = 0;
 uniform vec3 fire[24];  // 火焰在世界的哪裡、光暈多大
 uniform vec3 hue[24];
+float glow_at(bool two, vec2 at) {
+	return dot(two ? texture(lit_b, (at - box_b.xy) / box_b.zw).rgb : texture(lit_a, (at - box_a.xy) / box_a.zw).rgb, vec3(0.6, 0.6, 0.6));
+}
 #endif
 
 float hash21(vec2 q) {
@@ -147,6 +150,13 @@ void fragment() {
 	vec2 spot = (two ? cam2 : cam) + p / zoom;
 	vec3 seen = texture(screen, SCREEN_UV).rgb;
 	vec3 l = (two ? texture(lit_b, (spot - box_b.xy) / box_b.zw).rgb : texture(lit_a, (spot - box_a.xy) / box_a.zw).rgb) * 2.0;
+	// 草、石頭、路面也有高低: 圖上亮的地方當作凸起來, 朝著燈 (光圖往哪邊變亮) 的那一面亮、背面暗
+	vec2 toward = vec2(glow_at(two, spot + vec2(8.0, 0.0)) - glow_at(two, spot - vec2(8.0, 0.0)), glow_at(two, spot + vec2(0.0, 8.0)) - glow_at(two, spot - vec2(0.0, 8.0)));
+	vec2 one = SCREEN_PIXEL_SIZE * 2.0 * zoom;
+	const vec3 LUM = vec3(0.3, 0.6, 0.1);
+	vec2 slope = vec2(dot(texture(screen, SCREEN_UV - vec2(one.x, 0.0)).rgb - texture(screen, SCREEN_UV + vec2(one.x, 0.0)).rgb, LUM), dot(texture(screen, SCREEN_UV - vec2(0.0, one.y)).rgb - texture(screen, SCREEN_UV + vec2(0.0, one.y)).rgb, LUM));
+	float steep = length(toward);
+	l *= 1.0 + clamp(dot(slope, toward / max(steep, 0.001)) * 2.4, -0.25, 0.4) * smoothstep(0.0, 0.10, steep) * smoothstep(0.7, 0.35, steep);  // 影子和血條的邊 (一下子變很多) 不算
 	l *= mix(vec3(1.0), vec3(0.78, 0.62, 0.92), edge);  // 畫面邊緣泛紫 = 黑潮
 	vec3 now = seen * l;
 	now += max(max(now.r, max(now.g, now.b)) - 1.0, 0.0) * vec3(0.5, 0.4, 0.25);  // 太亮的地方往黃白走

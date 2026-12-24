@@ -83,7 +83,8 @@ static func world(g: Game) -> void:
 			torches(g, now)
 		for t: Array in tall.values():
 			var fire: Array = FIRES.get(t[2].get("sheet", ""), [])
-			g.stage.cast_img(t[2], box_of(t[2], t[1]), false, 0, 0.0, false, FIRES.has(t[2].get("sheet", "")))
+			var sheet: String = t[2].get("sheet", "")
+			g.stage.cast_img(t[2], box_of(t[2], t[1]), false, 0, 0.0, false, FIRES.has(sheet), sheet.contains("tree"))
 			if not fire.is_empty() and Night.dark_now > 0.0:
 				g.stage.flame(Vector2(t[1].x, t[0] - fire[0]), 40.0, FLAME)
 				g.stage.lamp(Vector2(t[1].x, t[0] + 2.0), fire[0], fire[1], fire[2], FLAME)
@@ -162,7 +163,7 @@ static func torches(g: Game, now: float) -> void:
 			continue
 		tall["torch%d" % i] = [at.y, at, img, Color.WHITE, embers.bind(g, at + Vector2(0, -44), now, i)]
 		g.stage.flame(at + Vector2(0, -38), 46.0, FLAME)
-		g.stage.lamp(at + Vector2(0, 2), 86.0, 390.0, 1.75 * lit, FLAME, i < 2, false, 38.0)  # 光源比火焰高: 怪貼著火把走過時, 影子不會蓋掉半邊地
+		g.stage.lamp(at + Vector2(0, 2), 124.0, 420.0, 2.0 * lit, FLAME, i < 2, false, 38.0)  # 光源比火焰、比怪高很多: 怪貼著火把走過時, 影子才不會拉成一大塊蓋掉半邊地
 
 
 static func lamps(g: Game) -> void:

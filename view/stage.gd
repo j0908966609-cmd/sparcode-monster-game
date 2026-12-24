@@ -127,6 +127,7 @@ const DAY_BOARD := """
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, cull_disabled, world_vertex_coords;
 varying vec3 face;
+uniform float soft = 0.0;  // 英雄的陰影淡一點: 走進樹影裡也找得到自己
 """ + RELIEF + """
 void vertex() {
 	cut = INSTANCE_CUSTOM;
@@ -141,7 +142,7 @@ void fragment() {
 }
 void light() {
 	vec3 to = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
-	DIFFUSE_LIGHT += vec3(clamp(0.5 + (dot(face, to) - dot(vec3(0.0, 0.243, 0.970), to)) * 0.6, 0.0, 1.0), ATTENUATION, 1.0);  // 0.5 = 和正面一樣亮
+	DIFFUSE_LIGHT += vec3(clamp(0.5 + (dot(face, to) - dot(vec3(0.0, 0.243, 0.970), to)) * 0.6 * (1.0 - soft), 0.0, 1.0), mix(ATTENUATION, 1.0, soft), 1.0);  // 0.5 = 和正面一樣亮
 }
 """
 const COAT := """
@@ -473,6 +474,8 @@ func _ready() -> void:
 		lamps.append(l)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(400, 400)  # 中心跟著 1P, 2P 走很遠時腳下也要有地
+	plane.subdivide_width = 49  # 陰影的偏移是在頂點上算的: 一大片沒切開的話, 影子會缺一塊, 燈下變成一個硬邊的圓
+	plane.subdivide_depth = 49
 	floor_mat.shader = Shader.new()
 	floor_mat.shader.code = CATCH
 	ground.mesh = plane
@@ -537,7 +540,7 @@ func begin(views: Array[Vector2], size: Vector2, zoom: float) -> void:
 
 
 # 照對照表的一格圖放板子, rect 是它畫在世界上的方框。圖下面留白的幾排去掉, 影子才會從腳底開始
-func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false, bright := false) -> void:
+func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false, bright := false, thick := false) -> void:
 	var tex: Texture2D = Sprites.textures.get(img.get("sheet", ""))
 	if tex == null:
 		return
@@ -547,6 +550,8 @@ func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, pe
 	src.size.y -= gap
 	rect.size.y -= gap * k
 	cast(tex, src, rect, flip != img.get("faces_left", false), up, person, bright)
+	if thick:
+		cast(tex, Rect2(src.position + Vector2(src.size.x / 2.0, 0), src.size * Vector2(0.5, 1.0)), rect, false, up, false, false, true)
 
 
 static var blanks := {}  # 圖 -> 格 -> 最下面幾排是空的 (每幀每片板子都要查, 不要組字串當鑰匙)
@@ -566,8 +571,9 @@ static func blank(img: Dictionary) -> int:
 
 
 # 放一片板子。rect: 圖在世界上佔的方框 (下緣 = 腳底); up: 腳底離地多高 (飛的、站在車上的)
-func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false, bright := false) -> void:
-	var key: Variant = [tex, person, bright] if person or bright else tex  # 英雄、會發光的東西各自一批: 投影子的規則不一樣
+# back: 樹冠的後半 (和正面那片垂直, 從中間往後伸), 只投影子: 樹是圓的, 光從旁邊照過來時影子才不會變成一條線
+func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false, bright := false, back := false) -> void:
+	var key: Variant = [tex, person, bright, back] if person or bright or back else tex  # 英雄、會發光的東西各自一批: 投影子的規則不一樣
 	var b: Batch = batches.get(key)
 	if b == null:
 		b = Batch.new()
@@ -602,9 +608,14 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		b.day.material_override = ShaderMaterial.new()
 		b.day.material_override.shader = day_board
 		b.day.material_override.set_shader_parameter("tex", tex.diffuse_texture if tex is CanvasTexture else tex)
+		b.day.material_override.set_shader_parameter("soft", 0.55 if person else 0.0)
 		b.day.layers = DAY
 		b.day.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sun.get_parent().add_child(b.day)
+		if back:
+			b.lit.layers = 0
+			b.day.layers = 0
+			b.twin.layers = 0
 		b.twin.multimesh = mm
 		b.twin.material_override = mat
 		b.twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -633,6 +644,13 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 	d[o + 13] = 1.0
 	d[o + 14] = 1.0
 	d[o + 15] = 0.0 if bright else 1.0
+	if back:
+		d[o] = 0.0
+		d[o + 3] = (rect.position.x + w / 2.0) / U
+		d[o + 8] = -w / 2.0 / U
+		d[o + 10] = 0.0
+		d[o + 2] = 1.0
+		d[o + 11] -= w / 4.0 / U
 	d[o + 16] = (src.end.x if flip else src.position.x) / size.x
 	d[o + 17] = src.position.y / size.y
 	d[o + 18] = (-src.size.x if flip else src.size.x) / size.x
