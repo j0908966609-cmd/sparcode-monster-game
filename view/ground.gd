@@ -117,9 +117,9 @@ static func ready(map: String) -> bool:
 		if vent != null:  # 凱昀 12/13: 地面一格要和物件一樣 2×2 -> 縮成畫面大小的一半, 畫的時候剛好放大 2 倍
 			vent = vent.duplicate()
 			vent.resize(roundi(VENT_SIZE.x / 2.0), roundi(VENT_SIZE.y / 2.0), Image.INTERPOLATE_NEAREST)
-		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
 		vent_lava = Sprites.crisp(VENT_LAVA)
 		vent_fire = Sprites.crisp(VENT_FIRE)
+		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
 		grass_px = SIZE
 		if plains:
 			var g_img := image_at(PLAINS_GRASS)
