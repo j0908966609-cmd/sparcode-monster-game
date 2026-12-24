@@ -104,6 +104,15 @@ vec3 relief(vec2 uv, vec2 d, vec2 near) {
 const GLOW_BOARD := RELIEF + """
 uniform float top = 1.7;  // 火焰多亮
 uniform float lift = 0.0;  // 英雄加亮一點: 圖小又是深色, 夜裡要找得到自己
+uniform float gem = 0.0;  // 怪身上的水晶、斑紋、囊夜裡自己發亮 (多亮), 不閃
+uniform bool sacs = false;  // 橘色的也亮 (自爆蟲、母巢的囊); 別的怪橘色是角和皮
+// 圖上這一格是不是會發亮的顏色: 青、亮綠、洋紅、橘。回傳它的顏色, 不是就全黑
+vec3 gem_at(vec2 uv) {
+	vec4 t = texture(tex, cut.xy + clamp(uv, 0.0, 1.0) * cut.zw);
+	vec3 c = t.rgb;
+	bool on = c.g > c.r * 1.3 && c.g > 0.42 || c.r > c.g * 1.7 && c.b > c.g * 1.5 && c.r > 0.5 || c.g > c.r && c.g > c.b * 1.5 && c.g > 0.5 || sacs && c.r > 0.72 && c.r > c.b * 1.7;
+	return on && t.a > 0.5 ? c : vec3(0.0);
+}
 void vertex() {
 	cut = INSTANCE_CUSTOM;
 	self = 1.0 - COLOR.a;
@@ -120,6 +129,15 @@ void fragment() {
 	ALBEDO = vec3(1.0);
 	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06) + lift;
 	base += vec3(0.20, 0.27, 0.40) * step(0.5, dot(n1, vec2(0.45, 0.9)));  // 月光勾出上面和右邊的輪廓: 黑的怪在暗處也看得到
+	if (gem > 0.0) {
+		vec3 near = gem_at(UV + vec2(d.x, 0.0)) + gem_at(UV - vec2(d.x, 0.0)) + gem_at(UV + vec2(0.0, d.y)) + gem_at(UV - vec2(0.0, d.y));
+		vec3 own = gem_at(UV);
+		if (dot(own, vec3(1.0)) > 0.0) {
+			base = max(base, pow(own / max(own.r, max(own.g, own.b)), vec3(1.6)) * gem);
+			face = vec3(0.0, -1.0, 0.0);  // 不再加月光: 會變白
+			wrap = 0.0;
+		} else { base += near * 0.16; }  // 旁邊一格染上它的光
+	}
 	if (self > 0.5) { base = vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1)) > 0.42 ? top : 0.72); face = vec3(0.0, -1.0, 0.0); wrap = 0.0; }
 }
 """
@@ -601,6 +619,10 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 			b.lit.material_override.set_shader_parameter("top", 1.0)
 		if person:
 			b.lit.material_override.set_shader_parameter("lift", 0.22)
+		var sheet := str(Sprites.textures.find_key(tex))
+		if sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss"):
+			b.lit.material_override.set_shader_parameter("gem", 1.3)
+			b.lit.material_override.set_shader_parameter("sacs", sheet in ["v2_enemy_bomber", "v2_boss_broodmother"])
 		b.lit.material_override.set_shader_parameter("list", light_list)
 		b.lit.layers = LIT
 		b.lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
