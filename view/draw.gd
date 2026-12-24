@@ -177,7 +177,7 @@ static func lamps(g: Game) -> void:
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
-			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 62.0 + Stage.Actor.deck(sim, sim.hero + Vector2(0, HERO_FEET)), 270.0, 1.15, Color(1.0, 0.80, 0.52), true, false, 20.0)
+			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 96.0 + Stage.Actor.deck(sim, sim.hero + Vector2(0, HERO_FEET)), 285.0, 1.25, Color(1.0, 0.80, 0.52), true, false, 20.0)
 		sim.swap(who)
 	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 	for v: Vector2 in sim.vents:
@@ -186,7 +186,7 @@ static func lamps(g: Game) -> void:
 		if not c.has("kind"):
 			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
 	for f: Array in Night.flashes_of(g.fx).slice(0, Night.FLASHES):  # 閃光放最後: 燈的名額滿了, 少的是閃光, 不是火裂縫
-		g.stage.lamp(f[0], 60.0 if f[1] > 130.0 else 26.0, f[1] * 1.5, f[2] * 1.3, f[3], f[1] > 130.0)  # 大爆炸也照出旁邊的影子 (還有空位時)
+		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
 	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
 		var tint: Color = SHOT_LIGHT.get(s.tag, Color(1.0, 0.86, 0.62))
 		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)

@@ -163,7 +163,7 @@ void fragment() {
 	vec2 cell = floor(spot / 2.0);
 	vec2 drift = cell * 2.0;  // 貼著地面慢慢飄的夜霧: 自己不亮, 旁邊有火就是橘的, 沒有就是淡淡的藍
 	float fog = noise(drift / vec2(260.0, 150.0) + vec2(TIME * 0.022, TIME * 0.004)) * 0.6 + noise(drift / vec2(110.0, 60.0) + vec2(-TIME * 0.016, TIME * 0.006)) * 0.4;
-	now += l * smoothstep(0.42, 0.95, fog) * 0.15;
+	now += l * smoothstep(0.42, 0.95, fog) * 0.15 * smoothstep(0.12, 0.02, seen.b - seen.r) * smoothstep(1.3, 0.6, max(l.r, l.b));  // 水面上沒有霧: 水上的光不能動 (凱昀 12/15); 火把旁、車上也沒有, 那裡的光才不會一明一暗
 	for (int i = 0; i < fires; i++) {  // 火焰周圍的光暈: 幾階, 一格一格的
 		float d = distance(cell * 2.0 + 1.0, fire[i].xy) / fire[i].z;
 		if (d < 1.0) { now += hue[i] * floor((1.0 - d) * (1.0 - d) * 6.0 + 0.5) / 6.0 * 0.42; }

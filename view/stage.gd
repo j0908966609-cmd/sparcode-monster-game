@@ -21,6 +21,7 @@ const GROUND := 16  # 接影子的地面
 const BRIGHT := 2  # 火把自己一層: 火在它身上, 不會擋住自己的光
 const DAY := 128  # 白天受光的板子 (DAY_BOARD)
 const PERSON := 4  # 英雄自己一層: 手上的燈不會照出自己的影子 (不然背後黑一大塊)
+const BACK := 256  # 樹冠的後半 (見 cast): 提燈不看這層, 不然英雄從樹後面走過去, 光會突然從左邊跳到右邊
 
 # 地面: 每一點「照得到多少太陽」, 1 = 完全沒被擋。只用紅色那一格; 藍色留著分辨這一點是地面 (0)、板子 (1) 還是戰車和猛獁 (一半)
 const CATCH := """
@@ -587,7 +588,7 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		mat.shader = board
 		mat.set_shader_parameter("tex", tex.diffuse_texture if tex is CanvasTexture else tex)
 		b.node.material_override = mat
-		b.node.layers = BRIGHT if bright else PERSON if person else SOLID
+		b.node.layers = BRIGHT if bright else PERSON if person else BACK if back else SOLID
 		b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		if tex == plain:
 			b.node.layers = 0  # 血條不投影子
@@ -724,7 +725,7 @@ func finish(dark: float, day: float) -> void:
 			l.omni_range = solids[i][2] / U
 			l.light_color = solids[i][4]
 			l.light_energy = pow(solids[i][3], 2.2)
-			l.shadow_caster_mask = SOLID | CAR if solids[i][2] < 300.0 else SOLID | CAR | PERSON  # 地上的火把也照出人影; 自己提的燈不照自己的影子
+			l.shadow_caster_mask = SOLID | CAR if solids[i][2] < 300.0 else SOLID | CAR | PERSON | BACK  # 地上的火把也照出人影; 自己提的燈不照自己的影子
 	spots.append(Vector4(all.size(), solids.size(), decks.size(), 0))
 	for i in GLOWS:
 		if i < all.size():
