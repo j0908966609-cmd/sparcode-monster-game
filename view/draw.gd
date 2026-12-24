@@ -186,7 +186,7 @@ static func lamps(g: Game) -> void:
 		if not c.has("kind"):
 			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
 	for f: Array in Night.flashes_of(g.fx).slice(0, Night.FLASHES):  # 閃光放最後: 燈的名額滿了, 少的是閃光, 不是火裂縫
-		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
+		g.stage.lamp(f[0], 60.0 if f[1] > 130.0 else 26.0, f[1] * 1.5, f[2] * 1.3, f[3], f[1] > 130.0)  # 大爆炸也照出旁邊的影子 (還有空位時)
 	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
 		var tint: Color = SHOT_LIGHT.get(s.tag, Color(1.0, 0.86, 0.62))
 		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)

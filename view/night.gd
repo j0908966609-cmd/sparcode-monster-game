@@ -161,6 +161,9 @@ void fragment() {
 	vec3 now = seen * l;
 	now += max(max(now.r, max(now.g, now.b)) - 1.0, 0.0) * vec3(0.5, 0.4, 0.25);  // 太亮的地方往黃白走
 	vec2 cell = floor(spot / 2.0);
+	vec2 drift = cell * 2.0;  // 貼著地面慢慢飄的夜霧: 自己不亮, 旁邊有火就是橘的, 沒有就是淡淡的藍
+	float fog = noise(drift / vec2(260.0, 150.0) + vec2(TIME * 0.022, TIME * 0.004)) * 0.6 + noise(drift / vec2(110.0, 60.0) + vec2(-TIME * 0.016, TIME * 0.006)) * 0.4;
+	now += l * smoothstep(0.42, 0.95, fog) * 0.15;
 	for (int i = 0; i < fires; i++) {  // 火焰周圍的光暈: 幾階, 一格一格的
 		float d = distance(cell * 2.0 + 1.0, fire[i].xy) / fire[i].z;
 		if (d < 1.0) { now += hue[i] * floor((1.0 - d) * (1.0 - d) * 6.0 + 0.5) / 6.0 * 0.42; }
