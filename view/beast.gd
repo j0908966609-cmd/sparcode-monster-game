@@ -72,6 +72,16 @@ static func draw(g: Game, now: float) -> void:
 		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0)
 		actor.paint_wagon(g)
 		slots(g, now, Vector2(0, -actor.bob), art)
+		if Units.dark > 0.15:  # 天黑: 前面兩根角柱點起火把
+			var body2: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+			for x: float in [body2.position.x + 2.0, body2.end.x - 10.0]:
+				var k := 4 if x > 0.0 else 3
+				var fire := Draw.torch(now, k)
+				var foot := (b + Vector2(x, 28.0 - actor.bob)).round()
+				g.stage.cast_img(fire, Draw.box_of(fire, foot), false, 0, 98.0, false, true)
+				Sprites.put(g, fire, foot)
+				Draw.embers(g, foot + Vector2(0, -44), now, k)
+				g.stage.flame(foot + Vector2(0, -38), 46.0, Draw.FLAME)
 		smoking(g, now, hurt, WAGON_SMOKE[1])
 		health(g, now, hurt)
 		return
@@ -138,7 +148,7 @@ static func smoking(g: Game, now: float, hurt: float, from: Vector2) -> void:
 # 2.5D: 猛獁背上的東西 (救回來的人、木頭、石頭), 貼完猛獁再畫
 const PACK_WOOD := Vector2(328, -84)
 const PACK_STONE := Vector2(328, -50)
-const PACK_SEATS := [Vector2(378, -86), Vector2(400, -86), Vector2(422, -86), Vector2(382, -62), Vector2(404, -62), Vector2(426, -62)]
+const PACK_SEATS := [Vector2(374, -94), Vector2(400, -94), Vector2(426, -94), Vector2(382, -70), Vector2(408, -70), Vector2(434, -70)]
 
 
 static func pack(g: Game, now: float) -> void:
@@ -150,7 +160,12 @@ static func pack(g: Game, now: float) -> void:
 	for i in mini(sim.riders.size(), PACK_SEATS.size()):
 		var who: String = sim.riders[i]
 		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
-		Sprites.put(g, Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民"), sim.beast.round() + PACK_SEATS[i] + low + nod, false)
+		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
+		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod
+		Units.oval(g, at + Vector2(2, 18), 14.0, 4.0, Color(0, 0, 0, 0.35))
+		for side: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:  # 深色外框: 人和木地板顏色太像
+			Sprites.put(g, img, at + side, false, Color("2a1f24"), true)
+		Sprites.put(g, img, at, false)
 
 
 const LOW := 0.35  # 血量低於這個比例: 血條變紅、一閃一閃 (和 view/hud.gd 的全畫面警告同一個門檻)
@@ -164,6 +179,8 @@ static func health(g: Game, now: float, hurt: float) -> void:
 	var corner := (sim.beast + Draw.BEAST_BAR_AT).round()
 	var size := Draw.BEAST_BAR
 	var low := hurt < LOW and sim.state == "play"
+	if Draw.Stage.live != null and Units.dark > 0.0:
+		g.stage.shine(Rect2(corner - Vector2(3, 3), size + Vector2(6, 6)))
 	var blink := 0.5 + 0.5 * sin(now * 9.0)
 	g.draw_rect(Rect2(corner - Vector2(3, 3), size + Vector2(6, 6)), Color("14101c"))
 	g.draw_rect(Rect2(corner, size), Color("3a2a30"))

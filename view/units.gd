@@ -440,6 +440,9 @@ static func lantern(g: Game, hand: Vector2, step: float, on: float) -> void:
 	var at := (hand + Vector2(roundf(sin(step) * 1.0) * 2.0, 0.0)).snapped(Vector2(2, 2))
 	var a := clampf(on * 2.0, 0.0, 1.0)
 	var img := Sprites.pick(LANTERN_IMG, "油燈")
+	if Draw.Stage.live != null:
+		g.stage.flame(at + Vector2(0, -1), 26.0, Draw.FLAME)
+		g.stage.shine(Rect2(at + Vector2(-2, -5), Vector2(4, 6)))
 	if not img.is_empty():
 		Sprites.put(g, img, at + Vector2(0, -2), false, Color(1, 1, 1, a), false, 0, floori(now * 6.0))
 		return

@@ -9,6 +9,7 @@ const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
 const Items := preload("res://view/items.gd")
@@ -77,8 +78,14 @@ static func world(g: Game) -> void:
 		g.stage.paint(g)  # 影子蓋在地面和小草上, 樹、車、人畫在影子上面
 	Items.crystals(g, now, seen)
 	if Stage.live != null:
+		if Night.dark_now > 0.0:
+			torches(g, now)
 		for t: Array in tall.values():
-			g.stage.cast_img(t[2], box_of(t[2], t[1]))
+			var fire: Array = FIRES.get(t[2].get("sheet", ""), [])
+			g.stage.cast_img(t[2], box_of(t[2], t[1]), false, 0, 0.0, false, FIRES.has(t[2].get("sheet", "")))
+			if not fire.is_empty() and Night.dark_now > 0.0:
+				g.stage.flame(Vector2(t[1].x, t[0] - fire[0]), 40.0, FLAME)
+				g.stage.lamp(Vector2(t[1].x, t[0] + 2.0), fire[0], fire[1], fire[2], FLAME)
 	g.fx.zones(g, now)  # 毒池
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
@@ -106,19 +113,81 @@ static func world(g: Game) -> void:
 	Weather.draw(g, sim.map, now, Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
 	if Stage.live != null:
-		g.stage.finish(lamps(sim), Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0)
+		if Night.dark_now > 0.0:
+			lamps(g)
+		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0)
 	Stage.live = null
 
 
-# 夜裡會投影子的燈 (範圍和 view/night.gd 的光圈差不多): 戰車上的大燈, 和每位英雄手上的油燈
-static func lamps(sim: Sim) -> Array:
-	var out := [[sim.beast + Vector2(0, 40), 130.0, Night.BEAST_LIGHT * 1.4, 1.0]]
-	if sim.down <= 0.0:
-		out.append([sim.hero + Vector2(0, HERO_FEET), 34.0, Night.HERO_LIGHT * 1.5, 0.8])
-	for m in sim.mates:
-		if m.down <= 0.0:
-			out.append([m.hero + Vector2(0, HERO_FEET), 34.0, Night.HERO_LIGHT * 1.5, 0.8])
-	return out
+# 夜裡的燈 (2.5D; 沒開時照 view/night.gd 原本的光圈)。這裡只決定哪裡有燈, 怎麼照由 view/stage.gd 的 GLOW 管。
+# 都不閃 (凱昀 12/15), 會動的只有火焰的圖
+static func torch(now: float, k: int) -> Dictionary:
+	var img := Sprites.pick({"火把": {"sheet": "torch", "frame": Vector2i(16, 48), "frames": 6, "scale": 1, "offset": Vector2(0, -24)}}, "火把")
+	return img if img.is_empty() else img.merged({"f": floori(now * 9.0) + k * 2})  # f: 火焰現在是第幾格
+
+
+# 火把上面飛起來的火星: 一格一格的小點, 越高越紅、越淡
+static func embers(g: Game, at: Vector2, now: float, k: int) -> void:
+	for i in 4:
+		var t := fposmod(now * 0.55 + i * 0.25 + k * 0.37, 1.0)
+		var turn := floorf(now * 0.55 + i * 0.25 + k * 0.37)
+		var p := at + Vector2(sin(turn * 5.3 + i * 2.1 + t * 3.0) * (3.0 + 9.0 * t), -44.0 * t)
+		g.draw_rect(Rect2(p.snapped(Vector2(2, 2)), Vector2(2, 2)), Color(1.0, 0.85 - 0.6 * t, 0.4 - 0.3 * t, 1.0 - t * t))
+
+
+const FLAME := Color(1.0, 0.58, 0.25)
+const FIRES := {"torch": [], "v2_torch_stand": [36.0, 230.0, 0.95], "v2_campfire_lit": [22.0, 270.0, 1.0], "v2_brazier": [34.0, 230.0, 0.95], "v2_lantern_post": [30.0, 190.0, 0.8], "v2_candles": [14.0, 120.0, 0.7]}  # 野外自己有火的東西: 火離地多高、照多遠、多亮
+static var camp := Vector2.INF  # 今晚在哪裡停車插火把
+
+
+static func torches(g: Game, now: float) -> void:
+	var sim := g.sim
+	if sim.night:
+		camp = sim.beast.round()
+	elif Night.dark_now <= 0.02 or not sim.night and sim.clock < D.DAY_LEN / 2.0:
+		camp = Vector2.INF
+	if camp == Vector2.INF:
+		return
+	var lit := clampf((D.NIGHT_LEN - sim.clock) / 1.0, 0.0, 1.0) if sim.night else 1.0  # 入夜後一秒內點起來
+	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+	var spots: Array[Vector2] = [Vector2(body.position.x - 34.0, 150.0), Vector2(270.0, 158.0), Vector2(590.0, 96.0), Vector2(body.get_center().x, -132.0)]
+	for i in spots.size():
+		var at := camp + spots[i]
+		var img := torch(now, i)
+		if img.is_empty() or Ground.in_water(at, 6.0):
+			continue
+		tall["torch%d" % i] = [at.y, at, img, Color.WHITE, embers.bind(g, at + Vector2(0, -44), now, i)]
+		g.stage.flame(at + Vector2(0, -38), 46.0, FLAME)
+		g.stage.lamp(at + Vector2(0, 2), 86.0, 390.0, 1.75 * lit, FLAME, i < 2)  # 光源比火焰高: 怪貼著火把走過時, 影子不會蓋掉半邊地
+
+
+static func lamps(g: Game) -> void:
+	var sim := g.sim
+	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+	for x: float in [body.position.x + 2.0, body.end.x - 10.0]:  # 前面兩根角柱上的火把 (view/beast.gd 畫)
+		g.stage.lamp(sim.beast + Vector2(x, 108.0), 150.0, 350.0, 1.3, FLAME, false, true)
+	for spot: Vector2 in [Vector2(253, 124), Vector2(253, 20)].slice(0, 2 if sim.wagon_lv > 0 else 1):  # 車頭的油燈 (模型上有)
+		g.stage.lamp(sim.beast + spot, 80.0, 150.0, 0.8, Color(1.0, 0.78, 0.5))
+		g.stage.flame(sim.beast + spot + Vector2(0, -80), 26.0, FLAME)
+	for who in sim.party():
+		sim.swap(who)
+		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
+			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 62.0 + Stage.Actor.deck(sim, sim.hero + Vector2(0, HERO_FEET)), 270.0, 1.05, Color(1.0, 0.80, 0.52), true)
+		sim.swap(who)
+	for f: Array in Night.flashes_of(g.fx):
+		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
+	for s in g.fx.flying:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走
+		var tint: Color = SHOT_LIGHT.get(s.tag, Color(1.0, 0.86, 0.62))
+		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)
+	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
+	for v: Vector2 in sim.vents:
+		g.stage.lamp(v, 10.0, D.VENT_REACH * (3.2 if vent == "on" else 2.2), 1.2 if vent == "on" else 0.75 if vent == "warn" else 0.45, Night.VENT_TINT)
+	for c in sim.crystals:
+		if not c.has("kind"):
+			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
+
+
+const SHOT_LIGHT := {"冰霜塔": Color(0.45, 0.78, 1.0), "毒霧塔": Color(0.55, 1.0, 0.4), "雷塔": Color(0.55, 0.7, 1.0), "砲塔": Color(1.0, 0.6, 0.28)}
 
 
 # 圖在畫面上佔的方框
@@ -727,5 +796,7 @@ const BEAST_BAR := Vector2(200, 12)
 
 static func bar(g: Game, at: Vector2, width: float, ratio: float, color: Color) -> void:
 	var corner := at - Vector2(width / 2, 0)
+	if Stage.live != null and Night.dark_now > 0.0:
+		g.stage.shine(Rect2(corner - Vector2(2, 2), Vector2(width + 4, 10)))
 	g.draw_rect(Rect2(corner - Vector2(2, 2), Vector2(width + 4, 10)), Color("14101c"))
 	g.draw_rect(Rect2(corner, Vector2(width * clampf(ratio, 0.0, 1.0), 6)), color)

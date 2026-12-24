@@ -12,34 +12,109 @@ const K := sqrt(2.0)
 const PX := 2  # 影子一格幾個世界單位 (和圖的像素一樣粗)
 const SINK := 10.0  # 水面比地面低多少 (世界單位)
 const FAR := 40.0  # 鏡頭離地面多遠 (3D 單位)
-const LAMPS := 5  # 會投影子的燈: 戰車 + 最多 4 位英雄
+const LAMPS := 6  # 夜裡會投影子的燈最多幾盞: 車邊兩支火把、最多 4 位英雄的提燈
+const GLOWS := 40  # 夜裡的燈一共最多幾盞 (GLOW 裡的陣列一樣大)
+const LIT := 64  # 夜裡「照到什麼顏色的光」那個畫面看的
 const SOLID := 1  # 會投影子的東西
 const CAR := 32  # 戰車自己一層: 車上的大燈不會被車身擋住
 const GROUND := 16  # 接影子的地面
+const BRIGHT := 2  # 火把自己一層: 火在它身上, 不會擋住自己的光
 const PERSON := 4  # 英雄自己一層: 手上的燈不會照出自己的影子 (不然背後黑一大塊)
 
-# 地面: 每一點「照得到多少光」, 1 = 完全沒被擋。各盞燈照該有的亮度平均 (want), 所以沒有東西擋時永遠是 1
+# 地面: 每一點「照得到多少太陽」, 1 = 完全沒被擋
 const CATCH := """
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
-uniform float sun = 1.0;
-uniform vec4 lamps[5];
-uniform float glow[5];
-varying vec3 at;
-void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	float want = sun;
-	for (int i = 0; i < 5; i++) {
-		if (glow[i] <= 0.0) { continue; }
-		float d = distance(at, lamps[i].xyz) / lamps[i].w;
-		float f = max(1.0 - d * d * d * d, 0.0);
-		want += glow[i] * f * f;
-	}
-	ALBEDO = vec3(1.0 / max(want, 0.001));
-	ROUGHNESS = 1.0;
-}
-void light() { DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR / PI; }
+void fragment() { ALBEDO = vec3(1.0); }
+void light() { DIFFUSE_LIGHT += vec3(ATTENUATION); }
 """
+# 夜裡的光 (凱昀 12/25: 以火把的光影那個方向修到最好, 要有像素的感覺): 每一格「照到什麼顏色的光」, view/night.gd 再乘到畫面上。
+# 樹、怪、人、車都在這個畫面裡, 所以站在火把後面的被照亮, 站在前面的是黑的、只有邊緣一圈亮。
+# 顏色照「直接加起來就是答案」存 (先轉一次 sRGB, 畫出來剛好抵消), 存一半亮度, 才裝得下比 1 亮的光
+const GLOW := """
+shader_type spatial;
+render_mode ambient_light_disabled, specular_disabled, cull_disabled;
+uniform sampler2D list : filter_nearest;  // 所有的燈 (一張小圖, 大家共用): 第 0 排是位置和範圍, 第 1 排是顏色和強度。第 0 格記數量: 一共幾盞、前面幾盞會投影子 (由真的燈算, 這裡只算它們的邊緣光)、接著幾盞在車上 (照不到地面)
+varying vec3 at;
+varying vec3 base;
+varying vec3 face;
+varying float wrap;  // 背光時還剩多少
+const float STEPS = 14.0;
+vec3 keep(vec3 c) { c = clamp(c * 0.5, 0.0, 1.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+// 一盞燈照到這裡的顏色。q: 離燈多遠 (0 ～ 1)。越遠越紅、越近越白 (像素畫的顏色一階一階換)
+float grain(vec3 p) { vec2 c = floor(vec2(p.x, p.z - p.y) * vec2(32.0, 22.627) + 0.01); return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453) - 0.5; }  // 每一格自己的小誤差: 兩階交界的地方碎開, 不會是一圈一圈的線
+vec3 fire(vec3 hue, float q, float k, float g) {
+	float f = 1.0 - q * q;
+	f = f * f / (1.0 + 3.2 * q * q) * k;
+	f = max(floor(f * STEPS + 0.5 + g * 0.9) / STEPS, 0.0);
+	return pow(max(hue, vec3(0.001)), vec3(mix(1.6, 0.72, clamp(f, 0.0, 1.0)))) * f;
+}
+float facing(vec3 n, float w, vec3 to) { return clamp(dot(n, to) * (1.0 - w) + w, 0.0, 1.0); }
+vec3 others(vec3 pos, vec3 n, float w, float rim, bool low) {
+	float g = grain(pos);
+	vec4 much = texelFetch(list, ivec2(0, 0), 0);
+	int solid = int(much.y);
+	int skip = low ? solid + int(much.z) : 0;
+	vec3 sum = mix(vec3(0.17, 0.215, 0.41), vec3(0.18, 0.235, 0.45), clamp(n.y, 0.0, 1.0));  // 夜空的藍: 朝上的面亮一點
+	for (int i = skip; i < int(much.x); i++) {
+		vec4 spot = texelFetch(list, ivec2(i + 1, 0), 0);
+		vec3 to = spot.xyz - pos;
+		float q = length(to) / spot.w;
+		if (q >= 1.0) { continue; }
+		vec4 hue = texelFetch(list, ivec2(i + 1, 1), 0);
+		to = normalize(to);
+		if (i >= solid) { sum += fire(hue.rgb, q, hue.a * facing(n, w, to), g); }
+		if (rim > 0.0) { sum += fire(hue.rgb, q, hue.a * 1.7 * rim * clamp(dot(normalize(n.xy + vec2(0.0, 0.001)), normalize(to.xy + vec2(0.001, 0.0))), 0.0, 1.0), 0.0); }
+	}
+	return sum;
+}
+"""
+const GLOW_LIGHT := """
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) {  // 月光
+		float s = floor(clamp(dot(face, vec3(0.33, 0.74, 0.58)) * 0.7 + 0.3, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
+		DIFFUSE_LIGHT += keep(base + vec3(0.155, 0.225, 0.345) * s);
+	} else {
+		float q = pow(max(1.0 - sqrt(clamp(ATTENUATION, 0.0, 1.0)), 0.0), 0.25);  // 燈的衰減是 (1 - q^4)^2 (下面 omni_attenuation = 0), 倒推回離燈多遠; 被擋住 = 最遠
+		DIFFUSE_LIGHT += keep(fire(pow(LIGHT_COLOR / PI, vec3(0.4545)), q, facing(face, wrap, normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz)), grain(at)));
+	}
+}
+"""
+const GLOW_FLOOR := """
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() { ALBEDO = vec3(1.0); face = vec3(0.0, 1.0, 0.0); wrap = 0.62; base = others(at, face, wrap, 0.0, true); }
+"""
+# 板子: 靠近輪廓的地方當作往外彎, 看起來有厚度。COLOR.a = 0 是自己會發光的 (火焰、血條)
+const GLOW_BOARD := """
+uniform sampler2D tex : source_color, filter_nearest;
+varying flat vec4 cut;
+uniform float top = 1.7;  // 火焰多亮
+varying flat float self;
+void vertex() {
+	cut = INSTANCE_CUSTOM;
+	self = 1.0 - COLOR.a;
+	at = VERTEX;
+	VERTEX += vec3(0.0, 0.11, 0.11);  // 往鏡頭靠一點 (畫面上位置不變): 不會被自己的影子蓋到
+}
+float solid_at(vec2 uv) {
+	return uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ? 0.0 : step(0.5, texture(tex, cut.xy + uv * cut.zw).a);
+}
+void fragment() {
+	vec4 c = texture(tex, cut.xy + UV * cut.zw);
+	if (c.a < 0.5) { discard; }
+	vec2 d = vec2(abs(dFdx(UV.x)), abs(dFdy(UV.y)));
+	vec2 n1 = vec2(solid_at(UV - vec2(d.x, 0.0)) - solid_at(UV + vec2(d.x, 0.0)), solid_at(UV + vec2(0.0, d.y)) - solid_at(UV - vec2(0.0, d.y)));
+	vec2 n3 = vec2(solid_at(UV - vec2(d.x * 3.0, 0.0)) - solid_at(UV + vec2(d.x * 3.0, 0.0)), solid_at(UV + vec2(0.0, d.y * 3.0)) - solid_at(UV - vec2(0.0, d.y * 3.0)));
+	face = normalize(vec3((n1 + n3) * vec2(0.62, 0.62), 1.0) + vec3(0.0, 0.25, 0.0));
+	wrap = 0.32;
+	ALBEDO = vec3(1.0);
+	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06);
+	base += vec3(0.20, 0.27, 0.40) * step(0.5, dot(n1, vec2(0.45, 0.9)));  // 月光勾出上面和右邊的輪廓: 黑的怪在暗處也看得到
+	if (self > 0.5) { base = vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1)) > 0.42 ? top : 0.72); face = vec3(0.0, -1.0, 0.0); wrap = 0.0; }
+}
+"""
+
+
 # 直立的板子: 圖上透明的地方挖掉, 影子就是圖的形狀
 const BOARD := """
 shader_type spatial;
@@ -64,7 +139,7 @@ uniform vec2 glint_cut;  // 反光圖用第幾格 (從哪裡開始, 一格多寬
 uniform sampler2D mirror : filter_nearest;
 uniform vec2 origin;  // 這張圖左上角是世界的第幾格
 uniform float dark;
-uniform vec3 lamps[5];  // 燈的倒影在第幾格 (x, y), 多亮
+uniform vec3 lamps[8];  // 燈的倒影在第幾格 (x, y), 多亮
 const int WALL = 5;  // 土牆幾格高
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 bool is_water(vec4 c) { return c.a > 0.78 && c.g >= c.r - 0.008 && c.b > c.r * 0.82; }
@@ -98,7 +173,7 @@ void fragment() {
 				vec3 e = floor(m.rgb * 10.0 + 0.5) / 10.0;
 				c.rgb = mix(c.rgb, e * vec3(0.62, 0.78, 0.92), 0.58);
 			}
-			for (int i = 0; i < 5; i++) {  // 燈的反光: 一段一段的短線, 三個顏色
+			for (int i = 0; i < 8; i++) {  // 燈的反光: 一段一段的短線, 三個顏色
 				float near = (1.0 - abs(cell.y - lamps[i].y) / 26.0) * step(0.01, lamps[i].z);
 				vec2 seed = vec2(floor(cell.y / 2.0), float(i) * 13.0 + 1.0);
 				if (near <= 0.0 || hash(seed) > 0.3 + near * 0.6) { continue; }
@@ -119,9 +194,10 @@ const INK := """
 shader_type canvas_item;
 render_mode blend_disabled;
 uniform vec4 ink : source_color = vec4(0.05, 0.07, 0.18, 0.45);
+uniform float fade = 1.0;  // 入夜後影子改由夜裡的光那張圖管 (GLOW)
 void fragment() {
 	float s = clamp(1.0 - texture(TEXTURE, UV).r, 0.0, 1.0);
-	COLOR = vec4(ink.rgb, ink.a * floor(s * 4.0 + 0.5) / 4.0);
+	COLOR = vec4(ink.rgb, ink.a * fade * floor(s * 4.0 + 0.5) / 4.0);
 }
 """
 
@@ -135,6 +211,8 @@ class Eye:
 	var pool := SubViewport.new()  # 河和湖 (2D)
 	var mirror := SubViewport.new()  # 水裡的倒影 (3D, 鏡頭在水面下往上看)
 	var low := Camera3D.new()
+	var lit := SubViewport.new()  # 夜裡每一格照到什麼顏色的光 (3D)
+	var lens := Camera3D.new()
 	var paper := RID()  # pool 的畫布
 	var waters := {}  # 圖 -> [畫布上的一項, 材質]
 	var wet := false  # 這一幀有沒有水
@@ -144,11 +222,11 @@ class Eye:
 	func _init(host: Node, world: World3D, under: World3D, water: Shader) -> void:
 		shader = water
 		view.world_3d = world
-		view.positional_shadow_atlas_size = 2048
+		view.positional_shadow_atlas_size = 0
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		cam.rotation_degrees.x = -45.0
 		cam.far = FAR * 2.0
-		cam.cull_mask = GROUND | SOLID | PERSON | CAR  # 影子也只算鏡頭看得到的層
+		cam.cull_mask = GROUND | SOLID | BRIGHT | PERSON | CAR  # 影子也只算鏡頭看得到的層
 		view.add_child(cam)
 		ink.add_child(view)  # 放在 ink 裡面: 先畫 3D 再畫 2D, 同一幀就用得到
 		ink.transparent_bg = true
@@ -161,6 +239,14 @@ class Eye:
 		face.material = mat
 		ink.add_child(face)
 		host.add_child(ink)
+		lit.world_3d = world
+		lit.positional_shadow_atlas_size = 2048
+		lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+		lens.rotation_degrees.x = -45.0
+		lens.far = FAR * 2.0
+		lens.cull_mask = LIT | SOLID | PERSON | CAR
+		lit.add_child(lens)
+		host.add_child(lit)
 		mirror.world_3d = under
 		mirror.transparent_bg = true
 		mirror.positional_shadow_atlas_size = 0
@@ -180,6 +266,7 @@ class Eye:
 		view.render_target_update_mode = mode
 		ink.render_target_update_mode = mode
 		if not on:
+			lit.render_target_update_mode = mode
 			pool.render_target_update_mode = mode
 			mirror.render_target_update_mode = mode
 
@@ -192,10 +279,13 @@ class Eye:
 			face.size = dots
 			pool.size = dots
 			mirror.size = dots
+			lit.size = dots
 		var mid := (at / PX).round() * PX  # 對齊格子: 走路時影子的邊不會一直跳
 		box = Rect2(mid - Vector2(dots) * PX / 2.0, Vector2(dots) * PX)
 		cam.size = dots.y * PX / U
 		cam.position = Vector3(mid.x, 0.0, mid.y * K) / U + Vector3(0, 1, 1) / K * FAR
+		lens.size = cam.size
+		lens.position = cam.position
 		low.size = cam.size
 		low.position = Vector3(cam.position.x, -2.0 * SINK * K / U - cam.position.y, cam.position.z)  # 對水面翻過去
 		run(true)
@@ -238,6 +328,7 @@ class Eye:
 class Batch:
 	var node := MultiMeshInstance3D.new()  # 只投影子, 鏡頭看不到
 	var twin := MultiMeshInstance3D.new()  # 同一批板子, 給水面倒影看的
+	var lit := MultiMeshInstance3D.new()  # 同一批板子, 夜裡受光的
 	var data := PackedFloat32Array()
 	var n := 0
 	var fresh := true
@@ -253,10 +344,20 @@ var sun := DirectionalLight3D.new()
 var floor_mat := ShaderMaterial.new()
 var ground := MeshInstance3D.new()
 var lamps: Array[OmniLight3D] = []
+var glows: Array = []  # 這一幀夜裡的燈 [位置, 離地多高, 範圍, 強度, 顏色]
+var solids: Array = []  # 其中會投影子的
+var flames: Array = []  # [位置, 光暈多大, 顏色]
+var decks: Array = []  # 車上的 (照不到地面)
+var lights := Image.create(GLOWS + 1, 2, false, Image.FORMAT_RGBAF)
+var light_list := ImageTexture.create_from_image(lights)
+var glow_floor := ShaderMaterial.new()
+var glow_board := Shader.new()
+var plain: ImageTexture  # 一塊白的 (血條)
 var batches := {}  # 圖 -> Batch
 var quad := QuadMesh.new()
 var board := Shader.new()
 var awake := true
+var full_night := false
 static var live: Node = null  # 這一幀 2.5D 有沒有開 (Draw.world 開頭設好); null = 照原本 2D 畫
 
 
@@ -297,7 +398,8 @@ func _ready() -> void:
 		l.shadow_enabled = true
 		l.shadow_bias = 0.05
 		l.visible = false
-		l.shadow_caster_mask = SOLID | PERSON if i == 0 else SOLID | CAR
+		l.shadow_caster_mask = SOLID | CAR
+		l.light_cull_mask = LIT
 		home.add_child(l)
 		lamps.append(l)
 	var plane := PlaneMesh.new()
@@ -309,6 +411,19 @@ func _ready() -> void:
 	ground.layers = GROUND
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	home.add_child(ground)
+	var night := MeshInstance3D.new()  # 夜裡受光的地面
+	glow_floor.shader = Shader.new()
+	glow_floor.shader.code = GLOW + GLOW_FLOOR + GLOW_LIGHT
+	glow_floor.set_shader_parameter("list", light_list)
+	night.mesh = plane
+	night.material_override = glow_floor
+	night.layers = LIT
+	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ground.add_child(night)
+	glow_board.code = GLOW.replace("cull_disabled;", "cull_disabled, world_vertex_coords;") + GLOW_BOARD + GLOW_LIGHT
+	var white := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	white.fill(Color.WHITE)
+	plain = ImageTexture.create_from_image(white)
 	quad.size = Vector2.ONE
 	quad.center_offset = Vector3(0, 0.5, 0)
 	board.code = BOARD
@@ -316,7 +431,9 @@ func _ready() -> void:
 	water.code = WATER
 	for i in 2:
 		eyes.append(Eye.new(self, world, under, water))
-	actor = Actor.new(self, home, world, below)
+	actor = Actor.new(self, home, world, below, GLOW + "//MODEL" + GLOW_LIGHT)
+	for p: Actor.Part in [actor.body, actor.beast] + actor.wheels:
+		p.glow.set_shader_parameter("list", light_list)
 
 
 # 2.5D 關掉時整個停下來, 不花時間
@@ -335,6 +452,10 @@ func begin(views: Array[Vector2], size: Vector2, zoom: float) -> void:
 	actor.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for b: Batch in batches.values():
 		b.n = 0
+	glows.clear()
+	solids.clear()
+	decks.clear()
+	flames.clear()
 	for i in eyes.size():
 		if i < views.size():
 			eyes[i].look(views[i], size, zoom)
@@ -346,7 +467,7 @@ func begin(views: Array[Vector2], size: Vector2, zoom: float) -> void:
 
 
 # 照對照表的一格圖放板子, rect 是它畫在世界上的方框。圖下面留白的幾排去掉, 影子才會從腳底開始
-func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false) -> void:
+func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false, bright := false) -> void:
 	var tex: Texture2D = Sprites.textures.get(img.get("sheet", ""))
 	if tex == null:
 		return
@@ -355,7 +476,7 @@ func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, pe
 	var gap := blank(img)
 	src.size.y -= gap
 	rect.size.y -= gap * k
-	cast(tex, src, rect, flip != img.get("faces_left", false), up, person)
+	cast(tex, src, rect, flip != img.get("faces_left", false), up, person, bright)
 
 
 static var blanks := {}  # 圖 -> 最下面幾排是空的
@@ -374,8 +495,8 @@ static func blank(img: Dictionary) -> int:
 
 
 # 放一片板子。rect: 圖在世界上佔的方框 (下緣 = 腳底); up: 腳底離地多高 (飛的、站在車上的)
-func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false) -> void:
-	var key: Variant = [tex] if person else tex
+func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false, bright := false) -> void:
+	var key: Variant = [tex, person, bright] if person or bright else tex  # 英雄、會發光的東西各自一批: 投影子的規則不一樣
 	var b: Batch = batches.get(key)
 	if b == null:
 		b = Batch.new()
@@ -389,8 +510,21 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		mat.shader = board
 		mat.set_shader_parameter("tex", tex.diffuse_texture if tex is CanvasTexture else tex)
 		b.node.material_override = mat
-		b.node.layers = PERSON if person else SOLID
+		b.node.layers = BRIGHT if bright else PERSON if person else SOLID
 		b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if tex == plain:
+			b.node.layers = 0  # 血條不投影子
+			b.twin.layers = 0
+		b.lit.multimesh = mm
+		b.lit.material_override = ShaderMaterial.new()
+		b.lit.material_override.shader = glow_board
+		b.lit.material_override.set_shader_parameter("tex", tex.diffuse_texture if tex is CanvasTexture else tex)
+		if tex == plain:
+			b.lit.material_override.set_shader_parameter("top", 1.0)
+		b.lit.material_override.set_shader_parameter("list", light_list)
+		b.lit.layers = LIT
+		b.lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sun.get_parent().add_child(b.lit)
 		b.twin.multimesh = mm
 		b.twin.material_override = mat
 		b.twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -418,7 +552,7 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 	d[o + 12] = 1.0
 	d[o + 13] = 1.0
 	d[o + 14] = 1.0
-	d[o + 15] = 1.0
+	d[o + 15] = 0.0 if bright else 1.0
 	d[o + 16] = (src.end.x if flip else src.position.x) / size.x
 	d[o + 17] = src.position.y / size.y
 	d[o + 18] = (-src.size.x if flip else src.size.x) / size.x
@@ -427,7 +561,28 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 
 
 # 所有板子都放好以後: 送進 3D。lights: [[世界位置, 離地多高, 照多遠, 多亮], ...]; dark: 現在多暗; day: 白天過了多少 (0～1)
-func finish(lights: Array, dark: float, day: float) -> void:
+# 夜裡的一盞燈。at: 腳底在哪; up: 火離地多高; far: 照多遠 (世界單位); solid: 會不會投影子 (最多 LAMPS 盞)
+func lamp(at: Vector2, up: float, far: float, power: float, color: Color, solid := false, deck := false) -> void:
+	var l := [at, up, far, power, color]
+	if deck:
+		decks.append(l)
+	elif solid and solids.size() < LAMPS:
+		solids.append(l)
+	elif glows.size() < GLOWS - LAMPS - 2 and eyes.any(func(e: Eye) -> bool: return e.box.grow(far).has_point(at)):
+		glows.append(l)
+
+
+# 一團火: 周圍有一小圈光暈 (view/night.gd 畫)
+func flame(at: Vector2, r: float, color: Color) -> void:
+	flames.append([at, r, color])
+
+
+# 自己會亮的方塊 (血條): 夜裡不變暗
+func shine(rect: Rect2) -> void:
+	cast(plain, Rect2(0, 0, 1, 1), rect, false, 300.0, false, true)
+
+
+func finish(dark: float, day: float) -> void:
 	var moved := frame_at.distance_to(ground.position) > 6.0
 	if moved:
 		frame_at = ground.position
@@ -439,43 +594,58 @@ func finish(lights: Array, dark: float, day: float) -> void:
 		if b.node.visible != (b.n > 0):
 			b.node.visible = b.n > 0
 			b.twin.visible = b.n > 0
+			b.lit.visible = b.n > 0
 		if b.n > 0:
 			mm.buffer = b.data
 		if moved or b.fresh:
 			b.fresh = false
 			b.node.custom_aabb = AABB(frame_at - Vector3(36, 1, 36), Vector3(72, 9, 72))  # 只框鏡頭附近: 框太大, 陰影圖的深度會不夠細
 			b.twin.custom_aabb = b.node.custom_aabb
+			b.lit.custom_aabb = b.node.custom_aabb
 	# 太陽從左前方照, 一天裡慢慢移: 早上影子長、偏右, 中午短, 傍晚又長; 晚上換成淡淡的月光
 	var high := lerpf(lerpf(36.0, 52.0, sin(day * PI)), 48.0, dark)
 	sun.rotation_degrees = Vector3(-high, lerpf(lerpf(-58.0, -22.0, day), 30.0, dark), 0.0)
-	var bright := lerpf(1.0, 0.35, dark)
-	sun.light_energy = bright
 	var spots := PackedVector4Array()
-	var glow := PackedFloat32Array()
+	var hues := PackedVector4Array([Vector4.ZERO])
+	var all := solids + decks + glows
 	for i in LAMPS:
 		var l := lamps[i]
-		var on: bool = i < lights.size() and dark > 0.02
-		l.visible = on
-		if on:
-			var p := place(lights[i][0], lights[i][1])
-			l.position = p
-			l.omni_range = lights[i][2] / U
-			l.light_energy = lights[i][3] * dark
-			spots.append(Vector4(p.x, p.y, p.z, l.omni_range))
-			glow.append(l.light_energy)
+		l.visible = i < solids.size() and dark > 0.02
+		if l.visible:
+			l.position = place(solids[i][0], solids[i][1])
+			l.omni_range = solids[i][2] / U
+			l.light_color = solids[i][4]
+			l.light_energy = pow(solids[i][3], 2.2)
+			l.shadow_caster_mask = SOLID | CAR if solids[i][2] < 300.0 else SOLID | CAR | PERSON  # 地上的火把也照出人影; 自己提的燈不照自己的影子
+	spots.append(Vector4(all.size(), solids.size(), decks.size(), 0))
+	for i in GLOWS:
+		if i < all.size():
+			var p := place(all[i][0], all[i][1])
+			var c: Color = all[i][4]
+			spots.append(Vector4(p.x, p.y, p.z, all[i][2] / U))
+			hues.append(Vector4(c.r, c.g, c.b, all[i][3]))
 		else:
 			spots.append(Vector4(0, 0, 0, 1))
-			glow.append(0.0)
+			hues.append(Vector4.ZERO)
+	full_night = dark >= 1.0
+	if dark > 0.0:
+		var data := spots.to_byte_array()
+		data.append_array(hues.to_byte_array())
+		lights.set_data(GLOWS + 1, 2, false, Image.FORMAT_RGBAF, data)
+		light_list.update(lights)
 	for eye in eyes:
+		if not eye.box.has_area():
+			continue
+		eye.lit.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark > 0.0 else SubViewport.UPDATE_DISABLED
+		eye.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark < 1.0 else SubViewport.UPDATE_DISABLED
+		eye.ink.render_target_update_mode = eye.view.render_target_update_mode
+		(eye.face.material as ShaderMaterial).set_shader_parameter("fade", 1.0 - dark)
 		if eye.wet:
 			var spots2 := PackedVector3Array()
-			for i in LAMPS:
-				spots2.append(Vector3(((lights[i][0] + Vector2(0, lights[i][1] + SINK * 2.0)) / PX).round().x, roundf((lights[i][0].y + lights[i][1] + SINK * 2.0) / PX), minf(dark * 1.3, 1.0)) if i < lights.size() and dark > 0.02 else Vector3.ZERO)
+			for i in 8:
+				spots2.append(Vector3(((all[i][0] + Vector2(0, all[i][1] + SINK * 2.0)) / PX).round().x, roundf((all[i][0].y + all[i][1] + SINK * 2.0) / PX), minf(dark * 1.3, 1.0)) if i < all.size() and dark > 0.02 else Vector3.ZERO)
 			for w: Array in eye.waters.values():
 				w[1].set_shader_parameter("lamps", spots2)
-	floor_mat.set_shader_parameter("sun", bright)
-	floor_mat.set_shader_parameter("lamps", spots)
-	floor_mat.set_shader_parameter("glow", glow)
 
 
 # 放一塊水 (兩個鏡頭看得到的都放)
@@ -496,6 +666,8 @@ func fill(g: CanvasItem) -> void:
 
 # 把影子疊到畫面上。兩個鏡頭重疊的地方只疊一次
 func paint(g: CanvasItem) -> void:
+	if full_night:  # 全黑以後影子由夜裡的光那張圖管; 白天那張停在最後一格, 不能貼
+		return
 	g.draw_texture_rect(eyes[0].ink.get_texture(), eyes[0].box, false)
 	var b := eyes[1].box
 	if not b.has_area():

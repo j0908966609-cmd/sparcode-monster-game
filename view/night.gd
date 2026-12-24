@@ -11,8 +11,6 @@ const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一�
 const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
 const HERO_POWER := 0.7
 const BEAST_FLAT := 0.6
-const LANTERNS: Array[Vector2] = [Vector2(250, 45), Vector2(250, -75)]  # 車頭的兩盞油燈 (相對巨獸位置)
-const LANTERN_LIGHT := 74.0
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
 const CRYSTAL_FLAT := 0.45  # 12/15: 晶簇的光照在地上, 壓扁成橢圓 (原本是一個圓圈)
 const LIGHTS := 24  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的晶簇、火裂縫 (shader 的陣列就是 24 格; 原本 16: 4 人時晶簇分不到光, 有爆炸時還會一閃一閃)
@@ -128,6 +126,39 @@ void fragment() {
 }
 """
 
+# 2.5D 開著時的夜晚: 不是蓋一層暗色, 是把畫面乘上「照到什麼顏色的光」(view/stage.gd 的 GLOW), 所以亮的地方顏色飽、暗的地方是深藍。
+# 其他 (傍晚的橘、天亮、白天的雲影) 和上面同一份
+static func lit_code() -> String:
+	return CODE.replace("uniform float dark = 0.0;", """uniform float dark = 0.0;
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
+uniform sampler2D lit_a : filter_nearest;
+uniform sampler2D lit_b : filter_nearest;
+uniform vec4 box_a;  // 光的圖蓋住世界的哪一塊
+uniform vec4 box_b;
+uniform int fires = 0;
+uniform vec3 fire[24];  // 火焰在世界的哪裡、光暈多大
+uniform vec3 hue[24];""").replace("	float night = clamp(dark * mix(0.72, 0.08, lit) + dark * edge * 0.1, 0.0, 0.9);", "	float night = 0.0;").replace("	float a = dusk * (0.26 + 0.1 * UV.y);", "	float a = 0.0;").replace(
+		"clamp(dark * (lit * 0.2 + halo * 0.3), 0.0, 0.5)", "0.0").replace("		both = shadow + a * (1.0 - shadow);\n		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));\n		a = both;\n", "		cloudy = shadow;\n").replace("	if (sun > 0.0) {", "	float cloudy = 0.0;\n	if (sun > 0.0) {").replace("	COLOR = vec4(col, a);", """	bool two = split > 0.0 && mine > 0.0;
+	vec2 spot = (two ? cam2 : cam) + p / zoom;
+	vec3 seen = texture(screen, SCREEN_UV).rgb;
+	vec3 l = (two ? texture(lit_b, (spot - box_b.xy) / box_b.zw).rgb : texture(lit_a, (spot - box_a.xy) / box_a.zw).rgb) * 2.0;
+	l *= mix(vec3(1.0), vec3(0.78, 0.62, 0.92), edge);  // 畫面邊緣泛紫 = 黑潮
+	vec3 now = seen * l;
+	now += max(max(now.r, max(now.g, now.b)) - 1.0, 0.0) * vec3(0.5, 0.4, 0.25);  // 太亮的地方往黃白走
+	vec2 cell = floor(spot / 2.0);
+	float grain = hash21(cell) - 0.5;
+	for (int i = 0; i < fires; i++) {  // 火焰周圍的光暈: 幾階, 一格一格的
+		float d = distance(cell * 2.0 + 1.0, fire[i].xy) / fire[i].z;
+		if (d < 1.0) { now += hue[i] * floor((1.0 - d) * (1.0 - d) * 6.0 + 0.5 + grain * 0.8) / 6.0 * 0.42; }
+	}
+	seen = mix(seen, now, dark);
+	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
+	seen = mix(seen, seen * vec3(1.16, 0.84, 0.60) + vec3(0.05, 0.012, 0.035), dusk * (1.0 - 0.75 * dark));  // 夕陽: 亮的地方金黃, 暗的地方帶一點紫紅
+	COLOR = vec4(mix(seen, col, a), 1.0);""")
+
+
+static var veil: ShaderMaterial  # 原本的夜色
+static var lamplight: ShaderMaterial  # 乘光的夜色
 static var dark_now := 0.0  # 現在暗到什麼程度 (0 白天 ～ 1 夜晚), 畫影子時用 (view/units.gd)
 static var was_night := false
 static var dawn_at := -100.0  # 上一次天亮的時間 (秒)
@@ -139,6 +170,10 @@ static func setup(shade: ColorRect) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	shade.material = mat
+	veil = mat
+	lamplight = ShaderMaterial.new()
+	lamplight.shader = Shader.new()
+	lamplight.shader.code = lit_code()
 	# 白天的陽光另外一層, 用「加亮」疊上去 (蓋上一層顏色只會變灰, 加亮才會真的發光): 光束、中間一圈暖光、光斑
 	sunlight = ColorRect.new()
 	sunlight.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -259,6 +294,8 @@ static func phase(night: bool, clock: float, since_dawn: float) -> Array:
 
 
 static func update(g: Game, shade: ColorRect, now: float) -> void:
+	var lit: bool = Sprites.back and g.stage != null and g.started  # 2.5D: 乘光
+	shade.material = lamplight if lit else veil
 	var mat := shade.material as ShaderMaterial
 	var sim := g.sim
 	if not g.started:
@@ -308,16 +345,6 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				side.append(tag)
 				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
 				flat.append(BEAST_FLAT if j == 0 else 1.0)
-		if Sprites.back:  # 2.5D 的戰車: 車頭掛的油燈 (view/actor.gd)
-			for spot2: Vector2 in LANTERNS.slice(0, 2 if sim.wagon_lv > 0 else 1):
-				var here := to_screen * (sim.beast + spot2)
-				if at.size() < room and (whole or area.grow(LANTERN_LIGHT * zoom).has_point(here)):
-					at.append(here)
-					reach.append(LANTERN_LIGHT * zoom)
-					power.append(1.0)
-					side.append(tag)
-					tints.append(vec(HERO_TINT))
-					flat.append(1.0)
 		var used := 0
 		for f: Array in flashes:  # 爆炸、砲彈落地: 短短亮一下, 把周圍照成特效的顏色
 			if used >= FLASHES or at.size() >= room:
@@ -383,13 +410,28 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		var moon_mat := moonlight.material as ShaderMaterial
 		var moon: float = light[0] if g.started and Sprites.on else 0.0
 		moonlight.visible = moon > 0.0
-		moon_mat.set_shader_parameter("moon", moon)
+		moon_mat.set_shader_parameter("moon", moon * (0.2 if lit else 1.0))  # 2.5D 的夜晚月光已經算在光裡, 這裡只留淡淡的光束
 		moon_mat.set_shader_parameter("zoom", zoom)
 		moon_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 		moon_mat.set_shader_parameter("cam2", corner2)
 		moon_mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
 		moon_mat.set_shader_parameter("normal", g.split.toward())
 		moon_mat.set_shader_parameter("view_size", shade.size)
+	if lit:
+		var spots := PackedVector3Array()
+		var hues := PackedVector3Array()
+		for f: Array in g.stage.flames.slice(0, 24):
+			spots.append(Vector3(f[0].x, f[0].y, f[1]))
+			hues.append(vec(f[2]))
+		mat.set_shader_parameter("fires", spots.size())
+		spots.resize(24)
+		hues.resize(24)
+		mat.set_shader_parameter("fire", spots)
+		mat.set_shader_parameter("hue", hues)
+		for i in 2:
+			var eye: RefCounted = g.stage.eyes[i]
+			mat.set_shader_parameter("lit_b" if i == 1 else "lit_a", eye.lit.get_texture())
+			mat.set_shader_parameter("box_b" if i == 1 else "box_a", Vector4(eye.box.position.x, eye.box.position.y, maxf(eye.box.size.x, 1.0), maxf(eye.box.size.y, 1.0)))
 	mat.set_shader_parameter("zoom", zoom)
 	mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 	mat.set_shader_parameter("cam2", corner2)

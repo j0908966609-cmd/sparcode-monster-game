@@ -193,6 +193,7 @@ const SHEETS := {
 	"v2_lantern_post": "res://assets/v2/lantern_post.png",
 	"v2_ore_node": "res://assets/v2/ore_node.png",
 	"v2_torch_stand": "res://assets/v2/torch_stand.png",
+	"torch": "res://assets/voxel/torch.png",  # 2.5D 停車時插的火把, 6 格火焰 (assets/voxel/make_torch.py)
 	"v2_tree_l": "res://assets/v2/tree_l.png",
 	"v2_tree_round": "res://assets/v2/tree_round.png",
 	"v2_shrine": "res://assets/v2/shrine.png",
@@ -934,7 +935,7 @@ static func dims(img: Dictionary, scale := 0) -> Vector2:
 static func region(img: Dictionary, f := 0) -> Rect2:
 	if img.has("frame"):
 		var size := Vector2(img.frame)
-		return Rect2(Vector2(size.x * posmod(f, int(img.get("frames", 1))), 0.0), size)
+		return Rect2(Vector2(size.x * posmod(f + int(img.get("f", 0)), int(img.get("frames", 1))), 0.0), size)
 	return Rect2(Vector2(img.cell) * CELL, Vector2(CELL, CELL))
 
 

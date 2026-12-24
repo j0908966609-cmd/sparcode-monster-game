@@ -61,12 +61,32 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	if (LIGHT_IS_DIRECTIONAL) {
 		float s = floor(clamp(d * 0.75 + 0.25, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
-		vec3 shade = mix(vec3(0.34, 0.33, 0.50), vec3(0.42, 0.44, 0.66), dark);
-		vec3 lit = mix(vec3(1.28, 1.16, 0.96), vec3(0.98, 1.02, 1.16), dark);
-		DIFFUSE_LIGHT += own > 0.5 ? vec3(1.0) : mix(shade, lit, s);
-	} else if (own < 0.5) {
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * vec3(0.75, 0.42, 0.18) * floor(clamp(d, 0.0, 1.0) * ATTENUATION * 4.0 + 0.5) / 4.0;
+		vec3 shade = vec3(0.34, 0.33, 0.50);
+		vec3 lit = vec3(1.28, 1.16, 0.96);
+		DIFFUSE_LIGHT += own > 0.5 ? vec3(1.0) : mix(mix(shade, lit, s), vec3(0.97, 0.96, 1.0), dark);  // 夜裡的明暗由 stage.gd 的 GLOW 管, 這裡只給顏色
 	}
+}
+"""
+
+# 夜裡受光 (接在 stage.gd 的 GLOW 後面): 照方塊的面算, 油燈的玻璃自己亮
+const GLOW_MODEL := """
+uniform sampler2D tex : source_color, filter_nearest;
+uniform sampler2D nor : filter_nearest;
+uniform vec4 box;
+uniform int frame = 0;
+varying vec3 own_at;
+void vertex() { own_at = VERTEX; at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	ivec2 q = ivec2(floor(vec2(own_at.x, own_at.z - own_at.y) - box.xy));
+	if (q.x < 0 || q.y < 0 || q.x >= int(box.z) || q.y >= int(box.w)) { discard; }
+	q.x += frame * int(box.z);
+	vec4 c = texelFetch(tex, q, 0);
+	if (c.a < 0.1) { discard; }
+	face = normalize(texelFetch(nor, q, 0).xyz * 2.0 - 1.0);
+	wrap = 0.3;
+	ALBEDO = vec3(1.0);
+	base = others(at, face, wrap, 0.0, false);
+	if (c.a < 0.9 && c.r > 0.35) { base = vec3(1.1); face = vec3(0.0, -1.0, 0.0); wrap = 0.0; }
 }
 """
 
@@ -77,9 +97,12 @@ class Part:
 	var twin := MeshInstance3D.new()  # 同一個形狀, 給水面倒影看的
 	var plain := ShaderMaterial.new()  # 倒影用的: 不算光
 	var mat := ShaderMaterial.new()
+	var glow := ShaderMaterial.new()  # 夜裡受光的
+	var lit := MeshInstance3D.new()
 	var id := ""
 
-	func _init(home: Node, code: Shader, below: Node, flat_code: Shader) -> void:
+	func _init(home: Node, code: Shader, below: Node, flat_code: Shader, glow_code: Shader) -> void:
+		glow.shader = glow_code
 		plain.shader = flat_code
 		twin.scale = Vector3(PX, PX * sqrt(2.0), PX * sqrt(2.0)) / 64.0
 		twin.material_override = plain
@@ -89,6 +112,11 @@ class Part:
 			n.material_override = mat
 			n.scale = Vector3(PX, PX * sqrt(2.0), PX * sqrt(2.0)) / 64.0
 			home.add_child(n)
+		lit.material_override = glow
+		lit.scale = node.scale
+		lit.layers = 64  # stage.gd 的 LIT
+		lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		home.add_child(lit)
 		node.layers = LAYER
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -98,14 +126,15 @@ class Part:
 		var info: Dictionary = MODELS.get_meta(name)
 		if id != name:
 			id = name
-			for m: ShaderMaterial in [mat, plain]:
+			for m: ShaderMaterial in [mat, plain, glow]:
 				m.set_shader_parameter("tex", TEX[name][0])
 				m.set_shader_parameter("nor", TEX[name][1])
 				m.set_shader_parameter("box", Vector4(info.at.x, info.at.y, info.size.x, info.size.y))
 		mat.set_shader_parameter("frame", frame)
 		plain.set_shader_parameter("frame", frame)
+		glow.set_shader_parameter("frame", frame)
 		mat.set_shader_parameter("dark", dark)
-		for n: MeshInstance3D in [node, shade, twin]:
+		for n: MeshInstance3D in [node, shade, twin, lit]:
 			n.mesh = info.meshes[frame]
 			n.position = origin + at * n.scale
 			n.visible = true
@@ -123,15 +152,17 @@ var last_x := 0.0
 var still := 0.0  # 車停了幾秒
 
 
-func _init(host: Node, home: Node, world: World3D, below: Node) -> void:
+func _init(host: Node, home: Node, world: World3D, below: Node, glow: String) -> void:
 	var code := Shader.new()
 	code.code = LOOK
 	var flat_code := Shader.new()
 	flat_code.code = LOOK.substr(0, LOOK.find("void light()")).replace("ambient_light_disabled, specular_disabled", "unshaded")
-	body = Part.new(home, code, below, flat_code)
-	beast = Part.new(home, code, below, flat_code)
+	var glow_code := Shader.new()
+	glow_code.code = glow.replace("//MODEL", GLOW_MODEL)
+	body = Part.new(home, code, below, flat_code, glow_code)
+	beast = Part.new(home, code, below, flat_code, glow_code)
 	for i in 4:
-		wheels.append(Part.new(home, code, below, flat_code))
+		wheels.append(Part.new(home, code, below, flat_code, glow_code))
 	for w: Part in [body] + wheels:
 		w.shade.layers = 32
 	view.world_3d = world
@@ -181,6 +212,7 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 			w.node.visible = false
 			w.shade.visible = false
 			w.twin.visible = false
+			w.lit.visible = false
 
 
 # 猛獁在世界上佔的方框

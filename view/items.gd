@@ -152,12 +152,15 @@ static func chest(g: Game, at: Vector2, now: float) -> void:
 		return
 	var glow := 0.5 + 0.5 * sin(now * 5.0)
 	Units.oval(g, at, 34.0 + glow * 8.0, 34.0 + glow * 8.0, Color(1.0, 0.85, 0.3, 0.14 + 0.1 * glow))
-	Units.oval(g, at + Vector2(0, 18), 22.0, 7.0, Color(0, 0, 0, 0.3))
+	var img := Sprites.pick(Sprites.ITEMS, "寶箱")
+	if Draw.Stage.live != null:
+		g.stage.cast_img(img, Draw.box_of(img, at))
+	else:
+		Units.oval(g, at + Vector2(0, 18), 22.0, 7.0, Color(0, 0, 0, 0.3))
 	for i in 2:
 		var beat := now * 0.8 + i / 2.0
 		var t := fmod(beat, 1.0)
 		twinkle(g, at + Vector2(sin(i * 2.1 + floorf(beat) * 1.7) * 26.0, 6.0 - 40.0 * t), 5.0 * sin(t * PI), Color(1.0, 0.95, 0.6, sin(t * PI)))
-	var img := Sprites.pick(Sprites.ITEMS, "寶箱")
 	if not img.is_empty():
 		Sprites.put(g, img, at + Vector2(0, roundf(-absf(sin(now * 5.0)) * 2.0)))
 		return
@@ -180,9 +183,13 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 			fade = 0.2
 	var p := base + Vector2(0, sin(now * 4.0 + base.x) * 4.0 - 6.0)
 	var glow := 0.3 + 0.2 * sin(now * 6.0 + base.x)
-	Units.oval(g, base + Vector2(0, 12), 12.0, 4.2, Color(0, 0, 0, 0.3 * fade))
-	Units.oval(g, p, 18.0, 18.0, Color(1, 1, 1, glow * 0.5 * fade))
 	var img := Sprites.pick(Sprites.PICKUPS, item.kind)
+	if Draw.Stage.live != null:
+		if fade == 1.0:
+			g.stage.cast_img(img, Draw.box_of(img, p), false, 0, base.y + 12.0 - Draw.box_of(img, p).end.y)
+	else:
+		Units.oval(g, base + Vector2(0, 12), 12.0, 4.2, Color(0, 0, 0, 0.3 * fade))
+	Units.oval(g, p, 18.0, 18.0, Color(1, 1, 1, glow * 0.5 * fade))
 	Sprites.put(g, img, p, false, Color(1, 1, 1, fade))
 	match item.kind if img.is_empty() else "":  # 有素材圖的上面畫過了, 沒有的畫色塊
 		"烤肉":  # 紅色的肉加一根骨頭
