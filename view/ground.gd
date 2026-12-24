@@ -554,7 +554,7 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		x += RIVER_EVERY
 		n += 1
 	if stage != null:
-		stage.fill(g)
+		stage.fill(g, view)
 	for b in bridges:
 		g.draw_texture_rect(bridge_tex, b, false)
 

@@ -19,13 +19,14 @@ const SOLID := 1  # 會投影子的東西
 const CAR := 32  # 戰車自己一層: 車上的大燈不會被車身擋住
 const GROUND := 16  # 接影子的地面
 const BRIGHT := 2  # 火把自己一層: 火在它身上, 不會擋住自己的光
+const DAY := 128  # 白天受光的板子 (DAY_BOARD)
 const PERSON := 4  # 英雄自己一層: 手上的燈不會照出自己的影子 (不然背後黑一大塊)
 
-# 地面: 每一點「照得到多少太陽」, 1 = 完全沒被擋
+# 地面: 每一點「照得到多少太陽」, 1 = 完全沒被擋。只用紅色那一格; 藍色留著分辨這一點是地面 (0)、板子 (1) 還是戰車和猛獁 (一半)
 const CATCH := """
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
-void fragment() { ALBEDO = vec3(1.0); }
+void fragment() { ALBEDO = vec3(1.0, 0.0, 0.0); }
 void light() { DIFFUSE_LIGHT += vec3(ATTENUATION); }
 """
 # 夜裡的光 (凱昀 12/25: 以火把的光影那個方向修到最好, 要有像素的感覺): 每一格「照到什麼顏色的光」, view/night.gd 再乘到畫面上。
@@ -80,34 +81,80 @@ const GLOW_FLOOR := """
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() { ALBEDO = vec3(1.0); face = vec3(0.0, 1.0, 0.0); wrap = 0.62; base = others(at, face, wrap, 0.0, true); }
 """
-# 板子: 靠近輪廓的地方當作往外彎, 看起來有厚度。COLOR.a = 0 是自己會發光的 (火焰、血條)
-const GLOW_BOARD := """
+# 平的圖當成有厚度的東西照: 靠近輪廓的地方往外彎 (近的看小彎, 遠的看大彎, 整棵樹冠像一顆球), 圖上亮的地方凸、暗的地方凹 (一叢一叢的葉子、石頭的稜角)
+const RELIEF := """
 uniform sampler2D tex : source_color, filter_nearest;
 varying flat vec4 cut;
+varying flat float self;
+float solid_at(vec2 uv) {
+	return uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ? 0.0 : step(0.5, texture(tex, cut.xy + uv * cut.zw).a);
+}
+float tall_at(vec2 uv) { return dot(texture(tex, cut.xy + clamp(uv, 0.0, 1.0) * cut.zw).rgb, vec3(0.3, 0.6, 0.1)); }
+vec2 edge(vec2 uv, vec2 d) {
+	return vec2(solid_at(uv - vec2(d.x, 0.0)) - solid_at(uv + vec2(d.x, 0.0)), solid_at(uv + vec2(0.0, d.y)) - solid_at(uv - vec2(0.0, d.y)));
+}
+vec3 relief(vec2 uv, vec2 d, vec2 near) {
+	vec2 bump = vec2(tall_at(uv - vec2(d.x * 1.5, 0.0)) - tall_at(uv + vec2(d.x * 1.5, 0.0)), tall_at(uv + vec2(0.0, d.y * 1.5)) - tall_at(uv - vec2(0.0, d.y * 1.5)));
+	vec2 n = near * 0.45 + edge(uv, d * 3.0) * 0.5 + edge(uv, d * 7.0) * 0.45 + edge(uv, d * 14.0) * 0.45 + clamp(bump * 2.2, vec2(-0.7), vec2(0.7));
+	return normalize(vec3(n, 1.0) + vec3(0.0, 0.25, 0.0));
+}
+"""
+# COLOR.a = 0 是自己會發光的 (火焰、血條)
+const GLOW_BOARD := RELIEF + """
 uniform float top = 1.7;  // 火焰多亮
 uniform float lift = 0.0;  // 英雄加亮一點: 圖小又是深色, 夜裡要找得到自己
-varying flat float self;
 void vertex() {
 	cut = INSTANCE_CUSTOM;
 	self = 1.0 - COLOR.a;
 	at = VERTEX;
 	VERTEX += vec3(0.0, 0.11, 0.11);  // 往鏡頭靠一點 (畫面上位置不變): 不會被自己的影子蓋到
 }
-float solid_at(vec2 uv) {
-	return uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ? 0.0 : step(0.5, texture(tex, cut.xy + uv * cut.zw).a);
-}
 void fragment() {
 	vec4 c = texture(tex, cut.xy + UV * cut.zw);
 	if (c.a < 0.5) { discard; }
 	vec2 d = vec2(abs(dFdx(UV.x)), abs(dFdy(UV.y)));
-	vec2 n1 = vec2(solid_at(UV - vec2(d.x, 0.0)) - solid_at(UV + vec2(d.x, 0.0)), solid_at(UV + vec2(0.0, d.y)) - solid_at(UV - vec2(0.0, d.y)));
-	vec2 n3 = vec2(solid_at(UV - vec2(d.x * 3.0, 0.0)) - solid_at(UV + vec2(d.x * 3.0, 0.0)), solid_at(UV + vec2(0.0, d.y * 3.0)) - solid_at(UV - vec2(0.0, d.y * 3.0)));
-	face = normalize(vec3((n1 + n3) * vec2(0.62, 0.62), 1.0) + vec3(0.0, 0.25, 0.0));
-	wrap = 0.32;
+	vec2 n1 = edge(UV, d);
+	face = relief(UV, d, n1);
+	wrap = 0.26;
 	ALBEDO = vec3(1.0);
 	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06) + lift;
 	base += vec3(0.20, 0.27, 0.40) * step(0.5, dot(n1, vec2(0.45, 0.9)));  // 月光勾出上面和右邊的輪廓: 黑的怪在暗處也看得到
 	if (self > 0.5) { base = vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1)) > 0.42 ? top : 0.72); face = vec3(0.0, -1.0, 0.0); wrap = 0.0; }
+}
+"""
+# 白天的板子: 太陽照到哪一面 (紅)、有沒有被別的東西擋住 (綠)。COAT 再把它變成一層薄薄的明暗, 蓋在樹、石頭、怪和人身上
+const DAY_BOARD := """
+shader_type spatial;
+render_mode ambient_light_disabled, specular_disabled, cull_disabled, world_vertex_coords;
+varying vec3 face;
+""" + RELIEF + """
+void vertex() {
+	cut = INSTANCE_CUSTOM;
+	self = 1.0 - COLOR.a;
+	VERTEX += vec3(0.0, 0.11, 0.11);
+}
+void fragment() {
+	if (self > 0.5 || texture(tex, cut.xy + UV * cut.zw).a < 0.5) { discard; }
+	vec2 d = vec2(abs(dFdx(UV.x)), abs(dFdy(UV.y)));
+	face = relief(UV, d, edge(UV, d));
+	ALBEDO = vec3(1.0);
+}
+void light() {
+	vec3 to = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
+	DIFFUSE_LIGHT += vec3(clamp(0.5 + (dot(face, to) - dot(vec3(0.0, 0.243, 0.970), to)) * 0.6, 0.0, 1.0), ATTENUATION, 1.0);  // 0.5 = 和正面一樣亮
+}
+"""
+const COAT := """
+shader_type canvas_item;
+render_mode blend_disabled;
+uniform float fade = 1.0;
+void fragment() {
+	vec3 c = pow(texture(TEXTURE, UV).rgb, vec3(2.2));
+	float dark = max((1.0 - c.g) * 0.75, smoothstep(0.46, 0.12, c.r));  // 在別人的影子裡, 或是背光面
+	float warm = smoothstep(0.56, 0.74, c.r) * c.g;
+	dark = floor(dark * 5.0 + 0.5) / 5.0;
+	warm = floor(warm * 3.0 + 0.5) / 3.0;
+	COLOR = c.b < 0.7 ? vec4(0.0) : dark > 0.0 ? vec4(0.05, 0.07, 0.18, dark * 0.42 * fade) : vec4(1.0, 0.86, 0.55, warm * 0.20 * fade);
 }
 """
 
@@ -194,7 +241,14 @@ render_mode blend_disabled;
 uniform vec4 ink : source_color = vec4(0.05, 0.07, 0.18, 0.45);
 uniform float fade = 1.0;  // 入夜後影子改由夜裡的光那張圖管 (GLOW)
 void fragment() {
-	float s = clamp(1.0 - texture(TEXTURE, UV).r, 0.0, 1.0);
+	vec4 c = texture(TEXTURE, UV);
+	float s = c.b < 0.2 ? 1.0 - c.r : 0.0;
+	if (c.b >= 0.2) {  // 這一格站著東西: 用旁邊地面的影子, 不然圖的邊會多一圈沒有影子的亮點
+		for (int i = 0; i < 8; i++) {
+			vec4 b = texture(TEXTURE, UV + vec2(i < 4 ? float(i % 2 * 2 - 1) * float(1 + i / 2) : 0.0, i < 4 ? 0.0 : float(i % 2 * 2 - 1) * float(i / 2 - 1)) * TEXTURE_PIXEL_SIZE);
+			if (b.b < 0.2) { s = max(s, 1.0 - b.r); }
+		}
+	}
 	COLOR = vec4(ink.rgb, ink.a * fade * floor(s * 4.0 + 0.5) / 4.0);
 }
 """
@@ -206,6 +260,7 @@ class Eye:
 	var view := SubViewport.new()  # 亮度 (3D)
 	var cam := Camera3D.new()
 	var face := TextureRect.new()
+	var coat := TextureRect.new()  # ink 的下半張: 白天蓋在樹、怪、人身上的明暗
 	var pool := SubViewport.new()  # 河和湖 (2D)
 	var mirror := SubViewport.new()  # 水裡的倒影 (3D, 鏡頭在水面下往上看)
 	var low := Camera3D.new()
@@ -224,18 +279,18 @@ class Eye:
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		cam.rotation_degrees.x = -45.0
 		cam.far = FAR * 2.0
-		cam.cull_mask = GROUND | SOLID | BRIGHT | PERSON | CAR  # 影子也只算鏡頭看得到的層
+		cam.cull_mask = GROUND | SOLID | BRIGHT | PERSON | CAR | DAY  # 影子也只算鏡頭看得到的層
 		view.add_child(cam)
 		ink.add_child(view)  # 放在 ink 裡面: 先畫 3D 再畫 2D, 同一幀就用得到
 		ink.transparent_bg = true
 		ink.disable_3d = true
-		face.texture = view.get_texture()
-		face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var mat := ShaderMaterial.new()
-		mat.shader = Shader.new()
-		mat.shader.code = INK
-		face.material = mat
-		ink.add_child(face)
+		for t: Array in [[face, INK], [coat, COAT]]:
+			t[0].texture = view.get_texture()
+			t[0].texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			t[0].material = ShaderMaterial.new()
+			t[0].material.shader = Shader.new()
+			t[0].material.shader.code = t[1]
+			ink.add_child(t[0])
 		host.add_child(ink)
 		lit.world_3d = world
 		lit.positional_shadow_atlas_size = 2048
@@ -273,8 +328,10 @@ class Eye:
 		var dots := Vector2i((size / far / PX / 2.0).ceil()) * 2 + Vector2i(8, 8)
 		if view.size != dots:
 			view.size = dots
-			ink.size = dots
+			ink.size = dots * Vector2i(1, 2)
 			face.size = dots
+			coat.size = dots
+			coat.position.y = dots.y
 			pool.size = dots
 			mirror.size = dots
 			lit.size = dots
@@ -291,8 +348,14 @@ class Eye:
 	# 這一幀的水從頭放
 	func drain() -> void:
 		wet = false
+		pool.render_target_update_mode = SubViewport.UPDATE_DISABLED  # 沒有水的地圖不會叫 fill
+		mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		for w: Array in waters.values():
 			RenderingServer.canvas_item_clear(w[0])
+		if waters.size() > 24:  # 換過好幾張地圖了: 舊的水圖放掉
+			for w: Array in waters.values():
+				RenderingServer.free_rid(w[0])
+			waters.clear()
 
 	# 放一塊水 (rect 是世界座標, 寬是負的就是左右翻); f: 反光用第幾格
 	func pour(tex: Texture2D, glint: Texture2D, frame: float, frames: int, rect: Rect2) -> void:
@@ -327,12 +390,13 @@ class Batch:
 	var node := MultiMeshInstance3D.new()  # 只投影子, 鏡頭看不到
 	var twin := MultiMeshInstance3D.new()  # 同一批板子, 給水面倒影看的
 	var lit := MultiMeshInstance3D.new()  # 同一批板子, 夜裡受光的
+	var day := MultiMeshInstance3D.new()  # 同一批板子, 白天受光的
 	var data := PackedFloat32Array()
 	var n := 0
 	var fresh := true
 
 
-var frame_at := Vector3.INF  # 板子的範圍框以哪裡為中心
+var frame := Rect2()  # 板子的範圍框 (3D 的 x、z)
 var world := World3D.new()
 var under := World3D.new()  # 水裡的世界: 同樣的板子和戰車, 沒有光, 只給倒影看
 var below := SubViewport.new()
@@ -351,6 +415,7 @@ var lights := Image.create(GLOWS + 1, 2, false, Image.FORMAT_RGBAF)
 var light_list := ImageTexture.create_from_image(lights)
 var glow_floor := ShaderMaterial.new()
 var glow_board := Shader.new()
+var day_board := Shader.new()
 var plain: ImageTexture  # 一塊白的 (血條)
 var batches := {}  # 圖 -> Batch
 var quad := QuadMesh.new()
@@ -392,7 +457,7 @@ func _ready() -> void:
 		l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		l.directional_shadow_max_distance = FAR * 1.6
 		home.add_child(l)
-	sun.light_cull_mask = GROUND | Actor.LAYER  # 戰車和猛獁的顏色也靠它 (夜裡只給平的顏色)
+	sun.light_cull_mask = GROUND | DAY | Actor.LAYER  # 戰車和猛獁的顏色也靠它 (夜裡只給平的顏色)
 	moon.light_cull_mask = LIT
 	moon.rotation_degrees = Vector3(-48.0, 30.0, 0.0)
 	for i in LAMPS:
@@ -406,7 +471,7 @@ func _ready() -> void:
 		home.add_child(l)
 		lamps.append(l)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(120, 120)
+	plane.size = Vector2(400, 400)  # 中心跟著 1P, 2P 走很遠時腳下也要有地
 	floor_mat.shader = Shader.new()
 	floor_mat.shader.code = CATCH
 	ground.mesh = plane
@@ -424,6 +489,7 @@ func _ready() -> void:
 	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ground.add_child(night)
 	glow_board.code = GLOW.replace("cull_disabled;", "cull_disabled, world_vertex_coords;") + GLOW_BOARD + GLOW_LIGHT
+	day_board.code = DAY_BOARD
 	var white := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	white.fill(Color.WHITE)
 	plain = ImageTexture.create_from_image(white)
@@ -531,6 +597,13 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		b.lit.layers = LIT
 		b.lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sun.get_parent().add_child(b.lit)
+		b.day.multimesh = mm
+		b.day.material_override = ShaderMaterial.new()
+		b.day.material_override.shader = day_board
+		b.day.material_override.set_shader_parameter("tex", tex.diffuse_texture if tex is CanvasTexture else tex)
+		b.day.layers = DAY
+		b.day.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sun.get_parent().add_child(b.day)
 		b.twin.multimesh = mm
 		b.twin.material_override = mat
 		b.twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -589,9 +662,13 @@ func shine(rect: Rect2) -> void:
 
 # 所有板子和燈都放好以後: 送進 3D。dark: 現在多暗; day: 白天過了多少 (0～1)
 func finish(dark: float, day: float) -> void:
-	var moved := frame_at.distance_to(ground.position) > 6.0
+	var span := Rect2(Vector2(ground.position.x, ground.position.z), Vector2.ZERO)
+	if eyes[1].box.has_area():  # 2P 離很遠時框要一起蓋到
+		var p := place(eyes[1].box.get_center())
+		span = span.expand(Vector2(p.x, p.z))
+	var moved := not frame.encloses(span.grow(30.0)) or frame.get_area() > span.grow(44.0).get_area()
 	if moved:
-		frame_at = ground.position
+		frame = span.grow(36.0)
 	for b: Batch in batches.values():
 		var mm := b.node.multimesh
 		if mm.instance_count * 20 != b.data.size():
@@ -601,16 +678,20 @@ func finish(dark: float, day: float) -> void:
 			b.node.visible = b.n > 0
 			b.twin.visible = b.n > 0
 			b.lit.visible = b.n > 0
+			b.day.visible = b.n > 0
 		if b.n > 0:
 			mm.buffer = b.data
 		if moved or b.fresh:
 			b.fresh = false
-			b.node.custom_aabb = AABB(frame_at - Vector3(36, 1, 36), Vector3(72, 9, 72))  # 只框鏡頭附近: 框太大, 陰影圖的深度會不夠細
+			b.node.custom_aabb = AABB(Vector3(frame.position.x, -1.0, frame.position.y), Vector3(frame.size.x, 9.0, frame.size.y))  # 只框鏡頭附近: 框太大, 陰影圖的深度會不夠細
 			b.twin.custom_aabb = b.node.custom_aabb
 			b.lit.custom_aabb = b.node.custom_aabb
+			b.day.custom_aabb = b.node.custom_aabb
 	# 太陽從左前方照, 一天裡慢慢移: 早上影子長、偏右, 中午短, 傍晚又長。月亮不動。
 	# 天黑、天亮時兩個各自淡入淡出, 不是同一個燈轉過去 (影子會掃過整片地)
-	sun.rotation_degrees = Vector3(-lerpf(36.0, 52.0, sin(day * PI)), lerpf(-58.0, -22.0, day), 0.0)
+	# 一小段一小段移: 每幀都轉一點點的話, 影子的邊整天在閃
+	var at := snappedf(day, 0.01)
+	sun.rotation_degrees = Vector3(-lerpf(36.0, 52.0, sin(at * PI)), lerpf(-58.0, -22.0, at), 0.0)
 	sun.shadow_enabled = dark < 1.0
 	moon.visible = dark > 0.0
 	var spots := PackedVector4Array()
@@ -647,7 +728,8 @@ func finish(dark: float, day: float) -> void:
 		eye.lit.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark > 0.0 else SubViewport.UPDATE_DISABLED
 		eye.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark < 1.0 else SubViewport.UPDATE_DISABLED
 		eye.ink.render_target_update_mode = eye.view.render_target_update_mode
-		(eye.face.material as ShaderMaterial).set_shader_parameter("fade", 1.0 - dark)
+		for t: TextureRect in [eye.face, eye.coat]:
+			(t.material as ShaderMaterial).set_shader_parameter("fade", 1.0 - dark)
 		if eye.wet:
 			var spots2 := PackedVector3Array()
 			for i in 8:
@@ -664,25 +746,24 @@ func pour(tex: Texture2D, glint: Texture2D, frame: float, frames: int, rect: Rec
 			e.pour(tex, glint, frame, frames, rect)
 
 
-# 水貼到地面上。兩個鏡頭重疊的地方貼兩次也一樣 (不透明, 內容相同)
-func fill(g: CanvasItem) -> void:
+# 水貼到地面上 (一個鏡頭畫一次地面, 只貼自己那塊: 貼到另一個的會把那邊已經畫好的橋蓋掉)
+func fill(g: CanvasItem, view: Rect2) -> void:
 	for e in eyes:
-		if e.box.has_area():
+		if e.box.has_area() and view.has_point(e.box.get_center()):
 			e.fill()
 			if e.wet:
 				g.draw_texture_rect(e.pool.get_texture(), e.box, false)
 
 
-# 把影子疊到畫面上。兩個鏡頭重疊的地方只疊一次
-func paint(g: CanvasItem) -> void:
+# 把影子 (coat: 樹、怪、人身上的明暗) 疊到畫面上。兩個鏡頭重疊的地方只疊一次
+func paint(g: CanvasItem, coat := false) -> void:
 	if full_night:  # 全黑以後影子由夜裡的光那張圖管; 白天那張停在最後一格, 不能貼
 		return
-	g.draw_texture_rect(eyes[0].ink.get_texture(), eyes[0].box, false)
-	var b := eyes[1].box
-	if not b.has_area():
-		return
-	for r in minus(b, eyes[0].box):
-		g.draw_texture_rect_region(eyes[1].ink.get_texture(), r, Rect2((r.position - b.position) / PX, r.size / PX))
+	for i in 2:
+		var b := eyes[i].box
+		if b.has_area():
+			for r in [b] if i == 0 else minus(b, eyes[0].box):
+				g.draw_texture_rect_region(eyes[i].ink.get_texture(), r, Rect2((r.position - b.position + Vector2(0, b.size.y if coat else 0.0)) / PX, r.size / PX))
 
 
 # 方框 a 扣掉方框 b 剩下的幾塊

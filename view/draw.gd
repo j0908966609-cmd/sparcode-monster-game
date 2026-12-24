@@ -15,6 +15,7 @@ const Beast := preload("res://view/beast.gd")
 const Items := preload("res://view/items.gd")
 const Weather := preload("res://view/weather.gd")
 const Stage := preload("res://view/stage.gd")
+const Enemies := preload("res://logic/enemies.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
 const ENEMY_COLORS := {"竊食蟲": Color("8a8a96"), "爆囊蟲": Color("6ab04a"), "鐵殼蟲": Color("4a6a4a"), "爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
@@ -99,6 +100,8 @@ static func world(g: Game) -> void:
 	for p in sim.pickups:
 		Items.pickup(g, p, now)
 	depth(g, now, seen)  # 怪、英雄、樹和建築照腳底排前後; 人被擋住時擋住的那一圈變半透明
+	if Stage.live != null:
+		g.stage.paint(g, true)  # 白天太陽照在樹、怪、人身上的明暗
 	for b in sim.bolts:
 		if small.has_point(b.pos):
 			g.draw_circle(b.pos, 7, Color("b6ff3a"))
@@ -116,6 +119,7 @@ static func world(g: Game) -> void:
 		if Night.dark_now > 0.0:
 			lamps(g)
 		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0)
+		Night.place(g)
 	Stage.live = null
 
 
@@ -174,17 +178,17 @@ static func lamps(g: Game) -> void:
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
 			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 62.0 + Stage.Actor.deck(sim, sim.hero + Vector2(0, HERO_FEET)), 270.0, 1.15, Color(1.0, 0.80, 0.52), true, false, 20.0)
 		sim.swap(who)
-	for f: Array in Night.flashes_of(g.fx):
-		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
-	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
-		var tint: Color = SHOT_LIGHT.get(s.tag, Color(1.0, 0.86, 0.62))
-		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)
 	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 	for v: Vector2 in sim.vents:
 		g.stage.lamp(v, 10.0, D.VENT_REACH * (3.2 if vent == "on" else 2.2), 1.2 if vent == "on" else 0.75 if vent == "warn" else 0.45, Night.VENT_TINT)
 	for c in sim.crystals:
 		if not c.has("kind"):
 			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
+	for f: Array in Night.flashes_of(g.fx).slice(0, Night.FLASHES):  # 閃光放最後: 燈的名額滿了, 少的是閃光, 不是火裂縫
+		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
+	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
+		var tint: Color = SHOT_LIGHT.get(s.tag, Color(1.0, 0.86, 0.62))
+		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)
 
 
 const SHOT_LIGHT := {"冰霜塔": Color(0.45, 0.78, 1.0), "毒霧塔": Color(0.55, 1.0, 0.4), "雷塔": Color(0.55, 0.7, 1.0), "砲塔": Color(1.0, 0.6, 0.28)}
@@ -213,16 +217,20 @@ static func behind_wagon(g: Game) -> void:
 static func depth(g: Game, now: float, seen: Rect2) -> void:
 	var sim := g.sim
 	var cells := {}  # 格子 -> 這一格裡有高東西
+	var mark := func(r: Rect2) -> void:
+		r = r.grow(48.0)  # 怪的中心在樹的方框外, 圖還是會疊到樹腳
+		for cx in range(floori(r.position.x / NEAR_CELL), floori(r.end.x / NEAR_CELL) + 1):
+			for cy in range(floori(r.position.y / NEAR_CELL), floori(r.end.y / NEAR_CELL) + 1):
+				cells[Vector2i(cx, cy)] = true
 	var order: Array = []  # [腳底的 y, 種類 (0 高東西、1 怪、2 英雄), 東西]
 	for t: Array in tall.values():
 		var r := box_of(t[2], t[1])
 		if not r.intersects(seen):
 			continue
 		order.append([t[0], 0, t])
-		r = r.grow(48.0)  # 怪的中心在樹的方框外, 圖還是會疊到樹腳
-		for cx in range(floori(r.position.x / NEAR_CELL), floori(r.end.x / NEAR_CELL) + 1):
-			for cy in range(floori(r.position.y / NEAR_CELL), floori(r.end.y / NEAR_CELL) + 1):
-				cells[Vector2i(cx, cy)] = true
+		mark.call(r)
+	if Stage.live != null:  # 猛獁也是高東西: 走在牠前面的怪不能被牠蓋住
+		mark.call(g.stage.actor.beast_box())
 	var later := {}
 	for e in sim.enemies:
 		if cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
@@ -262,8 +270,16 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
 				Beast.pack(g, now)
 				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪
-					if BEHIND_BEAST.has_point(e.pos - sim.beast) and Units.feet_y(e) < o[0]:
+					if BEHIND_BEAST.has_point(e.pos - sim.beast) and Units.feet_y(e) < o[0] and not Enemies.burrowed(sim, e):
 						Sprites.put(g, Units.look(e.kind).img, e.pos, false, Color(1.0, 0.35, 0.3, 0.4), true)
+				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)  # 掉在猛獁後面的東西再畫一次, 不然看不到、不會去撿
+				Items.orbs(g, now, hid)
+				for at in sim.chests:
+					if hid.has_point(at):
+						Items.chest(g, at, now)
+				for p in sim.pickups:
+					if hid.has_point(p.pos):
+						Items.pickup(g, p, now)
 
 
 # 已經畫好的英雄裡, 哪些被這個方框 (後畫的高東西) 擋到: 回傳每一位要挖洞的圓心
@@ -378,7 +394,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 static var smalls: Array = []  # [腳底的 y, 位置, 圖, 顏色, 種類]
 static var bigs: Array = []
 static var tall := {}  # 這一幀要和人、怪照腳底排前後的高東西 (樹、建築、路邊可以砍的樹): 名字 -> [腳底的 y, 位置, 圖, 顏色, 畫完圖之後再畫的東西 (血條、字)]
-const BEHIND_BEAST := Rect2(286, -120, 270, 190)  # 猛獁擋住的那一塊 (相對巨獸位置)
+const BEHIND_BEAST := Rect2(286, -120, 270, 224)  # 猛獁擋住的那一塊 (相對巨獸位置)
 const SEE_THROUGH := 0.3  # 人被樹、建築擋住時, 擋住的那一圈剩幾成不透明
 const HOLE_R := 30.0  # 那一圈多大 (半徑)
 const HERO_BOX := Rect2(-16, -30, 32, 48)  # 英雄的圖大約佔哪裡 (相對英雄的位置): 和這一塊重疊才算被擋住

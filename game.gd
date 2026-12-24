@@ -137,10 +137,10 @@ func _ready() -> void:
 		Weather.over_night(self, Night.dark_now)
 		fx.draw_over_night(sparks))
 	back.add_child(sparks)
-	split.setup(self, back)
 	if DisplayServer.get_name() != "headless":
 		stage = Stage.new()
-		add_child(stage)
+		add_child(stage)  # 要在分割畫面前面: 小畫面照順序畫, 影子和水先畫好, 2P 那半才不會慢一格
+	split.setup(self, back)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
@@ -1055,5 +1055,7 @@ func _input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	if town.visible:  # 城鎮的畫面把戰場整個蓋住, 不用畫
+		if stage != null:
+			stage.rest()
 		return
 	Draw.world(self)

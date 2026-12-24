@@ -431,24 +431,10 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		moon_mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
 		moon_mat.set_shader_parameter("normal", g.split.toward())
 		moon_mat.set_shader_parameter("view_size", shade.size)
-	if lit:
-		var spots := PackedVector3Array()
-		var hues := PackedVector3Array()
-		for f: Array in g.stage.flames.slice(0, 24):
-			spots.append(Vector3(f[0].x, f[0].y, f[1]))
-			hues.append(vec(f[2]))
-		mat.set_shader_parameter("fires", spots.size())
-		spots.resize(24)
-		hues.resize(24)
-		mat.set_shader_parameter("fire", spots)
-		mat.set_shader_parameter("hue", hues)
-		for i in 2:
-			var eye: RefCounted = g.stage.eyes[i]
-			mat.set_shader_parameter("lit_b" if i == 1 else "lit_a", eye.lit.get_texture())
-			mat.set_shader_parameter("box_b" if i == 1 else "box_a", Vector4(eye.box.position.x, eye.box.position.y, maxf(eye.box.size.x, 1.0), maxf(eye.box.size.y, 1.0)))
 	mat.set_shader_parameter("zoom", zoom)
-	mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
-	mat.set_shader_parameter("cam2", corner2)
+	if not lit:
+		mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
+		mat.set_shader_parameter("cam2", corner2)
 	mat.set_shader_parameter("dark", light[0])
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
@@ -463,6 +449,28 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	mat.set_shader_parameter("split", 1.0 if g.split.active() else 0.0)
 	mat.set_shader_parameter("normal", g.split.toward())
 
+
+
+# 2.5D 的燈和燈光圖。由 Draw.world 放好這一幀的燈以後叫: update 比它早跑, 拿到的會是上一幀的, 走路時光會慢一格跟著抖
+static func place(g: Game) -> void:
+	var mat := lamplight
+	var spots := PackedVector3Array()
+	var hues := PackedVector3Array()
+	for f: Array in g.stage.flames.slice(0, 24):
+		spots.append(Vector3(f[0].x, f[0].y, f[1]))
+		hues.append(vec(f[2]))
+	mat.set_shader_parameter("fires", spots.size())
+	spots.resize(24)
+	hues.resize(24)
+	mat.set_shader_parameter("fire", spots)
+	mat.set_shader_parameter("hue", hues)
+	for i in 2:
+		var eye: RefCounted = g.stage.eyes[i]
+		mat.set_shader_parameter("lit_b" if i == 1 else "lit_a", eye.lit.get_texture())
+		mat.set_shader_parameter("box_b" if i == 1 else "box_a", Vector4(eye.box.position.x, eye.box.position.y, maxf(eye.box.size.x, 1.0), maxf(eye.box.size.y, 1.0)))
+	var half := g.get_viewport_rect().size / 2.0 / g.camera.zoom.x
+	mat.set_shader_parameter("cam", g.camera.position + g.camera.offset - half)
+	mat.set_shader_parameter("cam2", g.split.cam.position + g.split.cam.offset - half)
 
 
 static func vec(c: Color) -> Vector3:

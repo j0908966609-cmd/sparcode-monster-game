@@ -90,6 +90,22 @@ void fragment() {
 }
 """
 
+# 白天那張光影圖裡只佔位置 (擋住後面的板子), 自己的明暗在 LOOK 裡算好了
+const MASK := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex : source_color, filter_nearest;
+uniform vec4 box;
+uniform int frame = 0;
+varying vec3 own_at;
+void vertex() { own_at = VERTEX; }
+void fragment() {
+	ivec2 q = ivec2(floor(vec2(own_at.x, own_at.z - own_at.y) - box.xy));
+	if (q.x < 0 || q.y < 0 || q.x >= int(box.z) || q.y >= int(box.w) || texelFetch(tex, q + ivec2(frame * int(box.z), 0), 0).a < 0.1) { discard; }
+	ALBEDO = vec3(0.0, 0.0, 0.3);
+}
+"""
+
 
 class Part:
 	var node := MeshInstance3D.new()
@@ -99,9 +115,13 @@ class Part:
 	var mat := ShaderMaterial.new()
 	var glow := ShaderMaterial.new()  # 夜裡受光的
 	var lit := MeshInstance3D.new()
+	var mask := MeshInstance3D.new()
+	var hide := ShaderMaterial.new()
 	var id := ""
 
-	func _init(home: Node, code: Shader, below: Node, flat_code: Shader, glow_code: Shader) -> void:
+	func _init(home: Node, code: Shader, below: Node, flat_code: Shader, glow_code: Shader, mask_code: Shader) -> void:
+		hide.shader = mask_code
+		mask.material_override = hide
 		glow.shader = glow_code
 		plain.shader = flat_code
 		twin.scale = Vector3(PX, PX * sqrt(2.0), PX * sqrt(2.0)) / 64.0
@@ -117,6 +137,10 @@ class Part:
 		lit.layers = 64  # stage.gd 的 LIT
 		lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		home.add_child(lit)
+		mask.scale = node.scale
+		mask.layers = 128  # stage.gd 的 DAY
+		mask.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		home.add_child(mask)
 		node.layers = LAYER
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -126,15 +150,16 @@ class Part:
 		var info: Dictionary = MODELS.get_meta(name)
 		if id != name:
 			id = name
-			for m: ShaderMaterial in [mat, plain, glow]:
+			for m: ShaderMaterial in [mat, plain, glow, hide]:
 				m.set_shader_parameter("tex", TEX[name][0])
 				m.set_shader_parameter("nor", TEX[name][1])
 				m.set_shader_parameter("box", Vector4(info.at.x, info.at.y, info.size.x, info.size.y))
 		mat.set_shader_parameter("frame", frame)
 		plain.set_shader_parameter("frame", frame)
 		glow.set_shader_parameter("frame", frame)
+		hide.set_shader_parameter("frame", frame)
 		mat.set_shader_parameter("dark", dark)
-		for n: MeshInstance3D in [node, shade, twin, lit]:
+		for n: MeshInstance3D in [node, shade, twin, lit, mask]:
 			n.mesh = info.meshes[frame]
 			n.position = origin + at * n.scale
 			n.visible = true
@@ -159,10 +184,12 @@ func _init(host: Node, home: Node, world: World3D, below: Node, glow: String) ->
 	flat_code.code = LOOK.substr(0, LOOK.find("void light()")).replace("ambient_light_disabled, specular_disabled", "unshaded")
 	var glow_code := Shader.new()
 	glow_code.code = glow.replace("//MODEL", GLOW_MODEL)
-	body = Part.new(home, code, below, flat_code, glow_code)
-	beast = Part.new(home, code, below, flat_code, glow_code)
+	var mask_code := Shader.new()
+	mask_code.code = MASK
+	body = Part.new(home, code, below, flat_code, glow_code, mask_code)
+	beast = Part.new(home, code, below, flat_code, glow_code, mask_code)
 	for i in 4:
-		wheels.append(Part.new(home, code, below, flat_code, glow_code))
+		wheels.append(Part.new(home, code, below, flat_code, glow_code, mask_code))
 	for w: Part in [body] + wheels:
 		w.shade.layers = 32
 	view.world_3d = world
@@ -209,10 +236,8 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 		if i < spots.size():
 			w.put("wheel", posmod(floori(at.x / SPOKE), 6), origin, Vector3(spots[i], 0, WHEEL_Z), dark)
 		else:
-			w.node.visible = false
-			w.shade.visible = false
-			w.twin.visible = false
-			w.lit.visible = false
+			for n: MeshInstance3D in [w.node, w.shade, w.twin, w.lit, w.mask]:
+				n.visible = false
 
 
 # 猛獁在世界上佔的方框
