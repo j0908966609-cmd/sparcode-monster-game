@@ -555,7 +555,7 @@ func age(delta: float, g: Game) -> void:
 		elif num_at.get(n.key) == n:
 			num_at.erase(n.key)
 	nums.resize(keep)
-	dust(sim)
+	dust(sim, Sprites.back)
 	if bit_alive > 0:
 		var alive := 0
 		for i in MAX_BITS:
@@ -579,8 +579,8 @@ func age(delta: float, g: Game) -> void:
 		bit_alive = alive
 
 
-# 走路、戰車在走時揚起一點土: 英雄每走一步腳下一小撮, 戰車輪子 (和前面馬車的輪子) 後面一撮。水上 (河、湖、橋) 不揚
-func dust(sim: Sim) -> void:
+# 走路、戰車在走時揚起一點土: 英雄每走一步腳下一小撮, 戰車輪子 (和前面馬車的輪子) 後面一撮。水上 (河、湖、橋) 不揚。deep: 2.5D 的戰車比較高, 輪子著地的地方在比較下面
+func dust(sim: Sim, deep := false) -> void:
 	if sim.state != "play":
 		return
 	for who in sim.party():
@@ -609,7 +609,7 @@ func dust(sim: Sim) -> void:
 	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
 	for wheel in [Vector2(body.position.x + body.size.x * 0.3, body.end.y - 24.0), Vector2(body.position.x + body.size.x * 0.68, body.end.y - 24.0),
 			Vector2(D.CART_BODY.position.x + D.CART_BODY.size.x * 0.22, D.CART_BODY.end.y - 14.0), Vector2(D.CART_BODY.position.x + D.CART_BODY.size.x * 0.55, D.CART_BODY.end.y - 14.0)]:
-		var p: Vector2 = sim.beast + wheel
+		var p: Vector2 = sim.beast + wheel + Vector2(0, 34.0 if deep else 0.0)
 		if Terrain.wet(sim, p, 0.0):
 			continue
 		emit(SMOKE, p + Vector2(randf_range(-10, -2), randf_range(-3, 3)), Vector2(randf_range(-40, -18), randf_range(-16, -4)), randf_range(0.5, 0.75), randf_range(3.5, 5.5), DUST)

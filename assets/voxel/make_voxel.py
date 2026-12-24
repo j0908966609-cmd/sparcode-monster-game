@@ -241,7 +241,8 @@ def mammoth(pose):
     pat=np.abs(np.sin((x*.9+y)*.16)*7+(y-103)-az*.35)<1.7
     m.put(mask,np.where(pat[...,None],hx('b98a48'),np.where((h(np.floor(x/4),np.floor(y/4),np.floor(z/4))<.3)[...,None],hx('4c6666'),hx('5f7b76'))))
     eye=(blur(m.occ,1)>.25)&(((x-174)/4.2)**2+((y-82)/3.2)**2<1)&(az>8); m.put(eye,hx('201f2c'))
-    e2=eye&(np.abs(x-175)<1.6)&(np.abs(y-82.5)<1.3); m.put(e2,hx('f0b04c')); m.glow|=e2
+    if pose < 14:  # 趴著睡的時候眼睛閉起來
+        e2=eye&(np.abs(x-175)<1.6)&(np.abs(y-82.5)<1.3); m.put(e2,hx('f0b04c')); m.glow|=e2
     # 長牙
     prev=None
     for k in range(15):

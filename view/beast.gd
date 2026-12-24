@@ -69,7 +69,7 @@ static func draw(g: Game, now: float) -> void:
 	var smoke := SMOKE
 	if Draw.Stage.live != null:  # 2.5D: 立體的戰車和猛獁 (view/actor.gd); 猛獁和人、樹排前後, 由 Draw.depth 貼
 		var actor: Draw.Stage.Actor = g.stage.actor
-		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark)
+		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0)
 		actor.paint_wagon(g)
 		slots(g, now, Vector2(0, -actor.bob), art)
 		smoking(g, now, hurt, WAGON_SMOKE[1])

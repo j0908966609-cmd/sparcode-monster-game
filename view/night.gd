@@ -11,6 +11,8 @@ const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一�
 const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
 const HERO_POWER := 0.7
 const BEAST_FLAT := 0.6
+const LANTERNS: Array[Vector2] = [Vector2(250, 45), Vector2(250, -75)]  # 車頭的兩盞油燈 (相對巨獸位置)
+const LANTERN_LIGHT := 74.0
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
 const CRYSTAL_FLAT := 0.45  # 12/15: 晶簇的光照在地上, 壓扁成橢圓 (原本是一個圓圈)
 const LIGHTS := 24  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的晶簇、火裂縫 (shader 的陣列就是 24 格; 原本 16: 4 人時晶簇分不到光, 有爆炸時還會一閃一閃)
@@ -306,6 +308,16 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				side.append(tag)
 				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
 				flat.append(BEAST_FLAT if j == 0 else 1.0)
+		if Sprites.back:  # 2.5D 的戰車: 車頭掛的油燈 (view/actor.gd)
+			for spot2: Vector2 in LANTERNS.slice(0, 2 if sim.wagon_lv > 0 else 1):
+				var here := to_screen * (sim.beast + spot2)
+				if at.size() < room and (whole or area.grow(LANTERN_LIGHT * zoom).has_point(here)):
+					at.append(here)
+					reach.append(LANTERN_LIGHT * zoom)
+					power.append(1.0)
+					side.append(tag)
+					tints.append(vec(HERO_TINT))
+					flat.append(1.0)
 		var used := 0
 		for f: Array in flashes:  # 爆炸、砲彈落地: 短短亮一下, 把周圍照成特效的顏色
 			if used >= FLASHES or at.size() >= room:

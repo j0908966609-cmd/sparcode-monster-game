@@ -33,18 +33,29 @@ uniform sampler2D nor : filter_nearest;
 uniform vec4 box;
 uniform int frame = 0;
 uniform float dark = 0.0;
+uniform float hurt = 0.0;  // 戰車壞了多少 (0 好的 ～ 1 快沒了): 燒焦的木板, 最後裂縫裡有火
 varying vec3 at;
+varying float own;  // 1 = 外框、燈: 不管光 (用 EMISSION 的話, 夜裡有燈時會整個不見)
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void vertex() { at = VERTEX; }
 void fragment() {
 	ivec2 q = ivec2(floor(vec2(at.x, at.z - at.y) - box.xy));
 	if (q.x < 0 || q.y < 0 || q.x >= int(box.z) || q.y >= int(box.w)) { discard; }
+	vec2 plank = vec2(q);
 	q.x += frame * int(box.z);
 	vec4 c = texelFetch(tex, q, 0);
 	if (c.a < 0.1) { discard; }
 	NORMAL = normalize((VIEW_MATRIX * vec4(texelFetch(nor, q, 0).xyz * 2.0 - 1.0, 0.0)).xyz);
-	bool own = c.a < 0.9;  // 外框、燈: 不管光
-	ALBEDO = own ? vec3(0.0) : c.rgb;
-	EMISSION = own ? c.rgb : vec3(0.0);
+	if (hurt > 0.0 && c.a > 0.9) {
+		vec2 cell = floor(plank / vec2(27.0, 21.0));
+		vec2 spot = (cell + 0.3 + 0.4 * vec2(hash(cell), hash(cell + 5.0))) * vec2(27.0, 21.0);
+		float d = length((plank - spot) * vec2(1.0, 1.35)) + (hash(floor(plank / 2.0)) - 0.5) * 4.0;
+		float r = hash(cell + 11.0) < 0.35 + hurt * 0.65 ? 4.0 + hurt * 9.0 : 0.0;
+		if (d < r) { c.rgb *= d < r * 0.6 ? vec3(0.24, 0.21, 0.23) : vec3(0.50, 0.42, 0.40); }
+		if (hurt > 0.5 && d < r * 0.62 && d > r * 0.46 && hash(floor(plank / 2.0) + 3.0) < 0.6) { c = vec4(0.95, 0.36, 0.08, 0.78); }
+	}
+	own = c.a < 0.9 ? 1.0 : 0.0;
+	ALBEDO = c.rgb;
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);
@@ -52,8 +63,8 @@ void light() {
 		float s = floor(clamp(d * 0.75 + 0.25, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
 		vec3 shade = mix(vec3(0.34, 0.33, 0.50), vec3(0.42, 0.44, 0.66), dark);
 		vec3 lit = mix(vec3(1.28, 1.16, 0.96), vec3(0.98, 1.02, 1.16), dark);
-		DIFFUSE_LIGHT += mix(shade, lit, s);
-	} else {
+		DIFFUSE_LIGHT += own > 0.5 ? vec3(1.0) : mix(shade, lit, s);
+	} else if (own < 0.5) {
 		DIFFUSE_LIGHT += LIGHT_COLOR / PI * vec3(0.75, 0.42, 0.18) * floor(clamp(d, 0.0, 1.0) * ATTENUATION * 4.0 + 0.5) / 4.0;
 	}
 }
@@ -116,7 +127,7 @@ func _init(host: Node, home: Node, world: World3D, below: Node) -> void:
 	var code := Shader.new()
 	code.code = LOOK
 	var flat_code := Shader.new()
-	flat_code.code = LOOK.substr(0, LOOK.find("void light()")).replace("ambient_light_disabled, specular_disabled", "unshaded").replace("own ? vec3(0.0) : c.rgb", "c.rgb").replace("EMISSION = own ? c.rgb : vec3(0.0);", "")
+	flat_code.code = LOOK.substr(0, LOOK.find("void light()")).replace("ambient_light_disabled, specular_disabled", "unshaded")
 	body = Part.new(home, code, below, flat_code)
 	beast = Part.new(home, code, below, flat_code)
 	for i in 4:
@@ -141,11 +152,16 @@ func _init(host: Node, home: Node, world: World3D, below: Node) -> void:
 
 
 # lv: 戰車 0～4; rest: 0 站著 ～ 1 趴著; at: 巨獸位置
-func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float) -> void:
+# hp: 戰車還剩幾成血; alarm: 剛被咬
+func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float, hp := 1.0, alarm := false) -> void:
 	still = 0.0 if absf(at.x - last_x) > 0.001 else still + dt
 	last_x = at.x
 	var on := still < 0.15 and rest < 0.05
 	var frame := posmod(floori(at.x / STEP * 12.0), 12) if on else 12 if rest < 0.3 else 13 if rest < 0.75 else 15 if sin(now * 1.4) > 0.3 else 14
+	if alarm and frame > 13:  # 睡著時被咬: 半站起來, 睜開眼睛
+		frame = 13
+	var broken := clampf((0.6 - hp) / 0.6, 0.0, 1.0)
+	body.mat.set_shader_parameter("hurt", broken)
 	bob = PX if on and fposmod(at.x, 46.0) < 9.0 else 0.0  # 路不平: 車身偶爾顛一下, 輪子不動
 	down = {13: 7.0, 14: 14.0, 15: 13.0}.get(frame, 0.0) * PX
 	var p := at.round()
