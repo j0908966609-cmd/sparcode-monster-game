@@ -383,6 +383,9 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 		Draw.bar(g, e.pos + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 
 
+const HERO_RIM := Color("1a1420")  # 英雄外面一格深色的邊: 衣服是棕色的, 站在草叢、泥土路上會看不到自己在哪
+
+
 # 英雄的身體和影子 (血條和武器由 view/draw.gd 接著畫)。走路時一步一跳、左右晃; 站著時慢慢呼吸; 面向移動的方向; 被打到染紅
 static func hero(g: Game) -> void:
 	var sim := g.sim
@@ -411,6 +414,7 @@ static func hero(g: Game) -> void:
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
+		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, HERO_RIM, 2.0, 1.0, f)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
 		g.draw_set_transform(Vector2.ZERO)
 		if dark > LANTERN_DARK:
