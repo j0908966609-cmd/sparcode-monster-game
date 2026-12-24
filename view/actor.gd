@@ -37,6 +37,12 @@ uniform float hurt = 0.0;  // 戰車壞了多少 (0 好的 ～ 1 快沒了): 燒
 varying vec3 at;
 varying float own;  // 1 = 外框、燈: 不管光 (用 EMISSION 的話, 夜裡有燈時會整個不見)
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float blob(vec2 p) {  // 平滑的雜訊 0～1
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void vertex() { at = VERTEX; }
 void fragment() {
 	ivec2 q = ivec2(floor(vec2(at.x, at.z - at.y) - box.xy));
@@ -47,12 +53,11 @@ void fragment() {
 	if (c.a < 0.1) { discard; }
 	NORMAL = normalize((VIEW_MATRIX * vec4(texelFetch(nor, q, 0).xyz * 2.0 - 1.0, 0.0)).xyz);
 	if (hurt > 0.0 && c.a > 0.9) {
-		vec2 cell = floor(plank / vec2(27.0, 21.0));
-		vec2 spot = (cell + 0.3 + 0.4 * vec2(hash(cell), hash(cell + 5.0))) * vec2(27.0, 21.0);
-		float d = length((plank - spot) * vec2(1.0, 1.35)) + (hash(floor(plank / 2.0)) - 0.5) * 4.0;
-		float r = hash(cell + 11.0) < 0.35 + hurt * 0.65 ? 4.0 + hurt * 9.0 : 0.0;
-		if (d < r) { c.rgb *= d < r * 0.6 ? vec3(0.24, 0.21, 0.23) : vec3(0.50, 0.42, 0.40); }
-		if (hurt > 0.5 && d < r * 0.62 && d > r * 0.46 && hash(floor(plank / 2.0) + 3.0) < 0.6) { c = vec4(0.95, 0.36, 0.08, 0.78); }
+		// 一片一片不規則的焦黑, 順著木板拉長; 越壞面積越大, 快沒了的時候焦黑的邊上有斷斷續續的火星
+		float n = blob(plank * vec2(0.027, 0.05)) * 0.62 + blob(plank * vec2(0.065, 0.12) + 31.0) * 0.27 + hash(plank + 7.0) * 0.11;
+		float deep = n - mix(0.70, 0.50, hurt);
+		if (deep > 0.0) { c.rgb *= deep > 0.055 ? vec3(0.26, 0.23, 0.25) : vec3(0.55, 0.46, 0.43); }
+		if (hurt > 0.5 && deep > 0.045 && deep < 0.062 && blob(plank * 0.16 + 70.0) > 0.58) { c = vec4(0.95, 0.40, 0.10, 0.78); }
 	}
 	own = c.a < 0.9 ? 1.0 : 0.0;
 	ALBEDO = c.rgb;
