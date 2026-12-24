@@ -175,6 +175,8 @@ void fragment() {
 	seen = mix(seen, max(day, vec3(0.0)), sun * (1.0 - 0.3 * dusk));
 	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
 	seen = mix(seen, mix(seen * vec3(0.88, 0.72, 1.00) + vec3(0.045, 0.012, 0.085), seen * vec3(1.24, 0.91, 0.60), smoothstep(0.10, 0.42, dot(seen, LUM))), dusk * (1.0 - 0.75 * dark));  // 夕陽: 照得到的地方金黃, 影子裡偏藍紫
+	float between = 4.0 * dark * (1.0 - dark);  // 太陽下山到全黑中間那幾秒 (和天剛亮時): 天空的紫紅, 不然會灰灰的
+	seen = mix(seen, seen * mix(vec3(0.80, 0.88, 1.50), vec3(1.10, 0.95, 1.04), smoothstep(0.10, 0.36, dot(seen, LUM))) + vec3(0.010, 0.002, 0.045), between * 0.9);
 	COLOR = vec4(mix(seen, col, a), 1.0);
 #else
 	COLOR = vec4(col, a);
