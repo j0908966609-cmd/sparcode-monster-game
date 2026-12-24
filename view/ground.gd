@@ -74,6 +74,9 @@ const V2_TILE := 32
 static var made := ""  # 現在拼好的是哪張地圖的圖
 static var grass_px := SIZE * SCALE  # 一大塊草地畫在畫面上多大 (V2 原尺寸畫, 是舊的一半)
 static var vent_tex: Texture2D  # V2 的火裂縫 (沒有就照舊用程式畫的坑)
+const VENT_LAVA := preload("res://assets/field/vent_lava.png")  # 縫裡岩漿的位置 (白色, 畫的時候染色): 左半平常, 右半漫出來的 (assets/field/make_vent.py)
+const VENT_FIRE := preload("res://assets/field/vent_fire.png")  # 噴火, VENT_FRAMES 格左右排
+const VENT_FRAMES := 14
 static var grass: Texture2D
 static var path: Texture2D
 static var mud_tex: Texture2D
@@ -546,6 +549,37 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		n += 1
 
 
+# 一個火裂縫 (有素材圖時): 都是一格 2×2 的像素。glow: 平常岩漿多亮; t: 發紅開始後幾秒
+static func vent(g: Game, v: Vector2, state: String, t: float, glow: float) -> void:
+	var box := Rect2((v / SCALE).round() * SCALE - VENT_SIZE / 2.0, VENT_SIZE)
+	g.draw_texture_rect(vent_tex, box, false)
+	var part := Rect2(Vector2.ZERO, VENT_SIZE / SCALE)
+	if state == "warn" or state == "on":
+		part.position.x = part.size.x
+	var lava := Color(0.95, 0.35, 0.12, glow)
+	if state == "warn":
+		lava = Color(1.0, 0.6, 0.2, 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.014)))  # 快噴了: 縫裡一閃一閃
+		var reach := D.VENT_REACH * (0.6 + 0.4 * clampf(t / D.VENT_WARN, 0.0, 1.0))
+		for i in 48:  # 往外擴的一圈虛線: 等一下會燒到這裡
+			var at := v + Vector2.from_angle(TAU * i / 48.0) * Vector2(reach, reach * 0.6)
+			g.draw_rect(Rect2((at / SCALE).floor() * SCALE - Vector2(2, 0), Vector2(4, 2)), Color(1.0, 0.5, 0.18))
+	elif state == "on":
+		lava = Color(1.0, 0.85, 0.4)
+	g.draw_texture_rect_region(VENT_LAVA, box, part, lava)
+
+
+# 噴出來的火: 蓋過地上的草, 人和怪再畫在火上面 (不然看不到自己站在火裡)
+static func fires(g: Game, view: Rect2) -> void:
+	var sim := g.sim
+	if vent_tex == null or sim.vents.is_empty() or Terrain.vent_state(sim) != "on":
+		return
+	var f := clampi(floori((sim.vent_clock - (D.VENT_EVERY - D.VENT_ON)) / D.VENT_ON * VENT_FRAMES), 0, VENT_FRAMES - 1)
+	var size := Vector2(VENT_FIRE.get_width() / float(VENT_FRAMES), VENT_FIRE.get_height())
+	for v: Vector2 in sim.vents:
+		if view.grow(D.VENT_REACH * 2.0).has_point(v):
+			g.draw_texture_rect_region(VENT_FIRE, Rect2(((v / SCALE).round() - Vector2(36, 46)) * SCALE, size * SCALE), Rect2(Vector2(f * size.x, 0), size))
+
+
 # 灰燼荒原的火裂縫: 平常是黑色裂口, 快噴時發紅, 噴的時候整圈火光
 static func vents(g: Game, view: Rect2) -> void:
 	var sim := g.sim
@@ -557,13 +591,13 @@ static func vents(g: Game, view: Rect2) -> void:
 		if not near.has_point(v):
 			continue
 		var seed := v.x * 0.013 + v.y * 0.007
-		if vent_tex != null:  # V2 的火裂縫圖, 拉成範圍那麼大; 上面的紅光、火舌照畫
-			g.draw_texture_rect(vent_tex, Rect2((v - VENT_SIZE / 2.0).round(), VENT_SIZE), false)
-		else:
-			g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
-			g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
-			g.draw_arc(Vector2.ZERO, D.VENT_REACH, 0, TAU, 32, Color(0.35, 0.3, 0.28, 0.5), 3.0)
-			g.draw_set_transform(Vector2.ZERO)
+		if vent_tex != null:
+			vent(g, v, state, t, 0.35 + 0.15 * sin(now * 2.0 + seed * 9.0))
+			continue
+		g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
+		g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
+		g.draw_arc(Vector2.ZERO, D.VENT_REACH, 0, TAU, 32, Color(0.35, 0.3, 0.28, 0.5), 3.0)
+		g.draw_set_transform(Vector2.ZERO)
 		var glow := 0.35 + 0.15 * sin(now * 2.0 + seed * 9.0)  # 平常: 縫裡暗暗發紅
 		var lava := Color(0.85, 0.25, 0.1)
 		if state == "warn":

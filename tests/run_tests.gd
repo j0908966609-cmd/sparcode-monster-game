@@ -2164,6 +2164,7 @@ func check_sprites() -> void:
 	var Ground = load("res://view/ground.gd")
 	for m in D.MAPS:
 		check(Ground.LOOKS.has(m), "%s有自己的地面樣子" % m)
+	check(Ground.VENT_FIRE.get_size() == Vector2(72 * Ground.VENT_FRAMES, 64) and Ground.VENT_LAVA.get_size() * Ground.SCALE == Ground.VENT_SIZE * Vector2(2, 1), "火裂縫的火和岩漿的圖, 格數和大小對得上")
 	for look in Ground.LOOKS.values():
 		for c in look.cells + look.extra:
 			check(c[0].x < sizes["town"].x and c[0].y < sizes["town"].y, "地面的格子在圖裡面")
