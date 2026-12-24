@@ -254,7 +254,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)
 		UI.outlined(g, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 	if t.t > 0.0:
-		g.draw_arc(at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
+		g.fx.arc(g, at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, Color("7fe0ff"), 4.0)
 
 
 # 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
@@ -652,12 +652,12 @@ static func resonance(g: Game, _now: float) -> void:
 		return
 	var on := Resonance.active(sim)
 	if not on:
-		g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.14), 2)
+		g.fx.ring(g, sim.beast, D.RESONANCE_REACH, Color(1.0, 0.85, 0.4, 0.14), 2)
 	for t: Sim.Tower in Resonance.linked(sim):
 		var from := sim.slot_pos(t.slot) + Vector2(0, -20)
 		var color: Color = TOWER_COLORS[t.kind].lerp(Color(1.0, 0.85, 0.4), 0.4)
 		color.a = 0.16
-		g.draw_line(from, sim.hero, color, 2)
+		g.fx.stroke(g, from, sim.hero, color, 2)
 
 
 const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色

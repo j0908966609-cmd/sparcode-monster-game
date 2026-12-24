@@ -609,9 +609,9 @@ static func mud(g: Game, view: Rect2) -> void:
 			var t := fmod(now * 0.45 + m.x * 0.013 + i * 0.5, 1.0)  # 一顆泡泡從冒出來到破掉
 			var at := m + Vector2.from_angle(m.x * 0.7 + i * 2.4 + floorf(now * 0.45 + m.x * 0.013 + i * 0.5) * 2.1) * D.MUD_REACH * 0.55
 			if t < 0.8:
-				g.draw_arc(at, 2.0 + 5.0 * t, 0, TAU, 10, Color(0.5, 0.4, 0.28, 0.9), 2.0)
+				g.fx.ring(g, at, 2.0 + 5.0 * t, Color(0.5, 0.4, 0.28, 0.9), 2.0)
 			else:
-				g.draw_arc(at, 9.0 + (t - 0.8) * 30.0, 0, TAU, 10, Color(0.5, 0.4, 0.28, (1.0 - t) * 4.0), 1.5)
+				g.fx.ring(g, at, 9.0 + (t - 0.8) * 30.0, Color(0.5, 0.4, 0.28, (1.0 - t) * 4.0), 2.0)
 
 
 # 素材圖關掉時: 色塊畫的草地、路、泥沼 (和原本一樣)
