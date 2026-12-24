@@ -339,29 +339,34 @@ static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float
 	var blink := 0.5 + 0.5 * sin(now * 8.0)
 	if sim.state != "play":
 		return
+	var room := c.size.x - (580.0 if sim.party() == 1 else 644.0)  # 左邊是自己的面板, 右邊是隊友的
 	var rest := sim.resting()
 	if rest == "dusk":  # D-038 入夜前的備戰
 		y += 34
-		shout(c, y, "黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！" % ceili(sim.rest), UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
+		shout(c, y, room, "黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！" % ceili(sim.rest), UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
 	elif rest == "dawn":  # 天亮後的整頓
 		y += 34
-		shout(c, y, "天亮了，整頓一下：戰車 %d 秒後出發" % ceili(sim.rest), UI.HEAD, UI.DAY)
+		shout(c, y, room, "天亮了，整頓一下：戰車 %d 秒後出發" % ceili(sim.rest), UI.HEAD, UI.DAY)
 	elif not sim.night and sim.clock < Tips.DUSK_WARN:
 		y += 34
-		shout(c, y, "快天黑了，回戰車旁邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
+		shout(c, y, room, "快天黑了，回戰車旁邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
 	if low:
 		y += 34
-		shout(c, y, "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3))
+		shout(c, y, room, "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3))
 	# 頭目出現的那一刻改在 view/cinema.gd 的字卡講
 	if sim.alert_t > 0.0:  # 夜晚事件 (包圍、衝鋒隊)
 		var fade := clampf(sim.alert_t / 0.5, 0.0, 1.0)
 		y += 48
-		shout(c, y, sim.alert, UI.HUGE, Color(1.0, 0.45, 0.4, fade))
+		shout(c, y, room, sim.alert, UI.HUGE, Color(1.0, 0.45, 0.4, fade))
 
 
-# 一行大字, 後面墊一塊深色底: 底下剛好是戰車的血條或火光時也讀得到
-static func shout(c: Control, y: float, s: String, size: int, color: Color) -> void:
-	var w := UI.font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 28.0
+# 一行大字, 後面墊一塊深色底: 底下剛好是戰車的血條或火光時也讀得到。比 room 寬 (英文版) 就縮小字級
+static func shout(c: Control, y: float, room: float, s: String, size: int, color: Color) -> void:
+	var w := INF
+	while w > room and size >= UI.SMALL:
+		w = UI.font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 28.0
+		size -= 6  # 字級要是 6 的倍數 (view/ui.gd)
+	size += 6
 	UI.panel(c, Rect2(roundf((c.size.x - w) / 4.0) * 2.0, y - size + 2.0, w, size + 6.0), Color(color, color.a * 0.55), 0.78 * color.a)
 	UI.outlined(c, Vector2(0, y), s, size, color, HORIZONTAL_ALIGNMENT_CENTER, c.size.x)
 
