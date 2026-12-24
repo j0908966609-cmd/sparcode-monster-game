@@ -44,6 +44,16 @@ uniform float sun = 0.0;  // 0 不畫 ～ 1 大白天
 uniform vec2 cam = vec2(0.0);  // 螢幕左上角在世界的哪裡 (雲影跟著地面走, 不是黏在螢幕上)
 uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面: 2P 那一側用 2P 鏡頭的左上角 (12/15 試玩: 原本兩側都用 1P 的, 2P 那邊的雲影跟著 1P 跑)
 uniform float zoom = 1.0;
+#ifdef LIT
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
+uniform sampler2D lit_a : filter_nearest;
+uniform sampler2D lit_b : filter_nearest;  // 分割畫面: 2P 那一側
+uniform vec4 box_a;  // 光的圖蓋住世界的哪一塊
+uniform vec4 box_b;
+uniform int fires = 0;
+uniform vec3 fire[24];  // 火焰在世界的哪裡、光暈多大
+uniform vec3 hue[24];
+#endif
 
 float hash21(vec2 q) {
 	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
@@ -59,12 +69,19 @@ float noise(vec2 q) {
 
 void fragment() {
 	vec2 p = UV * view_size;
+	float mine = dot(p - view_size * 0.5, normal) < 0.0 ? -1.0 : 1.0;
+	float edge = smoothstep(0.5, 1.0, length(UV - 0.5) * 1.5);
+	vec3 col = vec3(1.0, 0.4, 0.1);
+	float a = 0.0;
+	float both;
+#ifdef LIT
+	float cloudy = 0.0;
+#else
 	float lit = 0.0;  // 被照到多亮 (取最亮的那盞)
 	float halo = 0.0;  // 靠近光源中心的光暈
 	vec3 warm = vec3(0.0);  // 照到這裡的光的顏色 (各盞照亮程度加權)
 	float weight = 0.0;
 	// 2 人分割畫面 (split > 0): 光只照自己那一側 (side: -1 是 1P 畫面的光, 1 是 2P 畫面的光, 0 不分; normal 是分隔線的法線, 指向 2P 那一側)
-	float mine = dot(p - view_size * 0.5, normal) < 0.0 ? -1.0 : 1.0;
 	for (int i = 0; i < count; i++) {
 		if (split > 0.0 && side[i] * mine < 0.0) {
 			continue;
@@ -87,19 +104,18 @@ void fragment() {
 	}
 	vec3 light_col = weight > 0.0 ? warm / weight : vec3(1.0);
 	light_col = mix(light_col, vec3(1.0, 0.96, 0.86), clamp(halo, 0.0, 1.0) * 0.55);  // 光源正中心偏白, 往外才是燈的顏色: 有「在發光」的感覺
-	float edge = smoothstep(0.5, 1.0, length(UV - 0.5) * 1.5);
 	// 四層由下往上疊: 傍晚的橘、夜晚的暗 (偏冷)、光源染上的顏色和光暈、天亮的光
-	vec3 col = vec3(1.0, 0.4, 0.1);
-	float a = dusk * (0.26 + 0.1 * UV.y);
+	a = dusk * (0.26 + 0.1 * UV.y);
 	float night = clamp(dark * mix(0.72, 0.08, lit) + dark * edge * 0.1, 0.0, 0.9);
 	vec3 tint = mix(vec3(0.03, 0.06, 0.18), vec3(0.09, 0.02, 0.16), edge);  // 12/19: 中間偏月光的冷藍, 邊緣才是黑潮的紫
-	float both = night + a * (1.0 - night);
+	both = night + a * (1.0 - night);
 	col = mix(col, tint, night / max(both, 0.0001));
 	a = both;
 	float wash = clamp(dark * (lit * 0.2 + halo * 0.3), 0.0, 0.5);  // 暗處被光照到的地方染上光的顏色, 越靠近光源越濃
 	both = wash + a * (1.0 - wash);
 	col = mix(col, light_col, wash / max(both, 0.0001));
 	a = both;
+#endif
 	float glow = dawn * (0.34 - 0.16 * UV.y);
 	both = glow + a * (1.0 - glow);
 	col = mix(col, vec3(1.0, 0.93, 0.68), glow / max(both, 0.0001));
@@ -118,27 +134,16 @@ void fragment() {
 		float shade_amt = cloud + corner - cloud * corner;
 		shade_amt = shade_amt + (1.0 - beam) * 0.1 * (1.0 - shade_amt) + smoothstep(0.62, 0.8, dapple) * 0.06;
 		float shadow = clamp(shade_amt, 0.0, 0.85) * sun;  // 不分階不加網點 (凱昀 12/12: 草地上不要有奇怪的格子)
+#ifdef LIT
+		cloudy = shadow;
+#else
 		both = shadow + a * (1.0 - shadow);
 		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));
 		a = both;
+#endif
 	}
-	COLOR = vec4(col, a);
-}
-"""
-
-# 2.5D 開著時的夜晚: 不是蓋一層暗色, 是把畫面乘上「照到什麼顏色的光」(view/stage.gd 的 GLOW), 所以亮的地方顏色飽、暗的地方是深藍。
-# 其他 (傍晚的橘、天亮、白天的雲影) 和上面同一份
-static func lit_code() -> String:
-	return CODE.replace("uniform float dark = 0.0;", """uniform float dark = 0.0;
-uniform sampler2D screen : hint_screen_texture, filter_nearest;
-uniform sampler2D lit_a : filter_nearest;
-uniform sampler2D lit_b : filter_nearest;
-uniform vec4 box_a;  // 光的圖蓋住世界的哪一塊
-uniform vec4 box_b;
-uniform int fires = 0;
-uniform vec3 fire[24];  // 火焰在世界的哪裡、光暈多大
-uniform vec3 hue[24];""").replace("	float night = clamp(dark * mix(0.72, 0.08, lit) + dark * edge * 0.1, 0.0, 0.9);", "	float night = 0.0;").replace("	float a = dusk * (0.26 + 0.1 * UV.y);", "	float a = 0.0;").replace(
-		"clamp(dark * (lit * 0.2 + halo * 0.3), 0.0, 0.5)", "0.0").replace("		both = shadow + a * (1.0 - shadow);\n		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));\n		a = both;\n", "		cloudy = shadow;\n").replace("	if (sun > 0.0) {", "	float cloudy = 0.0;\n	if (sun > 0.0) {").replace("	COLOR = vec4(col, a);", """	bool two = split > 0.0 && mine > 0.0;
+#ifdef LIT
+	bool two = split > 0.0 && mine > 0.0;
 	vec2 spot = (two ? cam2 : cam) + p / zoom;
 	vec3 seen = texture(screen, SCREEN_UV).rgb;
 	vec3 l = (two ? texture(lit_b, (spot - box_b.xy) / box_b.zw).rgb : texture(lit_a, (spot - box_a.xy) / box_a.zw).rgb) * 2.0;
@@ -154,7 +159,17 @@ uniform vec3 hue[24];""").replace("	float night = clamp(dark * mix(0.72, 0.08, l
 	seen = mix(seen, now, dark);
 	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
 	seen = mix(seen, seen * vec3(1.16, 0.84, 0.60) + vec3(0.05, 0.012, 0.035), dusk * (1.0 - 0.75 * dark));  // 夕陽: 亮的地方金黃, 暗的地方帶一點紫紅
-	COLOR = vec4(mix(seen, col, a), 1.0);""")
+	COLOR = vec4(mix(seen, col, a), 1.0);
+#else
+	COLOR = vec4(col, a);
+#endif
+}
+"""
+
+# 2.5D 開著時的夜晚: 不是蓋一層暗色, 是把畫面乘上「照到什麼顏色的光」(view/stage.gd 的 GLOW), 所以亮的地方顏色飽、暗的地方是深藍。
+# 其他 (傍晚的橘、天亮、白天的雲影) 和上面同一份
+static func lit_code() -> String:
+	return CODE.replace("shader_type canvas_item;", "shader_type canvas_item;\n#define LIT")
 
 
 static var veil: ShaderMaterial  # 原本的夜色

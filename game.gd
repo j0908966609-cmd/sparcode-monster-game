@@ -133,7 +133,9 @@ func _ready() -> void:
 	back.add_child(shade)
 	sparks.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sparks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sparks.draw.connect(func() -> void: Weather.over_night(self, Night.dark_now))
+	sparks.draw.connect(func() -> void:
+		Weather.over_night(self, Night.dark_now)
+		fx.draw_over_night(sparks))
 	back.add_child(sparks)
 	split.setup(self, back)
 	if DisplayServer.get_name() != "headless":

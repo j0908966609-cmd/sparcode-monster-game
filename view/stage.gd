@@ -394,7 +394,7 @@ func _ready() -> void:
 	home.add_child(sun)
 	for i in LAMPS:
 		var l := OmniLight3D.new()
-		l.omni_attenuation = 0.0  # 衰減只剩 (1 - (距離/範圍)^4)^2, 和 CATCH 裡的 want 同一條公式
+		l.omni_attenuation = 0.0  # 衰減只剩 (1 - (距離/範圍)^4)^2, GLOW_LIGHT 從這條倒推回距離
 		l.shadow_enabled = true
 		l.shadow_bias = 0.05
 		l.visible = false
@@ -560,8 +560,7 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 	b.n += 1
 
 
-# 所有板子都放好以後: 送進 3D。lights: [[世界位置, 離地多高, 照多遠, 多亮], ...]; dark: 現在多暗; day: 白天過了多少 (0～1)
-# 夜裡的一盞燈。at: 腳底在哪; up: 火離地多高; far: 照多遠 (世界單位); solid: 會不會投影子 (最多 LAMPS 盞)
+# 夜裡的一盞燈。at: 腳底在哪; up: 火離地多高; far: 照多遠 (世界單位); solid: 會不會投影子 (最多 LAMPS 盞); deck: 在車上, 照不到地面
 func lamp(at: Vector2, up: float, far: float, power: float, color: Color, solid := false, deck := false) -> void:
 	var l := [at, up, far, power, color]
 	if deck:
@@ -582,6 +581,7 @@ func shine(rect: Rect2) -> void:
 	cast(plain, Rect2(0, 0, 1, 1), rect, false, 300.0, false, true)
 
 
+# 所有板子和燈都放好以後: 送進 3D。dark: 現在多暗; day: 白天過了多少 (0～1)
 func finish(dark: float, day: float) -> void:
 	var moved := frame_at.distance_to(ground.position) > 6.0
 	if moved:

@@ -700,7 +700,7 @@ func draw(g: Game, now: float) -> void:
 		draw_bolt(g, s)
 	draw_bits(g)
 	beast_bar(g)
-	if g.settings.numbers:  # 設定裡可以關掉傷害數字
+	if g.settings.numbers and not over_night():  # 設定裡可以關掉傷害數字
 		draw_nums(g)
 
 
@@ -1226,8 +1226,13 @@ func beast_bar(g: Game) -> void:
 
 
 # 傷害數字: 一般的小而淡, 只有大傷害 (100 以上) 又大又紅; 往上飄一小段, 最後淡掉
-func draw_nums(g: Game) -> void:
+func draw_nums(g: CanvasItem, who := -1) -> void:
 	for n in nums:
+		if who >= 0:  # 畫在螢幕那一層: 照第 who 位玩家的鏡頭
+			if not host.split.sees(host, n.pos, who):
+				continue
+			var z: float = host.split.zoom() if host.split.active() else host.get_viewport().get_canvas_transform().get_scale().x
+			g.draw_set_transform(host.split.to_screen(host, n.pos, who) - n.pos * z, 0.0, Vector2(z, z))
 		var t := n.age / NUM_LIFE
 		var alpha := clampf((1.0 - t) * 2.5, 0.0, 1.0)
 		var size := UI.PIXEL  # 像素字: 字級用一個字的格數 (12) 的倍數, 數字才清楚
@@ -1241,6 +1246,19 @@ func draw_nums(g: Game) -> void:
 		alpha *= color.a
 		var at := n.pos + Vector2(-size * 0.3 * n.text.length(), -24.0 * ease_out(t))
 		UI.outlined(g, at, n.text, size, Color(color, alpha))
+
+
+# 2.5D 的夜晚: 傷害數字畫在夜色上面那一層 (game.gd 的 sparks), 才不會被壓暗
+func over_night() -> bool:
+	return Sprites.back and Draw.Night.dark_now > 0.0
+
+
+func draw_over_night(c: CanvasItem) -> void:
+	if not host.started or not host.settings.numbers or not over_night():
+		return
+	for who in 2 if host.split.active() else 1:
+		draw_nums(c, who)
+	c.draw_set_transform(Vector2.ZERO)
 
 
 # 紅邊要閃哪一側: 2 人分割畫面、只有一個人受傷時, 只閃他那一側 (-1 = 1P, 1 = 2P); 其餘整個螢幕 (0)
