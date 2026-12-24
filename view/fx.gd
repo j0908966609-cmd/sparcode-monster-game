@@ -99,23 +99,19 @@ var bit_alive := 0
 
 var path := PackedVector2Array()  # 畫電用的暫存
 var heroes_at: Array[Vector2] = []  # 這一幀還站著的玩家在哪 (竊食蟲偷東西的光從離牠最近的那位身上飛出去)
-var glow := Control.new()  # 夜色上面再畫一次會發光的特效 (火、電、聖光), 晚上才不會被壓暗
+var glows: Array[Control] = [Control.new(), Control.new()]  # 夜色上面再畫一次會發光的特效 (火、電、聖光), 晚上才不會被壓暗。第二層是 2 人分割畫面時 2P 那一側的
 var edge := Control.new()  # 畫面邊緣的紅 (貼在螢幕上, 不跟著鏡頭)
 var hurt_t := 0.0
 var hurt_who := 0  # 這次紅邊是哪幾位受傷 (第 i 位 = 1 << i); 2 人分割畫面時只閃在那個人的半邊
 var host: Game  # draw_edge 要問現在畫面怎麼分 (view/split.gd)
-# 紅邊只留分隔線的一側 (和 view/split.gd 的 MASK 同一條線): side 0 = 整個螢幕, -1 = 只留 1P 那一側, 1 = 只留 2P 那一側
+# 紅邊、夜裡發光的特效只留分隔線的一側 (和 view/split.gd 的 MASK 同一條線): side 0 = 整個螢幕, -1 = 只留 1P 那一側, 1 = 只留 2P 那一側
 const EDGE_SIDE := """
 shader_type canvas_item;
 uniform vec2 view_size = vec2(1280.0, 800.0);
 uniform vec2 normal = vec2(1.0, 0.0);
 uniform float side = 0.0;
-varying vec2 at;
-void vertex() {
-	at = VERTEX;
-}
 void fragment() {
-	if (side != 0.0 && dot(at - view_size * 0.5, normal) * side < 0.0) {
+	if (side != 0.0 && dot((SCREEN_UV - 0.5) * view_size, normal) * side < 0.0) {
 		discard;
 	}
 }
@@ -154,19 +150,18 @@ func setup(g: Game) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	g.add_child(layer)
-	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.draw.connect(draw_glow)
-	layer.add_child(glow)
-	edge.set_anchors_preset(Control.PRESET_FULL_RECT)
-	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glows[0].draw.connect(draw_glow.bind(0))
+	glows[1].draw.connect(draw_glow.bind(1))
 	edge.draw.connect(draw_edge)
 	var shader := Shader.new()
 	shader.code = EDGE_SIDE
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	edge.material = mat
-	layer.add_child(edge)
+	for c: Control in glows + [edge]:
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		c.material = mat
+		layer.add_child(c)
 
 
 func clear(sim: Sim) -> void:
@@ -512,8 +507,9 @@ func emit(kind: int, pos: Vector2, vel: Vector2, life: float, size: float, color
 # ---- 計時 ----
 
 func age(delta: float, g: Game) -> void:
-	glow.modulate.a = Draw.Night.dark_now * (0.4 if g.settings.calm else 1.0)  # 減少閃光: 夜裡也不要那麼亮
-	glow.queue_redraw()
+	for c in glows:
+		c.modulate.a = Draw.Night.dark_now * (0.4 if g.settings.calm else 1.0)  # 減少閃光: 夜裡也不要那麼亮
+		c.queue_redraw()
 	var sim := g.sim
 	gem_cd -= delta
 	orb_cd -= delta
@@ -927,13 +923,15 @@ func draw(g: Game, now: float) -> void:
 		draw_nums(g)
 
 
-# 夜裡再畫一次會發光的特效。2 人分割畫面時夜色左右各算各的, 先不畫 (和 view/weather.gd 的 over_night 一樣)
+# 夜裡再畫一次會發光的特效。who: 2 人分割畫面時照第幾位玩家的鏡頭畫, 只露出他那一側
 const LIT := ["火環", "隕石", "砲塔", "自爆蟲", "頭目", "落雷", "落點", "聖光", "升級", "寶箱", "蓋塔", "修補塔", "血鐮", ""]
-func draw_glow() -> void:
-	var dark := Draw.Night.dark_now
-	if dark <= 0.02 or not host.started or host.town.visible or host.split.active():
+func draw_glow(who: int) -> void:
+	var cut := host.split.active()
+	if Draw.Night.dark_now <= 0.02 or not host.started or host.town.visible or (who == 1 and not cut):
 		return
-	glow.draw_set_transform_matrix(host.get_viewport().get_canvas_transform())
+	var glow := glows[who]
+	clip(glow, (1.0 if who == 1 else -1.0) if cut else 0.0)
+	glow.draw_set_transform_matrix((host.split.view if who == 1 else host.get_viewport()).get_canvas_transform())
 	var now := Time.get_ticks_msec() / 1000.0
 	for b in rings:
 		if b.age >= 0.0 and b.tag in LIT and (b.age < b.life * 0.6 or not b.tag in ["隕石", "砲塔", "自爆蟲", "頭目"]):  # 爆炸的後半是煙, 不會發光
@@ -1343,7 +1341,7 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 		"隕石", "砲塔", "自爆蟲":  # 爆炸: 先白一下, 火球, 往外的圈, 地上留一塊焦黑
 			var hot: Color = Color("ff5a3a") if b.tag == "自爆蟲" else (Color("9fd0ff") if b.tag == "隕石" and b.big else FIRE)
 			var r := b.r * (0.35 + 0.65 * grow)
-			if t > 0.25 and g != glow:
+			if t > 0.25 and not g is Control:
 				dot(g, at, b.r * 0.7, Color(0.1, 0.07, 0.07, 0.24 * fade))
 			if b.tag == "砲塔" and b.big:  # 震地砲: 地面裂開、多一圈土色的震波
 				ring(g, at, r * 1.15, Color(0.55, 0.4, 0.25, 0.8 * fade), 4.0)
@@ -1557,15 +1555,20 @@ func edge_side() -> float:
 	return -1.0 if hurt_who == 1 else 1.0
 
 
+# 這一層只留分隔線的哪一側 (見 EDGE_SIDE)
+func clip(c: Control, side: float) -> void:
+	var mat := c.material as ShaderMaterial
+	mat.set_shader_parameter("side", side)
+	mat.set_shader_parameter("view_size", c.size)
+	mat.set_shader_parameter("normal", host.split.toward())
+
+
 # 英雄受傷: 畫面四邊往內淡掉的紅
 func draw_edge() -> void:
 	if hurt_t <= 0.0:
 		return
 	var a := clampf(hurt_t / 0.35, 0.0, 1.0) * (0.28 if host.settings.calm else 0.55)
-	var mat := edge.material as ShaderMaterial
-	mat.set_shader_parameter("side", edge_side())
-	mat.set_shader_parameter("view_size", edge.size)
-	mat.set_shader_parameter("normal", host.split.toward())
+	clip(edge, edge_side())
 	var areas: Array[Rect2] = [Rect2(Vector2.ZERO, edge.size)]
 	for area in areas:
 		var size := area.size
