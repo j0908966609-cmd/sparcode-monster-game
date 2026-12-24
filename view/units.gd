@@ -312,7 +312,11 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			show = t * (2.0 - t)
 			lift = 0.0
 			oval(g, feet, size * (0.8 + t), size * (0.3 + 0.3 * t), Color(0.42, 0.32, 0.2, 0.5 * (1.0 - t)))
-	oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
+	if Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
+		oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
+		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift)
+	else:
+		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
 	if e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
 		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.25))
@@ -397,7 +401,10 @@ static func hero(g: Game) -> void:
 	hero_walk[who] = move_toward(hero_walk[who], 1.0 if moved > 0.01 else 0.0, frame_dt * 8.0)
 	var walk: float = hero_walk[who]
 	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
-	oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
+	if Draw.Stage.live != null:
+		oval(g, p + Vector2(0, 16), 12.0 - hop * 0.6, 4.5 - hop * 0.2, Color(0, 0, 0, 0.16))
+	else:
+		oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
 	if sim.party() > 1:
 		feet_mark(g, p + Vector2(0, 16), who)
 	var hurt := sim.hero_hit > 0.15
@@ -410,6 +417,8 @@ static func hero(g: Game) -> void:
 		var steps: int = img.get("frames", 6) - 2  # 走路有幾格: 頭尾是站和倒地 (12/15 八格版 10 格: 走 1-8 格)
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
+		if Draw.Stage.live != null:
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y), size), g.face_left, f, hop, true)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
 		g.draw_set_transform(Vector2.ZERO)

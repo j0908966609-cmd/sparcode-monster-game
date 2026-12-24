@@ -27,6 +27,7 @@ const Tips := preload("res://view/tips.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const Split := preload("res://view/split.gd")
+const Stage := preload("res://view/stage.gd")
 const SaveDir := preload("res://logic/save_dir.gd")
 const SAVE := "user://meta.cfg"
 const SPEAKER_DB := -8.0  # 每個音效喇叭的音量; 個別聲音再加 sfx.gd 的 GAIN
@@ -103,10 +104,11 @@ var last_map := ""  # 這局在這張地圖、這個難度的新成績 (結算�
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
+var stage: Stage = null  # 2.5D 的影子和立體模型 (沒有畫面的自動測試是 null)
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
 var pad_keys := Pad.DEFAULT_KEYS.duplicate()  # 手把蓋塔鈕 (所有手把共用): 塔 -> 按鈕, 存在存檔的 [pad]
-var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "view3d": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
@@ -134,6 +136,9 @@ func _ready() -> void:
 	sparks.draw.connect(func() -> void: Weather.over_night(self, Night.dark_now))
 	back.add_child(sparks)
 	split.setup(self, back)
+	if DisplayServer.get_name() != "headless":
+		stage = Stage.new()
+		add_child(stage)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
@@ -325,7 +330,7 @@ func load_progress() -> void:
 		var art = cfg.get_value("settings", "sprites", true)  # 舊存檔沒有這一欄: 當成開
 		settings.sprites = not art is bool or art
 		settings.shake = read_shake(cfg.get_value("settings", "shake", 100))
-		for key in ["numbers"]:  # 舊存檔沒有、或型別不對: 當成開
+		for key in ["numbers", "view3d"]:  # 舊存檔沒有、或型別不對: 當成開
 			var on = cfg.get_value("settings", key, true)
 			settings[key] = not on is bool or on
 		var en = cfg.get_value("settings", "english", false)  # 舊存檔沒有、或型別不對: 中文
@@ -427,6 +432,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "sprites", settings.sprites)
 	cfg.set_value("settings", "shake", settings.shake)
 	cfg.set_value("settings", "numbers", settings.numbers)
+	cfg.set_value("settings", "view3d", settings.view3d)
 	cfg.set_value("settings", "english", settings.english)
 	cfg.set_value("settings", "calm", settings.calm)
 	for action in BINDS + P2_BINDS:

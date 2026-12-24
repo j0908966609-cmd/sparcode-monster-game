@@ -13,6 +13,7 @@ const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
 const Items := preload("res://view/items.gd")
 const Weather := preload("res://view/weather.gd")
+const Stage := preload("res://view/stage.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
 const ENEMY_COLORS := {"竊食蟲": Color("8a8a96"), "爆囊蟲": Color("6ab04a"), "鐵殼蟲": Color("4a6a4a"), "爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
@@ -51,6 +52,12 @@ static func world(g: Game) -> void:
 	Units.begin(now)
 	Units.lamp = sim.beast
 	Units.dark = Night.dark_now
+	Stage.live = g.stage if Sprites.on and g.settings.get("view3d", false) else null  # 2.5D (view/stage.gd)
+	if Stage.live != null:
+		var views: Array[Vector2] = []
+		for s in g.split.sights(g):
+			views.append(s[1] + g.camera.offset)
+		g.stage.begin(views, g.get_viewport_rect().size, g.camera.zoom.x)
 	# 2 人分割畫面時世界還是只畫一次, 兩半各看各的: 「畫面外不畫」改看一台涵蓋兩半的假鏡頭 (view/split.gd), 畫完換回來
 	var real := g.camera
 	for eye in g.split.grounds(g):
@@ -63,7 +70,12 @@ static func world(g: Game) -> void:
 	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
+	if Stage.live != null:
+		g.stage.paint(g)  # 影子蓋在地面和小草上, 樹、車、人畫在影子上面
 	Items.crystals(g, now, seen)
+	if Stage.live != null:
+		for t: Array in tall.values():
+			g.stage.cast_img(t[2], box_of(t[2], t[1]))
 	g.fx.zones(g, now)  # 毒池
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
@@ -90,6 +102,20 @@ static func world(g: Game) -> void:
 	fx(g)
 	Weather.draw(g, sim.map, now, Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
+	if Stage.live != null:
+		g.stage.finish(lamps(sim), Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0)
+	Stage.live = null
+
+
+# 夜裡會投影子的燈 (範圍和 view/night.gd 的光圈差不多): 戰車上的大燈, 和每位英雄手上的油燈
+static func lamps(sim: Sim) -> Array:
+	var out := [[sim.beast + Vector2(0, 40), 130.0, Night.BEAST_LIGHT * 1.4, 1.0]]
+	if sim.down <= 0.0:
+		out.append([sim.hero + Vector2(0, HERO_FEET), 34.0, Night.HERO_LIGHT * 1.5, 0.8])
+	for m in sim.mates:
+		if m.down <= 0.0:
+			out.append([m.hero + Vector2(0, HERO_FEET), 34.0, Night.HERO_LIGHT * 1.5, 0.8])
+	return out
 
 
 # 圖在畫面上佔的方框
@@ -227,6 +253,8 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 			var walk := Units.walked_by("npc%d" % Units.npc_n, at, Units.npc_n * 40.0)
 			Units.npc_n += 1
 			var step: float = walk[0] * 0.052
+			if Stage.live != null:
+				g.stage.cast_img(who, box_of(who, at), false, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
 			Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
 		else:
 			g.draw_circle(at, 10, Color("7fe0ff"))
@@ -236,6 +264,8 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		var ruin := Sprites.pick({"破屋": Sprites.RUIN_V2}, "破屋")
 		if not ruin.is_empty():
 			Sprites.put(g, ruin, at)
+			if Stage.live != null:
+				g.stage.cast_img(ruin, box_of(ruin, at))
 		elif Sprites.sheet("town") != null:
 			for part: Array in Sprites.RUIN:
 				Sprites.put(g, {"sheet": "town", "cell": part[0], "scale": 3}, at + part[1], false, Sprites.RUIN_TINT)
@@ -423,7 +453,7 @@ static func decor(g: Game, view: Rect2) -> void:
 	for t in bigs:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
 		if t[4] == TREE:
 			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
-	for t in bigs:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
+	for t in bigs if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子 (2.5D 有真的影子, 不用這個)
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
 	for t in bigs:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
 		tall["%d,%d,%s" % [roundi(t[1].x), roundi(t[1].y), t[2].get("sheet", "")]] = [t[0], t[1], t[2], t[3], Callable()]  # 分割畫面時兩個鏡頭都會放到同一棵: 用位置和圖當名字, 只記一次

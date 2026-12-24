@@ -41,7 +41,7 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		return [c, raw, Sprites.foot(raw, c.pos) if not Sprites.baked(raw) else c.pos.y + 18.0])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 	for e in list:
-		if not e[1].is_empty():
+		if not e[1].is_empty() and Draw.Stage.live == null:
 			Sprites.cast(g, e[1], e[0].pos, false, Units.dark)
 	for e in list:
 		var c: Dictionary = e[0]
