@@ -711,7 +711,7 @@ func finish(dark: float, day: float) -> void:
 	# 天黑、天亮時兩個各自淡入淡出, 不是同一個燈轉過去 (影子會掃過整片地)
 	# 一小段一小段移: 每幀都轉一點點的話, 影子的邊整天在閃
 	var at := snappedf(day, 0.01)
-	sun.rotation_degrees = Vector3(-lerpf(36.0, 52.0, sin(at * PI)), lerpf(-58.0, -22.0, at), 0.0)
+	sun.rotation_degrees = Vector3(-lerpf(36.0, 52.0, sin(at * PI)) + 12.0 * smoothstep(0.8, 1.0, at), lerpf(-58.0, -22.0, at), 0.0)  # 太陽快下山時影子拉得更長
 	sun.shadow_enabled = dark < 1.0
 	moon.visible = dark > 0.0
 	var spots := PackedVector4Array()

@@ -172,9 +172,9 @@ void fragment() {
 	vec3 day = mix(seen, seen * seen * (3.0 - 2.0 * seen), 0.36);  // 白天調色: 亮的更亮、暗的更暗, 亮處偏暖、暗處偏冷
 	float bright = dot(day, LUM);
 	day = mix(vec3(bright), day, 1.08) * mix(vec3(0.94, 0.98, 1.08), vec3(1.07, 1.03, 0.94), smoothstep(0.12, 0.55, bright));
-	seen = mix(seen, max(day, vec3(0.0)), sun * (1.0 - 0.8 * dusk));
+	seen = mix(seen, max(day, vec3(0.0)), sun * (1.0 - 0.3 * dusk));
 	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
-	seen = mix(seen, seen * vec3(1.16, 0.84, 0.60) + vec3(0.05, 0.012, 0.035), dusk * (1.0 - 0.75 * dark));  // 夕陽: 亮的地方金黃, 暗的地方帶一點紫紅
+	seen = mix(seen, mix(seen * vec3(0.88, 0.72, 1.00) + vec3(0.045, 0.012, 0.085), seen * vec3(1.24, 0.91, 0.60), smoothstep(0.10, 0.42, dot(seen, LUM))), dusk * (1.0 - 0.75 * dark));  // 夕陽: 照得到的地方金黃, 影子裡偏藍紫
 	COLOR = vec4(mix(seen, col, a), 1.0);
 #else
 	COLOR = vec4(col, a);
