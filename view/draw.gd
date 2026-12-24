@@ -79,7 +79,7 @@ static func world(g: Game) -> void:
 	depth(g, now, seen)  # 怪、英雄、樹和建築照腳底排前後; 人被擋住時擋住的那一圈變半透明
 	for b in sim.bolts:
 		if small.has_point(b.pos):
-			g.draw_circle(b.pos, 7, Color("b6ff3a"))
+			g.fx.acid(g, b.pos)
 	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
 		g.sim.swap(who)
 		if g.sim.down <= 0.0:

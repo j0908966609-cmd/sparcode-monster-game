@@ -943,6 +943,8 @@ func draw_glow() -> void:
 			draw_fly(glow, s)
 	for s in bolts:
 		draw_bolt(glow, s)
+	for b in host.sim.bolts:  # 怪的酸液: 夜裡更要看得到
+		acid(glow, b.pos)
 	draw_bits(glow, true)
 
 
@@ -1175,9 +1177,23 @@ func draw_bolt(g: CanvasItem, s: Shot) -> void:
 		var out := (s.to - s.from).normalized().rotated(0.9 if rnd(s.seed) > 0.5 else -0.9)
 		jag(mid, mid + out * (50.0 + 40.0 * rnd(s.seed + 1.0)), s.seed + frame * 5.1, amp * 0.6)
 		strokes(g, Color(core, 0.8 * fade), wide * 0.5)
-	dot(g, s.to, (6.0 + wide * 2.0) * fade, Color(core, 0.9 * fade))
-	if s.tag != "落雷":
-		dot(g, s.from, 4.0 * fade, Color(glow, 0.7 * fade))
+	spark(g, s.to, (8.0 + wide * 2.5) * (0.5 + 0.5 * fade), Color(core, fade), Color(glow, 0.7 * fade))
+
+
+# 打中的那一點: 十字的星芒, 中間一小塊亮
+static func spark(g: CanvasItem, at: Vector2, r: float, core: Color, halo: Color) -> void:
+	dot(g, at, r * 0.45, halo)
+	for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		px(g, at + d * r * 0.6, 4.0, halo)
+		px(g, at + d * r, 2.0, core)
+	px(g, at, 6.0, core)
+
+
+# 吐酸者吐出來的酸液: 深綠的邊、亮綠的身體、左上一點反光
+func acid(g: CanvasItem, at: Vector2) -> void:
+	dot(g, at, 8.0, Color("35601f"))
+	dot(g, at, 6.0, Color("a4e83a"))
+	px(g, at + Vector2(-2, -2), 2.0, Color("f2ffd0"))
 
 
 func jag(from: Vector2, to: Vector2, seed: float, amp: float) -> void:
@@ -1327,7 +1343,8 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 		"隕石", "砲塔", "自爆蟲":  # 爆炸: 先白一下, 火球, 往外的圈, 地上留一塊焦黑
 			var hot: Color = Color("ff5a3a") if b.tag == "自爆蟲" else (Color("9fd0ff") if b.tag == "隕石" and b.big else FIRE)
 			var r := b.r * (0.35 + 0.65 * grow)
-			dot(g, at, b.r * 0.7, Color(0.1, 0.07, 0.07, 0.22 * fade))
+			if t > 0.25 and g != glow:
+				dot(g, at, b.r * 0.7, Color(0.1, 0.07, 0.07, 0.24 * fade))
 			if b.tag == "砲塔" and b.big:  # 震地砲: 地面裂開、多一圈土色的震波
 				ring(g, at, r * 1.15, Color(0.55, 0.4, 0.25, 0.8 * fade), 4.0)
 				for i in 7:

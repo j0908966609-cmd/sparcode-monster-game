@@ -1724,6 +1724,7 @@ func _initialize() -> void:
 	combat_fix_tests()
 	night_and_terrain_tests()
 	party_pull_tests()
+	pixel_fx_tests()
 	mutation_guard_tests()
 	trig_tests()
 	route_tests()
@@ -2979,6 +2980,34 @@ func check_town_hub() -> void:
 		check(ids.has(id), "王城一覽: 沿用選單 " + id)
 	navs.sort()
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
+
+
+# 特效的像素圓和環: 每一格只畫一次 (半透明疊兩次會變深), 最外圈離真正的範圍不超過一格; 爆炸、毒池的圖大小和檔名一致
+func pixel_fx_tests() -> void:
+	var F = load("res://view/fx.gd")
+	for r: float in [3.0, 9.0, 26.0, 60.0, 151.0, 290.0]:
+		for wide: float in [2.0, 6.0]:
+			for flat: float in [1.0, 0.5]:
+				var n: int = F.cells(r + wide / 2.0)
+				var m := maxi(1, roundi(n * flat))
+				var rows: PackedInt32Array = F.ring_rows(n, m, roundi(wide / F.PX))
+				var seen := {}
+				var twice := 0
+				var right := 0
+				for i in range(0, rows.size(), 3):
+					for x in range(rows[i + 1], rows[i + 2]):
+						twice += 1 if seen.has(Vector2i(x, rows[i])) else 0
+						seen[Vector2i(x, rows[i])] = true
+						right = maxi(right, x + 1)
+				var what := "半徑 %d、粗 %d、壓扁 %.1f 的像素環" % [r, wide, flat]
+				check(not seen.is_empty() and twice == 0, what + ": 每一格只畫一次")
+				check(right == n and absf(n * F.PX / 2.0 - r - wide / 2.0) <= F.PX, what + ": 最外圈離範圍不超過一格")
+	for size: int in F.BOOMS:
+		for tex: Texture2D in F.BOOMS[size]:
+			check(tex.get_width() == tex.get_height() * F.BOOM_FRAMES and tex.get_height() >= size, "爆炸的圖 %d: 一條 %d 格、放得下整個爆炸" % [size, F.BOOM_FRAMES])
+	for size: int in F.POOLS:
+		check(F.POOLS[size].get_width() >= size, "毒池的圖 %d: 大小和半徑一致" % size)
+	check(F.nearest(F.BOOMS, 60.0) == 56 and F.nearest(F.BOOMS, 80.0) in [72, 90] and F.nearest(F.BOOMS, 500.0) == 140, "爆炸: 挑大小最接近的圖")
 
 
 # 多人第二輪: 比較近但吸不到的人不擋住吸得到的人; 撿到、交付的事件記在實際那位玩家的位置
