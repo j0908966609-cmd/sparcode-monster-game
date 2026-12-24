@@ -19,6 +19,8 @@ const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
 # 王國平原的草地和泥土路 (凱昀: 示範地圖的美術, assets/field/make_plains.py 產生); 圖不在就照舊用 V2 拼
 const PLAINS_GRASS := "res://assets/field/plains_grass.png"  # SIZE x SIZE, 四邊接得起來, 原尺寸畫 (和 V2 一樣)
 const PLAINS_PATH := "res://assets/field/plains_path.png"  # SIZE x PATH_H, 左右接得起來, 放大 SCALE 倍 (戰車的輪子才踩得在路上)
+# 灰燼荒原、黑潮沼澤的地面和路 (assets/field/make_wilds.py 產生): <名字>_ground.png 是 SIZE x SIZE、<名字>_path.png 和 PLAINS_PATH 一樣大, 都放大 SCALE 倍畫
+const WILDS := {"灰燼荒原": "ash", "黑潮沼澤": "swamp"}
 # 王國平原的河和湖 (只是畫面, 不擋路; assets/field/make_water.py 產生, 原尺寸畫):
 # 每 RIVER_EVERY 一條彎來彎去的河 (3 種輪流, 有的左右翻), 路過河的地方有橋 (放大 SCALE 倍); 路邊零星大大小小的湖
 const RIVER_EVERY := D.RIVER_EVERY  # 河、湖的位置在 data.gd (logic/terrain.gd 也要知道: 可以砍的樹不長在水上)
@@ -103,7 +105,11 @@ static func ready(map: String) -> bool:
 	var town := image_of("town")
 	if tiles != null and town != null:  # 路照舊用程式畫的 (V2 那格路偏粉紅、接起來一條一條, 不如原本的)
 		var plains := map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH)
-		if not plains:  # 王國平原的草地和路下面直接換成畫好的圖, 不用先拼一張再丟掉 (拼草地一次約 0.1 秒, 開局會頓一下)
+		var wild: String = WILDS.get(map, "")
+		if wild != "":
+			grass = Sprites.crisp(load("res://assets/field/%s_ground.png" % wild))
+			path = Sprites.crisp(load("res://assets/field/%s_path.png" % wild))
+		elif not plains:  # 王國平原的草地和路下面直接換成畫好的圖, 不用先拼一張再丟掉 (拼草地一次約 0.1 秒, 開局會頓一下)
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
 			path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
 		var pool := image_of("v2_mud_pool")
@@ -113,7 +119,7 @@ static func ready(map: String) -> bool:
 			vent = vent.duplicate()
 			vent.resize(roundi(VENT_SIZE.x / 2.0), roundi(VENT_SIZE.y / 2.0), Image.INTERPOLATE_NEAREST)
 		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
-		grass_px = SIZE
+		grass_px = SIZE if wild == "" else SIZE * SCALE
 		if plains:
 			var g_img := image_at(PLAINS_GRASS)
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
