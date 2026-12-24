@@ -957,15 +957,17 @@ const SHADOW := Color(0.05, 0.07, 0.18, 0.45)
 
 
 static var alphas := {}  # 每張圖的剪影 (只看透明度)
+static var back := false  # 2.5D: 小草的影子也往右上倒, 和 view/stage.gd 的太陽同方向
+const SUN_BACK := Vector2(0.6, -0.36)
 static var shadows := {}  # 算好的像素影子: "圖_第幾格_翻不翻" -> [圖, 左上角離腳底多遠]
 
 
 static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0, deep := 1.0) -> void:
 	if img.is_empty() or baked(img) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
 		return
-	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), int(overhead)]
+	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), 2 if back else int(overhead)]
 	if not shadows.has(key):
-		shadows[key] = (overhead_of if overhead else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
+		shadows[key] = (overhead_of if overhead and not back else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
 	var s: Array = shadows[key]
 	var size := dims(img)
 	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
@@ -982,14 +984,16 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 		if range(w).any(func(x: int) -> bool: return src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5):
 			foot = y
 			break
-	var out_w := w + ceili(SUN.x * foot) + 1
-	var out_h := ceili(SUN.y * foot) + 1
+	var sun := SUN_BACK if back else SUN
+	var out_w := w + ceili(sun.x * foot) + 1
+	var out_h := ceili(absf(sun.y) * foot) + 1
+	var top := out_h - 1 if sun.y < 0.0 else 0  # 影子往上倒: 腳底在圖的最下面一排
 	var hit := PackedByteArray()
 	hit.resize(out_w * out_h)
 	for y in h:
 		var up := maxi(foot - y, 0)
-		var dy := roundi(SUN.y * up)
-		var dx := roundi(SUN.x * up)
+		var dy := clampi(top + roundi(sun.y * up), 0, out_h - 1)
+		var dx := roundi(sun.x * up)
 		for x in w:
 			if src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5:
 				var sx := w - 1 - x if flip else x
@@ -1005,7 +1009,7 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 				if q.x < 0 or q.y < 0 or q.x >= out_w or q.y >= out_h or hit[q.y * out_w + q.x] == 0:
 					edge = true
 			out.set_pixel(x, y, Color.WHITE)
-	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - (h - 2))]  # 粗的圖影子也一樣粗
+	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - (h - 2) - top)]  # 粗的圖影子也一樣粗
 
 
 # 凱昀 12/12: 太陽也可以在正上方 -> 影子在東西正下方: 整個剪影上下壓扁成 OVERHEAD 倍, 上下顛倒往腳底下面倒,

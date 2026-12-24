@@ -34,7 +34,6 @@ uniform vec4 box;
 uniform int frame = 0;
 uniform float dark = 0.0;
 varying vec3 at;
-varying flat float flat_part;
 void vertex() { at = VERTEX; }
 void fragment() {
 	ivec2 q = ivec2(floor(vec2(at.x, at.z - at.y) - box.xy));
@@ -64,10 +63,16 @@ void light() {
 class Part:
 	var node := MeshInstance3D.new()
 	var shade := MeshInstance3D.new()  # 同一個形狀, 只投影子
+	var twin := MeshInstance3D.new()  # 同一個形狀, 給水面倒影看的
+	var plain := ShaderMaterial.new()  # 倒影用的: 不算光
 	var mat := ShaderMaterial.new()
 	var id := ""
 
-	func _init(home: Node, code: Shader) -> void:
+	func _init(home: Node, code: Shader, below: Node, flat_code: Shader) -> void:
+		plain.shader = flat_code
+		twin.scale = Vector3(PX, PX * sqrt(2.0), PX * sqrt(2.0)) / 64.0
+		twin.material_override = plain
+		below.add_child(twin)
 		mat.shader = code
 		for n: MeshInstance3D in [node, shade]:
 			n.material_override = mat
@@ -82,12 +87,14 @@ class Part:
 		var info: Dictionary = MODELS.get_meta(name)
 		if id != name:
 			id = name
-			mat.set_shader_parameter("tex", TEX[name][0])
-			mat.set_shader_parameter("nor", TEX[name][1])
-			mat.set_shader_parameter("box", Vector4(info.at.x, info.at.y, info.size.x, info.size.y))
+			for m: ShaderMaterial in [mat, plain]:
+				m.set_shader_parameter("tex", TEX[name][0])
+				m.set_shader_parameter("nor", TEX[name][1])
+				m.set_shader_parameter("box", Vector4(info.at.x, info.at.y, info.size.x, info.size.y))
 		mat.set_shader_parameter("frame", frame)
+		plain.set_shader_parameter("frame", frame)
 		mat.set_shader_parameter("dark", dark)
-		for n: MeshInstance3D in [node, shade]:
+		for n: MeshInstance3D in [node, shade, twin]:
 			n.mesh = info.meshes[frame]
 			n.position = origin + at * n.scale
 			n.visible = true
@@ -105,13 +112,15 @@ var last_x := 0.0
 var still := 0.0  # 車停了幾秒
 
 
-func _init(host: Node, home: Node, world: World3D) -> void:
+func _init(host: Node, home: Node, world: World3D, below: Node) -> void:
 	var code := Shader.new()
 	code.code = LOOK
-	body = Part.new(home, code)
-	beast = Part.new(home, code)
+	var flat_code := Shader.new()
+	flat_code.code = LOOK.substr(0, LOOK.find("void light()")).replace("ambient_light_disabled, specular_disabled", "unshaded").replace("own ? vec3(0.0) : c.rgb", "c.rgb").replace("EMISSION = own ? c.rgb : vec3(0.0);", "")
+	body = Part.new(home, code, below, flat_code)
+	beast = Part.new(home, code, below, flat_code)
 	for i in 4:
-		wheels.append(Part.new(home, code))
+		wheels.append(Part.new(home, code, below, flat_code))
 	for w: Part in [body] + wheels:
 		w.shade.layers = 32
 	view.world_3d = world
@@ -155,6 +164,7 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float)
 		else:
 			w.node.visible = false
 			w.shade.visible = false
+			w.twin.visible = false
 
 
 # 猛獁在世界上佔的方框

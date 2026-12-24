@@ -10,10 +10,10 @@ const Actor := preload("res://view/actor.gd")
 const U := 64.0
 const K := sqrt(2.0)
 const PX := 2  # 影子一格幾個世界單位 (和圖的像素一樣粗)
+const SINK := 10.0  # 水面比地面低多少 (世界單位)
 const FAR := 40.0  # 鏡頭離地面多遠 (3D 單位)
 const LAMPS := 5  # 會投影子的燈: 戰車 + 最多 4 位英雄
 const SOLID := 1  # 會投影子的東西
-const MIRROR := 2  # 只有水面倒影的鏡頭看得到
 const CAR := 32  # 戰車自己一層: 車上的大燈不會被車身擋住
 const GROUND := 16  # 接影子的地面
 const PERSON := 4  # 英雄自己一層: 手上的燈不會照出自己的影子 (不然背後黑一大塊)
@@ -44,7 +44,7 @@ void light() { DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR / PI; }
 const BOARD := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-uniform sampler2D tex : filter_nearest;
+uniform sampler2D tex : source_color, filter_nearest;
 varying flat vec4 cut;
 varying flat vec4 tint;
 void vertex() { cut = INSTANCE_CUSTOM; tint = COLOR; }
@@ -52,6 +52,66 @@ void fragment() {
 	vec4 c = texture(tex, cut.xy + UV * cut.zw);
 	if (c.a < 0.5) { discard; }
 	ALBEDO = c.rgb * tint.rgb;
+}
+"""
+# 河和湖 (2D, 畫在另一張小圖上): 圖還是原本的圖, 只是水面往下凹 —— 靠北的岸露出一截土牆, 水裡有倒影和燈的反光。
+# 都停著不動 (凱昀 12/15: 水面的光不要一直動)
+const WATER := """
+shader_type canvas_item;
+render_mode blend_disabled;
+uniform sampler2D glint : filter_nearest;
+uniform vec2 glint_cut;  // 反光圖用第幾格 (從哪裡開始, 一格多寬); 寬 0 = 沒有
+uniform sampler2D mirror : filter_nearest;
+uniform vec2 origin;  // 這張圖左上角是世界的第幾格
+uniform float dark;
+uniform vec3 lamps[5];  // 燈的倒影在第幾格 (x, y), 多亮
+const int WALL = 5;  // 土牆幾格高
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+bool is_water(vec4 c) { return c.a > 0.78 && c.g >= c.r - 0.008 && c.b > c.r * 0.82; }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	if (c.a < 0.02) { discard; }
+	if (is_water(c)) {
+		vec2 cell = floor(FRAGCOORD.xy) + origin;
+		vec2 up = vec2(0.0, TEXTURE_PIXEL_SIZE.y * max(1.0, round(abs(dFdy(UV.y)) / TEXTURE_PIXEL_SIZE.y)));
+		int edge = 0;
+		vec4 bank = c;
+		for (int i = 1; i <= WALL * 2; i++) {
+			vec4 b = texture(TEXTURE, UV - up * float(i));
+			if (b.a > 0.5 && !is_water(b)) { edge = i; bank = b; break; }
+		}
+		if (edge > 0 && edge <= WALL) {  // 土牆: 上亮下暗, 夾幾顆石頭
+			float k = 0.86 - 0.11 * float(edge);
+			vec2 stone = floor(vec2(cell.x / 3.0 + float(edge / 2) * 1.5, cell.y / 2.0));
+			c.rgb = bank.rgb * k * (hash(stone) < 0.22 ? 1.28 : 1.0) * mix(vec3(1.0), vec3(0.86, 0.9, 1.12), float(edge) / float(WALL));
+		} else {
+			if (edge > 0) { c.rgb = mix(c.rgb * vec3(0.5, 0.56, 0.66), bank.rgb * 0.34, 0.35); }  // 牆在水裡的倒影
+			if (edge == WALL + 1 && hash(vec2(floor(cell.x / 4.0), 3.0)) < 0.55) { c.rgb = vec3(0.44, 0.60, 0.62); }  // 水碰到牆的一條細線
+			if (glint_cut.y > 0.0) {
+				vec4 l = texture(glint, vec2(glint_cut.x + UV.x * glint_cut.y, UV.y));
+				c.rgb = mix(c.rgb, l.rgb, l.a);
+			}
+			// 倒影: 每兩排左右錯開整數格, 有些地方斷掉, 顏色分階
+			float slip = floor(hash(vec2(floor(cell.y / 2.0), 5.0)) * 3.0) - 1.0;
+			vec4 m = texture(mirror, vec2(SCREEN_UV.x + slip * SCREEN_PIXEL_SIZE.x, 1.0 - SCREEN_UV.y));
+			if (m.a > 0.5 && hash(vec2(floor((cell.x + cell.y * 11.0) / 9.0), cell.y)) > 0.14) {
+				vec3 e = floor(m.rgb * 10.0 + 0.5) / 10.0;
+				c.rgb = mix(c.rgb, e * vec3(0.62, 0.78, 0.92), 0.58);
+			}
+			for (int i = 0; i < 5; i++) {  // 燈的反光: 一段一段的短線, 三個顏色
+				float near = (1.0 - abs(cell.y - lamps[i].y) / 26.0) * step(0.01, lamps[i].z);
+				vec2 seed = vec2(floor(cell.y / 2.0), float(i) * 13.0 + 1.0);
+				if (near <= 0.0 || hash(seed) > 0.3 + near * 0.6) { continue; }
+				float w = floor(1.0 + 8.0 * near * (0.4 + 0.6 * hash(seed + 1.0)));
+				float dx = abs(cell.x - lamps[i].x - floor((hash(seed + 2.0) - 0.5) * 6.0));
+				if (dx <= w) {
+					vec3 g = dx < w * 0.4 && near > 0.4 ? vec3(1.0, 0.84, 0.5) : dx < w * 0.75 ? vec3(0.85, 0.55, 0.26) : vec3(0.45, 0.32, 0.26);
+					c.rgb = mix(c.rgb, g, lamps[i].z);
+				}
+			}
+		}
+	}
+	COLOR = c;
 }
 """
 # 亮度 → 影子: 分幾階, 沒有漸層
@@ -72,9 +132,17 @@ class Eye:
 	var view := SubViewport.new()  # 亮度 (3D)
 	var cam := Camera3D.new()
 	var face := TextureRect.new()
+	var pool := SubViewport.new()  # 河和湖 (2D)
+	var mirror := SubViewport.new()  # 水裡的倒影 (3D, 鏡頭在水面下往上看)
+	var low := Camera3D.new()
+	var paper := RID()  # pool 的畫布
+	var waters := {}  # 圖 -> [畫布上的一項, 材質]
+	var wet := false  # 這一幀有沒有水
+	var shader: Shader
 	var box := Rect2()  # 這張圖蓋住世界的哪一塊
 
-	func _init(host: Node, world: World3D) -> void:
+	func _init(host: Node, world: World3D, under: World3D, water: Shader) -> void:
+		shader = water
 		view.world_3d = world
 		view.positional_shadow_atlas_size = 2048
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -93,12 +161,27 @@ class Eye:
 		face.material = mat
 		ink.add_child(face)
 		host.add_child(ink)
+		mirror.world_3d = under
+		mirror.transparent_bg = true
+		mirror.positional_shadow_atlas_size = 0
+		low.projection = Camera3D.PROJECTION_ORTHOGONAL
+		low.rotation_degrees.x = 45.0
+		low.far = FAR * 2.0
+		mirror.add_child(low)
+		pool.add_child(mirror)
+		pool.transparent_bg = true
+		pool.disable_3d = true
+		host.add_child(pool)
+		paper = pool.world_2d.canvas
 		run(false)
 
 	func run(on: bool) -> void:
 		var mode := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		view.render_target_update_mode = mode
 		ink.render_target_update_mode = mode
+		if not on:
+			pool.render_target_update_mode = mode
+			mirror.render_target_update_mode = mode
 
 	func look(at: Vector2, size: Vector2, zoom: float) -> void:
 		var far := 1.0 if zoom > 0.99 else 0.75 if zoom > 0.75 else 0.5  # 拉遠時換大一號的圖; 只有三種大小, 不會每幀重開
@@ -107,11 +190,48 @@ class Eye:
 			view.size = dots
 			ink.size = dots
 			face.size = dots
+			pool.size = dots
+			mirror.size = dots
 		var mid := (at / PX).round() * PX  # 對齊格子: 走路時影子的邊不會一直跳
 		box = Rect2(mid - Vector2(dots) * PX / 2.0, Vector2(dots) * PX)
 		cam.size = dots.y * PX / U
 		cam.position = Vector3(mid.x, 0.0, mid.y * K) / U + Vector3(0, 1, 1) / K * FAR
+		low.size = cam.size
+		low.position = Vector3(cam.position.x, -2.0 * SINK * K / U - cam.position.y, cam.position.z)  # 對水面翻過去
 		run(true)
+
+	# 這一幀的水從頭放
+	func drain() -> void:
+		wet = false
+		for w: Array in waters.values():
+			RenderingServer.canvas_item_clear(w[0])
+
+	# 放一塊水 (rect 是世界座標, 寬是負的就是左右翻); f: 反光用第幾格
+	func pour(tex: Texture2D, glint: Texture2D, frame: float, frames: int, rect: Rect2) -> void:
+		if not Rect2(rect.position, rect.size.abs()).intersects(box):
+			return
+		if not waters.has(tex):
+			var item := RenderingServer.canvas_item_create()
+			var mat := ShaderMaterial.new()
+			mat.shader = shader
+			mat.set_shader_parameter("mirror", mirror.get_texture())
+			if glint != null:
+				mat.set_shader_parameter("glint", glint.diffuse_texture if glint is CanvasTexture else glint)
+			RenderingServer.canvas_item_set_parent(item, paper)
+			RenderingServer.canvas_item_set_material(item, mat.get_rid())
+			RenderingServer.canvas_item_set_default_texture_filter(item, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_NEAREST)
+			waters[tex] = [item, mat]
+		var mat: ShaderMaterial = waters[tex][1]
+		mat.set_shader_parameter("glint_cut", Vector2(frame / frames, 1.0 / frames if glint != null else 0.0))
+		mat.set_shader_parameter("origin", (box.position / PX).round())
+		tex.draw_rect(waters[tex][0], Rect2(((rect.position - box.position) / PX).round(), rect.size / PX), false)
+		wet = true
+
+	# 水都放好了: 沒有水就整張不畫 (省下倒影)
+	func fill() -> void:
+		var mode := SubViewport.UPDATE_ALWAYS if wet else SubViewport.UPDATE_DISABLED
+		pool.render_target_update_mode = mode
+		mirror.render_target_update_mode = mode
 
 
 # 同一張圖的板子一次畫完
@@ -123,6 +243,8 @@ class Batch:
 
 
 var world := World3D.new()
+var under := World3D.new()  # 水裡的世界: 同樣的板子和戰車, 沒有光, 只給倒影看
+var below := SubViewport.new()
 var eyes: Array[Eye] = []
 var actor: Actor  # 立體的戰車和猛獁
 var sun := DirectionalLight3D.new()
@@ -150,6 +272,10 @@ func _ready() -> void:
 	home.size = Vector2i(2, 2)
 	home.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(home)
+	below.world_3d = under
+	below.size = Vector2i(2, 2)
+	below.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(below)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.WHITE
@@ -183,9 +309,11 @@ func _ready() -> void:
 	quad.size = Vector2.ONE
 	quad.center_offset = Vector3(0, 0.5, 0)
 	board.code = BOARD
+	var water := Shader.new()
+	water.code = WATER
 	for i in 2:
-		eyes.append(Eye.new(self, world))
-	actor = Actor.new(self, home, world)
+		eyes.append(Eye.new(self, world, under, water))
+	actor = Actor.new(self, home, world, below)
 
 
 # 每幀畫世界之前: 鏡頭對好位置, 清空上一幀的板子。views: 每個畫面正中間看著世界的哪裡
@@ -249,10 +377,9 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		b.twin.multimesh = mm
 		b.twin.material_override = mat
-		b.twin.layers = MIRROR
 		b.twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sun.get_parent().add_child(b.node)
-		sun.get_parent().add_child(b.twin)
+		below.add_child(b.twin)
 		batches[key] = b
 	if b.data.size() < (b.n + 1) * 20:
 		b.data.resize((b.n + 16) * 20)
@@ -317,6 +444,13 @@ func finish(lights: Array, dark: float, day: float) -> void:
 		else:
 			spots.append(Vector4(0, 0, 0, 1))
 			glow.append(0.0)
+	for eye in eyes:
+		if eye.wet:
+			var spots2 := PackedVector3Array()
+			for i in LAMPS:
+				spots2.append(Vector3(((lights[i][0] + Vector2(0, lights[i][1] + SINK * 2.0)) / PX).round().x, roundf((lights[i][0].y + lights[i][1] + SINK * 2.0) / PX), minf(dark * 1.3, 1.0)) if i < lights.size() and dark > 0.02 else Vector3.ZERO)
+			for w: Array in eye.waters.values():
+				w[1].set_shader_parameter("lamps", spots2)
 	floor_mat.set_shader_parameter("sun", bright)
 	floor_mat.set_shader_parameter("lamps", spots)
 	floor_mat.set_shader_parameter("glow", glow)
