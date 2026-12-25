@@ -320,7 +320,7 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 static func boss_bar(c: Control, boss: Sim.Enemy, y: float) -> float:
 	var w := 560.0
 	var x := c.size.x / 2 - w / 2
-	UI.outlined(c, Vector2(x, y + 20), "頭目　" + boss.kind, UI.TEXT, Color("ff8a8a"), HORIZONTAL_ALIGNMENT_CENTER, w)
+	shout(c, y + 20, w, "頭目　" + boss.kind, UI.TEXT, Color("ff8a8a"))
 	var r := Rect2(x, y + 26, w, 32)  # 兩端是骷髏, 中間的槽拉長 (Codex 的圖, 放大 2 倍)
 	PixelBox.wood(c.get_canvas_item(), r, BOSS_ART, Vector4(40, 12, 40, 10), Color.WHITE)
 	var well := Rect2(r.position + Vector2(40, 12), Vector2(w - 80.0, 10))
@@ -336,28 +336,39 @@ static func boss_bar(c: Control, boss: Sim.Enemy, y: float) -> float:
 
 # 上方中間的大字: 快天黑、巨獸快倒了、頭目出現、夜晚事件。一行一行往下排, 不會疊在一起
 static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float, low: bool) -> void:
-	var size := c.size
 	var blink := 0.5 + 0.5 * sin(now * 8.0)
 	if sim.state != "play":
 		return
+	var room := c.size.x - (580.0 if sim.party() == 1 else 644.0)  # 左邊是自己的面板, 右邊是隊友的
 	var rest := sim.resting()
 	if rest == "dusk":  # D-038 入夜前的備戰
 		y += 34
-		UI.outlined(c, Vector2(0, y), "黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！" % ceili(sim.rest), UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！" % ceili(sim.rest), UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
 	elif rest == "dawn":  # 天亮後的整頓
 		y += 34
-		UI.outlined(c, Vector2(0, y), "天亮了，整頓一下：戰車 %d 秒後出發" % ceili(sim.rest), UI.HEAD, UI.DAY, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "天亮了，整頓一下：戰車 %d 秒後出發" % ceili(sim.rest), UI.HEAD, UI.DAY)
 	elif not sim.night and sim.clock < Tips.DUSK_WARN:
 		y += 34
-		UI.outlined(c, Vector2(0, y), "快天黑了，回戰車旁邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "快天黑了，回戰車旁邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
 	if low:
 		y += 34
-		UI.outlined(c, Vector2(0, y), "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3))
 	# 頭目出現的那一刻改在 view/cinema.gd 的字卡講
 	if sim.alert_t > 0.0:  # 夜晚事件 (包圍、衝鋒隊)
 		var fade := clampf(sim.alert_t / 0.5, 0.0, 1.0)
 		y += 48
-		UI.outlined(c, Vector2(0, y), sim.alert, UI.HUGE, Color(1.0, 0.45, 0.4, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, sim.alert, UI.HUGE, Color(1.0, 0.45, 0.4, fade))
+
+
+# 一行大字, 後面墊一塊深色底: 底下剛好是戰車的血條或火光時也讀得到。比 room 寬 (英文版) 就縮小字級
+static func shout(c: Control, y: float, room: float, s: String, size: int, color: Color) -> void:
+	var w := INF
+	while w > room and size >= UI.SMALL:
+		w = UI.font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 28.0
+		size -= 6  # 字級要是 6 的倍數 (view/ui.gd)
+	size += 6
+	UI.panel(c, Rect2(roundf((c.size.x - w) / 4.0) * 2.0, y - size + 2.0, w, size + 6.0), Color(color, color.a * 0.55), 0.78 * color.a)
+	UI.outlined(c, Vector2(0, y), s, size, color, HORIZONTAL_ALIGNMENT_CENTER, c.size.x)
 
 
 const MAP_EDGE := Vector2(13, 13)  # 點不要壓在木框上
