@@ -57,6 +57,7 @@ var state := "play"  # play / won / lost
 var night := false
 var day := 1
 var clock := 0.0
+var endless := false  # 無盡模式 (提議中): 撐過最後一晚也不過關, 一直打到戰車被攻破; 每局開始時 game.gd 設定
 var late := false  # 頭目局最後一晚時鐘走完了、頭目還活著 (加時): 之後頭目一死就天亮, 不等下一次每 5 秒的檢查
 var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
 var bet := 0  # D-056 提議中: 今晚加碼幾級 (logic/bet.gd)
@@ -407,7 +408,7 @@ func dusk() -> void:
 	elite_done = false
 	fill_cd = 0.0
 	events_done = []
-	if boss_run and day >= D.NIGHTS_TO_WIN:
+	if boss_run and day == D.NIGHTS_TO_WIN:  # 無盡模式第 6 晚以後不再出頭目
 		Enemies.add(self, boss_kind, beast + Trig.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("boss")
 
@@ -425,9 +426,11 @@ func dawn() -> void:
 			clock = 5.0
 			late = true
 			return
-		Towers.calm(self)
-		state = "won"
-		return
+		if not endless:
+			Towers.calm(self)
+			state = "won"
+			return
+		late = false
 	Towers.calm(self)
 	night = false
 	day += 1

@@ -127,6 +127,10 @@ static func boss_kind(progress: Dictionary, every := D.BOSS_EVERY) -> String:  #
 	return D.BOSSES[(int(progress.runs) / every) % D.BOSSES.size()]
 
 
+static func has_endless(progress: Dictionary) -> bool:  # 無盡模式 (提議中): 過關一次後開放
+	return progress.get("wins", 0) > 0
+
+
 static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要先過關一次
 	return D.MAPS[m].after == "" or progress.wins > 0
 

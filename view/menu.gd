@@ -826,7 +826,7 @@ func show_result() -> void:
 	title.add_theme_color_override("font_color", tone)
 	title.add_theme_font_size_override("font_size", UI.HUGE)
 	p.get_child(1).color = tone
-	var sub := text("戰車撐過了 %d 個夜晚，天亮了" % D.NIGHTS_TO_WIN if won else "倒在第 %d %s，離過關還差 %d 晚" % [sim.day, "晚" if sim.night else "天的白天", D.NIGHTS_TO_WIN - days], UI.TEXT)
+	var sub := text("無盡模式：撐過了 %d 個夜晚" % days if sim.endless else "戰車撐過了 %d 個夜晚，天亮了" % D.NIGHTS_TO_WIN if won else "倒在第 %d %s，離過關還差 %d 晚" % [sim.day, "晚" if sim.night else "天的白天", D.NIGHTS_TO_WIN - days], UI.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", UI.INK if won else UI.DIM)
 	p.add_child(sub)
@@ -839,7 +839,7 @@ func show_result() -> void:
 	var stats := HBoxContainer.new()
 	stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	stats.add_theme_constant_override("separation", 12)
-	for part: Array in [["%d / %d" % [days, D.NIGHTS_TO_WIN], "撐過幾天"], [str(sim.kills), "擊殺"], ["Lv %d" % sim.level, "英雄等級"]]:
+	for part: Array in [[str(days) if sim.endless else "%d / %d" % [days, D.NIGHTS_TO_WIN], "撐過幾天"], [str(sim.kills), "擊殺"], ["Lv %d" % sim.level, "英雄等級"]]:
 		var cell := PanelContainer.new()
 		cell.add_theme_stylebox_override("panel", UI.flat(Color("1d1826"), UI.LINE, 12.0))
 		cell.custom_minimum_size.x = 150
@@ -1340,3 +1340,12 @@ func fill_difficulty() -> void:
 		explain(b, "難度", D.DIFFICULTIES[d].note if open else D.DIFFICULTIES[d].note + "\n" + b.tooltip_text)
 		if refocus and g.progress.difficulty == d:
 			b.grab_focus()
+	var open_endless: bool = Meta.has_endless(g.progress)
+	var on: bool = g.progress.get("endless", false) == true
+	var e := option(diff_row, "無盡" if open_endless else "無盡 未開放", on and open_endless, 120, func() -> void:
+		g.toggle_endless()
+		fill_gate_note()
+		fill_difficulty())
+	e.disabled = not open_endless
+	e.tooltip_text = "撐過第 %d 晚也不結束，一直打到戰車被攻破" % D.NIGHTS_TO_WIN if open_endless else "任何難度過關一次後開放"
+	explain(e, "難度", e.tooltip_text)

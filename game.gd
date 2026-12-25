@@ -89,7 +89,7 @@ const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}}  # wood、stone、build: D-025 提議中; codex: 圖鑑
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}, "endless": false}  # endless: 無盡模式開關 (提議中); wood、stone、build: D-025 提議中; codex: 圖鑑
 const HITSTOP := {"elite": 0.08, "boss": 0.3, "down": 0.12}  # 打擊感: 精英死、頭目死、英雄倒下時遊戲放慢幾幀 (秒)
 const HITSTOP_SPEED := 0.1  # 放慢時遊戲時間走多快
 var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面震動」也一起關
@@ -196,6 +196,7 @@ func start_run() -> void:
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
 		sim.begin_route(D.MAPS.keys().filter(func(m: String) -> bool: return Meta.has_map(progress, m)))
 	sim.boss_kind = Meta.boss_kind(progress, 1 if routed else D.BOSS_EVERY)  # 路線每局都有頭目: 每局換一隻
+	sim.endless = not routed and progress.get("endless", false) == true and Meta.has_endless(progress)  # D-048 提議中; 遠征路線有終點, 不接無盡
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
@@ -264,6 +265,12 @@ func choose_difficulty(d: String) -> void:
 		save_progress()
 
 
+func toggle_endless() -> void:  # 城門: 無盡模式開關 (提議中)
+	if Meta.has_endless(progress):
+		progress.endless = not progress.get("endless", false)
+		save_progress()
+
+
 func choose_hero(h: String) -> void:  # 城門選英雄, 沒解鎖就先花獸骨解鎖
 	if not Meta.has_hero(progress, h) and not Meta.unlock_hero(progress, h):
 		return
@@ -326,6 +333,7 @@ func load_progress() -> void:
 		progress.difficulty = level if D.DIFFICULTIES.has(level) and Meta.has_difficulty(progress, level) else "普通"
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
 		progress.map = map_name if D.MAPS.has(map_name) and Meta.has_map(progress, map_name) else D.MAP
+		progress.endless = cfg.get_value("meta", "endless", false) == true
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		progress.achieved = cfg.get_value("meta", "achieved", [])
 		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
@@ -430,6 +438,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "codex", progress.codex)
 	cfg.set_value("meta", "best", progress.best)
 	cfg.set_value("meta", "maps", progress.maps)
+	cfg.set_value("meta", "endless", progress.get("endless", false))
 	Achieve.note(progress)  # 局外買東西、解鎖英雄也可能做到成就; 成就上線前的舊存檔第一次存檔時補上 (都不寫在結算畫面)
 	cfg.set_value("meta", "achieved", progress.achieved)
 	cfg.set_value("meta", "records", progress.get("records", []))

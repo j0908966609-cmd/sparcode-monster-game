@@ -308,7 +308,7 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 	UI.label(c, top.position + Vector2(48, 31), title, UI.TEXT, color)
 	UI.label(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
 	# 一格一天: 過完的整格亮, 現在這格白天的部分填到現在、天黑後接著填夜晚的顏色
-	var days := D.NIGHTS_TO_WIN
+	var days := maxi(D.NIGHTS_TO_WIN, sim.day)  # 無盡模式 (提議中) 過了第 5 天, 一天多一格
 	var whole := D.DAY_LEN + D.NIGHT_LEN
 	var w := (top.size.x - 20.0 - 4.0 * (days - 1)) / days
 	for i in days:

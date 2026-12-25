@@ -189,6 +189,16 @@ func _initialize() -> void:
 	check(is_equal_approx(duo.beast_max, solo_hp * (1.0 + Sim.PARTY_BEAST)) and duo.beast_hp == duo.beast_max, "2 人時戰車血量變多 (%.0f → %.0f)" % [solo_hp, duo.beast_max])
 	check(duo.crystals.size() > solo_start * 1.3, "2 人開局那一段的晶簇也比較多 (%d → %d)" % [solo_start, duo.crystals.size()])
 
+	# 無盡模式 (提議中): 撐過最後一晚不過關, 接著第 6 天; 一般模式照樣過關
+	for endless in [false, true]:
+		var e := fresh()
+		e.endless = endless
+		e.day = D.NIGHTS_TO_WIN
+		e.night = true
+		e.dawn()
+		check(e.state == ("play" if endless else "won") and e.day == (D.NIGHTS_TO_WIN + 1 if endless else D.NIGHTS_TO_WIN), "%s撐過第 %d 晚: %s" % ["無盡模式" if endless else "一般模式", D.NIGHTS_TO_WIN, "接著下一天" if endless else "過關"])
+	check(not Meta.has_endless(Meta.clean({})) and Meta.has_endless(Meta.clean({"wins": 1})), "無盡模式過關一次後才開放")
+
 	# 蓋塔與升級
 	s = fresh()
 	s.hero = s.slot_pos(0)
