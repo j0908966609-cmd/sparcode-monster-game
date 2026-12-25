@@ -181,7 +181,7 @@ static func lamps(g: Game) -> void:
 		sim.swap(who)
 	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 	for v: Vector2 in sim.vents:
-		g.stage.lamp(v, 10.0, D.VENT_REACH * (3.2 if vent == "on" else 2.2), 1.2 if vent == "on" else 0.75 if vent == "warn" else 0.45, Night.VENT_TINT)
+		g.stage.lamp(v, 40.0 if vent == "on" else 10.0, D.VENT_REACH * (4.4 if vent == "on" else 2.2), 2.6 if vent == "on" else 0.75 if vent == "warn" else 0.45, Night.VENT_TINT)
 	for c in sim.crystals:
 		if not c.has("kind"):
 			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
