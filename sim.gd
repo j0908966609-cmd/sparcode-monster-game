@@ -64,6 +64,7 @@ var beast_hp := 0.0
 var beast_max := 0.0
 var stored := 0  # 巨獸身上的養分
 var slots := D.BASE_SLOTS  # 能蓋塔的格子數 (戰車等級, logic/meta.gd 的 wagon)
+var ride := 0.0  # 這一步戰車往前走了多少 (站在車上的人跟著走, logic/deck.gd)
 var wagon_lv := 0  # 戰車等級 (0 = Lv1): 塔位畫在哪、車身多長 (D.WAGON_SLOTS、D.WAGON_BODY)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
 var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
@@ -281,8 +282,9 @@ func step(delta: float, move: Vector2) -> void:
 	if paused():
 		return
 	tick_clock(delta)
-	if not night and rest <= 0.0:  # 休整時戰車停著
-		beast.x += D.BEAST_PACE * delta
+	ride = D.BEAST_PACE * delta if not night and rest <= 0.0 else 0.0  # 休整時戰車停著
+	if ride > 0.0:
+		beast.x += ride
 		Gather.grow_ahead(self)
 	Terrain.grow(self)
 	Terrain.burn(self, delta)

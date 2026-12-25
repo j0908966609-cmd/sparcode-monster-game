@@ -251,10 +251,9 @@ func beast_box() -> Rect2:
 	return Rect2(corner.x + SPLIT - AREA.position.x, corner.y, AREA.end.x - SPLIT, AREA.size.y)
 
 
-# 站在甲板上的東西離地多高 (feet: 腳底的世界座標)
+# 站在甲板、樓梯上的東西離地多高 (feet: 腳底的世界座標)
 static func deck(sim: Object, feet: Vector2) -> float:
-	var r: Rect2 = preload("res://data.gd").WAGON_BODY[sim.wagon_lv]
-	return DECK if Rect2(r.position.x, GROUND - DECK - 62.0, r.size.x, 100.0).has_point(feet - sim.beast) else 0.0
+	return DECK * preload("res://logic/deck.gd").rise(sim, feet - sim.beast)
 
 
 # 貼戰車 (猛獁排前後, 由 Draw.depth 貼)

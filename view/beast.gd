@@ -91,6 +91,7 @@ static func draw(g: Game, now: float) -> void:
 		smoke = WAGON_SMOKE.map(func(p: Vector2) -> Vector2: return Vector2(FRONT - (FRONT - p.x) * long, p.y))
 		Units.oval(g, b + Vector2(FRONT - (FRONT - 24.0) * long, 112), 215.0 * long, 40.0, Color(0, 0, 0, 0.25))
 		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
+		stairs(g, b + Vector2(0, body))
 		cart(g, b + Vector2(0, body), now, walking)
 	else:
 		Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
@@ -133,6 +134,15 @@ static func draw(g: Game, now: float) -> void:
 	slots(g, now, Vector2(0, body), art)
 	smoking(g, now, hurt, smoke[1] + Vector2(0, body))
 	health(g, now, hurt)
+
+
+# 沒開 2.5D 時的樓梯 (D-055 提議中): 從小方塊戰車的圖剪樓梯那一塊貼上來, 位置和 logic/deck.gd 一樣
+static func stairs(g: Game, at: Vector2) -> void:
+	var name := "wagon%d" % (g.sim.wagon_lv + 1)
+	var from: Vector2 = Draw.Stage.Actor.MODELS.get_meta(name).at  # 圖的左上角在哪 (方塊)
+	var box := Rect2(D.WAGON_STAIRS[g.sim.wagon_lv] - 21.0, 36.0, 42.0, 134.0)
+	var part := Rect2(((box.position - Vector2(0, Draw.Stage.Actor.GROUND)) / 2.0 - from).floor(), box.size / 2.0)
+	g.draw_texture_rect_region(Draw.Stage.Actor.TEX[name][0], Rect2((from + part.position) * 2.0 + Vector2(0, Draw.Stage.Actor.GROUND) + at.round(), box.size), part)
 
 
 # 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)

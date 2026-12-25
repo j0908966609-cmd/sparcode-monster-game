@@ -96,6 +96,7 @@ const WAVE_GROWTH := 3  # D-044 提議中: 原本 4 (第 3 晚每波 41 隻 → 
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 # 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (車頭都對齊馬車, 小車往後短), 加上車頭的馬車 (D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT、CART_AT)
 const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
+const WAGON_STAIRS: Array[float] = [123.0, 97.0, 15.0, -17.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
 const CART_BODY := Rect2(250, 5, 290, 120)
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)

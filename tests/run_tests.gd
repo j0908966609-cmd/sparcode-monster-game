@@ -13,6 +13,8 @@ const Levelup := preload("res://logic/levelup.gd")
 const Pad := preload("res://logic/pad.gd")
 const SaveDir := preload("res://logic/save_dir.gd")
 const Perf := preload("res://view/perf.gd")
+const Bot := preload("res://tests/bot.gd")
+const Deck := preload("res://logic/deck.gd")
 
 var failed := 0
 
@@ -56,6 +58,7 @@ func bot_move(s: Sim) -> Vector2:
 				break
 		if s.slot_near_hero() >= 0:
 			s.build("箭塔" if s.towers.size() % 2 == 0 else "砲塔")
+	goal = Bot.way(s, goal)
 	return s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 
 
@@ -1725,6 +1728,7 @@ func _initialize() -> void:
 	night_and_terrain_tests()
 	party_pull_tests()
 	mutation_guard_tests()
+	deck_tests()
 	trig_tests()
 	route_tests()
 	check_same_as_before()
@@ -3134,6 +3138,59 @@ func night_and_terrain_tests() -> void:
 		Terrain.grow(s)
 		var far: float = s.mud_x if map_name == "黑潮沼澤" else s.vent_x
 		check(far >= s.hero.x + Terrain.GROW_PAST, "%s: 英雄跑在前面 1200 時, 地形已經長到他前方 %d 以外 (長到 %.0f)" % [map_name, int(Terrain.GROW_PAST), far - s.hero.x])
+
+
+# D-055 提議中: 戰車車身擋人, 從樓梯上下
+func deck_tests() -> void:
+	for lv in D.WAGON_BODY.size():
+		var s := fresh()
+		s.wagon_lv = lv
+		s.slots = D.WAGON_SLOTS[lv].size()
+		s.hero_speed = 420.0
+		var lane: float = D.WAGON_STAIRS[lv]
+		var side: float = lane + (60.0 if lane < 100.0 else -60.0)
+		for from: Vector2 in [Vector2(side, 220), Vector2(side, -220), Vector2(-420, 40), Vector2(330, 40)]:  # 四邊直直走都進不去
+			s.hero = s.beast + from
+			var dir := Vector2(0, -signf(from.y)) if absf(from.x) < 300.0 else Vector2(-signf(from.x), 0)
+			var in_body := false
+			for i in 40:
+				s.hero = Deck.walk(s, dir * s.hero_speed * 0.05)
+				in_body = in_body or not Deck.can_stand(s, s.hero + Deck.FEET - s.beast) or Deck.deck(s).has_point(s.hero + Deck.FEET - s.beast)
+			check(not in_body, "戰車 Lv%d: 從 %s 直走被車身擋住" % [lv + 1, from])
+		for from: float in [220.0, -220.0]:
+			s.hero = s.beast + Vector2(lane + 25.0, from)
+			for i in 14:
+				s.hero = Deck.walk(s, Vector2(0, -signf(from)) * 210.0 * 0.05)
+			for i in 30:
+				if Deck.deck(s).has_point(s.hero + Deck.FEET - s.beast):
+					break
+				s.hero = Deck.walk(s, Vector2(0, -signf(from)) * 210.0 * 0.05)
+			check(Deck.deck(s).has_point(s.hero + Deck.FEET - s.beast) and Deck.rise(s, s.hero + Deck.FEET - s.beast) == 1.0, "戰車 Lv%d: 對著樓梯走 (偏一點也行) 就上車" % (lv + 1))
+		for i in s.slots:  # 每一格塔位都走得到, 也下得來
+			s.hero = s.beast + Vector2(-420 if i % 2 else 330, 200 if i % 3 else -200)
+			for k in 200:
+				if s.slot_near_hero() == i:
+					break
+				s.hero = Deck.walk(s, s.hero.direction_to(Bot.way(s, s.slot_pos(i))) * 210.0 * 0.05)
+			check(s.slot_near_hero() == i, "戰車 Lv%d: 從地面走得到第 %d 格塔位" % [lv + 1, i])
+			var out := s.beast + Vector2(-420, -200 if i % 2 else 200)
+			for k in 200:
+				s.hero = Deck.walk(s, s.hero.direction_to(Bot.way(s, out)) * 210.0 * 0.05)
+			check(s.hero.distance_to(out) < 20.0, "戰車 Lv%d: 從第 %d 格塔位下得了車" % [lv + 1, i])
+	var r := fresh()
+	r.hero = r.slot_pos(1)
+	var gap := r.hero - r.beast
+	r.crystals.clear()
+	for i in 20:
+		r.step(0.05, Vector2.ZERO)
+	check(r.beast.x > 10.0 and (r.hero - r.beast).distance_to(gap) < 0.01, "站在車上跟著戰車走")
+	r.hero = r.beast + Vector2(D.WAGON_BODY[0].end.x + 8.0, 40.0)
+	for i in 40:
+		r.step(0.05, Vector2.ZERO)
+	check(Deck.can_stand(r, r.hero + Deck.FEET - r.beast) and not Deck.aboard(r, r.hero + Deck.FEET - r.beast), "站在車頭前面會被車推著走, 不會卡進車裡")
+	r.hero = r.beast + Vector2(60, 80)
+	HeroRules.move(r, 0.01, Vector2.ZERO)
+	check(Deck.can_stand(r, r.hero + Deck.FEET - r.beast), "出現在車身裡的人會移到旁邊")
 
 
 # 突變測試 (r5) 補的檢查: 每一條都對應一個「把規則改壞了, 原本的測試卻照樣通過」的改法

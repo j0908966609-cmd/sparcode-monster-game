@@ -585,7 +585,7 @@ const WORDS := {
 	"走到綠色晶簇旁邊，會自己敲碎它": "Walk up to a green crystal to break it",
 	"身上養分": "Carried essence",
 	"把養分帶回戰車旁邊，會自動存起來": "Bring essence back to the wagon to store it",
-	"養分夠了：走到戰車上的方格，按 1～6 蓋塔": "Enough essence: step on a wagon slot and press 1-6 to build",
+	"養分夠了：走樓梯上戰車，在方格按 1～6 蓋塔": "Enough essence: climb the wagon stairs, step on a slot and press 1-6 to build",
 	"待在戰車附近，塔和配對的武器都會變強": "Stay near the wagon: towers and matching weapons get stronger",
 	"每次升級選一張卡：拿新的，或把手上的變強": "Pick a card each level: a new one, or power up one you have",
 	"多人升級": "Multiplayer level up",

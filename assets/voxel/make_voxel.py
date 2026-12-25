@@ -290,7 +290,7 @@ def wheels(lv):
 
 def wagon(lv):
     x0, x1 = SPAN[lv]
-    m = Model(x1 - x0 + 44, DECK + 26, 76, x0 - 4, -38); x, y, z = m.x, m.y, m.z; az = np.abs(z)
+    m = Model(x1 - x0 + 44, DECK + 26, 86, x0 - 4, -38); x, y, z = m.x, m.y, m.z; az = np.abs(z)
     deck, side, rail = LOOK[lv]; DK = DECK; L = x1
     box = lambda a, b, c, d, e, f: (x >= a) & (x <= b) & (y >= c) & (y <= d) & (z >= e) & (z <= f)
     m.put(box(x0 + 4, L - 4, 16, DK - 3, -27, 27), wood(x, y, 7, side, 1, 60))
@@ -317,9 +317,19 @@ def wagon(lv):
         f = (np.abs(x - px) <= 7) & (y >= 10 + np.abs(np.abs(x - px) - 3.5) * .9) & (y <= DK - 4) & (z >= 30) & (z <= 31)
         m.put(f, np.where((np.abs(np.abs(x - px) - 6) < .6)[..., None], hx('d9a441'), np.where((np.mod(x, 5) < 2)[..., None], hx('8e2f35'), hx('a83a3c'))))
         m.put(f & (np.abs(x - px) + np.abs(y - 24) < 4.6) & (np.abs(x - px) + np.abs(y - 24) > 1.6), hx('e8bd5c'))
-    lad = (z >= 33) & (z <= 34) & (y >= 2) & (y <= DK + 1)
-    m.put(lad & ((np.abs(x - mid + 7) < 1.1) | (np.abs(x - mid - 7) < 1.1)), hx(rail[1])); m.put(lad & (np.abs(x - mid) < 6.5) & (np.mod(y, 6) < 2), hx(rail[0]))
-    m.occ[(np.abs(x - mid) < 7) & (y > DK) & (z > 27)] = False  # 欄杆在梯子那裡開一個口
+    m.occ[(np.abs(x - mid) < 9) & (y > DK) & (az > 27)] = False  # 欄杆在樓梯那裡開口 (後面也有一把)
+    m.occ[(np.abs(x - mid) < 9) & (az > 32)] = False; m.put(box(mid - 8, mid + 8, DK - 2, DK, -32, 32), wood(x, z, 7, deck, 2))
+    top = lambda k: DK - (k - 32) * DK / 13.  # 樓梯往前多遠的地方有多高; 踩到地的位置和 logic/deck.gd 的 FOOT 一樣
+    lad = (z >= 33) & (z <= 45)
+    for k in range(6):  # 踏板: 上面亮、前面暗, 一階一階看得出來
+        a = 33 + k * 2; t = round(top(a + 1))
+        m.put((np.abs(x - mid) <= 8) & (z >= a) & (z <= a + 1) & (y >= max(t - 5, 0)) & (y <= t), np.where((y >= t - 1)[..., None], hx(rail[1]), hx(side[2])))
+    side_ = lad & (np.abs(np.abs(x - mid) - 9) < 1.1)
+    m.put(side_ & (np.abs(y - top(z)) < 4) & (y >= 0), hx(rail[2]))  # 兩邊的斜板
+    for a, t in ((34, 12), (44, 11)):  # 扶手的柱子
+        m.put((np.abs(np.abs(x - mid) - 9) < 1.1) & (z >= a) & (z <= a + 1) & (y >= max(top(a) - 3, 0)) & (y <= top(a) + t), hx(rail[1]))
+    m.put(side_ & (np.abs(y - top(z) - 11) < 2) & (z >= 34), hx(rail[0]))
+    m.put((np.abs(np.abs(x - mid) - 9) < 1.1) & (z >= -35) & (z <= -33) & (y >= 2) & (y <= DK + 12), hx(rail[1]))  # 後面的梯子: 只看得到上面露出來的兩根
     for c in cx: m.put((np.hypot(x - c, y - 19) < 3) & (az < 32), hx('4b3a34'))
     for s in (1, -1): m.put((np.abs(z * s - (21 - 19 * (x - L) / 18.)) < 2.2) & (x >= L) & (x <= L + 18) & (y >= 20) & (y <= 23), hx(rail[0]))  # 拉桿
     m.put(box(L + 14, L + 30, 20, 24, -2, 2), wood(x, y, 9, rail, 8)); m.put(box(L + 26, L + 30, 18, 26, -4, 4), iron)
