@@ -331,6 +331,22 @@ func light_checks() -> void:
 		return range(90).map(func(k: int) -> float: return Art.wind(g, [0.0, Vector2.ZERO, {"sheet": sheet, "frame": Vector2i(48, 64)}, Color.WHITE, Callable()], k * 0.1)).max()
 	var calm: bool = g.settings.calm
 	g.settings.calm = false
+	var wade := load("res://view/wade.gd")
+	var ground := load("res://view/ground.gd")
+	if not ground.river_img.is_empty():  # 踩水: 要有水的地圖才量得到
+		var mid: float = ground.river_at(s.hero.x)[1]
+		var wet := Vector2.INF
+		for y in range(200, 620, 10):
+			for x in range(-200, 201, 10):
+				if wet == Vector2.INF and wade.deep(Vector2(mid + x, ground.last_road + y)) == 1.0:
+					wet = Vector2(mid + x, ground.last_road + y)
+		check(wet != Vector2.INF, "踩水: 河中間是深的")
+		check(wade.deep(Vector2(mid, ground.last_road)) == 0.0, "踩水: 橋上不算水")
+		wade.sunk.clear()
+		check(wade.sink(g, "t", wet, 20.0, 0.0, 1.0) == 20.0 and wade.waves.size() > 0, "踩水: 深的地方下半身沉下去, 留一圈波紋")
+		check(wade.sink(g, "t", Vector2(mid, ground.last_road), 20.0, 0.0, 1.0) == 0.0 and not wade.sunk.has("t"), "踩水: 上岸就全身露出來")
+	else:
+		print("踩水: 這張地圖沒有水, 沒量")
 	check(lean.call("v2_tree_m") >= 1.0 and lean.call("v2_stump_tree_m") == 0.0, "2.5D 的風: 樹會被推, 樹樁不會")
 	g.settings.calm = true
 	check(lean.call("v2_tree_m") == 0.0, "開了「減少閃光」: 樹不跟著風動")

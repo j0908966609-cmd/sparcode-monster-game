@@ -8,6 +8,7 @@ const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Enemies := preload("res://logic/enemies.gd")
+const Wade := preload("res://view/wade.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
 const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
@@ -318,14 +319,18 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			show = t * (2.0 - t)
 			lift = 0.0
 			oval(g, feet, size * (0.8 + t), size * (0.3 + 0.3 * t), Color(0.42, 0.32, 0.2, 0.5 * (1.0 - t)))
+	var under := 0.0 if ghost or kind == "飛蝠" else Wade.sink(g, e.get_instance_id(), feet, minf(Wade.HERO, px * 0.32), now, frame_dt)
+	if under > 0.0:  # 踩在水裡: 只畫水面以上
+		lift = 0.0
+		show = minf(show, 1.0 - under / h)
 	if ghost:
 		pass
 	elif Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
 		var fly := kind == "飛蝠"  # 飛蝠: 圖不動 (打得到的位置就在圖上), 只有影子照飛得更高算, 離身體遠一點才看得出在飛
-		if not fly:
+		if not fly and under <= 0.0:
 			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
-		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift + (FLY_HIGH if fly else 0.0))
-	else:
+		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift + (FLY_HIGH if fly else 0.0), false, false, false, 0.0, show)
+	elif under <= 0.0:
 		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
 	if ghost:
@@ -347,6 +352,8 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		var near := p.distance_to(goal)
 		if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
 			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show, f)
+	if under > 0.0:
+		Wade.line(g, feet, size * 1.6)
 	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
 		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
 		g.fx.dot(g, bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
@@ -419,7 +426,10 @@ static func hero(g: Game) -> void:
 	hero_walk[who] = move_toward(hero_walk[who], 1.0 if moved > 0.01 else 0.0, frame_dt * 8.0)
 	var walk: float = hero_walk[who]
 	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
-	if Draw.Stage.live != null:
+	var under := Wade.sink(g, who, p + Vector2(0, 16), Wade.HERO, now, frame_dt, true)
+	if under > 0.0:  # 踩在水裡: 沒有影子, 也不跳
+		hop = 0.0
+	elif Draw.Stage.live != null:
 		oval(g, p + Vector2(0, 16), 12.0 - hop * 0.6, 4.5 - hop * 0.2, Color(0, 0, 0, 0.16))
 	else:
 		oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
@@ -432,17 +442,20 @@ static func hero(g: Game) -> void:
 	if not img.is_empty():
 		var size := Sprites.dims(img)
 		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
+		var show := 1.0 - under / size.y
 		var steps: int = img.get("frames", 6) - 2  # 走路有幾格: 頭尾是站和倒地 (12/15 八格版 10 格: 走 1-8 格)
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		if Draw.Stage.live != null:
-			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y), size), g.face_left, f, hop + Draw.Stage.Actor.deck(sim, p + Vector2(0, 16)), true)
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), g.face_left, f, hop + Draw.Stage.Actor.deck(sim, p + Vector2(0, 16)), true, false, false, 0.0, show)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
-		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, HERO_RIM, 2.0, 1.0, f)
-		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
+		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, HERO_RIM, 2.0, show, f)
+		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, show, f)
 		g.draw_set_transform(Vector2.ZERO)
+		if under > 0.0:
+			Wade.line(g, p + Vector2(0, 16), 24.0)
 		if dark > LANTERN_DARK:
-			lantern(g, p + Vector2(-12.0 if g.face_left else 12.0, 6.0 - hop), hero_step[who] * walk, (dark - LANTERN_DARK) / (1.0 - LANTERN_DARK))
+			lantern(g, p + Vector2(-12.0 if g.face_left else 12.0, 6.0 - hop + under * 0.5), hero_step[who] * walk, (dark - LANTERN_DARK) / (1.0 - LANTERN_DARK))
 	else:
 		var color: Color = Color("ff5a5a") if hurt else Draw.HERO_COLORS[sim.hero_kind]  # 佔位: 之後換英雄美術
 		g.draw_circle(p + Vector2(0, -hop), 15, color)

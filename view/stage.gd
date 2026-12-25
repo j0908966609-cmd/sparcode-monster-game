@@ -605,13 +605,14 @@ func begin(views: Array[Vector2], size: Vector2, zoom: float) -> void:
 
 
 # 照對照表的一格圖放板子, rect 是它畫在世界上的方框。圖下面留白的幾排去掉, 影子才會從腳底開始
-func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false, bright := false, thick := false, lean := 0.0) -> void:
+func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false, bright := false, thick := false, lean := 0.0, show := 1.0) -> void:  # show: 只有上面這麼多露出來 (從地裡冒出來、踩在水裡)
 	var tex: Texture2D = Sprites.textures.get(img.get("sheet", ""))
 	if tex == null:
 		return
 	var src := Sprites.region(img, f)
+	src.size.y *= show
 	var k := rect.size.y / src.size.y
-	var gap := blank(img)
+	var gap := blank(img) if show >= 1.0 else 0
 	src.size.y -= gap
 	rect.size.y -= gap * k
 	cast(tex, src, rect, flip != img.get("faces_left", false), up, person, bright, false, lean)
