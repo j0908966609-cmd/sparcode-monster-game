@@ -61,6 +61,8 @@ const WORDS := {
 	"角獸王": "Horn King",
 	"深淵母巢": "Abyss Brood",
 	"酸霧女王": "Acid Queen",
+	"空王": "Hollow King",
+	"舊王座": "Old Throne",
 	"角獸": "Horn Beast",
 	"竊食蟲": "Thief Bug",
 	"爆囊蟲": "Blister Bug",
@@ -715,6 +717,19 @@ const WORDS := {
 	"兩把進化武器再開一個寶箱，會合成一格。": "Two evolved weapons and one more chest: they fuse into one slot.",
 	"合體過：": "Fused: ",
 	" 等 %d 種": " and more (%d)",
+	"最終頭目。血越少，換一種打法。": "Final boss. Fights differently as its health drops.",
+	"那一夜沒有逃走的先王。王冠碎了，他還坐在王座上等天亮。": "The old king who never fled. His crown broke, and he still sits waiting for dawn.",
+	"拿回一塊王冠碎片（%d／%d）": "Crown shard recovered (%d/%d)",
+	"王冠碎片 %d／%d：每條遠征路線的頭目都守著一塊": "Crown shards %d/%d: each expedition boss guards one",
+	"王冠拼好了：遠征路線的盡頭是舊王座": "The crown is whole: the expedition now ends at the Old Throne",
+	"黑潮退了，其他地方還有人等著被救": "The tide has fallen back. Others still wait to be saved",
+	"空王倒下，黑潮從王座上退去。": "The Hollow King falls, and the tide drains from the throne.",
+	"原來他沒有逃走。他守著王座，守到忘了自己是誰。": "He never fled. He guarded the throne until he forgot who he was.",
+	"王冠放回他手裡，天就亮了。": "The crown is laid in his hands, and dawn comes.",
+	"那天早上，王城第一次沒有聽見怪的聲音。": "That morning, for the first time, the city heard no monsters.",
+	"回到家的人：": "Home again: ",
+	"其他地方還有黑潮。戰車明天照樣出城。": "The tide still holds other lands. Tomorrow the wagon rolls out again.",
+	"按任意鍵繼續": "Press any key to continue",
 }
 # 合體武器的名字 (和 data.gd 的 FUSE_NAME 同一個順序、同一種拼法)
 const FUSE := {

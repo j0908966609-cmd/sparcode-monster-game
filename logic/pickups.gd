@@ -59,7 +59,7 @@ static func use(s: Sim, kind: String) -> void:
 				if e.pos.distance_to(s.hero) < D.FREEZE_REACH:
 					if Enemies.is_boss(e.kind):
 						Enemies.apply_slow(e, D.FREEZE_TIME, 0.5)
-						if e.kind == D.BOSS:
+						if e.kind == D.BOSS or e.kind == D.LAST_BOSS:
 							Enemies.hold_rush(e, D.FREEZE_TIME)
 					else:
 						e.freeze = maxf(e.freeze, D.FREEZE_TIME)  # 已經停得比較久的 (例如震地錘) 不會被縮短

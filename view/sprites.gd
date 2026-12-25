@@ -69,6 +69,7 @@ const SHEETS := {
 	"v2_boss_hornking": "res://assets/v2/boss_hornking.png",
 	"v2_boss_broodmother": "res://assets/v2/boss_broodmother.png",
 	"v2_boss_acidqueen": "res://assets/v2/boss_acidqueen.png",
+	"v2_boss_hollowking": "res://assets/v2/boss_hollowking.png",  # 暫用: 角獸王換顏色, 等 Codex 的圖 (codex_prompts_story_bosses_2026-12-26.md)
 	"v2_hand_lantern": "res://assets/v2/hand_lantern.png",  # 12/15 晚上英雄手提的油燈, 4 格火焰
 	"v2_tower_arrow": "res://assets/v2/tower_arrow.png",
 	"v2_tower_arrow_evo": "res://assets/v2/tower_arrow_evo.png",
