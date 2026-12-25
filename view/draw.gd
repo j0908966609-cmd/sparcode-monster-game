@@ -84,7 +84,7 @@ static func world(g: Game) -> void:
 		for t: Array in tall.values():
 			var fire: Array = FIRES.get(t[2].get("sheet", ""), [])
 			var sheet: String = t[2].get("sheet", "")
-			g.stage.cast_img(t[2], box_of(t[2], t[1]), false, 0, 0.0, false, FIRES.has(sheet), sheet.contains("tree"))
+			g.stage.cast_img(t[2], box_of(t[2], t[1]), false, 0, 0.0, false, FIRES.has(sheet), sheet.contains("tree"), wind(g, t, now))
 			if not fire.is_empty() and Night.dark_now > 0.0:
 				g.stage.flame(Vector2(t[1].x, t[0] - fire[0]), 40.0, FLAME)
 				g.stage.lamp(Vector2(t[1].x, t[0] + 2.0), fire[0], fire[1], fire[2], FLAME)
@@ -189,6 +189,8 @@ static func lamps(g: Game) -> void:
 		g.stage.lamp(at + Vector2(0, 26), 20.0, 120.0, 0.85, CHEST_LIGHT)
 	for item in sim.pickups:
 		g.stage.lamp(item.pos + Vector2(0, 24), 18.0, 80.0, 0.8, PICKUP_LIGHT)
+	for z in sim.zones:  # 毒池自己發綠光, 快消失時跟著淡掉
+		g.stage.lamp(z.pos, 24.0, z.r * 2.4, 0.65 * minf(z.t, 1.0), POISON_LIGHT)
 	for f: Array in Night.flashes_of(g.fx).slice(0, Night.FLASHES):  # 閃光放最後: 燈的名額滿了, 少的是閃光, 不是火裂縫
 		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
 	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
@@ -197,6 +199,7 @@ static func lamps(g: Game) -> void:
 
 
 const CHEST_LIGHT := Color(1.0, 0.82, 0.4)
+const POISON_LIGHT := Color(0.5, 1.0, 0.35)
 const PICKUP_LIGHT := Color(1.0, 0.95, 0.85)
 const SHOT_LIGHT := {"冰霜塔": Color(0.45, 0.78, 1.0), "毒霧塔": Color(0.55, 1.0, 0.4), "雷塔": Color(0.55, 0.7, 1.0), "砲塔": Color(1.0, 0.6, 0.28)}
 
@@ -256,7 +259,7 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 		match o[1]:
 			0:
 				var t: Array = o[2]
-				put_tall(g, t, holes_for(box_of(t[2], t[1]), drawn))
+				put_tall(g, t, holes_for(box_of(t[2], t[1]), drawn), wind(g, t, now) if Stage.live != null else 0.0)
 			1:
 				Units.enemy(g, o[2], seen)
 			2:
@@ -299,11 +302,44 @@ static func holes_for(r: Rect2, heroes: Array[Vector2]) -> Array[Vector2]:
 
 
 # 畫一個高東西; holes: 被它擋住的英雄在哪裡, 每個英雄周圍挖一圈半透明 (一排一排照圖的像素畫, 圈的邊是一格一格的像素)
-static func put_tall(g: Game, t: Array, holes: Array[Vector2]) -> void:
-	see_through(g, t[2], t[1], t[3], holes)
+static func put_tall(g: Game, t: Array, holes: Array[Vector2], lean := 0.0) -> void:
+	if lean < 0.5:
+		see_through(g, t[2], t[1], t[3], holes)
+	else:
+		put_leaning(g, t, holes, lean)
 	var after: Callable = t[4]
 	if after.is_valid():
 		after.call()
+
+
+# 2.5D: 一陣風從左往右吹過, 樹冠往右推一兩格再回來; 樹幹不動。回傳最上面推幾格 (打光的板子用同一個數, view/stage.gd 的 sway)
+static func wind(g: Game, t: Array, now: float) -> float:
+	var sheet: String = t[2].get("sheet", "")
+	if not sheet.contains("tree") or sheet.contains("stump") or g.settings.calm:
+		return 0.0
+	var beat := fposmod(now * 0.11 - t[1].x * 0.00035 - t[1].y * 0.0001, 1.0) / 0.3  # 九秒一陣, 每陣不到三秒, 其他時候不動
+	return sin(beat * PI) * clampf(Sprites.region(t[2]).size.y / 55.0, 1.2, 2.4) if beat < 1.0 else 0.0
+
+
+static func put_leaning(g: Game, t: Array, holes: Array[Vector2], lean: float) -> void:
+	var img: Dictionary = t[2]
+	var tex: Texture2D = Sprites.textures[img.sheet]
+	var src := Sprites.region(img)
+	var r := box_of(img, t[1])
+	var k := r.size / src.size
+	var tint: Color = t[3] * img.get("tint", Color.WHITE)
+	var rows := src.size.y - Stage.blank(img)
+	var y := 0.0
+	for s in range(floori(lean + 0.5), -1, -1):  # 推 s 格的那幾排一起畫
+		var end := src.size.y if s == 0 else clampf(roundf(rows * (1.0 - (s - 0.5) / lean)), y, rows)
+		if end > y:
+			var from := Rect2(src.position + Vector2(0, y), Vector2(src.size.x, end - y))
+			var to := Rect2(r.position + Vector2(s, y) * k, from.size * k)
+			if holes.is_empty():
+				g.draw_texture_rect_region(tex, to, from, tint)
+			else:
+				punch(g, tex, from, to, tint, holes)
+		y = end
 
 
 static func see_through(g: Game, img: Dictionary, at: Vector2, tint: Color, holes: Array[Vector2]) -> void:

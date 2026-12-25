@@ -308,6 +308,15 @@ func light_checks() -> void:
 			if lights[i].distance_to(spot) < 2.0 and is_equal_approx(squash[i], Night.CRYSTAL_FLAT):
 				lit += 1
 				break
+	var Art := load("res://view/draw.gd")
+	var lean := func(sheet: String) -> float:
+		return range(90).map(func(k: int) -> float: return Art.wind(g, [0.0, Vector2.ZERO, {"sheet": sheet, "frame": Vector2i(48, 64)}, Color.WHITE, Callable()], k * 0.1)).max()
+	var calm: bool = g.settings.calm
+	g.settings.calm = false
+	check(lean.call("v2_tree_m") >= 1.0 and lean.call("v2_stump_tree_m") == 0.0, "2.5D 的風: 樹會被推, 樹樁不會")
+	g.settings.calm = true
+	check(lean.call("v2_tree_m") == 0.0, "開了「減少閃光」: 樹不跟著風動")
+	g.settings.calm = calm
 	if g.stage != null and g.stage.awake:  # 2.5D 開著 (有畫面時才會): 燈在 view/stage.gd
 		lit = 0
 		for c: Dictionary in s.crystals:

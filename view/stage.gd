@@ -97,6 +97,9 @@ const RELIEF := """
 uniform sampler2D tex : source_color, filter_nearest;
 varying flat vec4 cut;
 varying flat float self;
+varying flat float lean;
+// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
+vec2 sway(vec2 uv) { return uv - vec2(floor(lean * (1.0 - uv.y) + 0.5) / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
 float solid_at(vec2 uv) {
 	return uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ? 0.0 : step(0.5, texture(tex, cut.xy + uv * cut.zw).a);
 }
@@ -126,15 +129,17 @@ vec3 gem_at(vec2 uv) {
 void vertex() {
 	cut = INSTANCE_CUSTOM;
 	self = 1.0 - COLOR.a;
+	lean = COLOR.r;
 	at = VERTEX;
 	VERTEX += vec3(0.0, 0.11, 0.11);  // 往鏡頭靠一點 (畫面上位置不變): 不會被自己的影子蓋到
 }
 void fragment() {
-	vec4 c = texture(tex, cut.xy + UV * cut.zw);
-	if (c.a < 0.5) { discard; }
 	vec2 d = vec2(abs(dFdx(UV.x)), abs(dFdy(UV.y)));
-	vec2 n1 = edge(UV, d);
-	face = relief(UV, d, n1);
+	vec2 uv = sway(UV);
+	vec4 c = texture(tex, cut.xy + uv * cut.zw);
+	if (solid_at(uv) < 0.5) { discard; }
+	vec2 n1 = edge(uv, d);
+	face = relief(uv, d, n1);
 	wrap = 0.26;
 	ALBEDO = vec3(1.0);
 	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06) + lift;
@@ -161,12 +166,14 @@ uniform float soft = 0.0;  // 英雄的陰影淡一點: 走進樹影裡也找得
 void vertex() {
 	cut = INSTANCE_CUSTOM;
 	self = 1.0 - COLOR.a;
+	lean = COLOR.r;
 	VERTEX += vec3(0.0, 0.11, 0.11);
 }
 void fragment() {
-	if (self > 0.5 || texture(tex, cut.xy + UV * cut.zw).a < 0.5) { discard; }
 	vec2 d = vec2(abs(dFdx(UV.x)), abs(dFdy(UV.y)));
-	face = relief(UV, d, edge(UV, d));
+	vec2 uv = sway(UV);
+	if (self > 0.5 || solid_at(uv) < 0.5) { discard; }
+	face = relief(uv, d, edge(uv, d));
 	ALBEDO = vec3(1.0);
 }
 void light() {
@@ -194,13 +201,17 @@ const BOARD := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D tex : source_color, filter_nearest;
+uniform float windy = 1.0;  // 水裡的倒影 = 0: 不跟著風動 (凱昀 12/15: 水面不要一直動)
 varying flat vec4 cut;
-varying flat vec4 tint;
-void vertex() { cut = INSTANCE_CUSTOM; tint = COLOR; }
+varying flat float lean;
+// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
+vec2 sway(vec2 uv) { return uv - vec2(floor(lean * (1.0 - uv.y) + 0.5) / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
+void vertex() { cut = INSTANCE_CUSTOM; lean = COLOR.r * windy; }
 void fragment() {
-	vec4 c = texture(tex, cut.xy + UV * cut.zw);
-	if (c.a < 0.5) { discard; }
-	ALBEDO = c.rgb * tint.rgb;
+	vec2 uv = sway(UV);
+	vec4 c = texture(tex, cut.xy + uv * cut.zw);
+	if (c.a < 0.5 || uv.x < 0.0 || uv.x > 1.0) { discard; }
+	ALBEDO = c.rgb;
 }
 """
 # 河和湖 (2D, 畫在另一張小圖上): 圖還是原本的圖, 只是水面往下凹 —— 靠北的岸露出一截土牆, 水裡有倒影和燈的反光。
@@ -589,7 +600,7 @@ func begin(views: Array[Vector2], size: Vector2, zoom: float) -> void:
 
 
 # 照對照表的一格圖放板子, rect 是它畫在世界上的方框。圖下面留白的幾排去掉, 影子才會從腳底開始
-func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false, bright := false, thick := false) -> void:
+func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, person := false, bright := false, thick := false, lean := 0.0) -> void:
 	var tex: Texture2D = Sprites.textures.get(img.get("sheet", ""))
 	if tex == null:
 		return
@@ -598,9 +609,9 @@ func cast_img(img: Dictionary, rect: Rect2, flip := false, f := 0, up := 0.0, pe
 	var gap := blank(img)
 	src.size.y -= gap
 	rect.size.y -= gap * k
-	cast(tex, src, rect, flip != img.get("faces_left", false), up, person, bright)
+	cast(tex, src, rect, flip != img.get("faces_left", false), up, person, bright, false, lean)
 	if thick:
-		cast(tex, Rect2(src.position + Vector2(src.size.x / 2.0, 0), src.size * Vector2(0.5, 1.0)), rect, false, up, false, false, true)
+		cast(tex, Rect2(src.position + Vector2(src.size.x / 2.0, 0), src.size * Vector2(0.5, 1.0)), rect, false, up, false, false, true, lean)
 
 
 static var blanks := {}  # 圖 -> 格 -> 最下面幾排是空的 (每幀每片板子都要查, 不要組字串當鑰匙)
@@ -621,7 +632,7 @@ static func blank(img: Dictionary) -> int:
 
 # 放一片板子。rect: 圖在世界上佔的方框 (下緣 = 腳底); up: 腳底離地多高 (飛的、站在車上的)
 # back: 樹冠的後半 (和正面那片垂直, 從中間往後伸), 只投影子: 樹是圓的, 光從旁邊照過來時影子才不會變成一條線
-func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false, bright := false, back := false) -> void:
+func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false, bright := false, back := false, lean := 0.0) -> void:
 	var key: Variant = [tex, person, bright, back] if person or bright or back else tex  # 英雄、會發光的東西各自一批: 投影子的規則不一樣
 	var b: Batch = batches.get(key)
 	if b == null:
@@ -670,7 +681,8 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 			b.day.layers = 0
 			b.twin.layers = 0
 		b.twin.multimesh = mm
-		b.twin.material_override = mat
+		b.twin.material_override = mat.duplicate()
+		b.twin.material_override.set_shader_parameter("windy", 0.0)
 		b.twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sun.get_parent().add_child(b.node)
 		below.add_child(b.twin)
@@ -693,7 +705,7 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 	d[o + 9] = 0.0
 	d[o + 10] = 1.0
 	d[o + 11] = (rect.end.y + up) * K / U
-	d[o + 12] = 1.0
+	d[o + 12] = lean
 	d[o + 13] = 1.0
 	d[o + 14] = 1.0
 	d[o + 15] = 0.0 if bright else 1.0
