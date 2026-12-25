@@ -82,6 +82,8 @@ static func run(check: Callable) -> void:
 	check.call(Tips.due(s, ["移動"]) == "黃昏", "新手提示: 快天黑比其他的優先")
 	s.night = true
 	check.call(Tips.due(s, []) == "夜晚", "新手提示: 第一個夜晚")
+	t.fire = D.FIRE_SPREAD
+	check.call(Tips.due(s, ["夜晚"]) == "塔著火", "新手提示: 第一次有塔著火")
 	s.state = "lost"
 	check.call(Tips.due(s, []) == "", "新手提示: 一局結束後不講")
 	# 一句一句講: 講完隔一下才講下一句; 快天黑會插隊; 重置後全部重來

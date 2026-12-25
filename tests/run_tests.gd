@@ -1726,6 +1726,7 @@ func _initialize() -> void:
 	party_pull_tests()
 	mutation_guard_tests()
 	crew_ice_tests()
+	tower_fire_tests()
 	trig_tests()
 	route_tests()
 	check_same_as_before()
@@ -3213,6 +3214,128 @@ func crew_ice_tests() -> void:
 		for i in 600:
 			s.run_towers(1.0 / 60.0)
 		check(s.shots.size() > 5 and breaks.call(s) == int(iced), "冰碎: 震地砲連打 %d 發, 碎 %d 次" % [s.shots.size(), breaks.call(s)])
+
+
+func tower_fire_tests() -> void:
+	var Enemies = load("res://logic/enemies.gd")
+	var Towers = load("res://logic/towers.gd")
+	const STEP := 1.0 / 60.0
+	# D-057 提議中: 塔著火。第 day 晚, 0～n-1 號塔位各一座箭塔, 英雄離得遠遠的, 沒有武器
+	var burn_day := func(n: int, day: int) -> Sim:
+		var s := fresh()
+		s.stored = 999
+		for i in n:
+			s.hero = s.slot_pos(i)
+			s.build("箭塔")
+		s.weapons = {}
+		s.hero = s.beast + Vector2(0, 400)
+		s.night = true
+		s.day = day
+		s.clear_events()
+		return s
+	var run := func(s: Sim, secs: float) -> void:
+		for i in roundi(secs / STEP):
+			s.run_towers(STEP)
+	var lit := func(s: Sim) -> int:
+		return Towers.burning(s).size()
+
+	var s: Sim = burn_day.call(1, 3)
+	add(s, "重甲", s.slot_pos(0) + Vector2(80, 0), 1.0e9)
+	Towers.kindle(s, s.towers[0], false)
+	run.call(s, 5.0)
+	check(s.shots.is_empty() and lit.call(s) == 1, "塔著火: 著火的塔 5 秒都沒有射")
+	s.hero = s.slot_pos(0)
+	run.call(s, D.FIRE_OUT - 0.1)
+	check(lit.call(s) == 1 and s.towers[0].douse > 1.0, "塔著火: 站在旁邊不到 %.0f 秒還沒熄" % D.FIRE_OUT)
+	s.hero = s.beast + Vector2(0, 400)
+	run.call(s, STEP)
+	check(s.towers[0].douse == 0.0, "塔著火: 走開進度歸零")
+	s.hero = s.slot_pos(0)
+	run.call(s, D.FIRE_OUT - 0.1)
+	check(lit.call(s) == 1, "塔著火: 走開再回來要重新站滿")
+	s.shots = []
+	run.call(s, 0.2)
+	check(lit.call(s) == 0 and s.bursts.any(func(b: Array) -> bool: return b.size() > 4 and b[4] == "熄火"), "塔著火: 站滿 %.0f 秒就熄, 冒一股煙" % D.FIRE_OUT)
+	run.call(s, 1.0)
+	check(not s.shots.is_empty(), "塔著火: 熄了馬上繼續打")
+
+	s = burn_day.call(1, 3)
+	s.hero = s.slot_pos(0)
+	s.down = 9.0
+	Towers.kindle(s, s.towers[0], false)
+	run.call(s, 4.0)
+	check(lit.call(s) == 1 and s.towers[0].douse == 0.0, "塔著火: 倒下的人躺在旁邊不算")
+	s.add_mates(1)
+	s.mates[0].hero = s.slot_pos(0)
+	s.mates[0].down = 0.0
+	run.call(s, D.FIRE_OUT + 0.1)
+	check(lit.call(s) == 0, "塔著火: 隊友也能撲滅")
+
+	s = burn_day.call(4, 3)
+	Towers.kindle(s, s.towers[0], false)
+	run.call(s, D.FIRE_SPREAD - 0.1)
+	check(lit.call(s) == 1, "塔著火: 不到 %.0f 秒不會燒到隔壁" % D.FIRE_SPREAD)
+	run.call(s, 0.2)
+	var near := s.towers.slice(1)
+	near.sort_custom(func(a: Sim.Tower, b: Sim.Tower) -> bool: return s.slot_pos(a.slot).distance_to(s.slot_pos(0)) < s.slot_pos(b.slot).distance_to(s.slot_pos(0)))
+	check(lit.call(s) == 2 and near[0].fire > 0.0 and near[0].caught, "塔著火: 放著 %.0f 秒燒到最近的另一座" % D.FIRE_SPREAD)
+	run.call(s, D.FIRE_SPREAD * 3.0)
+	check(lit.call(s) == D.FIRE_MAX, "塔著火: 放再久最多 %d 座" % D.FIRE_MAX)
+	s.hero = s.slot_pos(near[0].slot)
+	run.call(s, D.FIRE_OUT + 0.1)
+	s.hero = s.beast + Vector2(0, 400)
+	run.call(s, D.FIRE_SPREAD - 1.0)
+	check(lit.call(s) == 1, "塔著火: 兩座熄掉一座, 要再過 %.0f 秒才會燒回來" % D.FIRE_SPREAD)
+	Towers.spark(s, s.beast, 1.0)
+	check(lit.call(s) == 1, "塔著火: 已經有一座新著火的, 不會再點一座")
+	s.towers[0].caught = true
+	Towers.spark(s, s.beast, 1.0)
+	check(lit.call(s) == 2, "塔著火: 剩下的是蔓延來的, 可以再點一座")
+
+	# 天亮熄滅; 重開一局清掉。血量不受影響
+	check(s.beast_hp == s.beast_max, "塔著火: 不另外扣戰車血")
+	var hero_boss := add(s, D.BOSS, s.beast + Vector2(900, 0))
+	s.day = D.NIGHTS_TO_WIN
+	s.dawn()
+	check(s.night and lit.call(s) == 2, "塔著火: 頭目還在、天沒亮就不會熄")
+	s.enemies.erase(hero_boss)
+	s.day = 3
+	s.dawn()
+	check(not s.night and s.towers.size() == 4 and lit.call(s) == 0, "塔著火: 天亮全部熄滅, 塔都還在")
+	Towers.kindle(s, s.towers[0], false)
+	s.reset(1234)
+	check(lit.call(s) == 0, "塔著火: 重開一局清掉")
+
+	# 真的用自爆蟲、攻城蟲: 第 1、2 晚和白天不會著火, 也不多抽亂數; 第 3 晚起會
+	for when in [[1, true], [2, true], [3, false], [3, true]]:
+		var may: bool = when[0] >= D.FIRE_FROM_DAY and when[1]
+		var fires := {"自爆蟲": 0, "攻城蟲": 0}
+		var drew := false
+		for kind in fires:
+			s = burn_day.call(3, when[0])
+			s.night = when[1]
+			for i in 150:
+				for t in s.towers:
+					t.fire = 0.0
+				s.enemies = []
+				var e := add(s, kind, s.beast + Vector2(100, 150))
+				e.awake = true
+				e.cd = 0.0
+				var was := s.rng.state
+				Enemies.move(s, 0.01)
+				drew = drew or s.rng.state != was
+				fires[kind] += lit.call(s)
+		if may:
+			check(fires["自爆蟲"] > 15 and fires["自爆蟲"] < 65 and fires["攻城蟲"] > 0 and fires["攻城蟲"] < 30, "塔著火: 第 3 晚炸 150 次、砸 150 次, 著火 %s" % fires)
+		else:
+			check(fires.values() == [0, 0] and not drew, "塔著火: 第 %d %s不會著火, 也不多抽亂數" % [when[0], "晚" if when[1] else "天白天"])
+	# 炸到馬車、沒炸到戰車的不算; 沒有塔也不抽
+	s = burn_day.call(0, 3)
+	var bug := add(s, "自爆蟲", s.beast + Vector2(100, 150))
+	var before := s.rng.state
+	Enemies.blast(s, bug)
+	s.hero = s.beast + Vector2(0, 400)
+	check(s.rng.state == before, "塔著火: 沒有塔時不抽亂數")
 
 
 func mutation_guard_tests() -> void:

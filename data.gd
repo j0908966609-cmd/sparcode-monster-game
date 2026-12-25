@@ -48,6 +48,13 @@ const TOWERS := {
 const TOWER_MAX_LV := 3
 const MANNED_TOWER := 1.5  # D-053 提議中: 親自操塔, 有英雄站在旁邊 (SLOT_REACH) 的塔冷卻走快幾倍; 兩個人站同一座不疊加
 const ICE_BREAK := 1.5  # D-053 提議中: 冰碎, 砲塔炸到被冰霜塔凍慢的怪, 那一發的傷害倍率 (用掉減速)
+# D-057 提議中: 塔著火 (logic/towers.gd)。著火的塔不會打, 站在旁邊撲滅; 塔不會壞, 不另外扣戰車血, 天亮全部熄滅
+const FIRE_FROM_DAY := 3  # 第幾晚起
+const FIRE_ROCK := 0.06  # 攻城蟲的石頭砸到戰車, 讓離牠最近的塔著火的機率
+const FIRE_BLAST := 0.25  # 自爆蟲炸到戰車時的機率
+const FIRE_OUT := 2.0  # 在旁邊站幾秒會熄 (走開歸零)
+const FIRE_SPREAD := 15.0  # 放著幾秒會燒到最近的另一座塔
+const FIRE_MAX := 2  # 同時最多幾座 (其中最多一座不是蔓延來的)
 # 共鳴 (實驗): 英雄待在巨獸附近時, 塔和配對的武器互相加強 (logic/resonance.gd)
 const RESONANCE := {"箭塔": ["飛刀", "長矛", "迴旋鏢", "十字弩"], "砲塔": ["旋斧", "火環", "隕石"], "冰霜塔": ["寒霜"], "雷塔": ["落雷", "連鎖閃電", "震地錘"], "毒霧塔": ["毒池", "旋風"], "修補塔": ["血鐮", "聖光"]}
 const RESONANCE_REACH := 300.0  # 英雄離巨獸多近才有共鳴

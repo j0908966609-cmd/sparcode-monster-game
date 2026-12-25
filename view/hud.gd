@@ -11,6 +11,7 @@ const UI := preload("res://view/ui.gd")
 const Cards := preload("res://view/cards.gd")
 const Tips := preload("res://view/tips.gd")
 const Works := preload("res://logic/works.gd")
+const Towers := preload("res://logic/towers.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Weapons := preload("res://logic/weapons.gd")
 
@@ -223,7 +224,10 @@ static func marks(g: Game) -> void:
 	var size := c.size
 	var chest := "寶箱・能進化" if evolve_ready(sim) else "寶箱"
 	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, chest, UI.BRIGHT])
-	if Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
+	var lit := Towers.burning(sim)
+	if not lit.is_empty():  # D-057 提議中: 塔在畫面外著火。和「戰車被咬」指同一個地方, 只寫一個才不會疊字
+		list.append([sim.slot_pos(lit[0].slot), "塔著火", UI.BAD])
+	elif Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
 		list.append([sim.beast, "戰車被咬", UI.BAD])
 	# D-029 提議中: 破屋、牢籠、被抓走的人都不標箭頭, 要玩家自己找
 	if sim.party() > 2:  # 3、4 人共用一個畫面, 鏡頭拉到最遠還是可能有人走出去: 指出他在哪 (寫幾 P, 不只靠顏色)
