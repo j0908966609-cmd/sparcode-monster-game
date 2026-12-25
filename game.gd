@@ -672,7 +672,7 @@ func _process(delta: float) -> void:
 		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
 		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
 		last_achieved = Achieve.note(progress)
-		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed}
+		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed, "story": "ended" if Meta.ended(progress) and not ended else "" if last_shard == 0 else "whole" if last_shard == D.BOSSES.size() else "shard"}
 		last_rank = Records.add(progress, Records.entry(sim.hero_kind, sim.map, sim.difficulty, sim.party(), map_days, sim.kills, sim.level, good, Time.get_date_string_from_system()))
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面

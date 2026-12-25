@@ -730,6 +730,15 @@ const WORDS := {
 	"回到家的人：": "Home again: ",
 	"其他地方還有黑潮。戰車明天照樣出城。": "The tide still holds other lands. Tomorrow the wagon rolls out again.",
 	"按任意鍵繼續": "Press any key to continue",
+	"這塊金子上有獸血的味道。牠一直把它藏在身上。": "This gold smells of beast blood. It kept the piece on its body all along.",
+	"碎片拼起來的那一刻，林子裡所有的狼都不叫了。": "The moment the pieces met, every wolf in the woods went quiet.",
+	"今天早上有鹿走到城門口。牠們不怕了。": "A deer walked up to the gate this morning. They are not afraid anymore.",
+	"王冠的碎片……放在藥草旁邊，藥草居然沒有枯。": "A shard of the crown... I left it by the herbs, and they did not wither.",
+	"三塊都回來了。那個還沒回來的人，也該回來了。": "All three are back. The one who has not come home should come home too.",
+	"他的手是冷的，但是放開了。這樣就好。": "His hands were cold, but he let go. That is enough.",
+	"我認得這塊金子。加冕那天，我就站在台階下面。": "I know this gold. I stood below the steps on the day he was crowned.",
+	"那一夜我們都跑了，只有先王沒有出來。陛下，請帶他回家。": "We all ran that night. Only the old king never came out. Your Majesty, bring him home.",
+	"換班了，老頭子。剩下的夜，我們來守。": "Your watch is over, old man. We will keep the nights from here.",
 }
 # 合體武器的名字 (和 data.gd 的 FUSE_NAME 同一個順序、同一種拼法)
 const FUSE := {

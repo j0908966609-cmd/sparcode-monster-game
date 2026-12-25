@@ -4899,6 +4899,9 @@ func check_talk() -> void:
 	var Talk := preload("res://logic/talk.gd")
 	check(Talk.line("老兵", {"won": true, "days": 5, "boss": false}, 0).begins_with("五個晚上"), "過關後老兵說過關的話")
 	check(Talk.line("獵戶", {"won": false, "days": 1, "boss": false}, 0).begins_with("黑潮來得"), "第 1 天就輸: 獵戶叫你早點回車邊")
+	var tale := {"won": true, "days": 5, "boss": true, "story": "shard"}
+	check(range(3).all(func(t: int) -> bool: return Talk.line("老兵", tale, t).begins_with("我認得這塊金子")), "剛拿回王冠碎片: 先說碎片的事")
+	check(Talk.line("老兵", {"won": true, "days": 5, "boss": true, "story": ""}, 0).begins_with("五個晚上"), "沒有新碎片: 照舊說過關的話")
 	var calm := Talk.line("藥師", {}, 0)
 	check(calm != "" and Talk.line("藥師", {}, 1) != calm, "還沒打過: 說平常的話, 出征次數不同換一句")
 	var Lang := preload("res://view/lang.gd")
