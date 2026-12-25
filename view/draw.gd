@@ -102,6 +102,7 @@ static func world(g: Game) -> void:
 	g.fx.zones(g, now)  # 毒池
 	Ground.fires(g, seen)  # 灰燼荒原的火裂縫噴火
 	Items.totem(g)  # D-056 提議中
+	Units.routes(g)  # 角獸王要衝的路線: 畫在地上, 戰車和怪會蓋在上面
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)

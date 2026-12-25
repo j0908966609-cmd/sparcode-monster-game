@@ -359,7 +359,7 @@ const WORDS := {
 	"飛的時候左右晃，夜裡英雄離比較遠也會追過來。": "Weaves side to side; at night it chases heroes from farther away.",
 	"離戰車遠時鑽在地下跑，這時不會被減速和擊退。": "Burrows when far from the wagon; can't be slowed or knocked back then.",
 	"停在遠處丟石頭砸戰車。": "Stops at a distance and throws rocks at the wagon.",
-	"頭目。打倒牠之後，夜裡的怪群會混進角獸。": "Boss. After it falls, horn beasts join the night swarms.",
+	"頭目。會沿地上的路線衝撞，撞車會暈；倒下後夜裡混進角獸。": "Boss. Charges along the path shown on the ground; ramming the wagon stuns it. After it falls, horn beasts join the night swarms.",
 	"頭目。一直生出爬行者。": "Boss. Keeps spawning crawlers.",
 	"頭目。向四周放一圈酸液。": "Boss. Sprays a ring of acid around it.",
 	"打倒頭目後混進怪群的小型角獸王。": "A small Horn King that joins the swarm after the boss falls.",

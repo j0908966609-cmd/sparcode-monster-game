@@ -1830,6 +1830,7 @@ func _initialize() -> void:
 	trig_tests()
 	route_tests()
 	bet_tests()
+	rush_tests()
 	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
@@ -4488,6 +4489,162 @@ func check_talk() -> void:
 	Lang.use(false)
 	check(missing.is_empty(), "收容所的台詞都有英文 %s" % [missing])
 # 戰績 (logic/records.gd): 過關在前、再比天數、難度、擊殺; 只留 10 名; 存檔壞掉的丟掉
+# 角獸王的衝撞 (D-059 提議中)
+func rush_sim() -> Sim:
+	var s := fresh()
+	s.night = true
+	s.clock = 60.0
+	s.weapons = {}
+	s.wave_cd = 999.0
+	s.fill_cd = 999.0
+	s.elite_done = true
+	s.events_done.assign(["包圍", "衝鋒隊"])
+	s.hero = s.beast + Vector2(0, 700)
+	return s
+
+
+# 跑到 e.rush 變成 want 為止 (最多 10 秒), 回傳過了幾秒
+func until_rush(s: Sim, e: Sim.Enemy, want: int, move := Vector2.ZERO) -> float:
+	var t := 0.0
+	while e.rush != want and t < 10.0:
+		s.step(1.0 / 60.0, move)
+		t += 1.0 / 60.0
+	return t
+
+
+func rush_tests() -> void:
+	var Enemies = load("res://logic/enemies.gd")
+	var Pickups = load("res://logic/pickups.gd")
+	var size: float = D.ENEMIES[D.BOSS].size
+	# 預告: 停著、不傷人、路線固定; 站著不動被撞一下
+	var s := rush_sim()
+	var king := add(s, D.BOSS, s.hero + Vector2(40, 0))
+	king.cd = 0.0
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	var from := king.pos
+	var aimed := king.rush_dir
+	var hp := s.hero_hp
+	check(king.rush == Enemies.WINDUP and king.rush_dir.is_equal_approx(Vector2.LEFT), "角獸王: 時間到就停下預告, 朝著英雄")
+	var t := until_rush(s, king, Enemies.RUSH)
+	check(absf(t - D.RUSH_WARN) < 0.05 and king.pos == from and s.hero_hp == hp, "角獸王: 預告 %.2f 秒, 停在原地, 貼著牠也不傷人" % t)
+	until_rush(s, king, 0)
+	check(is_equal_approx(s.hero_hp, hp - D.ENEMIES[D.BOSS].hit * (1.0 - s.armor)), "角獸王: 站在路線上被撞, 一次衝撞只扣一下 (%.0f → %.0f)" % [hp, s.hero_hp])
+	check(is_equal_approx(king.pos.distance_to(from), D.RUSH_LEN), "角獸王: 衝到路線的盡頭就停")
+	# 往旁邊走躲得掉
+	s = rush_sim()
+	king = add(s, D.BOSS, s.hero + Vector2(120, 0))
+	king.cd = 0.0
+	hp = s.hero_hp
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	aimed = king.rush_dir
+	until_rush(s, king, Enemies.RUSH, Vector2.DOWN)
+	check(king.rush_dir == aimed, "角獸王: 路線畫好就固定, 不會跟著人轉")
+	until_rush(s, king, 0, Vector2.DOWN)
+	check(s.hero_hp == hp and king.pos.x < s.hero.x, "角獸王: 看到路線往旁邊走就躲得掉 (血 %.0f → %.0f)" % [hp, s.hero_hp])
+	# 撞戰車: 停在車外、扣 40、暈 1.5 秒
+	s = rush_sim()
+	king = add(s, D.BOSS, s.beast + Vector2(100, 400))
+	king.cd = 0.0
+	var wagon := s.beast_hp
+	until_rush(s, king, Enemies.DIZZY)
+	var at := king.pos
+	check(is_equal_approx(s.beast_hp, wagon - D.RUSH_WAGON), "角獸王: 撞到戰車扣 %.0f (%.0f → %.0f)" % [D.RUSH_WAGON, wagon, s.beast_hp])
+	check(is_equal_approx(at.y, s.beast.y + D.WAGON_BODY[0].end.y + size) and not Enemies.on_body(s, at), "角獸王: 撞到戰車停在車外 (%s)" % (at - s.beast))
+	wagon = s.beast_hp
+	t = until_rush(s, king, 0)
+	check(absf(t - D.RUSH_DIZZY) < 0.05 and king.pos == at and s.beast_hp == wagon, "角獸王: 撞暈 %.2f 秒, 不動也不咬" % t)
+	for i in 480:
+		s.step(1.0 / 60.0, Vector2.ZERO)
+		if king.rush > 0:
+			break
+	check(king.rush == 0 and s.beast_hp < wagon, "角獸王: 貼著戰車時照舊咬車, 不衝")
+	# 撞到馬車: 停在外面、會暈, 戰車不扣血
+	s = rush_sim()
+	s.hero = s.beast + Vector2(400, -70)
+	king = add(s, D.BOSS, s.beast + Vector2(400, -230))
+	king.cd = 0.0
+	wagon = s.beast_hp
+	until_rush(s, king, Enemies.DIZZY)
+	check(king.rush == Enemies.DIZZY and s.beast_hp == wagon and is_equal_approx(king.pos.y, s.beast.y + D.CART_BODY.position.y - size), "角獸王: 撞到前面的馬車也停在外面、會暈, 戰車不扣血 (%s)" % (king.pos - s.beast))
+	# 太遠不衝; 繞馬車時不衝
+	s = rush_sim()
+	king = add(s, D.BOSS, s.beast + Vector2(100, 900))
+	s.hero = s.beast + Vector2(-900, 0)
+	king.cd = 0.0
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(king.rush == 0, "角獸王: 離目標太遠先不衝")
+	king.pos = s.beast + Vector2(700, 60)
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(king.rush == 0, "角獸王: 從車頭來要繞過馬車時先不衝")
+	# 沙漏: 真的撿起來用, 預告和衝到一半都停下, 這段時間不衝, 過了又會衝
+	for stage in [0, Enemies.WINDUP, Enemies.RUSH]:
+		s = rush_sim()
+		king = add(s, D.BOSS, s.hero + Vector2(150, 0))
+		king.cd = 0.0
+		if stage > 0:
+			until_rush(s, king, stage)
+		Pickups.use(s, "沙漏")
+		var charged := king.rush > 0
+		t = 0.0
+		while t < D.FREEZE_TIME - 0.1:
+			s.hero_hp = s.hero_max
+			s.hero = king.pos + Vector2(150, 0)
+			s.step(1.0 / 60.0, Vector2.ZERO)
+			charged = charged or king.rush > 0
+			t += 1.0 / 60.0
+		check(not charged, "角獸王: 沙漏的時間裡不會衝 (用的時候在第 %d 段)" % stage)
+		until_rush(s, king, Enemies.WINDUP)
+		check(king.rush == Enemies.WINDUP, "角獸王: 沙漏過了又會衝")
+	king.freeze = 1.0
+	from = king.pos
+	var left := king.rush_t
+	s.step(0.5, Vector2.ZERO)
+	check(king.rush == Enemies.WINDUP and king.rush_t == left and king.pos == from, "角獸王: 被定住時預告也停著")
+	# 血剩一半: 預告變短, 連衝兩次, 每次重新瞄準
+	s = rush_sim()
+	king = add(s, D.BOSS, s.hero + Vector2(150, 0))
+	king.hp = king.max_hp / 2.0
+	king.cd = 0.0
+	var starts: Array[float] = []
+	var warns: Array[float] = []
+	var dirs: Array[Vector2] = []
+	var was := 0
+	for i in 330:  # 5.5 秒: 還沒到下一輪
+		s.hero_hp = s.hero_max
+		s.step(1.0 / 60.0, Vector2.ZERO)
+		if king.rush == Enemies.WINDUP and was != Enemies.WINDUP:
+			starts.append(i / 60.0)
+			warns.append(king.rush_warn)
+			dirs.append(king.rush_dir)
+			s.hero = king.pos + (Vector2(-150, 0) if starts.size() == 1 else Vector2(0, 150))
+		if king.rush == Enemies.RUSH:
+			s.hero = king.pos + Vector2(0, 150)
+		was = king.rush
+	check(starts.size() == 2 and warns == [D.RUSH_WARN_HALF, D.RUSH_WARN_HALF], "角獸王: 血剩一半後預告 %.1f 秒、連衝兩次 (衝了 %d 次)" % [D.RUSH_WARN_HALF, starts.size()])
+	check(dirs.size() == 2 and dirs[0].x < -0.9 and dirs[1].y > 0.9, "角獸王: 第二次重新瞄準 (%s)" % str(dirs))
+	# 多人: 路上的每個人都撞得到, 瞄準照追人的規則 (最近的那位)
+	s = rush_sim()
+	s.add_mates(1)
+	s.weapons = {}
+	s.mates[0].weapons = {}
+	s.mates[0].hero = s.hero + Vector2(-100, 0)
+	king = add(s, D.BOSS, s.hero + Vector2(120, 0))
+	king.cd = 0.0
+	hp = s.hero_hp
+	var mate_hp: float = s.mates[0].hero_hp
+	until_rush(s, king, Enemies.RUSH)
+	until_rush(s, king, 0)
+	check(s.hero_hp < hp and is_equal_approx(s.mates[0].hero_hp, mate_hp - D.ENEMIES[D.BOSS].hit * (1.0 - s.mates[0].armor)), "多人: 角獸王瞄準 1P, 路上的 2P 也被撞到一下")
+	s = rush_sim()
+	s.add_mates(1)
+	s.mates[0].weapons = {}
+	s.mates[0].hero = s.hero + Vector2(500, 0)
+	king = add(s, D.BOSS, s.mates[0].hero + Vector2(0, 150))
+	king.cd = 0.0
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(king.rush == Enemies.WINDUP and king.rush_dir.y < -0.9, "多人: 角獸王瞄準離牠最近的那位")
+
+
 func check_records() -> void:
 	var R := preload("res://logic/records.gd")
 	var p := {}

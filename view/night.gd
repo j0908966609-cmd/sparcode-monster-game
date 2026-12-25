@@ -6,11 +6,13 @@ const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Units := preload("res://view/units.gd")
 
 const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一點、照在地上壓扁 (BEAST_FLAT)、顏色淡一點  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
 const HERO_POWER := 0.7
 const BEAST_FLAT := 0.6
+const ROUTE_LIGHT := 170.0  # 角獸王路線上的紅光 (每 120 一盞)
 const CRYSTAL_LIGHT := 60.0  # 晶簇自己發的一小圈光 (小而淡: 晚上要看的是怪, 不是晶簇)
 const CRYSTAL_FLAT := 0.45  # 12/15: 晶簇的光照在地上, 壓扁成橢圓 (原本是一個圓圈)
 const LIGHTS := 24  # 巨獸 + 最多 4 位英雄 + 爆炸的閃光 + 畫面上的晶簇、火裂縫 (shader 的陣列就是 24 格; 原本 16: 4 人時晶簇分不到光, 有爆炸時還會一閃一閃)
@@ -402,6 +404,15 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				side.append(tag)
 				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
 				flat.append(BEAST_FLAT if j == 0 else 1.0)
+		for p: Vector2 in Units.route_lights(sim):  # 角獸王要衝的路線自己發紅光: 頭目只在晚上來, 路線不能被夜色蓋掉
+			var spot: Vector2 = to_screen * p
+			if at.size() < room and area.grow(ROUTE_LIGHT * zoom).has_point(spot):
+				at.append(spot)
+				reach.append(ROUTE_LIGHT * zoom)
+				power.append(0.6)
+				side.append(tag)
+				tints.append(vec(Units.ROUTE))
+				flat.append(1.0)
 		var used := 0
 		for f: Array in flashes:  # 爆炸、砲彈落地: 短短亮一下, 把周圍照成特效的顏色
 			if used >= FLASHES or at.size() >= room:

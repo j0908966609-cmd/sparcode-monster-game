@@ -10,6 +10,9 @@ const Pickups := preload("res://logic/pickups.gd")
 const Trig := preload("res://logic/trig.gd")
 const Towers := preload("res://logic/towers.gd")
 
+const TOUCH := 14.0  # 怪的身體離英雄多近算碰到
+enum {WINDUP = 1, RUSH, DIZZY}  # 角獸王的衝撞 (Enemy.rush): 停下預告、衝、撞暈
+
 
 static func is_boss(kind: String) -> bool:
 	return D.ENEMIES[kind].get("boss", false)
@@ -212,6 +215,10 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 		if e.freeze > 0.0:  # 被沙漏停住: 什麼都不能做
 			e.freeze -= delta
 			continue
+		if e.rush > 0:  # 預告、衝、撞暈: 不走路也不咬人咬車
+			e.cd -= delta
+			rush(s, e, delta)
+			continue
 		if not s.night and not e.awake:
 			if e.pos.distance_to(s.hero) < D.DAY_AGGRO or e.pos.distance_to(s.beast) < D.DAY_AGGRO:
 				e.awake = true
@@ -254,6 +261,14 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 			e.cd -= delta
 			if e.cd <= 0.0:
 				boss_skill(s, e)
+		if kind == D.BOSS:
+			e.cd -= delta
+			if e.cd <= 0.0 or e.rush_left > 0:
+				var near := (dist if chase else e.pos.distance_to(aim)) < D.RUSH_LEN
+				var straight := chase or aim == body_point(s, e.pos, info.size, bite)  # 正在繞過馬車時先不衝
+				if near and straight and start_rush(s, e, aim):
+					continue
+				e.rush_left = 0
 		if kind == "自爆蟲" and (dist if chase else e.pos.distance_to(aim)) < info.size + 30:
 			blast(s, e)
 			continue
@@ -282,7 +297,7 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 		if kind != "飛蝠":
 			e.pos = off_cart(s, e.pos, info.size)  # 不咬馬車, 但也不踩過去
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
-		if target == s.hero and hit > 0.0 and dist < info.size + 14:  # 攻城蟲不咬人 (hit 0): 貼著英雄不扣血, 也不要一直播受傷的聲音、震畫面
+		if target == s.hero and hit > 0.0 and dist < info.size + TOUCH:  # 攻城蟲不咬人 (hit 0): 貼著英雄不扣血, 也不要一直播受傷的聲音、震畫面
 			Hero.hurt(s, hit * delta)
 			if e.kind == "竊食蟲" and s.carried > 0:
 				e.loot = mini(s.carried, D.THIEF_TAKE)
@@ -365,6 +380,83 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 			b.vel = Trig.from_angle(TAU * i / D.RING_BOLTS + s.rng.randf()) * 170.0
 			s.bolts.append(b)
 	s.sounds.append("ring")
+
+
+# 角獸王開始預告: 方向和長度在這裡就決定好, 之後不再瞄準。路上馬上就會碰到車就不衝 (回傳 false)
+static func start_rush(s: Sim, e: Sim.Enemy, at: Vector2) -> bool:
+	var dir := e.pos.direction_to(at)
+	var far := 0.0
+	while far < D.RUSH_LEN and not rams(s, e.pos + dir * far, D.ENEMIES[e.kind].size):
+		far += 10.0
+	if dir == Vector2.ZERO or far < D.RUSH_MIN:
+		return false
+	var half := e.hp <= e.max_hp / 2.0
+	if e.rush_left > 0:  # 連衝的第二次
+		e.rush_left -= 1
+	else:
+		e.cd = D.RUSH_EVERY
+		e.rush_left = 1 if half else 0
+	e.rush = WINDUP
+	e.rush_warn = D.RUSH_WARN_HALF if half else D.RUSH_WARN
+	e.rush_t = e.rush_warn
+	e.rush_from = e.pos
+	e.rush_dir = dir
+	e.rush_len = far
+	e.rush_gone = 0.0
+	e.rush_hit.clear()
+	s.sounds.append("vent_warn")
+	return true
+
+
+static func rush(s: Sim, e: Sim.Enemy, delta: float) -> void:
+	if e.rush != RUSH:
+		e.rush_t -= delta
+		if e.rush_t <= 0.0:
+			e.rush = RUSH if e.rush == WINDUP else 0
+		return
+	var size: float = D.ENEMIES[e.kind].size
+	e.rush_gone = minf(e.rush_len, e.rush_gone + D.RUSH_SPEED * delta)  # 照距離算, 不受減速和泥沼影響: 一定衝到畫好的地方
+	e.pos = e.rush_from + e.rush_dir * e.rush_gone
+	trample(s, e, size)
+	for i in s.mates.size():  # 多人: 路上的每個人都會被撞到, 不只牠瞄準的那位 (和 blast 一樣換進來算)
+		s.swap(i + 1)
+		trample(s, e, size)
+		s.swap(i + 1)
+	if rams(s, e.pos, size):
+		if rams(s, e.pos, size, bite_body(s)):  # 撞到馬車也會停、會暈, 但馬車不扣血 (和自爆蟲一樣)
+			s.beast_hp -= D.RUSH_WAGON * (1.0 - s.beast_armor)
+		e.pos = off_cart(s, body_point(s, e.pos, size), size)
+		e.rush = DIZZY
+		e.rush_t = D.RUSH_DIZZY
+		e.rush_left = 0
+		s.bursts.append([e.pos, 70.0, Color(0.6, 0.52, 0.42), 0.4, "震地錘"])
+		s.sounds.append("blast")
+		s.quake = maxf(s.quake, 8.0)
+	elif e.rush_gone >= e.rush_len:
+		e.rush = 0
+
+
+# 衝過去時撞到現在換進來的這位玩家: 一次衝撞每人只撞一下
+static func trample(s: Sim, e: Sim.Enemy, size: float) -> void:
+	if s.down <= 0.0 and not Deck.out_of_reach(s, s.hero, e.kind) and not e.rush_hit.has(s.actor) and e.pos.distance_to(s.hero) < size + TOUCH:
+		e.rush_hit.append(s.actor)
+		Hero.hurt(s, D.ENEMIES[e.kind].hit)
+
+
+# 半徑 size 的身體在 p 會不會撞進車身。少算半格: 本來就貼著車邊的不算撞到
+static func rams(s: Sim, p: Vector2, size: float, parts: Array[Rect2] = []) -> bool:
+	for part in parts if not parts.is_empty() else body(s):
+		if part.grow(size - 0.5).has_point(p - s.beast):
+			return true
+	return false
+
+
+# 沙漏: 頭目不會停住, 但這段時間不衝; 正在預告或衝的馬上停下 (撞暈的繼續暈)
+static func hold_rush(e: Sim.Enemy, secs: float) -> void:
+	if e.rush != DIZZY:
+		e.rush = 0
+	e.rush_left = 0
+	e.cd = maxf(e.cd, secs)
 
 
 # 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
