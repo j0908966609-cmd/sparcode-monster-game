@@ -1183,6 +1183,8 @@ func run() -> void:
 	await reboot()
 	check(g.pad_keys.箭塔 == JOY_BUTTON_RIGHT_SHOULDER and g.pad_keys.修補塔 == JOY_BUTTON_A, "重開遊戲手把的蓋塔鈕還在 %s" % [g.pad_keys])
 	g.pad_keys = g.Pad.DEFAULT_KEYS.duplicate()
+	check(g.progress.clock >= before.clock and g.progress.clock < before.clock + 0.2, "重開遊戲王城的時間接著走 %s %s" % [before.clock, g.progress.clock])
+	before.clock = g.progress.clock  # 開著王城時會一直走
 	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
 	check(g.settings.sfx == 55 and g.settings.sprites and g.settings.shake == 0 and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
 	g.settings.shake = 100
