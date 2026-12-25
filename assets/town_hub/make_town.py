@@ -53,10 +53,11 @@ SHAPES = {
  ('+', [(483,196),(484,193),(506,177),(510,176),(556,178),(567,185),(579,194),(579,196),(573,197),(573,224),(567,226),(566,232),(560,236),(540,237),(536,234),(520,236),(500,234),(498,230),(484,227),(483,221),(485,220),(485,197)]),
 ],
 'wheel': [  # 伐木場 Lv3: 水車和引水的木槽
- ('+', [(533,225),(531,218),(532,206),(538,200),(541,198),(553,196),(561,199),(566,203),(590,197),(612,191),(615,191),(615,197),(604,201),(593,203),(593,209),(590,209),(590,204),(583,206),(583,217),(580,217),(580,207),(574,209),(574,226),(569,227),(568,220),(565,228),(561,235),(563,238),(555,240),(546,238),(539,236)]),
+ ('+', [(533,225),(531,218),(532,206),(538,200),(541,198),(553,196),(561,198),(566,199),(590,193),(612,188),(616,188),(616,197),(604,201),(593,203),(593,209),(590,209),(590,204),(583,206),(583,217),(580,217),(580,207),(574,209),(574,226),(569,227),(568,220),(565,228),(561,235),(563,238),(555,240),(546,238),(539,236)]),
+ ('+', [(572,205),(604,199),(604,205),(597,209),(588,213),(583,219),(577,225),(572,227)]),
 ],
 'workshop': [
- ('+', [(334,291),(334,289),(350,279),(361,271),(364,270),(369,271),(400,269),(426,268),(429,270),(441,280),(449,287),(449,289),(444,291),(444,312),(440,316),(431,317),(424,314),(424,325),(420,326),(409,329),(399,328),(399,323),(390,325),(384,324),(385,330),(384,338),(374,340),(362,337),(354,337),(354,327),(357,325),(345,321),(339,322),(339,293),(336,292)]),
+ ('+', [(334,291),(334,289),(350,279),(361,270),(364,268),(369,269),(400,267),(426,266),(429,268),(441,279),(449,286),(449,289),(446,291),(447,312),(443,318),(433,322),(424,324),(424,325),(420,326),(409,329),(399,328),(399,323),(390,325),(384,324),(385,330),(384,338),(374,340),(362,337),(354,337),(354,327),(357,325),(345,321),(339,322),(339,293),(336,292)]),
 ],
 'blocks': [  # 採石場 Lv1
  ('+', [(586,356),(591,354),(591,346),(600,343),(613,344),(614,352),(622,354),(622,364),(610,367),(599,367),(587,363)]),
@@ -64,6 +65,9 @@ SHAPES = {
 ],
 'crane': [  # Lv2: 起重機
  ('+', [(503,271),(507,270),(534,280),(537,280),(537,276),(549,276),(549,282),(552,283),(552,289),(549,290),(549,293),(569,325),(571,323),(573,321),(574,327),(577,331),(579,338),(581,340),(580,344),(567,345),(557,344),(551,346),(540,345),(520,342),(520,337),(525,336),(531,334),(531,325),(536,310),(536,304),(518,280),(512,277),(513,284),(511,289),(524,310),(525,321),(515,324),(500,323),(497,320),(497,312),(504,309),(509,289),(507,284),(509,278),(503,276)]),
+],
+'rubble': [  # Lv3: 起重機底下的碎石地
+ ('+', [(484,318),(497,310),(534,308),(534,342),(520,346),(500,336),(486,328)]),
 ],
 'pile': [  # Lv3: 左邊的石堆、工具棚、推車
  ('+', [(453,347),(461,344),(461,335),(466,333),(466,329),(473,328),(473,324),(487,323),(489,328),(496,329),(496,334),(509,336),(509,344),(514,346),(514,349),(502,352),(502,359),(498,360),(480,355),(454,352)]),
@@ -74,6 +78,7 @@ SHAPES = {
 
 FLAGS = [(43, 160, 65, 171), (474, 69, 488, 78), (526, 41, 542, 50), (564, 67, 579, 76)]  # 城門、城堡的旗子: 底圖上拿掉, view/town.gd 讓它飄
 POLES = [(473, 69, 475, 80), (525, 41, 527, 51), (563, 67, 565, 78)]  # 城堡的旗桿: 拿掉旗子時會一起不見, 從原圖貼回來
+CORNER = (22, 209, 33, 219)  # 城門左塔靠在滿級城牆上的那個角: 城牆還矮的時候會懸空, 所以跟著滿級的城牆出現
 BIRDS = [(146, 91, 162, 101), (160, 100, 174, 108)]
 
 # 採石場單張圖 (Lv2) 裡, 靠著十字鎬的那堆石塊的輪廓 (原圖的像素)
@@ -169,9 +174,16 @@ def unsmoke(a):
     s = a.shape[1] / W
     x0, y0, x1, y1 = (int(v * s) for v in (160, 183, 216, 232))
     smoke = raster(a.shape, [('+', [(177, 189), (184, 187), (187, 191), (185, 197), (188, 200), (193, 204), (195, 211), (190, 216), (189, 219.4), (179, 219.4), (177, 214), (181, 211), (184, 209), (182, 206), (175, 203), (174, 196)])])
-    cut = smoke[y0:y1, x0:x1]
+    cut, stone, inn = (m[y0:y1, x0:x1] for m in (smoke, raster(a.shape, SHAPES['wall']), raster(a.shape, SHAPES['tavern'])))
+    old = a[y0:y1, x0:x1]
+    cut = ndimage.binary_dilation(cut, iterations=2) & (stone | cut) & ~inn | cut  # 煙的邊緣暈開一點
+    lit = old.sum(2) > 330  # 被夕陽照亮的石頭不拿來抄
+    far = lambda m: ndimage.binary_erosion(m, iterations=2)
+    new = heal(old, cut & stone, far(stone & ~cut & ~lit))  # 牆上的只抄牆, 不然會有草的斑點
+    new = heal(new, cut & ~stone | inn, far(~(cut | stone | inn)))  # 其他的不抄煙囪, 不然會多浮一截磚
+    new[inn & ~cut] = old[inn & ~cut]
     out = a.copy()
-    out[y0:y1, x0:x1] = heal(a[y0:y1, x0:x1], cut, ndimage.binary_erosion(~cut, iterations=2))
+    out[y0:y1, x0:x1] = new
     return out
 
 # 城牆走的線 (原生座標): [x, 牆頂 y, 牆腳 y]。左邊一段平的, 右邊從城門右塔接出去、往上爬到收容所後面
@@ -181,7 +193,7 @@ WALL_RIGHT = [(138, 208, 252), (160, 197, 228), (180, 187, 208), (208, 183, 200)
 def wall(lv, tall, clip, like=None):
     """前三級的城牆: 單張圖貼到原圖的牆走的那條線上, tall = 有滿級的幾成高; like: 石頭的顏色調成和這塊一樣"""
     a = source('hub_wall_lv%d' % lv)
-    fg = ndimage.binary_opening(~cv.magenta(a), iterations=2)
+    fg = ndimage.binary_opening(~cv.magenta(a) & (np.minimum(a[..., 0], a[..., 2]) - a[..., 1] < 20), iterations=2)
     x0, x1 = np.where(fg.any(0))[0][[0, -1]]
     cols = np.arange(x0, x1 + 1)
     top, foot = fg.argmax(0)[cols], a.shape[0] - fg[::-1].argmax(0)[cols]
@@ -257,8 +269,8 @@ def dry_mill(native):
 
 def build():
     master, empty = unsmoke(source('hub_master_sunset')), source('hub_backdrop')
-    lots = raster(master.shape, [p for n in ('wall', 'logs', 'mill', 'wheel', 'workshop', 'blocks', 'crane', 'pile') for p in SHAPES[n]])
-    lots |= box_mask(master.shape, FLAGS + BIRDS) | box_mask(master.shape, [(538, 230, 568, 242), (182, 172, 209, 182)])  # 水車底下的水花、收容所煙囪左邊的屋頂 (下面的 eave)
+    lots = raster(master.shape, [p for n in ('wall', 'logs', 'mill', 'wheel', 'workshop', 'blocks', 'crane', 'rubble', 'pile') for p in SHAPES[n]])
+    lots |= box_mask(master.shape, FLAGS + BIRDS) | box_mask(master.shape, [(538, 230, 568, 242), (182, 172, 209, 182), CORNER])  # 水車底下的水花、收容所煙囪左邊的屋頂 (下面的 eave)、城門左塔的牆角
     base = small(blend(master, empty, ndimage.binary_dilation(lots, iterations=9)))
     full = small(master)
     poles = box_mask((H, W), [(x0, y0, x1 - 1, y1 - 1) for x0, y0, x1, y1 in POLES])
@@ -268,12 +280,16 @@ def build():
     cut = lambda *names: layer(full, mask(*names))
     yy, xx = np.mgrid[0:H, 0:W]
     eave = mask('shelter') & (xx < 209 - 2 * np.clip(yy - 181, 0, None)) & (yy < 186)  # 收容所煙囪左邊那段屋頂: 下半截在原圖被滿級的城牆擋住, 城牆還矮的時候會懸空, 所以跟著滿級的城牆出現
+    corner = mask('gate') & box_mask((H, W), [CORNER])
     out = {}
-    one = {'hub_gate': layer(full, mask('gate') & ~mask('tavern') & ~flag), 'hub_tavern': cut('tavern'), 'hub_smith': cut('smith'), 'hub_shelter': layer(full, mask('shelter') & ~eave)}
+    one = {'hub_gate': layer(full, mask('gate') & ~mask('tavern') & ~flag & ~corner), 'hub_tavern': cut('tavern'), 'hub_smith': cut('smith'), 'hub_shelter': layer(full, mask('shelter') & ~eave)}
     one['hub_shelter_shut'] = shut(one['hub_shelter'])
     town = mask('wall') & ~fixed
     yard = lambda lv: piece('hub_lumberyard_lv%d' % lv, 192, 120, 430, 129)
     shop = lambda lv: piece('hub_workshop_lv%d' % lv, 128, 104, 332, 222)
+    lot = yard(0)
+    for x0, y0, x1, y1 in ((428, 186, 446, 210), (535, 168, 552, 190), (602, 193, 619, 214)):  # 三根沒有繩子的木樁
+        lot[y0:y1, x0:x1] = 0
     rope = yard(0)
     rope[:213] = 0  # 只要前面那段繩子圍欄
     rope[:231, 500:538] = 0
@@ -284,12 +300,12 @@ def build():
     pick = np.zeros((H, W, 4), np.uint8)
     pick[325:351, 534:580] = cv.cell(a, 46, 26, False)
     pick = layer(tone(pick[..., :3].astype(float)), pick[..., 3] > 0)
-    full_wall = layer(full, town | eave)
+    full_wall = layer(full, town | eave | corner)
     levels = {
         'hub_wall_lv': [wall(0, 0.62, town, full_wall), wall(1, 0.74, town), wall(2, 0.70, town, full_wall), full_wall],
-        'hub_lumberyard_lv': [yard(0), cut('logs', 'post'), over(cut('logs'), dry_mill(full)), cut('logs', 'mill', 'wheel')],
+        'hub_lumberyard_lv': [lot, cut('logs', 'post'), over(cut('logs'), dry_mill(full)), cut('logs', 'mill', 'wheel')],
         'hub_workshop_lv': [shop(0), shop(1), shop(2), cut('workshop'), shop(4)],
-        'hub_quarry_lv': [rope, over(cut('blocks'), pick), cut('blocks', 'crane'), cut('blocks', 'crane', 'pile')],
+        'hub_quarry_lv': [rope, over(cut('blocks'), pick), cut('blocks', 'crane'), cut('blocks', 'rubble', 'crane', 'pile')],
     }
     out.update(one)
     for prefix, ls in levels.items():
