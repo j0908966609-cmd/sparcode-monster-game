@@ -112,9 +112,9 @@ static func world(g: Game) -> void:
 	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
 		g.sim.swap(who)
 		if g.sim.down <= 0.0:
-			bar(g, g.sim.hero + Vector2(0, -30), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
+			bar(g, g.sim.hero + Vector2(0, -46), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
 			if g.sim.party() > 1:
-				UI.outlined(g, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
+				UI.outlined(g, g.sim.hero + Vector2(-10, -54), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
 		g.sim.swap(who)
 	fx(g)
 	Weather.draw(g, sim.map, now, Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
