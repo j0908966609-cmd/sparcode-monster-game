@@ -152,6 +152,7 @@ const SHEETS := {
 	"v2_corrupt_bush": "res://assets/v2/corrupt_bush.png",
 	"v2_corrupt_crystal": "res://assets/v2/corrupt_crystal.png",
 	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
+	"bet_totem": "res://assets/v2/corrupt_totem.png",  # D-056 提議中: 加碼的圖騰, 原圖放大 2 倍 (一格剛好 2×2), 不粗化
 	"v2_stump": "res://assets/v2/stump.png",
 	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (assets/v2/make_stumps.py)
 	"v2_stump_tree_tall": "res://assets/v2/stump_tree_tall.png",
@@ -712,6 +713,7 @@ const PICKUPS := {
 	"震波": {"sheet": "v2_pickup_shockwave", "frame": Vector2i(16, 16), "scale": 2},
 	"沙漏": {"sheet": "v2_pickup_hourglass", "frame": Vector2i(16, 16), "scale": 2},
 }
+const BET_TOTEM := {"圖騰": {"sheet": "bet_totem", "frame": Vector2i(16, 32), "scale": 2}}
 const NUTRIENT_PACK := {"sheet": "v2_icon_nutrient_pack", "frame": Vector2i(16, 16), "scale": 1}  # 介面上的養分包
 
 # 武器的小圖示 (V2 32×32): 名字 -> 檔名; 進化後的圖示是 檔名_evo。介面上的圖示表在 view/ui.gd

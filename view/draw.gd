@@ -65,6 +65,7 @@ static func world(g: Game) -> void:
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	Items.crystals(g, now, seen)
 	g.fx.zones(g, now)  # 毒池
+	Items.totem(g)  # D-056 提議中
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
