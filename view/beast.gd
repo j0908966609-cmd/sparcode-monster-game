@@ -148,21 +148,24 @@ static func smoking(g: Game, now: float, hurt: float, from: Vector2) -> void:
 # 2.5D: 猛獁背上的東西 (救回來的人、木頭、石頭), 貼完猛獁再畫
 const PACK_WOOD := Vector2(328, -84)
 const PACK_STONE := Vector2(328, -50)
-const PACK_SEATS := [Vector2(374, -94), Vector2(400, -94), Vector2(426, -94), Vector2(382, -70), Vector2(408, -70), Vector2(434, -70)]
+const PACK_SEATS := [Vector2(376, -120), Vector2(400, -120), Vector2(423, -120), Vector2(372, -76), Vector2(397, -76), Vector2(421, -76)]  # 前後兩排, 都站在平台的欄杆裡面
+const PACK_NOTE := Vector2(320, -44)  # 木頭有幾個寫在前面的欄杆上 (寫在木頭堆腳下會被石頭堆蓋住), 石頭的在右邊
 
 
 static func pack(g: Game, now: float) -> void:
 	var sim := g.sim
 	var actor: Draw.Stage.Actor = g.stage.actor
 	var low := Vector2(0, actor.down)
-	pile(g, 0, sim.wood, sim.beast.round() + PACK_WOOD + low)
-	pile(g, 1, sim.stone, sim.beast.round() + PACK_STONE + low)
+	var up := Draw.Stage.Actor.SADDLE - actor.down
+	var note := sim.beast.round() + PACK_NOTE + low
+	pile(g, 0, sim.wood, sim.beast.round() + PACK_WOOD + low, up, note)
+	pile(g, 1, sim.stone, sim.beast.round() + PACK_STONE + low, up, note + Vector2(48, 0))
 	for i in mini(sim.riders.size(), PACK_SEATS.size()):
 		var who: String = sim.riders[i]
 		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
 		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
 		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod
-		Units.oval(g, at + Vector2(2, 18), 14.0, 4.0, Color(0, 0, 0, 0.35))
+		g.stage.cast_img(img, Draw.box_of(img, at), false, 0, up)
 		for side: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:  # 深色外框: 人和木地板顏色太像
 			Sprites.put(g, img, at + side, false, Color("2a1f24"), true)
 		Sprites.put(g, img, at, false)
@@ -216,8 +219,8 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 		pile(g, k, sim.wood if k == 0 else sim.stone, at)
 
 
-# 一堆木頭 (k = 0) 或石頭 (k = 1), 旁邊寫有幾個
-static func pile(g: Game, k: int, have: int, at: Vector2) -> void:
+# 一堆木頭 (k = 0) 或石頭 (k = 1), 旁邊寫有幾個 (note)。up: 2.5D 時堆在離地多高的地方
+static func pile(g: Game, k: int, have: int, at: Vector2, up := 0.0, note := at) -> void:
 	if have <= 0:
 		return
 	var sheet := Sprites.sheet("field")
@@ -229,7 +232,10 @@ static func pile(g: Game, k: int, have: int, at: Vector2) -> void:
 			var spot := (at + Vector2((i - (CARGO_WIDE - 1) / 2.0) * (26.0 if k == 0 else 22.0) + (4.0 if row % 2 == 1 else 0.0), -row * 8.0)).round()
 			if sheet != null:
 				var cut := Rect2(16, 10, 14, 5) if k == 0 else Rect2(32, 10, 12, 5)
-				g.draw_texture_rect_region(sheet, Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0), cut)
+				var box := Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0)
+				if Draw.Stage.live != null:
+					g.stage.cast(sheet, cut, box, false, up + row * 8.0)
+				g.draw_texture_rect_region(sheet, box, cut)
 			else:
 				g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
 		left -= n
@@ -237,10 +243,10 @@ static func pile(g: Game, k: int, have: int, at: Vector2) -> void:
 	# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
 	var icon := Sprites.pick(Sprites.RESOURCE_ICONS, "木頭" if k == 0 else "石頭")
 	if not icon.is_empty():  # V2 的木頭、石頭小圖加數字
-		Sprites.put(g, icon, (at + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)
-		UI.outlined(g, (at + Vector2(-2.0, 16.0)).round(), str(have), UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+		Sprites.put(g, icon, (note + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)
+		UI.outlined(g, (note + Vector2(-2.0, 16.0)).round(), str(have), UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
 	else:
-		UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+		UI.outlined(g, (note + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 
 
 # 塔開火的後座力: 剛開火是 1, KICK_TIME 秒內退回 0。修補塔不是射東西, 不頓
