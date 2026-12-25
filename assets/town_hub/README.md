@@ -15,6 +15,15 @@ python assets/town_hub/make_town.py
 
 腳本會印出 `data.gd` 的 `TOWN_HUB_LAYOUT` 要填的位置和大小；改了輪廓就照著更新。
 
-640×400 全景座標，遊戲以最近鄰放大 2 倍。城堡在底圖裡，不能點。煙、爐火、窗光、旗子（`hub_flag0`～`3`）、鳥和走路的人由 `view/town.gd` 畫。
+640×400 全景座標，遊戲以最近鄰放大 2 倍。城堡在底圖裡，不能點。爐火、窗光、旗子（`hub_flag0`～`3`）由 `view/town.gd` 畫。
+
+會動的東西是一格一格的動畫，由 `make_life.py` 產生（要 Pillow、numpy；讀上面那些 PNG，不改它們），擺在哪、什麼時候動寫在 `view/town_life.gd`：
+
+- `hub_water` 溪水（24 格）、`hub_wheel` 水車和引水槽（8 格，伐木場滿級才有）、`hub_smoke_big`／`small` 煙（48 格）。
+- `hub_bird_big`／`small`／`perch` 鳥。
+- `hub_folk0`～`4` 居民：五種身高各一張，遠的人換小張的，不縮放。頭從 `assets/v2` 的人物縮下來，身體和動作是程式畫的。
+- `hub_stall`、`hub_rail` 從底圖裁下來，蓋在攤子裡、木橋上的人前面；`hub_ladder` 梯子。
+
+換了底圖要重跑 `make_life.py`，並重量 `view/town_life.gd` 的路線（`tests/run_tests.gd` 的 `check_town_life` 會查有沒有踩到水、走到草上、在屋頂踩空）。
 
 權利依 repo 根目錄 LICENSE；Steam 的 AI 素材揭露沿用立案結論。
