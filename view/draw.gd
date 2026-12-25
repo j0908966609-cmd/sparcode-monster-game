@@ -584,6 +584,7 @@ static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, 
 
 # 森林的樹 (凱昀 12/15 提議中: 都能砍): 記進 sim.woods 讓模擬知道哪裡有樹; 砍倒的畫樹樁, 範圍照原本的樹佔, 旁邊的東西不會重排
 const STUMP := {"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1}
+const TRUNK_UP := 20.0  # 圖的最下面往上多少是樹幹底 (圖底下還有樹根和影子)
 static var g_now: Game
 
 
@@ -592,7 +593,7 @@ static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	if g.sim.cut.get(k, 1.0) <= 0.0:
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
 		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
-	stands.append(at)
+	stands[k] = Vector2(at.x, foot - TRUNK_UP)  # 記樹幹的位置 (不是整張圖的中間): 砍樹、撞到樹都看樹幹
 	return [foot, at, img, Color.WHITE, TREE]
 
 
@@ -643,7 +644,7 @@ static func choose(list: Array, at: Vector2, h: int) -> Dictionary:
 # (原本每一幀、每一個鏡頭都重排, 分割畫面時佔掉大半的時間, #329)。範圍對齊到 PLACE_SNAP 的格子, 鏡頭走過一格才重排一次
 const PLACE_SNAP := 256.0
 static var placed: Array = []  # 最近排好的幾份: [條件, smalls, bigs, stands]; 分割畫面兩個鏡頭各用一份
-static var stands: Array[Vector2] = []  # 這一份裡還站著的森林樹
+static var stands := {}  # 這一份裡還站著的森林樹: Vector2i(圖的中間) -> 樹幹
 
 
 static func decor(g: Game, view: Rect2) -> void:
@@ -654,7 +655,7 @@ static func decor(g: Game, view: Rect2) -> void:
 		s.crystals[0].pos if not s.crystals.is_empty() else Vector2.INF]  # 最舊的晶簇: 新的一局位置不一樣, 不會拿到上一局排的
 	var found := false
 	for old: Array in placed:
-		if old[0] == key and not old[3].any(func(at: Vector2) -> bool: return s.cut.get(Vector2i(at), 1.0) <= 0.0):  # 有樹剛倒: 重排, 換成樹樁
+		if old[0] == key and not old[3].keys().any(func(k: Vector2i) -> bool: return s.cut.get(k, 1.0) <= 0.0):  # 有樹剛倒: 重排, 換成樹樁
 			smalls = old[1]
 			bigs = old[2]
 			stands = old[3]
@@ -666,8 +667,8 @@ static func decor(g: Game, view: Rect2) -> void:
 		placed.append([key, smalls, bigs, stands])
 		if placed.size() > 4:
 			placed.pop_front()
-	for at in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
-		s.woods[Vector2i(at)] = at
+	for k: Vector2i in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
+		s.woods[k] = stands[k]
 	paint_decor(g, view)
 
 
@@ -676,7 +677,7 @@ static func place(g: Game, view: Rect2) -> void:
 	slant = g.sim.here().get("land", 0.0)
 	smalls = []
 	bigs = []
-	stands = []
+	stands = {}
 	taken.clear()
 	Cliff.place(g, view)  # 2.5D 的岩壁先佔位置
 	for site in g.sim.sites:  # 樹、裝飾讓開神龕和破石像的圈 (D-058 提議中)

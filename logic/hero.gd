@@ -5,6 +5,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Deck := preload("res://logic/deck.gd")
+const Collide := preload("res://logic/collide.gd")
 
 
 static func move(s: Sim, delta: float, dir: Vector2) -> void:
@@ -17,6 +18,7 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 		return
 	s.guard = maxf(0.0, s.guard - delta)
 	s.hero = Deck.walk(s, dir.limit_length(1.0) * s.hero_speed * Terrain.slow_at(s, s.hero) * delta, s.ride)  # D-055 提議中: 車身擋人, 從樓梯上車
+	s.hero = Collide.hero(s, s.hero)  # 撞到樹幹被擋住 (D-064 提議中)
 	if s.hero_hp > 0.0:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + s.regen * delta)
 	if s.hero.distance_to(s.beast) < D.BEAST_REACH and s.carried > 0:

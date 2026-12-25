@@ -605,6 +605,30 @@ func _initialize() -> void:
 	for i in 60:
 		Gather.gather(s, 0.1)
 	check(s.cut.get(Vector2i(tree), 1.0) <= 0.0 and s.wood == wood0 + D.TREE_WOOD, "森林的樹走過去就會砍倒, 給木頭, 留樹樁")
+	# D-064 提議中: 碰撞
+	var Collide = load("res://logic/collide.gd")
+	var col := fresh()
+	col.woods.clear()
+	var col_trunk := col.hero + Vector2(40, 0)
+	col.woods[Vector2i(col_trunk)] = col_trunk
+	col.hero = col_trunk - Deck.FEET + Vector2(-30, 3)
+	for i in 4:
+		HeroRules.move(col, 0.05, Vector2.RIGHT)
+	var col_feet: Vector2 = col.hero + Deck.FEET
+	check(col_feet.distance_to(col_trunk) >= Collide.FOOT_R + Collide.TRUNK_R - 0.01 and col_feet.y > col_trunk.y + 3, "英雄的腳撞到樹幹被擋住, 往旁邊滑開")
+	check(col.hero.distance_to(col_trunk) < 46, "被樹擋住時還在砍樹的距離內")
+	col.cut[Vector2i(col_trunk)] = 0.0
+	col.hero = col_trunk - Deck.FEET + Vector2(-10, 0)
+	HeroRules.move(col, 0.01, Vector2.ZERO)
+	check(col.hero == col_trunk - Deck.FEET + Vector2(-10, 0), "砍倒的樹樁不擋路")
+	col.woods.clear()
+	col.crystals = [{"pos": col_trunk, "hp": 9.0, "kind": "樹"}, {"pos": col_trunk + Vector2(200, 0), "hp": 9.0}]
+	col.hero = col_trunk + Collide.LONE - Deck.FEET + Vector2(-5, 0)
+	HeroRules.move(col, 0.01, Vector2.ZERO)
+	check(col.hero.x < col_trunk.x - Collide.REACH + 0.1 and col.hero.distance_to(col_trunk) < 46, "路邊單獨的樹也擋人, 擋住時還砍得到")
+	col.hero = col_trunk + Vector2(200, 0)
+	HeroRules.move(col, 0.01, Vector2.ZERO)
+	check(col.hero == col_trunk + Vector2(200, 0), "晶簇不擋人")
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")

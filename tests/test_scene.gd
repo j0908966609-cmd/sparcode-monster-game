@@ -38,14 +38,14 @@ func decor_checks() -> void:
 	check(not view.stands.is_empty(), "王國平原的開頭看得到森林")
 	if view.stands.is_empty():
 		return
-	var k := Vector2i(view.stands[0])
+	var k := view.stands.keys()[0] as Vector2i
 	g.sim.cut[k] = 1.0
 	await frames(2)
 	check(g.sim.woods.has(k), "砍到一半的樹還站著")
 	g.sim.cut[k] = 0.0
 	g.sim.woods.erase(k)
 	await frames(2)
-	check(not g.sim.woods.has(k) and not view.stands.any(func(at: Vector2) -> bool: return Vector2i(at) == k), "樹倒了馬上換成樹樁, 不會一直站著")
+	check(not g.sim.woods.has(k) and not view.stands.has(k), "樹倒了馬上換成樹樁, 不會一直站著")
 	g.sim.cut.erase(k)
 
 
