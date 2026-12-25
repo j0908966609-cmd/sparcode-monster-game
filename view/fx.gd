@@ -644,6 +644,7 @@ func land(s: Shot) -> void:
 const PX := 2.0  # 一格多大
 static var shapes := {}  # 圓 Vector2i(寬, 高)、環 Vector3i(寬, 高, 粗)、弧 Vector4i(寬, 高和粗, 從第幾步, 幾步) -> 網格
 const SHAPES_MAX := 2500
+static var last_shapes := {}  # 上一批: 這一幀可能還在畫, 晚一批才丟 (馬上丟的話那些圖這一幀會不見)
 const STEPS := 96  # 弧的角度分成幾步
 
 
@@ -673,7 +674,8 @@ static func rows_mesh(rows: PackedInt32Array) -> ArrayMesh:  # 三個一組: 第
 
 static func keep(key: Variant, rows: PackedInt32Array) -> ArrayMesh:
 	if shapes.size() >= SHAPES_MAX:
-		shapes.clear()
+		last_shapes = shapes
+		shapes = {}
 	shapes[key] = rows_mesh(rows)
 	return shapes[key]
 
@@ -733,6 +735,35 @@ static func ring(g: CanvasItem, at: Vector2, r: float, color: Color, wide: float
 	g.draw_mesh(mesh, null, place(at, n, m), color)
 
 
+# 弧上每一列的格子: 圓環裡角度落在第 from 步起 span 步的那些。只看弧佔的那一小塊 (整圈的格子很多, 每幀一格一格算會頓)
+static func arc_rows(n: int, m: int, t: int, from: int, span: int, flat: float) -> PackedInt32Array:
+	var mid := Vector2(n, m) / 2.0
+	var low := mid * 2.0
+	var high := Vector2.ZERO
+	for i in span + 1:
+		var way := Vector2.from_angle((from + i) * TAU / STEPS) * Vector2(1.0, flat)
+		for far: float in [n / 2.0, maxf(0.0, n / 2.0 - t)]:
+			low = low.min(mid + way * far)
+			high = high.max(mid + way * far)
+	low -= Vector2(2, 2)
+	high += Vector2(2, 2)
+	var rows := PackedInt32Array()
+	var whole := ring_rows(n, m, t)
+	for i in range(0, whole.size(), 3):
+		if whole[i] < low.y or whole[i] > high.y:
+			continue
+		var start := -1
+		var end := mini(whole[i + 2], ceili(high.x))
+		for x in range(maxi(whole[i + 1], floori(low.x)), end + 1):
+			var on := x < end and fposmod(Vector2(x + 0.5 - mid.x, (whole[i] + 0.5 - mid.y) / flat).angle() / TAU * STEPS - from, STEPS) < span
+			if on and start < 0:
+				start = x
+			elif not on and start >= 0:
+				rows.append_array([whole[i], start, x])
+				start = -1
+	return rows
+
+
 # 一段弧: 從角度 from 到 to
 static func arc(g: CanvasItem, at: Vector2, r: float, from: float, to: float, color: Color, wide: float, flat := 1.0) -> void:
 	if to - from >= TAU - 0.01:
@@ -747,18 +778,7 @@ static func arc(g: CanvasItem, at: Vector2, r: float, from: float, to: float, co
 	var key := Vector4i(n, m * 256 + t, posmod(roundi(from / TAU * STEPS), STEPS), span)
 	var mesh: ArrayMesh = shapes.get(key)
 	if mesh == null:
-		var rows := PackedInt32Array()
-		var whole := ring_rows(n, m, t)
-		for i in range(0, whole.size(), 3):
-			var start := -1
-			for x in range(whole[i + 1], whole[i + 2] + 1):
-				var on := x < whole[i + 2] and fposmod(Vector2(x + 0.5 - n / 2.0, (whole[i] + 0.5 - m / 2.0) / flat).angle() / TAU * STEPS - key.z, STEPS) < span
-				if on and start < 0:
-					start = x
-				elif not on and start >= 0:
-					rows.append_array([whole[i], start, x])
-					start = -1
-		mesh = keep(key, rows)
+		mesh = keep(key, arc_rows(n, m, t, key.z, span, flat))
 	g.draw_mesh(mesh, null, place(at, n, m), color)
 
 
@@ -933,14 +953,17 @@ func draw_glow(who: int) -> void:
 	clip(glow, (1.0 if who == 1 else -1.0) if cut else 0.0)
 	glow.draw_set_transform_matrix((host.split.view if who == 1 else host.get_viewport()).get_canvas_transform())
 	var now := Time.get_ticks_msec() / 1000.0
+	var cam: Camera2D = host.split.cam if who == 1 else host.camera
+	var view := Rect2(cam.position + cam.offset - glow.size / 2.0 / cam.zoom, glow.size / cam.zoom)
 	for b in rings:
-		if b.age >= 0.0 and b.tag in LIT and (b.age < b.life * 0.6 or not b.tag in ["隕石", "砲塔", "自爆蟲", "頭目"]):  # 爆炸的後半是煙, 不會發光
+		if b.age >= 0.0 and view.grow(b.r + 80.0).has_point(b.pos) and b.tag in LIT and (b.age < b.life * 0.6 or not b.tag in ["隕石", "砲塔", "自爆蟲", "頭目"]):  # 爆炸的後半是煙, 不會發光
 			draw_ring(glow, b, now)
 	for s in flying:
-		if s.tag == "隕石" or s.tag == "冰霜塔":
+		if (s.tag == "隕石" or s.tag == "冰霜塔") and view.grow(80.0).has_point(s.from.lerp(s.to, s.age / s.life)):
 			draw_fly(glow, s)
 	for s in bolts:
-		draw_bolt(glow, s)
+		if view.grow(80.0).intersects(Rect2(s.from, s.to - s.from).abs()):
+			draw_bolt(glow, s)
 	for b in host.sim.bolts:  # 怪的酸液: 夜裡更要看得到
 		acid(glow, b.pos)
 	draw_bits(glow, true)
@@ -997,7 +1020,8 @@ func art(g: CanvasItem, id: String, big: bool, at: Vector2, size := Vector2.ZERO
 		if out == null:
 			return false
 		if baked.size() >= BAKED_MAX:
-			baked.clear()
+			last_baked = baked
+			baked = {}
 		baked[key] = out
 	var full := Vector2i(out.get_size())
 	g.draw_texture_rect(out, Rect2(place(at, full.x, full.y).origin, Vector2(full) * PX), false, color)
@@ -1008,14 +1032,19 @@ func art(g: CanvasItem, id: String, big: bool, at: Vector2, size := Vector2.ZERO
 const TURNS := 24  # 一圈轉幾格
 const BAKED_MAX := 600
 static var baked := {}
+static var last_baked := {}  # 上一批, 和 last_shapes 一樣晚一批才丟
+static var sources := {}  # 原圖 -> 它的像素 (每次都跟顯示卡要會頓)
 static func bake(tex: Texture2D, n: Vector2i, turn: int) -> Texture2D:
-	var img: Image = (tex.diffuse_texture if tex is CanvasTexture else tex).get_image()
-	if img == null or img.is_empty():
-		return null
-	img = img.duplicate()
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
+	if not sources.has(tex):
+		var raw: Image = (tex.diffuse_texture if tex is CanvasTexture else tex).get_image()
+		if raw == null or raw.is_empty():
+			return null
+		raw = raw.duplicate()
+		if raw.is_compressed():
+			raw.decompress()
+		raw.convert(Image.FORMAT_RGBA8)
+		sources[tex] = raw
+	var img: Image = sources[tex].duplicate()
 	img.resize(n.x, n.y, Image.INTERPOLATE_NEAREST)
 	if turn != 0:
 		var from := img.get_data().to_int32_array()
@@ -1256,7 +1285,7 @@ func fire_ring(g: CanvasItem, b: Ring, t: float, now: float) -> void:
 # 一道彎月形的刀光: 刀頭在 to, 往回拖 long 那麼長 (不超過 from); 中段最厚 (半徑的 thick 倍), 頭尾收尖, 越後面越暗
 static func slash(g: CanvasItem, at: Vector2, r: float, from: float, to: float, long: float, thick: float, alpha: float) -> void:
 	const SHAPE := [0.35, 0.75, 1.0, 0.95, 0.8, 0.6, 0.4, 0.2]  # 刀頭到刀尾
-	var head := roundi(to / TAU * STEPS)
+	var head := roundi(to / TAU * STEPS / 2.0) * 2  # 兩步兩步走: 存起來的弧少一半, 看不出差別
 	var part := maxi(1, roundi(minf(long, to - from) / TAU * STEPS / SHAPE.size()))
 	for k in SHAPE.size():
 		var a := float(head - (k + 1) * part) * TAU / STEPS

@@ -3002,6 +3002,21 @@ func pixel_fx_tests() -> void:
 				var what := "半徑 %d、粗 %d、壓扁 %.1f 的像素環" % [r, wide, flat]
 				check(not seen.is_empty() and twice == 0, what + ": 每一格只畫一次")
 				check(right == n and absf(n * F.PX / 2.0 - r - wide / 2.0) <= F.PX, what + ": 最外圈離範圍不超過一格")
+	for shape: Array in [[40, 40, 3, 1.0], [150, 150, 20, 1.0], [60, 30, 4, 0.5]]:  # 一圈切成幾段弧畫, 合起來剛好是一整圈
+		for span: int in [1, 5, 32]:
+			var ring_cells := 0
+			var arc_cells := {}
+			var twice := 0
+			var whole: PackedInt32Array = F.ring_rows(shape[0], shape[1], shape[2])
+			for i in range(0, whole.size(), 3):
+				ring_cells += whole[i + 2] - whole[i + 1]
+			for from in range(0, F.STEPS, span):
+				var rows: PackedInt32Array = F.arc_rows(shape[0], shape[1], shape[2], from, mini(span, F.STEPS - from), shape[3])
+				for i in range(0, rows.size(), 3):
+					for x in range(rows[i + 1], rows[i + 2]):
+						twice += 1 if arc_cells.has(Vector2i(x, rows[i])) else 0
+						arc_cells[Vector2i(x, rows[i])] = true
+			check(twice == 0 and arc_cells.size() == ring_cells, "像素弧: %d 格寬的環切成 %d 步一段, 合起來不多不少 (%d／%d)" % [shape[0], span, arc_cells.size(), ring_cells])
 	for size: int in F.BOOMS:
 		for tex: Texture2D in F.BOOMS[size]:
 			check(tex.get_width() == tex.get_height() * F.BOOM_FRAMES and tex.get_height() >= size, "爆炸的圖 %d: 一條 %d 格、放得下整個爆炸" % [size, F.BOOM_FRAMES])
