@@ -2164,6 +2164,7 @@ func check_sprites() -> void:
 	var Ground = load("res://view/ground.gd")
 	for m in D.MAPS:
 		check(Ground.LOOKS.has(m), "%s有自己的地面樣子" % m)
+		check(not Ground.WILDS.has(m) or ["ground", "path"].all(func(part: String) -> bool: return ResourceLoader.exists("res://assets/field/%s_%s.png" % [Ground.WILDS[m], part])), "%s的地面和路的圖都在" % m)
 	for look in Ground.LOOKS.values():
 		for c in look.cells + look.extra:
 			check(c[0].x < sizes["town"].x and c[0].y < sizes["town"].y, "地面的格子在圖裡面")
