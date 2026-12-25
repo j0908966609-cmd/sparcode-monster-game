@@ -68,6 +68,16 @@ vec3 others(vec3 pos, vec3 n, float w, float rim, bool low) {
 	}
 	return sum;
 }
+// 這裡離火光多近 0～1 (不管面朝哪邊、有沒有被擋)
+float close_to(vec3 pos) {
+	float sum = 0.0;
+	for (int i = 0; i < int(texelFetch(list, ivec2(0, 0), 0).x); i++) {
+		vec4 spot = texelFetch(list, ivec2(i + 1, 0), 0);
+		float q = min(length(spot.xyz - pos) / spot.w, 1.0);
+		sum += (1.0 - q * q) * (1.0 - q * q) * texelFetch(list, ivec2(i + 1, 1), 0).a;
+	}
+	return smoothstep(0.15, 0.7, sum);
+}
 """
 # 地上的小東西 (經驗、養分) 夜裡自己的一點光: 一片貼在地上的光斑, 加進「照到什麼顏色的光」裡, 樹擋得住
 const SHEEN := """
@@ -145,6 +155,7 @@ void fragment() {
 	wrap = 0.26;
 	ALBEDO = vec3(1.0);
 	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06) * (1.0 - shy) + lift;
+	if (shy > 0.0) { base += shy * close_to(at) * vec3(0.46, 0.38, 0.36); }  // 走進火光: 背光的那面也看得清楚是哪一種怪
 	base += vec3(0.20, 0.27, 0.40) * (1.0 + 7.0 * shy) * step(0.5, dot(n1, vec2(0.45, 0.9)));  // 月光勾出上面和右邊的輪廓: 黑的怪在暗處也看得到
 	if (gem > 0.0) {
 		vec3 near = gem_at(UV + vec2(d.x, 0.0)) + gem_at(UV - vec2(d.x, 0.0)) + gem_at(UV + vec2(0.0, d.y)) + gem_at(UV - vec2(0.0, d.y));
