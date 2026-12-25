@@ -7,6 +7,7 @@ const Hero := preload("res://logic/hero.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Trig := preload("res://logic/trig.gd")
+const Towers := preload("res://logic/towers.gd")
 
 
 static func is_boss(kind: String) -> bool:
@@ -253,6 +254,7 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 				biting += 1
 				e.cd = D.SIEGE_EVERY
 				s.shots.append([e.pos, s.beast, "攻城蟲"])
+				Towers.spark(s, e.pos, D.FIRE_ROCK)
 				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 			continue  # 站在遠處丟, 不靠近
 		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if kind == "飛蝠" or not muddy else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
@@ -508,3 +510,4 @@ static func blast(s: Sim, e: Sim.Enemy) -> void:
 		s.swap(i + 1)
 	if e.pos.distance_to(body_point(s, e.pos, 0.0, bite_body(s))) < D.BLAST_REACH or bite_body(s)[0].has_point(e.pos - s.beast):  # 炸到戰車 (馬車不算)
 		s.beast_hp -= D.BLAST_BEAST * (1.0 - s.beast_armor)
+		Towers.spark(s, e.pos, D.FIRE_BLAST)

@@ -132,6 +132,7 @@ static func draw(g: Game, now: float) -> void:
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
 	cargo(g, Vector2(0, body), wagon != null)
 	slots(g, now, Vector2(0, body), art)
+	flames(g, now, Vector2(0, body))
 	smoking(g, now, hurt, smoke[1] + Vector2(0, body))
 	health(g, now, hurt)
 
@@ -284,6 +285,39 @@ static func crew_light(g: Game, at: Vector2) -> void:
 	g.draw_texture_rect(halo, Rect2(at + Vector2(-46, -24), Vector2(92, 60)), false)
 
 
+const FLAME := Rect2(0, 0, 16, 18)  # 火把圖 (v2_torch_stand) 上面火焰那一塊
+const FLAMES := [Vector2(-18, -26), Vector2(-8, -48), Vector2(2, -32), Vector2(-6, -14)]  # 塔上每一撮火的左上角 (相對塔位)
+
+
+# D-057 提議中: 著火的塔身上幾撮火。火焰慢慢左右換邊, 不閃、不變亮變暗
+static func flames(g: Game, now: float, shift: Vector2) -> void:
+	var sheet := Sprites.sheet("v2_torch_stand")
+	for t in Towers.burning(g.sim):
+		var at := (g.sim.slot_pos(t.slot) + shift).round()
+		for k in FLAMES.size():
+			var box := Rect2(at + FLAMES[k], FLAME.size)
+			if sheet == null:
+				g.draw_rect(box.grow(-3.0), Color("ff8a2a"))
+				continue
+			if int(now * 1.6 + k * 0.5) % 2 == 1:  # 寬度給負的就是左右翻面
+				box.size.x = -box.size.x
+			g.draw_texture_rect_region(sheet, box, FLAME)
+
+
+# 著火的字和撲滅進度: 畫在英雄和他的血條之後, 站在塔前面撲滅時才不會被自己擋住
+static func fire_marks(g: Game, now: float) -> void:
+	for t in Towers.burning(g.sim):
+		var at := g.sim.slot_pos(t.slot).round()
+		if t.douse > 0.0:
+			for k in 4:  # 撲滅中: 幾格灰煙往上飄
+				var up := fmod(now * 0.9 + k / 4.0, 1.0)
+				var side := 6.0 if up < 0.5 else 4.0
+				var spot := at + Vector2(-12.0 + k * 8.0, -30.0 - 34.0 * up)
+				g.draw_rect(Rect2((spot / 2.0).round() * 2.0, Vector2(side, side)), Color(0.72, 0.7, 0.68, 1.0 - up))
+			Draw.bar(g, at + Vector2(0, -49), 36, t.douse / D.FIRE_OUT, Color("9fe3ff"))
+		UI.outlined(g, at + Vector2(-30, -55), "著火", UI.SMALL, Color("ffb060"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+
+
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
 	var solid := Draw.Stage.live != null
@@ -313,7 +347,7 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 		if built < 0.0:
 			built = now
 			t.set_meta(BUILT, now)
-		if crew.has(i):
+		if crew.has(i) and t.fire <= 0.0:  # 著火的塔不會打, 不亮「打得更快」的光
 			crew_light(g, at)
 		var fall := clampf((now - built) / 0.22, 0.0, 1.0)
 		var base := at  # 塔腳 (等級的小黃點畫在這, 不跟著落下)

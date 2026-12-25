@@ -67,6 +67,7 @@ static func build(s: Sim, kind: String) -> bool:
 
 
 static func run(s: Sim, delta: float) -> void:
+	burn(s, delta)
 	shoot_all(s, delta)
 	s.source = ""
 
@@ -76,9 +77,74 @@ static func manned(s: Sim) -> Array:
 	return range(s.party()).map(func(p: int) -> int: return s.slot_near(p))
 
 
+# D-057 提議中: 現在著火的塔
+static func burning(s: Sim) -> Array[Sim.Tower]:
+	return s.towers.filter(func(t: Sim.Tower) -> bool: return t.fire > 0.0)
+
+
+# 離 at 最近、還沒著火的塔; 沒有就 null
+static func next_to_burn(s: Sim, at: Vector2) -> Sim.Tower:
+	var best: Sim.Tower = null
+	for t in s.towers:
+		if t.fire <= 0.0 and (best == null or at.distance_to(slot_pos(s, t.slot)) < at.distance_to(slot_pos(s, best.slot))):
+			best = t
+	return best
+
+
+static func kindle(s: Sim, t: Sim.Tower, caught: bool) -> void:
+	t.fire = D.FIRE_SPREAD
+	t.douse = 0.0
+	t.caught = caught
+	s.sounds.append("vent_on")
+
+
+# 戰車被砸到、炸到 (怪在 from): 有機會讓離牠最近的塔著火。不可能著火時不抽亂數, 第 1、2 晚的亂數順序才不會變
+static func spark(s: Sim, from: Vector2, chance: float) -> void:
+	if not s.night or s.day < D.FIRE_FROM_DAY:
+		return
+	var lit := burning(s)
+	if lit.size() >= D.FIRE_MAX or lit.any(func(t: Sim.Tower) -> bool: return not t.caught):
+		return
+	var t := next_to_burn(s, from)
+	if t != null and s.rng.randf() < chance:
+		kindle(s, t, false)
+
+
+# 著火的塔: 有人站在旁邊就撲滅, 走開歸零; 放著會燒到隔壁
+static func burn(s: Sim, delta: float) -> void:
+	var lit := burning(s)
+	if lit.is_empty():
+		return
+	var crew := manned(s)
+	for t in lit:
+		t.douse = t.douse + delta if crew.has(t.slot) else 0.0
+		if t.douse >= D.FIRE_OUT:
+			t.fire = 0.0
+			t.douse = 0.0
+			s.bursts.append([slot_pos(s, t.slot), 20.0, Color("b8b4b0"), 0.1, "熄火"])
+			s.sounds.append("splat")
+			continue
+		t.fire -= delta
+		if t.fire > 0.0 and lit.size() < D.FIRE_MAX:
+			continue
+		t.fire = D.FIRE_SPREAD  # 已經兩座時不倒數: 不然一撲滅隔壁又馬上燒回來
+		var other := next_to_burn(s, slot_pos(s, t.slot))
+		if lit.size() < D.FIRE_MAX and other != null:
+			kindle(s, other, true)
+
+
+# 天亮: 全部熄滅
+static func calm(s: Sim) -> void:
+	for t in s.towers:
+		t.fire = 0.0
+		t.douse = 0.0
+
+
 static func shoot_all(s: Sim, delta: float) -> void:
 	var crew := manned(s)
 	for t in s.towers:
+		if t.fire > 0.0:  # D-057 提議中: 著火的塔不會打
+			continue
 		var info: Dictionary = D.TOWERS[t.kind]
 		t.cd -= delta * D.MANNED_TOWER if crew.has(t.slot) else delta
 		if t.cd > 0.0:

@@ -366,6 +366,10 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 		"冰碎":  # D-053 提議中: 和砲彈同時落地, 冰屑在 boom() 裡噴
 			b.age = -0.16
 			b.life = 0.1
+		"熄火":  # D-057 提議中: 塔的火撲滅了, 一小股灰煙往上飄 (方的像素, 不是圓的煙)
+			for i in 9:
+				emit(SHARD, pos + Vector2(randf_range(-14, 14), randf_range(-34, 0)), Vector2(randf_range(-14, 14), randf_range(-70, -35)), randf_range(0.5, 0.9), 8.0 if i % 2 == 0 else 6.0, color if i % 3 > 0 else color.darkened(0.3))
+			return
 		"自爆蟲":
 			b.life = 0.4
 			boom(b)

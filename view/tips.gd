@@ -6,12 +6,14 @@ const D := preload("res://data.gd")
 const SaveDir := preload("res://logic/save_dir.gd")
 const Sim := preload("res://sim.gd")
 const Works := preload("res://logic/works.gd")
+const Towers := preload("res://logic/towers.gd")
 const SAVE := "user://meta.cfg"  # 預設和 game.gd 同一個檔, 自己用 [tips] 這一段
 
 # 提示的句子: 一句話一件事, 畫面上已經看得到的不重複講 (快天黑的大字在 view/hud.gd)。順序就是優先順序: 同時符合好幾個時先講前面的
 const ALL := {
 	"夜晚": "天黑了，守在戰車旁邊。戰車被攻破就輸了",
 	"黃昏": "天黑前把身上的養分帶回戰車",
+	"塔著火": "塔著火就不會打，站到旁邊 2 秒撲滅它",
 	"移動": "WASD 移動，武器會自己打。跟著戰車走",
 	"晶簇": "走到綠色晶簇旁邊，會自己敲碎它",
 	"身上養分": "把養分帶回戰車旁邊，會自動存起來",
@@ -22,7 +24,7 @@ const ALL := {
 	"多人升級": "升級了！按自己角色旁小框裡的鍵選一個",
 	"工事": "木頭石頭夠了：到馬車的木頭堆修車、加護欄",
 }
-const URGENT := ["夜晚", "黃昏"]  # 這兩句等不得: 別的句子講到一半也直接換過去
+const URGENT := ["夜晚", "黃昏", "塔著火"]  # 這幾句等不得: 別的句子講到一半也直接換過去
 const SHOW := 8.0  # 一句話顯示幾秒
 const GAP := 1.5  # 兩句話之間隔幾秒
 const SEE := 380.0  # 晶簇離英雄多近算「看到了」
@@ -96,6 +98,8 @@ static func fits(s: Sim, id: String) -> bool:
 			return not s.towers.is_empty()
 		"操塔":
 			return s.tower_at(s.slot_near_hero()) != null
+		"塔著火":
+			return not Towers.burning(s).is_empty()
 		"黃昏":
 			return not s.night and s.clock < DUSK_WARN
 		"夜晚":

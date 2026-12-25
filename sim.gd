@@ -39,6 +39,9 @@ class Tower:
 	var slot: int
 	var lv := 1
 	var cd := 0.0
+	var fire := 0.0  # D-057 提議中: 著火, 再幾秒會燒到隔壁 (0 = 沒著火)
+	var douse := 0.0  # 有人在旁邊撲滅了幾秒
+	var caught := false  # 這把火是隔壁燒過來的
 
 class Bolt:  # 吐酸者的酸液
 	var pos: Vector2
@@ -409,8 +412,10 @@ func dawn() -> void:
 			clock = 5.0
 			late = true
 			return
+		Towers.calm(self)
 		state = "won"
 		return
+	Towers.calm(self)
 	night = false
 	day += 1
 	vacuum = D.DAWN_VACUUM  # 黑潮退去, 塔在夜裡打下的經驗全部收回來
