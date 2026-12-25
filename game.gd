@@ -94,6 +94,7 @@ var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面�
 var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
 var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var last_threat := false  # 這局結算時威脅等級有沒有升 (結算畫面寫出來)
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
 var last_best: Array = []  # 這局破了哪幾項個人紀錄 (結算畫面那格標「新紀錄」)
@@ -184,7 +185,7 @@ func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
 		sim.begin_route(D.MAPS.keys().filter(func(m: String) -> bool: return Meta.has_map(progress, m)))
-	sim.boss_kind = Meta.boss_kind(progress)
+	sim.boss_kind = Meta.boss_kind(progress, 1 if routed else D.BOSS_EVERY)  # 路線每局都有頭目: 每局換一隻
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
@@ -614,7 +615,8 @@ func _process(delta: float) -> void:
 			progress.wins += 1
 			if not progress.cleared.has(sim.difficulty):  # 在哪些難度過關過 (惡夢要先過困難)
 				progress.cleared.append(sim.difficulty)
-		if sim.boss_killed:
+		last_threat = sim.boss_killed and (sim.route.is_empty() or progress.runs % D.BOSS_EVERY == 0)  # 路線每局都有頭目: 怪永久變強的速度還是和平常一樣, 每 BOSS_EVERY 局最多一次
+		if last_threat:
 			progress.threat += 1
 		last_found = Meta.note_codex(progress, sim)
 		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)

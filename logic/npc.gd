@@ -48,8 +48,10 @@ static func sites(s: Sim, delta: float) -> void:
 		while Terrain.wet(s, at, 60.0):  # 不蓋在河裡、湖裡 (樹、石頭、路邊的裝飾都會避開水): 往前挪到岸上
 			at.x += 100.0
 		s.sites.append({"pos": at, "kind": kind, "who": resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})
+		if kind == "破屋" and s.here().get("chests", false):
+			s.chests.append(at + Vector2(90, 20))
 		s.site_count += 1
-		s.site_next += D.SITE_GAP
+		s.site_next += s.here().get("sites", D.SITE_GAP)
 	for site in s.sites.duplicate():
 		var helper := closest(s, site.pos)  # 多人時誰都可以救, 救出來跟著最近的玩家走
 		if site.state == "closed":

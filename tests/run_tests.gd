@@ -4022,6 +4022,92 @@ func check_english() -> void:
 	check(stale.is_empty(), "英文對照表的中文在程式裡都找得到 (改了中文要一起改對照表; 單詞只要出現在某句裡): %s" % str(stale.slice(0, 5)))
 
 
+# 走到 kind 那種節點 (同一張地圖) 剛出發的樣子
+func at_kind(kind: String, seed_value := 1) -> Sim:
+	var s := fresh()
+	s.rng.seed = seed_value
+	s.begin_route([D.MAP])
+	s.route[1].kind = kind
+	s.npc_on = true
+	s.dusk()
+	s.dawn()
+	s.go(0)
+	s.rest = 0.0
+	return s
+
+
+# 節點的種類 (D-052 提議中): 選哪條路真的有差; 沒走路線時和原本一樣
+func route_kind_tests() -> void:
+	var grown := {}  # 種類 -> [路邊的樹, 石頭, 晶簇] 5 個種子加起來
+	for kind: String in D.ROUTE_KINDS:
+		var sum := [0, 0, 0]
+		for seed_value in 5:
+			var s := at_kind(kind, seed_value)
+			for c in s.crystals:
+				sum[["樹", "石", ""].find(c.get("kind", ""))] += 1
+			var xs: Array = s.crystals.map(func(c: Dictionary) -> float: return c.pos.x)
+			xs.sort()
+			var gap := 0.0
+			for i in range(1, xs.size()):
+				gap = maxf(gap, xs[i] - xs[i - 1])
+			if seed_value == 0:
+				check(gap < 200.0 and xs[0] < s.beast.x and xs.back() > s.beast.x + 1400.0, "%s: 到了新的一站, 前後都長好了, 中間沒有空一段 (最大 %d)" % [kind, gap])
+		grown[kind] = sum
+	var plain: Array = grown[D.ROUTE_START]
+	check(grown["森林"][0] > plain[0] * 1.6 and grown["森林"][1] == 0, "森林: 路邊的樹多, 沒有石頭 (%s, 平常 %s)" % [grown["森林"], plain])
+	check(grown["山谷"][1] > plain[1] * 2.5 and grown["山谷"][0] == 0 and grown["山谷"][2] > plain[2] * 1.2, "山谷: 石頭和晶簇多, 路邊沒有樹 (%s, 平常 %s)" % [grown["山谷"], plain])
+	# 砍一棵樹、敲一塊石頭、打一隻怪拿到多少
+	var got := {}
+	for kind: String in D.ROUTE_KINDS:
+		var s := at_kind(kind)
+		s.crystals = [{"pos": s.hero, "hp": 0.1, "kind": "樹"}, {"pos": s.hero, "hp": 0.1, "kind": "石"}]
+		s.woods = {Vector2i(s.hero): s.hero}
+		s.cut = {Vector2i(s.hero): 0.1}
+		Gather.gather(s, 0.1)
+		s.gems.clear()
+		s.add_enemy("爬行者", s.hero + Vector2(500, 0))
+		s.hurt(s.enemies.back(), 1e6)
+		var day_xp := s.gems.size()
+		s.dusk()
+		s.gems.clear()
+		s.add_enemy("爬行者", s.hero + Vector2(500, 0))
+		s.hurt(s.enemies.back(), 1e6)
+		got[kind] = [s.wood, s.stone, day_xp, s.gems.size()]
+	plain = got[D.ROUTE_START]
+	check(plain == [D.TREE_WOOD * 2, D.ROCK_STONE, D.ENEMIES["爬行者"].xp, D.ENEMIES["爬行者"].xp], "採集地: 一棵樹、一塊石頭、一隻怪給的和平常一樣 %s" % [plain])
+	check(got["森林"] == [plain[0] + 2, plain[1], plain[2], plain[3]], "森林: 每棵樹 (路邊和林子裡的都算) 多給 1 個木頭 %s" % [got["森林"]])
+	check(got["山谷"] == [plain[0], plain[1] + 1, plain[2], plain[3]], "山谷: 每塊石頭多給 1 個石頭 %s" % [got["山谷"]])
+	check(got["獵場"] == [plain[0], plain[1], plain[2] + 1, plain[3]], "獵場: 白天每隻怪多掉 1 顆經驗, 晚上照平常 %s" % [got["獵場"]])
+	# 怪和精英多不多、等著救的人和寶箱多不多: 站著不動走完一個白天
+	var met := {}
+	for kind: String in D.ROUTE_KINDS:
+		var s := at_kind(kind)
+		s.hero_max = 1e9
+		s.hero_hp = 1e9
+		var elites := 0
+		var packs := 0
+		var spots := {}
+		while not s.night and s.clock > 1.0:
+			var before := s.enemies.duplicate()
+			s.step(0.1, Vector2.ZERO)
+			s.beast_hp = s.beast_max
+			for e in s.enemies:
+				if not before.has(e) and e.elite:
+					elites += 1
+				elif not before.has(e) and not e.elite:
+					packs += 1
+			for site in s.sites:
+				spots[site.pos.x] = true
+			s.picks = []
+			s.loot = []
+		met[kind] = [packs, elites, spots.size(), s.chests.size()]
+	plain = met[D.ROUTE_START]
+	check(met["獵場"][0] > plain[0] * 1.4 and met["獵場"][1] == 2 and plain[1] == 1, "獵場: 怪比較多, 精英 2 隻 (%s, 平常 %s)" % [met["獵場"], plain])
+	check(met["森林"][0] < plain[0] * 0.8 and met["山谷"][0] < plain[0] * 0.8, "森林、山谷: 怪比較少 (%s %s, 平常 %s)" % [met["森林"], met["山谷"], plain])
+	check(met["遺跡"][2] >= plain[2] * 1.7 and met["遺跡"][3] > plain[3], "遺跡: 等著救的人多, 有寶箱 (%s, 平常 %s)" % [met["遺跡"], plain])
+	check(fresh().here().is_empty(), "沒走路線: 沒有種類, 都照平常")
+
+
 # 遠征路線 (D-050 提議中): 每張路線圖都走得通, 同一個種子每次一樣
 func route_tests() -> void:
 	var all_maps := D.MAPS.keys()
@@ -4029,7 +4115,7 @@ func route_tests() -> void:
 	var ok_reach := true
 	var ok_cross := true
 	var ok_differ := true
-	var widths := {}
+	var ok_fork := true
 	for seed_value in 300:
 		var maps: Array = all_maps if seed_value % 2 == 0 else [D.MAP]
 		var r := Route.make(seed_value, maps)
@@ -4038,8 +4124,8 @@ func route_tests() -> void:
 		var into := {}
 		for i in r.size():
 			var n: Dictionary = r[i]
-			widths[r.filter(func(o: Dictionary) -> bool: return o.layer == n.layer).size()] = true
-			ok_shape = ok_shape and maps.has(n.map) and (i == boss or D.ROUTE_KINDS.has(n.kind))
+			ok_shape = ok_shape and maps.has(n.map) and (i == boss or D.ROUTE_KINDS.has(n.kind)) and (i == 0 or n.kind != D.ROUTE_START)
+			ok_fork = ok_fork and (n.layer >= D.ROUTE_LAYERS - 1 or n.next.size() == 2)
 			ok_reach = ok_reach and (i == boss or not n.next.is_empty())
 			for t: int in n.next:
 				into[t] = true
@@ -4048,7 +4134,7 @@ func route_tests() -> void:
 				var o: Dictionary = r[j]
 				if o.layer != n.layer:
 					continue
-				ok_differ = ok_differ and (o.map != n.map or o.kind != n.kind)
+				ok_differ = ok_differ and o.kind != n.kind
 				for a: int in o.next:  # o 在 n 左邊: o 去的不能在 n 去的右邊
 					for b: int in n.next:
 						ok_cross = ok_cross and r[a].slot <= r[b].slot
@@ -4057,8 +4143,8 @@ func route_tests() -> void:
 	check(ok_shape, "路線圖: 起點是王國平原的採集地, 最後是頭目, 每一步都往下一層, 只用開放的地圖")
 	check(ok_reach, "路線圖: 每個節點都走得到, 也都走得到頭目")
 	check(ok_cross, "路線圖: 線不交叉")
-	check(ok_differ, "路線圖: 同一層的節點兩兩不一樣")
-	check(widths.has(2) and widths.has(3) and not widths.has(4), "路線圖: 一層有 2 個或 3 個可以選")
+	check(ok_differ, "路線圖: 同一層的節點種類都不一樣")
+	check(ok_fork, "路線圖: 到頭目之前, 每一站都有兩條路可以選")
 	check(Route.make(7, all_maps) == Route.make(7, all_maps) and Route.make(7, all_maps) != Route.make(8, all_maps), "路線圖: 同一個種子一樣, 不同種子不一樣")
 	var r := Route.make(3, all_maps)
 	check(Route.choices(r, 0) == r[0].next and Route.choices(r, r.size() - 1).is_empty() and Route.choices(r, 99).is_empty(), "路線圖: 問得到可以去哪, 頭目之後沒有了")
@@ -4072,6 +4158,7 @@ func route_tests() -> void:
 	s = fresh()
 	s.begin_route(all_maps)
 	check(s.route.size() > D.ROUTE_LAYERS and s.node == 0 and s.map == D.MAP and s.fork.is_empty(), "遠征路線: 從王國平原的起點出發, 第一天不用選")
+	check(s.boss_run and Meta.boss_kind({"runs": 0}, 1) != Meta.boss_kind({"runs": 1}, 1), "遠征路線: 每局最後都有頭目, 每局換一隻")
 	var seen := {}
 	for night in D.NIGHTS_TO_WIN - 1:
 		s.dusk()
@@ -4085,17 +4172,22 @@ func route_tests() -> void:
 		check(s.fork == want, "遠征路線: 亂選不算")
 		s.mud.append(s.beast + Vector2(300, 300))
 		s.vents.append(s.beast + Vector2(300, -300))
-		var from := s.map
+		s.cut[Vector2i(5, 5)] = 0.0
+		s.woods[Vector2i(6, 6)] = Vector2(6, 6)
 		var to: int = want[want.size() - 1]
 		s.go(want.size() - 1)
 		seen[s.map] = true
 		check(s.node == to and s.map == s.route[to].map and s.fork.is_empty() and not s.paused(), "遠征路線: 選了就到那個節點, 地圖跟著換")
-		check(s.map == from or (s.mud.is_empty() and s.vents.is_empty()), "遠征路線: 換地圖時上一張的泥沼、火裂縫不帶過來")
+		check(s.mud.is_empty() and s.vents.is_empty() and s.cut.is_empty() and s.woods.is_empty(), "遠征路線: 上一站的泥沼、火裂縫、砍過的樹不帶過來")
 		check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "遠征路線: 換地圖後樹、石頭不泡在水裡")
 		for i in 20:
 			s.step(0.1, Vector2.ZERO)
 	check(Route.is_boss(s.route, s.node) and s.day == D.NIGHTS_TO_WIN, "遠征路線: 走完 %d 個節點到最後一晚" % D.ROUTE_LAYERS)
 	s.dusk()
 	s.dawn()
-	check(s.state == "won" and s.fork.is_empty(), "遠征路線: 最後一晚撐過就過關, 不再選路")
+	check(s.state == "play" and s.boss() != null, "遠征路線: 頭目還活著天不會亮")
+	s.enemies.clear()
+	s.dawn()
+	check(s.state == "won" and s.fork.is_empty(), "遠征路線: 打倒頭目就過關, 不再選路")
+	route_kind_tests()
 	check(Meta.has_route({"wins": 1}) and not Meta.has_route({"wins": 0}), "遠征路線: 過關一次 (開了別的地圖) 才能選")

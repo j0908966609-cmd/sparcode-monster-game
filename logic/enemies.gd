@@ -60,7 +60,8 @@ static func spawn_elite(s: Sim) -> void:
 	else:
 		if s.day < 2 or s.rest > 0.0 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
 			return
-		add_elite(s, kind, unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100))))
+		for i in s.here().get("elites", 1):
+			add_elite(s, kind, unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100))))
 	s.elite_done = true
 
 
@@ -83,7 +84,7 @@ static func spawn(s: Sim, delta: float) -> void:
 		s.spawn_cd -= delta
 		if s.spawn_cd > 0.0:
 			return
-		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4)
+		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4) * s.here().get("packs", 1.0)
 		# 白天的怪一小群一小群, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
 		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - 900)
 		var at := unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH)))
@@ -427,7 +428,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 			s.quake = 12.0
 		if e.elite or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
 			s.chests.append(e.pos)
-		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
+		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0) + (0 if s.night else s.here().get("xp", 0)):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
 		s.deaths.append([e.pos, e.kind, e.elite])

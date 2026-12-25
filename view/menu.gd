@@ -943,7 +943,7 @@ func show_result() -> void:
 
 	# 這局還帶回什麼: 一行一件事
 	var more := PackedStringArray()
-	if sim.boss_killed:
+	if g.last_threat:
 		more.append("威脅等級升到 %d：怪變強，夜裡多了%s" % [g.progress.threat, D.BOSS_MINION])
 	var saved := PackedStringArray(sim.rescued)  # D-018、D-020 提議中: 救回的人和國民
 	if sim.citizens > 0:
