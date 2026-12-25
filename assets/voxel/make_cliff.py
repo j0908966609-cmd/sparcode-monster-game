@@ -41,6 +41,7 @@ def steps(rng, n, low, high, size):  # 一段一段的高低 (一塊一塊的石
 def cliff(width, layers, deep, seed):
 	rng = np.random.default_rng(seed * 101)
 	tall = np.zeros((W, Z), int)
+	flat = np.zeros((W, Z), int)  # 投影子的形狀: 每一層的頂是平的, 不然草頂上會有一條一條細細的影子
 	base, top, back = (W - width) // 2, 0, 0
 	info, left, right = [], base, W - base
 	front = Z - 2
@@ -55,6 +56,7 @@ def cliff(width, layers, deep, seed):
 		z = np.arange(Z)[None]
 		inside = (ends[:, None] >= 0) & (z < f[:, None]) & (z >= Z - deep + n * 2 + np.clip(9 - ends, 0, 9)[:, None])
 		tall = np.where(inside, np.maximum(tall, (top + tip)[:, None]), tall)
+		flat = np.where(inside, np.maximum(flat, top + 2), flat)
 		info.append((top - up, top, ids, rng.integers(0, 3, ids.max() + 1), rng.integers(-1, 2, ids.max() + 1)))
 	# 裂縫: 幾條從上往下的深溝
 	for c in rng.choice(np.arange(left + 6, right - 6), 2 if width > 100 else 1, replace=False):
@@ -120,7 +122,7 @@ def cliff(width, layers, deep, seed):
 			rgb[hit] = rgb[hit] * .5 + LINE * .3
 	nor /= np.linalg.norm(nor, axis=-1, keepdims=True) + 1e-6
 	a = np.where(on, 255, 0)[..., None]
-	low = tall.reshape(W // B, B, Z // B, B).max((1, 3))
+	low = flat.reshape(W // B, B, Z // B, B).max((1, 3))
 	return np.dstack([np.clip(rgb, 0, 255), a]), np.dstack([nor * 127.5 + 127.5, a]), low
 
 
