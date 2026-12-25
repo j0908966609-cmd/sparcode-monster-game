@@ -74,6 +74,7 @@ static func draw(g: Game, now: float) -> void:
 		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0)
 		actor.paint_wagon(g)
 		slots(g, now, Vector2(0, -actor.bob), art)
+		parts(g, Vector2(0, -actor.bob))
 		if Units.dark > 0.15:  # 天黑: 前面兩根角柱點起火把
 			var body2: Rect2 = D.WAGON_BODY[sim.wagon_lv]
 			for x: float in [body2.position.x + 2.0, body2.end.x - 10.0]:
@@ -135,9 +136,21 @@ static func draw(g: Game, now: float) -> void:
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
 	cargo(g, Vector2(0, body), wagon != null)
 	slots(g, now, Vector2(0, body), art)
+	if wagon != null:
+		parts(g, Vector2(0, body))
 	flames(g, now, Vector2(0, body))
 	smoking(g, now, hurt, smoke[1] + Vector2(0, body))
 	health(g, now, hurt)
+
+
+const PART_X := [-56.0, 56.0, -96.0, 96.0]  # 裝上的車廂件掛在車身前面, 樓梯的左右兩邊
+
+
+# D-060 提議中: 這局裝上的車廂件, 一件一塊牌子
+static func parts(g: Game, shift: Vector2) -> void:
+	for i in mini(g.sim.parts.size(), PART_X.size()):
+		var at := (g.sim.beast + Vector2(D.WAGON_STAIRS[g.sim.wagon_lv] + PART_X[i], 58.0) + shift).round()
+		UI.icon(g, D.PARTS[g.sim.parts[i]].icon, at - Vector2(17, 17), 34.0, UI.BRONZE)
 
 
 # 沒開 2.5D 時的樓梯 (D-055 提議中): 從小方塊戰車的圖剪樓梯那一塊貼上來, 位置和 logic/deck.gd 一樣

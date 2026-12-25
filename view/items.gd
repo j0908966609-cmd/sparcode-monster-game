@@ -10,6 +10,7 @@ const Draw := preload("res://view/draw.gd")
 const Units := preload("res://view/units.gd")
 const Ground := preload("res://view/ground.gd")
 const Bet := preload("res://logic/bet.gd")
+const Early := preload("res://logic/early.gd")
 
 
 # 一顆十字形的小亮點 (晶簇和寶箱旁邊一閃一閃的)
@@ -289,6 +290,24 @@ static func totem(g: Game) -> void:
 	Sprites.cast(g, img, at, false, Units.dark)
 	Sprites.rim(g, img, at, false, TIDE, BET_PX)  # 一圈紫邊: 天黑時也看得出來
 	Draw.tall["bet"] = [Sprites.foot(img, at), at, img, Color.WHITE, done]  # 和人、怪照腳底排前後
+
+
+# D-061 提議中: 提早開打的圈。養分的綠色, 在巨獸前面的路上; 站著時從上面順時針亮起來, 上面寫現在開打可以拿多少養分
+static func early(g: Game) -> void:
+	var sim := g.sim
+	if not Early.open(sim):
+		return
+	var at := Early.spot(sim).round()
+	Units.oval(g, at, D.BET_REACH, D.BET_REACH, Color(UI.FOOD, 0.1))
+	Draw.ring(g, at, D.BET_REACH, Color(UI.FOOD, 0.95), Color("ffffff"), sim.early_t / D.EARLY_TIME)
+	var here := Bet.crowd(sim, at)
+	var note := "等隊友進圈" if here[0] > 0 and here[0] < here[1] else "提早開打　養分 +%d" % Early.pay(sim)
+	var w := ceilf(UI.font().get_string_size(TranslationServer.translate(note), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x / 4.0) * 4.0 + 12.0
+	var box := Rect2(at + Vector2(-w / 2.0, -D.BET_REACH - 30.0), Vector2(w, 24))
+	if Draw.Stage.live != null and Units.dark > 0.0:  # 備戰時天色已暗: 和血條一樣墊底、不變暗, 字才讀得到
+		g.stage.shine(box)
+	g.draw_rect(box, Color("14101c"))
+	UI.outlined(g, box.position + Vector2(0, 18), note, UI.SMALL, UI.FOOD, HORIZONTAL_ALIGNMENT_CENTER, w)
 
 
 static func circle(g: Game, at: Vector2) -> void:

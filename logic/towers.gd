@@ -142,6 +142,7 @@ static func calm(s: Sim) -> void:
 
 static func shoot_all(s: Sim, delta: float) -> void:
 	var crew := manned(s)
+	var sight := D.PART_SIGHT if s.parts.has("瞭望台") else 1.0  # D-060 提議中
 	for t in s.towers:
 		if t.fire > 0.0:  # D-057 提議中: 著火的塔不會打
 			continue
@@ -153,7 +154,7 @@ static func shoot_all(s: Sim, delta: float) -> void:
 		if t.kind == "修補塔":
 			heal(s, t, info, from)
 			continue
-		var e := Enemies.nearest(s, from, info.reach)
+		var e := Enemies.nearest(s, from, info.reach * sight)
 		if e == null:
 			continue
 		t.cd = info.cd
@@ -190,7 +191,7 @@ static func shoot_all(s: Sim, delta: float) -> void:
 			var targets := [e]
 			var many := 3 if t.kind == "冰霜塔" else 2  # 永凍塔 3 隻; 連弩塔 2 隻 (3 隻時機器人 4/6 局獲勝, 太簡單)
 			if top:
-				targets = Enemies.nearest_few(s, from, info.reach, many)
+				targets = Enemies.nearest_few(s, from, info.reach * sight, many)
 			for o: Sim.Enemy in targets:
 				s.shots.append([from, o.pos, look])
 				if t.kind == "冰霜塔":

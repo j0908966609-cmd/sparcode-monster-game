@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const D := preload("res://data.gd")
 const Levelup := preload("res://logic/levelup.gd")
+const Parts := preload("res://logic/parts.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
@@ -297,6 +298,7 @@ func _ready() -> void:
 
 	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
 	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
+	page("parts", "天亮了・挑一個車廂件裝上戰車")  # D-060 提議中, 內容在 show_parts() 每次重建
 	page("route", "遠征路線")  # D-050 提議中, 內容在 show_route() 每次重建
 	page("result", "")  # 內容在 show_result() 每次重建
 	show_page("main")
@@ -475,8 +477,8 @@ func show_page(id: String) -> void:
 				b.disabled = false
 			if b.has_meta("fullscreen"):  # 用系統按鈕進出全螢幕後, 開關照視窗現在的樣子
 				(b as CheckButton).set_pressed_no_signal(g.sync_fullscreen())
-	if id in ["levelup", "loot", "route"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
-		g.menu_lock = Time.get_ticks_msec() + (800 if id == "route" else 350)  # 選路不能反悔, 天亮時又常常正在按 1 蓋塔: 鎖久一點
+	if id in ["levelup", "loot", "parts", "route"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
+		g.menu_lock = Time.get_ticks_msec() + (800 if id in ["parts", "route"] else 350)  # 選路、裝車廂件不能反悔, 天亮時又常常正在按 1 蓋塔: 鎖久一點
 		var held := get_viewport().gui_get_focus_owner()
 		if held != null:
 			held.release_focus()
@@ -690,6 +692,38 @@ func show_loot() -> void:
 	show_page("loot")
 	if evolve:
 		box_style.border_color = UI.BRIGHT
+
+
+# 車廂件三選一 (D-060 提議中): 和升級一樣的卡片, 右上角寫價格; 買不起的不能選, 寫還差幾個
+func show_parts() -> void:
+	var p := clear("parts")
+	var sim: Sim = g.sim
+	var have := text("車上有 木頭 %d、石頭 %d（沒用完的會帶回王城）" % [sim.wood, sim.stone], UI.TEXT)
+	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(have)
+	var deck := HBoxContainer.new()
+	deck.alignment = BoxContainer.ALIGNMENT_CENTER
+	deck.add_theme_constant_override("separation", 14)
+	for i in sim.shelf.size():
+		var id := sim.shelf[i]
+		var part: Dictionary = D.PARTS[id]
+		var short := Parts.block(sim, id)
+		var info := {"key": str(i + 1), "icon": part.icon, "title": id, "tag": price(part.cost), "new": short == "", "body": part.note, "notes": [], "gold": false}
+		if short != "":
+			info.notes.append([short, UI.BAD])
+		var card := Cards.new(info, short == "")
+		card.pressed.connect(g.take_part.bind(i))
+		if short != "":  # 買不起: 框和旁邊的一樣, 整張暗一點
+			card.add_theme_stylebox_override("disabled", card.get_theme_stylebox("normal"))
+			card.modulate = Color(0.7, 0.7, 0.7)
+		deck.add_child(card)
+	p.add_child(deck)
+	button(p, "%d　先不裝" % (sim.shelf.size() + 1), func() -> void: g.take_part(sim.shelf.size()))
+	show_page("parts")
+
+
+static func price(cost: Array) -> String:
+	return "木 %d、石 %d" % cost if cost[1] > 0 else "木 %d" % cost[0]
 
 
 # 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是頭目), 下面一條路一顆按鈕, 寫著那一站有什麼

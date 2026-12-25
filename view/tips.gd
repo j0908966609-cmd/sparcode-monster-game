@@ -8,6 +8,7 @@ const Sim := preload("res://sim.gd")
 const Works := preload("res://logic/works.gd")
 const Towers := preload("res://logic/towers.gd")
 const Bet := preload("res://logic/bet.gd")
+const Early := preload("res://logic/early.gd")
 const SAVE := "user://meta.cfg"  # 預設和 game.gd 同一個檔, 自己用 [tips] 這一段
 
 # 提示的句子: 一句話一件事, 畫面上已經看得到的不重複講 (快天黑的大字在 view/hud.gd)。順序就是優先順序: 同時符合好幾個時先講前面的
@@ -16,6 +17,7 @@ const ALL := {
 	"黃昏": "天黑前把身上的養分帶回戰車",
 	"塔著火": "塔著火就不會打，站到旁邊 2 秒撲滅它",
 	"加碼": "全員站進圖騰的圈 3 秒：今晚更難，寶箱更多",
+	"提早開打": "提早開打：全員站到巨獸前的綠圈 3 秒，換養分",
 	"移動": "WASD 移動，武器會自己打。跟著戰車走",
 	"晶簇": "走到綠色晶簇旁邊，會自己敲碎它",
 	"神龕": "站進神龕的圈裡 3 秒，全隊都會變強",
@@ -111,6 +113,8 @@ static func fits(s: Sim, id: String) -> bool:
 			return s.night
 		"加碼":
 			return Bet.open(s)
+		"提早開打":
+			return Early.open(s) and s.day > 1  # 第一晚先講加碼, 一次教一件事
 		"多人升級":
 			return s.party() > 1 and not s.picks.is_empty()
 		"工事":

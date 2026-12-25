@@ -18,6 +18,8 @@ const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Npc := preload("res://logic/npc.gd")
 const Bet := preload("res://logic/bet.gd")
+const Early := preload("res://logic/early.gd")
+const Parts := preload("res://logic/parts.gd")
 const Route := preload("res://logic/route.gd")
 
 class Enemy:
@@ -72,6 +74,7 @@ var late := false  # 頭目局最後一晚時鐘走完了、頭目還活著 (加
 var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
 var bet := 0  # D-056 提議中: 今晚加碼幾級 (logic/bet.gd)
 var bet_t := 0.0  # 全隊在圖騰的圈裡站了幾秒
+var early_t := 0.0  # D-061 提議中: 全隊在提早開打的圈裡站了幾秒 (logic/early.gd)
 var wave_cd := 0.0
 var spawn_cd := 0.0
 var fill_cd := 0.0  # 夜晚怪太少時, 多久後補下一隻
@@ -89,6 +92,10 @@ var ride := 0.0  # 這一步戰車往前走了多少 (站在車上的人跟著�
 var wagon_lv := 0  # 戰車等級 (0 = Lv1): 塔位畫在哪、車身多長 (D.WAGON_SLOTS、D.WAGON_BODY)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
 var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
+var parts_on := false  # D-060 提議中: 這局天亮有沒有車廂件三選一 (遊戲出城時打開; 測試和機器人預設沒有)
+var parts: Array[String] = []  # 這局裝上車的車廂件 (logic/parts.gd)
+var shelf: Array[String] = []  # 非空: 天亮了, 等玩家從這三個挑一個 (遊戲暫停)
+var part_t := 0.0  # 寒霧、尖刺下一次還要幾秒
 var roared := false  # 猛獁最後一吼 (D-054 提議中) 這局吼過沒
 var cargo_cap := D.CARGO_CAP  # 馬車能裝的木頭、石頭各幾個 (戰車等級)
 
@@ -223,6 +230,10 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	wagon_lv = 0
 	beast_armor = 0.0
 	rails = 0
+	parts_on = false
+	parts = []
+	shelf = []
+	part_t = 0.0
 	roared = false
 	cargo_cap = D.CARGO_CAP
 	beast_hp = beast_max
@@ -293,6 +304,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	bet = 0
 	bet_t = 0.0
 	biters = 0
+	early_t = 0.0
 	vacuum = 0.0
 	quake = 0.0
 	hero_hit = 0.0
@@ -302,7 +314,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 
 
 func paused() -> bool:
-	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty() or not fork.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
+	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
 
 
 func step(delta: float, move: Vector2) -> void:
@@ -362,6 +374,8 @@ func step(delta: float, move: Vector2) -> void:
 	Pickups.run(self, delta)
 	Npc.run(self, delta)
 	Bet.run(self, delta)
+	Early.run(self, delta)
+	Parts.run(self, delta)
 	alert_t = maxf(0.0, alert_t - delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
@@ -454,6 +468,7 @@ func dawn() -> void:
 		if e.elite:
 			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
+	Parts.offer(self)
 	Bet.pay(self)
 	fork = Route.choices(route, node)  # 只有一條路 (例如接下來是頭目) 也停下來給玩家看走到哪了
 
