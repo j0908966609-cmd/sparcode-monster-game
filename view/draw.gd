@@ -182,15 +182,15 @@ static func lamps(g: Game) -> void:
 	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 	for v: Vector2 in sim.vents:
 		g.stage.lamp(v, 40.0 if vent == "on" else 10.0, D.VENT_REACH * (4.4 if vent == "on" else 2.2), 2.6 if vent == "on" else 0.75 if vent == "warn" else 0.45, Night.VENT_TINT)
-	for c in sim.crystals:
-		if not c.has("kind"):
-			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
 	for at in sim.chests:  # 寶箱和掉落的道具晚上也要一眼看到
 		g.stage.lamp(at + Vector2(0, 26), 20.0, 120.0, 0.85, CHEST_LIGHT)
 	for item in sim.pickups:
 		g.stage.lamp(item.pos + Vector2(0, 24), 18.0, 80.0, 0.8, PICKUP_LIGHT)
 	for z in sim.zones:  # 毒池自己發綠光, 快消失時跟著淡掉
 		g.stage.lamp(z.pos, 24.0, z.r * 2.4, 0.65 * minf(z.t, 1.0), POISON_LIGHT)
+	for c in sim.crystals:  # 四個人分散時一次看得到幾十簇: 放在寶箱、道具、毒池後面, 名額滿了少的是水晶
+		if not c.has("kind"):
+			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
 	for f: Array in Night.flashes_of(g.fx).slice(0, Night.FLASHES):  # 閃光放最後: 燈的名額滿了, 少的是閃光, 不是火裂縫
 		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
 	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
@@ -279,11 +279,13 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				var r := actor.beast_box()
 				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
 				Beast.pack(g, now)
-				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪
+				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)
+				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪; 快爆的閃光、精英的血條、偷走的養分照樣看得到
 					if BEHIND_BEAST.has_point(e.pos - sim.beast) and Units.feet_y(e) < o[0] and not Enemies.burrowed(sim, e):
-						Sprites.put(g, Units.look(e.kind).img, e.pos, false, Color(1.0, 0.35, 0.3, 0.4), true)
-				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)  # 掉在猛獁後面的東西再畫一次, 不然看不到、不會去撿
-				Items.orbs(g, now, hid)
+						Units.ghost = true
+						Units.enemy(g, e, hid)
+						Units.ghost = false
+				Items.orbs(g, now, hid)  # 掉在猛獁後面的東西再畫一次, 不然看不到、不會去撿
 				for at in sim.chests:
 					if hid.has_point(at):
 						Items.chest(g, at, now)
@@ -439,7 +441,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 static var smalls: Array = []  # [腳底的 y, 位置, 圖, 顏色, 種類]
 static var bigs: Array = []
 static var tall := {}  # 這一幀要和人、怪照腳底排前後的高東西 (樹、建築、路邊可以砍的樹): 名字 -> [腳底的 y, 位置, 圖, 顏色, 畫完圖之後再畫的東西 (血條、字)]
-const BEHIND_BEAST := Rect2(286, -120, 270, 224)  # 猛獁擋住的那一塊 (相對巨獸位置)
+const BEHIND_BEAST := Rect2(286, -120, 300, 224)  # 猛獁擋住的那一塊 (相對巨獸位置)
 const SEE_THROUGH := 0.3  # 人被樹、建築擋住時, 擋住的那一圈剩幾成不透明
 const HOLE_R := 30.0  # 那一圈多大 (半徑)
 const HERO_BOX := Rect2(-16, -30, 32, 48)  # 英雄的圖大約佔哪裡 (相對英雄的位置): 和這一塊重疊才算被擋住

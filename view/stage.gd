@@ -310,6 +310,7 @@ class Eye:
 	var paper := RID()  # pool 的畫布
 	var waters := {}  # 圖 -> [畫布上的一項, 材質]
 	var wet := false  # 這一幀有沒有水
+	var step := 1.0  # 現在是哪一種大小的圖 (look)
 	var shader: Shader
 	var box := Rect2()  # 這張圖蓋住世界的哪一塊
 
@@ -367,6 +368,9 @@ class Eye:
 
 	func look(at: Vector2, size: Vector2, zoom: float) -> void:
 		var far := 1.0 if zoom > 0.99 else 0.75 if zoom > 0.75 else 0.5  # 拉遠時換大一號的圖; 只有三種大小, 不會每幀重開
+		if far > step and zoom < (0.999 if far == 1.0 else 0.79):  # 剛好在分界來回走: 多拉近一點才換回小的, 不然一直重開
+			far = step
+		step = far
 		var dots := Vector2i((size / far / PX / 2.0).ceil()) * 2 + Vector2i(8, 8)
 		if view.size != dots:
 			view.size = dots
@@ -464,6 +468,7 @@ var quad := QuadMesh.new()
 var board := Shader.new()
 var awake := true
 var full_night := false
+var warm := 4  # 剛開始的幾幀先偷偷畫一次夜裡的光 (不顯示), 第一次天黑時才不會頓一下
 const SHEENS := 400  # 最多幾顆自己發光, 再多的就不亮
 var sheens := MultiMeshInstance3D.new()
 var sheen_data := PackedFloat32Array()
@@ -800,14 +805,14 @@ func finish(dark: float, day: float) -> void:
 	var at := snappedf(day, 0.01)
 	sun.rotation_degrees = Vector3(-lerpf(36.0, 52.0, sin(at * PI)) + 12.0 * smoothstep(0.8, 1.0, at), lerpf(-58.0, -22.0, at), 0.0)  # 太陽快下山時影子拉得更長
 	sun.shadow_enabled = dark < 1.0
-	moon.visible = dark > 0.0
+	moon.visible = dark > 0.0 or warm > 0
 	var spots := PackedVector4Array()
 	var hues := PackedVector4Array([Vector4.ZERO])
 	var all := solids + decks + glows
 	for i in LAMPS:
 		var l := lamps[i]
-		l.visible = i < solids.size() and dark > 0.02
-		if l.visible:
+		l.visible = i < solids.size() and dark > 0.02 or warm > 0
+		if i < solids.size():
 			l.position = place(solids[i][0], solids[i][1])
 			l.omni_range = solids[i][2] / U
 			l.light_color = solids[i][4]
@@ -824,6 +829,7 @@ func finish(dark: float, day: float) -> void:
 			spots.append(Vector4(0, 0, 0, 1))
 			hues.append(Vector4.ZERO)
 	full_night = dark >= 1.0
+	warm = maxi(0, warm - 1)
 	if dark > 0.0:
 		var data := spots.to_byte_array()
 		data.append_array(hues.to_byte_array())
@@ -832,7 +838,7 @@ func finish(dark: float, day: float) -> void:
 	for eye in eyes:
 		if not eye.box.has_area():
 			continue
-		eye.lit.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark > 0.0 else SubViewport.UPDATE_DISABLED
+		eye.lit.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark > 0.0 or warm > 0 else SubViewport.UPDATE_DISABLED
 		eye.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark < 1.0 else SubViewport.UPDATE_DISABLED
 		eye.ink.render_target_update_mode = eye.view.render_target_update_mode
 		for t: TextureRect in [eye.face, eye.coat]:

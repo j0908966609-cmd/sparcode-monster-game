@@ -14,6 +14,8 @@ const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只
 const FACING := &"facing"  # 記在怪身上: 現在朝左 (true) 還是朝右 (只有畫面用)
 const TURN_GAP := 8.0  # 目標要偏到另一邊這麼遠才轉身: 目標剛好在正上、正下方時不會每一幀左右翻來翻去
 const SHADOW := Color(0, 0, 0, 0.25)
+const GHOST := Color(1.0, 0.35, 0.3, 0.4)
+const GHOST_ELITE := Color(1.0, 0.75, 0.3, 0.42)
 const GOLD := Color("ffd45e")
 const BOSS_RIM := Color(0.62, 0.05, 0.12)
 const ICE := Color(0.62, 0.89, 1.0, 0.6)
@@ -99,6 +101,8 @@ static var ovals := {}
 
 
 static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> void:
+	if ghost:
+		return
 	var r := Vector2i(roundi(rx), roundi(ry))
 	if r.x < 1 or r.y < 1:
 		return
@@ -160,6 +164,7 @@ static func feet_y(e: Sim.Enemy) -> float:
 	return e.pos.y + h * (D.ELITE_SIZE if e.elite else 1.0) * 0.5
 
 
+static var ghost := false  # 2.5D: 怪被猛獁擋住時只畫淡淡的影子 (加上閃光、血條、偷走的養分), 蓋在猛獁上面
 static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 	var sprites := Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
 	var wide := seen.grow(40.0)  # 一般大小的怪 (含影子、血條) 超出這個範圍就整隻在畫面外
@@ -312,18 +317,25 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			show = t * (2.0 - t)
 			lift = 0.0
 			oval(g, feet, size * (0.8 + t), size * (0.3 + 0.3 * t), Color(0.42, 0.32, 0.2, 0.5 * (1.0 - t)))
-	if Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
+	if ghost:
+		pass
+	elif Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
 		oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
 		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift)
 	else:
 		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
-	if e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
+	if ghost:
+		pass
+	elif e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
 		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.25))
 		rim(g, img, feet, w, h, flip, GOLD, 4.0, show, f)
 	elif boss:  # 頭目: 暗紅的邊
 		rim(g, img, feet, w, h, flip, BOSS_RIM, 4.0, show, f)
-	stamp(g, img, feet, w, h, flip, tint, false, show, f)
+	if ghost:
+		tint = GHOST_ELITE if e.elite else GHOST
+		tint.a *= 1.0 + 0.7 * dark  # 夜色會蓋在上面: 濃一點才看得到
+	stamp(g, img, feet, w, h, flip, tint, ghost, show, f)
 	if e.flash > FLASH_SHOW:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
 		stamp(g, img, feet, w, h, flip, FLASH, true, show, f)
 	elif e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍

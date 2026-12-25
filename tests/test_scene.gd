@@ -317,6 +317,12 @@ func light_checks() -> void:
 	g.settings.calm = true
 	check(lean.call("v2_tree_m") == 0.0, "開了「減少閃光」: 樹不跟著風動")
 	g.settings.calm = calm
+	if g.stage != null and g.stage.awake:
+		var eye = g.stage.eyes[0]
+		var sizes := [0.7, 0.77, 0.73, 0.85, 0.77].map(func(zoom: float) -> int:
+			eye.look(Vector2.ZERO, Vector2(1280, 800), zoom)
+			return eye.view.size.x)
+		check(sizes[1] == sizes[0] and sizes[2] == sizes[0] and sizes[3] < sizes[0] and sizes[4] == sizes[3], "2.5D: 鏡頭在換圖的分界來回時不會一直重開 (%s)" % [sizes])
 	if g.stage != null and g.stage.awake:  # 2.5D 開著 (有畫面時才會): 燈在 view/stage.gd
 		lit = 0
 		for c: Dictionary in s.crystals:
