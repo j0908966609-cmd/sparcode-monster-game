@@ -686,7 +686,8 @@ func _process(delta: float) -> void:
 		was_night = sim.night
 	if started and sim.state == "play":
 		if sim.beast_hp < beast_was - 0.001:
-			play("bite")  # 最短間隔在 sfx.gd 的 RULES, 一直被咬也只是一口一口
+			if Time.get_ticks_msec() / 1000.0 - last_played.get("bite", -9.0) >= Sfx.bite_gap(sim.biters):  # 一直被咬也只是一口一口, 咬的怪越多越密
+				play("bite")
 			bitten_at = Time.get_ticks_msec() / 1000.0
 		if sim.beast_hp < sim.beast_max * 0.25 and not main_menu.visible and not sim.paused():
 			play("warn")  # 巨獸快倒了: 心跳聲一直響到血量回來 (單人升級、開寶箱等著選的時候遊戲是停的, 和按暫停一樣不響)
@@ -712,7 +713,7 @@ func _process(delta: float) -> void:
 		track = "day" if not sim.night else "boss" if sim.boss() != null else "night"
 	elif main_menu.visible and main_menu.current == "result":
 		track = ""  # 結算畫面: 讓過關或失敗的那一聲自己響完
-	music.tick(delta, track, heard)
+	music.tick(delta, track, heard, Music.loudness(sim) if started else 1.0)
 	click_sound()
 	Cam.follow(self, delta)
 	Night.update(self, shade, Time.get_ticks_msec() / 1000.0)
@@ -938,8 +939,16 @@ func take_events() -> void:
 	for id in sim.sounds:
 		if not heard_now.has(id):
 			heard_now[id] = true
-			play(id)
+			play(hit_voice() if id == "hit" else id)
 	sim.clear_events()
+
+
+# 這一幀打到的怪裡面, 要播哪一種受擊聲。sim.sounds 裡一律只寫 "hit" (模擬指紋會算到它), 種類寫在 sim.hits
+func hit_voice() -> String:
+	for id: String in Sfx.HITS:
+		if sim.hits.any(func(h: Array) -> bool: return h[2] == id):
+			return id
+	return "hit"
 
 
 func age_fx(delta: float) -> void:
@@ -992,7 +1001,8 @@ func play(id: String, _gap := 0.0) -> void:  # _gap 沒有用 (間隔改看 sfx.
 		return
 	var rule := Sfx.rule(id)
 	var now := Time.get_ticks_msec() / 1000.0
-	if now - last_played.get(id, -9.0) < rule[0]:
+	var kin := Sfx.share(id)
+	if now - last_played.get(kin, -9.0) < rule[0]:
 		return
 	var free := -1
 	var same := 0
@@ -1003,7 +1013,7 @@ func play(id: String, _gap := 0.0) -> void:  # _gap 沒有用 (間隔改看 sfx.
 			if free < 0:
 				free = i
 			continue
-		if speaker_id[i] == id:
+		if Sfx.share(speaker_id[i]) == kin:
 			same += 1
 		if Sfx.rule(speaker_id[i])[2] == 0:
 			noise += 1
@@ -1015,7 +1025,7 @@ func play(id: String, _gap := 0.0) -> void:  # _gap 沒有用 (間隔改看 sfx.
 		free = weakest
 	if free < 0:
 		return
-	last_played[id] = now
+	last_played[kin] = now
 	if rule[2] >= 2:
 		loud_at = Time.get_ticks_msec()
 	speaker_id[free] = id

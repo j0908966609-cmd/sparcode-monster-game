@@ -58,6 +58,7 @@ var night := false
 var day := 1
 var clock := 0.0
 var endless := false  # 無盡模式 (提議中): 撐過最後一晚也不過關, 一直打到戰車被攻破; 每局開始時 game.gd 設定
+var biters := 0  # 這一步有幾隻怪在打戰車 (最多 D.BEAST_BITERS): 音樂和咬木頭的聲音照這個變緊
 var late := false  # 頭目局最後一晚時鐘走完了、頭目還活著 (加時): 之後頭目一死就天亮, 不等下一次每 5 秒的檢查
 var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
 var bet := 0  # D-056 提議中: 今晚加碼幾級 (logic/bet.gd)
@@ -161,7 +162,7 @@ var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
 var shots: Array = []  # [起點, 終點, 誰打的 (武器或塔的名字, 進化／滿級多一個「+」; 可省略)]
-var hits: Array = []  # [位置, 傷害]
+var hits: Array = []  # [位置, 傷害, 受擊聲 (sfx.gd 的名字)]
 var pops: Array[Vector2] = []  # 怪死掉的位置
 var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英, 被打飛的速度 (沒被擊退是零)], 畫面照這個決定碎片的顏色、大小和往哪噴
 var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (後四格可省略)
@@ -282,6 +283,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	late = false
 	bet = 0
 	bet_t = 0.0
+	biters = 0
 	vacuum = 0.0
 	quake = 0.0
 	hero_hit = 0.0
@@ -682,7 +684,7 @@ func chaser(foe: Enemy) -> int:
 # 怪依「追誰」分群, 每群把那位玩家換進來跑一次移動
 func move_enemies(delta: float) -> void:
 	if party() == 1:
-		Enemies.move(self, delta)
+		biters = Enemies.move(self, delta)
 		return
 	var groups: Array = []
 	for p in party():
@@ -702,6 +704,7 @@ func move_enemies(delta: float) -> void:
 		bitten = Enemies.move(self, delta, bitten)
 		kept.append_array(enemies)
 		swap(p)
+	biters = bitten
 	enemies = kept
 	herd = []
 	elsewhere = 0

@@ -398,6 +398,13 @@ static func apply_slow(e: Sim.Enemy, secs: float, mul: float) -> void:
 		e.slow = maxf(e.slow, secs)
 
 
+# 打到這隻要播哪個聲音: 精英和頭目低沉、有硬殼的喀喀響、其他的軟軟一聲
+static func hit_sound(e: Sim.Enemy) -> String:
+	if e.elite or is_boss(e.kind):
+		return "hit_big"
+	return "hit_shell" if e.kind in ["重甲", "鐵殼蟲", "攻城蟲"] else "hit"
+
+
 # from: 攻擊從哪裡來, 怪會往反方向退; 不給就不退
 # steady: 每幀燒一點的持續傷害 (火裂縫), 不是一下一下打的: 鐵殼蟲的殼不算 (殼是每一下扣固定的量, 每幀都扣的話幀數越高越痛)
 static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := false) -> void:
@@ -413,7 +420,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 	e.hp -= amount
 	e.flash = 0.1
 	if s.hits.size() < 80:
-		s.hits.append([e.pos, amount])
+		s.hits.append([e.pos, amount, hit_sound(e)])
 	s.sounds.append("hit")
 	if from != null and from != e.pos and not is_boss(e.kind) and not e.elite and not burrowed(s, e):  # 頭目、精英、在地下的鑽地蟲不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
