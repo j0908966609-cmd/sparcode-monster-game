@@ -28,3 +28,44 @@ static func adopt(olds: Array, new_dir: String, files := FILES) -> int:
 					copied += 1
 				break
 	return copied
+
+
+# 存檔: 先寫到旁邊的 .tmp, 寫好才換掉正式檔。存到一半當掉或斷電, 正式檔還是上一次完整的那份
+# (直接覆寫的話, 檔案可能只寫了前半, 讀檔時後半的進度會悄悄變成 0)
+static func write(cfg: ConfigFile, path: String) -> Error:
+	var tmp := path + ".tmp"
+	var err := cfg.save(tmp)
+	if err != OK:
+		return err
+	err = DirAccess.rename_absolute(tmp, path)
+	if err != OK:  # 換不過去 (少數平台不能蓋過已經有的檔): 照舊直接寫
+		DirAccess.remove_absolute(tmp)
+		err = cfg.save(path)
+	return err
+
+
+# 讀存檔: 和 cfg.load 一樣, 但檔頭有 UTF-8 BOM (用 Windows 記事本打開存過會加) 也讀得懂
+# (cfg.load 會把 BOM 和第一行黏成一個怪名字, [meta] 整段讀不到, 進度變 0)
+static func read(cfg: ConfigFile, path: String) -> Error:
+	if not FileAccess.file_exists(path):
+		return ERR_FILE_NOT_FOUND
+	var text := FileAccess.get_file_as_string(path)
+	if text.begins_with(char(0xFEFF)):
+		text = text.substr(1)
+	return cfg.parse(text)
+
+
+# 讀得出來但進度那段不見了 (有設定、沒有 [meta]): 檔頭被改壞。照讀檔失敗處理, 先留一份
+static func lost_progress(cfg: ConfigFile) -> bool:
+	return cfg.has_section("settings") and not cfg.has_section("meta")
+
+
+# 壞掉的存檔留一份備份: 已經有 .bad 就用 .bad2、.bad3…, 不蓋掉上一次留的; 回傳備份的路徑
+static func keep_bad(path: String) -> String:
+	var to := path + ".bad"
+	var n := 2
+	while FileAccess.file_exists(to):
+		to = path + ".bad%d" % n
+		n += 1
+	DirAccess.copy_absolute(path, to)
+	return to

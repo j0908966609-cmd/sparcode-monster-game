@@ -7,6 +7,7 @@ const Terrain := preload("res://logic/terrain.gd")
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Stage := preload("res://view/stage.gd")
 
 const CELL := 16
 const SCALE := 2.0  # 一個圖上的像素 = 畫面上 2 像素 (和其他素材圖一樣)
@@ -19,6 +20,8 @@ const MUD_SIZE := 96  # 泥沼那張圖的邊長; 泥的半徑照 D.MUD_REACH
 # 王國平原的草地和泥土路 (凱昀: 示範地圖的美術, assets/field/make_plains.py 產生); 圖不在就照舊用 V2 拼
 const PLAINS_GRASS := "res://assets/field/plains_grass.png"  # SIZE x SIZE, 四邊接得起來, 原尺寸畫 (和 V2 一樣)
 const PLAINS_PATH := "res://assets/field/plains_path.png"  # SIZE x PATH_H, 左右接得起來, 放大 SCALE 倍 (戰車的輪子才踩得在路上)
+# 灰燼荒原、黑潮沼澤的地面和路 (assets/field/make_wilds.py 產生): <名字>_ground.png 是 SIZE x SIZE、<名字>_path.png 和 PLAINS_PATH 一樣大, 都放大 SCALE 倍畫
+const WILDS := {"灰燼荒原": "ash", "黑潮沼澤": "swamp"}
 # 王國平原的河和湖 (只是畫面, 不擋路; assets/field/make_water.py 產生, 原尺寸畫):
 # 每 RIVER_EVERY 一條彎來彎去的河 (3 種輪流, 有的左右翻), 路過河的地方有橋 (放大 SCALE 倍); 路邊零星大大小小的湖
 const RIVER_EVERY := D.RIVER_EVERY  # 河、湖的位置在 data.gd (logic/terrain.gd 也要知道: 可以砍的樹不長在水上)
@@ -60,9 +63,14 @@ const LOOKS := {
 	},
 }
 
+# 遠征路線的每一站地的顏色不一樣 (草、樹叢跟著): 森林深綠, 山谷乾黃, 獵場踩得發紅, 遺跡灰灰的
+const SOIL := {"森林": Color(0.74, 0.9, 0.78), "山谷": Color(1.2, 0.98, 1.05), "獵場": Color(1.06, 0.9, 0.82), "遺跡": Color(0.9, 0.9, 1.0)}
+static var soil := Color.WHITE
+
+
 # 這張地圖上的樹、草叢要染什麼顏色 (灰燼荒原的植物是枯的)
 static func plants(map: String) -> Color:
-	return (LOOKS.get(map, {}) as Dictionary).get("plants", Color.WHITE)
+	return (LOOKS.get(map, {}) as Dictionary).get("plants", Color.WHITE) * soil
 
 
 # V2 地面 (assets/v2/ground_*.png: 一排 4 格 32×32): 每張地圖用哪張、4 格各佔多少比重。有這些圖就用 V2 拼, 沒有才用上面 Tiny Town 的格子
@@ -74,6 +82,11 @@ const V2_TILE := 32
 static var made := ""  # 現在拼好的是哪張地圖的圖
 static var grass_px := SIZE * SCALE  # 一大塊草地畫在畫面上多大 (V2 原尺寸畫, 是舊的一半)
 static var vent_tex: Texture2D  # V2 的火裂縫 (沒有就照舊用程式畫的坑)
+const VENT_LAVA := preload("res://assets/field/vent_lava.png")  # 縫裡岩漿的位置 (白色, 畫的時候染色): 左半平常, 右半漫出來的 (assets/field/make_vent.py)
+const VENT_FIRE := preload("res://assets/field/vent_fire.png")  # 噴火, VENT_FRAMES 格左右排
+const VENT_FRAMES := 14
+static var vent_lava: Texture2D  # 上面兩張, 最近點取樣 (不然放大 2 倍會糊)
+static var vent_fire: Texture2D
 static var grass: Texture2D
 static var path: Texture2D
 static var mud_tex: Texture2D
@@ -103,7 +116,11 @@ static func ready(map: String) -> bool:
 	var town := image_of("town")
 	if tiles != null and town != null:  # 路照舊用程式畫的 (V2 那格路偏粉紅、接起來一條一條, 不如原本的)
 		var plains := map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH)
-		if not plains:  # 王國平原的草地和路下面直接換成畫好的圖, 不用先拼一張再丟掉 (拼草地一次約 0.1 秒, 開局會頓一下)
+		var wild: String = WILDS.get(map, "")
+		if wild != "":
+			grass = Sprites.crisp(load("res://assets/field/%s_ground.png" % wild))
+			path = Sprites.crisp(load("res://assets/field/%s_path.png" % wild))
+		elif not plains:  # 王國平原的草地和路下面直接換成畫好的圖, 不用先拼一張再丟掉 (拼草地一次約 0.1 秒, 開局會頓一下)
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
 			path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
 		var pool := image_of("v2_mud_pool")
@@ -112,8 +129,10 @@ static func ready(map: String) -> bool:
 		if vent != null:  # 凱昀 12/13: 地面一格要和物件一樣 2×2 -> 縮成畫面大小的一半, 畫的時候剛好放大 2 倍
 			vent = vent.duplicate()
 			vent.resize(roundi(VENT_SIZE.x / 2.0), roundi(VENT_SIZE.y / 2.0), Image.INTERPOLATE_NEAREST)
+		vent_lava = Sprites.crisp(VENT_LAVA)
+		vent_fire = Sprites.crisp(VENT_FIRE)
 		vent_tex = Sprites.crisp(ImageTexture.create_from_image(vent)) if vent != null else null
-		grass_px = SIZE
+		grass_px = SIZE if wild == "" else SIZE * SCALE
 		if plains:
 			var g_img := image_at(PLAINS_GRASS)
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
@@ -421,13 +440,14 @@ static func draw(g: Game) -> bool:
 	if not ready(sim.map):
 		blocks(g)
 		return false
+	soil = Color.WHITE if sim.route.is_empty() else SOIL.get(sim.route[sim.node].kind, Color.WHITE)
 	var view := seen(g, 8.0)
 	var start := (view.position / grass_px).floor() * grass_px
 	var y := start.y
 	while y < view.end.y:
 		var x := start.x
 		while x < view.end.x:
-			g.draw_texture_rect(grass, Rect2(x, y, grass_px, grass_px), false)
+			g.draw_texture_rect(grass, Rect2(x, y, grass_px, grass_px), false, soil)
 			x += grass_px
 		y += grass_px
 	var block := SIZE * SCALE  # 路一段的長度 (V2 的路也放大 2 倍: 戰車的輪子才踩得在路上)
@@ -463,11 +483,13 @@ static func lake(cx: int, road: float) -> Array:
 
 
 # 圖上 local 這一點 (以圖的左上角為原點) 附近 margin 內是不是水 (看透明度)
-static func wet(img: Image, local: Vector2, margin: float) -> bool:
+static func wet(img: Image, local: Vector2, margin: float, blue := false) -> bool:  # blue: 只算藍色的水, 不算圖上的泥岸
 	for off: Vector2 in [Vector2.ZERO, Vector2(margin, 0), Vector2(-margin, 0), Vector2(0, margin), Vector2(0, -margin)]:
 		var p := Vector2i((local + off).floor())
-		if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height() and img.get_pixel(p.x, p.y).a > 0.5:
-			return true
+		if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height():
+			var c := img.get_pixel(p.x, p.y)
+			if c.a > 0.5 and (not blue or c.b > c.r + 0.04):
+				return true
 	return false
 
 
@@ -495,19 +517,19 @@ static func in_water(at: Vector2, margin: float) -> bool:
 	return hit
 
 
-static func water_here(at: Vector2, margin: float) -> bool:
+static func water_here(at: Vector2, margin: float, blue := false) -> bool:
 	var r := river_at(at.x)
 	var kind := river_kind(r[0])
 	var img := river_img[kind.x]
 	var local := Vector2(at.x - r[1] + img.get_width() / 2.0, posmod(roundi(at.y - last_road) + img.get_height() / 2, img.get_height()))
 	if kind.y == 1:
 		local.x = img.get_width() - local.x
-	if wet(img, local, margin):
+	if wet(img, local, margin, blue):
 		return true
 	var c := floori(at.x / LAKE_GAP)
 	for dx in [-1, 0, 1]:
 		var l := lake(c + dx, last_road)
-		if not l.is_empty() and wet(lake_img[l[0]], at - l[1] + Vector2(lake_img[l[0]].get_size()) / 2.0, margin):
+		if not l.is_empty() and wet(lake_img[l[0]], at - l[1] + Vector2(lake_img[l[0]].get_size()) / 2.0, margin, blue):
 			return true
 	return false
 
@@ -515,12 +537,16 @@ static func water_here(at: Vector2, margin: float) -> bool:
 # 王國平原的河、橋、湖 (畫在路後面: 河蓋過路, 橋再蓋在河上); road: 路中間的 y
 static func water(g: Game, view: Rect2, road: float) -> void:
 	last_road = road
+	var stage: Stage = Stage.live  # 2.5D: 凹下去、有倒影的水
 	var f := 0  # 凱昀 12/15: 水面的光不要一直動 -> 停在第一格
 	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
 		var l := lake(cx, road)
 		if not l.is_empty():
 			var size := Vector2(lake_img[l[0]].get_size())
 			var corner: Vector2 = (l[1] - size / 2.0).round()
+			if stage != null:
+				stage.pour(lake_tex[l[0]], lake_glint[l[0]], (f + cx) % GLINT_FRAMES, GLINT_FRAMES, Rect2(corner, size))
+				continue
 			g.draw_texture_rect(lake_tex[l[0]], Rect2(corner, size), false)
 			glint(g, lake_glint[l[0]], Rect2(corner, size), (f + cx) % GLINT_FRAMES)
 	var half := Vector2(river_img[0].get_size()).x / 2.0
@@ -530,6 +556,7 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 	if x + half < view.position.x:
 		x += RIVER_EVERY
 		n += 1
+	var bridges: Array[Rect2] = []
 	while x - half < view.end.x:
 		var kind := river_kind(n)
 		var tex := river_tex[kind.x]
@@ -537,13 +564,51 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		var y := road - size.y / 2.0 + floorf((view.position.y - (road - size.y / 2.0)) / size.y) * size.y
 		while y < view.end.y:  # 上下接著畫 (圖的頭尾都在中線上, 接得起來)
 			var rect := Rect2(roundf(x - size.x / 2.0), y, -size.x if kind.y == 1 else size.x, size.y)
-			g.draw_texture_rect(tex, rect, false)
-			glint(g, river_glint[kind.x], rect, f % GLINT_FRAMES)
+			if stage != null:
+				stage.pour(tex, river_glint[kind.x], f % GLINT_FRAMES, GLINT_FRAMES, rect)
+			else:
+				g.draw_texture_rect(tex, rect, false)
+				glint(g, river_glint[kind.x], rect, f % GLINT_FRAMES)
 			y += size.y
 		var bs := Vector2(bridge_tex.get_width(), bridge_tex.get_height()) * SCALE
-		g.draw_texture_rect(bridge_tex, Rect2((Vector2(x, road) - bs / 2.0).round(), bs), false)
+		bridges.append(Rect2((Vector2(x, road) - bs / 2.0).round(), bs))
 		x += RIVER_EVERY
 		n += 1
+	if stage != null:
+		stage.fill(g, view)
+	for b in bridges:
+		g.draw_texture_rect(bridge_tex, b, false)
+
+
+# 一個火裂縫 (有素材圖時): 都是一格 2×2 的像素。glow: 平常岩漿多亮; t: 發紅開始後幾秒
+static func vent(g: Game, v: Vector2, state: String, t: float, glow: float) -> void:
+	var box := Rect2((v / SCALE).round() * SCALE - VENT_SIZE / 2.0, VENT_SIZE)
+	g.draw_texture_rect(vent_tex, box, false)
+	var part := Rect2(Vector2.ZERO, VENT_SIZE / SCALE)
+	if state == "warn" or state == "on":
+		part.position.x = part.size.x
+	var lava := Color(0.95, 0.35, 0.12, glow)
+	if state == "warn":
+		lava = Color(1.0, 0.6, 0.2, 0.85 if g.settings.calm else 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.014)))  # 快噴了: 縫裡一閃一閃 (開「減少閃光」就一直亮著)
+		var reach := D.VENT_REACH * (0.6 + 0.4 * clampf(t / D.VENT_WARN, 0.0, 1.0))
+		for i in 48:  # 往外擴的一圈虛線: 等一下會燒到這裡
+			var at := v + Vector2.from_angle(TAU * i / 48.0) * Vector2(reach, reach * 0.6)
+			g.draw_rect(Rect2((at / SCALE).floor() * SCALE - Vector2(2, 0), Vector2(4, 2)), Color(1.0, 0.5, 0.18))
+	elif state == "on":
+		lava = Color(1.0, 0.85, 0.4)
+	g.draw_texture_rect_region(vent_lava, box, part, lava)
+
+
+# 噴出來的火: 蓋過地上的草, 人和怪再畫在火上面 (不然看不到自己站在火裡)
+static func fires(g: Game, view: Rect2) -> void:
+	var sim := g.sim
+	if not Sprites.on or vent_tex == null or sim.vents.is_empty() or Terrain.vent_state(sim) != "on":
+		return
+	var f := clampi(floori((sim.vent_clock - (D.VENT_EVERY - D.VENT_ON)) / D.VENT_ON * VENT_FRAMES), 0, VENT_FRAMES - 1)
+	var size := Vector2(VENT_FIRE.get_width() / float(VENT_FRAMES), VENT_FIRE.get_height())
+	for v: Vector2 in sim.vents:
+		if view.grow(D.VENT_REACH * 2.0).has_point(v):
+			g.draw_texture_rect_region(vent_fire, Rect2(((v / SCALE).round() - Vector2(36, 46)) * SCALE, size * SCALE), Rect2(Vector2(f * size.x, 0), size))
 
 
 # 灰燼荒原的火裂縫: 平常是黑色裂口, 快噴時發紅, 噴的時候整圈火光
@@ -557,13 +622,13 @@ static func vents(g: Game, view: Rect2) -> void:
 		if not near.has_point(v):
 			continue
 		var seed := v.x * 0.013 + v.y * 0.007
-		if vent_tex != null:  # V2 的火裂縫圖, 拉成範圍那麼大; 上面的紅光、火舌照畫
-			g.draw_texture_rect(vent_tex, Rect2((v - VENT_SIZE / 2.0).round(), VENT_SIZE), false)
-		else:
-			g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
-			g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
-			g.draw_arc(Vector2.ZERO, D.VENT_REACH, 0, TAU, 32, Color(0.35, 0.3, 0.28, 0.5), 3.0)
-			g.draw_set_transform(Vector2.ZERO)
+		if Sprites.on and vent_tex != null:
+			vent(g, v, state, t, 0.35 + 0.15 * sin(now * 2.0 + seed * 9.0))
+			continue
+		g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
+		g.draw_circle(Vector2.ZERO, D.VENT_REACH, Color(0.09, 0.06, 0.06, 0.6))
+		g.draw_arc(Vector2.ZERO, D.VENT_REACH, 0, TAU, 32, Color(0.35, 0.3, 0.28, 0.5), 3.0)
+		g.draw_set_transform(Vector2.ZERO)
 		var glow := 0.35 + 0.15 * sin(now * 2.0 + seed * 9.0)  # 平常: 縫裡暗暗發紅
 		var lava := Color(0.85, 0.25, 0.1)
 		if state == "warn":
@@ -609,9 +674,9 @@ static func mud(g: Game, view: Rect2) -> void:
 			var t := fmod(now * 0.45 + m.x * 0.013 + i * 0.5, 1.0)  # 一顆泡泡從冒出來到破掉
 			var at := m + Vector2.from_angle(m.x * 0.7 + i * 2.4 + floorf(now * 0.45 + m.x * 0.013 + i * 0.5) * 2.1) * D.MUD_REACH * 0.55
 			if t < 0.8:
-				g.draw_arc(at, 2.0 + 5.0 * t, 0, TAU, 10, Color(0.5, 0.4, 0.28, 0.9), 2.0)
+				g.fx.ring(g, at, 2.0 + 5.0 * t, Color(0.5, 0.4, 0.28, 0.9), 2.0)
 			else:
-				g.draw_arc(at, 9.0 + (t - 0.8) * 30.0, 0, TAU, 10, Color(0.5, 0.4, 0.28, (1.0 - t) * 4.0), 1.5)
+				g.fx.ring(g, at, 9.0 + (t - 0.8) * 30.0, Color(0.5, 0.4, 0.28, (1.0 - t) * 4.0), 2.0)
 
 
 # 素材圖關掉時: 色塊畫的草地、路、泥沼 (和原本一樣)

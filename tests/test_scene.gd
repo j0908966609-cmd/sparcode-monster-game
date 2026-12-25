@@ -31,6 +31,24 @@ class Catcher extends Logger:
 		errors.append("%s:%d %s: %s %s" % [file, line, function, code, rationale])
 
 
+# 野外的東西排一次就記著重複用 (view/draw.gd 的 decor): 樹倒的那一刻要重排, 換成樹樁, 也不能再記成可以砍的樹
+func decor_checks() -> void:
+	var view := load("res://view/draw.gd")
+	await frames(2)
+	check(not view.stands.is_empty(), "王國平原的開頭看得到森林")
+	if view.stands.is_empty():
+		return
+	var k := view.stands.keys()[0] as Vector2i
+	g.sim.cut[k] = 1.0
+	await frames(2)
+	check(g.sim.woods.has(k), "砍到一半的樹還站著")
+	g.sim.cut[k] = 0.0
+	g.sim.woods.erase(k)
+	await frames(2)
+	check(not g.sim.woods.has(k) and not view.stands.has(k), "樹倒了馬上換成樹樁, 不會一直站著")
+	g.sim.cut.erase(k)
+
+
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failed += 1
@@ -91,8 +109,8 @@ func key(code: int) -> void:
 # 每個選單頁都打開一次 (包含還沒開放的), 畫一幀
 func tour_pages() -> void:
 	for id in g.main_menu.pages:
-		if id in ["levelup", "loot", "result"]:
-			continue  # 這三頁要有戰鬥中的資料, 在 play() 裡測
+		if id in ["levelup", "loot", "result", "parts", "route"]:
+			continue  # 這幾頁要有戰鬥中的資料, 在 play() 裡測
 		g.main_menu.visible = true
 		g.main_menu.show_page(id)
 		await frames(2)
@@ -131,6 +149,9 @@ func answer_menus(bots: Array) -> void:
 	elif page() == "loot":
 		g.menu_lock = 0
 		g.take_loot()
+	elif page() == "parts":
+		g.menu_lock = 0
+		g.take_part(0 if g.Parts.block(s, s.shelf[0]) == "" else s.shelf.size())
 	for p in s.party():
 		if not s.offer(p).is_empty():
 			s.swap(p)
@@ -158,7 +179,7 @@ func sim_problem(s: Sim) -> String:
 	for m in s.mates:
 		if not m.hero.is_finite() or is_nan(m.hero_hp) or m.hero_hp > m.hero_max + 0.01:
 			return "隊友的數值壞了"
-		if m.weapons.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS:
+		if m.weapons.size() - m.fused.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS:
 			return "隊友的武器或被動超過格數"
 		for w in m.weapons:
 			if m.weapons[w] > D.WEAPON_MAX_LV:
@@ -166,7 +187,7 @@ func sim_problem(s: Sim) -> String:
 	for w in s.weapons:
 		if s.weapons[w] > D.WEAPON_MAX_LV:
 			return "%s超過滿級" % w
-	if s.weapons.size() > s.weapon_slots or s.passives.size() > D.PASSIVE_SLOTS:
+	if s.weapons.size() - s.fused.size() > s.weapon_slots or s.passives.size() > D.PASSIVE_SLOTS:
 		return "武器或被動超過格數"
 	if s.stored < 0 or s.carried < 0 or s.xp < 0 or s.day < 1 or s.day > D.NIGHTS_TO_WIN:
 		return "資源或天數超出範圍"
@@ -308,6 +329,96 @@ func light_checks() -> void:
 			if lights[i].distance_to(spot) < 2.0 and is_equal_approx(squash[i], Night.CRYSTAL_FLAT):
 				lit += 1
 				break
+	var Art := load("res://view/draw.gd")
+	var lean := func(sheet: String) -> float:
+		return range(90).map(func(k: int) -> float: return Art.wind(g, [0.0, Vector2.ZERO, {"sheet": sheet, "frame": Vector2i(48, 64)}, Color.WHITE, Callable()], k * 0.1)).max()
+	var calm: bool = g.settings.calm
+	g.settings.calm = false
+	var wade := load("res://view/wade.gd")
+	var ground := load("res://view/ground.gd")
+	if not ground.river_img.is_empty():  # 踩水: 要有水的地圖才量得到
+		var mid: float = ground.river_at(s.hero.x)[1]
+		var wet := Vector2.INF
+		for y in range(200, 620, 10):
+			for x in range(-200, 201, 10):
+				if wet == Vector2.INF and wade.deep(Vector2(mid + x, ground.last_road + y)) == 1.0:
+					wet = Vector2(mid + x, ground.last_road + y)
+		check(wet != Vector2.INF, "踩水: 河中間是深的")
+		check(wade.deep(Vector2(mid, ground.last_road)) == 0.0, "踩水: 橋上不算水")
+		wade.sunk.clear()
+		check(wade.sink(g, "t", wet, 20.0, 0.0, 1.0) == 20.0 and wade.waves.size() > 0, "踩水: 深的地方下半身沉下去, 留一圈波紋")
+		check(wade.sink(g, "t", Vector2(mid, ground.last_road), 20.0, 0.0, 1.0) == 0.0 and not wade.sunk.has("t"), "踩水: 上岸就全身露出來")
+	else:
+		print("踩水: 這張地圖沒有水, 沒量")
+	var alive := load("res://view/alive.gd")  # 世界有反應: 草、痕跡、鳥
+	var grass: Vector2 = s.hero + Vector2(14, 16)
+	alive.walk(g, 0.0)
+	check(alive.lean(grass, grass.y) >= 1.0 and alive.lean(grass - Vector2(28, 0), grass.y) <= -1.0, "腳邊的草往兩旁倒")
+	check(alive.lean(grass + Vector2(5000, 0), grass.y) == 0.0, "離人遠的草不動")
+	alive.marks.clear()
+	for k in 60:
+		alive.mark(Vector2(k * 100.0, ground.last_road), 60.0, false, 0.0)
+	check(alive.marks.size() <= alive.MOST and alive.marks.size() > 20, "焦黑的痕跡最多 %d 塊" % alive.MOST)
+	var some: int = alive.marks.size()
+	alive.mark(alive.marks[-1][0] + Vector2(5, 0), 60.0, false, 0.0)
+	check(alive.marks.size() == some, "同一個地方再炸一次不會疊成兩塊")
+	alive.marks.clear()
+	check(range(40).any(func(k: int) -> bool: return alive.flock(g, k).size() >= 3) and range(40).all(func(k: int) -> bool: return alive.flock(g, k).size() <= 5), "鳥一群最多 5 隻")
+	check(alive.scare(g, s.hero + Vector2(60, 16), false) != Vector2.INF and alive.scare(g, s.beast + Vector2(3000, 0), false) == Vector2.INF and alive.scare(g, s.beast + Vector2(3000, 0), true) != Vector2.INF, "人靠近或備戰開始, 鳥才飛走")
+	var night := load("res://view/night.gd")  # 天亮的薄霧、停車時的營火
+	check(night.mist_at(0.0) == 0.0 and night.mist_at(2.0) == 1.0 and night.mist_at(night.MIST) == 0.0, "天亮的薄霧: 浮起來再散掉")
+	var kept := [s.night, s.clock, s.rest, s.riders.duplicate()]
+	s.night = false
+	s.clock = 0.0
+	s.rest = 5.0
+	s.riders.assign(["獵戶", "遊民", "老兵", "士兵", "藥師"])
+	alive.camp_at = s.beast + Vector2(170, 230)
+	alive.glow = 1.0
+	alive.camp(g)
+	check(not load("res://view/sprites.gd").on or alive.off(g) == 4 and g.Draw.tall.has("camp3") and not g.Draw.tall.has("camp4"), "停車時最多 4 個救回來的人圍著營火")
+	s.rest = 0.0
+	alive.glow = 0.0
+	alive.camp(g)
+	check(alive.off(g) == 0, "出發後營火收起來, 人回到車上")
+	s.night = kept[0]
+	s.clock = kept[1]
+	s.rest = kept[2]
+	s.riders.assign(kept[3])
+	check(lean.call("v2_tree_m") >= 1.0 and lean.call("v2_stump_tree_m") == 0.0, "2.5D 的風: 樹會被推, 樹樁不會")
+	g.settings.calm = true
+	check(lean.call("v2_tree_m") == 0.0, "開了「減少閃光」: 樹不跟著風動")
+	g.settings.calm = calm
+	if g.stage != null and g.stage.awake:
+		var eye = g.stage.eyes[0]
+		var sizes := [0.7, 0.77, 0.73, 0.85, 0.77].map(func(zoom: float) -> int:
+			eye.look(Vector2.ZERO, Vector2(1280, 800), zoom)
+			return eye.view.size.x)
+		check(sizes[1] == sizes[0] and sizes[2] == sizes[0] and sizes[3] < sizes[0] and sizes[4] == sizes[3], "2.5D: 鏡頭在換圖的分界來回時不會一直重開 (%s)" % [sizes])
+	if g.stage != null and g.stage.awake:  # 夜裡火光外面只剩剪影的只有怪
+		var bug := Sim.Enemy.new()
+		bug.kind = "爬行者"
+		bug.pos = s.hero + Vector2(80, 0)
+		s.enemies.append(bug)
+		await frames(3)
+		var sheets: Dictionary = load("res://view/sprites.gd").textures
+		var shy := func(sheet: String) -> bool:
+			return g.stage.batches[sheets[sheet]].lit.material_override.get_shader_parameter("shy") == g.stage.SHY
+		var others: Array = sheets.keys().filter(func(id: String) -> bool: return g.stage.batches.has(sheets[id]) and not id.begins_with("v2_enemy") and not id.begins_with("v2_boss"))
+		check(shy.call(load("res://view/sprites.gd").ENEMIES["爬行者"].sheet) and not others.is_empty() and not others.any(shy), "2.5D 的夜晚: 火光外只剩剪影的只有怪 (別的 %d 種照舊)" % others.size())
+		s.enemies.erase(bug)
+	if g.stage != null and g.stage.awake:  # 2.5D 開著 (有畫面時才會): 燈在 view/stage.gd
+		lit = 0
+		for c: Dictionary in s.crystals:
+			lit += int(g.stage.glows.any(func(l: Array) -> bool: return l[0] == (c.pos as Vector2) + Vector2(0, 20)))
+		var gems := s.gems.duplicate()
+		var chests := s.chests.duplicate()
+		s.chests.assign([s.hero + Vector2(-270, 60)])
+		s.gems.assign([s.hero + Vector2(-240, 0), s.hero + Vector2(-300, 0)])
+		await frames(2)
+		check(g.stage.sheen_n >= 2, "2.5D 的夜晚: 地上的經驗自己發光 (%d 片光斑)" % g.stage.sheen_n)
+		check(g.stage.glows.any(func(l: Array) -> bool: return l[0] == s.chests[0] + Vector2(0, 26)), "2.5D 的夜晚: 寶箱旁邊有光")
+		s.gems.assign(gems)
+		s.chests.assign(chests)
 	check(lit == 12 and count <= Night.LIGHTS, "4 人的夜晚: 畫面上 12 個晶簇每一個都有光 (有光的 %d 個, 光源共 %d 個)" % [lit, count])
 	s.night = keep[0]
 	s.clock = keep[1]
@@ -317,6 +428,22 @@ func light_checks() -> void:
 
 
 # 聲音: 隊友復活也有復活的聲音 (原本只有 1P 有); 剛換曲就要安靜時, 音樂直接淡出, 不會先變大聲
+func hitstop_checks() -> void:  # 打擊停頓: 精英死 (寶箱變多) 放慢一下; 關掉畫面震動就不放慢
+	var s: Sim = g.sim
+	var keep: int = g.settings.shake
+	for on in [true, false]:
+		g.settings.shake = 100 if on else 0
+		g.hitstop = 0.0
+		g.take_events()
+		s.chests.append(s.hero)
+		g.take_events()
+		check((g.hitstop > 0.0) == on, "精英死掉的打擊停頓: 畫面震動%s時%s" % ["開" if on else "關", "有" if on else "沒有"])
+		s.chests.pop_back()
+		g.take_events()
+	g.hitstop = 0.0
+	g.settings.shake = keep
+
+
 func sound_checks() -> void:
 	var s: Sim = g.sim
 	var mate: Dictionary = s.mates[0]
@@ -347,10 +474,176 @@ func sound_checks() -> void:
 		music.live = keep[0]
 		music.on_air = ["", ""]
 		music.gain = [0.0, 0.0]
+		var own := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))
+		music.tick(0.0, "night", true, 0.4)
+		music.tick(10.0, "night", true, 0.4)  # 夜曲淡入完了, 音量也降到底
+		var low := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music%d" % music.live))
+		music.tick(0.1, "night", true, 0.9)
+		var step: float = music.level - 0.4
+		music.tick(10.0, "night", true, 0.9)  # 怪圍上來: 淡入完之後照樣會變大聲
+		var high := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music%d" % music.live))
+		check(absf(low - linear_to_db(0.4)) < 0.1 and absf(high - linear_to_db(0.9)) < 0.1 and step > 0.0 and step < 0.05, "夜曲淡入完後音量跟著戰況慢慢變 (%.1f 到 %.1f dB, 0.1 秒只變 %.3f)" % [low, high, step])
+		music.tick(0.1, "", true)
+		check(music.level == 0.9, "要安靜時照現在的音量淡出, 不會先變大聲")
+		check(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) == own, "戰況只動曲子自己的音量, 玩家設定的音樂音量不變")
+		for p: AudioStreamPlayer in music.players:
+			p.stop()
+		music.live = keep[0]
+		music.on_air = ["", ""]
+		music.gain = [0.0, 0.0]
+		music.level = 1.0
+	for id: String in ["hit", "hit_shell", "hit_big"]:  # 三種受擊聲共用間隔: 剛播過其中一種, 另外兩種馬上來都不播
+		g.last_played.clear()
+		for p: AudioStreamPlayer in g.speakers:  # 前一輪的受擊聲還在響, 會先碰到「同時最多 2 個」
+			p.stop()
+		g.play(id)
+		var at: float = g.last_played.get("hit", -1.0)
+		var before: int = g.speaker_at.count(at)
+		for other: String in ["hit", "hit_shell", "hit_big"]:
+			g.play(other)
+		check(at >= 0.0 and before >= 1 and g.last_played.hit == at and g.speaker_at.count(at) == before, "剛播過 %s: 其他受擊聲不會馬上疊上去" % id)
+	for p: AudioStreamPlayer in g.speakers:
+		p.stop()
+	for id: String in ["hit", "hit_shell", "hit_big"]:  # 間隔都過了, 同時還是最多 2 個 (三種合起來算)
+		g.last_played.clear()
+		g.play(id)
+	check(g.playing_count() == 2 and not g.last_played.has("hit"), "三種受擊聲合起來同時最多響 2 個 (現在 %d 個)" % g.playing_count())
+	s.clear_events()
+	s.hits = [[Vector2.ZERO, 1.0, "hit"], [Vector2.ZERO, 1.0, "hit_shell"]]
+	check(g.hit_voice() == "hit_shell", "同一幀打到軟的和硬殼的: 播硬殼的")
+	s.clear_events()
 	no_errors("聲音")
 
 
+# 狀態剛好在邊界的時候: 上一局的東西不要帶進新的一局、選項換掉或剛看得到時先鎖一下
+func calm_run(players: int) -> Sim:
+	g.players = players
+	g.start_run()
+	await frames(2)
+	var s: Sim = g.sim
+	s.wave_cd = 999.0
+	s.spawn_cd = 999.0
+	s.fill_cd = 999.0
+	s.elite_done = true
+	s.enemies.clear()
+	return s
+
+
+func edge_state_tests() -> void:
+	var s := await calm_run(1)
+	g.bitten_at = Time.get_ticks_msec() / 1000.0  # 上一局最後一刻戰車被咬, 還有蓋塔失敗的字
+	g.note_until = Time.get_ticks_msec() + 5000
+	g.start_run()  # 結算頁一解鎖就按「再來一局」
+	await frames(2)
+	check(Time.get_ticks_msec() / 1000.0 - g.bitten_at > 5.0 and g.note_until == 0, "新的一局不帶上一局「戰車被咬」的閃紅和蓋塔失敗的字")
+	# 4 人拉遠的鏡頭 → 回城 → 1 人出城: 一開場就是 1 人的遠近
+	s = await calm_run(4)
+	s.mates[0].hero = s.hero + Vector2(-300, -900)
+	s.mates[1].hero = s.hero + Vector2(300, 900)
+	await frames(30)
+	var far: float = g.camera.zoom.x
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	s = await calm_run(1)
+	var first: float = g.camera.zoom.x
+	await frames(60)
+	var want: float = g.camera.zoom.x  # 停下來以後 1 人該有的遠近
+	check(far < want - 0.2 and absf(first - want) < 0.02, "4 人拉遠 (%.2f) 後開 1 人的新局, 鏡頭一開場就是 %.2f (實際 %.2f)" % [far, want, first])
+	# 單人: 升級和寶箱同一步, 開箱頁收下後馬上再按一次 1, 不會順便選走還沒看到的升級卡
+	s.xp = s.need() - 1
+	s.gems.append(s.hero)
+	s.chests.append(s.hero)
+	var until := Time.get_ticks_msec() + 3000
+	while page() != "loot" and Time.get_ticks_msec() < until:
+		await process_frame
+	var shown: Array = s.picks.duplicate()
+	g.menu_lock = 0
+	await key(KEY_1)
+	await key(KEY_1)
+	check(s.loot.is_empty() and shown.size() == 3 and s.picks == shown, "單人升級和開箱同時: 收下後馬上再按 1 不會選走升級卡 (選項 %s → %s)" % [shown, s.picks])
+	await wait_for(func() -> bool: return Time.get_ticks_msec() >= g.offer_at[0] + g.PICK_LOCK)
+	await key(KEY_1)
+	check(s.picks.is_empty(), "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	# 單人站在空塔位上: 按 1 收下寶箱, 手快再按一次 1 不會順便蓋一座箭塔
+	s = await calm_run(1)
+	s.stored = 9999
+	s.hero = s.slot_pos(1)
+	s.chests.append(s.hero)
+	until = Time.get_ticks_msec() + 3000
+	while page() != "loot" and Time.get_ticks_msec() < until:
+		await process_frame
+	g.menu_lock = 0
+	await key(KEY_1)
+	await key(KEY_1)
+	check(s.loot.is_empty() and s.towers.is_empty(), "站在塔位上收下寶箱後馬上再按 1, 不會多蓋一座塔 (蓋了 %d 座)" % s.towers.size())
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	# 多人: 1P 選項等著時開寶箱, 選項整組重抽: 換掉的那一刻先鎖一下, 不會選到還沒看到的
+	s = await calm_run(2)
+	s.level += 1
+	await frames(2)
+	await wait_for(func() -> bool: return g.offer_at[0] > 0 and Time.get_ticks_msec() >= g.offer_at[0] + g.PICK_LOCK)  # 選項出現時的鎖已經過了
+	var before: Array = s.offer(0).duplicate()
+	s.chests.append(s.hero)
+	until = Time.get_ticks_msec() + 3000
+	while s.loot.is_empty() and Time.get_ticks_msec() < until:
+		await process_frame
+	await frames(1)
+	var after: Array = s.offer(0).duplicate()
+	g.choose_for(0, 0)
+	check(before.size() == 3 and (after == before or s.offer(0) == after), "2 人: 寶箱把升級選項換掉 (%s → %s), 馬上按不會選走新的那組" % [before, after])
+	g.pause_run()
+	g.quit_run()
+	await frames(3)
+	no_errors("狀態邊界")
+
+
 # 結算畫面 → 回城鎮
+# D-060 提議中: 天亮先跳車廂件三選一, 再跳選路; 連按不會連下一頁也選走, 也不會多蓋一座塔
+func parts_checks() -> void:
+	for players in [1, 2]:
+		var s := await calm_run(players)
+		s.begin_route([D.MAP])
+		s.wood = 9  # 裝不起瞭望台
+		s.stone = 9
+		s.stored = 9999
+		s.hero = s.slot_pos(1)
+		s.dusk()
+		s.dawn()
+		s.shelf.assign(["瞭望台", "藥草箱", "鐵皮外殼"])
+		await frames(3)
+		check(page() == "parts", "%d 人: 天亮先挑車廂件 (在 %s)" % [players, page()])
+		await key(KEY_2)
+		check(s.parts.is_empty() and page() == "parts", "%d 人: 車廂件剛跳出來的一瞬間不收按鍵" % players)
+		g.menu_lock = 0
+		await key(KEY_1)
+		check(s.parts.is_empty() and page() == "parts", "%d 人: 裝不起的按了沒有用" % players)
+		await key(KEY_2)
+		await key(KEY_2)
+		check(s.parts == ["藥草箱"] and s.wood == 1 and page() == "route" and s.node == 0, "%d 人: 裝好接著選路, 連按不會連路也選走 (%s, 在 %s)" % [players, s.parts, page()])
+		g.menu_lock = 0
+		await key(KEY_1)
+		await key(KEY_1)
+		check(page() == "play" and s.node > 0 and s.towers.is_empty(), "%d 人: 選完路回到戰鬥, 沒有多蓋一座塔" % players)
+		s.dusk()
+		s.dawn()
+		s.shelf.assign(["鐵皮外殼", "寒霧箱", "尖刺護板"])
+		s.fork = []
+		await frames(3)
+		g.menu_lock = 0
+		await key(KEY_4)
+		check(page() == "play" and s.shelf.is_empty() and s.parts.size() == 1 and s.wood == 1, "%d 人: 可以先不裝 (在 %s)" % [players, page()])
+		g.pause_run()
+		g.quit_run()
+		await frames(3)
+	no_errors("車廂件三選一")
+
+
 func back_to_town(label: String) -> void:
 	await frames(3)
 	check(page() == "result" and not g.started and g.last_reward >= 0, "%s: 結束後進結算畫面 (在 %s)" % [label, page()])
@@ -421,6 +714,13 @@ func flow_tests() -> void:
 	await key(KEY_F2)
 	check(g.players == 1, "結算畫面按 F2 不會偷偷換人數 (變成 %d 人)" % g.players)
 	await back_to_town("流程")
+	var keep: Dictionary = g.progress.duplicate(true)  # 派了工的國民在城裡走的是那份工作的人 (農夫、礦工...), 沒派工的還是一般國民
+	g.progress.citizens = 4
+	g.progress.rescued = []
+	g.progress.jobs = {"農夫": 1, "礦工": 2}
+	var names: Array = g.town.walker_names()
+	check(names == ["農夫", "礦工", "礦工", "國民"], "城裡走的人: 派工的換成工人 (%s)" % [names])
+	g.progress = keep
 	await open_page("gate")
 	await key(KEY_F2)
 	check(g.players == 2, "城門按 F2 照常換人數 (%d 人)" % g.players)
@@ -501,8 +801,11 @@ func key_to(label: String) -> void:
 func back_focus_tests() -> void:
 	await key(KEY_ESCAPE)
 	check(page() == "main" and held_text() == "回到城鎮", "王城按 Esc: 主選單, 選取框在第一顆")
+	g.settings.fullscreen = true  # 設定說全螢幕, 視窗其實不是 (用系統按鈕退出全螢幕; 無畫面測試的視窗一定是視窗模式)
 	await key_to("設定")
 	check(page() == "settings", "主選單 → 設定")
+	var full_box: CheckButton = g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false).filter(func(b: CheckButton) -> bool: return b.has_meta("fullscreen"))[0]
+	check(not full_box.button_pressed and not g.settings.fullscreen, "設定頁的全螢幕開關照視窗現在的樣子 (勾選=%s)" % full_box.button_pressed)
 	await key(KEY_ESCAPE)
 	check(page() == "main" and held_text() == "設定", "設定按返回: 選取框回到「設定」 (在 %s 的「%s」)" % [page(), held_text()])
 	await key(KEY_UP)
@@ -644,6 +947,10 @@ func town_tests() -> void:
 	g.progress.rescued = []
 	town.refresh()
 
+	# 城門的拱門中間、還沒蓋東西的空地也點得到
+	for spot: Array in [["城門", Vector2(88, 268)], ["伐木場", Vector2(520, 222)], ["採石場", Vector2(520, 345)]]:
+		check(town.hit_test(town.native_to_screen(spot[1])) == spot[0], "王城一覽: 點%s的空地 (或拱門中間) 也算點到它" % spot[0])
+
 	# 透明範圍不應因矩形包圍盒而攔截點擊。
 	var transparent := Vector2(-1, -1)
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
@@ -747,7 +1054,8 @@ func _initialize() -> void:
 func run() -> void:
 	var t0 := Time.get_ticks_msec()
 	DirAccess.remove_absolute(SAVE)
-	DirAccess.remove_absolute(SAVE + ".bad")
+	for tail in ["", "2", "3", "4", "5", "6", "7", "8"]:  # 壞掉的存檔每次留一份 .bad、.bad2…
+		DirAccess.remove_absolute(SAVE + ".bad" + tail)
 
 	# ---- 1. 空白存檔: 一打開在城鎮, 每個選單頁都開得起來 ----
 	await boot()
@@ -758,6 +1066,8 @@ func run() -> void:
 	await misbuy_tests()
 	await back_focus_tests()
 	await gate_explain_tests()
+	await edge_state_tests()
+	await parts_checks()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)
@@ -781,10 +1091,11 @@ func run() -> void:
 	for toggle: CheckButton in g.main_menu.pages["settings"].find_children("*", "CheckButton", true, false):
 		if toggle.text == "素材圖":
 			toggle.button_pressed = false  # 接下來這一局用色塊畫
-		elif toggle.text in ["畫面震動", "傷害數字"]:
+		elif toggle.text == "傷害數字":
 			toggle.button_pressed = false
+	(g.main_menu.pages["settings"].find_children("*", "HSlider", true, false)[2] as HSlider).value = 0  # 第三條是畫面震動
 	check(not g.settings.sprites, "設定可以關掉素材圖")
-	check(not g.settings.shake and not g.settings.numbers, "設定可以關掉畫面震動和傷害數字 %s" % [g.settings])
+	check(g.settings.shake == 0 and not g.settings.numbers, "設定可以關掉畫面震動和傷害數字 %s" % [g.settings])
 	s.quake = 10.0
 	await frames(2)
 	check(g.camera.offset == Vector2.ZERO, "關掉畫面震動: 鏡頭不晃 %s" % [g.camera.offset])
@@ -820,6 +1131,7 @@ func run() -> void:
 	check(clock - s.clock <= 0.101, "一幀卡了 5 秒, 遊戲時間最多只前進 0.1 秒 (前進了 %.2f 秒)" % (clock - s.clock))
 	# 蓋塔失敗的提示
 	s.hero = s.slot_pos(0)
+	await wait_for(func() -> bool: return Time.get_ticks_msec() >= g.picked_at[0] + g.PICK_LOCK)  # 剛收下寶箱的一瞬間不蓋塔
 	await key(KEY_1)
 	check(s.towers.is_empty() and g.note.contains("養分不夠"), "養分不夠按蓋塔有提示")
 	s.hero = s.beast + Vector2(0, 140)
@@ -847,14 +1159,33 @@ func run() -> void:
 		g.main_menu.back()
 		check(page() == "town", "%s返回城鎮" % door)
 	check(g.progress.lv.size() == D.META.size() and g.progress.unlocked.size() == D.UNLOCKS.size() and g.progress.perks.size() == D.NPCS.size() and Meta.idle(g.progress) == 0, "三間店都買得到東西: %s" % [g.progress])
+	g.main_menu.visible = true  # 改按鍵頁: 手把的蓋塔鈕 (按真的手把鈕)
+	g.main_menu.show_page("keys")
+	await frames(2)
+	g.main_menu.start_bind("pad:箭塔")
+	check(g.main_menu.key_buttons["pad:箭塔"].text == "按手把的鈕…", "改手把鈕: 等著按新的鈕")
+	for down in [true, false]:
+		var rb := InputEventJoypadButton.new()
+		rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
+		rb.pressed = down
+		Input.parse_input_event(rb)
+		await frames(2)
+	check(g.pad_keys.箭塔 == JOY_BUTTON_RIGHT_SHOULDER and g.pad_keys.修補塔 == JOY_BUTTON_A and g.main_menu.key_buttons["pad:箭塔"].text == "RB" and g.main_menu.key_buttons["pad:修補塔"].text == "A", "改手把鈕: 箭塔改成 RB, 原本 RB 的修補塔換成 A %s" % [g.pad_keys])
+	g.main_menu.start_bind("pad:砲塔")
+	await key(KEY_ESCAPE)
+	check(g.pad_keys.砲塔 == JOY_BUTTON_B and g.main_menu.waiting == "", "改手把鈕時按 Esc: 取消, 不改")
+	g.main_menu.show_page("main")
+	g.main_menu.back()
 	g.choose_hero("術士")
 	g.settings.sprites = true
 	g.save_progress()
 	var before: Dictionary = g.progress.duplicate(true)
 	await reboot()
+	check(g.pad_keys.箭塔 == JOY_BUTTON_RIGHT_SHOULDER and g.pad_keys.修補塔 == JOY_BUTTON_A, "重開遊戲手把的蓋塔鈕還在 %s" % [g.pad_keys])
+	g.pad_keys = g.Pad.DEFAULT_KEYS.duplicate()
 	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
-	check(g.settings.sfx == 55 and g.settings.sprites and not g.settings.shake and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
-	g.settings.shake = true
+	check(g.settings.sfx == 55 and g.settings.sprites and g.settings.shake == 0 and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
+	g.settings.shake = 100
 	g.settings.numbers = true
 	no_errors("存檔再載入")
 	var good := FileAccess.get_file_as_string(SAVE)
@@ -864,6 +1195,7 @@ func run() -> void:
 		"寫到一半斷掉": good.substr(0, good.length() / 2),
 		"型別全錯": "[meta]\nbones=[1, 2]\nlv=\"x\"\nruns={}\nthreat=\"高\"\nunlocked=3\nheroes=\"術士\"\nhero=5\nwins=[]\ndifficulty=3\nmap=[\"a\"]\nrescued={}\nperks=7\ncleared=\"困難\"\ncitizens=\"many\"\njobs=[]\n[settings]\nvolume=\"loud\"\nfullscreen=\"no\"\nsprites=[]\nshake=\"關\"\nnumbers=3\n",
 		"內容不合理": "[meta]\nbones=-50\nlv={\n\"堅韌\": 99,\n\"舊強化\": 3,\n\"利爪\": \"高\",\n\"厚甲\": -4\n}\nruns=-7\nunlocked=[\"不存在\", 5]\nheroes=[\"不存在\"]\nhero=\"術士\"\ndifficulty=\"惡夢\"\nmap=\"黑潮沼澤\"\nrescued=[\"不存在\", 4, \"獵戶\"]\nperks=[\"不存在\"]\ncitizens=2\njobs={\n\"農夫\": \"x\",\n\"礦工\": 99\n}\n[settings]\nvolume=900\n",
+		"檔頭壞掉 (只剩設定)": "garbage[meta]\nbones=9\n[settings]\nsfx=20\n",
 		"舊版 (只有幾欄)": "[meta]\nbones=50\nlv={\n\"堅韌\": 1\n}\nruns=3\n",
 	}
 	for label: String in broken:
@@ -880,7 +1212,7 @@ func run() -> void:
 		await frames(1)
 		no_errors("存檔「%s」" % label, "ConfigFile parse error")
 	check(g.progress.bones == 50 and g.progress.lv == {"堅韌": 1} and g.progress.runs == 3 and g.progress.hero == "獵人", "舊版存檔: 有的欄位讀進來, 沒有的用預設 %s" % [g.progress])
-	check(FileAccess.get_file_as_string(SAVE + ".bad") != "", "讀不出來的存檔會先留一份備份, 不會直接被蓋掉")
+	check(FileAccess.get_file_as_string(SAVE + ".bad") != "" and FileAccess.get_file_as_string(SAVE + ".bad2") != "", "讀不出來的存檔會先留一份備份, 第二次壞掉不蓋掉第一份")
 
 	# ---- 4. 三位英雄 × 兩張地圖 × 四個難度都出得了城、打得了一段、畫得出來 ----
 	g.progress = Meta.clean({"heroes": D.HEROES.keys(), "wins": 1, "cleared": D.DIFFICULTIES.keys(), "bones": 999})
@@ -957,9 +1289,19 @@ func run() -> void:
 		for p in s.party():
 			offered += int(not s.offer(p).is_empty())
 		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
+		await frames(2)
+		var boxes: Array = load("res://view/hud.gd").offer_boxes
+		var screen_box := Rect2(Vector2.ZERO, g.hud.size)
+		var overlap := 0
+		for i in boxes.size():
+			for j in range(i + 1, boxes.size()):
+				overlap += int(boxes[i].intersects(boxes[j]))
+		check(boxes.size() == players and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人站在一起同時升級: 每人的小框都在畫面裡、互相不疊 (%d 個框, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
 		await split_checks(players)
 		if players == 2:
 			await sound_checks()
+			hitstop_checks()
+			await decor_checks()
 		if players == 4:
 			await light_checks()
 		await play(240.0, 20, true)
@@ -970,6 +1312,8 @@ func run() -> void:
 		for who in players:  # 每個人武器、被動都裝滿, 還各有一把能進化: 暫停頁最高的情況
 			s.swap(who)
 			s.weapons = {}
+			s.evolved = {}
+			s.fused = {}
 			s.passives = {}
 			for w: String in D.EVOLVE_WITH.keys().slice(who, who + s.weapon_slots):
 				s.weapons[w] = D.WEAPON_MAX_LV
@@ -1009,7 +1353,8 @@ func run() -> void:
 	no_errors("流程")
 
 	DirAccess.remove_absolute(SAVE)
-	DirAccess.remove_absolute(SAVE + ".bad")
+	for tail in ["", "2", "3", "4", "5", "6", "7", "8"]:  # 壞掉的存檔每次留一份 .bad、.bad2…
+		DirAccess.remove_absolute(SAVE + ".bad" + tail)
 	print("time: %.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("failed: ", failed)
 	quit(1 if failed else 0)

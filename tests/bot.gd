@@ -5,6 +5,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Enemies := preload("res://logic/enemies.gd")
+const Deck := preload("res://logic/deck.gd")
 
 const BUILD_ORDER := ["箭塔", "砲塔", "冰霜塔", "雷塔", "箭塔", "砲塔"]
 const DODGE := 110.0
@@ -56,6 +57,8 @@ func move(s: Sim) -> Vector2:
 	if rescue and not s.night:  # D-018／D-029 提議中: 救出來的人帶回馬車, 還關著的就去開, 擄人怪就去打
 		var site = null
 		for x in s.sites:
+			if x.kind != "破屋" and x.kind != "牢籠":  # 神龕、破石像 (D-058 提議中) 機器人不去
+				continue
 			if x.state == "follow" or site == null or s.hero.distance_to(x.pos) < s.hero.distance_to(site.pos):
 				site = x
 			if x.state == "follow":
@@ -73,6 +76,7 @@ func move(s: Sim) -> Vector2:
 	for p in s.pickups:  # 附近有道具就順路去撿
 		if s.hero.distance_to(p.pos) < 200:
 			goal = p.pos
+	goal = way(s, goal)
 	var dir := s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 	var push := Vector2.ZERO
 	var dodge := 75.0 if s.weapons.has("旋斧") else DODGE  # 拿旋斧要貼近才打得到
@@ -83,6 +87,33 @@ func move(s: Sim) -> Vector2:
 	if push.length() > 0.3:
 		dir = (dir + push * 1.5).normalized()
 	return dir
+
+
+# 要去的地方在車上、或隔著車 (D-055 提議中): 先走到樓梯口, 再上下車。回傳現在該往哪走
+static func way(s: Sim, goal: Vector2) -> Vector2:
+	var a := s.hero + Deck.FEET - s.beast
+	var b := goal + Deck.FEET - s.beast
+	var on := Deck.deck(s)
+	var up := on.has_point(b)
+	var body := Deck.block(s)
+	if on.has_point(a) and up:
+		return goal
+	var across := false
+	for k in 9:
+		across = across or body.has_point(a.lerp(b, k / 8.0))
+	if not across:
+		return goal
+	var lane: float = D.WAGON_STAIRS[s.wagon_lv]
+	var mid := on.get_center().y
+	var at := Vector2(lane, mid)
+	if Deck.aboard(s, a):
+		if not up:  # 下車: 先對準樓梯
+			at = Vector2(lane, Deck.FOOT.y + 12.0 if b.y > mid else Deck.FOOT.x - 12.0) if absf(a.x - lane) < Deck.HALF - 1.0 else Vector2(lane, a.y)
+			if absf(a.x - lane) >= Deck.HALF - 1.0 and not on.has_point(a):
+				at.y = mid
+	elif absf(a.x - lane) > Deck.HALF - 1.0:  # 上車: 先走到自己這一側的樓梯口
+		at.y = Deck.FOOT.y + 2.0 if a.y > mid else Deck.FOOT.x - 2.0
+	return at + s.beast - Deck.FEET
 
 
 # 升級三選一：先湊到 3 把武器，之後優先把已經有的武器升上去、拿進化要配的被動，再來是其他被動

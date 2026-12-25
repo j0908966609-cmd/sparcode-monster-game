@@ -6,6 +6,7 @@ const D := preload("res://data.gd")
 const UI := preload("res://view/ui.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const LevelUp := preload("res://logic/levelup.gd")
+const Weapons := preload("res://logic/weapons.gd")
 
 const SIZE := Vector2(272, 376)  # 寬度固定; 高度照內容算 (min_height), 同一排的卡會被撐成一樣高
 const SHORT := 272.0  # 最矮多高 (只有圖示、名稱、一行字的卡)
@@ -78,7 +79,18 @@ static func pick_info(s, id: String, key: String, book := {}) -> Dictionary:
 	var pair := pair_note(s, id)
 	if pair[0] != "":
 		card.notes.append([pair[0], UI.BRIGHT if pair[1] else UI.DIM])
+	var into := fuse_into(s, id)
+	if into != "":
+		card.notes.append([into, UI.DIM])
 	return card
+
+
+# 合體 (D-062 提議中): 身上有一把進化過的在等另一把, 這把武器進化後能和它合成什麼; 不能就是 ""
+static func fuse_into(s, id: String) -> String:
+	var waiting := Weapons.loose(s)
+	if not D.WEAPONS.has(id) or waiting.size() != 1 or s.evolved.has(id) or not (s.passives.has(D.EVOLVE_WITH[id]) or LevelUp.can_take_passive(s, D.EVOLVE_WITH[id])):
+		return ""
+	return "進化後和〈%s〉合成〈%s〉，空出一格" % [D.EVOLVED[waiting[0]][0], Weapons.fuse_name(Weapons.fuse_key(id, waiting[0]))]
 
 
 # 被動卡片多一行「現在 → 選了之後」, 例如「傷害 +15% → +30%」。
@@ -171,14 +183,21 @@ static func pair_note(s, id: String) -> Array:
 	return ["", false]
 
 
-# 開寶箱拿到的一行 (logic/chest.gd 寫的字: 「飛刀 Lv3」「飛刀 進化成 千刃」「獸骨 +3（帶回城鎮）」, 多人時前面有「2P：」) 的卡片內容
+# 開寶箱拿到的一行 (logic/chest.gd 寫的字: 「飛刀 Lv3」「飛刀 進化成 千刃」「落雷＋飛刀 合體成 雷刃」「獸骨 +3（帶回城鎮）」, 多人時前面有「2P：」) 的卡片內容
 static func loot_info(line: String) -> Dictionary:
 	var card := {"key": "", "icon": "", "title": line, "tag": "", "body": "", "notes": [], "gold": false}
 	if line.contains("P："):
 		card.key = line.get_slice("：", 0)
 		line = line.get_slice("：", 1)
 		card.title = line
-	if line.contains(" 進化成 "):
+	if line.contains(" 合體成 "):
+		card.icon = line.get_slice(" 合體成 ", 0)
+		card.gold = true
+		card.title = line.get_slice(" 合體成 ", 1)
+		card.tag = "合體！"
+		card.body = "〈%s〉和〈%s〉合成一格，兩種攻擊都留著" % Array(card.icon.split("＋")).map(func(w: String) -> String: return D.EVOLVED[w][0])
+		card.notes.append(["★ 空出一格，升級時可以再拿一把新武器", UI.BRIGHT])
+	elif line.contains(" 進化成 "):
 		var w := line.get_slice(" 進化成 ", 0)
 		card.icon = w
 		card.gold = true
@@ -245,10 +264,17 @@ func _draw() -> void:
 		PIXEL.paint(get_canvas_item(), chip, Color("3a2c14") if fresh else UI.WELL, UI.BRIGHT if fresh else UI.LINE)
 		UI.label(self, chip.position + Vector2(0, 21), tag, UI.SMALL, UI.BRIGHT if fresh else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, tw)
 	# 圖示、名稱
-	UI.icon(self, info.get("icon", ""), Vector2(w / 2 - 36, 52), 72, accent if lit or info.get("gold", false) else UI.LINE, info.get("gold", false))
+	var icon: String = info.get("icon", "")
+	if "＋" in icon:  # 合體: 哪兩把 → 合成的那一格
+		for i in 2:
+			UI.icon(self, icon.get_slice("＋", i), Vector2(w / 2 - 114 + i * 64, 68), 40, UI.GOLD, true)
+			UI.label(self, Vector2(w / 2 - 82 + i * 64, 96), "＋" if i == 0 else "→", UI.TEXT, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, 40)
+		UI.icon(self, icon, Vector2(w / 2 + 16, 52), 72, UI.BRIGHT)
+	else:
+		UI.icon(self, icon, Vector2(w / 2 - 36, 52), 72, accent if lit or info.get("gold", false) else UI.LINE, info.get("gold", false))
 	UI.label(self, Vector2(0, 162), info.get("title", ""), UI.HEAD, accent if lit or info.get("gold", false) else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
 	# 這一級會變什麼
-	draw_multiline_string(UI.font(), Vector2(16, BODY_Y), info.get("body", ""), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3, UI.INK)
+	draw_multiline_string(UI.font(), Vector2(16, BODY_Y), TranslationServer.translate(info.get("body", "")), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3, UI.INK)
 	# 底下: 共鳴、進化配對 (有才畫), 緊接在說明字下面
 	var notes: Array = info.get("notes", [])
 	var top := notes_top(info, w)
@@ -256,5 +282,5 @@ func _draw() -> void:
 		draw_rect(Rect2(16, top, w - 32, p), UI.LINE)
 	var y := top + 24.0
 	for note: Array in notes:
-		draw_multiline_string(UI.font(), Vector2(16, y), note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2, note[1])
+		draw_multiline_string(UI.font(), Vector2(16, y), TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2, note[1])
 		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0

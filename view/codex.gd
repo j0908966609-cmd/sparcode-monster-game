@@ -5,9 +5,33 @@ extends RefCounted
 const D := preload("res://data.gd")
 const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Weapons := preload("res://logic/weapons.gd")
 
 const PARTS := [["weapons", "武器"], ["evolved", "進化"], ["passives", "被動"], ["slain", "怪物"]]
 # 怪物的說明 (照 logic/enemies.gd 寫的行為)
+# 打倒夠多隻 (頭目 1 隻) 才看得到的一段記載: 世界觀的小碎片。AI 先寫的草稿, 想改直接改
+const LORE_KILLS := 20
+const LORE := {
+	"爬行者": "王城陷落那一夜，城牆下爬滿的就是牠們。",
+	"重甲": "甲殼上嵌著舊王國士兵的盾牌碎片。",
+	"衝鋒者": "只會往前衝。老兵說，閃開比擋住容易。",
+	"吐酸者": "酸液燒過的痕跡，至今還留在王城的石階上。",
+	"分裂者": "砍成兩半不會死，只會變成兩隻。",
+	"自爆蟲": "獵戶說，聽到嘶嘶聲就該跑了。",
+	"治療者": "牠們會舔同伴的傷口。黑潮也懂得照顧自己人。",
+	"飛蝠": "天一黑就從林子裡湧出來，像一片會動的影子。",
+	"鑽地蟲": "戰車的輪子一停，地底就開始震動。",
+	"攻城蟲": "牠們丟的不是石頭，是王城倒塌時的碎磚。",
+	"角獸王": "黑潮的先鋒。第一個撞開王城大門的，就是那對角。",
+	"深淵母巢": "沒人知道牠從哪裡來。只知道牠在，黑潮就不會停。",
+	"酸霧女王": "霧散之後，整片田地寸草不生。",
+	"角獸": "角獸王倒下後，牠的子嗣混進了黑潮。",
+	"竊食蟲": "專偷養分。牠們知道什麼東西能讓戰車繼續走。",
+	"爆囊蟲": "囊袋裡的酸，和吐酸者是同一種。",
+	"鐵殼蟲": "殼硬到連老兵的劍都會捲刃。",
+	"擄人怪": "牠不吃人，只把人帶走。",
+}
+
 const NOTES := {
 	"爬行者": "最常見的小怪，數量多，會追英雄。",
 	"重甲": "血很厚、走得慢，撞到很痛。",
@@ -19,7 +43,7 @@ const NOTES := {
 	"飛蝠": "飛的時候左右晃，夜裡英雄離比較遠也會追過來。",
 	"鑽地蟲": "離戰車遠時鑽在地下跑，這時不會被減速和擊退。",
 	"攻城蟲": "停在遠處丟石頭砸戰車。",
-	"角獸王": "頭目。打倒牠之後，夜裡的怪群會混進角獸。",
+	"角獸王": "頭目。會沿地上的路線衝撞，撞車會暈；倒下後夜裡混進角獸。",
 	"深淵母巢": "頭目。一直生出爬行者。",
 	"酸霧女王": "頭目。向四周放一圈酸液。",
 	"角獸": "打倒頭目後混進怪群的小型角獸王。",
@@ -74,6 +98,8 @@ static func entry(book: Dictionary, part: String, id: String, unlocked: Array) -
 			var how := "把〈%s〉升到 %d 級、拿被動〈%s〉，再開寶箱。" % [id, D.WEAPON_MAX_LV, D.EVOLVE_WITH[id]]
 			if not seen:
 				return {"name": "？？？", "body": "還沒進化過的武器。", "note": how if has(book, "weapons", id) else "先拿到對應的武器。"}
+			var mixes: Array = book.get("fused", []).filter(func(key: String) -> bool: return id in key.split("＋")).map(func(key: String) -> String: return "〈%s〉" % Weapons.fuse_name(key))  # 合體 (D-062 提議中)
+			how += "　合體過：" + "、".join(mixes.slice(0, 5)) + (" 等 %d 種" % mixes.size() if mixes.size() > 5 else "") if not mixes.is_empty() else "　兩把進化武器再開一個寶箱，會合成一格。"
 			return {"name": D.EVOLVED[id][0], "body": D.EVOLVED[id][1] + "。", "note": how}
 		"passives":
 			if not seen:
@@ -85,7 +111,10 @@ static func entry(book: Dictionary, part: String, id: String, unlocked: Array) -
 			return {"name": id, "body": D.PASSIVES[id] + "。", "note": note}
 	if not seen:
 		return {"name": "？？？", "body": "還沒打倒過的怪。", "note": ""}
-	return {"name": id, "body": NOTES.get(id, ""), "note": "%s　打倒過 %d 隻。" % [traits(id), int(book.slain[id])]}
+	var slain := int(book.slain[id])
+	var need: int = 1 if D.ENEMIES[id].get("boss", false) else LORE_KILLS
+	var lore: String = LORE.get(id, "") if slain >= need else "（再打倒 %d 隻，解鎖一段記載）" % (need - slain)
+	return {"name": id, "body": NOTES.get(id, "") + "\n" + lore, "note": "%s　打倒過 %d 隻。" % [traits(id), slain]}
 
 
 # 大數字寫成「1.2萬」(結算畫面的傷害也用這個)
@@ -132,7 +161,7 @@ static func draw_cell(c: CanvasItem, part: String, id: String, seen: bool, r: Re
 		if seen:  # 怪物沒有素材圖 (設定關掉素材圖): 寫名字的第一個字
 			mark = id.left(1)
 		var size := int(r.size.x * 0.56)
-		c.draw_string(UI.font(), r.position + Vector2(0, r.size.y * 0.5 + size * 0.36).round(), mark, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, UI.INK if seen else UI.DIM)
+		c.draw_string(UI.font(), r.position + Vector2(0, r.size.y * 0.5 + size * 0.36).round(), TranslationServer.translate(mark), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, size, UI.INK if seen else UI.DIM)
 	elif seen:
 		Sprites.put(c, img, r.get_center(), false, Color.WHITE, false, scale)
 	else:
