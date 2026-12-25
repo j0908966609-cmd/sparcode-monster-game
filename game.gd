@@ -850,6 +850,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		try_build(mate_kind)
 		sim.swap(1)
 		return
+	if Time.get_ticks_msec() < picked_at[0] + PICK_LOCK:  # 多人的 1P 也是: 選路、裝車廂件、收寶箱的 1 連按, 不會多蓋一座塔
+		return
 	for kind in BINDS.slice(4):
 		if code == keys[kind]:
 			try_build(kind)
