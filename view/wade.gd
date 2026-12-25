@@ -11,7 +11,7 @@ const CELL := 8.0  # 每這麼大一格查一次水深, 查過就記著 (怪很�
 const KEEP := 20000  # 記超過這麼多格就清掉重記
 const SHORE := Vector2(18, 12)  # 離岸這麼近還是淺的
 const HERO := 20.0  # 走到深的地方, 英雄和跟著走的人沉下去多少
-const GAP := 34.0  # 每走這麼遠留一圈波紋
+const GAP := 30.0  # 每走這麼遠留一圈波紋
 const REST := 1.3  # 站著不動時, 英雄身邊隔幾秒一圈
 const LIFE := 1.5  # 一圈波紋幾秒散掉
 const MOST := 48  # 同時最多幾圈: 一大群怪過河時不要整片都是
@@ -20,8 +20,8 @@ const FOAM := Color(0.66, 0.86, 0.94)
 static var seen := {}  # 格 -> 水深 0 (岸上)、0.5、1
 static var seen_road := INF
 static var sunk := {}  # 誰 -> [沉了多少, 上一圈波紋的位置, 時間]
-static var waves: Array = []  # [位置, 開始的時間, 多大]
-static var rings := {}  # 半徑幾格 -> 一格粗、壓扁的像素圈
+static var waves: Array = []  # [位置, 開始的時間, 多大, 哪一種缺口]
+static var rings := {}  # [半徑幾格, 哪一種缺口] -> 一格粗、壓扁、斷斷續續的像素圈
 
 
 # 這裡的水多深: 0 岸上, 0.5 岸邊, 1 深的地方
@@ -63,9 +63,9 @@ static func sink(g: Game, who: Variant, feet: Vector2, most: float, now: float, 
 	if s[0] <= 0.0:
 		sunk.erase(who)
 		return 0.0
-	if want > 0.0 and ((s[1] as Vector2).distance_to(feet) > GAP or idle and now - s[2] > REST):
+	if want > 0.0 and ((s[1] as Vector2).distance_to(feet) > (GAP if idle else GAP * 2.0) or idle and now - s[2] > REST):
 		if waves.size() < MOST or idle:
-			waves.append([feet.round(), now, most / HERO])
+			waves.append([feet + Vector2(randf_range(-6, 6), randf_range(-4, 4)), now, most / HERO * (1.0 if want >= most else 0.5), randi() % 4])  # 岸邊的小一點, 才不會蓋到岸上
 		s[1] = feet
 		s[2] = now
 	return roundf(s[0] / 2.0) * 2.0
@@ -79,19 +79,22 @@ static func ripples(g: Game, now: float) -> void:
 		for late: float in [0.0, 0.3]:
 			if t > late:
 				var k := (t - late) / (1.0 - late)
-				var r := roundi((9.0 + 20.0 * k) * w[2] / 2.0)
-				var tex := ring(r)
-				g.draw_texture_rect(tex, Rect2(((w[0] as Vector2) / 2.0).round() * 2.0 - tex.get_size(), tex.get_size() * 2.0), false, Color(FOAM, (0.85 if late == 0.0 else 0.5) * (1.0 - k)))
+				var r := roundi((6.0 + 26.0 * k) * w[2] / 2.0)
+				var tex := ring(r, w[3])
+				g.draw_texture_rect(tex, Rect2(((w[0] as Vector2) / 2.0).round() * 2.0 - tex.get_size(), tex.get_size() * 2.0), false, Color(FOAM, (0.6 if late == 0.0 else 0.35) * (1.0 - k)))
 
 
-static func ring(r: int) -> Texture2D:
-	if not rings.has(r):
+static func ring(r: int, cut: int) -> Texture2D:
+	var key := Vector2i(r, cut)
+	if not rings.has(key):
 		var img := Image.create(r * 2 + 2, r * 2 + 2, false, Image.FORMAT_RGBA8)
 		for i in 180:  # 180 個點夠把 30 格的圈連起來
+			if sin(TAU * i / 180.0 * 2.0 + cut * 1.7) + 0.6 * sin(TAU * i / 180.0 * 5.0 + cut) < -0.25:  # 整圈不斷看起來像銅板, 不像水
+				continue
 			var at := Vector2(r, 0).rotated(TAU * i / 180.0) * Vector2(1, 0.42)
 			img.set_pixelv(Vector2i(at.round()) + Vector2i(r, r), Color.WHITE)
-		rings[r] = Sprites.crisp(ImageTexture.create_from_image(img))
-	return rings[r]
+		rings[key] = Sprites.crisp(ImageTexture.create_from_image(img))
+	return rings[key]
 
 
 # 身體和水面交界的那圈水線: 前面的半圈蓋在身體上。wide: 身體多寬
