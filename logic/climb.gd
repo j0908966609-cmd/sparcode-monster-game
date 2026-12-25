@@ -36,7 +36,7 @@ static func prey(up: Array, p: Vector2) -> Array:
 
 # 站在前面樓梯頂: 這個人會把爬上來的踢下去
 static func guards(s: Sim, p: Vector2) -> bool:
-	return absf(p.x - D.WAGON_STAIRS[s.wagon_lv]) <= Deck.HALF + 14.0 and p.y >= Deck.DECK_Y.y - 24.0 and p.y <= Deck.TOP.y
+	return absf(p.x - D.WAGON_STAIRS[s.wagon_lv]) <= Deck.HALF + 14.0 and p.y >= (Deck.DECK_Y.y - Deck.trim(s)) - 24.0 and p.y <= (Deck.TOP.y - Deck.trim(s))
 
 
 # 每步在分群之前叫一次。回傳有幾隻在咬戰車 (和其他的怪共用 BEAST_BITERS 的上限)
@@ -60,8 +60,8 @@ static func run(s: Sim, delta: float) -> int:
 		var p := e.pos + Deck.FEET - s.beast
 		if e.climb == FALL:  # 掉下去的路上不管被打、被定住, 一定落在車外
 			p.y += FALL_SPEED * delta
-			if p.y >= Deck.FOOT.y + FALL_PAST:
-				p.y = Deck.FOOT.y + FALL_PAST
+			if p.y >= Deck.foot(s) + FALL_PAST:
+				p.y = Deck.foot(s) + FALL_PAST
 				e.climb = NO
 				e.dizzy = D.CLIMB_DIZZY
 			e.pos = p + s.beast - Deck.FEET
@@ -76,7 +76,7 @@ static func run(s: Sim, delta: float) -> int:
 				if not open or up.is_empty():  # 還沒踏上樓梯就沒人在車上了: 照舊去咬車
 					e.climb = NO
 					continue
-				var foot := Vector2(lane, Deck.FOOT.y)
+				var foot := Vector2(lane, Deck.foot(s))
 				p = p.move_toward(foot, step * Terrain.slow_at(s, e.pos))
 				if p == foot and not crew.any(func(o: Sim.Enemy) -> bool: return o != e and o.climb == STAIRS and o.pos.y + Deck.FEET.y - s.beast.y > foot.y - D.CLIMB_GAP):
 					e.climb = STAIRS
@@ -88,7 +88,7 @@ static func run(s: Sim, delta: float) -> int:
 					s.sounds.append("clank")
 					continue
 				p.y -= step * Deck.SLOW
-				if p.y < Deck.DECK_Y.y:
+				if p.y < (Deck.DECK_Y.y - Deck.trim(s)):
 					e.climb = ON_DECK
 			ON_DECK:
 				if not foe.is_empty():
@@ -110,7 +110,7 @@ static func run(s: Sim, delta: float) -> int:
 
 # 還有名額就叫車前面離樓梯口最近的爬行者去爬 (後面的不繞過來: 後面的梯子留給人當退路)
 static func claim(s: Sim, crew: Array[Sim.Enemy]) -> void:
-	var foot := s.beast + Vector2(D.WAGON_STAIRS[s.wagon_lv], Deck.FOOT.y) - Deck.FEET
+	var foot := s.beast + Vector2(D.WAGON_STAIRS[s.wagon_lv], Deck.foot(s)) - Deck.FEET
 	var edge: float = s.beast.y + D.WAGON_BODY[s.wagon_lv].end.y
 	while crew.size() < D.CLIMBERS + int(s.party() > 3):
 		var best: Sim.Enemy = null
@@ -143,7 +143,7 @@ static func on_deck(s: Sim, p: Vector2) -> Vector2:
 static func shove(s: Sim, e: Sim.Enemy, by: Vector2) -> void:
 	var p := e.pos + Deck.FEET - s.beast
 	match e.climb:
-		WALK: p = Vector2(p.x + by.x, maxf(p.y + by.y, minf(p.y, Deck.FOOT.y)))
-		STAIRS: p.y = clampf(p.y + by.y, p.y, Deck.FOOT.y)
+		WALK: p = Vector2(p.x + by.x, maxf(p.y + by.y, minf(p.y, Deck.foot(s))))
+		STAIRS: p.y = clampf(p.y + by.y, p.y, Deck.foot(s))
 		ON_DECK: p = on_deck(s, p + by)
 	e.pos = p + s.beast - Deck.FEET

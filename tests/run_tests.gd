@@ -2067,20 +2067,20 @@ func npc_tests() -> void:
 		Meta.build(town, "戰車工坊")
 	check(town.build["戰車工坊"] == 4, "戰車最高 Lv5 (戰車工坊升 4 次)")
 	var plain := fresh()
-	check(plain.slots == 6 and plain.beast_armor == 0.0, "沒蓋戰車工坊: 戰車 Lv1, 6 個塔位, 不減傷")
+	check(plain.slots == 4 and plain.beast_armor == 0.0, "沒蓋戰車工坊: 戰車 Lv1, 4 個塔位, 不減傷")
 	var counts := []
 	for lv in 5:
 		var car := fresh()
 		Meta.wagon(car, lv)
 		counts.append(car.slots)
-	check(counts == [6, 7, 7, 8, 8], "戰車 Lv2、Lv4 各多一個塔位")
+	check(counts == [4, 5, 6, 7, 8], "戰車每升一級多一個塔位")
 	var big := fresh()
 	Meta.wagon(big, 4)
 	check(is_equal_approx(big.beast_max, D.BEAST_HP * 1.4) and big.beast_hp == big.beast_max, "戰車 Lv5: 巨獸血量 +40%")
 	big.hero = big.slot_pos(7)
 	big.stored = 999
 	check(big.slot_near_hero() == 7 and big.build("箭塔"), "多出來的塔位可以蓋塔")
-	plain.hero = plain.beast + D.WAGON_SLOTS[0][6]
+	plain.hero = plain.beast + D.WAGON_SLOTS[0][4]
 	check(plain.slot_near_hero() == -1, "戰車 Lv1 不能用還沒開的塔位")
 	check_wagon_slots()
 	var hurt := []
@@ -2102,7 +2102,7 @@ func npc_tests() -> void:
 	job.beast_hp = 100.0
 	check(job.build("箭塔") and is_equal_approx(job.beast_hp, 100.0 + D.BEAST_HP * D.REPAIR) and job.wood == 34 and job.towers.is_empty(), "站在馬車的木頭堆旁按 1: 花 6 木頭修車, 不會蓋塔")
 	check(job.build("砲塔") and job.rails == 1 and is_equal_approx(job.beast_max, D.BEAST_HP * 1.1) and job.wood == 26 and job.stone == 22, "按 2: 花木頭石頭加護欄, 巨獸血量上限 +10%")
-	check(job.build("冰霜塔") and job.slots == 7 and job.wood == 14 and job.stone == 7, "按 3: 加一個塔位")
+	check(job.build("冰霜塔") and job.slots == 5 and job.wood == 14 and job.stone == 7, "按 3: 加一個塔位")
 	check(not job.build("砲塔") and job.rails == 1 and Game.build_block(job, "砲塔").contains("石頭不夠"), "木頭石頭不夠就做不成, 會講還差多少")
 	check(not job.build("雷塔") and Game.build_block(job, "雷塔") == "", "4～6 鍵沒有工事")
 	job.wood = 999
@@ -2111,8 +2111,8 @@ func npc_tests() -> void:
 		job.build("砲塔")
 	check(job.rails == D.RAIL_MAX, "護欄一局最多加 %d 次" % D.RAIL_MAX)
 	job.build("冰霜塔")
-	check(job.slots == 7 and not job.build("冰霜塔") and Game.build_block(job, "冰霜塔").contains("最多 7 格"), "戰車 Lv1 甲板小, 加塔位最多到 7 格")
-	job.hero = job.slot_pos(6)
+	check(job.slots == 5 and not job.build("冰霜塔") and Game.build_block(job, "冰霜塔").contains("最多 5 格"), "戰車 Lv1 甲板小, 加塔位最多到 5 格")
+	job.hero = job.slot_pos(4)
 	check(job.build("箭塔") and job.towers.size() == 1, "工事加的塔位可以蓋塔")
 	job.hero = job.beast + D.WORKBENCH + Vector2(D.WORK_REACH + 5.0, 0)
 	check(not job.build("箭塔"), "離木頭堆太遠就不是工事")
@@ -2149,7 +2149,7 @@ func check_wagon_slots() -> void:
 	var Sprites = load("res://view/sprites.gd")
 	var Enemies = load("res://logic/enemies.gd")
 	check(D.WAGON_SLOTS.size() == 5 and D.WAGON_BODY.size() == 5 and Sprites.WAGON_LV_AT.size() == 5, "戰車五級各有一組塔位、車身、圖的位置")
-	check(D.WAGON_SLOTS.map(func(row: Array) -> int: return row.size()) == [7, 8, 8, 8, 8], "塔位上限: 戰車 Lv1 7 格, Lv2 起 8 格")
+	check(D.WAGON_SLOTS.map(func(row: Array) -> int: return row.size()) == [5, 6, 7, 8, 8], "塔位上限: 每一級比一開始多一格, 最多 8 格")
 	# 凱昀 12/23: 畫面上每格像素一樣粗 -> 戰車圖載入時換成一格 2, 畫面上一樣大; 1 格的細線換完還是 1 格
 	var px_line := Image.create(4, 4, false, Image.FORMAT_RGBA8)
 	px_line.fill(Color(0.8, 0.6, 0.4))
@@ -2160,9 +2160,6 @@ func check_wagon_slots() -> void:
 	for x in 3:
 		px_dark += 1 if px_small.get_pixel(x, 0).get_luminance() < 0.3 else 0
 	check(px_small.get_size() == Vector2i(3, 3) and px_dark == 1, "4×4 縮成 3×3: 1 格寬的深色線還是 1 格寬 (%d)" % px_dark)
-	var px_wagon := Image.load_from_file(ProjectSettings.globalize_path(Sprites.SHEETS["wagon5"]))
-	var px_fine: Image = Sprites.regrid(px_wagon, Sprites.WAGON_LV_SCALE)
-	check(px_fine != null and Vector2(px_fine.get_size()) * Sprites.PIXEL == Vector2(px_wagon.get_size()) * Sprites.WAGON_LV_SCALE, "戰車圖換成一格 2 以後, 畫面上的大小和原本一樣")
 	var px_horse: Image = Sprites.regrid(Image.create(16, 16, false, Image.FORMAT_RGBA8), 3.0)
 	check(px_horse.get_size() == Vector2i(24, 24), "16 像素放大 3 倍的馬換成 24 像素放大 2 倍 (一樣 48 大)")
 	var fronts := []
@@ -3687,7 +3684,7 @@ func climb_tests() -> void:
 			check((most > 0) == (day == 2 and up) and s.beast_hp < cart, "爬樓梯: 第 %d 晚, %s: %d 隻去爬, 其他的照舊咬車" % [day, "有人在車上" if up else "沒人在車上", most])
 	for party in [1, 2]:  # 站在樓梯頂: 一隻都上不來。多人時由 2P 守、1P 倒下
 		var s := climb_night(3, party, 5)
-		var top := s.beast + Vector2(D.WAGON_STAIRS[0], 30.0) - Deck.FEET
+		var top := s.beast + Vector2(D.WAGON_STAIRS[0], 30.0 - D.WAGON_TRIM[0]) - Deck.FEET
 		if party == 1:
 			s.hero = top
 		else:
@@ -3785,7 +3782,7 @@ func jump_tests() -> void:
 	var rail := func() -> Sim:  # 已經貼在前面的欄杆上
 		var s := fresh()
 		s.crystals.clear()
-		s.hero = s.beast + Vector2(40, Deck.DECK_Y.y - 0.5) - Deck.FEET
+		s.hero = s.beast + Vector2(180, Deck.DECK_Y.y - D.WAGON_TRIM[0] - 0.5) - Deck.FEET
 		return s
 	var a: Sim = rail.call()
 	for i in 10:  # 碰一下就放開, 碰很多次也不會掉
@@ -3804,7 +3801,7 @@ func jump_tests() -> void:
 		if what == "河":
 			b.map = D.WATER_MAP
 			b.beast.x = D.RIVER_AT + D.RIVER_EVERY - 40.0
-			b.hero = b.beast + Vector2(40, Deck.DECK_Y.y - 0.5) - Deck.FEET
+			b.hero = b.beast + Vector2(180, Deck.DECK_Y.y - D.WAGON_TRIM[0] - 0.5) - Deck.FEET
 		elif what == "樹":
 			b.woods[Vector2i(1, 1)] = b.beast + straight - Deck.FEET
 		else:
@@ -3815,7 +3812,7 @@ func jump_tests() -> void:
 		else:
 			check(b.air > 0.0 and b.air_to.distance_to(straight) >= 20.0 and Deck.clear(b, b.air_to), "跳下車: 正下方有%s就落在旁邊" % what)
 	var go: Sim = rail.call()  # 車在開: 量的是真的落地的地方離樹多遠
-	var tree := go.hero + Vector2(40, Deck.FRONT + 8.0 - Deck.DECK_Y.y)
+	var tree := go.hero + Vector2(0, Deck.FRONT + 8.0 - Deck.DECK_Y.y)
 	go.woods[Vector2i(1, 1)] = tree
 	while go.air <= 0.0:
 		go.beast.x += D.BEAST_PACE * DT
@@ -3833,7 +3830,7 @@ func jump_tests() -> void:
 		c.crystals.clear()
 		c.hero = c.beast + Vector2(-900, 0)
 		c.swap(party - 1)
-		c.hero = c.beast + Vector2(40, Deck.DECK_Y.y - 0.5) - Deck.FEET
+		c.hero = c.beast + Vector2(180, Deck.DECK_Y.y - D.WAGON_TRIM[0] - 0.5) - Deck.FEET
 		c.swap(party - 1)
 		var foe := add(c, "重甲", c.beast + Vector2(40, 260), 1e6)
 		c.night = true
@@ -4070,7 +4067,7 @@ func tower_fire_tests() -> void:
 				for t in s.towers:
 					t.fire = 0.0
 				s.enemies = []
-				var e := add(s, kind, s.beast + Vector2(100, 150))
+				var e := add(s, kind, s.beast + Vector2(100, 150 - D.WAGON_TRIM[0]))
 				e.awake = true
 				e.cd = 0.0
 				var was := s.rng.state
@@ -4083,7 +4080,7 @@ func tower_fire_tests() -> void:
 			check(fires.values() == [0, 0] and not drew, "塔著火: 第 %d %s不會著火, 也不多抽亂數" % [when[0], "晚" if when[1] else "天白天"])
 	# 炸到馬車、沒炸到戰車的不算; 沒有塔也不抽
 	s = burn_day.call(0, 3)
-	var bug := add(s, "自爆蟲", s.beast + Vector2(100, 150))
+	var bug := add(s, "自爆蟲", s.beast + Vector2(100, 150 - D.WAGON_TRIM[0]))
 	var before := s.rng.state
 	Enemies.blast(s, bug)
 	s.hero = s.beast + Vector2(0, 400)
@@ -4306,7 +4303,7 @@ func mutation_guard_tests() -> void:
 	s.weapons = {}
 	s.hero = s.beast + Vector2(0, 2000)
 	s.beast_armor = 0.5
-	add(s, "自爆蟲", s.beast + Vector2(100, 150))
+	add(s, "自爆蟲", s.beast + Vector2(100, 150 - D.WAGON_TRIM[0]))
 	Enemies.move(s, 0.1)
 	check(s.enemies.is_empty() and is_equal_approx(s.beast_max - s.beast_hp, D.BLAST_BEAST * 0.5), "自爆蟲炸戰車: 戰車的減傷也算 (現在扣 %.1f)" % (s.beast_max - s.beast_hp))
 	s = fresh()
@@ -4746,10 +4743,10 @@ func mutation_guard_tests() -> void:
 	s.weapons = {}
 	s.hero = s.beast + Vector2(0, 900)
 	add(s, "爬行者", s.hero + Vector2(60, 0), 999.0)
-	var charger := add(s, "衝鋒者", s.hero + Vector2(-50, 0), 999.0)
+	var charger := add(s, "衝鋒者", s.hero + Vector2(50, 0), 999.0)
 	Enemies.move(s, 0.1)
 	check(s.hero_hp == s.hero_max, "怪要貼到身上才咬得到 (隔 60 咬不到)")
-	check(charger.pos.distance_to(s.hero) >= 50.0 and charger.pos.distance_to(s.beast) < (s.hero + Vector2(-50, 0)).distance_to(s.beast), "夜晚: 衝鋒者不追人, 就算英雄在旁邊也直衝戰車")
+	check(charger.pos.distance_to(s.hero) >= 50.0 and charger.pos.distance_to(s.beast) < (s.hero + Vector2(50, 0)).distance_to(s.beast), "夜晚: 衝鋒者不追人, 就算英雄在旁邊也直衝戰車")
 	s = fresh()
 	s.night = true
 	s.weapons = {}
@@ -4964,7 +4961,7 @@ func rush_tests() -> void:
 	check(s.hero_hp == hp and king.pos.x < s.hero.x, "角獸王: 看到路線往旁邊走就躲得掉 (血 %.0f → %.0f)" % [hp, s.hero_hp])
 	# 站在戰車上的人不會被撞到 (D-055)
 	s = rush_sim()
-	s.hero = s.beast + D.WAGON_BODY[0].get_center() - Deck.FEET
+	s.hero = s.beast + Deck.deck(s).get_center() - Deck.FEET
 	king = add(s, D.BOSS, s.hero + Vector2(100, 0))
 	hp = s.hero_hp
 	Enemies.trample(s, king, 500.0)

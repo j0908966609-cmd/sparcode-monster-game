@@ -3,6 +3,7 @@ extends RefCounted
 # 另外開一張跟著戰車走的小畫面把它們畫出來, 再像一張圖一樣貼進 2D (view/beast.gd): 模型和鏡頭的位置永遠一樣, 像素不會閃。
 # 只換畫面: 塔位、車身、碰撞照 data.gd, 一格都沒動
 
+const D := preload("res://data.gd")
 const MODELS := preload("res://assets/voxel/models.res")
 const TEX := {
 	"mammoth": [preload("res://assets/voxel/mammoth.png"), preload("res://assets/voxel/mammoth_n.png")],
@@ -68,7 +69,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float s = floor(clamp(d * 0.75 + 0.25, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
 		vec3 shade = vec3(0.34, 0.33, 0.50);
-		vec3 lit = vec3(1.28, 1.16, 0.96);
+		vec3 lit = vec3(1.06, 1.02, 0.94);
 		DIFFUSE_LIGHT += own > 0.5 ? vec3(1.0) : mix(mix(shade, lit, s), vec3(0.97, 0.96, 1.0), dark);  // 夜裡的明暗由 stage.gd 的 GLOW 管, 這裡只給顏色
 	}
 }
@@ -240,7 +241,7 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 	for i in wheels.size():
 		var w := wheels[i]
 		if i < spots.size():
-			w.put("wheel", posmod(floori(at.x / SPOKE), 6), origin, Vector3(spots[i], 0, WHEEL_Z), dark)
+			w.put("wheel", posmod(floori(at.x / SPOKE), 6), origin, Vector3(spots[i], 0, WHEEL_Z - D.WAGON_TRIM[lv] / PX), dark)
 		else:
 			for n: MeshInstance3D in [w.node, w.shade, w.twin, w.lit, w.mask]:
 				n.visible = false
