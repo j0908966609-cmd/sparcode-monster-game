@@ -2,9 +2,9 @@
 
 凱昀 12/26：野外和王城看起來像兩個不同的遊戲，不搭的房屋和人物請 Codex 重新生成。對照圖：`art_drafts/match_town_2026-12-26/before.png`（上排王城，下面是要換掉的）。
 
-不搭的地方：王城是灰石板屋頂、灰褐石牆、深色木樑；野外的房子是橘色茅草、紅瓦、偏藍綠的石板。農夫戴尖斗笠，不像這個王國的人。
+不搭的地方：王城是灰石板屋頂、灰褐石牆、深色木樑；野外的房子是橘色茅草、紅瓦、偏藍綠的石板。
 
-- **房屋 10 張、人物 1 張**，檔名和現在 `assets/v2/` 的一樣，大小、格數也一樣，之後可以直接換。城門廢墟、燒毀的屋子、石牆、牢籠、帳篷、英雄和其他路人不用重生。
+- **房屋 10 張**，檔名和現在 `assets/v2/` 的一樣，大小、格數也一樣，之後可以直接換。城門廢墟、燒毀的屋子、石牆、牢籠、帳篷不用重生。人物另外寫在 `art_drafts/codex_prompts_grim_people_2026-12-26.md`。
 - **先生 `ruin_twostory` 和 `house_small` 兩張給凱昀看**，同意後再生其他的。
 - 每張附兩張參考圖。IMAGE 1：`art_drafts/town_hub_v8_2026-12-15/source/hub_master_sunset.png`（材質、顏色）。IMAGE 2：`assets/v2/<同檔名>.png` 用最近鄰放大 8 倍（只看視角、大小、佔地，不要照它的材質和顏色）。
 - 重新畫，不要拿舊圖改色。
@@ -70,16 +70,13 @@ well｜水井｜轉成 64×80 像素｜生圖比例 4:5
 A round fieldstone well, the same design as the well in the market square of IMAGE 1. A small dark-brown wooden shingle roof on two thick timber posts is clearly seen from above, and under it the round dark opening of the well; a rope and wooden bucket hang from the crank; the front of the grey-brown stone ring faces the bottom of the image. For this image only, the roof is dark-brown wood instead of slate. Materials must match the attached royal town (IMAGE 1), as if the same builders made it: roofs of dark neutral slate-grey tiles laid in even rows, with a thin warm brown wooden edge; walls of plain grey-brown fieldstone and dusty beige plaster; thick dark-brown timber beams and posts. No orange thatch, no red or orange roof tiles, no pink or blue-green stone, no purple roof. High top-down 3/4 view, camera looking down at about 45 degrees, straight from the front, the same camera, footprint and overall size as IMAGE 2. The object fills the canvas with only a thin margin. Art style shared by every image in this set (keep it identical): the same pixel-art finish and material colours as IMAGE 1, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette, neutral daylight from the upper left (do not copy the orange sunset light of IMAGE 1, the game adds its own light), no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×80 pixels: medium detail is fine, but every detail must still be at least one fortieth of the image wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.
 ```
 
-## 人物（1 張）
+## 人物
 
-worker_farmer｜農夫｜轉成 128×48（4 格，每格 32×48） 像素｜生圖比例 8:3
-```
-Character sprite of a medieval European farmer, redesigned to live in the royal town of IMAGE 1. Keep the body proportions, size, outline and walking style of IMAGE 2, but change the hat: a low, round, wide-brimmed soft straw hat with a brown band, clearly not a pointed cone hat. Short brown hair, muted moss-green tunic with rolled sleeves, brown belt and trousers, worn leather boots, a wooden hoe carried over the shoulder. Full body visible, facing right, same slightly high camera as IMAGE 2. Draw 4 walking poses of the same character side by side in 4 equal columns, left to right: walk 1, walk 2, walk 3, walk 4. Every column is the same size, feet on the same line near the bottom, the design, colors and size stay exactly the same in every column, clear empty magenta space between columns. Art style shared by every image in this set (keep it identical): the same pixel-art finish and material colours as IMAGE 1, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette, neutral daylight from the upper left (do not copy the orange sunset light of IMAGE 1, the game adds its own light), no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels per pose: keep shapes big and readable, every detail at least one twentieth of a column wide. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.
-```
+農夫移到 `art_drafts/codex_prompts_grim_people_2026-12-26.md`，和其他居民一起重生（不要尖斗笠，也不要可愛的身材）。
 
 ## 交圖前檢查
 
 - 每張放在王城圖旁邊，屋頂、石頭、木頭看起來是同一種材料。
-- 沒有橘色茅草、紅瓦、藍綠色石頭、尖斗笠。
+- 沒有橘色茅草、紅瓦、藍綠色石頭。
 - 房子正面朝下，看不到側牆，大小和舊圖一樣。
 - 破屋和完整的房子一眼分得出來。
