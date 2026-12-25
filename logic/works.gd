@@ -21,10 +21,15 @@ static func block(s: Sim, kind: String) -> String:
 	if work == "加塔位" and s.slots >= D.WAGON_SLOTS[s.wagon_lv].size():
 		return "塔位已經滿了（戰車 Lv%d 最多 %d 格）" % [s.wagon_lv + 1, s.slots]
 	var cost: Array = D.WORKS[work].cost
+	return lacks(s, work, cost)
+
+
+# 木頭、石頭夠不夠付 cost; 夠就回傳 "" (車廂件也用)
+static func lacks(s: Sim, what: String, cost: Array) -> String:
 	if s.wood < cost[0]:
-		return "木頭不夠，%s還差 %d" % [work, cost[0] - s.wood]
+		return "木頭不夠，%s還差 %d" % [what, cost[0] - s.wood]
 	if s.stone < cost[1]:
-		return "石頭不夠，%s還差 %d" % [work, cost[1] - s.stone]
+		return "石頭不夠，%s還差 %d" % [what, cost[1] - s.stone]
 	return ""
 
 

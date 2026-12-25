@@ -46,6 +46,15 @@ const TOWERS := {
 	"修補塔": {"cost": 20, "reach": 0.0, "power": 5.0, "cd": 2.5, "splash": 0.0},  # 不打怪, 幫巨獸回血, power 是每次回多少
 }
 const TOWER_MAX_LV := 3
+const MANNED_TOWER := 1.5  # D-053 提議中: 親自操塔, 有英雄站在旁邊 (SLOT_REACH) 的塔冷卻走快幾倍; 兩個人站同一座不疊加
+const ICE_BREAK := 1.5  # D-053 提議中: 冰碎, 砲塔炸到被冰霜塔凍慢的怪, 那一發的傷害倍率 (用掉減速)
+# D-057 提議中: 塔著火 (logic/towers.gd)。著火的塔不會打, 站在旁邊撲滅; 塔不會壞, 不另外扣戰車血, 天亮全部熄滅
+const FIRE_FROM_DAY := 3  # 第幾晚起
+const FIRE_ROCK := 0.06  # 攻城蟲的石頭砸到戰車, 讓離牠最近的塔著火的機率
+const FIRE_BLAST := 0.25  # 自爆蟲炸到戰車時的機率
+const FIRE_OUT := 2.0  # 在旁邊站幾秒會熄 (走開歸零)
+const FIRE_SPREAD := 15.0  # 放著幾秒會燒到最近的另一座塔
+const FIRE_MAX := 2  # 同時最多幾座 (其中最多一座不是蔓延來的)
 # 共鳴 (實驗): 英雄待在巨獸附近時, 塔和配對的武器互相加強 (logic/resonance.gd)
 const RESONANCE := {"箭塔": ["飛刀", "長矛", "迴旋鏢", "十字弩"], "砲塔": ["旋斧", "火環", "隕石"], "冰霜塔": ["寒霜"], "雷塔": ["落雷", "連鎖閃電", "震地錘"], "毒霧塔": ["毒池", "旋風"], "修補塔": ["血鐮", "聖光"]}
 const RESONANCE_REACH := 300.0  # 英雄離巨獸多近才有共鳴
@@ -96,7 +105,16 @@ const WAVE_GROWTH := 3  # D-044 提議中: 原本 4 (第 3 晚每波 41 隻 → 
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 # 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (車頭都對齊馬車, 小車往後短), 加上車頭的馬車 (D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT、CART_AT)
 const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
+const WAGON_STAIRS: Array[float] = [123.0, 97.0, 15.0, -17.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
 const CART_BODY := Rect2(250, 5, 290, 120)
+# D-063 提議中: 夜裡有人在車上時, 爬行者從前面的樓梯爬上來 (logic/climb.gd)
+const JUMP_PUSH := 0.35  # D-063 提議中: 在甲板邊往欄杆外推這麼久就跳下車 (輕輕碰到不會)
+const JUMP_TIME := 0.45  # 跳下車在空中幾秒 (這段時間不能攻擊、不能採集)
+const CLIMB_FROM_DAY := 2  # 第幾晚開始
+const CLIMBERS := 2  # 同時最多幾隻 (走向樓梯、在爬、在車上的都算); 四人多一隻
+const CLIMB_REACH := 220.0  # 離樓梯口這麼近的才會去爬
+const CLIMB_GAP := 30.0  # 前一隻爬上去這麼遠, 下一隻才踏上樓梯
+const CLIMB_DIZZY := 1.0  # 被踢下去暈幾秒
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)
@@ -115,6 +133,15 @@ const BROOD_EVERY := 5.0  # 深淵母巢幾秒生一次小怪
 const BROOD_COUNT := 4
 const RING_EVERY := 3.5  # 酸霧女王幾秒放一圈酸液
 const RING_BOLTS := 12
+# 角獸王的衝撞 (D-059 提議中): 停下預告、直直衝出去, 撞到戰車會暈
+const RUSH_EVERY := 6.0  # 每幾秒衝一次 (從預告開始算)
+const RUSH_WARN := 0.9  # 預告幾秒
+const RUSH_WARN_HALF := 0.6  # 血剩一半後的預告, 而且連衝兩次
+const RUSH_LEN := 420.0  # 一次衝多遠; 目標在這麼遠以內才衝, 不會從畫面外衝進來
+const RUSH_MIN := 60.0  # 離車身比這近就不衝 (貼著戰車時照舊咬): 路線太短, 地上看不到
+const RUSH_SPEED := 460.0
+const RUSH_WAGON := 40.0  # 撞到戰車扣多少 (和自爆蟲一樣)
+const RUSH_DIZZY := 1.5  # 撞到車之後暈幾秒
 const BOSS_MINION := "角獸"
 const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率
@@ -194,6 +221,12 @@ const EVOLVED := {
 	"旋風": ["龍捲", "一次颳兩道, 範圍更大"],
 }
 const WEAPON_SLOTS := 4
+# 武器合體 (D-062 提議中): 兩把進化過的武器合成一格。名字 = 排前面那把的第一個字 + 排後面那把的第二個字, 例如「雷」+「刃」= 雷刃
+const FUSE_NAME := {
+	"落雷": ["雷", "雷"], "連鎖閃電": ["電", "鏈"], "火環": ["炎", "環"], "寒霜": ["冰", "霜"], "毒池": ["毒", "沼"],
+	"隕石": ["星", "隕"], "聖光": ["聖", "光"], "旋風": ["風", "嵐"], "血鐮": ["血", "鐮"], "迴旋鏢": ["月", "輪"],
+	"震地錘": ["地", "錘"], "旋斧": ["旋", "斧"], "飛刀": ["千", "刃"], "長矛": ["貫", "矛"], "十字弩": ["連", "弩"],
+}
 # 升到下一級需要的經驗 = XP_BASE + XP_STEP × 目前等級
 const XP_BASE := 1
 # 升級三選一時可以重抽的次數 (每局); 酒館的「重抽」再加 (研究報告 F-DSN-02: 選項太看運氣是常見負評)
@@ -216,6 +249,21 @@ const MAPS := {
 	"灰燼荒原": {"note": "地上有裂縫，每隔幾秒噴火，英雄和怪站在上面都會受傷", "after": "任一", "mud": false, "vents": true},
 }
 const MAP := "王國平原"  # 預設地圖
+# 遠征路線 (D-050 提議中): 一局走 ROUTE_LAYERS 個節點 (每個一個晝夜) 再打頭目, 和 NIGHTS_TO_WIN 一樣長
+const ROUTE_LAYERS := 4
+const ROUTE_START := "採集地"  # 起點固定是王國平原的採集地: 第一天和不走路線時一樣, 之後不會再出現
+const ROUTE_BOSS := "頭目"
+# 節點的種類 (D-052 提議中): 選哪條路就多拿什麼。沒寫的欄位照平常 (sim.here)
+# wood／stone: 一棵樹、一塊石頭多給幾個; xp: 白天每隻怪多掉幾顆經驗; beside: 晶簇旁邊輪流多長什麼 (平常是 BESIDE); crystals: 晶簇多密
+# packs: 白天每群怪隔多久的倍率 (小 = 怪多); elites: 白天路上幾隻精英; sites: 隔多遠有一處等著救的人; chests: 救出破屋裡的人時多一個寶箱
+# land: 景色偏樹林 (正) 還是石頭地 (負), 只有畫面用 (view/draw.gd)
+const ROUTE_KINDS := {
+	"採集地": {"note": "什麼都有一點"},
+	"森林": {"note": "樹多，每棵多給 1 個木頭；怪比較少，石頭很少", "wood": 1, "beside": ["樹"], "packs": 1.5, "land": 0.35},
+	"山谷": {"note": "石頭和晶簇多，每塊石頭多給 1 個；怪比較少，樹很少", "stone": 1, "beside": ["石", "石", "", "石"], "crystals": 1.4, "packs": 1.5, "land": -0.45},
+	"獵場": {"note": "怪一群接一群，白天每隻多掉 1 顆經驗，路上有 2 隻精英；樹和石頭比較少", "xp": 1, "packs": 0.6, "elites": 2, "beside": ["樹", "", "石", ""], "crystals": 0.7},
+	"遺跡": {"note": "等著救的人多一倍，救出破屋裡的人會多一個寶箱", "sites": 750.0, "chests": true},
+}
 const MUD_REACH := 85.0  # 泥沼半徑
 const MUD_SLOW := 0.55  # 在泥沼裡的速度倍率
 const MUD_GAP := 260.0  # 泥沼平均間隔 (沿著路)
@@ -262,6 +310,12 @@ const SHOCK_ELITE := 150.0  # 精英和頭目只扣這麼多
 const FREEZE_REACH := 600.0  # 沙漏的範圍
 const FREEZE_TIME := 6.0
 
+# 猛獁最後一吼 (D-054 提議中): 戰車血量第一次低於 ROAR_AT 時, 猛獁大吼清掉戰車周圍的怪, 一局一次 (全隊共用)。
+# 一下就從上面打到 0 來不及吼, 照樣算輸 (不是免死)。數字現在和道具「震波」一樣, 分開寫: 之後調道具這裡不會跟著變
+const ROAR_AT := 0.25  # 戰車血量低於上限的幾成
+const ROAR_REACH := 450.0  # 離戰車多遠以內
+const ROAR_ELITE := 150.0  # 精英和頭目只扣這麼多
+
 # 夜晚的怪不會斷、事件、白天怪群 (§4 F4)
 const NIGHT_MIN_BASE := 2  # 夜晚場上的怪下限 = NIGHT_MIN_BASE + NIGHT_MIN_GROWTH × 第幾天
 const NIGHT_MIN_GROWTH := 10
@@ -272,6 +326,16 @@ const RING_REACH := 720.0  # 包圍圈的半徑
 const CHARGE_FROM_DAY := 3  # 「衝鋒隊」第幾天起出現
 const CHARGE_BASE := 6  # 衝鋒隊的衝鋒者數量 = CHARGE_BASE + CHARGE_GROWTH × 第幾天
 const CHARGE_GROWTH := 3
+# D-056 提議中: 今晚自己加碼 (logic/bet.gd)
+const BET_MAX := 3  # 最多幾級
+const BET_TIME := 3.0  # 全隊在圈裡站幾秒加一級
+const BET_REACH := 80.0  # 圈的半徑: 四個人站得下
+const BET_AT := Vector2(-120, 66)  # 圖騰離車尾 (WAGON_BODY 的左邊) 多遠: 圈不碰到車身, 上下剛好閃過湖和火裂縫
+const BET_RING := 0.5  # 每級讓今晚「包圍」的怪多這個比例
+# D-061 提議中: 提早開打 (logic/early.gd)。圈和加碼的一樣大 (BET_REACH)
+const EARLY_TIME := 3.0  # 全隊在圈裡站幾秒就入夜
+const EARLY_FOOD := 2  # 備戰剩下的每一秒換幾個養分
+const EARLY_AT := Vector2(705, 66)  # 圈在巨獸前面的路上 (相對巨獸位置), 不碰到拉車的巨獸
 const ALERT_TIME := 3.0  # 事件提示顯示幾秒
 const DAY_PACK_BASE := 2  # 白天一群怪的數量 = DAY_PACK_BASE + 第幾天
 const DAY_PACK_SPREAD := 40.0  # 一群怪散開的半徑
@@ -285,9 +349,24 @@ const NPCS := {
 }
 # D-029 提議中: 野外的破屋 (遊民; 第一次是獵戶) 和牢籠 (士兵; 第一次是老兵), 不在畫面和小地圖上標位置
 const SITE_FIRST := 1000.0  # 第一處在巨獸前方多遠
-const SITE_GAP := 1500.0  # 巨獸每走這麼遠, 前方多一處 (破屋、牢籠輪流)
+const SITE_GAP := 1500.0  # 巨獸每走這麼遠, 前方多一處 (SITE_KINDS 輪流)
+const SITE_KINDS := ["破屋", "牢籠", "神龕", "破石像"]
 const SITE_AHEAD := 1600.0  # 巨獸前方這麼遠以內的先生出來
 const SITE_SIDE := Vector2(620, 900)  # 離巨獸走的路上下多遠 (比晶簇遠, 要特地走過去)
+# D-058 提議中: 路邊的神龕和破石像, 和破屋、牢籠輪流出現 (總數不變), 一樣不標位置
+const ODD_SIDE := 700.0  # 神龕、破石像離路至少多遠: 比可以砍的樹、泥沼、火裂縫都遠, 圈不會壓到
+const SHRINE_REACH := 60.0  # 圈的半徑
+const SHRINE_TIME := 3.0  # 站滿幾秒才給 (走開歸零)
+const SHRINE_BOONS := {  # 這一局有效, 全隊都拿到; 大約是升級卡一級的三分之一
+	"傷害": {"note": "全隊傷害 +5%", "step": 0.05},
+	"速度": {"note": "全隊移動速度 +4%", "step": 0.04},
+	"回血": {"note": "全隊每秒回 0.3 點血", "step": 0.3},
+	"磁力": {"note": "全隊撿東西範圍 +15", "step": 15.0},
+	"戰車": {"note": "戰車血量上限 +30，再修 60", "step": 30.0, "repair": 60.0},
+}
+const STATUE_REACH := 40.0  # 碰到破石像的距離
+const STATUE_BASE := 3  # 醒來的怪 = 1 隻精英重甲 + STATUE_BASE + 第幾天
+const STATUE_RING := 180.0  # 怪圍在石像外面多遠
 const HOUSE_WOOD := 2  # 搜破屋順便撿到的木頭
 const GUARD_WAKE := 380.0  # 玩家走到牢籠這麼近, 看守的怪出現
 const GUARD_BASE := 3  # 看守的怪 = GUARD_BASE + 第幾天
@@ -315,8 +394,7 @@ const MINE_STORED := 8
 
 # D-025 提議中 (範本): 局內採木頭、石頭, 帶回可以走動的王城蓋建築
 const PARTY_CRYSTALS := 0.5  # D-039 提議中: 每多一人, 路邊的晶簇 (和跟著長的樹、石頭) 多 50%。怪的血量是每多一人 +25% (sim.gd PARTY_HP)
-const TREE_EVERY := 2  # 每幾個晶簇旁邊多長一棵樹、一塊石頭 (照長過的數量決定, 不多抽亂數, 原本的晶簇和平衡不變)
-const ROCK_EVERY := 4  # 和樹錯開: 第 1、5、9… 個晶簇旁邊是石頭
+const BESIDE := ["樹", "石", "樹", ""]  # 每長過一個晶簇, 旁邊輪流多長一棵樹、一塊石頭或不長 (照長過的數量決定, 不多抽亂數, 原本的晶簇和平衡不變)
 const TREE_WOOD := 1  # 砍倒一棵樹得幾個木頭 (凱昀 12/15: 森林的樹都能砍以後 3 個太多, 砍 20 棵馬車就滿)
 const ROCK_STONE := 2  # 敲碎一塊石頭得幾個石頭
 const TOWN_W := 2830.0  # 王城寬度 (像素, 比畫面寬, 要走動)
@@ -330,14 +408,14 @@ const TOWN_BUILDS := {
 # 王城一覽（D-045）：640×400 原生像素座標，pos 為建築底部中心。
 # nav 是巡覽順序；levels 包含 Lv0，收容所的兩張是開放／未開放狀態。
 const TOWN_HUB_LAYOUT := [
-	{"id": "城牆", "pos": Vector2(128, 310), "size": Vector2(256, 144), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
-	{"id": "收容所", "pos": Vector2(247, 226), "size": Vector2(96, 88), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
-	{"id": "伐木場", "pos": Vector2(526, 249), "size": Vector2(192, 120), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
-	{"id": "酒館", "pos": Vector2(189, 299), "size": Vector2(128, 104), "prefix": "hub_tavern", "levels": 1, "page": "shop", "nav": 1},
-	{"id": "城門", "pos": Vector2(72, 312), "size": Vector2(112, 128), "prefix": "hub_gate", "levels": 1, "page": "gate", "nav": 4},
-	{"id": "戰車工坊", "pos": Vector2(396, 326), "size": Vector2(128, 104), "prefix": "hub_workshop_lv", "levels": 5, "page": "", "nav": 7},
-	{"id": "鐵匠鋪", "pos": Vector2(251, 374), "size": Vector2(176, 120), "prefix": "hub_smith", "levels": 1, "page": "smith", "nav": 0},
-	{"id": "採石場", "pos": Vector2(548, 374), "size": Vector2(176, 144), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
+	{"id": "城牆", "pos": Vector2(105, 286), "size": Vector2(210, 111), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
+	{"id": "收容所", "pos": Vector2(251, 231), "size": Vector2(120, 75), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
+	{"id": "伐木場", "pos": Vector2(518, 249), "size": Vector2(208, 73), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
+	{"id": "城門", "pos": Vector2(81, 300), "size": Vector2(124, 143), "prefix": "hub_gate", "levels": 1, "page": "gate", "nav": 4},
+	{"id": "酒館", "pos": Vector2(187, 298), "size": Vector2(122, 79), "prefix": "hub_tavern", "levels": 1, "page": "shop", "nav": 1},
+	{"id": "戰車工坊", "pos": Vector2(396, 340), "size": Vector2(128, 104), "prefix": "hub_workshop_lv", "levels": 5, "page": "", "nav": 7},
+	{"id": "鐵匠鋪", "pos": Vector2(246, 374), "size": Vector2(162, 102), "prefix": "hub_smith", "levels": 1, "page": "smith", "nav": 0},
+	{"id": "採石場", "pos": Vector2(543, 374), "size": Vector2(180, 104), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
 ]
 
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
@@ -358,6 +436,23 @@ const WORK_REACH := 50.0
 const REPAIR := 0.2
 const RAIL_HP := 0.1
 const RAIL_MAX := 3
+# D-060 提議中: 車廂件三選一 (logic/parts.gd)。cost: [木頭, 石頭]; icon: 用哪個現有的圖示 (view/ui.gd)
+const PARTS := {
+	"磁鐵貨箱": {"cost": [8, 2], "icon": "磁力", "note": "戰車附近的經驗和養分會自己飛上車"},
+	"寒霧箱": {"cost": [6, 6], "icon": "寒霜", "note": "靠近戰車的怪變慢 30%"},
+	"尖刺護板": {"cost": [10, 2], "icon": "利爪", "note": "貼著戰車的怪一直被刺傷，越後面越痛"},
+	"瞭望台": {"cost": [12, 0], "icon": "築塔", "note": "塔的射程 +25%"},
+	"藥草箱": {"cost": [8, 0], "icon": "回復", "note": "待在戰車旁邊，每秒多回 2 點血"},
+	"鐵皮外殼": {"cost": [4, 8], "icon": "厚甲", "note": "戰車受到的傷害 -15%"},
+}
+const PART_TICK := 0.5  # 寒霧、尖刺每幾秒算一次
+const PART_MAGNET := 500.0  # 離戰車多近的經驗、養分會飛上車
+const PART_MIST := 0.7  # 怪的速度倍率
+const PART_MIST_REACH := 100.0  # 離車身多近會變慢
+const PART_SPIKE := 5.0  # 每次刺多痛, 再乘第幾天
+const PART_SIGHT := 1.25  # 塔的射程倍率
+const PART_HEAL := 2.0  # 每秒多回幾點血
+const PART_PLATE := 0.15  # 戰車受到的傷害減幾成
 const WORKER_YIELD := 2  # 每位伐木工、採石工每局, 建築每一級產幾個
 const WALL_HP := 0.1
 

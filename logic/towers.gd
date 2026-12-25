@@ -18,7 +18,7 @@ static func slot_max(s: Sim) -> int:
 
 # 英雄站在哪個塔位上; 小車的塔位排得近, 兩格都夠近時選最近的那格
 static func slot_near_hero(s: Sim) -> int:
-	if s.down > 0.0:
+	if s.down > 0.0 or s.air > 0.0:
 		return -1
 	var best := -1
 	var gap := D.SLOT_REACH
@@ -67,21 +67,94 @@ static func build(s: Sim, kind: String) -> bool:
 
 
 static func run(s: Sim, delta: float) -> void:
+	burn(s, delta)
 	shoot_all(s, delta)
 	s.source = ""
 
 
-static func shoot_all(s: Sim, delta: float) -> void:
+# D-053 提議中: 親自操塔, 每位英雄站在哪個塔位 (倒下是 -1; 兩個人站同一格不疊加)。畫面的光也問這裡
+static func manned(s: Sim) -> Array:
+	return range(s.party()).map(func(p: int) -> int: return s.slot_near(p))
+
+
+# D-057 提議中: 現在著火的塔
+static func burning(s: Sim) -> Array[Sim.Tower]:
+	return s.towers.filter(func(t: Sim.Tower) -> bool: return t.fire > 0.0)
+
+
+# 離 at 最近、還沒著火的塔; 沒有就 null
+static func next_to_burn(s: Sim, at: Vector2) -> Sim.Tower:
+	var best: Sim.Tower = null
 	for t in s.towers:
+		if t.fire <= 0.0 and (best == null or at.distance_to(slot_pos(s, t.slot)) < at.distance_to(slot_pos(s, best.slot))):
+			best = t
+	return best
+
+
+static func kindle(s: Sim, t: Sim.Tower, caught: bool) -> void:
+	t.fire = D.FIRE_SPREAD
+	t.douse = 0.0
+	t.caught = caught
+	s.sounds.append("vent_on")
+
+
+# 戰車被砸到、炸到 (怪在 from): 有機會讓離牠最近的塔著火。不可能著火時不抽亂數, 第 1、2 晚的亂數順序才不會變
+static func spark(s: Sim, from: Vector2, chance: float) -> void:
+	if not s.night or s.day < D.FIRE_FROM_DAY:
+		return
+	var lit := burning(s)
+	if lit.size() >= D.FIRE_MAX or lit.any(func(t: Sim.Tower) -> bool: return not t.caught):
+		return
+	var t := next_to_burn(s, from)
+	if t != null and s.rng.randf() < chance:
+		kindle(s, t, false)
+
+
+# 著火的塔: 有人站在旁邊就撲滅, 走開歸零; 放著會燒到隔壁
+static func burn(s: Sim, delta: float) -> void:
+	var lit := burning(s)
+	if lit.is_empty():
+		return
+	var crew := manned(s)
+	for t in lit:
+		t.douse = t.douse + delta if crew.has(t.slot) else 0.0
+		if t.douse >= D.FIRE_OUT:
+			t.fire = 0.0
+			t.douse = 0.0
+			s.bursts.append([slot_pos(s, t.slot), 20.0, Color("b8b4b0"), 0.1, "熄火"])
+			s.sounds.append("splat")
+			continue
+		t.fire -= delta
+		if t.fire > 0.0 and lit.size() < D.FIRE_MAX:
+			continue
+		t.fire = D.FIRE_SPREAD  # 已經兩座時不倒數: 不然一撲滅隔壁又馬上燒回來
+		var other := next_to_burn(s, slot_pos(s, t.slot))
+		if lit.size() < D.FIRE_MAX and other != null:
+			kindle(s, other, true)
+
+
+# 天亮: 全部熄滅
+static func calm(s: Sim) -> void:
+	for t in s.towers:
+		t.fire = 0.0
+		t.douse = 0.0
+
+
+static func shoot_all(s: Sim, delta: float) -> void:
+	var crew := manned(s)
+	var sight := D.PART_SIGHT if s.parts.has("瞭望台") else 1.0  # D-060 提議中
+	for t in s.towers:
+		if t.fire > 0.0:  # D-057 提議中: 著火的塔不會打
+			continue
 		var info: Dictionary = D.TOWERS[t.kind]
-		t.cd -= delta
+		t.cd -= delta * D.MANNED_TOWER if crew.has(t.slot) else delta
 		if t.cd > 0.0:
 			continue
 		var from := slot_pos(s, t.slot)
 		if t.kind == "修補塔":
 			heal(s, t, info, from)
 			continue
-		var e := Enemies.nearest(s, from, info.reach)
+		var e := Enemies.nearest(s, from, info.reach * sight)
 		if e == null:
 			continue
 		t.cd = info.cd
@@ -98,9 +171,14 @@ static func shoot_all(s: Sim, delta: float) -> void:
 			s.quake = maxf(s.quake, 5.0 if top else 3.0)
 			for other in s.enemies.duplicate():
 				if at.distance_to(other.pos) < splash:
-					if top:  # 震地砲: 炸到的怪變慢
+					var ice: bool = other.iced and other.slow > 0.0  # D-053 提議中: 冰碎。只認冰霜塔凍的, 震地砲不能自己連招自己
+					if ice:  # 用掉減速, 這一發也不再套
+						other.slow = 0.0
+						s.bursts.append([other.pos, 20.0, Color("9fe3ff"), 0.3, "冰碎"])
+						s.sounds.append("crack")
+					elif top:  # 震地砲: 炸到的怪變慢
 						Enemies.apply_slow(other, 1.5, 0.5)
-					Enemies.hurt(s, other, amount, from)
+					Enemies.hurt(s, other, amount * D.ICE_BREAK if ice else amount, from)
 		elif t.kind == "毒霧塔":  # 留一灘毒, 由 Weapons.tick_zones 結算
 			s.shots.append([from, at, look])
 			s.zones.append({"pos": at, "r": 90.0 if top else 55.0, "t": 5.0 if top else 3.0, "dps": amount, "tick": 0.0, "src": s.source})
@@ -113,11 +191,12 @@ static func shoot_all(s: Sim, delta: float) -> void:
 			var targets := [e]
 			var many := 3 if t.kind == "冰霜塔" else 2  # 永凍塔 3 隻; 連弩塔 2 隻 (3 隻時機器人 4/6 局獲勝, 太簡單)
 			if top:
-				targets = Enemies.nearest_few(s, from, info.reach, many)
+				targets = Enemies.nearest_few(s, from, info.reach * sight, many)
 			for o: Sim.Enemy in targets:
 				s.shots.append([from, o.pos, look])
 				if t.kind == "冰霜塔":
 					Enemies.apply_slow(o, 1.5, 0.2 if top else 0.5)
+					o.iced = true
 				Enemies.hurt(s, o, amount, null if t.kind == "冰霜塔" else from)
 
 

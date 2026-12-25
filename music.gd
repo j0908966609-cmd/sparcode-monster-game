@@ -3,11 +3,16 @@ extends Node
 # 算一段要一兩秒, 所以每幀只算幾毫秒 (網頁版沒有執行緒), 算好才播。
 # 換曲用兩個播放器交叉淡入淡出; 音量用 bus 調, 因為網頁版播放中改播放器的音量不一定有反應。
 
+const D := preload("res://data.gd")
+const Sim := preload("res://sim.gd")
 const RATE := 22050
 const WORK_USEC := 4000  # 每幀最多花這麼久算音樂
 const FADE := 1.5  # 淡入淡出秒數
 const PEAK := 0.7  # 每段算完後把最大音量調到這裡
 const PLAYER_DB := -11.0  # 音樂比音效小聲
+const QUIET := 0.4  # 入夜沒有怪在咬車時的音量 (1 = 原本的音量)
+const CROWDED := 0.9  # 咬車的怪滿了的音量; 頭目出現才放滿 1
+const LEVEL_SPEED := 0.25  # 音量一秒最多變多少: 怪一下多一下少也不會忽大忽小
 const ORDER := ["town", "day", "night", "boss"]
 
 # 樂器
@@ -80,6 +85,16 @@ var players: Array[AudioStreamPlayer] = []
 var gain := [0.0, 0.0]  # 兩個播放器現在的音量 (0–1)
 var on_air := ["", ""]  # 兩個播放器各在播哪一段
 var live := 0  # 現在的主角是哪個播放器
+var level := 1.0  # 現在的緊張程度音量, 慢慢追上 loudness(); 乘在上面的 gain 後面, 不動玩家在設定裡調的音量
+
+
+# 戰況該放多大聲: 備戰慢慢變小, 夜裡看有幾隻在咬車, 頭目在就放滿
+static func loudness(s: Sim) -> float:
+	if s.resting() == "dusk":
+		return lerpf(QUIET, 1.0, clampf(s.rest / D.DUSK_REST, 0.0, 1.0))
+	if not s.night or s.boss() != null:
+		return 1.0
+	return lerpf(QUIET, CROWDED, clampf(float(s.biters) / D.BEAST_BITERS, 0.0, 1.0))
 
 
 func _ready() -> void:
@@ -118,8 +133,8 @@ static func bus(id: String, send: String) -> void:
 	AudioServer.set_bus_send(i, send)
 
 
-# 每幀呼叫: want 是現在該播哪一段 ("" = 不播); ok = 可以出聲了 (網頁版要等玩家第一次按鍵或點擊)
-func tick(delta: float, want: String, ok: bool) -> void:
+# 每幀呼叫: want 是現在該播哪一段 ("" = 不播); ok = 可以出聲了 (網頁版要等玩家第一次按鍵或點擊); loud = 戰況該放多大聲
+func tick(delta: float, want: String, ok: bool, loud := 1.0) -> void:
 	if job.is_empty():
 		for id: String in ([want] if TRACKS.has(want) else []) + ORDER:  # 先算現在要用的
 			if not streams.has(id):
@@ -139,12 +154,15 @@ func tick(delta: float, want: String, ok: bool) -> void:
 		if want != "":
 			players[live].stream = streams[want]
 			players[live].play()
+	if want != "":  # 要安靜時照現在的音量淡出, 不要邊淡出邊變大聲
+		level = move_toward(level, loud, LEVEL_SPEED * delta)
 	for i in 2:
 		var target := 1.0 if i == live and on_air[i] != "" else 0.0
-		if gain[i] == target:
-			continue
+		var moving: bool = gain[i] != target
 		gain[i] = move_toward(gain[i], target, delta / FADE)
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music%d" % i), maxf(-60.0, linear_to_db(gain[i] * gain[i])))
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music%d" % i), maxf(-60.0, linear_to_db(gain[i] * gain[i] * level)))
+		if not moving:
+			continue
 		if gain[i] <= 0.0:
 			players[i].stop()
 			if i != live:
