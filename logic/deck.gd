@@ -134,9 +134,10 @@ static func landing(s: Sim, p: Vector2, out: Vector2) -> Vector2:
 
 # 可以落地: 不在車、猛獁、水裡, 也不貼著樹、石頭、晶簇
 static func clear(s: Sim, q: Vector2) -> bool:
-	if block(s).has_point(q) or D.CART_BODY.grow(12.0).has_point(q) or Terrain.wet(s, q + s.beast, 0.0):
+	var land := q + s.beast + Vector2(D.BEAST_PACE * D.JUMP_TIME if s.ride > 0.0 else 0.0, 0)  # 車在開: 落地時車已經往前走了一段
+	if block(s).has_point(q) or D.CART_BODY.grow(12.0).has_point(q) or Terrain.wet(s, land, 0.0):
 		return false
-	var at := q + s.beast - FEET
+	var at := land - FEET
 	for c in s.crystals:
 		if at.distance_to(c.pos) < CLEAR:
 			return false

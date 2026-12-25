@@ -3502,6 +3502,19 @@ func jump_tests() -> void:
 			check(b.air <= 0.0, "跳下車: 車在河上時不跳")
 		else:
 			check(b.air > 0.0 and b.air_to.distance_to(straight) >= 20.0 and Deck.clear(b, b.air_to), "跳下車: 正下方有%s就落在旁邊" % what)
+	var go: Sim = rail.call()  # 車在開: 量的是真的落地的地方離樹多遠
+	var tree := go.hero + Vector2(40, Deck.FRONT + 8.0 - Deck.DECK_Y.y)
+	go.woods[Vector2i(1, 1)] = tree
+	while go.air <= 0.0:
+		go.beast.x += D.BEAST_PACE * DT
+		go.ride = D.BEAST_PACE * DT
+		tree.x += D.BEAST_PACE * DT  # 起跳前樹一直在前面 40 的地方
+		go.woods[Vector2i(1, 1)] = tree
+		HeroRules.move(go, DT, Vector2.DOWN)
+	while go.air > 0.0:
+		go.beast.x += D.BEAST_PACE * DT
+		HeroRules.move(go, DT, Vector2.DOWN)
+	check(go.hero.distance_to(tree) >= Deck.CLEAR - 1.0, "跳下車: 車在開, 落地的地方離樹 %.0f" % go.hero.distance_to(tree))
 	for party in [1, 2]:  # 空中不能攻擊, 落地就能
 		var c: Sim = rail.call()
 		c.add_mates(party - 1)
