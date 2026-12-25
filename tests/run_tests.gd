@@ -1535,6 +1535,9 @@ func _initialize() -> void:
 			var toward := s.beast.direction_to(s.enemies[0].pos)
 			check(s.enemies.all(func(x: Sim.Enemy) -> bool: return s.beast.direction_to(x.pos).dot(toward) > 0.5), "衝鋒隊從同一側來")
 			check(s.alert == "衝鋒隊！" and s.alert_t > 0.0, "衝鋒隊有提示")
+			check(s.squad == s.enemies, "箭頭指的是這一隊衝鋒者")
+			add(s, "衝鋒者", s.beast - toward * 700.0)
+			check(s.squad.size() == squad, "別的衝鋒者不算進衝鋒隊")
 	# 白天怪群: 一次出現 DAY_PACK_BASE + 第幾天 隻, 擠在一起, 每群最多 1 隻吐酸者
 	for d in [1, 3]:
 		s = fresh()
@@ -1769,6 +1772,7 @@ func _initialize() -> void:
 	check_english()
 	check_records()
 	check_calm()
+	check_telegraphs()
 	check_feet()
 	npc_tests()
 	save_tests()
@@ -4338,6 +4342,43 @@ func check_feet() -> void:
 	var Units := preload("res://view/units.gd")
 	var sizes := Units.FEET_SHAPES.map(func(shape: Array) -> int: return shape.size())
 	check(sizes.size() == 4 and sizes == [0, 4, 3, 4] and Units.FEET_SHAPES[1] != Units.FEET_SHAPES[3], "1P～4P 腳下的形狀都不一樣 (圓、菱形、三角、方形)")
+
+
+# 出手前的預告圈、自爆蟲越近越亮、碎片的方向
+func check_telegraphs() -> void:
+	var Units := preload("res://view/units.gd")
+	var Enemies := preload("res://logic/enemies.gd")
+	var s := fresh()
+	s.night = true
+	add(s, "攻城蟲", s.beast + Vector2(-150, 0))
+	var e: Sim.Enemy = s.enemies.back()
+	var ks := [0.7, 0.3, -1.0].map(func(cd: float) -> float:
+		e.cd = cd
+		return Units.windup(s, e, s.beast))
+	check(ks[0] == 0.0 and is_equal_approx(ks[1], 0.5) and ks[2] == 1.0, "攻城蟲出手前 0.6 秒圈才開始長, 等名額時停在滿的 %s" % [ks])
+	e.pos = s.beast + Vector2(-D.SIEGE_RANGE - 10.0, 0)
+	check(Units.windup(s, e, s.beast) == 0.0, "攻城蟲還沒走到丟得到的地方不畫圈")
+	add(s, "深淵母巢", s.beast + Vector2(-500, 0))
+	var boss: Sim.Enemy = s.enemies.back()
+	boss.cd = 0.0
+	check(Units.windup(s, boss, s.beast) == 1.0, "頭目多遠都有預告")
+	var car: Rect2 = D.WAGON_BODY[s.wagon_lv]
+	var side := s.beast + Vector2(car.position.x, car.get_center().y)
+	var size: float = D.ENEMIES["自爆蟲"].size
+	check(Units.fuse(s, side - Vector2(400, 0), s.beast, size) == 0.0 and is_equal_approx(Units.fuse(s, side - Vector2(size * 2.0 + 30.0, 0), s.beast, size), 1.0), "自爆蟲衝向戰車: 遠的不亮, 到會爆的地方最亮")
+	s = fresh()
+	add(s, "爬行者", s.hero + Vector2(50, 0), 1.0)
+	Enemies.hurt(s, s.enemies[0], 99.0, s.hero)
+	check(s.deaths[0][3].x > 0.0 and s.deaths[0][3].y == 0.0, "死亡事件帶著被打飛的方向")
+	var fx := preload("res://view/fx.gd").new()
+	seed(1)
+	for i in 200:
+		fx.die(Vector2.ZERO, "爬行者", false, true, Vector2(300, 0))
+	var right := 0
+	for i in fx.bit_alive:
+		if fx.bit_vel[i].x > 0.0:
+			right += 1
+	check(fx.bit_alive == 200 and right > 150 and right < 190, "碎片大多往被打飛的方向噴, 數量不變 (200 片裡 %d 片)" % right)
 
 
 func check_calm() -> void:

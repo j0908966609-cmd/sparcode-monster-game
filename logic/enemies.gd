@@ -182,8 +182,10 @@ static func night_events(s: Sim) -> void:
 		s.events_done.append("衝鋒隊")
 		var count: int = D.CHARGE_BASE + D.CHARGE_GROWTH * s.day
 		var side := Trig.from_angle(s.rng.randf() * TAU)
+		var before := s.enemies.size()
 		for i in count:  # 一排衝鋒者從同一側衝過來
 			add(s, "衝鋒者", unseen(s, s.beast + side * D.RING_REACH + side.orthogonal() * (i - (count - 1) / 2.0) * 36.0))
+		s.squad = s.enemies.slice(before)
 		announce(s, "衝鋒隊！")
 
 
@@ -441,7 +443,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0) + (0 if s.night else s.here().get("xp", 0)):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
-		s.deaths.append([e.pos, e.kind, e.elite])
+		s.deaths.append([e.pos, e.kind, e.elite, e.kb])
 		s.sounds.append("boss_die" if is_boss(e.kind) else "elite_die" if e.elite else "kill")
 		Pickups.drop(s, e.pos, D.PICKUP_FROM_KILL)
 		if e.pos.distance_to(s.hero) < 320:
