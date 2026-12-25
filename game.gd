@@ -131,14 +131,13 @@ func _ready() -> void:
 	back.add_child(shade)
 	sparks.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sparks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sparks.draw.connect(func() -> void:
-		Weather.over_night(self, Night.dark_now)
-		Draw.over_night(self, Night.dark_now))
+	sparks.draw.connect(func() -> void: Weather.over_night(self, Night.dark_now))
 	back.add_child(sparks)
 	split.setup(self, back)
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
+	sparks.draw.connect(func() -> void: Draw.over_night(self, Night.dark_now))
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(func() -> void: Hud.overlay(self))
