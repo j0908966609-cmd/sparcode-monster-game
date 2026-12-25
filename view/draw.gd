@@ -10,6 +10,7 @@ const Resonance := preload("res://logic/resonance.gd")
 const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
 const Wade := preload("res://view/wade.gd")
+const Alive := preload("res://view/alive.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
@@ -67,6 +68,7 @@ static func world(g: Game) -> void:
 		g.stage.begin(views, g.get_viewport_rect().size, g.camera.zoom.x)
 	# 2 人分割畫面時世界還是只畫一次, 兩半各看各的: 「畫面外不畫」改看一台涵蓋兩半的假鏡頭 (view/split.gd), 畫完換回來
 	var real := g.camera
+	Alive.walk(g, now)
 	for eye in g.split.grounds(g):
 		g.camera = eye
 		var part := g.get_viewport_rect().size / 2.0 / g.camera.zoom
@@ -79,7 +81,9 @@ static func world(g: Game) -> void:
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	if Stage.live != null:
 		g.stage.paint(g)  # 影子蓋在地面和小草上, 樹、車、人畫在影子上面
+	Alive.ground(g, now)
 	Wade.ripples(g, now)
+	Alive.flocks(g, now, seen, false)
 	Items.crystals(g, now, seen)
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
@@ -119,6 +123,7 @@ static func world(g: Game) -> void:
 			if g.sim.party() > 1:
 				UI.outlined(g, g.sim.hero + Vector2(-10, -54), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
 		g.sim.swap(who)
+	Alive.flocks(g, now, seen, true)
 	fx(g)
 	Weather.draw(g, sim.map, now, Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
@@ -676,7 +681,11 @@ static func paint_decor(g: Game, view: Rect2) -> void:
 		if t[4] != FLAT:
 			Sprites.cast(g, t[2], t[1], false, Units.dark)
 	for t in low:
-		Sprites.put(g, t[2], t[1], false, t[3])
+		var by := Alive.lean(t[1], t[0]) if kind_of(t[2].sheet) in [GRASS, FLOWERS] else 0.0
+		if by == 0.0:
+			Sprites.put(g, t[2], t[1], false, t[3])
+		else:
+			Alive.put_bent(g, t[2], t[1], t[3], by)
 	for t in high:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
 		if t[4] == TREE:
 			tufts(g, t[1] + Vector2(0, 18), absi(hash(Vector2i(t[1]))))

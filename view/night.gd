@@ -23,6 +23,8 @@ const VENT_TINT := Color(1.0, 0.45, 0.18)  # 火裂縫的光
 const CRYSTAL_TINT := Color(0.45, 1.0, 0.6)
 const DUSK := 22.0  # 白天剩幾秒開始偏橘
 const DARKEN := 8.0  # 白天剩幾秒開始變暗
+# 每一晚的月色: 第 1 晚照舊的深藍, 一晚比一晚冷、偏紫, 最後一晚淡淡的紅月。只換顏色, 亮度差不多, 怪才看得清楚
+const MOONS: Array[Vector3] = [Vector3(1.0, 1.0, 1.0), Vector3(0.86, 1.05, 1.12), Vector3(1.12, 0.95, 1.16), Vector3(1.42, 0.86, 1.08), Vector3(1.75, 0.76, 0.76)]
 const DAWN := 3.0  # 天亮的過場幾秒
 const CODE := """
 shader_type canvas_item;
@@ -44,6 +46,7 @@ uniform float sun = 0.0;  // 0 不畫 ～ 1 大白天
 uniform vec2 cam = vec2(0.0);  // 螢幕左上角在世界的哪裡 (雲影跟著地面走, 不是黏在螢幕上)
 uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面: 2P 那一側用 2P 鏡頭的左上角 (12/15 試玩: 原本兩側都用 1P 的, 2P 那邊的雲影跟著 1P 跑)
 uniform float zoom = 1.0;
+uniform vec3 moon_tint = vec3(1.0);  // 每一晚的月色 (凱昀 12/25): 只染暗的地方
 #ifdef LIT
 uniform sampler2D screen : hint_screen_texture, filter_nearest;
 uniform sampler2D lit_a : filter_nearest;
@@ -111,6 +114,7 @@ void fragment() {
 	a = dusk * (0.26 + 0.1 * UV.y);
 	float night = clamp(dark * mix(0.72, 0.08, lit) + dark * edge * 0.1, 0.0, 0.9);
 	vec3 tint = mix(vec3(0.03, 0.06, 0.18), vec3(0.09, 0.02, 0.16), edge);  // 12/19: 中間偏月光的冷藍, 邊緣才是黑潮的紫
+	tint *= moon_tint;
 	both = night + a * (1.0 - night);
 	col = mix(col, tint, night / max(both, 0.0001));
 	a = both;
@@ -158,6 +162,7 @@ void fragment() {
 	float steep = length(toward);
 	l *= 1.0 + clamp(dot(slope, toward / max(steep, 0.001)) * 2.4, -0.25, 0.4) * smoothstep(0.0, 0.10, steep) * smoothstep(0.7, 0.35, steep);  // 影子和血條的邊 (一下子變很多) 不算
 	l *= mix(vec3(1.0), vec3(0.78, 0.62, 0.92), edge * (1.0 - smoothstep(0.35, 0.9, l.r)));  // 畫面邊緣泛紫 = 黑潮; 火照得到的地方不染, 不然木頭會變粉紅
+	l *= mix(moon_tint, vec3(1.0), smoothstep(0.3, 0.8, l.r));  // 火把、提燈照到的地方不染
 	vec3 now = seen * l;
 	now.g = max(now.g, mix(now.g, now.r * 0.56, 0.85 * smoothstep(0.1, 0.7, l.r - l.b) * smoothstep(0.25, 0.42, now.g / max(now.r, 0.001))));  // 火照到紅木板是金黃的, 不是紅的; 純紅的 (頭目外框、受傷) 和本來就偏黃的不動
 	float top = max(now.r, max(now.g, now.b));
@@ -458,6 +463,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 		mat.set_shader_parameter("cam2", corner2)
 	mat.set_shader_parameter("dark", light[0])
+	mat.set_shader_parameter("moon_tint", MOONS[clampi(sim.day, 1, MOONS.size()) - 1])
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
 	mat.set_shader_parameter("view_size", shade.size)

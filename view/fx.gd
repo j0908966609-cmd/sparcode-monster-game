@@ -10,6 +10,7 @@ const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const UI := preload("res://view/ui.gd")
 const Draw := preload("res://view/draw.gd")
+const Alive := preload("res://view/alive.gd")
 const Sprites := preload("res://view/sprites.gd")
 
 const MAX_FLY := 70  # 同時在飛的東西
@@ -347,6 +348,7 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 					emit(GLINT, pos + Vector2.from_angle(b.seed + TAU * i / 12.0) * r * randf_range(0.7, 1.0), Vector2(randf_range(-20, 20), randf_range(-90, -40)), randf_range(0.5, 0.8), 6.0, EMBER if i % 2 == 0 else FIRE)
 		"寒霜":
 			b.life = 0.45
+			Alive.mark(pos, r, true, Time.get_ticks_msec() / 1000.0)
 			for i in (10 if b.big else 5):
 				emit(GLINT, pos + Vector2.from_angle(randf() * TAU) * r * randf_range(0.4, 1.0), Vector2(randf_range(-15, 15), randf_range(10, 40)), randf_range(0.5, 0.9), 5.0, Color.WHITE if i % 2 == 0 else ICE)
 		"血鐮":
@@ -431,6 +433,7 @@ func boom(b: Ring) -> void:
 		return
 	var rock := Color("6b5a4a") if b.tag != "自爆蟲" else Color("ff6a3d")
 	var many := 6 if b.big else 4
+	Alive.mark(b.pos, b.r, false, Time.get_ticks_msec() / 1000.0)  # 地上留一塊焦黑
 	for i in many:
 		var a := randf() * TAU
 		emit(SHARD, b.pos + Vector2.from_angle(a) * 8.0, Vector2.from_angle(a) * randf_range(90, 230) + Vector2(0, -90), randf_range(0.3, 0.55), randf_range(4, 7), rock if i % 3 > 0 else FIRE)

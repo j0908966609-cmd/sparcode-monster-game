@@ -347,6 +347,21 @@ func light_checks() -> void:
 		check(wade.sink(g, "t", Vector2(mid, ground.last_road), 20.0, 0.0, 1.0) == 0.0 and not wade.sunk.has("t"), "踩水: 上岸就全身露出來")
 	else:
 		print("踩水: 這張地圖沒有水, 沒量")
+	var alive := load("res://view/alive.gd")  # 世界有反應: 草、痕跡、鳥
+	var grass: Vector2 = s.hero + Vector2(14, 16)
+	alive.walk(g, 0.0)
+	check(alive.lean(grass, grass.y) >= 1.0 and alive.lean(grass - Vector2(28, 0), grass.y) <= -1.0, "腳邊的草往兩旁倒")
+	check(alive.lean(grass + Vector2(5000, 0), grass.y) == 0.0, "離人遠的草不動")
+	alive.marks.clear()
+	for k in 60:
+		alive.mark(Vector2(k * 100.0, ground.last_road), 60.0, false, 0.0)
+	check(alive.marks.size() <= alive.MOST and alive.marks.size() > 20, "焦黑的痕跡最多 %d 塊" % alive.MOST)
+	var some: int = alive.marks.size()
+	alive.mark(alive.marks[-1][0] + Vector2(5, 0), 60.0, false, 0.0)
+	check(alive.marks.size() == some, "同一個地方再炸一次不會疊成兩塊")
+	alive.marks.clear()
+	check(range(40).any(func(k: int) -> bool: return alive.flock(g, k).size() >= 3) and range(40).all(func(k: int) -> bool: return alive.flock(g, k).size() <= 5), "鳥一群最多 5 隻")
+	check(alive.scare(g, s.hero + Vector2(60, 16), false) != Vector2.INF and alive.scare(g, s.beast + Vector2(3000, 0), false) == Vector2.INF and alive.scare(g, s.beast + Vector2(3000, 0), true) != Vector2.INF, "人靠近或備戰開始, 鳥才飛走")
 	check(lean.call("v2_tree_m") >= 1.0 and lean.call("v2_stump_tree_m") == 0.0, "2.5D 的風: 樹會被推, 樹樁不會")
 	g.settings.calm = true
 	check(lean.call("v2_tree_m") == 0.0, "開了「減少閃光」: 樹不跟著風動")
