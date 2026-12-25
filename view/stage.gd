@@ -709,34 +709,27 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		sun.get_parent().add_child(b.node)
 		below.add_child(b.twin)
 		batches[key] = b
-	if b.data.size() < (b.n + 1) * 20:
-		b.data.resize((b.n + 16) * 20)
 	var o := b.n * 20
+	if b.data.size() < o + 20:
+		b.data.resize(o + 320)
+		for i in range(o, o + 320, 20):  # 每片板子都一樣的幾格只填一次 (其他沒寫到的是 0)
+			b.data[i + 2] = 1.0 if back else 0.0
+			b.data[i + 10] = 0.0 if back else 1.0
+			b.data[i + 13] = 1.0
+			b.data[i + 14] = 1.0
+			b.data[i + 15] = 0.0 if bright else 1.0
 	var d := b.data
 	var size := tex.get_size()
 	var w := rect.size.x
 	d[o] = w / U
-	d[o + 1] = 0.0
-	d[o + 2] = 0.0
 	d[o + 3] = (rect.position.x + w / 2.0) / U
-	d[o + 4] = 0.0
 	d[o + 5] = rect.size.y * K / U
-	d[o + 6] = 0.0
 	d[o + 7] = up * K / U
-	d[o + 8] = 0.0
-	d[o + 9] = 0.0
-	d[o + 10] = 1.0
 	d[o + 11] = (rect.end.y + up) * K / U
 	d[o + 12] = lean
-	d[o + 13] = 1.0
-	d[o + 14] = 1.0
-	d[o + 15] = 0.0 if bright else 1.0
 	if back:
 		d[o] = 0.0
-		d[o + 3] = (rect.position.x + w / 2.0) / U
 		d[o + 8] = -w / 2.0 / U
-		d[o + 10] = 0.0
-		d[o + 2] = 1.0
 		d[o + 11] -= w / 4.0 / U
 	d[o + 16] = (src.end.x if flip else src.position.x) / size.x
 	d[o + 17] = src.position.y / size.y

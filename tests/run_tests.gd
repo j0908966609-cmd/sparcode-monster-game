@@ -2328,6 +2328,12 @@ func check_sprites() -> void:
 	var turner := RefCounted.new()
 	var turns := [Units.facing(turner, -30.0), Units.facing(turner, 3.0), Units.facing(turner, -2.0), Units.facing(turner, Units.TURN_GAP + 1.0), Units.facing(turner, -1.0)]
 	check(turns == [true, true, true, false, false], "怪的目標在正上正下時不會左右翻來翻去, 偏到另一邊夠遠才轉身 (%s)" % [turns])
+	var strider = Units.Mind.new()
+	var gone := []
+	for step: Array in [[1, 0.0], [1, 9.0], [2, 5.0], [3, 500.0], [5, 505.0]]:  # [第幾幀, 走到哪]: 同一幀問兩次、走 5、被傳送、有一幀沒畫到
+		Units.tick = step[0]
+		gone.append(Units.gone(strider, Vector2(step[1], 0), 7.0))
+	check(gone == [7.0, 7.0, 12.0, 52.0, 7.0], "怪走過多遠: 同一幀只算一次, 被傳送最多算 40, 離開畫面再回來重新算 (%s)" % [gone])
 	for kind in Units.MOVES:
 		check(D.ENEMIES.has(kind), "走路動作表裡的怪存在: " + kind)
 		var move: Dictionary = Units.MOVES[kind]

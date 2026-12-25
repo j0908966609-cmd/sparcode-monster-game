@@ -1000,16 +1000,17 @@ const SHADOW := Color(0.05, 0.07, 0.18, 0.45)
 static var alphas := {}  # 每張圖的剪影 (只看透明度)
 static var back := false  # 2.5D: 小草的影子也往右上倒, 和 view/stage.gd 的太陽同方向
 const SUN_BACK := Vector2(0.6, -0.36)
-static var shadows := {}  # 算好的像素影子: "圖_第幾格_翻不翻" -> [圖, 左上角離腳底多遠]
+static var shadows := {}  # 算好的像素影子: 圖 -> 哪一種 (翻不翻、往哪倒) -> [圖, 左上角離腳底多遠]。每幀每個東西都要查, 不要組字串當鑰匙
 
 
 static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0, deep := 1.0) -> void:
 	if img.is_empty() or baked(img) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
 		return
-	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), 2 if back else int(overhead)]
-	if not shadows.has(key):
-		shadows[key] = (overhead_of if overhead and not back else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
-	var s: Array = shadows[key]
+	var made: Dictionary = shadows.get_or_add(img.sheet, {})
+	var key := int(flip) * 4 + (2 if back else int(overhead))
+	if not made.has(key):
+		made[key] = (overhead_of if overhead and not back else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
+	var s: Array = made[key]
 	var size := dims(img)
 	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
 	g.draw_texture(s[0], foot + s[1], Color(SHADOW, minf(SHADOW.a * deep, 0.8) * (1.0 - dark)))

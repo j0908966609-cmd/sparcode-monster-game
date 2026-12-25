@@ -628,7 +628,16 @@ static func zone(at: Vector2) -> float:
 	return land.get_noise_2dv(at) + slant
 
 
+static var kinds_seen := {}  # 圖名 -> 哪一類 (每幀每叢草都要問一次)
+
+
 static func kind_of(sheet: String) -> int:
+	if not kinds_seen.has(sheet):
+		kinds_seen[sheet] = sort_of(sheet)
+	return kinds_seen[sheet]
+
+
+static func sort_of(sheet: String) -> int:
 	for w in ["stone", "rock", "crystal"]:
 		if sheet.contains(w):
 			return ROCKS
@@ -736,21 +745,30 @@ static func place(g: Game, view: Rect2) -> void:
 		smalls = smalls.filter(func(t: Array) -> bool: return not upright(t))
 	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for t: Array in smalls:  # 小東西很多又不會動: 怎麼畫先算好 [圖, 畫在哪, 圖上哪一塊, 顏色, 會不會被踩彎], 和 Sprites.put 一樣
+		var img: Dictionary = t[2]
+		var size := Sprites.dims(img)
+		var corner: Vector2 = (t[1] + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round()
+		t.append_array([Sprites.textures[img.sheet], Rect2(corner, Vector2(-size.x if img.get("faces_left", false) else size.x, size.y)), Sprites.region(img), t[3] * img.get("tint", Color.WHITE), kind_of(img.sheet) in [GRASS, FLOWERS]])
 
 
 # 把排好的畫出來。排的範圍比畫面大, 看不到的不畫 (大東西多留一點: 樹冠和影子會伸進畫面)
 static func paint_decor(g: Game, view: Rect2) -> void:
 	var near_view := view.grow(40.0)
 	var far_view := view.grow(240.0)
-	var low := smalls.filter(func(t: Array) -> bool: return near_view.has_point(t[1]))
+	var low: Array[Array] = []
+	for t: Array in smalls:
+		if near_view.has_point(t[1]):
+			low.append(t)
 	var high := bigs.filter(func(t: Array) -> bool: return far_view.has_point(t[1]))
+	if Units.dark < 1.0:
+		for t in low:
+			if t[4] != FLAT:
+				Sprites.cast(g, t[2], t[1], false, Units.dark)
 	for t in low:
-		if t[4] != FLAT:
-			Sprites.cast(g, t[2], t[1], false, Units.dark)
-	for t in low:
-		var by := Alive.lean(t[1], t[0]) if kind_of(t[2].sheet) in [GRASS, FLOWERS] else 0.0
+		var by := Alive.lean(t[1], t[0]) if t[9] else 0.0
 		if by == 0.0:
-			Sprites.put(g, t[2], t[1], false, t[3])
+			g.draw_texture_rect_region(t[5], t[6], t[7], t[8])
 		else:
 			Alive.put_bent(g, t[2], t[1], t[3], by)
 	for t in high:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
