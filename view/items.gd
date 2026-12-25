@@ -125,14 +125,21 @@ static func close(g: Game, p: Vector2) -> bool:
 	return false
 
 
+const ORB_GLOW := Color(0.45, 0.95, 0.4)  # 2.5D 的晚上自己發亮, 不然灰灰的看不到
+const GEM_GLOW := Color(0.4, 0.8, 1.0)
+
+
 # 養分和經驗: 不浮動 (幾百顆一起上下動, 整個畫面都在抖); 地上很多顆的時候畫小一半 (原本一律放大 2 倍, 和小怪差不多大, 蓋住怪)
 static func orbs(g: Game, _now: float, seen: Rect2) -> void:
 	var sim := g.sim
 	var many := sim.orbs.size() + sim.gems.size() > ORBS_MANY
 	var scale := 1 if many else 2
 	var orb_img := Sprites.pick(Sprites.ITEMS, "養分")
+	var glows: bool = Draw.Stage.live != null and Draw.Night.dark_now > 0.02
 	for o in sim.orbs:
 		if seen.has_point(o):
+			if glows:
+				g.stage.sheen(o, 22.0 * scale, ORB_GLOW * Draw.Night.dark_now)
 			if not orb_img.is_empty():
 				Sprites.put(g, orb_img, o, false, Color.WHITE, false, scale)
 			else:
@@ -140,6 +147,8 @@ static func orbs(g: Game, _now: float, seen: Rect2) -> void:
 	var gem_img := Sprites.pick(Sprites.ITEMS, "經驗")
 	for gem in sim.gems:
 		if seen.has_point(gem):
+			if glows:
+				g.stage.sheen(gem, 22.0 * scale, GEM_GLOW * Draw.Night.dark_now)
 			if not gem_img.is_empty():
 				Sprites.put(g, gem_img, gem, false, Color.WHITE, false, scale)
 			else:

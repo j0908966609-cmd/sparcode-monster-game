@@ -308,6 +308,15 @@ func light_checks() -> void:
 			if lights[i].distance_to(spot) < 2.0 and is_equal_approx(squash[i], Night.CRYSTAL_FLAT):
 				lit += 1
 				break
+	if g.stage != null and g.stage.awake:  # 2.5D 開著 (有畫面時才會): 燈在 view/stage.gd
+		lit = 0
+		for c: Dictionary in s.crystals:
+			lit += int(g.stage.glows.any(func(l: Array) -> bool: return l[0] == (c.pos as Vector2) + Vector2(0, 20)))
+		var gems := s.gems.duplicate()
+		s.gems.assign([s.hero + Vector2(-240, 0), s.hero + Vector2(-300, 0)])
+		await frames(2)
+		check(g.stage.sheen_n >= 2, "2.5D 的夜晚: 地上的經驗自己發光 (%d 片光斑)" % g.stage.sheen_n)
+		s.gems.assign(gems)
 	check(lit == 12 and count <= Night.LIGHTS, "4 人的夜晚: 畫面上 12 個晶簇每一個都有光 (有光的 %d 個, 光源共 %d 個)" % [lit, count])
 	s.night = keep[0]
 	s.clock = keep[1]

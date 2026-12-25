@@ -67,6 +67,16 @@ vec3 others(vec3 pos, vec3 n, float w, float rim, bool low) {
 	return sum;
 }
 """
+# 地上的小東西 (經驗、養分) 夜裡自己的一點光: 一片貼在地上的光斑, 加進「照到什麼顏色的光」裡, 樹擋得住
+const SHEEN := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+void fragment() {
+	float d = distance(UV, vec2(0.5)) * 2.0;
+	float f = max(1.0 - d * d, 0.0);
+	ALBEDO = pow(COLOR.rgb * f * f * 0.5, vec3(2.2));
+}
+"""
 const GLOW_LIGHT := """
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {  // 月光
@@ -443,6 +453,10 @@ var quad := QuadMesh.new()
 var board := Shader.new()
 var awake := true
 var full_night := false
+const SHEENS := 400  # 最多幾顆自己發光, 再多的就不亮
+var sheens := MultiMeshInstance3D.new()
+var sheen_data := PackedFloat32Array()
+var sheen_n := 0
 static var live: Node = null  # 這一幀 2.5D 有沒有開 (Draw.world 開頭設好); null = 照原本 2D 畫
 
 
@@ -511,6 +525,21 @@ func _ready() -> void:
 	night.layers = LIT
 	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ground.add_child(night)
+	var spot := PlaneMesh.new()
+	spot.size = Vector2(1.0, K) / U
+	spot.material = ShaderMaterial.new()
+	spot.material.shader = Shader.new()
+	spot.material.shader.code = SHEEN
+	sheens.multimesh = MultiMesh.new()
+	sheens.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	sheens.multimesh.use_colors = true
+	sheens.multimesh.mesh = spot
+	sheens.multimesh.instance_count = SHEENS
+	sheens.layers = LIT
+	sheens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheens.custom_aabb = AABB(Vector3(-1e5, -1.0, -1e5), Vector3(2e5, 2.0, 2e5))
+	sheen_data.resize(SHEENS * 16)
+	home.add_child(sheens)
 	glow_board.code = GLOW.replace("cull_disabled;", "cull_disabled, world_vertex_coords;") + GLOW_BOARD + GLOW_LIGHT
 	day_board.code = DAY_BOARD
 	var white := Image.create(1, 1, false, Image.FORMAT_RGBA8)
@@ -548,6 +577,7 @@ func begin(views: Array[Vector2], size: Vector2, zoom: float) -> void:
 	solids.clear()
 	decks.clear()
 	flames.clear()
+	sheen_n = 0
 	for i in eyes.size():
 		if i < views.size():
 			eyes[i].look(views[i], size, zoom)
@@ -703,7 +733,30 @@ func shine(rect: Rect2) -> void:
 
 
 # 所有板子和燈都放好以後: 送進 3D。dark: 現在多暗; day: 白天過了多少 (0～1)
+# 地上一個小東西自己的光, wide = 光斑多寬
+func sheen(at: Vector2, wide: float, color: Color) -> void:
+	if sheen_n >= SHEENS:
+		return
+	var p := place(at, 1.0)
+	var k := sheen_n * 16
+	sheen_data[k] = wide
+	sheen_data[k + 3] = p.x
+	sheen_data[k + 5] = 1.0
+	sheen_data[k + 7] = p.y
+	sheen_data[k + 10] = wide
+	sheen_data[k + 11] = p.z
+	sheen_data[k + 12] = color.r
+	sheen_data[k + 13] = color.g
+	sheen_data[k + 14] = color.b
+	sheen_data[k + 15] = 1.0
+	sheen_n += 1
+
+
 func finish(dark: float, day: float) -> void:
+	sheens.visible = sheen_n > 0
+	if sheen_n > 0:
+		sheens.multimesh.buffer = sheen_data
+		sheens.multimesh.visible_instance_count = sheen_n
 	var span := Rect2(Vector2(ground.position.x, ground.position.z), Vector2.ZERO)
 	if eyes[1].box.has_area():  # 2P 離很遠時框要一起蓋到
 		var p := place(eyes[1].box.get_center())
