@@ -267,7 +267,7 @@ def build():
     flag = box_mask((H, W), FLAGS)
     cut = lambda *names: layer(full, mask(*names))
     yy, xx = np.mgrid[0:H, 0:W]
-    eave = mask('shelter') & (xx < 209) & (yy < 182)  # 收容所煙囪左邊那段屋頂: 下半截在原圖被滿級的城牆擋住, 城牆還矮的時候會懸空, 所以跟著滿級的城牆出現
+    eave = mask('shelter') & (xx < 209 - 2 * np.clip(yy - 181, 0, None)) & (yy < 186)  # 收容所煙囪左邊那段屋頂: 下半截在原圖被滿級的城牆擋住, 城牆還矮的時候會懸空, 所以跟著滿級的城牆出現
     out = {}
     one = {'hub_gate': layer(full, mask('gate') & ~mask('tavern') & ~flag), 'hub_tavern': cut('tavern'), 'hub_smith': cut('smith'), 'hub_shelter': layer(full, mask('shelter') & ~eave)}
     one['hub_shelter_shut'] = shut(one['hub_shelter'])
