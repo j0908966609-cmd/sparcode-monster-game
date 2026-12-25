@@ -17,8 +17,13 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 			s.guard = D.REVIVE_GUARD
 		return
 	s.guard = maxf(0.0, s.guard - delta)
-	s.hero = Deck.walk(s, dir.limit_length(1.0) * s.hero_speed * Terrain.slow_at(s, s.hero) * delta, s.ride)  # D-055 提議中: 車身擋人, 從樓梯上車
-	s.hero = Collide.hero(s, s.hero)  # 撞到樹幹被擋住 (D-064 提議中)
+	if s.air > 0.0:
+		Deck.fly(s, delta)
+	else:
+		Deck.lean(s, dir, delta)
+	if s.air <= 0.0:
+		s.hero = Deck.walk(s, dir.limit_length(1.0) * s.hero_speed * Terrain.slow_at(s, s.hero) * delta, s.ride)  # D-055 提議中: 車身擋人, 從樓梯上車
+		s.hero = Collide.hero(s, s.hero)  # 撞到樹幹被擋住 (D-064 提議中)
 	if s.hero_hp > 0.0:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + s.regen * delta)
 	if s.hero.distance_to(s.beast) < D.BEAST_REACH and s.carried > 0:
@@ -28,6 +33,8 @@ static func move(s: Sim, delta: float, dir: Vector2) -> void:
 		s.got.append(["store", s.hero])
 	if s.hero_hp <= 0.0:
 		s.down = D.HERO_DOWN
+		s.air = 0.0
+		s.rail = 0.0
 		s.carried = s.carried / 2  # 倒下掉一半
 		s.sounds.append("down")
 

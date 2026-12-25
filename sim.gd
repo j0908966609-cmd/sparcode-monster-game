@@ -5,6 +5,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Hero := preload("res://logic/hero.gd")
 const Deck := preload("res://logic/deck.gd")
+const Climb := preload("res://logic/climb.gd")
 const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
@@ -35,6 +36,8 @@ class Enemy:
 	var slow_mul := 1.0  # 減速時的速度倍率
 	var iced := false  # 現在的減速是不是冰霜塔凍的 (D-053 提議中: 砲塔炸到會冰碎)
 	var freeze := 0.0  # 被沙漏停住的剩餘秒數 (不動、不咬、不吐)
+	var climb := 0  # D-063 提議中: 爬樓梯爬到哪了 (logic/climb.gd 的 enum)
+	var dizzy := 0.0  # 被踢下樓梯, 還要暈幾秒
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
 	var bound := false  # 破石像叫醒的 (D-058 提議中): 精英死掉不掉寶箱, 全部打完才由石像掉一個
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)
@@ -111,6 +114,10 @@ var armor := 0.0  # 受到的傷害減少比例
 var haste := 1.0  # 武器冷卻變快的倍率
 var regen := 0.0  # 每秒回血
 var tower_power := 0.0  # 塔的傷害加成 (被動「築塔」; 大家共用)
+var rail := 0.0  # D-063 提議中: 在甲板邊往外推了幾秒 (logic/deck.gd)
+var air := 0.0  # 跳下車還要幾秒落地
+var air_from := Vector2.ZERO  # 從哪裡跳、落在哪 (腳底, 相對巨獸)
+var air_to := Vector2.ZERO
 var kills := 0
 var dealt := {}  # 這局每把武器、每座塔打出多少傷害 {dealt_key(): 傷害}, 只給結算畫面看, 不影響結果
 var source := ""  # 現在是誰在打 (寫進 dealt 的鍵); 空的就不記 (震波、地形)
@@ -244,6 +251,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	hero_speed = D.HEROES[hero_kind].speed
 	down = 0.0
 	guard = 0.0
+	rail = 0.0
+	air = 0.0
 	carried = 0
 	magnet = D.MAGNET
 	power = 1.0
@@ -348,7 +357,7 @@ func step(delta: float, move: Vector2) -> void:
 				b.t = 0.0
 	if party() > 1:
 		bolts = bolts.filter(func(b: Bolt) -> bool: return b.t > 0.0)  # 打到隊友的那一顆馬上消失, 下一步才不會再打到 1P
-	if down <= 0.0:
+	if down <= 0.0 and air <= 0.0:  # 跳下車還沒落地: 不能攻擊、採集
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
@@ -359,7 +368,7 @@ func step(delta: float, move: Vector2) -> void:
 				loot[j] = "1P：" + loot[j]
 	for p in range(1, party()):
 		swap(p)
-		if down <= 0.0:
+		if down <= 0.0 and air <= 0.0:
 			Weapons.attack(self, delta)
 			Gather.gather(self, delta)
 			Gather.collect(self, delta)
@@ -595,7 +604,7 @@ func offer(p: int) -> Array[String]:
 
 # ---- 同螢幕多人 (D-019 提議中) ----
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
-const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard", "actor"]
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard", "actor", "rail", "air", "air_from", "air_to"]
 const MAX_PARTY := 4
 const PARTY_HP := 0.25  # 每多一人, 怪的血量 +25% (D-041 提議中, 原本 +50%: 兩人簡單的機器人 8 局全輸在第 3 晚)
 const PARTY_BEAST := 0.5  # D-041 提議中: 每多一人, 戰車血量 +50% (怪還是會一起咬同一台戰車)
@@ -707,8 +716,9 @@ func chaser(foe: Enemy) -> int:
 
 # 怪依「追誰」分群, 每群把那位玩家換進來跑一次移動
 func move_enemies(delta: float) -> void:
+	var bitten := Climb.run(self, delta)  # 已經有幾隻在咬戰車
 	if party() == 1:
-		biters = Enemies.move(self, delta)
+		biters = Enemies.move(self, delta, bitten)
 		return
 	var groups: Array = []
 	for p in party():
@@ -718,7 +728,7 @@ func move_enemies(delta: float) -> void:
 	var kept: Array[Enemy] = []
 	herd = enemies
 	var waiting := enemies.size()  # 還沒輪到的那幾群有幾隻
-	var bitten := 0  # 前面幾群已經有幾隻在咬戰車: 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
+	# bitten: 前面幾群已經有幾隻在咬戰車, 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
 	for p in party():
 		waiting -= groups[p].size()
 		elsewhere = kept.size() + waiting

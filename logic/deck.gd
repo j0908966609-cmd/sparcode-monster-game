@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
+const Terrain := preload("res://logic/terrain.gd")
 
 const FEET := Vector2(0, 16)  # 英雄的位置是身體中間, 腳底在下面 16
 const BACK := -98.0  # 車後面: 站在這才不會踩在後面的欄杆上
@@ -15,6 +16,8 @@ const FOOT := Vector2(-106, 166)  # 後面梯子、前面樓梯踩到地的地�
 const TOP := Vector2(-64, 60)  # 後面、前面的甲板邊
 const CATCH := 40.0  # 往車子走、離樓梯這麼近時自己滑過去對準
 const SLOW := 0.6  # 爬樓梯的速度
+const HIGH := 78.0  # 甲板離地多高 (世界單位)
+const CLEAR := 28.0  # 落地的地方離樹、石頭、晶簇至少這麼遠
 const STEP := 6.0  # 一次最多走多遠就檢查一次 (跑很快也不會跳過車身)
 
 
@@ -93,3 +96,65 @@ static func settle(s: Sim, p: Vector2) -> Vector2:
 		if p.distance_squared_to(q) < p.distance_squared_to(best):
 			best = q
 	return best
+
+
+# D-063 提議中: 在甲板邊一直往欄杆外推, 推滿 JUMP_PUSH 秒就跳下去。斜著推 (沿著欄杆走)、放開、換地方都重新算;
+# 樓梯附近往前往後推是滑過去對準樓梯, 不是跳
+static func lean(s: Sim, dir: Vector2, delta: float) -> void:
+	var p := s.hero + FEET - s.beast
+	var side := absf(dir.x) > absf(dir.y)
+	var out := Vector2(signf(dir.x), 0) if side else Vector2(0, signf(dir.y))
+	if not deck(s).has_point(p) or dir.length() < 0.5 or dir.dot(out) < dir.length() * 0.8 or can_stand(s, p + out * STEP) or not side and absf(p.x - D.WAGON_STAIRS[s.wagon_lv]) < CATCH:
+		s.rail = 0.0
+		return
+	s.rail += delta
+	if s.rail < D.JUMP_PUSH:
+		return
+	var to := landing(s, p, out)
+	if to == Vector2.INF:
+		return
+	s.rail = 0.0
+	s.air = D.JUMP_TIME
+	s.air_from = p
+	s.air_to = to
+	s.sounds.append("axe")
+
+
+# 往 out 那一邊跳會落在哪 (腳底, 相對巨獸); 正對面不行就沿著車邊往兩旁找, 都不行回傳 INF (例如車在河上: 不跳)
+static func landing(s: Sim, p: Vector2, out: Vector2) -> Vector2:
+	var r := block(s).grow(8.0)
+	var at := Vector2(r.position.x if out.x < 0.0 else r.end.x, p.y + HIGH) if out.x != 0.0 else Vector2(p.x, r.position.y if out.y < 0.0 else r.end.y)
+	for i in 7:
+		for turn: float in [1.0, -1.0]:
+			var q := at + out.orthogonal().abs() * turn * i * 24.0
+			if clear(s, q):
+				return q
+	return Vector2.INF
+
+
+# 可以落地: 不在車、猛獁、水裡, 也不貼著樹、石頭、晶簇
+static func clear(s: Sim, q: Vector2) -> bool:
+	var land := q + s.beast + Vector2(D.BEAST_PACE * D.JUMP_TIME if s.ride > 0.0 else 0.0, 0)  # 車在開: 落地時車已經往前走了一段
+	if block(s).has_point(q) or D.CART_BODY.grow(12.0).has_point(q) or Terrain.wet(s, land, 0.0):
+		return false
+	var at := land - FEET
+	for c in s.crystals:
+		if at.distance_to(c.pos) < CLEAR:
+			return false
+	for k: Vector2i in s.woods:
+		if at.distance_to(s.woods[k]) < CLEAR and s.cut.get(k, 1.0) > 0.0:
+			return false
+	return true
+
+
+# 在空中: 跟著車算位置 (車在開也不會被車身撞進去), 落地前不聽按鍵
+static func fly(s: Sim, delta: float) -> void:
+	s.air = maxf(0.0, s.air - delta)
+	s.hero = s.beast + s.air_from.lerp(s.air_to, 1.0 - s.air / D.JUMP_TIME) - FEET
+	if s.air <= 0.0:
+		s.sounds.append("chop")
+
+
+# 現在這位英雄的腳離地多高 (0 地面 ～ 1 甲板; 跳下車時一路降到 0)
+static func height(s: Sim) -> float:
+	return s.air / D.JUMP_TIME if s.air > 0.0 else rise(s, s.hero + FEET - s.beast)
