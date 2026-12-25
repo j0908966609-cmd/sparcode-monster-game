@@ -222,14 +222,14 @@ const ROUTE_START := "採集地"  # 起點固定是王國平原的採集地: 第
 const ROUTE_BOSS := "頭目"
 # 節點的種類 (D-052 提議中): 選哪條路就多拿什麼。沒寫的欄位照平常 (sim.here)
 # wood／stone: 一棵樹、一塊石頭多給幾個; xp: 白天每隻怪多掉幾顆經驗; beside: 晶簇旁邊輪流多長什麼 (平常是 BESIDE); crystals: 晶簇多密
-# packs: 白天每群怪隔多久的倍率 (小 = 怪多); elites: 白天路上幾隻精英; sites: 隔多遠有一處等著救的人; chests: 破屋旁邊有沒有寶箱
+# packs: 白天每群怪隔多久的倍率 (小 = 怪多); elites: 白天路上幾隻精英; sites: 隔多遠有一處等著救的人; chests: 救出破屋裡的人時多一個寶箱
 # land: 景色偏樹林 (正) 還是石頭地 (負), 只有畫面用 (view/draw.gd)
 const ROUTE_KINDS := {
 	"採集地": {"note": "什麼都有一點"},
 	"森林": {"note": "樹多，每棵多給 1 個木頭；怪比較少，石頭很少", "wood": 1, "beside": ["樹"], "packs": 1.5, "land": 0.35},
 	"山谷": {"note": "石頭和晶簇多，每塊石頭多給 1 個；怪比較少，樹很少", "stone": 1, "beside": ["石", "石", "", "石"], "crystals": 1.4, "packs": 1.5, "land": -0.45},
-	"獵場": {"note": "怪一群接一群，白天每隻多掉 1 顆經驗，路上有 2 隻精英", "xp": 1, "packs": 0.6, "elites": 2},
-	"遺跡": {"note": "等著救的人多一倍，破屋旁邊有寶箱", "sites": 750.0, "chests": true},
+	"獵場": {"note": "怪一群接一群，白天每隻多掉 1 顆經驗，路上有 2 隻精英；樹和石頭比較少", "xp": 1, "packs": 0.6, "elites": 2, "beside": ["樹", "", "石", ""], "crystals": 0.7},
+	"遺跡": {"note": "等著救的人多一倍，救出破屋裡的人會多一個寶箱", "sites": 750.0, "chests": true},
 }
 const MUD_REACH := 85.0  # 泥沼半徑
 const MUD_SLOW := 0.55  # 在泥沼裡的速度倍率

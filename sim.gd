@@ -479,6 +479,7 @@ func go(i: int) -> void:
 	mud_x = beast.x - 1600.0
 	vents.clear()
 	vent_x = beast.x - 1600.0
+	vent_clock = 0.0  # 從頭算一輪: 新的火裂縫不會一出現就在噴
 	woods.clear()
 	cut.clear()
 	crystals.clear()

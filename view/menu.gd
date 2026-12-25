@@ -475,7 +475,7 @@ func show_page(id: String) -> void:
 			if b.has_meta("fullscreen"):  # 用系統按鈕進出全螢幕後, 開關照視窗現在的樣子
 				(b as CheckButton).set_pressed_no_signal(g.sync_fullscreen())
 	if id in ["levelup", "loot", "route"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
-		g.menu_lock = Time.get_ticks_msec() + 350
+		g.menu_lock = Time.get_ticks_msec() + (800 if id == "route" else 350)  # 選路不能反悔, 天亮時又常常正在按 1 蓋塔: 鎖久一點
 		var held := get_viewport().gui_get_focus_owner()
 		if held != null:
 			held.release_focus()
@@ -694,7 +694,7 @@ func show_loot() -> void:
 # 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是頭目), 下面一條路一顆按鈕, 寫著那一站有什麼
 const ROUTE_NOTE := "每晚守完選下一站：森林木頭多，山谷石頭多，獵場經驗多，遺跡有人等著救。最後一晚打頭目"
 const ROUTE_COLORS := {"王國平原": Color("7fbf5a"), "黑潮沼澤": Color("8f7ad6"), "灰燼荒原": Color("e0703a")}
-const ROUTE_MAP := Vector2(620, 392)
+const ROUTE_MAP := Vector2(620, 424)
 const ROUTE_STEP := Vector2(130, 70)  # 左右兩個節點、上下兩層離多遠
 
 
@@ -1161,14 +1161,15 @@ static func short_num(v: float) -> String:
 # 城門最上面和最下面的字
 func fill_gate_note() -> void:
 	var head := "獸骨 %d　　" % g.progress.bones
-	if Meta.boss_next(g.progress):
-		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress)
+	var boss: bool = g.route_on or Meta.boss_next(g.progress)  # 走遠征路線: 每次最後都有頭目
+	if boss:
+		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress, 1 if g.route_on else D.BOSS_EVERY)
 	else:
 		head += "這次之後再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)  # 數字是「這次不算」: 剩 1 = 下一次出城有頭目
 	if g.progress.threat > 0:
 		head += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
 	gate_head.text = head
-	gate_head.add_theme_color_override("font_color", UI.DUSK if Meta.boss_next(g.progress) else UI.INK)
+	gate_head.add_theme_color_override("font_color", UI.DUSK if boss else UI.INK)
 	rest_notes()
 	gate_note.text = gate_text()
 

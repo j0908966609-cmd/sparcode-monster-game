@@ -395,7 +395,7 @@ static func decor(g: Game, view: Rect2) -> void:
 				continue
 			if wild and zone(at) < ROCKY and h / 7 % 5 < 2:  # 石頭地空一點
 				continue
-			if wild and zone(at) > LEAFY + 0.1 and h / 5 % 5 == 0 and absf(at.y - road) >= FOREST_ROAD:  # 樹林區零星長樹
+			if wild and zone(at) > LEAFY + 0.1 and h / 5 % 5 <= signf(lean) and absf(at.y - road) >= FOREST_ROAD:  # 樹林區零星長樹 (遠征路線的森林多一倍)
 				var kinds: Array = Sprites.TREES.get(g.sim.map, [])
 				if not kinds.is_empty():
 					add(bigs, Sprites.pick({"d": kinds[h / 13 % kinds.size()]}, "d"), at, Color.WHITE, TREE)

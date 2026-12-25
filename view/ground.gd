@@ -60,9 +60,14 @@ const LOOKS := {
 	},
 }
 
+# 遠征路線的每一站地的顏色不一樣 (草、樹叢跟著): 森林深綠, 山谷乾黃, 獵場踩得發紅, 遺跡灰灰的
+const SOIL := {"森林": Color(0.74, 0.9, 0.78), "山谷": Color(1.2, 0.98, 1.05), "獵場": Color(1.06, 0.9, 0.82), "遺跡": Color(0.9, 0.9, 1.0)}
+static var soil := Color.WHITE
+
+
 # 這張地圖上的樹、草叢要染什麼顏色 (灰燼荒原的植物是枯的)
 static func plants(map: String) -> Color:
-	return (LOOKS.get(map, {}) as Dictionary).get("plants", Color.WHITE)
+	return (LOOKS.get(map, {}) as Dictionary).get("plants", Color.WHITE) * soil
 
 
 # V2 地面 (assets/v2/ground_*.png: 一排 4 格 32×32): 每張地圖用哪張、4 格各佔多少比重。有這些圖就用 V2 拼, 沒有才用上面 Tiny Town 的格子
@@ -421,13 +426,14 @@ static func draw(g: Game) -> bool:
 	if not ready(sim.map):
 		blocks(g)
 		return false
+	soil = Color.WHITE if sim.route.is_empty() else SOIL.get(sim.route[sim.node].kind, Color.WHITE)
 	var view := seen(g, 8.0)
 	var start := (view.position / grass_px).floor() * grass_px
 	var y := start.y
 	while y < view.end.y:
 		var x := start.x
 		while x < view.end.x:
-			g.draw_texture_rect(grass, Rect2(x, y, grass_px, grass_px), false)
+			g.draw_texture_rect(grass, Rect2(x, y, grass_px, grass_px), false, soil)
 			x += grass_px
 		y += grass_px
 	var block := SIZE * SCALE  # 路一段的長度 (V2 的路也放大 2 倍: 戰車的輪子才踩得在路上)

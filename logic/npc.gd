@@ -48,8 +48,6 @@ static func sites(s: Sim, delta: float) -> void:
 		while Terrain.wet(s, at, 60.0):  # 不蓋在河裡、湖裡 (樹、石頭、路邊的裝飾都會避開水): 往前挪到岸上
 			at.x += 100.0
 		s.sites.append({"pos": at, "kind": kind, "who": resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})
-		if kind == "破屋" and s.here().get("chests", false):
-			s.chests.append(at + Vector2(90, 20))
 		s.site_count += 1
 		s.site_next += s.here().get("sites", D.SITE_GAP)
 	for site in s.sites.duplicate():
@@ -66,6 +64,8 @@ static func sites(s: Sim, delta: float) -> void:
 				site.pos += Vector2(0, 30)  # 走出屋子或牢籠
 				if site.kind == "破屋":
 					Gather.load_cargo(s, D.HOUSE_WOOD, 0)
+					if s.here().get("chests", false):  # 救完人才搬出來: 先放在旁邊的話, 寶箱的箭頭會直接指出破屋在哪 (D-029: 要自己找)
+						s.chests.append(site.pos + Vector2(40, 0))
 				Enemies.announce(s, "救出%s了！帶到戰車前面的馬車" % site.who, "pickup")
 			elif site.pos.x < s.beast.x - 1500.0:
 				s.sites.erase(site)  # 被甩在後面太遠: 這次錯過了

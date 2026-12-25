@@ -245,6 +245,7 @@ func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 	sim.go(i)
 	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
 	play("take")
+	hold()
 	main_menu.visible = false
 
 
@@ -530,10 +531,14 @@ func take_loot() -> void:  # 開箱畫面按「收下」
 		return
 	sim.take_loot()
 	play("take")
-	for p in sim.party():  # 開箱頁底下等著的升級選項現在才看得到: 重新上鎖, 連按收下不會順便選走一張
-		offer_at[p] = Time.get_ticks_msec()
-		picked_at[p] = offer_at[p]  # 收下和蓋塔也是同一顆鍵 (1、A): 剛收下的一瞬間不蓋塔
+	hold()
 	main_menu.visible = false
+
+
+func hold() -> void:  # 開箱頁、路線圖底下等著的升級選項現在才看得到: 重新上鎖, 連按不會順便選走一張
+	for p in sim.party():
+		offer_at[p] = Time.get_ticks_msec()
+		picked_at[p] = offer_at[p]  # 收下、選路和蓋塔也是同一顆鍵 (1、A): 剛按完的一瞬間不蓋塔
 
 
 func reroll() -> void:  # 升級三選一的選項重抽

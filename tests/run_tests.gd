@@ -4051,7 +4051,7 @@ func route_kind_tests() -> void:
 			for i in range(1, xs.size()):
 				gap = maxf(gap, xs[i] - xs[i - 1])
 			if seed_value == 0:
-				check(gap < 200.0 and xs[0] < s.beast.x and xs.back() > s.beast.x + 1400.0, "%s: 到了新的一站, 前後都長好了, 中間沒有空一段 (最大 %d)" % [kind, gap])
+				check(gap < 200.0 / D.ROUTE_KINDS[kind].get("crystals", 1.0) and xs[0] < s.beast.x and xs.back() > s.beast.x + 1400.0, "%s: 到了新的一站, 前後都長好了, 中間沒有空一段 (最大 %d)" % [kind, gap])
 		grown[kind] = sum
 	var plain: Array = grown[D.ROUTE_START]
 	check(grown["森林"][0] > plain[0] * 1.6 and grown["森林"][1] == 0, "森林: 路邊的樹多, 沒有石頭 (%s, 平常 %s)" % [grown["森林"], plain])
@@ -4100,11 +4100,23 @@ func route_kind_tests() -> void:
 				spots[site.pos.x] = true
 			s.picks = []
 			s.loot = []
-		met[kind] = [packs, elites, spots.size(), s.chests.size()]
+		var houses := 0  # 站到第一間破屋前面救人, 多了幾個寶箱
+		s = at_kind(kind)
+		s.chests.clear()
+		while s.sites.is_empty() or s.sites.back().kind != "破屋":
+			s.site_next = s.beast.x
+			s.step(0.1, Vector2.ZERO)
+		var home: Dictionary = s.sites.back()
+		for i in 32:
+			s.enemies.clear()
+			s.hero = home.pos + Vector2(-50, 0) if home.state == "closed" else s.beast
+			s.step(0.1, Vector2.ZERO)
+			houses = maxi(houses, s.chests.size())
+		met[kind] = [packs, elites, spots.size(), houses]
 	plain = met[D.ROUTE_START]
 	check(met["獵場"][0] > plain[0] * 1.4 and met["獵場"][1] == 2 and plain[1] == 1, "獵場: 怪比較多, 精英 2 隻 (%s, 平常 %s)" % [met["獵場"], plain])
 	check(met["森林"][0] < plain[0] * 0.8 and met["山谷"][0] < plain[0] * 0.8, "森林、山谷: 怪比較少 (%s %s, 平常 %s)" % [met["森林"], met["山谷"], plain])
-	check(met["遺跡"][2] >= plain[2] * 1.7 and met["遺跡"][3] > plain[3], "遺跡: 等著救的人多, 有寶箱 (%s, 平常 %s)" % [met["遺跡"], plain])
+	check(met["遺跡"][2] >= plain[2] * 1.7 and met["遺跡"][3] == 1 and plain[3] == 0, "遺跡: 等著救的人多, 救出破屋裡的人多一個寶箱 (%s, 平常 %s)" % [met["遺跡"], plain])
 	check(fresh().here().is_empty(), "沒走路線: 沒有種類, 都照平常")
 
 
@@ -4116,6 +4128,7 @@ func route_tests() -> void:
 	var ok_cross := true
 	var ok_differ := true
 	var ok_fork := true
+	var ok_repeat := true
 	for seed_value in 300:
 		var maps: Array = all_maps if seed_value % 2 == 0 else [D.MAP]
 		var r := Route.make(seed_value, maps)
@@ -4129,6 +4142,7 @@ func route_tests() -> void:
 			ok_reach = ok_reach and (i == boss or not n.next.is_empty())
 			for t: int in n.next:
 				into[t] = true
+				ok_repeat = ok_repeat and r[t].kind != n.kind
 				ok_shape = ok_shape and r[t].layer == n.layer + 1  # 只能往下一層走: 每條路都是 ROUTE_LAYERS 個節點再到頭目
 			for j in i:
 				var o: Dictionary = r[j]
@@ -4145,6 +4159,8 @@ func route_tests() -> void:
 	check(ok_cross, "路線圖: 線不交叉")
 	check(ok_differ, "路線圖: 同一層的節點種類都不一樣")
 	check(ok_fork, "路線圖: 到頭目之前, 每一站都有兩條路可以選")
+	check(ok_repeat, "路線圖: 不會連走兩站同一種")
+	check(D.ROUTE_KINDS.size() > D.ROUTE_LAYERS, "路線圖: 種類夠排滿最上面那一層")
 	check(Route.make(7, all_maps) == Route.make(7, all_maps) and Route.make(7, all_maps) != Route.make(8, all_maps), "路線圖: 同一個種子一樣, 不同種子不一樣")
 	var r := Route.make(3, all_maps)
 	check(Route.choices(r, 0) == r[0].next and Route.choices(r, r.size() - 1).is_empty() and Route.choices(r, 99).is_empty(), "路線圖: 問得到可以去哪, 頭目之後沒有了")
