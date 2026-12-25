@@ -90,7 +90,7 @@ static func overlay(g: Game) -> void:
 	var y := phase(c, sim, now)
 	if boss != null:
 		y = boss_bar(c, boss, y)
-	messages(c, sim, boss, now, y, low)
+	messages(c, sim, boss, wave(now, 8.0, g.settings.calm), y, low)
 	minimap(g)
 
 	var bottom := size.y - 10.0
@@ -117,12 +117,17 @@ const PIN := preload("res://assets/ui/icon_pin.png")
 const BOSS_ART := preload("res://assets/ui/ui_bar_boss.png")
 
 
+static func wave(now: float, speed: float, calm: bool) -> float:  # 忽明忽暗 0～1; 設定「減少閃光」時固定
+	return 0.5 if calm else 0.5 + 0.5 * sin(now * speed)
+
+
 static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	var c := g.hud
 	var sim := g.sim
 	UI.panel(c, Rect2(at, PANEL))
 	var x := at.x + 10
-	var blink := 0.5 + 0.5 * sin(now * 9.0)
+	var calm: bool = g.settings.calm
+	var blink := wave(now, 9.0, calm)
 
 	# 英雄: 頭像、血 (數字寫在條上)、等級 (經驗看畫面最上面那一整條)
 	var hurt := sim.hero_hp < sim.hero_max * 0.3 and sim.down <= 0.0
@@ -138,7 +143,7 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	if low:
 		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.18 + 0.22 * blink))
 	elif bitten:
-		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.22 * (1.0 - (now - g.bitten_at) / BITTEN_SHOW)))
+		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.12 if calm else 0.22 * (1.0 - (now - g.bitten_at) / BITTEN_SHOW)))
 	UI.icon(c, "巨獸", Vector2(x, by), 36, UI.BAD if low else UI.BRONZE)
 	var beast_bar := Rect2(x + 44, by + 1, 200, 34)
 	UI.bar(c, beast_bar, sim.beast_hp / maxf(sim.beast_max, 1.0), UI.BAD.lerp(Color.WHITE, 0.5 * blink) if low else UI.BEAST)
@@ -347,8 +352,7 @@ static func boss_bar(c: Control, boss: Sim.Enemy, y: float) -> float:
 
 
 # 上方中間的大字: 快天黑、巨獸快倒了、頭目出現、夜晚事件。一行一行往下排, 不會疊在一起
-static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float, low: bool) -> void:
-	var blink := 0.5 + 0.5 * sin(now * 8.0)
+static func messages(c: Control, sim: Sim, boss: Sim.Enemy, blink: float, y: float, low: bool) -> void:
 	if sim.state != "play":
 		return
 	var room := c.size.x - (580.0 if sim.party() == 1 else 644.0)  # 左邊是自己的面板, 右邊是隊友的

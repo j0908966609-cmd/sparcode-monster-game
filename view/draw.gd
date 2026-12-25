@@ -80,8 +80,10 @@ static func world(g: Game) -> void:
 	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
+	var eyes := Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size)
 	if Stage.live != null:
 		g.stage.paint(g)  # 影子蓋在地面和小草上, 樹、車、人畫在影子上面
+	Weather.drops(g, now, eyes, true, g.settings.calm)
 	Alive.ground(g, now)
 	Wade.ripples(g, now)
 	Alive.flocks(g, now, seen, false)
@@ -129,12 +131,13 @@ static func world(g: Game) -> void:
 	Alive.flocks(g, now, seen, true)
 	Beast.fire_marks(g, now)
 	fx(g)
-	Weather.draw(g, sim.map, now, Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
+	Weather.drops(g, now, eyes, false, g.settings.calm)
+	Weather.draw(g, sim.map, now, eyes, Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
 			lamps(g)
-		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0)
+		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.rain)
 		Night.place(g)
 	Stage.live = null
 
