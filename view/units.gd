@@ -411,7 +411,11 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	if e.dizzy > 0.0 and not ghost:  # 暈了: 頭上三顆小星星慢慢繞
 		for i in 3:
 			var turn := now * 5.0 + TAU * i / 3.0
-			g.fx.px(g, (feet + Vector2(cos(turn) * 12.0, -h - 2.0 + sin(turn) * 4.0)).snapped(Vector2(2, 2)), 4.0, GOLD)
+			var at := (feet + Vector2(cos(turn) * 14.0, -h - 4.0 + sin(turn) * 4.0)).snapped(Vector2(2, 2))
+			g.draw_rect(Rect2(at - Vector2(2, 0), Vector2(6, 2)), GOLD)
+			g.draw_rect(Rect2(at - Vector2(0, 2), Vector2(2, 6)), GOLD)
+			if Draw.Stage.live != null and dark > 0.0:  # 夜裡也看得清楚
+				g.stage.shine(Rect2(at - Vector2(2, 2), Vector2(6, 6)))
 	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
 		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
 		g.fx.dot(g, bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
@@ -475,6 +479,7 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 		Draw.bar(g, e.pos + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 
 
+const JUMP_ARC := 22.0  # 跳下車時往上彈多高
 const HERO_RIM := Color("1a1420")  # 英雄外面一格深色的邊: 衣服是棕色的, 站在草叢、泥土路上會看不到自己在哪
 
 
@@ -491,9 +496,15 @@ static func hero(g: Game) -> void:
 	hero_step[who] += moved * 0.052
 	hero_walk[who] = move_toward(hero_walk[who], 1.0 if moved > 0.01 else 0.0, frame_dt * 8.0)
 	var walk: float = hero_walk[who]
-	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
-	var under := Wade.sink(g, who, p + Vector2(0, 16), Wade.HERO, now, frame_dt, true)
-	if under > 0.0:  # 踩在水裡: 沒有影子, 也不跳
+	var fall := 1.0 - sim.air / D.JUMP_TIME  # 跳下車 (D-063 提議中): 0 起跳 ～ 1 落地
+	if sim.air > 0.0:
+		walk = 1.0
+		hero_step[who] = PI * 0.25  # 空中停在跨步那一格
+	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk if sim.air <= 0.0 else JUMP_ARC * 4.0 * fall * (1.0 - fall)
+	var under := 0.0 if sim.air > 0.0 else Wade.sink(g, who, p + Vector2(0, 16), Wade.HERO, now, frame_dt, true)
+	if sim.air > 0.0:  # 影子先畫在要落地的地方
+		oval(g, sim.beast + sim.air_to, 6.0 + 6.0 * fall, 2.0 + 2.5 * fall, Color(0, 0, 0, 0.16))
+	elif under > 0.0:  # 踩在水裡: 沒有影子, 也不跳
 		hop = 0.0
 	elif Draw.Stage.live != null:
 		oval(g, p + Vector2(0, 16), 12.0 - hop * 0.6, 4.5 - hop * 0.2, Color(0, 0, 0, 0.16))
@@ -517,7 +528,7 @@ static func hero(g: Game) -> void:
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		if Draw.Stage.live != null:
-			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), g.face_left, f, hop + Draw.Stage.Actor.deck(sim, p + Vector2(0, 16)), true, false, false, 0.0, show)
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), g.face_left, f, hop + Draw.Stage.Actor.deck(sim), true, false, false, 0.0, show)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
 		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, HERO_RIM, 2.0, show, f)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, body, false, show, f)

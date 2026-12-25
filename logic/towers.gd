@@ -18,7 +18,7 @@ static func slot_max(s: Sim) -> int:
 
 # 英雄站在哪個塔位上; 小車的塔位排得近, 兩格都夠近時選最近的那格
 static func slot_near_hero(s: Sim) -> int:
-	if s.down > 0.0:
+	if s.down > 0.0 or s.air > 0.0:
 		return -1
 	var best := -1
 	var gap := D.SLOT_REACH

@@ -108,6 +108,8 @@ const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 
 const WAGON_STAIRS: Array[float] = [123.0, 97.0, 15.0, -17.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
 const CART_BODY := Rect2(250, 5, 290, 120)
 # D-063 提議中: 夜裡有人在車上時, 爬行者從前面的樓梯爬上來 (logic/climb.gd)
+const JUMP_PUSH := 0.35  # D-063 提議中: 在甲板邊往欄杆外推這麼久就跳下車 (輕輕碰到不會)
+const JUMP_TIME := 0.45  # 跳下車在空中幾秒 (這段時間不能攻擊、不能採集)
 const CLIMB_FROM_DAY := 2  # 第幾晚開始
 const CLIMBERS := 2  # 同時最多幾隻 (走向樓梯、在爬、在車上的都算); 四人多一隻
 const CLIMB_REACH := 220.0  # 離樓梯口這麼近的才會去爬

@@ -1791,6 +1791,8 @@ func _initialize() -> void:
 	tower_fire_tests()
 	deck_tests()
 	climb_tests()
+	jump_tests()
+	follow_tests()
 	trig_tests()
 	route_tests()
 	bet_tests()
@@ -3425,6 +3427,142 @@ func climb_tests() -> void:
 		for e in shot.enemies:
 			inside = inside or e.climb >= Climb.STAIRS and not Deck.can_stand(shot, e.pos + Deck.FEET - shot.beast)
 	check(not inside, "爬樓梯: 被打退時留在樓梯或甲板上, 不會掉進車身")
+
+
+# D-063 提議中: 在甲板邊往外推一會兒就跳下車
+func jump_tests() -> void:
+	const DT := 1.0 / 60.0
+	for lv in D.WAGON_BODY.size():
+		for out: Vector2 in [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+			for party in [1, 2]:  # 2 人時跳的是 2P
+				var s := fresh()
+				s.wagon_lv = lv
+				s.crystals.clear()
+				s.add_mates(party - 1)
+				s.crystals.clear()
+				s.hero = s.beast + Vector2(-700, 0)
+				s.swap(party - 1)
+				var on := Deck.deck(s)
+				var lane: float = D.WAGON_STAIRS[lv]
+				var at := on.get_center() if out.x != 0.0 else Vector2(on.position.x + 4.0 if lane > on.get_center().x else on.end.x - 4.0, on.get_center().y)
+				s.hero = s.beast + at - Deck.FEET
+				var who := "跳下車: 戰車 Lv%d 往 %s, %d 人" % [lv + 1, out, party]
+				var pushed := 0
+				for i in 200:
+					HeroRules.move(s, DT, out)
+					if s.air > 0.0:
+						break
+					pushed += int(s.rail > 0.0)
+				check(s.air > 0.0 and absf(pushed * DT - D.JUMP_PUSH) < 0.05, "%s: 推 %.2f 秒跳下去" % [who, pushed * DT])
+				check(s.slot_near_hero() == -1, "%s: 空中不能蓋塔" % who)
+				var secs := 0.0
+				while s.air > 0.0 and secs < 2.0:
+					s.beast.x += 0.6  # 車在開也一樣
+					s.ride = 0.6
+					HeroRules.move(s, DT, -out)
+					secs += DT
+				var p := s.hero + Deck.FEET - s.beast
+				check(secs < D.JUMP_TIME + 0.05 and Deck.can_stand(s, p) and not Deck.aboard(s, p) and not D.CART_BODY.has_point(p), "%s: 落在車外的地上 %s" % [who, p])
+				for i in 120:  # 從落地的地方往車子推, 上不去 (樓梯口除外)
+					HeroRules.move(s, DT, -out)
+				check(not Deck.deck(s).has_point(s.hero + Deck.FEET - s.beast) or absf(p.x - lane) < Deck.CATCH, "%s: 不能從外面跳上來" % who)
+				s.swap(party - 1)
+	var push := func(s: Sim, dir: Vector2, secs: float) -> void:
+		for i in roundi(secs / DT):
+			HeroRules.move(s, DT, dir)
+	var rail := func() -> Sim:  # 已經貼在前面的欄杆上
+		var s := fresh()
+		s.crystals.clear()
+		s.hero = s.beast + Vector2(40, Deck.DECK_Y.y - 0.5) - Deck.FEET
+		return s
+	var a: Sim = rail.call()
+	for i in 10:  # 碰一下就放開, 碰很多次也不會掉
+		push.call(a, Vector2.DOWN, 0.25)
+		push.call(a, Vector2.ZERO, 0.05)
+	check(a.air <= 0.0 and Deck.aboard(a, a.hero + Deck.FEET - a.beast), "跳下車: 不小心碰到欄杆不會掉下去")
+	push.call(a, Vector2(-1, 1).normalized(), 1.0)
+	check(a.air <= 0.0 and Deck.aboard(a, a.hero + Deck.FEET - a.beast), "跳下車: 斜著沿欄杆走不會掉下去")
+	a = rail.call()
+	a.hero.x = a.beast.x + D.WAGON_STAIRS[0] - 30.0
+	push.call(a, Vector2.DOWN, 0.5)
+	check(a.air <= 0.0 and a.rail == 0.0, "跳下車: 樓梯旁邊往前走是下樓梯, 不是跳")
+	for what in ["樹", "晶簇", "河"]:
+		var b: Sim = rail.call()
+		var straight := Deck.landing(b, b.hero + Deck.FEET - b.beast, Vector2.DOWN)
+		if what == "河":
+			b.map = D.WATER_MAP
+			b.beast.x = D.RIVER_AT + D.RIVER_EVERY - 40.0
+			b.hero = b.beast + Vector2(40, Deck.DECK_Y.y - 0.5) - Deck.FEET
+		elif what == "樹":
+			b.woods[Vector2i(1, 1)] = b.beast + straight - Deck.FEET
+		else:
+			b.crystals.append({"pos": b.beast + straight - Deck.FEET, "hp": 30.0})
+		push.call(b, Vector2.DOWN, 0.4)
+		if what == "河":
+			check(b.air <= 0.0, "跳下車: 車在河上時不跳")
+		else:
+			check(b.air > 0.0 and b.air_to.distance_to(straight) >= 20.0 and Deck.clear(b, b.air_to), "跳下車: 正下方有%s就落在旁邊" % what)
+	for party in [1, 2]:  # 空中不能攻擊, 落地就能
+		var c: Sim = rail.call()
+		c.add_mates(party - 1)
+		c.crystals.clear()
+		c.hero = c.beast + Vector2(-900, 0)
+		c.swap(party - 1)
+		c.hero = c.beast + Vector2(40, Deck.DECK_Y.y - 0.5) - Deck.FEET
+		c.swap(party - 1)
+		var foe := add(c, "重甲", c.beast + Vector2(40, 260), 1e6)
+		c.night = true
+		c.wave_cd = 99.0
+		c.fill_cd = 99.0
+		for m in c.mates:
+			m.weapons = {"飛刀": 1}
+		c.weapons = {"飛刀": 1}
+		c.mate_moves[0] = Vector2.DOWN
+		var air_hit := 0.0
+		var flew := 0
+		for i in 90:
+			var was := foe.hp
+			c.step(DT, Vector2.DOWN)
+			if (c.air if party == 1 else c.mates[0].air) > 0.0:
+				flew += 1
+				air_hit += was - foe.hp
+		check(flew > 20 and air_hit == 0.0 and foe.hp < 1e6, "跳下車: %d 人, 空中不能攻擊, 落地後可以" % party)
+
+
+# 救出來跟著走的人: 不管從哪一邊來、帶路的人在哪 (2 人時是 2P 帶)、車有沒有在開, 都在碰到戰車和猛獁之前就坐上馬車
+func follow_tests() -> void:
+	var inside := 0
+	var stuck := 0
+	var runs := 0
+	for lv in D.WAGON_BODY.size():
+		for from in 12:
+			for to in 13:  # 最後一個: 帶路的人站在車上
+				var s := fresh()
+				s.wagon_lv = lv
+				s.npc_on = true
+				s.site_next = 1e9
+				var party := 1 + (from + to) % 2
+				s.add_mates(party - 1)
+				var mid := Vector2(D.WAGON_BODY[lv].get_center().x, 30)
+				var lead := s.beast + (mid if to == 12 else Vector2(120, 30) + Vector2(560, 0).rotated(TAU * to / 12))
+				s.hero = lead
+				if party == 2:
+					s.down = 99.0
+					s.mates[0].hero = lead
+				s.sites.append({"pos": s.beast + Vector2(120, 30) + Vector2(620, 0).rotated(TAU * from / 12), "kind": "破屋", "who": "遊民", "t": 3.0, "state": "follow", "guarded": false})
+				var site: Dictionary = s.sites[0]
+				runs += 1
+				for i in 120:
+					if i % 2:
+						s.beast.x += 1.8
+					load("res://logic/npc.gd").sites(s, 0.05)
+					if s.sites.is_empty():
+						break
+					var p: Vector2 = site.pos + Deck.FEET - s.beast
+					inside += int(Deck.block(s).has_point(p) or D.CART_BODY.has_point(p))
+				if not s.sites.is_empty() and site.pos.distance_to(lead) > 60.0:
+					stuck += 1
+	check(inside == 0 and stuck == 0, "跟著走的人不會穿過戰車和猛獁, 也不會卡住 (%d 趟, 穿過 %d, 卡住 %d)" % [runs, inside, stuck])
 
 
 # 突變測試 (r5) 補的檢查: 每一條都對應一個「把規則改壞了, 原本的測試卻照樣通過」的改法

@@ -20,7 +20,7 @@ static func riders(s: Sim) -> Array:
 	for who in s.party():
 		var m: Dictionary = {} if who == 0 else s.mates[who - 1]
 		var at: Vector2 = (s.hero if who == 0 else m.hero) + Deck.FEET - s.beast
-		if (s.down if who == 0 else m.down) <= 0.0 and Deck.aboard(s, at):
+		if (s.down if who == 0 else m.down) <= 0.0 and (s.air if who == 0 else m.air) <= 0.0 and Deck.aboard(s, at):
 			out.append([who, at])
 	return out
 

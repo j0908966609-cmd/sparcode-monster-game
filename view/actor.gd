@@ -16,7 +16,7 @@ const TEX := {
 const PX := 2.0  # 一個方塊幾個世界單位
 const LAYER := 8  # 只有這裡的鏡頭看得到
 const GROUND := 76.0  # 模型站的地方: 巨獸位置往下多少 (路的中間)
-const DECK := 78.0  # 甲板離地多高 (世界單位)
+const DECK := preload("res://logic/deck.gd").HIGH  # 甲板離地多高 (世界單位)
 const SADDLE := 144.0  # 猛獁背上的平台離地多高 (趴下時再減 down)
 const MAMMOTH_X := 133.0  # 猛獁在哪 (方塊; 繩子剛好接到車頭的拉桿)
 const WHEEL_Z := 32.0
@@ -251,9 +251,9 @@ func beast_box() -> Rect2:
 	return Rect2(corner.x + SPLIT - AREA.position.x, corner.y, AREA.end.x - SPLIT, AREA.size.y)
 
 
-# 站在甲板、樓梯上的東西離地多高 (feet: 腳底的世界座標)
-static func deck(sim: Object, feet: Vector2) -> float:
-	return DECK * preload("res://logic/deck.gd").rise(sim, feet - sim.beast)
+# 現在這位英雄離地多高 (站在甲板、樓梯上, 或正在跳下車)
+static func deck(sim: Object) -> float:
+	return DECK * preload("res://logic/deck.gd").height(sim)
 
 
 # 貼戰車 (猛獁排前後, 由 Draw.depth 貼)

@@ -192,7 +192,7 @@ static func lamps(g: Game) -> void:
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
-			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 96.0 + Stage.Actor.deck(sim, sim.hero + Vector2(0, HERO_FEET)), 285.0, 1.25, Color(1.0, 0.80, 0.52), true, false, 20.0)
+			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 96.0 + Stage.Actor.deck(sim), 285.0, 1.25, Color(1.0, 0.80, 0.52), true, false, 20.0)
 		sim.swap(who)
 	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 	for v: Vector2 in sim.vents:
