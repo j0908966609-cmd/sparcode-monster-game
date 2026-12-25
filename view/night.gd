@@ -7,6 +7,7 @@ const Game := preload("res://game.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Units := preload("res://view/units.gd")
+const Weather := preload("res://view/weather.gd")
 
 const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一點、照在地上壓扁 (BEAST_FLAT)、顏色淡一點  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
@@ -51,6 +52,7 @@ uniform float sun = 0.0;  // 0 不畫 ～ 1 大白天
 uniform vec2 cam = vec2(0.0);  // 螢幕左上角在世界的哪裡 (雲影跟著地面走, 不是黏在螢幕上)
 uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面: 2P 那一側用 2P 鏡頭的左上角 (12/15 試玩: 原本兩側都用 1P 的, 2P 那邊的雲影跟著 1P 跑)
 uniform float zoom = 1.0;
+uniform float rain = 0.0;  // 下雨: 沒有雲影和光斑, 整片變陰 (view/weather.gd)
 uniform vec3 moon_tint = vec3(1.0);  // 每一晚的月色 (凱昀 12/25): 只染暗的地方
 #ifdef LIT
 uniform vec3 air = vec3(1.0);  // 這張地圖白天的光色
@@ -145,14 +147,18 @@ void fragment() {
 		float cloud = smoothstep(0.5, 0.78, n) * 0.26;
 		float r = length((UV - vec2(0.5, 0.47)) * vec2(1.15, 1.0));
 		float corner = smoothstep(0.25, 0.92, r) * 0.74;  // 四周暗下去, 視線集中在中間
+		cloud *= 1.0 - rain;
 		float shade_amt = cloud + corner - cloud * corner;
-		shade_amt = shade_amt + (1.0 - beam) * 0.1 * (1.0 - shade_amt) + smoothstep(0.62, 0.8, dapple) * 0.06;
+		shade_amt = shade_amt + ((1.0 - beam) * 0.1 * (1.0 - shade_amt) + smoothstep(0.62, 0.8, dapple) * 0.06) * (1.0 - rain);
 		float shadow = clamp(shade_amt, 0.0, 0.85) * sun;  // 不分階不加網點 (凱昀 12/12: 草地上不要有奇怪的格子)
 #ifdef LIT
 		cloudy = shadow * 0.8;  // 2.5D 有真的影子了, 四個角不用再壓那麼暗
 #else
 		both = shadow + a * (1.0 - shadow);
 		col = mix(col, vec3(0.05, 0.05, 0.13), shadow / max(both, 0.0001));
+		a = both;
+		both = rain * 0.34 + a * (1.0 - rain * 0.34);
+		col = mix(col, vec3(0.30, 0.36, 0.46), rain * 0.34 / max(both, 0.0001));
 		a = both;
 #endif
 	}
@@ -190,6 +196,7 @@ void fragment() {
 	day = mix(vec3(bright), day, 1.08) * mix(vec3(0.94, 0.98, 1.08), vec3(1.07, 1.03, 0.94), smoothstep(0.12, 0.55, bright));
 	seen = mix(seen, max(day, vec3(0.0)), sun * (1.0 - 0.3 * dusk));
 	seen *= mix(vec3(1.0), mix(air * air, air, smoothstep(0.12, 0.55, bright)), sun);  // 影子裡染得多一點
+	seen = mix(seen, mix(vec3(dot(seen, LUM)), seen, 0.65) * vec3(0.82, 0.90, 1.0), rain);  // 陰天: 顏色淡、偏冷
 	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
 	seen = mix(seen, mix(seen * vec3(0.88, 0.72, 1.00) + vec3(0.045, 0.012, 0.085), seen * vec3(1.24, 0.91, 0.60), smoothstep(0.10, 0.42, dot(seen, LUM))), dusk * (1.0 - 0.75 * dark));  // 夕陽: 照得到的地方金黃, 影子裡偏藍紫
 	float between = 4.0 * dark * (1.0 - dark);  // 太陽下山到全黑中間那幾秒 (和天剛亮時): 天空的紫紅, 不然會灰灰的
@@ -366,6 +373,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 			dawn_at = now
 	var light := phase(sim.night, sim.clock, now - dawn_at) if g.started else [0.0, 0.0, 0.0]
 	dark_now = light[0]
+	Weather.rain = Weather.rain_at(sim.map, sim.day, sim.night, sim.clock) if g.started else 0.0
 	var sun: float = (1.0 - light[0]) if g.started and Sprites.on else 0.0
 	shade.visible = light[0] > 0.0 or light[1] > 0.0 or light[2] > 0.0 or sun > 0.0
 	if mat == null or not shade.visible:
@@ -463,11 +471,12 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	tints.resize(SPLIT_LIGHTS)
 	flat.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("sun", sun)
+	mat.set_shader_parameter("rain", Weather.rain)
 	var corner2: Vector2 = g.split.cam.position + g.split.cam.offset - shade.size / 2.0 / zoom  # 2P 畫面左上角在世界的哪裡 (分割時才用)
 	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
 	if glow_mat != null:
 		sunlight.visible = sun > 0.0
-		glow_mat.set_shader_parameter("sun", sun * (AIRS[sim.map][1] if lit and AIRS.has(sim.map) else 1.0))
+		glow_mat.set_shader_parameter("sun", sun * (1.0 - Weather.rain) * (AIRS[sim.map][1] if lit and AIRS.has(sim.map) else 1.0))
 		glow_mat.set_shader_parameter("zoom", zoom)
 		glow_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 		glow_mat.set_shader_parameter("cam2", corner2)

@@ -11,6 +11,7 @@ const Game := preload("res://game.gd")
 const UI := preload("res://view/ui.gd")
 const Draw := preload("res://view/draw.gd")
 const Alive := preload("res://view/alive.gd")
+const Units := preload("res://view/units.gd")
 const Sprites := preload("res://view/sprites.gd")
 
 const MAX_FLY := 70  # 同時在飛的東西
@@ -403,11 +404,11 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			b.life = 0.2
 			for i in 3:
 				emit(GLINT, pos + Vector2(randf_range(-6, 6), randf_range(-14, -4)), Vector2(randf_range(-110, 110), randf_range(-150, -60)), 0.22, 4.0, Color("fff3c8"))
-		"爆囊":  # 爆囊蟲爆開: 一灘黃綠的濺液
+		"爆囊":  # 爆囊蟲爆開: 一灘桃紅的濺液
 			b.life = 0.4
 			for i in 8:
 				var a := TAU * i / 8.0 + randf_range(-0.2, 0.2)
-				emit(SHARD, pos, Vector2.from_angle(a) * randf_range(90, 170), randf_range(0.25, 0.4), 6.0, VENOM if i % 2 == 0 else Color("c8ff6a"))
+				emit(SHARD, pos, Vector2.from_angle(a) * randf_range(90, 170), randf_range(0.25, 0.4), 6.0, Units.DANGER if i % 2 == 0 else Units.DANGER_CORE)
 		"猛獁":  # 猛獁最後一吼 (D-054 提議中): 嘴前噴一口氣, 戰車四周的土往外掀
 			for i in 8:
 				emit(SMOKE, pos + Sprites.HORSE_AT + Vector2(30, randf_range(-14, 2)), Vector2(randf_range(90, 260), randf_range(-60, 40)), randf_range(0.4, 0.7), 14.0, DUST)
@@ -435,7 +436,7 @@ func boom(b: Ring) -> void:
 			var a := b.seed + TAU * i / 7.0
 			emit(SHARD, b.pos + Vector2.from_angle(a) * 8.0, Vector2.from_angle(a) * randf_range(110, 190) + Vector2(0, -130), randf_range(0.45, 0.65), 8.0 if i % 2 == 0 else 6.0, Color.WHITE if i % 3 == 0 else ICE)
 		return
-	var rock := Color("6b5a4a") if b.tag != "自爆蟲" else Color("ff6a3d")
+	var rock := Color("6b5a4a") if b.tag != "自爆蟲" else Units.DANGER
 	var many := 6 if b.big else 4
 	Alive.mark(b.pos, b.r, false, Time.get_ticks_msec() / 1000.0)  # 地上留一塊焦黑
 	for i in many:
@@ -982,13 +983,15 @@ func draw_glow(who: int) -> void:
 		if b.age >= 0.0 and view.grow(b.r + 80.0).has_point(b.pos) and b.tag in LIT and (b.age < b.life * 0.6 or not b.tag in ["隕石", "砲塔", "自爆蟲", "頭目"]):  # 爆炸的後半是煙, 不會發光
 			draw_ring(glow, b, now)
 	for s in flying:
-		if (s.tag == "隕石" or s.tag == "冰霜塔") and view.grow(80.0).has_point(s.from.lerp(s.to, s.age / s.life)):
+		if s.tag in ["隕石", "冰霜塔", "攻城蟲"] and view.grow(80.0).has_point(s.from.lerp(s.to, s.age / s.life)):
 			draw_fly(glow, s)
 	for s in bolts:
 		if view.grow(80.0).intersects(Rect2(s.from, s.to - s.from).abs()):
 			draw_bolt(glow, s)
 	for b in host.sim.bolts:  # 怪的酸液: 夜裡更要看得到
 		acid(glow, b.pos)
+	for w: Array in Units.warned:  # 沒開 2.5D 的夜裡: 預告圈在腳前面的那半圈
+		Units.ring(glow, w[0], w[1], true)
 	draw_bits(glow, true)
 	if cut:  # 火星和螢光: 不分割時由 view/weather.gd 的 over_night 畫
 		var dark: float = Draw.Night.dark_now
@@ -1192,7 +1195,9 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 		"攻城蟲":
 			var arc := Vector2(0, -sin(t * PI) * 70.0 - 20.0 * t)
 			dot(g, at + Vector2(0, 6), 6.0, Color(0, 0, 0, 0.25))
-			dot(g, at + arc, 8.0, Color("7a6a4a"))
+			dot(g, at + arc, 12.0, Units.DANGER_EDGE)
+			dot(g, at + arc, 10.0, Units.DANGER)
+			dot(g, at + arc, 7.0, Color("7a6a4a"))
 			dot(g, at + arc + Vector2(-2, -2), 3.0, Color("a89a72"))
 
 
@@ -1242,11 +1247,11 @@ static func spark(g: CanvasItem, at: Vector2, r: float, core: Color, halo: Color
 	px(g, at, 6.0, core)
 
 
-# 吐酸者吐出來的酸液: 深綠的邊、亮綠的身體、左上一點反光
+# 怪吐的酸液: 深色邊、桃紅、中間的亮芯
 func acid(g: CanvasItem, at: Vector2) -> void:
-	dot(g, at, 8.0, Color("35601f"))
-	dot(g, at, 6.0, Color("a4e83a"))
-	px(g, at + Vector2(-2, -2), 2.0, Color("f2ffd0"))
+	dot(g, at, 8.0, Units.DANGER_EDGE)
+	dot(g, at, 6.0, Units.DANGER)
+	dot(g, at, 2.0, Units.DANGER_CORE)
 
 
 func jag(from: Vector2, to: Vector2, seed: float, amp: float) -> void:
@@ -1394,7 +1399,7 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 				ring(g, at, b.r, Color(BLOOD, 0.5 * fade), 2.0)
 				dot(g, at, b.r, Color(0.6, 0.05, 0.12, 0.08 * fade))
 		"隕石", "砲塔", "自爆蟲":  # 爆炸: 先白一下, 火球, 往外的圈, 地上留一塊焦黑
-			var hot: Color = Color("ff5a3a") if b.tag == "自爆蟲" else (Color("9fd0ff") if b.tag == "隕石" and b.big else FIRE)
+			var hot: Color = Units.DANGER if b.tag == "自爆蟲" else (Color("9fd0ff") if b.tag == "隕石" and b.big else FIRE)
 			var r := b.r * (0.35 + 0.65 * grow)
 			if t > 0.25 and not g is Control:
 				dot(g, at, b.r * 0.7, Color(0.1, 0.07, 0.07, 0.24 * fade))
@@ -1471,8 +1476,8 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 		"鐵殼":
 			ring(g, at + Vector2(0, -8), b.r * (0.4 + 0.6 * grow), Color(1, 1, 1, 0.8 * fade), 2.0)
 		"爆囊":  # 地上一灘濺開的酸液, 慢慢褪掉
-			dot(g, at + Vector2(0, 8), b.r * (0.4 + 0.6 * grow), Color(0.45, 0.75, 0.2, 0.35 * fade), 0.5)
-			ring(g, at + Vector2(0, 8), b.r * (0.5 + 0.7 * grow), Color(Color("c8ff6a"), 0.8 * fade), 3.0, 0.5)
+			dot(g, at + Vector2(0, 8), b.r * (0.4 + 0.6 * grow), Color(Units.DANGER, 0.35 * fade), 0.5)
+			ring(g, at + Vector2(0, 8), b.r * (0.5 + 0.7 * grow), Color(Units.DANGER, 0.8 * fade), 3.0, 0.5)
 		"冰碎":  # 只有冰屑 (boom), 不畫圈
 			pass
 		"落點":  # 雷打到地上的那一下

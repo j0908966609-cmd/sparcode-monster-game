@@ -2213,6 +2213,20 @@ func check_weather() -> void:
 	check(one.size() == 4 and one.has(Vector2i(-1, -1)) and one.has(Vector2i(0, 0)), "看得到的範圍跨四塊格子就畫四塊")
 	var two: Array = W.tiles([Rect2(10, 10, 100, 100), Rect2(50, 50, 100, 100)] as Array[Rect2])
 	check(two == [Vector2i(0, 0)], "兩個畫面重疊的格子只畫一次")
+	var dice := fresh()  # 雨: 畫面自己抽哪一天
+	var before: int = dice.rng.state
+	var days := {}
+	for i in 200:
+		W.roll()
+		days[W.rain_day] = true
+	check(dice.rng.state == before and days.has(0) and days.keys().all(func(d: int) -> bool: return d == 0 or d >= 2 and d <= D.NIGHTS_TO_WIN), "有的局不下雨, 有的在第 2 天以後挑一天, 不動模擬的亂數 %s" % [days.keys()])
+	W.rain_day = 3
+	var noon := D.DAY_LEN / 2.0
+	var wet := range(0, D.NIGHTS_TO_WIN + 1).filter(func(d: int) -> bool: return W.rain_at("王國平原", d, false, noon) > 0.0)
+	check(wet == [3] and W.rain_at("黑潮沼澤", 3, false, noon) == 1.0, "一局只有那一個白天下雨 %s" % [wet])
+	check(W.rain_at("灰燼荒原", 3, false, noon) == 0.0 and W.rain_at("王國平原", 3, true, noon) == 0.0, "荒原和晚上不下雨")
+	check(W.rain_at("王國平原", 3, false, D.DAY_LEN) == 0.0 and W.rain_at("王國平原", 3, false, load("res://view/night.gd").DUSK) == 0.0, "天亮時和太陽下山時沒有雨")
+	W.rain_day = 0
 
 
 func check_sprites() -> void:
@@ -5012,6 +5026,10 @@ func check_feet() -> void:
 # 出手前的預告圈、自爆蟲越近越亮、碎片的方向
 func check_telegraphs() -> void:
 	var Units := preload("res://view/units.gd")
+	var Fx := preload("res://view/fx.gd")
+	var ours: Array = Fx.MUZZLE.values() + [Fx.VENOM, Fx.FIRE, Fx.GOLD, Fx.ICE, Fx.HEAL, Fx.BLOOD, Color("ff6a72")] + preload("res://view/draw.gd").PLAYER_COLORS  # ff6a72: 血鐮的刀光
+	var clash := ours.filter(func(c: Color) -> bool: return Vector3(c.r - Units.DANGER.r, c.g - Units.DANGER.g, c.b - Units.DANGER.b).length() < 0.25)
+	check(clash.is_empty() and Units.DANGER_CORE.get_luminance() > Units.DANGER.get_luminance() + 0.3 and Units.DANGER_EDGE.get_luminance() < Units.DANGER.get_luminance() - 0.2, "怪的攻擊的顏色不撞自己的武器、塔和玩家的顏色, 深邊和亮芯明暗分得開 %s" % [clash])
 	var Enemies := preload("res://logic/enemies.gd")
 	var s := fresh()
 	s.night = true
@@ -5047,6 +5065,9 @@ func check_telegraphs() -> void:
 
 
 func check_calm() -> void:
+	var Hud := preload("res://view/hud.gd")
+	var waves := func(calm: bool) -> Array: return range(20).map(func(i: int) -> float: return Hud.wave(i * 0.13, 9.0, calm))
+	check(waves.call(true).min() == waves.call(true).max() and waves.call(false).max() - waves.call(false).min() > 0.8, "減少閃光: 左上戰車血條和「戰車快撐不住了」固定亮度, 沒開時照常閃")
 	var fx := preload("res://view/fx.gd").new()
 	fx.add_ring(Vector2.ZERO, 60.0, Color.ORANGE, 0.5, "爆炸", 0.0)  # 砲塔的圈會晚一點才出現, 用一般的
 	var host := Game.new()

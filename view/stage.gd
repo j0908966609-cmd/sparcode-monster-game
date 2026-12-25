@@ -21,6 +21,7 @@ const GROUND := 16  # 接影子的地面
 const BRIGHT := 2  # 火把自己一層: 火在它身上, 不會擋住自己的光
 const DAY := 128  # 白天受光的板子 (DAY_BOARD)
 const PERSON := 4  # 英雄自己一層: 手上的燈不會照出自己的影子 (不然背後黑一大塊)
+const SHY := 0.8  # 怪在火光外多暗 (GLOW 的 shy)
 const BACK := 256  # 樹冠的後半 (見 cast): 提燈不看這層, 不然英雄從樹後面走過去, 光會突然從左邊跳到右邊
 
 # 地面: 每一點「照得到多少太陽」, 1 = 完全沒被擋。只用紅色那一格; 藍色留著分辨這一點是地面 (0)、板子 (1) 還是戰車和猛獁 (一半)
@@ -41,6 +42,7 @@ varying vec3 at;
 varying vec3 base;
 varying vec3 face;
 varying float wrap;  // 背光時還剩多少
+uniform float shy = 0.0;  // 怪: 天空和月亮的光少掉幾成。火光外面只剩剪影和自己發亮的地方, 走進火光才看得清楚
 vec3 keep(vec3 c) { c = clamp(c * 0.5, 0.0, 1.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 // 一盞燈照到這裡的顏色。q: 離燈多遠 (0 ～ 1)。越遠越紅、越近越白。順順地淡出去, 不分階也不加雜點 (凱昀喜歡的樣本就是這樣); 像素感來自一格一個顏色
 vec3 fire(vec3 hue, float q, float k) {
@@ -53,7 +55,7 @@ vec3 others(vec3 pos, vec3 n, float w, float rim, bool low) {
 	vec4 much = texelFetch(list, ivec2(0, 0), 0);
 	int solid = int(much.y);
 	int skip = low ? solid + int(much.z) : 0;
-	vec3 sum = mix(vec3(0.15, 0.20, 0.36), vec3(0.16, 0.215, 0.38), clamp(n.y, 0.0, 1.0));  // 夜空的藍: 朝上的面亮一點
+	vec3 sum = mix(vec3(0.15, 0.20, 0.36), vec3(0.16, 0.215, 0.38), clamp(n.y, 0.0, 1.0)) * (1.0 - shy);  // 夜空的藍: 朝上的面亮一點
 	for (int i = skip; i < int(much.x); i++) {
 		vec4 spot = texelFetch(list, ivec2(i + 1, 0), 0);
 		vec3 to = spot.xyz - pos;
@@ -66,6 +68,16 @@ vec3 others(vec3 pos, vec3 n, float w, float rim, bool low) {
 	}
 	return sum;
 }
+// 這裡離火光多近 0～1 (不管面朝哪邊、有沒有被擋)
+float close_to(vec3 pos) {
+	float sum = 0.0;
+	for (int i = 0; i < int(texelFetch(list, ivec2(0, 0), 0).x); i++) {
+		vec4 spot = texelFetch(list, ivec2(i + 1, 0), 0);
+		float q = min(length(spot.xyz - pos) / spot.w, 1.0);
+		sum += (1.0 - q * q) * (1.0 - q * q) * texelFetch(list, ivec2(i + 1, 1), 0).a;
+	}
+	return smoothstep(0.15, 0.7, sum);
+}
 """
 # 地上的小東西 (經驗、養分) 夜裡自己的一點光: 一片貼在地上的光斑, 加進「照到什麼顏色的光」裡, 樹擋得住
 const SHEEN := """
@@ -73,7 +85,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 void fragment() {
 	float d = distance(UV, vec2(0.5)) * 2.0;
-	float f = max(1.0 - d * d, 0.0);
+	float f = COLOR.a > 0.5 ? max(1.0 - d * d, 0.0) : step(d, 1.0);  // a = 0: 整片一樣亮 (怪出手前的預告圈)
 	ALBEDO = pow(COLOR.rgb * f * f * 0.5, vec3(2.2));
 }
 """
@@ -81,7 +93,7 @@ const GLOW_LIGHT := """
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {  // 月光
 		float s = floor(clamp(dot(face, vec3(0.33, 0.74, 0.58)) * 0.7 + 0.3, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
-		DIFFUSE_LIGHT += keep(base + vec3(0.145, 0.21, 0.31) * s);
+		DIFFUSE_LIGHT += keep(base + vec3(0.145, 0.21, 0.31) * s * (1.0 - shy));
 	} else {
 		float q = pow(max(1.0 - sqrt(clamp(ATTENUATION, 0.0, 1.0)), 0.0), 0.25);  // 燈的衰減是 (1 - q^4)^2 (下面 omni_attenuation = 0), 倒推回離燈多遠; 被擋住 = 最遠
 		DIFFUSE_LIGHT += keep(fire(pow(LIGHT_COLOR / PI, vec3(0.4545)), q, facing(face, wrap, normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz))));
@@ -116,6 +128,7 @@ vec3 relief(vec2 uv, vec2 d, vec2 near) {
 # COLOR.a = 0 是自己會發光的 (火焰、血條)
 const GLOW_BOARD := RELIEF + """
 uniform float top = 1.7;  // 火焰多亮
+varying float near_fire;
 uniform float lift = 0.0;  // 英雄加亮一點: 圖小又是深色, 夜裡要找得到自己
 uniform float gem = 0.0;  // 怪身上的水晶、斑紋、囊夜裡自己發亮 (多亮), 不閃
 uniform bool sacs = false;  // 橘色的也亮 (自爆蟲、母巢的囊); 別的怪橘色是角和皮
@@ -131,6 +144,7 @@ void vertex() {
 	self = 1.0 - COLOR.a;
 	lean = COLOR.r;
 	at = VERTEX;
+	near_fire = shy > 0.0 ? close_to(at) : 0.0;  // 四個角各算一次就夠, 不用每一格算
 	VERTEX += vec3(0.0, 0.11, 0.11);  // 往鏡頭靠一點 (畫面上位置不變): 不會被自己的影子蓋到
 }
 void fragment() {
@@ -142,8 +156,9 @@ void fragment() {
 	face = relief(uv, d, n1);
 	wrap = 0.26;
 	ALBEDO = vec3(1.0);
-	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06) + lift;
-	base += vec3(0.20, 0.27, 0.40) * step(0.5, dot(n1, vec2(0.45, 0.9)));  // 月光勾出上面和右邊的輪廓: 黑的怪在暗處也看得到
+	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06) * (1.0 - shy) + lift;
+	base += shy * near_fire * vec3(0.46, 0.38, 0.36);  // 走進火光: 背光的那面也看得清楚是哪一種怪
+	base += vec3(0.20, 0.27, 0.40) * (1.0 + 7.0 * shy) * step(0.5, dot(n1, vec2(0.45, 0.9)));  // 月光勾出上面和右邊的輪廓: 黑的怪在暗處也看得到
 	if (gem > 0.0) {
 		vec3 near = gem_at(UV + vec2(d.x, 0.0)) + gem_at(UV - vec2(d.x, 0.0)) + gem_at(UV + vec2(0.0, d.y)) + gem_at(UV - vec2(0.0, d.y));
 		vec3 own = gem_at(UV);
@@ -669,6 +684,7 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		var sheet := str(Sprites.textures.find_key(tex))
 		if sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss"):
 			b.lit.material_override.set_shader_parameter("gem", 1.3)
+			b.lit.material_override.set_shader_parameter("shy", SHY)
 			b.lit.material_override.set_shader_parameter("sacs", sheet in ["v2_enemy_bomber", "v2_boss_broodmother"])
 		b.lit.material_override.set_shader_parameter("list", light_list)
 		b.lit.layers = LIT
@@ -751,9 +767,9 @@ func shine(rect: Rect2) -> void:
 
 
 # 所有板子和燈都放好以後: 送進 3D。dark: 現在多暗; day: 白天過了多少 (0～1)
-# 地上一個小東西自己的光, wide = 光斑多寬
-func sheen(at: Vector2, wide: float, color: Color) -> void:
-	if sheen_n >= SHEENS:
+# 地上一個小東西自己的光, wide = 光斑多寬; tall > 0: 整片一樣亮的橢圓, 多高 (最後幾格留給它)
+func sheen(at: Vector2, wide: float, color: Color, tall := 0.0) -> void:
+	if sheen_n >= (SHEENS if tall > 0.0 else SHEENS - 20):
 		return
 	var p := place(at, 1.0)
 	var k := sheen_n * 16
@@ -761,16 +777,16 @@ func sheen(at: Vector2, wide: float, color: Color) -> void:
 	sheen_data[k + 3] = p.x
 	sheen_data[k + 5] = 1.0
 	sheen_data[k + 7] = p.y
-	sheen_data[k + 10] = wide
+	sheen_data[k + 10] = tall if tall > 0.0 else wide
 	sheen_data[k + 11] = p.z
 	sheen_data[k + 12] = color.r
 	sheen_data[k + 13] = color.g
 	sheen_data[k + 14] = color.b
-	sheen_data[k + 15] = 1.0
+	sheen_data[k + 15] = 0.0 if tall > 0.0 else 1.0
 	sheen_n += 1
 
 
-func finish(dark: float, day: float) -> void:
+func finish(dark: float, day: float, sunny := 1.0) -> void:  # sunny: 下雨時影子變淡
 	sheens.visible = sheen_n > 0
 	if sheen_n > 0:
 		sheens.multimesh.buffer = sheen_data
@@ -843,7 +859,7 @@ func finish(dark: float, day: float) -> void:
 		eye.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dark < 1.0 else SubViewport.UPDATE_DISABLED
 		eye.ink.render_target_update_mode = eye.view.render_target_update_mode
 		for t: TextureRect in [eye.face, eye.coat]:
-			(t.material as ShaderMaterial).set_shader_parameter("fade", 1.0 - dark)
+			(t.material as ShaderMaterial).set_shader_parameter("fade", (1.0 - dark) * sunny)
 		if eye.wet:
 			var spots2 := PackedVector3Array()
 			for i in 8:

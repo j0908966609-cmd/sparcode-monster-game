@@ -394,6 +394,18 @@ func light_checks() -> void:
 			eye.look(Vector2.ZERO, Vector2(1280, 800), zoom)
 			return eye.view.size.x)
 		check(sizes[1] == sizes[0] and sizes[2] == sizes[0] and sizes[3] < sizes[0] and sizes[4] == sizes[3], "2.5D: 鏡頭在換圖的分界來回時不會一直重開 (%s)" % [sizes])
+	if g.stage != null and g.stage.awake:  # 夜裡火光外面只剩剪影的只有怪
+		var bug := Sim.Enemy.new()
+		bug.kind = "爬行者"
+		bug.pos = s.hero + Vector2(80, 0)
+		s.enemies.append(bug)
+		await frames(3)
+		var sheets: Dictionary = load("res://view/sprites.gd").textures
+		var shy := func(sheet: String) -> bool:
+			return g.stage.batches[sheets[sheet]].lit.material_override.get_shader_parameter("shy") == g.stage.SHY
+		var others: Array = sheets.keys().filter(func(id: String) -> bool: return g.stage.batches.has(sheets[id]) and not id.begins_with("v2_enemy") and not id.begins_with("v2_boss"))
+		check(shy.call(load("res://view/sprites.gd").ENEMIES["爬行者"].sheet) and not others.is_empty() and not others.any(shy), "2.5D 的夜晚: 火光外只剩剪影的只有怪 (別的 %d 種照舊)" % others.size())
+		s.enemies.erase(bug)
 	if g.stage != null and g.stage.awake:  # 2.5D 開著 (有畫面時才會): 燈在 view/stage.gd
 		lit = 0
 		for c: Dictionary in s.crystals:

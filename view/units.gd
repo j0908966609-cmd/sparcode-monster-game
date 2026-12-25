@@ -41,9 +41,12 @@ const MOVES := {
 }
 const WINDUP := 0.6  # 出手前幾秒開始預告
 const WINDUP_KINDS := ["攻城蟲", "深淵母巢", "酸霧女王"]  # 腳下的圈從小長到滿, 長滿就出手
-const WINDUP_COLOR := Color("ff4a5e")
-const ROUTE := Color("ff4a5e")  # 會傷人的路線 (和 #398 出手前的圈同一個紅)
-const ROUTE_RIM := Color(0.16, 0.02, 0.06, 0.8)
+# 怪的攻擊 (酸液、丟的石頭、預告圈、快爆的蟲) 都用這一套: 亮桃紅, 外面一格深色邊, 裡面有亮芯。自己的武器和塔不要用這個顏色
+const DANGER := Color("ff2f92")
+const DANGER_EDGE := Color("3a0626")
+const DANGER_CORE := Color("ffe6f3")
+const ROUTE := DANGER  # 會傷人的路線
+const ROUTE_RIM := DANGER_EDGE
 const ROUTE_FEET := Vector2(0, 16)  # 路線畫在英雄腳底的高度: 腳踩在外面就真的撞不到
 const WALK := {"hop": 1.0, "pace": 1.0, "sway": 0.0}  # 表裡沒有的怪
 
@@ -86,6 +89,7 @@ static func begin(time: float) -> void:
 	npc_n = 0
 	walked = walked_now
 	walked_now = {}
+	warned.clear()
 
 
 # 這個 key 走了多遠、這一幀有沒有在走: [距離, 有沒有動]。start: 第一次看到時從哪個相位開始 (每隻錯開)
@@ -130,25 +134,26 @@ static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> vo
 	g.draw_texture(tex, (at - Vector2(r)).round(), color)
 
 
-# 出手前的圈: 一格 2×2 的像素橢圓, 邊亮、中間淡。r: 橫的和直的各幾格
+# 出手前的圈: 一格 2×2 的像素橢圓, 由外往內: 深色邊、亮芯、桃紅、中間淡。r: 橫的和直的各幾格; front: 只畫前半圈 (腳的前面)
 static var rings := {}
+static var warned: Array = []  # 這一幀畫了哪些預告圈 [位置, 幾格]: 關掉 2.5D 的夜裡在夜色上面再畫一次 (view/fx.gd 的 draw_glow)
 
 
-static func ring(g: Game, at: Vector2, r: Vector2i, color: Color) -> void:
+static func ring(g: CanvasItem, at: Vector2, r: Vector2i, front := false) -> void:
 	if r.x < 2 or r.y < 2:
 		return
 	var tex: Texture2D = rings.get(r)
 	if tex == null:
 		var img := Image.create(r.x * 2, r.y * 2, false, Image.FORMAT_RGBA8)
-		var inside := func(x: int, y: int) -> bool: return ((x + 0.5 - r.x) / r.x) ** 2 + ((y + 0.5 - r.y) / r.y) ** 2 <= 1.0
+		var inside := func(x: int, y: int, k: int) -> bool: return r.y > k and ((x + 0.5 - r.x) / (r.x - k)) ** 2 + ((y + 0.5 - r.y) / (r.y - k)) ** 2 <= 1.0
 		for y in r.y * 2:
 			for x in r.x * 2:
-				if inside.call(x, y):
-					var edge: bool = not (inside.call(x - 1, y) and inside.call(x + 1, y) and inside.call(x, y - 1) and inside.call(x, y + 1))
-					img.set_pixel(x, y, Color(1, 1, 1, 1.0 if edge else 0.45))
+				if inside.call(x, y, 0):
+					img.set_pixel(x, y, Color(DANGER, 0.5) if inside.call(x, y, 3) else DANGER if inside.call(x, y, 2) else DANGER_CORE if inside.call(x, y, 1) else DANGER_EDGE)
 		tex = Sprites.crisp(ImageTexture.create_from_image(img))
 		rings[r] = tex
-	g.draw_texture_rect(tex, Rect2((at / 2.0).round() * 2.0 - Vector2(r) * 2.0, Vector2(r) * 4.0), false, color)
+	var cut := Vector2(0, r.y) if front else Vector2.ZERO
+	g.draw_texture_rect_region(tex, Rect2((at / 2.0).round() * 2.0 - Vector2(r) * 2.0 + cut * 2.0, (Vector2(r) * 2.0 - cut) * 2.0), Rect2(cut, Vector2(r) * 2.0 - cut))
 
 
 # 牠快出手了嗎: 0 = 還沒, 1 = 長滿、這一刻出手 (咬車的名額滿了就停在 1 等)。照 logic/enemies.gd move() 什麼時候會倒數
@@ -161,7 +166,12 @@ static func windup(sim: Sim, e: Sim.Enemy, goal: Vector2) -> float:
 
 
 static func windup_ring(g: Game, feet: Vector2, size: float, k: float) -> void:
-	ring(g, feet, Vector2i((Vector2(size * 1.2, size * 0.5) * k).round()), WINDUP_COLOR.lightened(0.45 * dark))  # 夜色會把顏色壓暗: 夜裡先調亮
+	var r := Vector2i((Vector2(size * 1.2, size * 0.5) * k).round())
+	ring(g, feet, r)
+	if Draw.Stage.live != null:
+		g.stage.sheen(feet, r.x * 4.0, Color(1.0, 0.7, 0.72), r.y * 4.0)  # 夜裡圈的範圍照得和白天一樣亮
+	else:
+		warned.append([feet, r])
 
 
 # 每種怪畫的時候要查的東西, 第一次遇到時查好存起來 (每隻怪每幀都查好幾張表太花時間)
@@ -415,13 +425,13 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 				h = px * (1.0 - 0.06 * maxf(0.0, cos(step * 2.0)))  # 落地時壓一下
 		"竊食蟲":
 			feet.x += sin(step * (2.0 if e.loot > 0 else 1.0)) * l.sway
-		"爆囊蟲":  # 鼓鼓的囊一脹一縮; 血越少脹得越快、越綠 (快爆了)
+		"爆囊蟲":  # 鼓鼓的囊一脹一縮; 血越少脹得越快, 腳下越紅 (快爆了)
 			var hurt := 1.0 - e.hp / e.max_hp
 			if not still:
 				var pump := sin(now * (3.0 + 9.0 * hurt) + born * 5.0) * (0.05 + 0.07 * hurt)
 				w = pw * (1.0 + pump)
 				h = px * (1.0 + pump)
-			oval(g, feet, size * (1.4 + 0.5 * hurt), size * 0.6, Color(0.6, 0.95, 0.3, 0.1 + 0.2 * hurt))
+			oval(g, feet, size * (1.4 + 0.5 * hurt), size * 0.6, Color(DANGER, 0.12 + 0.28 * hurt))
 		"攻城蟲":
 			if e.cd > D.SIEGE_EVERY - 0.2 and not still:  # 剛丟出石頭: 往後一縮
 				w = pw * 1.12
@@ -490,7 +500,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	elif e.slow > 0.0 or e.freeze > 0.0:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
 		stamp(g, img, feet, w, h, flip, ICE, true, show, f)
 	elif kind == "自爆蟲":
-		stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75 * fuse(sim, p, goal, l.size)), true, show, f)  # 快爆了: 越近越亮, 不閃
+		stamp(g, img, feet, w, h, flip, Color(DANGER.lightened(0.25), 0.75 * fuse(sim, p, goal, l.size)), true, show, f)  # 快爆了: 越近越亮, 不閃
 	elif calm and e.flash > 0.0:  # 減少閃光: 排在最後, 才不會和冰、自爆蟲的亮光換來換去
 		stamp(g, img, feet, w, h, flip, FLASH_CALM, true, show, f)
 	if under > 0.0:
