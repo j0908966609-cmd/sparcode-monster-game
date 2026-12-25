@@ -8,6 +8,7 @@ const Terrain := preload("res://logic/terrain.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Units := preload("res://view/units.gd")
 const Weather := preload("res://view/weather.gd")
+const Camp := preload("res://view/camp.gd")
 
 const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一點、照在地上壓扁 (BEAST_FLAT)、顏色淡一點  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
@@ -372,6 +373,8 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		if not sim.night:
 			dawn_at = now
 	var light := phase(sim.night, sim.clock, now - dawn_at) if g.started else [0.0, 0.0, 0.0]
+	if Camp.seated():  # 選路前扎營: 天色退回快天亮的時候, 火光才看得見
+		light = [Camp.DARK, 0.0, 0.0]
 	dark_now = light[0]
 	Weather.rain = Weather.rain_at(sim.map, sim.day, sim.night, sim.clock) if g.started else 0.0
 	var sun: float = (1.0 - light[0]) if g.started and Sprites.on else 0.0
@@ -412,6 +415,13 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 				side.append(tag)
 				tints.append(vec(BEAST_TINT if j == 0 else HERO_TINT))
 				flat.append(BEAST_FLAT if j == 0 else 1.0)
+		if Camp.seated() and Camp.stage != "out":  # 扎營的營火
+			at.append(to_screen * (Camp.fire - Vector2(0, 20)))
+			reach.append(210.0 * zoom)
+			power.append(0.9)
+			side.append(tag)
+			tints.append(Vector3(1.0, 0.72, 0.42))
+			flat.append(1.0)
 		for p: Vector2 in Units.route_lights(sim):  # 角獸王要衝的路線自己發紅光: 頭目只在晚上來, 路線不能被夜色蓋掉
 			var spot: Vector2 = to_screen * p
 			if at.size() < room and area.grow(ROUTE_LIGHT * zoom).has_point(spot):
