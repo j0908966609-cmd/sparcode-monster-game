@@ -34,6 +34,9 @@ const MOVES := {
 	"鑽地蟲": {"hop": 0.5, "pace": 1.0, "sway": 2.0},
 	"攻城蟲": {"hop": 0.7, "pace": 0.8, "sway": 0.0},
 }
+const WINDUP := 0.6  # 出手前幾秒開始預告
+const WINDUP_KINDS := ["攻城蟲", "深淵母巢", "酸霧女王"]  # 腳下的圈從小長到滿, 長滿就出手
+const WINDUP_COLOR := Color("ff4a5e")
 const WALK := {"hop": 1.0, "pace": 1.0, "sway": 0.0}  # 表裡沒有的怪
 
 static var now := 0.0
@@ -115,6 +118,40 @@ static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> vo
 		tex = Sprites.crisp(ImageTexture.create_from_image(img))
 		ovals[r] = tex
 	g.draw_texture(tex, (at - Vector2(r)).round(), color)
+
+
+# 出手前的圈: 一格 2×2 的像素橢圓, 邊亮、中間淡。r: 橫的和直的各幾格
+static var rings := {}
+
+
+static func ring(g: Game, at: Vector2, r: Vector2i, color: Color) -> void:
+	if r.x < 2 or r.y < 2:
+		return
+	var tex: Texture2D = rings.get(r)
+	if tex == null:
+		var img := Image.create(r.x * 2, r.y * 2, false, Image.FORMAT_RGBA8)
+		var inside := func(x: int, y: int) -> bool: return ((x + 0.5 - r.x) / r.x) ** 2 + ((y + 0.5 - r.y) / r.y) ** 2 <= 1.0
+		for y in r.y * 2:
+			for x in r.x * 2:
+				if inside.call(x, y):
+					var edge: bool = not (inside.call(x - 1, y) and inside.call(x + 1, y) and inside.call(x, y - 1) and inside.call(x, y + 1))
+					img.set_pixel(x, y, Color(1, 1, 1, 1.0 if edge else 0.45))
+		tex = Sprites.crisp(ImageTexture.create_from_image(img))
+		rings[r] = tex
+	g.draw_texture_rect(tex, Rect2((at / 2.0).round() * 2.0 - Vector2(r) * 2.0, Vector2(r) * 4.0), false, color)
+
+
+# 牠快出手了嗎: 0 = 還沒, 1 = 長滿、這一刻出手 (咬車的名額滿了就停在 1 等)。照 logic/enemies.gd move() 什麼時候會倒數
+static func windup(sim: Sim, e: Sim.Enemy, goal: Vector2) -> float:
+	if not e.awake and not sim.night:
+		return 0.0
+	if e.kind == "攻城蟲" and (goal != sim.beast or e.pos.distance_to(sim.beast) >= D.SIEGE_RANGE):
+		return 0.0  # 還沒走到丟得到的地方: 倒數停著
+	return clampf(1.0 - e.cd / WINDUP, 0.0, 1.0)
+
+
+static func windup_ring(g: Game, feet: Vector2, size: float, k: float) -> void:
+	ring(g, feet, Vector2i((Vector2(size * 1.2, size * 0.5) * k).round()), WINDUP_COLOR.lightened(0.45 * dark))  # 夜色會把顏色壓暗: 夜裡先調亮
 
 
 # 每種怪畫的時候要查的東西, 第一次遇到時查好存起來 (每隻怪每幀都查好幾張表太花時間)
@@ -238,6 +275,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
 		h = px * (1.0 + 0.04 * sin(now * 2.5 + born * 9.0))
+	var wind := windup(sim, e, goal) if kind in WINDUP_KINDS else 0.0
 	match kind:
 		"爬行者":  # 最常見的放最前面
 			feet.x += sin(step * 2.3) * l.sway
@@ -289,6 +327,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			if e.cd > D.SIEGE_EVERY - 0.2 and not still:  # 剛丟出石頭: 往後一縮
 				w = pw * 1.12
 				h = px * 0.88
+			feet.x += ceilf(wind * 2.0) * (2.0 if flip else -2.0)  # 快丟了: 整隻往後退 2 格像素
 		_:
 			if boss and not still:
 				var breath := sin(now * 2.2) * 0.03  # 頭目: 慢慢地呼吸
@@ -296,6 +335,8 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 				h = px * (1.0 + breath)
 				lift *= 0.6
 				oval(g, feet, size * 2.1, size * 0.8, Color(0.8, 0.05, 0.1, 0.3 + 0.12 * sin(now * 3.0)))  # 腳下一圈暗紅
+	if wind > 0.0:
+		windup_ring(g, p + Vector2(0, px * 0.5), size, wind)
 	if still:
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
 	var age := now - born
@@ -370,6 +411,8 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	var age := now - born
 	color.a = clampf(age / RISE, 0.0, 1.0)  # 剛出現: 淡入
 	oval(g, p + Vector2(0, size), size, size * 0.35, Color(0, 0, 0, 0.25 * color.a))
+	if kind in WINDUP_KINDS:
+		windup_ring(g, p + Vector2(0, size), size, windup(g.sim, e, heading(g.sim, e, look(kind).chase)))
 	if e.freeze <= 0.0:
 		p.y -= (10.0 + sin(now * 5.0 + born * 7.0) * 4.0) if kind == "飛蝠" else absf(sin(p.x * 0.2 + p.y * 0.13)) * 3.0
 	if kind == D.BOSS or kind == D.BOSS_MINION:  # 頭上的角
