@@ -4541,6 +4541,13 @@ func rush_tests() -> void:
 	check(king.rush_dir == aimed, "角獸王: 路線畫好就固定, 不會跟著人轉")
 	until_rush(s, king, 0, Vector2.DOWN)
 	check(s.hero_hp == hp and king.pos.x < s.hero.x, "角獸王: 看到路線往旁邊走就躲得掉 (血 %.0f → %.0f)" % [hp, s.hero_hp])
+	# 站在戰車上的人不會被撞到 (D-055)
+	s = rush_sim()
+	s.hero = s.beast + D.WAGON_BODY[0].get_center() - Deck.FEET
+	king = add(s, D.BOSS, s.hero + Vector2(100, 0))
+	hp = s.hero_hp
+	Enemies.trample(s, king, 500.0)
+	check(s.hero_hp == hp and king.rush_hit.is_empty(), "角獸王: 站在戰車上的人不會被撞到")
 	# 撞戰車: 停在車外、扣 40、暈 1.5 秒
 	s = rush_sim()
 	king = add(s, D.BOSS, s.beast + Vector2(100, 400))
