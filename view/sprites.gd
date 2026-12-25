@@ -22,7 +22,7 @@ const SHEETS := {
 	"cart": "res://assets/beast/cart.png",  # D-029 提議中: 戰車前面的馬車
 	"field": "res://assets/field/field.png",  # 野外的石頭、車上堆的木頭和石塊: 自己畫的 (assets/field/make_field.py)
 	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd); 下面 Lv 圖不見時才用
-	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): PixelLab 生成, 304×128 (來源見 docs/素材來源.md)
+	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): 和 2.5D 同一個模型 (assets/voxel/make_voxel.py)
 	"wagon2": "res://assets/beast/wagon_lv2.png",
 	"wagon3": "res://assets/beast/wagon_lv3.png",
 	"wagon4": "res://assets/beast/wagon_lv4.png",
@@ -333,10 +333,9 @@ const SHEETS := {
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
-# Lv1～Lv5 戰車圖左上角離巨獸位置多遠 (放大 1.5 倍後)。五張圖一樣高 (128)、寬 168～304, 車尾和底部對齊在圖的左下;
-# 車頭的拉桿都對到同一處接馬車 (CART_AT), 所以小車往後短。塔位和車身跟著每一級 (data.gd 的 WAGON_SLOTS、WAGON_BODY)
-const WAGON_LV_AT: Array[Vector2] = [Vector2(14, -76), Vector2(-34, -76), Vector2(-82, -76), Vector2(-130, -76), Vector2(-192, -76)]
-const WAGON_LV_SCALE := 1.5  # Lv5 放大後和舊戰車一樣寬 (456); 每一級都用同一個倍數, 大小差別才看得出來
+# Lv1～Lv5 戰車圖左上角離巨獸位置多遠: make_voxel.py 印的「平面圖左上角」乘 2, 再往下 Actor.GROUND。車頭都對到同一處, 小車往後短
+const WAGON_LV_AT: Array[Vector2] = [Vector2(78, -100), Vector2(14, -102), Vector2(-46, -104), Vector2(-114, -106), Vector2(-206, -108)]
+const WAGON_LV_SCALE := 2.0
 
 const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
 	"獵人": {"sheet": "v2_hero_hunter", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
@@ -805,7 +804,7 @@ static var unbaked := {}
 # 凱昀 12/23: 畫面上每一格像素要一樣粗 (PIXEL; V2、Gemini、地面都是 2)。戰車 Lv1～Lv5 (PixelLab) 一格只有 1.5,
 # 馬車和馬 (素材包放大 3 倍) 一格 3 -> 載入時換成一格 2 的圖, 畫面上的大小不變 (原圖不動, 無頭模式拿不到圖就照原圖畫)
 const PIXEL := 2.0
-const REGRID := {"cart": 3.0, "wagon1": 1.5, "wagon2": 1.5, "wagon3": 1.5, "wagon4": 1.5, "wagon5": 1.5}  # 圖 -> 原本畫的倍數
+const REGRID := {"cart": 3.0}  # 圖 -> 原本畫的倍數
 static var regridded := {}  # 換好的圖 -> 現在畫的倍數 (PIXEL)
 
 
@@ -928,7 +927,7 @@ static func setup() -> void:
 static func wagon(lv: int) -> Array:
 	var tex := sheet("wagon%d" % clampi(lv, 1, 5))
 	if tex != null:
-		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], scale_of("wagon%d" % clampi(lv, 1, 5))]
+		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], WAGON_LV_SCALE]
 	tex = sheet("wagon")
 	return [tex, WAGON_AT, float(WAGON_SCALE)] if tex != null else []
 

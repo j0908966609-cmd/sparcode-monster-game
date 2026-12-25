@@ -191,8 +191,8 @@ static func lamps(g: Game) -> void:
 	var sim := g.sim
 	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
 	for x: float in [body.position.x + 2.0, body.end.x - 10.0]:  # 前面兩根角柱上的火把 (view/beast.gd 畫)
-		g.stage.lamp(sim.beast + Vector2(x, 108.0), 150.0, 350.0, 1.3, FLAME, false, true)
-	for spot: Vector2 in [Vector2(253, 124), Vector2(253, 20)].slice(0, 2 if sim.wagon_lv > 0 else 1):  # 車頭的油燈 (模型上有)
+		g.stage.lamp(sim.beast + Vector2(x, 108.0 - D.WAGON_TRIM[sim.wagon_lv]), 150.0, 350.0, 1.3, FLAME, false, true)
+	for spot: Vector2 in [Vector2(253, 124.0 - D.WAGON_TRIM[sim.wagon_lv]), Vector2(253, 20)].slice(0, 2 if sim.wagon_lv > 0 else 1):  # 車頭的油燈 (模型上有)
 		g.stage.lamp(sim.beast + spot, 80.0, 150.0, 0.8, Color(1.0, 0.78, 0.5))
 		g.stage.flame(sim.beast + spot + Vector2(0, -80), 26.0, FLAME)
 	for who in sim.party():

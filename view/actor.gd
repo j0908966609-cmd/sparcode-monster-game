@@ -3,6 +3,7 @@ extends RefCounted
 # 另外開一張跟著戰車走的小畫面把它們畫出來, 再像一張圖一樣貼進 2D (view/beast.gd): 模型和鏡頭的位置永遠一樣, 像素不會閃。
 # 只換畫面: 塔位、車身、碰撞照 data.gd, 一格都沒動
 
+const D := preload("res://data.gd")
 const MODELS := preload("res://assets/voxel/models.res")
 const TEX := {
 	"mammoth": [preload("res://assets/voxel/mammoth.png"), preload("res://assets/voxel/mammoth_n.png")],
@@ -240,7 +241,7 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 	for i in wheels.size():
 		var w := wheels[i]
 		if i < spots.size():
-			w.put("wheel", posmod(floori(at.x / SPOKE), 6), origin, Vector3(spots[i], 0, WHEEL_Z), dark)
+			w.put("wheel", posmod(floori(at.x / SPOKE), 6), origin, Vector3(spots[i], 0, WHEEL_Z - D.WAGON_TRIM[lv] / PX), dark)
 		else:
 			for n: MeshInstance3D in [w.node, w.shade, w.twin, w.lit, w.mask]:
 				n.visible = false
