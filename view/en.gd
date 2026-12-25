@@ -220,6 +220,7 @@ const WORDS := {
 	"第一次出征": "First Expedition",
 	"出城打一局": "Leave the city for a run",
 	"天亮了": "Daybreak",
+	"紮營休息": "Making camp",
 	"撐過 5 個夜晚過關一次": "Survive 5 nights and win once",
 	"屠獸者": "Beast Slayer",
 	"打倒任何一隻頭目": "Defeat any boss",
