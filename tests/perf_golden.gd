@@ -33,6 +33,8 @@ const CASES := {
 	"四人白天": {"seed": 17, "day": 2, "steps": 400, "dt": 0.05, "mates": 3, "npc": true, "weapons": {"飛刀": 3, "血鐮": 2}},
 	"母巢頭目": {"seed": 18, "day": 5, "night": true, "steps": 200, "dt": 1.0 / 60.0, "fill": 200, "boss": "深淵母巢", "threat": 1, "power": 8.0,
 		"weapons": {"落雷": 5, "連鎖閃電": 4, "迴旋鏢": 3, "聖光": 3}, "towers": [["雷塔", 3], ["冰霜塔", 3], ["箭塔", 3]]},
+	"角獸王頭目兩人": {"seed": 20, "day": 5, "night": true, "steps": 400, "dt": 0.05, "fill": 60, "boss": "角獸王", "mates": 1, "power": 6.0,
+		"weapons": {"飛刀": 5, "火環": 4}, "towers": [["箭塔", 3], ["冰霜塔", 3]]},
 	"女王頭目兩人": {"seed": 19, "day": 5, "night": true, "steps": 200, "dt": 1.0 / 60.0, "fill": 200, "boss": "酸霧女王", "mates": 1, "power": 6.0,
 		"weapons": {"飛刀": 5, "毒池": 5, "隕石": 5}, "evolved": true, "towers": [["砲塔", 3], ["毒霧塔", 3]]},
 }
@@ -47,6 +49,7 @@ const GOLDEN := {
 	"四人第4晚": "40268168846ad1bb4e0ac9d8e01f6228 254隻 殺768 Lv20",
 	"四人白天": "65fea5c711aebbbf43f03c6d5c9c68c5 13隻 殺13 Lv2",
 	"母巢頭目": "58c1a71027e8a5a5b16d4e3cc7f34f9d 274隻 殺6 Lv1",
+	"角獸王頭目兩人": "c71017b021dfe306240e8741d96f09c1 247隻 殺37 Lv4",
 	"女王頭目兩人": "3375be34a3111c3c7bfd4f7841b1b0c3 244隻 殺62 Lv4",
 }
 

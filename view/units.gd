@@ -187,16 +187,34 @@ static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 # 角獸王要衝的路線: 預告時從腳下往前長, 長滿就衝, 衝完才收掉。寬度就是真的會撞到人的寬度
 static func routes(g: Game) -> void:
 	for e in g.sim.enemies:
-		if e.rush != Enemies.WINDUP and e.rush != Enemies.RUSH:
-			continue
-		var reach := look(e.kind).size + Enemies.TOUCH
-		var k := 1.0 - e.rush_t / e.rush_warn if e.rush == Enemies.WINDUP else 1.0
-		route(g, e.rush_from + ROUTE_FEET, e.rush_dir, (e.rush_len + reach) * k, reach)
+		var far := route_now(e)
+		if far > 0.0:
+			route(g, e.rush_from + ROUTE_FEET, e.rush_dir, far, look(e.kind).size + Enemies.TOUCH)
+
+
+# 路線現在長到多遠 (0 = 沒有路線)
+static func route_now(e: Sim.Enemy) -> float:
+	if e.rush != Enemies.WINDUP and e.rush != Enemies.RUSH:
+		return 0.0
+	var k := 1.0 - e.rush_t / e.rush_warn if e.rush == Enemies.WINDUP else 1.0
+	return (e.rush_len + look(e.kind).size + Enemies.TOUCH) * k
+
+
+# 夜裡路線上每隔一段一盞紅光的位置
+static func route_lights(sim: Sim) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for e in sim.enemies:
+		var far := route_now(e)
+		var d := 60.0
+		while d < far:
+			out.append(e.rush_from + ROUTE_FEET + e.rush_dir * d)
+			d += 120.0
+	return out
 
 
 # 一條斜的路, 一排一排畫在 2×2 的格子上: 外面一格深色, 往內兩格亮邊, 中間淡淡一層
 static func route(g: Game, from: Vector2, dir: Vector2, length: float, half: float) -> void:
-	var color := ROUTE.lightened(0.45 * dark)  # 夜色會把顏色壓暗: 夜裡先調亮
+	var color := ROUTE.lightened(0.15 * dark)  # 夜裡靠紅光照亮 (view/night.gd), 這裡只調亮一點
 	var layers: Array[PackedVector2Array] = []
 	for inset: float in [-2.0, 0.0, 4.0]:
 		var side := dir.orthogonal() * (half - inset)

@@ -115,6 +115,15 @@ const BROOD_EVERY := 5.0  # 深淵母巢幾秒生一次小怪
 const BROOD_COUNT := 4
 const RING_EVERY := 3.5  # 酸霧女王幾秒放一圈酸液
 const RING_BOLTS := 12
+# 角獸王的衝撞 (D-059 提議中): 停下預告、直直衝出去, 撞到戰車會暈
+const RUSH_EVERY := 6.0  # 每幾秒衝一次 (從預告開始算)
+const RUSH_WARN := 0.9  # 預告幾秒
+const RUSH_WARN_HALF := 0.6  # 血剩一半後的預告, 而且連衝兩次
+const RUSH_LEN := 420.0  # 一次衝多遠; 目標在這麼遠以內才衝, 不會從畫面外衝進來
+const RUSH_MIN := 60.0  # 離車身比這近就不衝 (貼著戰車時照舊咬): 路線太短, 地上看不到
+const RUSH_SPEED := 460.0
+const RUSH_WAGON := 40.0  # 撞到戰車扣多少 (和自爆蟲一樣)
+const RUSH_DIZZY := 1.5  # 撞到車之後暈幾秒
 const BOSS_MINION := "角獸"
 const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率

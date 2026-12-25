@@ -32,6 +32,15 @@ class Enemy:
 	var freeze := 0.0  # 被沙漏停住的剩餘秒數 (不動、不咬、不吐)
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)
+	var rush := 0  # 角獸王的衝撞做到哪 (logic/enemies.gd 的 WINDUP、RUSH、DIZZY; 0 = 沒有)
+	var rush_t := 0.0  # 預告或撞暈還剩幾秒
+	var rush_warn := 0.0  # 這次預告總共幾秒 (畫面算路線長到哪)
+	var rush_from := Vector2.ZERO  # 從哪裡、往哪個方向、衝多遠: 預告開始時就固定
+	var rush_dir := Vector2.ZERO
+	var rush_len := 0.0
+	var rush_gone := 0.0  # 已經衝了多遠
+	var rush_left := 0  # 後面還要連衝幾次
+	var rush_hit: Array[int] = []  # 這一次已經撞過哪幾位玩家
 
 class Tower:
 	var kind: String
