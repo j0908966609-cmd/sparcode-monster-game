@@ -157,7 +157,7 @@ void fragment() {
 	vec2 slope = vec2(dot(texture(screen, SCREEN_UV - vec2(one.x, 0.0)).rgb - texture(screen, SCREEN_UV + vec2(one.x, 0.0)).rgb, LUM), dot(texture(screen, SCREEN_UV - vec2(0.0, one.y)).rgb - texture(screen, SCREEN_UV + vec2(0.0, one.y)).rgb, LUM));
 	float steep = length(toward);
 	l *= 1.0 + clamp(dot(slope, toward / max(steep, 0.001)) * 2.4, -0.25, 0.4) * smoothstep(0.0, 0.10, steep) * smoothstep(0.7, 0.35, steep);  // 影子和血條的邊 (一下子變很多) 不算
-	l *= mix(vec3(1.0), vec3(0.78, 0.62, 0.92), edge);  // 畫面邊緣泛紫 = 黑潮
+	l *= mix(vec3(1.0), vec3(0.78, 0.62, 0.92), edge * (1.0 - smoothstep(0.35, 0.9, l.r)));  // 畫面邊緣泛紫 = 黑潮; 火照得到的地方不染, 不然木頭會變粉紅
 	vec3 now = seen * l;
 	now.g = max(now.g, mix(now.g, now.r * 0.56, 0.85 * smoothstep(0.1, 0.7, l.r - l.b) * smoothstep(0.25, 0.42, now.g / max(now.r, 0.001))));  // 火照到紅木板是金黃的, 不是紅的; 純紅的 (頭目外框、受傷) 和本來就偏黃的不動
 	float top = max(now.r, max(now.g, now.b));
