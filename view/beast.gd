@@ -80,7 +80,7 @@ static func draw(g: Game, now: float) -> void:
 			for x: float in [body2.position.x + 2.0, body2.end.x - 10.0]:
 				var k := 4 if x > 0.0 else 3
 				var fire := Draw.torch(now, k)
-				var foot := (b + Vector2(x, 28.0 - actor.bob)).round()
+				var foot := (b + Vector2(x, 28.0 - D.WAGON_TRIM[sim.wagon_lv] - actor.bob)).round()
 				g.stage.cast_img(fire, Draw.box_of(fire, foot), false, 0, 98.0, false, true)
 				Sprites.put(g, fire, foot)
 				Draw.embers(g, foot + Vector2(0, -44), now, k)
@@ -91,11 +91,10 @@ static func draw(g: Game, now: float) -> void:
 		return
 	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
 		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
-		var long: float = wagon.get_size().x * look[2] / (304.0 * Sprites.WAGON_LV_SCALE)  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
+		var long: float = (D.WAGON_BODY[sim.wagon_lv] as Rect2).size.x / (D.WAGON_BODY[4] as Rect2).size.x  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
 		smoke = WAGON_SMOKE.map(func(p: Vector2) -> Vector2: return Vector2(FRONT - (FRONT - p.x) * long, p.y))
 		Units.oval(g, b + Vector2(FRONT - (FRONT - 24.0) * long, 112), 215.0 * long, 40.0, Color(0, 0, 0, 0.25))
 		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
-		stairs(g, b + Vector2(0, body))
 		cart(g, b + Vector2(0, body), now, walking)
 	else:
 		Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
@@ -149,17 +148,8 @@ const PART_X := [-56.0, 56.0, -96.0, 96.0]  # 裝上的車廂件掛在車身前�
 # D-060 提議中: 這局裝上的車廂件, 一件一塊牌子
 static func parts(g: Game, shift: Vector2) -> void:
 	for i in mini(g.sim.parts.size(), PART_X.size()):
-		var at := (g.sim.beast + Vector2(D.WAGON_STAIRS[g.sim.wagon_lv] + PART_X[i], 58.0) + shift).round()
+		var at := (g.sim.beast + Vector2(D.WAGON_STAIRS[g.sim.wagon_lv] + PART_X[i], 58.0 - D.WAGON_TRIM[g.sim.wagon_lv]) + shift).round()
 		UI.icon(g, D.PARTS[g.sim.parts[i]].icon, at - Vector2(17, 17), 34.0, UI.BRONZE)
-
-
-# 沒開 2.5D 時的樓梯 (D-055 提議中): 從小方塊戰車的圖剪樓梯那一塊貼上來, 位置和 logic/deck.gd 一樣
-static func stairs(g: Game, at: Vector2) -> void:
-	var name := "wagon%d" % (g.sim.wagon_lv + 1)
-	var from: Vector2 = Draw.Stage.Actor.MODELS.get_meta(name).at  # 圖的左上角在哪 (方塊)
-	var box := Rect2(D.WAGON_STAIRS[g.sim.wagon_lv] - 21.0, 36.0, 42.0, 134.0)
-	var part := Rect2(((box.position - Vector2(0, Draw.Stage.Actor.GROUND)) / 2.0 - from).floor(), box.size / 2.0)
-	g.draw_texture_rect_region(Draw.Stage.Actor.TEX[name][0], Rect2((from + part.position) * 2.0 + Vector2(0, Draw.Stage.Actor.GROUND) + at.round(), box.size), part)
 
 
 # 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)

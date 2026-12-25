@@ -193,7 +193,7 @@ const WORDS := {
 	"採石場": "Quarry",
 	"採石工每局帶回的石頭 +2／級": "Stone per quarrier +2 per level",
 	"戰車工坊": "Wagon Workshop",
-	"戰車升一級（最高 Lv5）：戰車血量 +10%、受到的傷害 -5%、馬車多裝 30 木頭和石頭；升到 Lv2、Lv4 各多一個塔位": "Wagon +1 level (max Lv5): HP +10%, damage taken -5%, cart holds 30 more wood and stone; Lv2 and Lv4 add a tower slot",
+	"戰車升一級（最高 Lv5）：戰車血量 +10%、受到的傷害 -5%、馬車多裝 30 木頭和石頭；多一個塔位": "Wagon +1 level (max Lv5): HP +10%, damage taken -5%, cart holds 30 more wood and stone, one more tower slot",
 	"城牆": "City Wall",
 	"出征時戰車血量 +10%／級": "Wagon HP +10% per level when you set out",
 	"收容所": "Shelter",

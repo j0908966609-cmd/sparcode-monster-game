@@ -12,16 +12,15 @@ const BEAST_HP := 600.0
 const BEAST_PACE := 36.0  # 白天每秒前進的距離 (D-044 提議中: 原本 30, 試玩時大家都跑到前面採集, 要走很久才回到戰車)
 const BEAST_REACH := 170.0  # 英雄離巨獸多近會自動卸下資源
 # 戰車上的塔位 (相對巨獸位置), 每一級戰車一組, 都在該級的甲板上 (圖見 view/sprites.gd 的 WAGON_LV_AT)
-# 前 BASE_SLOTS 格一開始就有, 後面的靠戰車等級 (WAGON_SLOT_EVERY) 或局內加塔位 (logic/works.gd) 打開; 一組有幾格就是那一級的上限
-# 小車甲板短: Lv1 排三排、最多 7 格; Lv2 起最多 8 格 (提議中, 沙子軒定的)
+# D-066 提議中 (凱昀 12/26): Lv1 是兩輪小車, 只能裝 4 座塔; 每升一級多一格, Lv5 一共 8 格。每一組最後那格要靠局內加塔位 (logic/works.gd) 打開, Lv5 本來就全開
 const WAGON_SLOTS: Array = [
-	[Vector2(66, -40), Vector2(110, -40), Vector2(154, -40), Vector2(88, -12), Vector2(132, -12), Vector2(66, 14), Vector2(110, 14)],  # Lv1
-	[Vector2(21, -40), Vector2(65, -40), Vector2(109, -40), Vector2(153, -40), Vector2(43, -12), Vector2(131, -12), Vector2(87, -12), Vector2(65, 14)],  # Lv2
-	[Vector2(16, -40), Vector2(60, -40), Vector2(104, -40), Vector2(-6, 10), Vector2(38, 10), Vector2(82, 10), Vector2(-28, -40), Vector2(148, -40)],  # Lv3
-	[Vector2(-46, -34), Vector2(7, -46), Vector2(59, -46), Vector2(112, -34), Vector2(-60, 10), Vector2(70, 10), Vector2(-91, -6), Vector2(150, -6)],  # Lv4
+	[Vector2(140, -42), Vector2(196, -42), Vector2(140, -6), Vector2(196, -6), Vector2(104, -26)],  # Lv1
+	[Vector2(52, -42), Vector2(127, -42), Vector2(202, -42), Vector2(68, 2), Vector2(186, 2), Vector2(127, -6)],  # Lv2
+	[Vector2(-6, -42), Vector2(64, -42), Vector2(134, -42), Vector2(204, -42), Vector2(28, 8), Vector2(170, 8), Vector2(99, 6)],  # Lv3
+	[Vector2(-74, -42), Vector2(-4, -42), Vector2(66, -42), Vector2(136, -42), Vector2(204, -42), Vector2(-46, 12), Vector2(170, 12), Vector2(74, 12)],  # Lv4
 	[Vector2(-96, -34), Vector2(-32, -46), Vector2(32, -46), Vector2(96, -34), Vector2(-60, 18), Vector2(60, 18), Vector2(-150, -6), Vector2(150, -6)],  # Lv5
 ]
-const BASE_SLOTS := 6  # 戰車 Lv1 能用的塔位
+const BASE_SLOTS := 4  # 戰車 Lv1 能用的塔位, 每升一級多一格
 const SLOT_REACH := 34.0
 
 const HERO_HP := 100.0
@@ -104,8 +103,9 @@ const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 3  # D-044 提議中: 原本 4 (第 3 晚每波 41 隻 → 32 隻)
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 # 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (車頭都對齊馬車, 小車往後短), 加上車頭的馬車 (D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT、CART_AT)
-const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
-const WAGON_STAIRS: Array[float] = [123.0, 97.0, 15.0, -17.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
+const WAGON_BODY: Array[Rect2] = [Rect2(80, -70, 160, 164), Rect2(16, -70, 224, 176), Rect2(-44, -70, 284, 188), Rect2(-112, -70, 352, 200), Rect2(-205, -70, 445, 200)]
+const WAGON_TRIM: Array[float] = [36.0, 24.0, 12.0, 0.0, 0.0]  # 小車比較窄: 甲板前面往後縮多少 (make_voxel.py 的 NARROW 乘 4)
+const WAGON_STAIRS: Array[float] = [107.0, 129.0, 99.0, 1.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
 const CART_BODY := Rect2(250, 5, 290, 120)
 # D-063 提議中: 夜裡有人在車上時, 爬行者從前面的樓梯爬上來 (logic/climb.gd)
 const JUMP_PUSH := 0.35  # D-063 提議中: 在甲板邊往欄杆外推這麼久就跳下車 (輕輕碰到不會)
@@ -402,7 +402,7 @@ const TOWN_W := 2830.0  # 王城寬度 (像素, 比畫面寬, 要走動)
 const TOWN_BUILDS := {
 	"伐木場": {"x": 1550.0, "cost": [[10, 0], [25, 10], [50, 25]], "note": "伐木工每局帶回的木頭 +2／級"},
 	"採石場": {"x": 1880.0, "cost": [[15, 5], [30, 15], [60, 30]], "note": "採石工每局帶回的石頭 +2／級"},
-	"戰車工坊": {"x": 2230.0, "cost": [[30, 20], [60, 45], [100, 80], [160, 130]], "note": "戰車升一級（最高 Lv5）：戰車血量 +10%、受到的傷害 -5%、馬車多裝 30 木頭和石頭；升到 Lv2、Lv4 各多一個塔位"},
+	"戰車工坊": {"x": 2230.0, "cost": [[30, 20], [60, 45], [100, 80], [160, 130]], "note": "戰車升一級（最高 Lv5）：戰車血量 +10%、受到的傷害 -5%、馬車多裝 30 木頭和石頭；多一個塔位"},
 	"城牆": {"x": 2580.0, "cost": [[20, 20], [40, 40], [80, 80]], "note": "出征時戰車血量 +10%／級"},
 }
 # 王城一覽（D-045）：640×400 原生像素座標，pos 為建築底部中心。
@@ -421,7 +421,6 @@ const TOWN_HUB_LAYOUT := [
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
 const WAGON_HP := 0.1  # 每級巨獸血量 +10%
 const WAGON_ARMOR := 0.05  # 每級巨獸受到的傷害 -5%
-const WAGON_SLOT_EVERY := 2  # 戰車 Lv2、Lv4 各多一個塔位
 const CARGO_CAP := 60  # 馬車能裝的木頭、石頭各幾個 (戰車 Lv1); 裝滿就撿不進來 (D-034 提議中)
 const CARGO_CAP_STEP := 30  # 戰車每升一級多裝幾個
 # 局內工事 (D-028／D-033 提議中): 站在馬車上的木頭石頭堆旁, 用蓋塔的前三個鍵花這局採到的木頭、石頭強化戰車; 用掉的不帶回王城
