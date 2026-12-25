@@ -321,7 +321,7 @@ class Eye:
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		cam.rotation_degrees.x = -45.0
 		cam.far = FAR * 2.0
-		cam.cull_mask = GROUND | SOLID | BRIGHT | PERSON | CAR | DAY  # 影子也只算鏡頭看得到的層
+		cam.cull_mask = GROUND | SOLID | BRIGHT | PERSON | CAR | DAY | BACK  # 影子也只算鏡頭看得到的層 (樹冠的後半只投影子, 加了也看不到)
 		view.add_child(cam)
 		ink.add_child(view)  # 放在 ink 裡面: 先畫 3D 再畫 2D, 同一幀就用得到
 		ink.transparent_bg = true
@@ -340,7 +340,7 @@ class Eye:
 		lens.projection = Camera3D.PROJECTION_ORTHOGONAL
 		lens.rotation_degrees.x = -45.0
 		lens.far = FAR * 2.0
-		lens.cull_mask = LIT | SOLID | PERSON | CAR
+		lens.cull_mask = LIT | SOLID | PERSON | CAR | BACK
 		lit.add_child(lens)
 		host.add_child(lit)
 		mirror.world_3d = under

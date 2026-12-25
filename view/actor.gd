@@ -206,7 +206,7 @@ func _init(host: Node, home: Node, world: World3D, below: Node, glow: String) ->
 	cam.rotation_degrees.x = -45.0
 	cam.far = 80.0
 	cam.size = AREA.size.y / 64.0
-	cam.cull_mask = LAYER | 1 | 4 | 32  # 自己, 加上會投影子到車上的 (樹、塔 1, 英雄 4, 戰車 32; 見 stage.gd)
+	cam.cull_mask = LAYER | 1 | 4 | 32 | 256  # 自己, 加上會投影子到車上的 (樹、塔 1, 英雄 4, 戰車 32, 樹冠的後半 256; 見 stage.gd)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	cam.environment = env

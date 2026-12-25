@@ -589,6 +589,9 @@ static func decor(g: Game, view: Rect2) -> void:
 			add(smalls, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, DECOR_TINT * Ground.plants(g.sim.map), FLAT)
 	if wild:
 		grass(g, view.grow(40.0), GRASS_BY_MAP.get(g.sim.map, 1.0))
+	if Stage.live != null:  # 2.5D: 大的石頭、樹叢、倒木、樹樁和樹一樣立著, 影子是真的
+		bigs.append_array(smalls.filter(upright))
+		smalls = smalls.filter(func(t: Array) -> bool: return not upright(t))
 	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for t in smalls:
@@ -606,7 +609,15 @@ static func decor(g: Game, view: Rect2) -> void:
 	for t in bigs if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子 (2.5D 有真的影子, 不用這個)
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
 	for t in bigs:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
+		if Stage.live != null and t[2].sheet == "v2_corrupt_pool":  # 2.5D: 水窪是平的, 畫在地上, 不立起來
+			Sprites.put(g, t[2], t[1], false, t[3])
+			continue
 		tall["%d,%d,%s" % [roundi(t[1].x), roundi(t[1].y), t[2].get("sheet", "")]] = [t[0], t[1], t[2], t[3], Callable()]  # 分割畫面時兩個鏡頭都會放到同一棵: 用位置和圖當名字, 只記一次
+
+
+# 2.5D 裡要立起來的裝飾: 48 寬以上的石頭、樹叢、倒木、樹樁; 小的、花草還是平的
+static func upright(t: Array) -> bool:
+	return t[4] != FLAT and kind_of(t[2].sheet) >= ROCKS and Sprites.dims(t[2]).x >= 48.0
 
 
 # 王國平原地上一叢一叢的草和小花 (凱昀 12/12: 草還太少): Codex V2 的小草圖, 很密, 一塊多一塊少 (照大格子決定這一帶的密度)

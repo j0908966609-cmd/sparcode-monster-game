@@ -161,9 +161,10 @@ static func enemies(g: Game, seen: Rect2, later := {}) -> void:
 static func feet_y(e: Sim.Enemy) -> float:
 	var l := look(e.kind)
 	var h: float = Sprites.dims(l.img).y if Sprites.on and not l.img.is_empty() else l.size * 2.0
-	return e.pos.y + h * (D.ELITE_SIZE if e.elite else 1.0) * 0.5
+	return e.pos.y + h * (D.ELITE_SIZE if e.elite else 1.0) * 0.5 + (FLY_HIGH if e.kind == "飛蝠" and Draw.Stage.live != null else 0.0)  # 飛蝠在 3D 裡站在哪, 排前後就照哪裡, 光才不會照錯東西
 
 
+const FLY_HIGH := 28.0  # 2.5D: 飛蝠的影子照再高這麼多算
 static var ghost := false  # 2.5D: 怪被猛獁擋住時只畫淡淡的影子 (加上閃光、血條、偷走的養分), 蓋在猛獁上面
 static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 	var sprites := Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
@@ -320,8 +321,10 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	if ghost:
 		pass
 	elif Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
-		oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
-		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift)
+		var fly := kind == "飛蝠"  # 飛蝠: 圖不動 (打得到的位置就在圖上), 只有影子照飛得更高算, 離身體遠一點才看得出在飛
+		if not fly:
+			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
+		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift + (FLY_HIGH if fly else 0.0))
 	else:
 		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift

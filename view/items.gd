@@ -88,7 +88,10 @@ static func glow_of(g: Game, img: Dictionary, p: Vector2, now: float) -> void:
 	var phase := p.x * 0.013 + p.y * 0.007
 	var pulse := 0.5 + 0.5 * sin(now * 1.6 + phase * 6.0)  # 0 ～ 1, 大約 4 秒一輪
 	var foot := (p + Vector2(0, 16)).snapped(Vector2(2, 2))
-	Units.oval(g, foot, 18.0, 6.0, Color(0, 0, 0, 0.25))  # 影子
+	if Draw.Stage.live != null:  # 2.5D: 真的影子
+		g.stage.cast_img(img, Draw.box_of(img, p))
+	else:
+		Units.oval(g, foot, 18.0, 6.0, Color(0, 0, 0, 0.25))  # 影子
 	for k in 3:  # 地上的光: 外圈大而淡, 內圈小而亮, 一層一層 (像素畫的漸層)
 		var w := 36.0 - k * 10.0 + pulse * 2.0
 		Units.oval(g, foot, roundf(w / 2.0) * 2.0, roundf(w * 0.3 / 2.0) * 2.0, Color(CRYSTAL_GREEN, 0.07 + 0.05 * k + 0.04 * pulse))
