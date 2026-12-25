@@ -4,6 +4,8 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Hero := preload("res://logic/hero.gd")
+const Deck := preload("res://logic/deck.gd")
+const Climb := preload("res://logic/climb.gd")
 const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
@@ -16,6 +18,9 @@ const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Npc := preload("res://logic/npc.gd")
+const Bet := preload("res://logic/bet.gd")
+const Early := preload("res://logic/early.gd")
+const Parts := preload("res://logic/parts.gd")
 const Route := preload("res://logic/route.gd")
 
 class Enemy:
@@ -29,15 +34,31 @@ class Enemy:
 	var awake := false  # 白天的怪醒來前在原地等
 	var slow := 0.0  # 被寒霜減速的剩餘秒數
 	var slow_mul := 1.0  # 減速時的速度倍率
+	var iced := false  # 現在的減速是不是冰霜塔凍的 (D-053 提議中: 砲塔炸到會冰碎)
 	var freeze := 0.0  # 被沙漏停住的剩餘秒數 (不動、不咬、不吐)
+	var climb := 0  # D-063 提議中: 爬樓梯爬到哪了 (logic/climb.gd 的 enum)
+	var dizzy := 0.0  # 被踢下樓梯, 還要暈幾秒
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
+	var bound := false  # 破石像叫醒的 (D-058 提議中): 精英死掉不掉寶箱, 全部打完才由石像掉一個
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)
+	var rush := 0  # 角獸王的衝撞做到哪 (logic/enemies.gd 的 WINDUP、RUSH、DIZZY; 0 = 沒有)
+	var rush_t := 0.0  # 預告或撞暈還剩幾秒
+	var rush_warn := 0.0  # 這次預告總共幾秒 (畫面算路線長到哪)
+	var rush_from := Vector2.ZERO  # 從哪裡、往哪個方向、衝多遠: 預告開始時就固定
+	var rush_dir := Vector2.ZERO
+	var rush_len := 0.0
+	var rush_gone := 0.0  # 已經衝了多遠
+	var rush_left := 0  # 後面還要連衝幾次
+	var rush_hit: Array[int] = []  # 這一次已經撞過哪幾位玩家
 
 class Tower:
 	var kind: String
 	var slot: int
 	var lv := 1
 	var cd := 0.0
+	var fire := 0.0  # D-057 提議中: 著火, 再幾秒會燒到隔壁 (0 = 沒著火)
+	var douse := 0.0  # 有人在旁邊撲滅了幾秒
+	var caught := false  # 這把火是隔壁燒過來的
 
 class Bolt:  # 吐酸者的酸液
 	var pos: Vector2
@@ -50,23 +71,35 @@ var state := "play"  # play / won / lost
 var night := false
 var day := 1
 var clock := 0.0
+var endless := false  # 無盡模式 (提議中): 撐過最後一晚也不過關, 一直打到戰車被攻破; 每局開始時 game.gd 設定
+var biters := 0  # 這一步有幾隻怪在打戰車 (最多 D.BEAST_BITERS): 音樂和咬木頭的聲音照這個變緊
 var late := false  # 頭目局最後一晚時鐘走完了、頭目還活著 (加時): 之後頭目一死就天亮, 不等下一次每 5 秒的檢查
 var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
+var bet := 0  # D-056 提議中: 今晚加碼幾級 (logic/bet.gd)
+var bet_t := 0.0  # 全隊在圖騰的圈裡站了幾秒
+var early_t := 0.0  # D-061 提議中: 全隊在提早開打的圈裡站了幾秒 (logic/early.gd)
 var wave_cd := 0.0
 var spawn_cd := 0.0
 var fill_cd := 0.0  # 夜晚怪太少時, 多久後補下一隻
 var events_done: Array[String] = []  # 這個夜晚已經發生過的事件
 var alert := ""  # 事件提示 (給畫面顯示)
 var alert_t := 0.0  # 提示還要顯示幾秒
+var squad: Array[Enemy] = []  # 最近一次衝鋒隊的那幾隻 (只給畫面指方向; 平常每波也有衝鋒者, 不能只看種類)
 
 var beast := Vector2.ZERO
 var beast_hp := 0.0
 var beast_max := 0.0
 var stored := 0  # 巨獸身上的養分
 var slots := D.BASE_SLOTS  # 能蓋塔的格子數 (戰車等級, logic/meta.gd 的 wagon)
+var ride := 0.0  # 這一步戰車往前走了多少 (站在車上的人跟著走, logic/deck.gd)
 var wagon_lv := 0  # 戰車等級 (0 = Lv1): 塔位畫在哪、車身多長 (D.WAGON_SLOTS、D.WAGON_BODY)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
 var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
+var parts_on := false  # D-060 提議中: 這局天亮有沒有車廂件三選一 (遊戲出城時打開; 測試和機器人預設沒有)
+var parts: Array[String] = []  # 這局裝上車的車廂件 (logic/parts.gd)
+var shelf: Array[String] = []  # 非空: 天亮了, 等玩家從這三個挑一個 (遊戲暫停)
+var part_t := 0.0  # 寒霧、尖刺下一次還要幾秒
+var roared := false  # 猛獁最後一吼 (D-054 提議中) 這局吼過沒
 var cargo_cap := D.CARGO_CAP  # 馬車能裝的木頭、石頭各幾個 (戰車等級)
 
 var hero := Vector2.ZERO
@@ -81,6 +114,10 @@ var armor := 0.0  # 受到的傷害減少比例
 var haste := 1.0  # 武器冷卻變快的倍率
 var regen := 0.0  # 每秒回血
 var tower_power := 0.0  # 塔的傷害加成 (被動「築塔」; 大家共用)
+var rail := 0.0  # D-063 提議中: 在甲板邊往外推了幾秒 (logic/deck.gd)
+var air := 0.0  # 跳下車還要幾秒落地
+var air_from := Vector2.ZERO  # 從哪裡跳、落在哪 (腳底, 相對巨獸)
+var air_to := Vector2.ZERO
 var kills := 0
 var dealt := {}  # 這局每把武器、每座塔打出多少傷害 {dealt_key(): 傷害}, 只給結算畫面看, 不影響結果
 var source := ""  # 現在是誰在打 (寫進 dealt 的鍵); 空的就不記 (震波、地形)
@@ -104,6 +141,7 @@ var rerolls := 0  # 這局還能重抽升級選項幾次
 var weapons := {}  # 名稱 -> 等級
 var passives := {}  # 名稱 -> 等級
 var evolved := {}  # 已進化的武器 (名稱 -> true)
+var fused := {}  # 合體的武器 (D-062 提議中): 第一把 -> 第二把。兩把都還在 weapons 裡照常攻擊, 只是合佔一格
 var loot: Array[String] = []  # 開寶箱拿到的東西, 非空代表開箱畫面中 (遊戲暫停)
 var elite_done := false  # 這個白天／夜晚的精英已經出過
 var weapon_cd := {}
@@ -116,8 +154,9 @@ var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機�
 var known: Array = []  # 之前已經救回城鎮的
 var rescued: Array = []  # 這局救到的
 var sites: Array[Dictionary] = []  # D-029 提議中: 野外的破屋和牢籠 {pos, kind, who, t, state ("closed" 還關著 / "follow" 救出來跟著走), guarded}
+# D-058 提議中: 神龕、破石像也在 sites 裡, state 是 "closed" 還沒碰 / "awake" 石像醒著 (foes: 還活著的怪) / "done" 用過了; 神龕多一格 boon (D.SHRINE_BOONS 的鍵)
 var site_next := 0.0  # 下一處出現在哪個 x (0 = 還沒開始)
-var site_count := 0  # 這局出現過幾處 (破屋、牢籠輪流)
+var site_count := 0  # 這局出現過幾處 (D.SITE_KINDS 輪流)
 var riders: Array[String] = []  # 這局坐上馬車的人 (畫在馬車上; 士兵讓塔變強)
 var citizens := 0  # 這局救回的一般國民 (回城後可以派工, D-020 提議中)
 var captor: Enemy = null  # 抓著藥師的擄人怪
@@ -147,9 +186,9 @@ var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 
 # 給畫面用的事件 (每幀由畫面讀走後清空)
 var shots: Array = []  # [起點, 終點, 誰打的 (武器或塔的名字, 進化／滿級多一個「+」; 可省略)]
-var hits: Array = []  # [位置, 傷害]
+var hits: Array = []  # [位置, 傷害, 受擊聲 (sfx.gd 的名字)]
 var pops: Array[Vector2] = []  # 怪死掉的位置
-var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英], 畫面照這個決定碎片的顏色和大小
+var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英, 被打飛的速度 (沒被擊退是零)], 畫面照這個決定碎片的顏色、大小和往哪噴
 var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (後四格可省略)
 var sounds: Array[String] = []
 var got: Array = []  # [什麼, 位置]: 這一步誰撿到經驗 ("gem")、養分 ("orb")、把養分交給戰車 ("store"), 畫面的特效要畫在那位玩家身上
@@ -199,6 +238,11 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	wagon_lv = 0
 	beast_armor = 0.0
 	rails = 0
+	parts_on = false
+	parts = []
+	shelf = []
+	part_t = 0.0
+	roared = false
 	cargo_cap = D.CARGO_CAP
 	beast_hp = beast_max
 	stored = 0
@@ -208,6 +252,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	hero_speed = D.HEROES[hero_kind].speed
 	down = 0.0
 	guard = 0.0
+	rail = 0.0
+	air = 0.0
 	carried = 0
 	magnet = D.MAGNET
 	power = 1.0
@@ -231,6 +277,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	weapon_cd = {}
 	passives = {}
 	evolved = {}
+	fused = {}
 	loot = []
 	if D.HEROES[hero_kind].has("passive"):  # 工兵: 開局就有被動
 		Levelup.add_passive(self, D.HEROES[hero_kind].passive)
@@ -262,8 +309,13 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	events_done = []
 	alert = ""
 	alert_t = 0.0
+	squad = []
 	rest = 0.0
 	late = false
+	bet = 0
+	bet_t = 0.0
+	biters = 0
+	early_t = 0.0
 	vacuum = 0.0
 	quake = 0.0
 	hero_hit = 0.0
@@ -273,7 +325,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 
 
 func paused() -> bool:
-	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty() or not fork.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
+	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
 
 
 func step(delta: float, move: Vector2) -> void:
@@ -281,8 +333,9 @@ func step(delta: float, move: Vector2) -> void:
 	if paused():
 		return
 	tick_clock(delta)
-	if not night and rest <= 0.0:  # 休整時戰車停著
-		beast.x += D.BEAST_PACE * delta
+	ride = D.BEAST_PACE * delta if not night and rest <= 0.0 else 0.0  # 休整時戰車停著
+	if ride > 0.0:
+		beast.x += ride
 		Gather.grow_ahead(self)
 	Terrain.grow(self)
 	Terrain.burn(self, delta)
@@ -306,7 +359,7 @@ func step(delta: float, move: Vector2) -> void:
 				b.t = 0.0
 	if party() > 1:
 		bolts = bolts.filter(func(b: Bolt) -> bool: return b.t > 0.0)  # 打到隊友的那一顆馬上消失, 下一步才不會再打到 1P
-	if down <= 0.0:
+	if down <= 0.0 and air <= 0.0:  # 跳下車還沒落地: 不能攻擊、採集
 		Weapons.attack(self, delta)
 		Gather.gather(self, delta)
 		Gather.collect(self, delta)
@@ -317,7 +370,7 @@ func step(delta: float, move: Vector2) -> void:
 				loot[j] = "1P：" + loot[j]
 	for p in range(1, party()):
 		swap(p)
-		if down <= 0.0:
+		if down <= 0.0 and air <= 0.0:
 			Weapons.attack(self, delta)
 			Gather.gather(self, delta)
 			Gather.collect(self, delta)
@@ -331,13 +384,27 @@ func step(delta: float, move: Vector2) -> void:
 	Weapons.tick_zones(self, delta)
 	Pickups.run(self, delta)
 	Npc.run(self, delta)
+	Bet.run(self, delta)
+	Early.run(self, delta)
+	Parts.run(self, delta)
 	alert_t = maxf(0.0, alert_t - delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
+	if not roared and state == "play" and beast_hp > 0.0 and beast_hp < beast_max * D.ROAR_AT:  # 已經歸零就來不及吼, 照下一行算輸
+		roar()
 	if beast_hp <= 0.0 and state == "play":  # 最後一晚天亮的那一步已經過關, 同一步戰車被咬到 0 不改判成輸
 		state = "lost"
 	own_picks()
+
+
+# 猛獁最後一吼 (D-054 提議中): 清掉戰車周圍的怪, 一局一次。被吼掉的怪照平常給經驗和擊殺數
+func roar() -> void:
+	roared = true
+	bursts.append([beast, D.ROAR_REACH, Color("e8dcc4"), 0.8, "猛獁"])
+	quake = maxf(quake, 12.0)
+	Enemies.announce(self, "巨獸大吼！", "boss")  # 遊戲的像素字沒有「獁」這個字
+	Pickups.clear_around(self, beast, D.ROAR_REACH, D.ROAR_ELITE)
 
 
 # 時鐘: 休整中時鐘停著; 白天走完先備戰 DUSK_REST 秒才入夜
@@ -377,7 +444,7 @@ func dusk() -> void:
 	elite_done = false
 	fill_cd = 0.0
 	events_done = []
-	if boss_run and day >= D.NIGHTS_TO_WIN:
+	if boss_run and day == D.NIGHTS_TO_WIN:  # 無盡模式第 6 晚以後不再出頭目
 		Enemies.add(self, boss_kind, beast + Trig.from_angle(rng.randf() * TAU) * 700)
 		sounds.append("boss")
 
@@ -395,8 +462,12 @@ func dawn() -> void:
 			clock = 5.0
 			late = true
 			return
-		state = "won"
-		return
+		if not endless:
+			Towers.calm(self)
+			state = "won"
+			return
+		late = false
+	Towers.calm(self)
 	night = false
 	day += 1
 	vacuum = D.DAWN_VACUUM  # 黑潮退去, 塔在夜裡打下的經驗全部收回來
@@ -408,6 +479,8 @@ func dawn() -> void:
 		if e.elite:
 			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
+	Parts.offer(self)
+	Bet.pay(self)
 	fork = Route.choices(route, node)  # 只有一條路 (例如接下來是頭目) 也停下來給玩家看走到哪了
 
 
@@ -455,28 +528,39 @@ func add_elite(kind: String, pos: Vector2) -> void:
 	Enemies.add_elite(self, kind, pos)
 
 
-# 開遠征路線 (reset 之後叫): 這一局照路線圖走, 每天亮選下一個節點。maps: 這位玩家開放了的地圖
+# 開遠征路線 (reset 之後叫): 這一局照路線圖走, 每天亮選下一個節點, 最後一晚一定有頭目。maps: 這位玩家開放了的地圖
 func begin_route(maps: Array) -> void:
 	route = Route.make(rng.randi(), maps)
 	node = 0
 	fork = []
+	boss_run = true
 
 
-# 選路: 去 fork 裡的第 i 個節點, 地圖跟著換
+# 現在這個節點的數值 (data.gd ROUTE_KINDS); 沒走路線、頭目那一站是空的 = 都照平常
+func here() -> Dictionary:
+	return {} if route.is_empty() else D.ROUTE_KINDS.get(route[node].kind, {})
+
+
+# 選路: 去 fork 裡的第 i 個節點。到了新的地方: 泥沼、火裂縫、樹、石頭、晶簇、還沒救的人都留在上一站, 前面照這一站重新長
 func go(i: int) -> void:
 	if i < 0 or i >= fork.size():
 		return
 	node = fork[i]
 	fork = []
-	var to: String = route[node].map
-	if to == map:
-		return
-	map = to
-	mud.clear()  # 上一張地圖的泥沼、火裂縫不帶過來; 新的從戰車後面一路長到前面, 和開局一樣
+	map = route[node].map
+	mud.clear()  # 從戰車後面一路長到前面, 和開局一樣
 	mud_x = beast.x - 1600.0
 	vents.clear()
 	vent_x = beast.x - 1600.0
-	crystals = crystals.filter(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(self, c.pos))  # 前面已經長好的樹、石頭不能泡在新地圖的河、湖裡
+	vent_clock = 0.0  # 從頭算一輪: 新的火裂縫不會一出現就在噴
+	woods.clear()
+	cut.clear()
+	crystals.clear()
+	Gather.spawn_crystals(self, beast.x - 700.0, maxf(beast.x + 1400.0, lead_x() + Gather.GROW_PAST))  # 一次長滿看得到的範圍, 不留空白
+	for x in sites.duplicate():
+		if x.state != "follow":
+			Npc.leave(self, x)
+	site_next = beast.x + D.SITE_FIRST
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」
@@ -522,7 +606,7 @@ func offer(p: int) -> Array[String]:
 
 # ---- 同螢幕多人 (D-019 提議中) ----
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
-const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard", "actor"]
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "fused", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard", "actor", "rail", "air", "air_from", "air_to"]
 const MAX_PARTY := 4
 const PARTY_HP := 0.25  # 每多一人, 怪的血量 +25% (D-041 提議中, 原本 +50%: 兩人簡單的機器人 8 局全輸在第 3 晚)
 const PARTY_BEAST := 0.5  # D-041 提議中: 每多一人, 戰車血量 +50% (怪還是會一起咬同一台戰車)
@@ -585,6 +669,7 @@ func add_mates(n: int) -> void:
 		m.weapons = {D.HEROES[kind].weapon: int(D.HEROES[kind].get("weapon_lv", 1))}
 		m.passives = {}
 		m.evolved = {}
+		m.fused = {}
 		m.weapon_cd = {}
 		var none: Array[String] = []
 		m.picks = none
@@ -618,11 +703,11 @@ func swap(p: int) -> void:
 # 這隻怪這一步追誰 (0 = 1P)。只有真的會追隊友的才分給隊友, 打巨獸的都留在 1P 那群, 咬巨獸的嘴數上限才不會重複算
 func chaser(foe: Enemy) -> int:
 	var best := 0
-	var best_d := INF if down > 0.0 else foe.pos.distance_to(hero)
+	var best_d := INF if down > 0.0 or Deck.out_of_reach(self, hero, foe.kind) else foe.pos.distance_to(hero)
 	for p in range(1, party()):
 		var m: Dictionary = mates[p - 1]
 		var d: float = foe.pos.distance_to(m.hero)
-		if m.down <= 0.0 and d < best_d:
+		if m.down <= 0.0 and d < best_d and not Deck.out_of_reach(self, m.hero, foe.kind):
 			best = p
 			best_d = d
 	if best == 0:
@@ -634,8 +719,9 @@ func chaser(foe: Enemy) -> int:
 
 # 怪依「追誰」分群, 每群把那位玩家換進來跑一次移動
 func move_enemies(delta: float) -> void:
+	var bitten := Climb.run(self, delta)  # 已經有幾隻在咬戰車
 	if party() == 1:
-		Enemies.move(self, delta)
+		biters = Enemies.move(self, delta, bitten)
 		return
 	var groups: Array = []
 	for p in party():
@@ -645,7 +731,7 @@ func move_enemies(delta: float) -> void:
 	var kept: Array[Enemy] = []
 	herd = enemies
 	var waiting := enemies.size()  # 還沒輪到的那幾群有幾隻
-	var bitten := 0  # 前面幾群已經有幾隻在咬戰車: 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
+	# bitten: 前面幾群已經有幾隻在咬戰車, 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
 	for p in party():
 		waiting -= groups[p].size()
 		elsewhere = kept.size() + waiting
@@ -655,6 +741,7 @@ func move_enemies(delta: float) -> void:
 		bitten = Enemies.move(self, delta, bitten)
 		kept.append_array(enemies)
 		swap(p)
+	biters = bitten
 	enemies = kept
 	herd = []
 	elsewhere = 0

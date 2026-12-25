@@ -7,12 +7,19 @@ const Game := preload("res://game.gd")
 const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
+const Npc := preload("res://logic/npc.gd")
 const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
+const Wade := preload("res://view/wade.gd")
+const Alive := preload("res://view/alive.gd")
+const Terrain := preload("res://logic/terrain.gd")
 const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
 const Items := preload("res://view/items.gd")
 const Weather := preload("res://view/weather.gd")
+const Stage := preload("res://view/stage.gd")
+const Cliff := preload("res://view/cliff.gd")
+const Enemies := preload("res://logic/enemies.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
 const ENEMY_COLORS := {"竊食蟲": Color("8a8a96"), "爆囊蟲": Color("6ab04a"), "鐵殼蟲": Color("4a6a4a"), "爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
@@ -51,8 +58,18 @@ static func world(g: Game) -> void:
 	Units.begin(now)
 	Units.lamp = sim.beast
 	Units.dark = Night.dark_now
+	Stage.live = g.stage if Sprites.on and g.settings.get("view3d", false) else null  # 2.5D (view/stage.gd)
+	Sprites.back = Stage.live != null
+	if Stage.live == null and g.stage != null:
+		g.stage.rest()
+	if Stage.live != null:
+		var views: Array[Vector2] = []
+		for s in g.split.sights(g):
+			views.append(s[1] + g.camera.offset)
+		g.stage.begin(views, g.get_viewport_rect().size, g.camera.zoom.x)
 	# 2 人分割畫面時世界還是只畫一次, 兩半各看各的: 「畫面外不畫」改看一台涵蓋兩半的假鏡頭 (view/split.gd), 畫完換回來
 	var real := g.camera
+	Alive.walk(g, now)
 	for eye in g.split.grounds(g):
 		g.camera = eye
 		var part := g.get_viewport_rect().size / 2.0 / g.camera.zoom
@@ -63,33 +80,151 @@ static func world(g: Game) -> void:
 	# 畫面外的不畫: seen 是鏡頭看得到的範圍 (含震動的位移) 再多留 40
 	var seen := Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(40.0)
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
+	var eyes := Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size)
+	if Stage.live != null:
+		g.stage.paint(g)  # 影子蓋在地面和小草上, 樹、車、人畫在影子上面
+	Weather.drops(g, now, eyes, true, g.settings.calm)
+	Alive.ground(g, now)
+	Wade.ripples(g, now)
+	Alive.flocks(g, now, seen, false)
 	Items.crystals(g, now, seen)
+	Items.falling()
+	Alive.camp(g)
+	if Stage.live != null:
+		if Night.dark_now > 0.0:
+			torches(g, now)
+		for t: Array in tall.values():
+			var fire: Array = FIRES.get(t[2].get("sheet", ""), [])
+			var sheet: String = t[2].get("sheet", "")
+			g.stage.cast_img(t[2], box_of(t[2], t[1]), false, 0, 0.0, false, FIRES.has(sheet), sheet.contains("tree"), wind(g, t, now))
+			if not fire.is_empty() and Night.dark_now > 0.0:
+				g.stage.flame(Vector2(t[1].x, t[0] - fire[0]), 40.0, FLAME)
+				g.stage.lamp(Vector2(t[1].x, t[0] + 2.0), fire[0], fire[1], fire[2], FLAME)
+		Cliff.show(g)
 	g.fx.zones(g, now)  # 毒池
+	Ground.fires(g, seen)  # 灰燼荒原的火裂縫噴火
+	Items.totem(g)  # D-056 提議中
+	Units.routes(g)  # 角獸王要衝的路線: 畫在地上, 戰車和怪會蓋在上面
+	Items.early(g)  # D-061 提議中
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
 	Items.orbs(g, now, small)
 	for at in sim.chests:
 		Items.chest(g, at, now)
+	cries.clear()
 	for site in sim.sites:  # D-029 提議中: 破屋、牢籠和救出來跟著走的人
 		if seen.grow(120.0).has_point(site.pos):
 			npc(g, site, now)
 	for p in sim.pickups:
 		Items.pickup(g, p, now)
 	depth(g, now, seen)  # 怪、英雄、樹和建築照腳底排前後; 人被擋住時擋住的那一圈變半透明
+	if Stage.live != null:
+		g.stage.paint(g, true)  # 白天太陽照在樹、怪、人身上的明暗
 	for b in sim.bolts:
 		if small.has_point(b.pos):
-			g.draw_circle(b.pos, 7, Color("b6ff3a"))
+			g.fx.acid(g, b.pos)
 	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
 		g.sim.swap(who)
 		if g.sim.down <= 0.0:
-			bar(g, g.sim.hero + Vector2(0, -30), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
+			bar(g, g.sim.hero + Vector2(0, -46), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
 			if g.sim.party() > 1:
-				UI.outlined(g, g.sim.hero + Vector2(-10, -38), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
+				UI.outlined(g, g.sim.hero + Vector2(-10, -54), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
 		g.sim.swap(who)
+	Alive.flocks(g, now, seen, true)
+	Beast.fire_marks(g, now)
 	fx(g)
-	Weather.draw(g, sim.map, now, Weather.views_of([real, g.split.cam] if g.split.active() else [real], g.get_viewport_rect().size), Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
+	Weather.drops(g, now, eyes, false, g.settings.calm)
+	Weather.draw(g, sim.map, now, eyes, Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
+	if Stage.live != null:
+		if Night.dark_now > 0.0:
+			lamps(g)
+		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.rain)
+		Night.place(g)
+	Stage.live = null
+
+
+# 夜裡的燈 (2.5D; 沒開時照 view/night.gd 原本的光圈)。這裡只決定哪裡有燈, 怎麼照由 view/stage.gd 的 GLOW 管。
+# 都不閃 (凱昀 12/15), 會動的只有火焰的圖
+static func torch(now: float, k: int) -> Dictionary:
+	var img := Sprites.pick({"火把": {"sheet": "torch", "frame": Vector2i(16, 48), "frames": 6, "scale": 1, "offset": Vector2(0, -24)}}, "火把")
+	return img if img.is_empty() else img.merged({"f": floori(now * 9.0) + k * 2})  # f: 火焰現在是第幾格
+
+
+# 火把上面飛起來的火星: 一格一格的小點, 越高越紅、越淡
+static func embers(g: Game, at: Vector2, now: float, k: int) -> void:
+	for i in 4:
+		var t := fposmod(now * 0.55 + i * 0.25 + k * 0.37, 1.0)
+		var turn := floorf(now * 0.55 + i * 0.25 + k * 0.37)
+		var p := at + Vector2(sin(turn * 5.3 + i * 2.1 + t * 3.0) * (3.0 + 9.0 * t), -44.0 * t)
+		g.draw_rect(Rect2(p.snapped(Vector2(2, 2)), Vector2(2, 2)), Color(1.0, 0.85 - 0.6 * t, 0.4 - 0.3 * t, 1.0 - t * t))
+
+
+const FLAME := Color(1.0, 0.58, 0.25)
+const FIRES := {"torch": [], "v2_torch_stand": [36.0, 230.0, 0.95], "v2_campfire_lit": [22.0, 270.0, 1.0], "v2_brazier": [34.0, 230.0, 0.95], "v2_lantern_post": [30.0, 190.0, 0.8], "v2_candles": [14.0, 120.0, 0.7]}  # 野外自己有火的東西: 火離地多高、照多遠、多亮
+static var camp := Vector2.INF  # 今晚在哪裡停車插火把
+
+
+static func torches(g: Game, now: float) -> void:
+	var sim := g.sim
+	if sim.night:
+		camp = sim.beast.round()
+	elif Night.dark_now <= 0.02 or not sim.night and sim.clock < D.DAY_LEN / 2.0:
+		camp = Vector2.INF
+	if camp == Vector2.INF:
+		return
+	var lit := clampf((D.NIGHT_LEN - sim.clock) / 1.0, 0.0, 1.0) if sim.night else 1.0  # 入夜後一秒內點起來
+	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+	var spots: Array[Vector2] = [Vector2(body.position.x - 34.0, 150.0), Vector2(270.0, 158.0), Vector2(590.0, 96.0), Vector2(body.get_center().x, -132.0)]
+	for i in spots.size():
+		var at := camp + spots[i]
+		var img := torch(now, i)
+		if img.is_empty() or Ground.in_water(at, 6.0):
+			continue
+		tall["torch%d" % i] = [at.y, at, img, Color.WHITE, embers.bind(g, at + Vector2(0, -44), now, i)]
+		g.stage.flame(at + Vector2(0, -38), 46.0, FLAME)
+		g.stage.lamp(at + Vector2(0, 2), 124.0, 420.0, 2.0 * lit, FLAME, i < 2, false, 38.0)  # 光源比火焰、比怪高很多: 怪貼著火把走過時, 影子才不會拉成一大塊蓋掉半邊地
+
+
+static func lamps(g: Game) -> void:
+	var sim := g.sim
+	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+	for x: float in [body.position.x + 2.0, body.end.x - 10.0]:  # 前面兩根角柱上的火把 (view/beast.gd 畫)
+		g.stage.lamp(sim.beast + Vector2(x, 108.0), 150.0, 350.0, 1.3, FLAME, false, true)
+	for spot: Vector2 in [Vector2(253, 124), Vector2(253, 20)].slice(0, 2 if sim.wagon_lv > 0 else 1):  # 車頭的油燈 (模型上有)
+		g.stage.lamp(sim.beast + spot, 80.0, 150.0, 0.8, Color(1.0, 0.78, 0.5))
+		g.stage.flame(sim.beast + spot + Vector2(0, -80), 26.0, FLAME)
+	for who in sim.party():
+		sim.swap(who)
+		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
+			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 96.0 + Stage.Actor.deck(sim), 285.0, 1.25, Color(1.0, 0.80, 0.52), true, false, 20.0)
+		sim.swap(who)
+	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
+	for v: Vector2 in sim.vents:
+		g.stage.lamp(v, 40.0 if vent == "on" else 10.0, D.VENT_REACH * (4.4 if vent == "on" else 2.2), 2.6 if vent == "on" else 0.75 if vent == "warn" else 0.45, Night.VENT_TINT)
+	for at in sim.chests:  # 寶箱和掉落的道具晚上也要一眼看到
+		g.stage.lamp(at + Vector2(0, 26), 20.0, 120.0, 0.85, CHEST_LIGHT)
+	for item in sim.pickups:
+		g.stage.lamp(item.pos + Vector2(0, 24), 18.0, 80.0, 0.8, PICKUP_LIGHT)
+	for p: Vector2 in Units.route_lights(sim):  # 角獸王要衝的路線: 暗處也看得到
+		g.stage.lamp(p, 20.0, 130.0, 0.9, Units.ROUTE)
+	for z in sim.zones:  # 毒池自己發綠光, 快消失時跟著淡掉
+		g.stage.lamp(z.pos, 24.0, z.r * 2.4, 0.65 * minf(z.t, 1.0), POISON_LIGHT)
+	for c in sim.crystals:  # 四個人分散時一次看得到幾十簇: 放在寶箱、道具、毒池後面, 名額滿了少的是水晶
+		if not c.has("kind"):
+			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
+	for f: Array in Night.flashes_of(g.fx).slice(0, Night.FLASHES):  # 閃光放最後: 燈的名額滿了, 少的是閃光, 不是火裂縫
+		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
+	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
+		var tint: Color = SHOT_LIGHT.get(s.tag, Color(1.0, 0.86, 0.62))
+		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)
+
+
+const CHEST_LIGHT := Color(1.0, 0.82, 0.4)
+const POISON_LIGHT := Color(0.5, 1.0, 0.35)
+const PICKUP_LIGHT := Color(1.0, 0.95, 0.85)
+const SHOT_LIGHT := {"冰霜塔": Color(0.45, 0.78, 1.0), "毒霧塔": Color(0.55, 1.0, 0.4), "雷塔": Color(0.55, 0.7, 1.0), "砲塔": Color(1.0, 0.6, 0.28)}
 
 
 # 圖在畫面上佔的方框
@@ -115,16 +250,20 @@ static func behind_wagon(g: Game) -> void:
 static func depth(g: Game, now: float, seen: Rect2) -> void:
 	var sim := g.sim
 	var cells := {}  # 格子 -> 這一格裡有高東西
+	var mark := func(r: Rect2) -> void:
+		r = r.grow(48.0)  # 怪的中心在樹的方框外, 圖還是會疊到樹腳
+		for cx in range(floori(r.position.x / NEAR_CELL), floori(r.end.x / NEAR_CELL) + 1):
+			for cy in range(floori(r.position.y / NEAR_CELL), floori(r.end.y / NEAR_CELL) + 1):
+				cells[Vector2i(cx, cy)] = true
 	var order: Array = []  # [腳底的 y, 種類 (0 高東西、1 怪、2 英雄), 東西]
 	for t: Array in tall.values():
 		var r := box_of(t[2], t[1])
 		if not r.intersects(seen):
 			continue
 		order.append([t[0], 0, t])
-		r = r.grow(48.0)  # 怪的中心在樹的方框外, 圖還是會疊到樹腳
-		for cx in range(floori(r.position.x / NEAR_CELL), floori(r.end.x / NEAR_CELL) + 1):
-			for cy in range(floori(r.position.y / NEAR_CELL), floori(r.end.y / NEAR_CELL) + 1):
-				cells[Vector2i(cx, cy)] = true
+		mark.call(r)
+	if Stage.live != null:  # 猛獁也是高東西: 走在牠前面的怪不能被牠蓋住
+		mark.call(g.stage.actor.beast_box())
 	var later := {}
 	for e in sim.enemies:
 		if cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
@@ -134,6 +273,8 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 	for who in sim.party():
 		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
 		order.append([at.y + HERO_FEET, 2, who])
+	if Stage.live != null:
+		order.append([sim.beast.y + Stage.Actor.GROUND + Stage.Actor.FEET, 3, null])
 	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
 	var drawn: Array[Vector2] = []  # 已經畫好的英雄 (被後面才畫的高東西擋住時要挖一圈)
 	var face := g.face_left
@@ -141,7 +282,7 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 		match o[1]:
 			0:
 				var t: Array = o[2]
-				put_tall(g, t, holes_for(box_of(t[2], t[1]), drawn))
+				put_tall(g, t, holes_for(box_of(t[2], t[1]), drawn), wind(g, t, now) if Stage.live != null else 0.0)
 			1:
 				Units.enemy(g, o[2], seen)
 			2:
@@ -156,6 +297,24 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				if who > 0:
 					sim.swap(who)
 					g.face_left = face
+			3:  # 拉車的猛獁
+				var actor: Stage.Actor = g.stage.actor
+				var r := actor.beast_box()
+				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
+				Beast.pack(g, now)
+				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)
+				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪; 快爆的閃光、精英的血條、偷走的養分照樣看得到
+					if BEHIND_BEAST.has_point(e.pos - sim.beast) and Units.feet_y(e) < o[0] and not Enemies.burrowed(sim, e):
+						Units.ghost = true
+						Units.enemy(g, e, hid)
+						Units.ghost = false
+				Items.orbs(g, now, hid)  # 掉在猛獁後面的東西再畫一次, 不然看不到、不會去撿
+				for at in sim.chests:
+					if hid.has_point(at):
+						Items.chest(g, at, now)
+				for p in sim.pickups:
+					if hid.has_point(p.pos):
+						Items.pickup(g, p, now)
 
 
 # 已經畫好的英雄裡, 哪些被這個方框 (後畫的高東西) 擋到: 回傳每一位要挖洞的圓心
@@ -168,22 +327,56 @@ static func holes_for(r: Rect2, heroes: Array[Vector2]) -> Array[Vector2]:
 
 
 # 畫一個高東西; holes: 被它擋住的英雄在哪裡, 每個英雄周圍挖一圈半透明 (一排一排照圖的像素畫, 圈的邊是一格一格的像素)
-static func put_tall(g: Game, t: Array, holes: Array[Vector2]) -> void:
-	see_through(g, t[2], t[1], t[3], holes)
+static func put_tall(g: Game, t: Array, holes: Array[Vector2], lean := 0.0) -> void:
+	if lean < 0.5:
+		see_through(g, t[2], t[1], t[3], holes)
+	else:
+		put_leaning(g, t, holes, lean)
 	var after: Callable = t[4]
 	if after.is_valid():
 		after.call()
+
+
+# 2.5D: 一陣風從左往右吹過, 樹冠往右推一兩格再回來; 樹幹不動。回傳最上面推幾格 (打光的板子用同一個數, view/stage.gd 的 sway)
+static func wind(g: Game, t: Array, now: float) -> float:
+	var sheet: String = t[2].get("sheet", "")
+	if not sheet.contains("tree") or sheet.contains("stump") or g.settings.calm:
+		return 0.0
+	var beat := fposmod(now * 0.11 - t[1].x * 0.00035 - t[1].y * 0.0001, 1.0) / 0.3  # 九秒一陣, 每陣不到三秒, 其他時候不動
+	return sin(beat * PI) * clampf(Sprites.region(t[2]).size.y / 55.0, 1.2, 2.4) if beat < 1.0 else 0.0
+
+
+static func put_leaning(g: Game, t: Array, holes: Array[Vector2], lean: float) -> void:
+	var img: Dictionary = t[2]
+	var tex: Texture2D = Sprites.textures[img.sheet]
+	var src := Sprites.region(img)
+	var r := box_of(img, t[1])
+	var k := r.size / src.size
+	var tint: Color = t[3] * img.get("tint", Color.WHITE)
+	var rows := src.size.y - Stage.blank(img)
+	var y := 0.0
+	for s in range(floori(lean + 0.5), -1, -1):  # 推 s 格的那幾排一起畫
+		var end := src.size.y if s == 0 else clampf(roundf(rows * (1.0 - (s - 0.5) / lean)), y, rows)
+		if end > y:
+			var from := Rect2(src.position + Vector2(0, y), Vector2(src.size.x, end - y))
+			var to := Rect2(r.position + Vector2(s, y) * k, from.size * k)
+			if holes.is_empty():
+				g.draw_texture_rect_region(tex, to, from, tint)
+			else:
+				punch(g, tex, from, to, tint, holes)
+		y = end
 
 
 static func see_through(g: Game, img: Dictionary, at: Vector2, tint: Color, holes: Array[Vector2]) -> void:
 	if holes.is_empty() or img.is_empty() or not Sprites.textures.has(img.sheet):
 		Sprites.put(g, img, at, false, tint)
 		return
-	var r := box_of(img, at)
-	var src := Sprites.region(img)
+	punch(g, Sprites.textures[img.sheet], Sprites.region(img), box_of(img, at), tint * img.get("tint", Color.WHITE), holes)
+
+
+# 把圖的 src 那一塊畫在 r, 每個洞周圍一圈半透明
+static func punch(g: Game, tex: Texture2D, src: Rect2, r: Rect2, color: Color, holes: Array[Vector2]) -> void:
 	var k := r.size / src.size  # 圖的一格在畫面上多大
-	var tex: Texture2D = Sprites.textures[img.sheet]
-	var color: Color = tint * img.get("tint", Color.WHITE)
 	var faint := Color(color, color.a * SEE_THROUGH)
 	var w := int(src.size.x)
 	var rows := int(src.size.y)
@@ -217,17 +410,49 @@ static func see_through(g: Game, img: Dictionary, at: Vector2, tint: Color, hole
 		y += 1
 
 
+static var cries: Array[Vector2] = []  # 這一幀誰在喊救命, 字畫在哪
+
+
+# 「救命！」在夜色上面再畫一次, 晚上才看得到 (game.gd 的 sparks); 2 人分割畫面時各照自己的鏡頭
+static func over_night(g: Game, dark: float) -> void:
+	if not g.started or g.town.visible or dark <= 0.02:
+		return
+	var z: float = g.split.zoom() if g.split.active() else g.get_viewport().get_canvas_transform().get_scale().x
+	for who in 2 if g.split.active() else 1:
+		for at in cries:
+			if g.split.sees(g, at + Vector2(40, 0), who):  # 字的正中間在這一側
+				g.sparks.draw_set_transform(g.split.to_screen(g, at, who), 0.0, Vector2(z, z))
+				UI.outlined(g.sparks, Vector2.ZERO, "救命！", UI.SMALL, Color(Color("7fe0ff"), dark), HORIZONTAL_ALIGNMENT_CENTER, 80)
+	g.sparks.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 # D-029 提議中: 野外的破屋 (遊民、獵戶) 和牢籠 (士兵、老兵)。還關著時畫屋子或籠子和救援進度圈, 救出來後只畫人跟著走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
+	if Sprites.ODD_SITES.has(t.kind):
+		odd_site(g, t)
+		return
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
 	if t.state == "follow":
-		Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
+		var under := Wade.sink(g, "npc%d" % Units.npc_n, at + Vector2(0, 16), Wade.HERO, now, Units.frame_dt)
+		if under <= 0.0:
+			Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
 		if not who.is_empty():  # 凱昀 12/15: 跟著走時照走過的距離換走路的格子、一步一跳 (原本只有第一格上下抖 1 像素); 八格版一步換兩格
 			var walk := Units.walked_by("npc%d" % Units.npc_n, at, Units.npc_n * 40.0)
 			Units.npc_n += 1
 			var step: float = walk[0] * 0.052
-			Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
+			if under > 0.0:  # 踩在水裡: 只畫水面以上
+				var r := box_of(who, at)
+				var f := floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0
+				var show := 1.0 - under / r.size.y
+				if Stage.live != null:
+					g.stage.cast_img(who, Rect2(r.position + Vector2(0, under), r.size * Vector2(1, show)), false, f, 0.0, false, false, false, 0.0, show)
+				Units.stamp(g, who, Vector2(r.get_center().x, r.end.y), r.size.x, r.size.y, false, Color.WHITE, false, show, f)
+				Wade.line(g, Vector2(r.get_center().x, r.end.y), 24.0)
+			elif Stage.live != null:
+				g.stage.cast_img(who, box_of(who, at), false, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
+			if under <= 0.0:
+				Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
 		else:
 			g.draw_circle(at, 10, Color("7fe0ff"))
 		UI.outlined(g, at + Vector2(-40, -26), t.who, UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
@@ -236,6 +461,8 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		var ruin := Sprites.pick({"破屋": Sprites.RUIN_V2}, "破屋")
 		if not ruin.is_empty():
 			Sprites.put(g, ruin, at)
+			if Stage.live != null:
+				g.stage.cast_img(ruin, box_of(ruin, at))
 		elif Sprites.sheet("town") != null:
 			for part: Array in Sprites.RUIN:
 				Sprites.put(g, {"sheet": "town", "cell": part[0], "scale": 3}, at + part[1], false, Sprites.RUIN_TINT)
@@ -246,15 +473,64 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	else:
 		var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
 		if not who.is_empty():
-			Sprites.put(g, who, at)
+			var inside := at - Vector2(0, 6.0 if Stage.live != null else 0.0)  # 站在鐵柵後面一點: 兩片板子貼在一起, 光會一點一點地閃
+			if Stage.live != null:
+				g.stage.cast_img(who, box_of(who, inside))
+			Sprites.put(g, who, inside)
 		if not cage.is_empty():
 			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.6))  # 半透明: 看得到籠子裡的人
+			if Stage.live != null:
+				g.stage.cast_img(cage, box_of(cage, at))
 		else:
 			for x in [-16, -6, 6, 16]:
 				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)
-		UI.outlined(g, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
+		cries.append(at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)))
+		UI.outlined(g, cries[-1], "救命！", UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 	if t.t > 0.0:
-		g.draw_arc(at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
+		g.fx.arc(g, at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, Color("7fe0ff"), 4.0)
+
+
+# D-058 提議中: 神龕 (淡青色的圈, 站著時從上面順時針一格一格亮起來) 和破石像 (暗紅色的圈 = 危險); 走近時寫會拿到什麼。用過的變暗、沒有圈
+const ODD_SEE := 260.0  # 多近才寫字
+static var rings := {}  # 半徑 -> 圈上的每一格 (一格 2 單位), 照順時針排
+
+
+static func ring(g: Game, at: Vector2, r: float, dim: Color, lit := dim, part := 0.0) -> void:
+	if not rings.has(r):
+		var cells := []
+		var n := ceili(r / 2.0)
+		for y in range(-n, n):
+			for x in range(-n, n):
+				var p := Vector2(x * 2 + 1, y * 2 + 1)
+				if absf(p.length() - r + 1.5) <= 1.5:
+					cells.append(p)
+		cells.sort_custom(func(a: Vector2, b: Vector2) -> bool: return fposmod(a.angle() + PI / 2, TAU) < fposmod(b.angle() + PI / 2, TAU))
+		rings[r] = cells
+	var from := at.round() - Vector2.ONE
+	for i in rings[r].size():
+		g.draw_rect(Rect2(from + rings[r][i], Vector2(2, 2)), lit if i < part * rings[r].size() else dim)
+
+
+static func odd_site(g: Game, t: Dictionary) -> void:
+	var at: Vector2 = t.pos
+	var shrine: bool = t.kind == "神龕"
+	var color := Color("8fd8c8") if shrine else Color("b8322c")
+	var reach := D.SHRINE_REACH if shrine else D.STATUE_REACH
+	if t.state == "closed":
+		Units.oval(g, at, reach, reach, Color(color, 0.1))
+		ring(g, at, reach, Color(color, 0.6), Color("e8fff6"), t.t / D.SHRINE_TIME)
+	var tint: Color = {"closed": Color.WHITE if shrine else Color(1.0, 0.8, 0.76), "awake": Color(1.0, 0.5, 0.45), "done": Color(0.6, 0.6, 0.66)}[t.state]
+	var img := Sprites.pick(Sprites.ODD_SITES, t.kind)
+	if img.is_empty():
+		g.draw_rect(Rect2(at + Vector2(-14, -44), Vector2(28, 44)), Color("8a8478") * tint)
+	else:
+		if Stage.live != null:
+			g.stage.cast_img(img, box_of(img, at))
+		else:
+			Sprites.cast(g, img, at, false, Units.dark)
+		tall["site%d" % roundi(at.x)] = [at.y, at, img, tint, Callable()]  # 和人、怪照腳底排前後
+	if t.state == "closed" and Npc.closest(g.sim, at).distance_to(at) < ODD_SEE:
+		UI.outlined(g, at + Vector2(-120, -68 if shrine else -58), D.SHRINE_BOONS[t.boon].note if shrine else "危險！碰到會醒來", UI.SMALL, Color("b8f0e2") if shrine else Color("ff7a66"), HORIZONTAL_ALIGNMENT_CENTER, 240)
 
 
 # 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
@@ -265,6 +541,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 static var smalls: Array = []  # [腳底的 y, 位置, 圖, 顏色, 種類]
 static var bigs: Array = []
 static var tall := {}  # 這一幀要和人、怪照腳底排前後的高東西 (樹、建築、路邊可以砍的樹): 名字 -> [腳底的 y, 位置, 圖, 顏色, 畫完圖之後再畫的東西 (血條、字)]
+const BEHIND_BEAST := Rect2(286, -120, 300, 224)  # 猛獁擋住的那一塊 (相對巨獸位置)
 const SEE_THROUGH := 0.3  # 人被樹、建築擋住時, 擋住的那一圈剩幾成不透明
 const HOLE_R := 30.0  # 那一圈多大 (半徑)
 const HERO_BOX := Rect2(-16, -30, 32, 48)  # 英雄的圖大約佔哪裡 (相對英雄的位置): 和這一塊重疊才算被擋住
@@ -315,15 +592,21 @@ static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, 
 
 # 森林的樹 (凱昀 12/15 提議中: 都能砍): 記進 sim.woods 讓模擬知道哪裡有樹; 砍倒的畫樹樁, 範圍照原本的樹佔, 旁邊的東西不會重排
 const STUMP := {"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1}
+const TRUNK_UP := 20.0  # 圖的最下面往上多少是樹幹底 (圖底下還有樹根和影子)
 static var g_now: Game
+static var chopping := {}  # 砍到一半的樹 (倒下那一刻才演動畫, 早就倒的不演)
 
 
 static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	var k := Vector2i(at)
 	if g.sim.cut.get(k, 1.0) <= 0.0:
+		if chopping.erase(k):  # 剛剛砍倒
+			Items.fell(img, at, "樹")
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
 		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
-	g.sim.woods[k] = at
+	stands[k] = Vector2(at.x, foot - TRUNK_UP)  # 記樹幹的位置 (不是整張圖的中間): 砍樹、撞到樹都看樹幹
+	if g.sim.cut.has(k):
+		chopping[k] = true
 	return [foot, at, img, Color.WHITE, TREE]
 
 
@@ -333,6 +616,7 @@ enum { GRASS, FLOWERS, ROCKS, WOODS }
 const ROCKY := -0.18
 const LEAFY := 0.18
 static var land: FastNoiseLite
+static var slant := 0.0  # 遠征路線這一站偏樹林 (正) 還是石頭地 (負), 平常 0 (data.gd ROUTE_KINDS 的 land)
 static var pools := {}  # "第一張圖_種類" -> 那一組裡這個種類的圖
 
 
@@ -341,7 +625,7 @@ static func zone(at: Vector2) -> float:
 		land = FastNoiseLite.new()
 		land.seed = 7
 		land.frequency = 1.0 / 1300.0
-	return land.get_noise_2dv(at)
+	return land.get_noise_2dv(at) + slant
 
 
 static func kind_of(sheet: String) -> int:
@@ -369,11 +653,49 @@ static func choose(list: Array, at: Vector2, h: int) -> Dictionary:
 	return pool[(patch if h / 7 % 4 != 0 else h / 13) % pool.size()]
 
 
+# 野外的東西放哪裡只看位置、地圖、路、泥坑、長過的晶簇和砍過的樹: 排一次就記下來, 這些沒變就直接拿來畫。
+# (原本每一幀、每一個鏡頭都重排, 分割畫面時佔掉大半的時間, #329)。範圍對齊到 PLACE_SNAP 的格子, 鏡頭走過一格才重排一次
+const PLACE_SNAP := 256.0
+static var placed: Array = []  # 最近排好的幾份: [條件, smalls, bigs, stands]; 分割畫面兩個鏡頭各用一份
+static var stands := {}  # 這一份裡還站著的森林樹: Vector2i(圖的中間) -> 樹幹
+
+
 static func decor(g: Game, view: Rect2) -> void:
+	var s := g.sim
+	var from := (view.position / PLACE_SNAP).floor() * PLACE_SNAP
+	var area := Rect2(from, (view.end / PLACE_SNAP).ceil() * PLACE_SNAP - from)
+	var key := [area, s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen, s.node, s.sites.map(func(t: Dictionary) -> Vector2: return t.pos if Sprites.ODD_SITES.has(t.kind) else Vector2.ZERO),
+		s.crystals[0].pos if not s.crystals.is_empty() else Vector2.INF]  # 最舊的晶簇: 新的一局位置不一樣, 不會拿到上一局排的
+	var found := false
+	for old: Array in placed:
+		if old[0] == key and not old[3].keys().any(func(k: Vector2i) -> bool: return s.cut.get(k, 1.0) <= 0.0):  # 有樹剛倒: 重排, 換成樹樁
+			smalls = old[1]
+			bigs = old[2]
+			stands = old[3]
+			found = true
+			break
+	if not found:
+		place(g, area)
+		placed = placed.filter(func(old: Array) -> bool: return old[0] != key)
+		placed.append([key, smalls, bigs, stands])
+		if placed.size() > 4:
+			placed.pop_front()
+	for k: Vector2i in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
+		s.woods[k] = stands[k]
+	paint_decor(g, view)
+
+
+static func place(g: Game, view: Rect2) -> void:
 	g_now = g
-	smalls.clear()
-	bigs.clear()
+	slant = g.sim.here().get("land", 0.0)
+	smalls = []
+	bigs = []
+	stands = {}
 	taken.clear()
+	Cliff.place(g, view)  # 2.5D 的岩壁先佔位置
+	for site in g.sim.sites:  # 樹、裝飾讓開神龕和破石像的圈 (D-058 提議中)
+		if Sprites.ODD_SITES.has(site.kind):
+			take(Rect2(site.pos - Vector2(1, 1) * D.SHRINE_REACH, Vector2(2, 2) * D.SHRINE_REACH))
 	var mix := g.sim.map == Sprites.MIX_MAP
 	var wild := Sprites.DECOR_BY_MAP.has(g.sim.map)  # 凱昀 12/13: 灰燼荒原、黑潮沼澤也和王國平原一樣分區、成片、有森林和草
 	if mix:
@@ -393,7 +715,7 @@ static func decor(g: Game, view: Rect2) -> void:
 				continue
 			if wild and zone(at) < ROCKY and h / 7 % 5 < 2:  # 石頭地空一點
 				continue
-			if wild and zone(at) > LEAFY + 0.1 and h / 5 % 5 == 0 and absf(at.y - road) >= FOREST_ROAD:  # 樹林區零星長樹
+			if wild and zone(at) > LEAFY + 0.1 and h / 5 % 5 <= signf(slant) and absf(at.y - road) >= FOREST_ROAD:  # 樹林區零星長樹 (遠征路線的森林多一倍)
 				var kinds: Array = Sprites.TREES.get(g.sim.map, [])
 				if not kinds.is_empty():
 					add(bigs, Sprites.pick({"d": kinds[h / 13 % kinds.size()]}, "d"), at, Color.WHITE, TREE)
@@ -409,24 +731,44 @@ static func decor(g: Game, view: Rect2) -> void:
 			add(smalls, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, DECOR_TINT * Ground.plants(g.sim.map), FLAT)
 	if wild:
 		grass(g, view.grow(40.0), GRASS_BY_MAP.get(g.sim.map, 1.0))
+	if Stage.live != null:  # 2.5D: 大的石頭、樹叢、倒木、樹樁和樹一樣立著, 影子是真的
+		bigs.append_array(smalls.filter(upright))
+		smalls = smalls.filter(func(t: Array) -> bool: return not upright(t))
 	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for t in smalls:
+
+
+# 把排好的畫出來。排的範圍比畫面大, 看不到的不畫 (大東西多留一點: 樹冠和影子會伸進畫面)
+static func paint_decor(g: Game, view: Rect2) -> void:
+	var near_view := view.grow(40.0)
+	var far_view := view.grow(240.0)
+	var low := smalls.filter(func(t: Array) -> bool: return near_view.has_point(t[1]))
+	var high := bigs.filter(func(t: Array) -> bool: return far_view.has_point(t[1]))
+	for t in low:
 		if t[4] != FLAT:
 			Sprites.cast(g, t[2], t[1], false, Units.dark)
-	for t in smalls:
-		Sprites.put(g, t[2], t[1], false, t[3])
-	for t in bigs:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
+	for t in low:
+		var by := Alive.lean(t[1], t[0]) if kind_of(t[2].sheet) in [GRASS, FLOWERS] else 0.0
+		if by == 0.0:
+			Sprites.put(g, t[2], t[1], false, t[3])
+		else:
+			Alive.put_bent(g, t[2], t[1], t[3], by)
+	for t in high:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
 		if t[4] == TREE:
 			tufts(g, t[1] + Vector2(0, 18), absi(hash(Vector2i(t[1]))))
 	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
-	for t in bigs:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
+	for t in high:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
 		if t[4] == TREE:
 			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
-	for t in bigs:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
+	for t in high if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
-	for t in bigs:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
+	for t in high:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
 		tall["%d,%d,%s" % [roundi(t[1].x), roundi(t[1].y), t[2].get("sheet", "")]] = [t[0], t[1], t[2], t[3], Callable()]  # 分割畫面時兩個鏡頭都會放到同一棵: 用位置和圖當名字, 只記一次
+
+
+# 2.5D 裡要立起來的裝飾: 48 寬以上的石頭、樹叢、倒木、樹樁; 小的、花草還是平的
+static func upright(t: Array) -> bool:
+	return t[4] != FLAT and kind_of(t[2].sheet) >= ROCKS and Sprites.dims(t[2]).x >= 48.0
 
 
 # 王國平原地上一叢一叢的草和小花 (凱昀 12/12: 草還太少): Codex V2 的小草圖, 很密, 一塊多一塊少 (照大格子決定這一帶的密度)
@@ -553,7 +895,7 @@ static func forests(g: Game, view: Rect2) -> void:
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 		for side in [-1, 1]:
 			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 53)))
-			if h % 100 >= Sprites.FOREST_CHANCE:
+			if h % 100 >= Sprites.FOREST_CHANCE + slant * 100.0:
 				continue
 			var center := Vector2((cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0) * gap, road + side * (250.0 + 80.0 * float(h / 9700 % 89) / 89.0))
 			if zone(center) < ROCKY:  # 石頭地不長森林
@@ -587,7 +929,7 @@ static var chops_run := Vector3(INF, INF, 0)  # 記的時候的 sim.grown、戰�
 
 static func chopped(g: Game) -> Array:
 	var s := g.sim
-	var run := Vector3(s.grown, s.beast.x, hash(s.map))
+	var run := Vector3(s.grown, s.beast.x, hash([s.map, s.node]))
 	if run.x < chops_run.x or run.y < chops_run.y - 1.0 or run.z != chops_run.z:
 		chops.clear()
 	chops_run = run
@@ -652,12 +994,12 @@ static func resonance(g: Game, _now: float) -> void:
 		return
 	var on := Resonance.active(sim)
 	if not on:
-		g.draw_arc(sim.beast, D.RESONANCE_REACH, 0, TAU, 72, Color(1.0, 0.85, 0.4, 0.14), 2)
+		g.fx.ring(g, sim.beast, D.RESONANCE_REACH, Color(1.0, 0.85, 0.4, 0.14), 2)
 	for t: Sim.Tower in Resonance.linked(sim):
 		var from := sim.slot_pos(t.slot) + Vector2(0, -20)
 		var color: Color = TOWER_COLORS[t.kind].lerp(Color(1.0, 0.85, 0.4), 0.4)
 		color.a = 0.16
-		g.draw_line(from, sim.hero, color, 2)
+		g.fx.stroke(g, from, sim.hero, color, 2)
 
 
 const PLAYER_COLORS := [Color("7dff6a"), Color("6ad0ff"), Color("ff9de0"), Color("ffe066")]  # D-019 提議中: 1P～4P 的標示顏色
@@ -682,5 +1024,7 @@ const BEAST_BAR := Vector2(200, 12)
 
 static func bar(g: Game, at: Vector2, width: float, ratio: float, color: Color) -> void:
 	var corner := at - Vector2(width / 2, 0)
+	if Stage.live != null and Night.dark_now > 0.0:
+		g.stage.shine(Rect2(corner - Vector2(2, 2), Vector2(width + 4, 10)))
 	g.draw_rect(Rect2(corner - Vector2(2, 2), Vector2(width + 4, 10)), Color("14101c"))
 	g.draw_rect(Rect2(corner, Vector2(width * clampf(ratio, 0.0, 1.0), 6)), color)

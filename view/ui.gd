@@ -122,6 +122,10 @@ static func sprite_of(id: String) -> Dictionary:
 static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE, gold := false) -> void:
 	var r := Rect2(at, Vector2(px, px))
 	c.draw_rect(r, WELL)
+	if "＋" in id:
+		crossed(c, id.split("＋"), r)
+		frame(c, r, rim, PixelBox.P)
+		return
 	var img := sprite_of(id + "★") if gold else Sprites.nothing  # 進化過的武器、滿級的塔有自己的圖
 	if img.is_empty():
 		img = sprite_of(id)
@@ -139,6 +143,21 @@ static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE,
 		var size := maxi(int(px * 0.56), mini(SMALL, int(px) - 8))  # 小格子裡的字也不要小於 16
 		c.draw_string(font(), at + Vector2(0, px * 0.5 + size * 0.36).round(), m[0], HORIZONTAL_ALIGNMENT_CENTER, px, size, color)
 	frame(c, r, rim, PixelBox.P)  # 和面板、按鈕一樣粗的一格
+
+
+# 合體的一格 (D-062 提議中, 「落雷＋飛刀」): 兩把進化後的圖交叉疊在一起, 前面那把左右翻面、描一圈深色
+static func crossed(c: CanvasItem, two: PackedStringArray, r: Rect2) -> void:
+	var scale := maxi(1, int((r.size.x - 2.0) / Sprites.CELL))
+	for i in 2:
+		var img := sprite_of(two[i] + "★")
+		if img.is_empty():
+			var m: Array = MARK[two[i]]
+			c.draw_string(font(), r.position + (Vector2(2, 16) if i == 0 else r.size - Vector2(18, 4)), m[0], HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, m[1])
+			continue
+		if i == 1:
+			for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				Sprites.put(c, img, r.get_center() + d * maxf(1.0, scale / 2.0), true, WELL, true, scale)
+		Sprites.put(c, img, r.get_center(), i == 1, Color.WHITE, false, scale)
 
 
 # 空心框: 用四條實心的邊畫, 細線才不會糊

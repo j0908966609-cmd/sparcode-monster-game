@@ -11,6 +11,7 @@ const UI := preload("res://view/ui.gd")
 const Cards := preload("res://view/cards.gd")
 const Tips := preload("res://view/tips.gd")
 const Works := preload("res://logic/works.gd")
+const Towers := preload("res://logic/towers.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Weapons := preload("res://logic/weapons.gd")
 
@@ -71,7 +72,7 @@ static func overlay(g: Game) -> void:
 
 	# 巨獸快倒了: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的血條)
 	if low:
-		var pulse := 0.6 + 0.3 * sin(now * 6.7)
+		var pulse := 0.6 if g.settings.calm else 0.6 + 0.3 * sin(now * 6.7)  # 減少閃光: 固定亮度
 		for i in 5:  # 往內漸淡的幾圈, 怪滿場時也看得到
 			c.draw_rect(Rect2(Vector2.ONE * (4 + i * 8), size - Vector2.ONE * (8 + i * 16)), Color(1.0, 0.15, 0.15, pulse * (1.0 - i / 5.0)), false, 8.0)
 
@@ -89,7 +90,7 @@ static func overlay(g: Game) -> void:
 	var y := phase(c, sim, now)
 	if boss != null:
 		y = boss_bar(c, boss, y)
-	messages(c, sim, boss, now, y, low)
+	messages(c, sim, boss, wave(now, 8.0, g.settings.calm), y, low)
 	minimap(g)
 
 	var bottom := size.y - 10.0
@@ -116,12 +117,17 @@ const PIN := preload("res://assets/ui/icon_pin.png")
 const BOSS_ART := preload("res://assets/ui/ui_bar_boss.png")
 
 
+static func wave(now: float, speed: float, calm: bool) -> float:  # 忽明忽暗 0～1; 設定「減少閃光」時固定
+	return 0.5 if calm else 0.5 + 0.5 * sin(now * speed)
+
+
 static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	var c := g.hud
 	var sim := g.sim
 	UI.panel(c, Rect2(at, PANEL))
 	var x := at.x + 10
-	var blink := 0.5 + 0.5 * sin(now * 9.0)
+	var calm: bool = g.settings.calm
+	var blink := wave(now, 9.0, calm)
 
 	# 英雄: 頭像、血 (數字寫在條上)、等級 (經驗看畫面最上面那一整條)
 	var hurt := sim.hero_hp < sim.hero_max * 0.3 and sim.down <= 0.0
@@ -137,10 +143,14 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	if low:
 		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.18 + 0.22 * blink))
 	elif bitten:
-		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.22 * (1.0 - (now - g.bitten_at) / BITTEN_SHOW)))
+		c.draw_rect(Rect2(at.x + 3, by - 4, PANEL.x - 6, 44), Color(1.0, 0.15, 0.15, 0.12 if calm else 0.22 * (1.0 - (now - g.bitten_at) / BITTEN_SHOW)))
 	UI.icon(c, "巨獸", Vector2(x, by), 36, UI.BAD if low else UI.BRONZE)
 	var beast_bar := Rect2(x + 44, by + 1, 200, 34)
 	UI.bar(c, beast_bar, sim.beast_hp / maxf(sim.beast_max, 1.0), UI.BAD.lerp(Color.WHITE, 0.5 * blink) if low else UI.BEAST)
+	if not sim.roared:  # D-054 提議中: 血條上緣的小缺口 = 掉到這裡猛獁會大吼一次; 吼過就沒了
+		var notch := beast_bar.position + Vector2(roundf(beast_bar.size.x * D.ROAR_AT / 2.0) * 2.0, 0)
+		for i in 3:
+			c.draw_rect(Rect2(notch + Vector2(-5 + i * 2, -4 + i * 2), Vector2(10 - i * 4, 2)), UI.INK)
 	UI.bar_number(c, beast_bar, "%d / %d" % [ceili(maxf(sim.beast_hp, 0.0)), int(sim.beast_max)], UI.TEXT)
 
 	# 武器一排、被動一排: 一格一個, 右下角是等級; 正在和塔共鳴的武器是金框加 ◆
@@ -162,17 +172,19 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 static func gear_row(c: Control, sim: Sim, have: Dictionary, slots: int, at: Vector2, px: float, weapons: bool) -> bool:
 	var any := false
 	var i := 0
-	for id: String in have:
+	var waiting := Weapons.loose(sim) if weapons else []  # 兩把進化過的在等: 下一個寶箱就合體
+	for cell: String in (Weapons.cells(sim) if weapons else have.keys()):
+		var id := cell.get_slice("＋", 0)
 		var p := at + Vector2(i * (px + 4.0), 0)
 		var star: bool = weapons and sim.evolved.has(id)
-		var tuned: bool = weapons and Resonance.weapon_mul(sim, id) > 1.0  # 正在和塔共鳴
+		var tuned: bool = weapons and (Resonance.weapon_mul(sim, id) > 1.0 or Resonance.weapon_mul(sim, cell.get_slice("＋", cell.get_slice_count("＋") - 1)) > 1.0)  # 正在和塔共鳴 (合體的兩把有一把在共鳴就算)
 		any = any or tuned
-		UI.icon(c, id, p, px, UI.BRIGHT if tuned else UI.LINE, star)
+		UI.icon(c, cell, p, px, UI.BRIGHT if tuned else UI.LINE, star)
 		if tuned:
 			UI.frame(c, Rect2(p, Vector2(px, px)).grow(1.0), UI.BRIGHT)
 			if px >= 36.0:  # 小格子放不下, 金框就夠了
 				UI.outlined(c, p + Vector2(1, 14), "◆", UI.SMALL, UI.BRIGHT)
-		if weapons and Weapons.can_evolve(sim, id):  # 滿級又有配對的被動: 下一個寶箱就進化, 外面多一圈會閃的白框
+		if weapons and (Weapons.can_evolve(sim, id) or (waiting.size() >= 2 and waiting.find(id) in [0, 1])):  # 滿級又有配對的被動: 下一個寶箱就進化 (或合體), 外面多一圈會閃的白框
 			var pulse := 0.45 + 0.55 * absf(sin(Time.get_ticks_msec() / 1000.0 * 4.0))
 			UI.frame(c, Rect2(p, Vector2(px, px)).grow(3.0), Color(UI.INK, pulse), 2.0)
 		var top: bool = have[id] >= (D.WEAPON_MAX_LV if weapons else D.PASSIVE_MAX_LV)
@@ -221,10 +233,16 @@ static func marks(g: Game) -> void:
 	var c := g.hud
 	var sim := g.sim
 	var size := c.size
-	var chest := "寶箱・能進化" if evolve_ready(sim) else "寶箱"
+	var chest := "寶箱・能進化" if evolve_ready(sim) else "寶箱・能合體" if fuse_ready(sim) else "寶箱"
 	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, chest, UI.BRIGHT])
-	if Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
+	var lit := Towers.burning(sim)
+	if not lit.is_empty():  # D-057 提議中: 塔在畫面外著火。和「戰車被咬」指同一個地方, 只寫一個才不會疊字
+		list.append([sim.slot_pos(lit[0].slot), "塔著火", UI.BAD])
+	elif Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
 		list.append([sim.beast, "戰車被咬", UI.BAD])
+	var squad: Array = sim.squad.filter(func(e: Sim.Enemy) -> bool: return e.hp > 0.0) if sim.alert_t > 0.0 and sim.alert == "衝鋒隊！" else []
+	if not squad.is_empty():  # 跳字的那幾秒: 指出衝鋒隊從哪一側來 (用還活著的平均位置, 進到畫面就不指了)
+		list.append([squad.reduce(func(sum: Vector2, e: Sim.Enemy) -> Vector2: return sum + e.pos, Vector2.ZERO) / squad.size(), "衝鋒隊", UI.BAD])
 	# D-029 提議中: 破屋、牢籠、被抓走的人都不標箭頭, 要玩家自己找
 	if sim.party() > 2:  # 3、4 人共用一個畫面, 鏡頭拉到最遠還是可能有人走出去: 指出他在哪 (寫幾 P, 不只靠顏色)
 		for who in sim.party():
@@ -265,12 +283,23 @@ static func evolve_ready(sim: Sim) -> bool:
 	return false
 
 
+# 有沒有哪位玩家開到寶箱就會合體 (身上有兩把進化過、還沒合體的武器)
+static func fuse_ready(sim: Sim) -> bool:
+	var ready := false
+	for who in sim.party():
+		sim.swap(who)
+		ready = ready or Weapons.loose(sim).size() >= 2
+		sim.swap(who)
+	return ready
+
+
 # 一個指方向的小三角加名字
 static func arrow(c: Control, at: Vector2, dir: Vector2, text: String, color: Color) -> void:
 	c.draw_set_transform(at.round(), dir.angle())
 	c.draw_texture(PIN, -PIN.get_size() / 2.0, color.lerp(Color.WHITE, 0.25))
 	c.draw_set_transform(Vector2.ZERO)
 	# 字寫在箭頭的內側 (往畫面裡面), 長一點的字 (「寶箱・能進化」) 也不會跑出畫面
+	text = TranslationServer.translate(text)  # 先翻再量寬度: 英文比較長, 照中文的寬度會被切掉
 	var w := UI.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 2.0
 	var mid := at - dir * 24.0 - Vector2(dir.x * w * 0.5, dir.y * 6.0)
 	var x := clampf(mid.x - w * 0.5, 4.0, c.size.x - w - 4.0)
@@ -296,7 +325,7 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 	UI.label(c, top.position + Vector2(48, 31), title, UI.TEXT, color)
 	UI.label(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
 	# 一格一天: 過完的整格亮, 現在這格白天的部分填到現在、天黑後接著填夜晚的顏色
-	var days := D.NIGHTS_TO_WIN
+	var days := maxi(D.NIGHTS_TO_WIN, sim.day)  # 無盡模式 (提議中) 過了第 5 天, 一天多一格
 	var whole := D.DAY_LEN + D.NIGHT_LEN
 	var w := (top.size.x - 20.0 - 4.0 * (days - 1)) / days
 	for i in days:
@@ -320,7 +349,7 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 static func boss_bar(c: Control, boss: Sim.Enemy, y: float) -> float:
 	var w := 560.0
 	var x := c.size.x / 2 - w / 2
-	UI.outlined(c, Vector2(x, y + 20), "頭目　" + boss.kind, UI.TEXT, Color("ff8a8a"), HORIZONTAL_ALIGNMENT_CENTER, w)
+	shout(c, y + 20, w, "頭目　" + boss.kind, UI.TEXT, Color("ff8a8a"))
 	var r := Rect2(x, y + 26, w, 32)  # 兩端是骷髏, 中間的槽拉長 (Codex 的圖, 放大 2 倍)
 	PixelBox.wood(c.get_canvas_item(), r, BOSS_ART, Vector4(40, 12, 40, 10), Color.WHITE)
 	var well := Rect2(r.position + Vector2(40, 12), Vector2(w - 80.0, 10))
@@ -335,29 +364,39 @@ static func boss_bar(c: Control, boss: Sim.Enemy, y: float) -> float:
 
 
 # 上方中間的大字: 快天黑、巨獸快倒了、頭目出現、夜晚事件。一行一行往下排, 不會疊在一起
-static func messages(c: Control, sim: Sim, boss: Sim.Enemy, now: float, y: float, low: bool) -> void:
-	var size := c.size
-	var blink := 0.5 + 0.5 * sin(now * 8.0)
+static func messages(c: Control, sim: Sim, boss: Sim.Enemy, blink: float, y: float, low: bool) -> void:
 	if sim.state != "play":
 		return
+	var room := c.size.x - (580.0 if sim.party() == 1 else 644.0)  # 左邊是自己的面板, 右邊是隊友的
 	var rest := sim.resting()
 	if rest == "dusk":  # D-038 入夜前的備戰
 		y += 34
-		UI.outlined(c, Vector2(0, y), "黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！" % ceili(sim.rest), UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！" % ceili(sim.rest), UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
 	elif rest == "dawn":  # 天亮後的整頓
 		y += 34
-		UI.outlined(c, Vector2(0, y), "天亮了，整頓一下：戰車 %d 秒後出發" % ceili(sim.rest), UI.HEAD, UI.DAY, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "天亮了，整頓一下：戰車 %d 秒後出發" % ceili(sim.rest), UI.HEAD, UI.DAY)
 	elif not sim.night and sim.clock < Tips.DUSK_WARN:
 		y += 34
-		UI.outlined(c, Vector2(0, y), "快天黑了，回戰車旁邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "快天黑了，回戰車旁邊！", UI.HEAD, Color(UI.DUSK, 0.75 + 0.25 * blink))
 	if low:
 		y += 34
-		UI.outlined(c, Vector2(0, y), "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, "戰車快撐不住了！回去清怪", UI.HEAD, Color(1.0, 0.35 + 0.2 * blink, 0.3))
 	# 頭目出現的那一刻改在 view/cinema.gd 的字卡講
 	if sim.alert_t > 0.0:  # 夜晚事件 (包圍、衝鋒隊)
 		var fade := clampf(sim.alert_t / 0.5, 0.0, 1.0)
 		y += 48
-		UI.outlined(c, Vector2(0, y), sim.alert, UI.HUGE, Color(1.0, 0.45, 0.4, fade), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		shout(c, y, room, sim.alert, UI.HUGE, Color(1.0, 0.45, 0.4, fade))
+
+
+# 一行大字, 後面墊一塊深色底: 底下剛好是戰車的血條或火光時也讀得到。比 room 寬 (英文版) 就縮小字級
+static func shout(c: Control, y: float, room: float, s: String, size: int, color: Color) -> void:
+	var w := INF
+	while w > room and size >= UI.SMALL:
+		w = UI.font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 28.0
+		size -= 6  # 字級要是 6 的倍數 (view/ui.gd)
+	size += 6
+	UI.panel(c, Rect2(roundf((c.size.x - w) / 4.0) * 2.0, y - size + 2.0, w, size + 6.0), Color(color, color.a * 0.55), 0.78 * color.a)
+	UI.outlined(c, Vector2(0, y), s, size, color, HORIZONTAL_ALIGNMENT_CENTER, c.size.x)
 
 
 const MAP_EDGE := Vector2(13, 13)  # 點不要壓在木框上
@@ -380,7 +419,7 @@ static func minimap(g: Game) -> void:
 		c.draw_rect(Rect2(to_map.call(chest) - Vector2(4, 4), Vector2(8, 8)), UI.BRIGHT, false, 2.0)  # 空心框, 和實心的精英分開
 	for site in sim.sites:  # D-029 提議中: 只標已經救出來、跟著走的人 (還沒找到的不標)
 		if site.state == "follow":
-			c.draw_circle(to_map.call(site.pos), 4.5, Color("7fe0ff"))
+			g.fx.dot(c, to_map.call(site.pos), 4.0, Color("7fe0ff"))
 	var center := map.get_center()  # 怪最多: 不經過 to_map, 同一個算式直接寫在迴圈裡
 	var low := map.position + MAP_EDGE
 	var high := map.end - MAP_EDGE
@@ -390,11 +429,11 @@ static func minimap(g: Game) -> void:
 		var at: Vector2 = ((e.pos - beast) / span * map.size + center).clamp(low, high)
 		c.draw_rect(Rect2(at - Vector2(dot, dot), Vector2(dot, dot) * 2), UI.BRIGHT if e.elite else UI.BAD)
 	for item in sim.pickups:  # 地上道具
-		c.draw_circle(to_map.call(item.pos), 2.0, Color.WHITE)
-	c.draw_circle(to_map.call(sim.beast), 6, UI.BEAST)
-	c.draw_circle(to_map.call(sim.hero), 3.5, UI.HP)
+		g.fx.dot(c, to_map.call(item.pos), 2.0, Color.WHITE)
+	g.fx.dot(c, to_map.call(sim.beast), 6.0, UI.BEAST)
+	g.fx.dot(c, to_map.call(sim.hero), 4.0, UI.HP)
 	for who in range(1, sim.party()):
-		c.draw_circle(to_map.call(sim.mates[who - 1].hero), 3.5, Draw.PLAYER_COLORS[who])
+		g.fx.dot(c, to_map.call(sim.mates[who - 1].hero), 4.0, Draw.PLAYER_COLORS[who])
 
 
 # 第 who 位玩家蓋塔的六個鍵 (畫面上寫的字)
@@ -580,7 +619,9 @@ static func offers(g: Game) -> void:
 			if not D.SNACKS.has(id):
 				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
 				tag = ("第一次" if card.first else "新") if lv == 0 else "Lv%d" % (lv + 1)
-			rows.append([keys[i], id, tag, card.body])
+			var into := Cards.fuse_into(sim, id)
+			var swap_in := into != "" and sim.party() > 2  # 3、4 人: 小框再高就會疊在一起, 合體的提示直接代替說明那一行
+			rows.append([keys[i], id, tag, TranslationServer.translate(into) if swap_in else card.body, "" if swap_in else into])
 		var reroll := Levelup.can_reroll(sim)  # 重抽出來還是同一組時不顯示
 		var left: int = sim.rerolls
 		sim.swap(who)
@@ -591,9 +632,13 @@ static func offers(g: Game) -> void:
 		var title := ("升級，選一個" if sim.party() == 1 else "%dP 升級，選一個" % (who + 1)) + ("（還有 %d 次）" % more if more > 0 else "")
 		var color: Color = Draw.PLAYER_COLORS[who]
 		var w := maxf(250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項說明長時 (「2P 升級，選一個（還有 2 次）」), 框跟著變寬
+		var tall := 46.0 * rows.size()
 		for row: Array in rows:
 			w = maxf(w, 46.0 + UI.font().get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
-		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + 46 * rows.size() + (26 if reroll else 0)))
+			if row[4] != "":  # 合體的提示 (D-062 提議中) 多佔一行; 先翻再量, 英文比較長
+				w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
+				tall += 20.0
+		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + tall + (26 if reroll else 0)))
 		var hero: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己的鏡頭)
 		box.position = (hero + Vector2(24, -box.size.y - 30)).clamp(Vector2(4, 12), c.size - box.size - Vector2(4, 4)).round()
 		for i in 2:  # 大家站在一起時小框會疊住: 往下排開 (排兩輪, 挪開後可能又碰到另一個)
@@ -605,22 +650,25 @@ static func offers(g: Game) -> void:
 		taken.append(box)
 		offer_boxes.append(box)
 		if nag:  # 放著沒選: 角色頭上一個上下跳的箭頭, 小框的外框變粗變亮
-			var tip := hero + Vector2(0, -52.0 - 6.0 * blink)
-			c.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 12), tip + Vector2(-9, 0), tip + Vector2(9, 0)]), UI.BRIGHT)
-			UI.outlined(c, tip + Vector2(-16, -6), "升級", UI.SMALL, UI.BRIGHT)
+			var tip := hero + Vector2(0, (-70.0 if sim.party() > 1 else -50.0) * g.camera.zoom.y - 16.0 - 6.0 * blink)  # 在血條和 1P～4P 上面 (那兩個畫在世界裡, 會跟著鏡頭縮放)
+			if not taken.any(func(o: Rect2) -> bool: return o.intersects(Rect2(tip.x - 20.0, tip.y - 24.0, 40.0, 36.0))):  # 會壓到別人的選項就不畫 (小框自己也在閃)
+				c.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 12), tip + Vector2(-9, 0), tip + Vector2(9, 0)]), UI.BRIGHT)
+				UI.outlined(c, tip + Vector2(-16, -6), "升級", UI.SMALL, UI.BRIGHT)
 		c.draw_rect(box, Color(UI.BG, 0.92))
 		UI.frame(c, box, color.lerp(UI.BRIGHT, blink) if nag else color, 4.0 if nag else 2.0)
 		UI.label(c, box.position + Vector2(8, 21), title, UI.SMALL, color)
-		for i in rows.size():
-			var row: Array = rows[i]
-			var ry := box.position.y + 30 + 46 * i
+		var ry := box.position.y + 30
+		for row: Array in rows:
 			var kw := keycap(c, Vector2(box.position.x + 8, ry), row[0], color)
 			var tx := box.position.x + 14 + kw
 			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.LINE)
 			UI.label(c, Vector2(tx + 28, ry + 17), row[1], UI.SMALL, UI.INK)
 			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] in ["新", "第一次"] else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
 			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.DIM)
+			if row[4] != "":
+				UI.label(c, Vector2(tx, ry + 58), row[4], UI.SMALL, UI.GOLD)
+				ry += 20.0
+			ry += 46.0
 		if reroll:
-			var ry := box.position.y + 30 + 46 * rows.size()
 			var kw := keycap(c, Vector2(box.position.x + 8, ry), keys[3], color)
 			UI.label(c, Vector2(box.position.x + 14 + kw, ry + 17), "重抽（剩 %d 次）" % left, UI.SMALL, UI.DIM)

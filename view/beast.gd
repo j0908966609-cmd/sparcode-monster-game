@@ -4,12 +4,14 @@ extends RefCounted
 # 圖的格子見 assets/beast/make_beast.py, 遊戲裡放大 3 倍。
 
 const D := preload("res://data.gd")
+const Alive := preload("res://view/alive.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Units := preload("res://view/units.gd")
 const UI := preload("res://view/ui.gd")
+const Towers := preload("res://logic/towers.gd")
 
 const CRACKED := 0.6  # 血量比例低於這個: 殼上有裂痕
 const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
@@ -40,7 +42,7 @@ static func cart(g: Game, b: Vector2, now: float, walking: bool) -> void:
 	var trot := Vector2(0, -2.0 if walking and sin(now * 9.0) > 0.0 else 0.0)
 	Sprites.put(g, Sprites.horse(), b + Sprites.HORSE_AT + trot, true)
 	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.scale_of("cart")), false)
-	for i in mini(sim.riders.size(), Sprites.CART_SEATS.size()):
+	for i in range(Alive.off(g), mini(sim.riders.size(), Sprites.CART_SEATS.size())):
 		var who: String = sim.riders[i]
 		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
 		var bob := Vector2(0, -1.0 if walking and sin(now * 9.0 + i) > 0.0 else 0.0)
@@ -67,12 +69,33 @@ static func draw(g: Game, now: float) -> void:
 	var art := Sprites.sheet("beast")
 	var hurt := sim.beast_hp / sim.beast_max
 	var smoke := SMOKE
+	if Draw.Stage.live != null:  # 2.5D: 立體的戰車和猛獁 (view/actor.gd); 猛獁和人、樹排前後, 由 Draw.depth 貼
+		var actor: Draw.Stage.Actor = g.stage.actor
+		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0)
+		actor.paint_wagon(g)
+		slots(g, now, Vector2(0, -actor.bob), art)
+		parts(g, Vector2(0, -actor.bob))
+		if Units.dark > 0.15:  # 天黑: 前面兩根角柱點起火把
+			var body2: Rect2 = D.WAGON_BODY[sim.wagon_lv]
+			for x: float in [body2.position.x + 2.0, body2.end.x - 10.0]:
+				var k := 4 if x > 0.0 else 3
+				var fire := Draw.torch(now, k)
+				var foot := (b + Vector2(x, 28.0 - actor.bob)).round()
+				g.stage.cast_img(fire, Draw.box_of(fire, foot), false, 0, 98.0, false, true)
+				Sprites.put(g, fire, foot)
+				Draw.embers(g, foot + Vector2(0, -44), now, k)
+				g.stage.flame(foot + Vector2(0, -38), 46.0, Draw.FLAME)
+		flames(g, now, Vector2(0, -actor.bob))
+		smoking(g, now, hurt, WAGON_SMOKE[1])
+		health(g, now, hurt)
+		return
 	if wagon != null:  # D-027 提議中: 戰車取代巨獸; 走路時上下顛一格 (巨龜的起伏、趴下、裂痕都不套用)
 		body = 1.0 if walking and sin(now * 9.0) > 0.0 else 0.0
 		var long: float = wagon.get_size().x * look[2] / (304.0 * Sprites.WAGON_LV_SCALE)  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
 		smoke = WAGON_SMOKE.map(func(p: Vector2) -> Vector2: return Vector2(FRONT - (FRONT - p.x) * long, p.y))
 		Units.oval(g, b + Vector2(FRONT - (FRONT - 24.0) * long, 112), 215.0 * long, 40.0, Color(0, 0, 0, 0.25))
 		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
+		stairs(g, b + Vector2(0, body))
 		cart(g, b + Vector2(0, body), now, walking)
 	else:
 		Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
@@ -113,12 +136,66 @@ static func draw(g: Game, now: float) -> void:
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
 	cargo(g, Vector2(0, body), wagon != null)
 	slots(g, now, Vector2(0, body), art)
-	if hurt < BROKEN:  # 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)
-		for k in 3:
-			var t := fmod(now * 0.45 + k / 3.0, 1.0)  # 一團煙從冒出來到散掉
-			var at: Vector2 = b + smoke[1] + Vector2(sin(now * 1.3 + k * 2.0) * 6.0 - 26.0 * t, body - 64.0 * t)
-			Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.32 * (1.0 - t) * minf(1.0, t * 6.0)))
+	if wagon != null:
+		parts(g, Vector2(0, body))
+	flames(g, now, Vector2(0, body))
+	smoking(g, now, hurt, smoke[1] + Vector2(0, body))
 	health(g, now, hurt)
+
+
+const PART_X := [-56.0, 56.0, -96.0, 96.0]  # 裝上的車廂件掛在車身前面, 樓梯的左右兩邊
+
+
+# D-060 提議中: 這局裝上的車廂件, 一件一塊牌子
+static func parts(g: Game, shift: Vector2) -> void:
+	for i in mini(g.sim.parts.size(), PART_X.size()):
+		var at := (g.sim.beast + Vector2(D.WAGON_STAIRS[g.sim.wagon_lv] + PART_X[i], 58.0) + shift).round()
+		UI.icon(g, D.PARTS[g.sim.parts[i]].icon, at - Vector2(17, 17), 34.0, UI.BRONZE)
+
+
+# 沒開 2.5D 時的樓梯 (D-055 提議中): 從小方塊戰車的圖剪樓梯那一塊貼上來, 位置和 logic/deck.gd 一樣
+static func stairs(g: Game, at: Vector2) -> void:
+	var name := "wagon%d" % (g.sim.wagon_lv + 1)
+	var from: Vector2 = Draw.Stage.Actor.MODELS.get_meta(name).at  # 圖的左上角在哪 (方塊)
+	var box := Rect2(D.WAGON_STAIRS[g.sim.wagon_lv] - 21.0, 36.0, 42.0, 134.0)
+	var part := Rect2(((box.position - Vector2(0, Draw.Stage.Actor.GROUND)) / 2.0 - from).floor(), box.size / 2.0)
+	g.draw_texture_rect_region(Draw.Stage.Actor.TEX[name][0], Rect2((from + part.position) * 2.0 + Vector2(0, Draw.Stage.Actor.GROUND) + at.round(), box.size), part)
+
+
+# 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)
+static func smoking(g: Game, now: float, hurt: float, from: Vector2) -> void:
+	if hurt >= BROKEN:
+		return
+	for k in 3:
+		var t := fmod(now * 0.45 + k / 3.0, 1.0)  # 一團煙從冒出來到散掉
+		var at := g.sim.beast + from + Vector2(sin(now * 1.3 + k * 2.0) * 6.0 - 26.0 * t, -64.0 * t)
+		Units.oval(g, at, 7.0 + 13.0 * t, 7.0 + 13.0 * t, Color(0.16, 0.14, 0.15, 0.32 * (1.0 - t) * minf(1.0, t * 6.0)))
+
+
+# 2.5D: 猛獁背上的東西 (救回來的人、木頭、石頭), 貼完猛獁再畫
+const PACK_WOOD := Vector2(328, -84)
+const PACK_STONE := Vector2(328, -50)
+const PACK_SEATS := [Vector2(376, -120), Vector2(400, -120), Vector2(423, -120), Vector2(372, -76), Vector2(397, -76), Vector2(421, -76)]  # 前後兩排, 都站在平台的欄杆裡面
+const PACK_NOTE := Vector2(320, -44)  # 木頭有幾個寫在前面的欄杆上 (寫在木頭堆腳下會被石頭堆蓋住), 石頭的在右邊
+
+
+static func pack(g: Game, now: float) -> void:
+	var sim := g.sim
+	var actor: Draw.Stage.Actor = g.stage.actor
+	var low := Vector2(0, actor.down)
+	var up := Draw.Stage.Actor.SADDLE - actor.down
+	var note := sim.beast.round() + PACK_NOTE + low
+	pile(g, 0, sim.wood, sim.beast.round() + PACK_WOOD + low, up, note)
+	pile(g, 1, sim.stone, sim.beast.round() + PACK_STONE + low, up, note + Vector2(48, 0))
+	for i in range(Alive.off(g), mini(sim.riders.size(), PACK_SEATS.size())):
+		var who: String = sim.riders[i]
+		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
+		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
+		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod
+		g.stage.cast_img(img, Draw.box_of(img, at), false, 0, up)
+		for side: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:  # 深色外框: 人和木地板顏色太像
+			Sprites.put(g, img, at + side, false, Color("2a1f24"), true)
+		Sprites.put(g, img, at, false)
 
 
 const LOW := 0.35  # 血量低於這個比例: 血條變紅、一閃一閃 (和 view/hud.gd 的全畫面警告同一個門檻)
@@ -132,6 +209,8 @@ static func health(g: Game, now: float, hurt: float) -> void:
 	var corner := (sim.beast + Draw.BEAST_BAR_AT).round()
 	var size := Draw.BEAST_BAR
 	var low := hurt < LOW and sim.state == "play"
+	if Draw.Stage.live != null and Units.dark > 0.0:
+		g.stage.shine(Rect2(corner - Vector2(3, 3), size + Vector2(6, 6)))
 	var blink := 0.5 + 0.5 * sin(now * 9.0)
 	g.draw_rect(Rect2(corner - Vector2(3, 3), size + Vector2(6, 6)), Color("14101c"))
 	g.draw_rect(Rect2(corner, size), Color("3a2a30"))
@@ -160,34 +239,41 @@ const CARGO_PER := [3, 2]  # 多少木頭畫一根、多少石頭畫一塊 (一�
 # 這局採到的木頭、石頭堆在車上, 拿越多疊越高 (只是畫面; 數字在左上角)。巨龜沒有甲板, 堆在背上兩側
 static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 	var sim := g.sim
-	var sheet := Sprites.sheet("field")
 	for k in 2:
-		var have: int = sim.wood if k == 0 else sim.stone
-		if have <= 0:
-			continue
 		var at: Vector2 = (CARGO_WOOD if k == 0 else CARGO_STONE) * (Vector2.ONE if on_wagon else Vector2(0.62, 1.0) ) + sim.beast + shift
 		if on_wagon and Sprites.sheet("cart") != null:  # D-029 提議中: 有馬車就堆在馬車上
 			at = (Sprites.CART_WOOD if k == 0 else Sprites.CART_STONE) + sim.beast + shift
-		var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
-		var row := 0
-		while left > 0:
-			var n := mini(left, CARGO_WIDE)
-			for i in n:
-				var spot := (at + Vector2((i - (CARGO_WIDE - 1) / 2.0) * (26.0 if k == 0 else 22.0) + (4.0 if row % 2 == 1 else 0.0), -row * 8.0)).round()
-				if sheet != null:
-					var cut := Rect2(16, 10, 14, 5) if k == 0 else Rect2(32, 10, 12, 5)
-					g.draw_texture_rect_region(sheet, Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0), cut)
-				else:
-					g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
-			left -= n
-			row += 1
-		# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
-		var icon := Sprites.pick(Sprites.RESOURCE_ICONS, "木頭" if k == 0 else "石頭")
-		if not icon.is_empty():  # V2 的木頭、石頭小圖加數字
-			Sprites.put(g, icon, (at + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)
-			UI.outlined(g, (at + Vector2(-2.0, 16.0)).round(), str(have), UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
-		else:
-			UI.outlined(g, (at + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+		pile(g, k, sim.wood if k == 0 else sim.stone, at)
+
+
+# 一堆木頭 (k = 0) 或石頭 (k = 1), 旁邊寫有幾個 (note)。up: 2.5D 時堆在離地多高的地方
+static func pile(g: Game, k: int, have: int, at: Vector2, up := 0.0, note := at) -> void:
+	if have <= 0:
+		return
+	var sheet := Sprites.sheet("field")
+	var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
+	var row := 0
+	while left > 0:
+		var n := mini(left, CARGO_WIDE)
+		for i in n:
+			var spot := (at + Vector2((i - (CARGO_WIDE - 1) / 2.0) * (26.0 if k == 0 else 22.0) + (4.0 if row % 2 == 1 else 0.0), -row * 8.0)).round()
+			if sheet != null:
+				var cut := Rect2(16, 10, 14, 5) if k == 0 else Rect2(32, 10, 12, 5)
+				var box := Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0)
+				if Draw.Stage.live != null:
+					g.stage.cast(sheet, cut, box, false, up + row * 8.0)
+				g.draw_texture_rect_region(sheet, box, cut)
+			else:
+				g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
+		left -= n
+		row += 1
+	# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
+	var icon := Sprites.pick(Sprites.RESOURCE_ICONS, "木頭" if k == 0 else "石頭")
+	if not icon.is_empty():  # V2 的木頭、石頭小圖加數字
+		Sprites.put(g, icon, (note + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)
+		UI.outlined(g, (note + Vector2(-2.0, 16.0)).round(), str(have), UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+	else:
+		UI.outlined(g, (note + Vector2(-30.0, 16.0)).round(), ("木 %d" if k == 0 else "石 %d") % have, UI.SMALL, Color("f0c890") if k == 0 else Color("c8d0e0"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 
 
 # 塔開火的後座力: 剛開火是 1, KICK_TIME 秒內退回 0。修補塔不是射東西, 不頓
@@ -199,21 +285,89 @@ static func kick(t: Object, now: float) -> float:
 	return 1.0 - clampf((now - (t.get_meta(FIRED, -100.0) as float)) / KICK_TIME, 0.0, 1.0)
 
 
+# 2.5D 的塔座: 平放在甲板上的一塊石板, 一格 2 單位 (和別的圖一樣粗), 看得到朝上的面、前緣的厚度和右後方的影子
+const SLAB := [
+	[Rect2(-14, -12, 34, 2), Color(0.05, 0.03, 0.06, 0.4)], [Rect2(20, -10, 4, 22), Color(0.05, 0.03, 0.06, 0.4)],
+	[Rect2(-18, -10, 36, 30), Color("1a120e")], [Rect2(-20, -8, 40, 26), Color("1a120e")],
+	[Rect2(-18, -8, 36, 18), Color("96918a")], [Rect2(-16, -6, 32, 14), Color("a39e96")], [Rect2(-18, 10, 36, 2), Color("c0bcb4")],
+	[Rect2(-18, 12, 36, 4), Color("77726d")], [Rect2(-18, 16, 36, 2), Color("5a5653")],
+	[Rect2(-12, -4, 24, 10), Color("7d7974")], [Rect2(-10, -4, 20, 8), Color("4e4c50")], [Rect2(-10, -4, 20, 2), Color("38353b")],
+]
+
+
+static var halo: Texture2D  # 有人在操的塔底下那圈光
+
+
+# D-053 提議中: 有人在操的塔, 塔腳一圈淡金色的光 (不閃)。一格 2 單位, 一格一色, 往外慢慢淡掉
+static func crew_light(g: Game, at: Vector2) -> void:
+	if halo == null:
+		var img := Image.create(46, 30, false, Image.FORMAT_RGBA8)
+		for y in 30:
+			for x in 46:
+				var far := Vector2((x - 22.5) / 23.0, (y - 14.5) / 15.0).length()
+				img.set_pixel(x, y, Color(1.0, 0.88, 0.55, 0.8 * smoothstep(1.0, 0.4, far)))
+		halo = Sprites.crisp(ImageTexture.create_from_image(img))
+	g.draw_texture_rect(halo, Rect2(at + Vector2(-46, -24), Vector2(92, 60)), false)
+
+
+const FLAME := Rect2(0, 0, 16, 18)  # 火把圖 (v2_torch_stand) 上面火焰那一塊
+const FLAMES := [Vector2(-18, -26), Vector2(-8, -48), Vector2(2, -32), Vector2(-6, -14)]  # 塔上每一撮火的左上角 (相對塔位)
+
+
+# D-057 提議中: 著火的塔身上幾撮火。火焰慢慢左右換邊, 不閃、不變亮變暗
+static func flames(g: Game, now: float, shift: Vector2) -> void:
+	var sheet := Sprites.sheet("v2_torch_stand")
+	for t in Towers.burning(g.sim):
+		var at := (g.sim.slot_pos(t.slot) + shift).round()
+		for k in FLAMES.size():
+			var box := Rect2(at + FLAMES[k], FLAME.size)
+			if sheet == null:
+				g.draw_rect(box.grow(-3.0), Color("ff8a2a"))
+				continue
+			var flip := int(now * 1.6 + k * 0.5) % 2 == 1
+			if Draw.Stage.live != null:  # 2.5D: 火自己會亮, 夜裡不變暗
+				g.stage.cast(sheet, FLAME, box, flip, Draw.Stage.Actor.DECK, false, true)
+				if k == 1:
+					g.stage.flame(box.get_center() + Vector2(0, 14), 50.0, Draw.FLAME)
+			if flip:  # 寬度給負的就是左右翻面
+				box.size.x = -box.size.x
+			g.draw_texture_rect_region(sheet, box, FLAME)
+
+
+# 著火的字和撲滅進度: 畫在英雄和他的血條之後, 站在塔前面撲滅時才不會被自己擋住
+static func fire_marks(g: Game, now: float) -> void:
+	for t in Towers.burning(g.sim):
+		var at := g.sim.slot_pos(t.slot).round()
+		if t.douse > 0.0:
+			for k in 4:  # 撲滅中: 幾格灰煙往上飄
+				var up := fmod(now * 0.9 + k / 4.0, 1.0)
+				var side := 6.0 if up < 0.5 else 4.0
+				var spot := at + Vector2(-12.0 + k * 8.0, -30.0 - 34.0 * up)
+				g.draw_rect(Rect2((spot / 2.0).round() * 2.0, Vector2(side, side)), Color(0.72, 0.7, 0.68, 1.0 - up))
+			Draw.bar(g, at + Vector2(0, -49), 36, t.douse / D.FIRE_OUT, Color("9fe3ff"))
+		UI.outlined(g, at + Vector2(-30, -55), "著火", UI.SMALL, Color("ffb060"), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+
+
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
+	var solid := Draw.Stage.live != null
+	var crew := Towers.manned(sim)
 	for i in sim.slots:
 		var at := (sim.slot_pos(i) + shift).round()
 		var t: Sim.Tower = sim.tower_at(i)
-		if art != null:
+		if solid:
+			for r: Array in SLAB:
+				g.draw_rect(Rect2(at + r[0].position, r[0].size), r[1])
+		elif art != null:
 			g.draw_texture_rect_region(art, Rect2(at + Vector2(-21, -9), Vector2(42, 30)), Rect2(160, 40, 14, 10))
 		if t == null:
 			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)
 			if art == null:
 				g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 				continue
-			g.draw_rect(Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.3))  # 凹槽裡的暖光 (不閃): 這裡可以蓋塔
+			g.draw_rect(Rect2(at + Vector2(-10, -2), Vector2(20, 6)) if solid else Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.3))  # 凹槽裡的暖光 (不閃): 這裡可以蓋塔
 			if near:  # 有人站在旁邊: 亮一圈, 上面一個跳動的加號
-				g.draw_arc(at + Vector2(0, 4), 26, 0, TAU, 24, Color(1, 0.95, 0.7, 0.6 + 0.3 * sin(now * 6.0)), 3)
+				g.fx.ring(g, at + Vector2(0, 4), 26, Color(1, 0.95, 0.7, 0.6 + 0.3 * sin(now * 6.0)), 4)
 				var mark := at + Vector2(0, -20.0 + roundf(sin(now * 6.0) * 3.0))
 				Units.oval(g, mark, 11.0, 11.0, Color(0.08, 0.06, 0.11, 0.85))
 				g.draw_rect(Rect2(mark + Vector2(-6, -2), Vector2(12, 4)), Color("ffd45e"))
@@ -223,6 +377,8 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 		if built < 0.0:
 			built = now
 			t.set_meta(BUILT, now)
+		if crew.has(i) and t.fire <= 0.0:  # 著火的塔不會打, 不亮「打得更快」的光
+			crew_light(g, at)
 		var fall := clampf((now - built) / 0.22, 0.0, 1.0)
 		var base := at  # 塔腳 (等級的小黃點畫在這, 不跟著落下)
 		at.y -= roundf((1.0 - fall) * (1.0 - fall) * 26.0)  # 剛蓋好: 從上面落下來
@@ -234,6 +390,8 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 				if not evo.is_empty():
 					img = evo
 				Sprites.rim(g, img, at, false, Color("ffd45e"), 2.0)
+			if Draw.Stage.live != null:
+				g.stage.cast_img(img, Draw.box_of(img, at), false, 0, Draw.Stage.Actor.DECK)
 			Sprites.put(g, img, at)
 			for l in t.lv:
 				g.draw_rect(Rect2(base + Vector2(-15 + l * 11, 12), Vector2(8, 8)), Color("14101c"))

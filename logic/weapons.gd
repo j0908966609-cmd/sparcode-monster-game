@@ -24,6 +24,50 @@ static func evolve(s: Sim, w: String) -> bool:
 	return true
 
 
+# ---- 合體 (D-062 提議中): 兩把進化過的武器合成一格, 兩把都照常攻擊, 空出來的格子可以再拿新的 ----
+# 進化過、還沒和別把合體的武器, 照進化的先後
+static func loose(s: Sim) -> Array:
+	return s.evolved.keys().filter(func(w: String) -> bool: return s.weapons.has(w) and partner(s, w) == "")
+
+
+# 最早進化的兩把合成一格; 湊不到兩把回傳 ""
+static func fuse(s: Sim) -> String:
+	var two := loose(s)
+	if two.size() < 2:
+		return ""
+	s.fused[two[0]] = two[1]
+	return fuse_key(two[0], two[1])
+
+
+# 和這把合在同一格的另一把; 沒有合體是 ""
+static func partner(s: Sim, w: String) -> String:
+	if s.fused.has(w):
+		return s.fused[w]
+	var first = s.fused.find_key(w)
+	return first if first != null else ""
+
+
+# 兩把合體的寫法「落雷＋飛刀」: 誰先誰後都一樣 (照 D.FUSE_NAME 的順序)
+static func fuse_key(a: String, b: String) -> String:
+	var order := D.FUSE_NAME.keys()
+	return "%s＋%s" % ([a, b] if order.find(a) < order.find(b) else [b, a])
+
+
+static func fuse_name(key: String) -> String:
+	return D.FUSE_NAME[key.get_slice("＋", 0)][0] + D.FUSE_NAME[key.get_slice("＋", 1)][1]
+
+
+# 給畫面用: 身上每一格裝了什麼, 一格一個; 合體的那格寫成「落雷＋飛刀」(view/ui.gd 的 icon 認得)
+static func cells(s: Sim) -> Array:
+	var out: Array = []
+	for w: String in s.weapons:
+		if s.fused.has(w):
+			out.append(fuse_key(w, s.fused[w]))
+		elif s.fused.find_key(w) == null:
+			out.append(w)
+	return out
+
+
 static func axe_reach(s: Sim) -> float:
 	return 60.0 + s.weapons.get("旋斧", 0) * 8.0 + (40.0 if evolved(s, "旋斧") else 0.0)
 
@@ -37,9 +81,12 @@ static func power_of(s: Sim, w: String) -> float:
 	return s.power * Resonance.weapon_mul(s, w)
 
 
-# 給畫面認的名字: 武器名, 進化後多一個「+」(只給畫面挑特效用, 不影響結果)
+# 給畫面認的名字: 武器名, 進化後多一個「+」, 合體後再接「&另一把」(只給畫面挑特效用, 不影響結果)
 static func look(s: Sim, w: String) -> String:
-	return w + "+" if evolved(s, w) else w
+	if not evolved(s, w):
+		return w
+	var other := partner(s, w)
+	return w + "+" if other == "" else "%s+&%s" % [w, other]
 
 
 static func attack(s: Sim, delta: float) -> void:
@@ -163,7 +210,7 @@ static func poison(s: Sim, w: String, lv: int) -> void:
 	var big := evolved(s, w)
 	s.weapon_cd[w] = 2.0 if big else 3.0
 	var e: Sim.Enemy = near[s.rng.randi() % near.size()]
-	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": 5.0 if big else 3.0, "dps": (6.0 + 3.0 * lv) * power_of(s, w), "tick": 0.0, "src": s.source})
+	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": 5.0 if big else 3.0, "dps": (6.0 + 3.0 * lv) * power_of(s, w), "tick": 0.0, "src": s.source, "look": look(s, w)})
 	s.sounds.append("poison")
 
 

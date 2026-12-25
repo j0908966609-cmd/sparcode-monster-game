@@ -4,13 +4,16 @@ extends CanvasLayer
 
 const D := preload("res://data.gd")
 const Levelup := preload("res://logic/levelup.gd")
+const Parts := preload("res://logic/parts.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
+const Sprites := preload("res://view/sprites.gd")
 const Sim := preload("res://sim.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 const Achieve := preload("res://logic/achieve.gd")
+const Talk := preload("res://logic/talk.gd")
 
 const SUB_PAGES := ["help", "settings", "controls", "codex", "records", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
@@ -239,7 +242,7 @@ func _ready() -> void:
 		g.settings.sprites = on
 		g.save_progress())
 	settings.add_child(art)
-	for pair: Array in [["傷害數字", "numbers"], ["減少閃光", "calm"]]:
+	for pair: Array in [["2.5D 光影", "view3d"], ["傷害數字", "numbers"], ["減少閃光", "calm"]]:
 		var toggle := CheckButton.new()
 		toggle.text = pair[0]
 		toggle.add_theme_font_size_override("font_size", UI.TEXT)
@@ -295,6 +298,7 @@ func _ready() -> void:
 
 	page("levelup", "升級！選一張")  # 內容在 show_levelup() 每次重建
 	page("loot", "寶箱！")  # 內容在 show_loot() 每次重建
+	page("parts", "天亮了・挑一個車廂件裝上戰車")  # D-060 提議中, 內容在 show_parts() 每次重建
 	page("route", "遠征路線")  # D-050 提議中, 內容在 show_route() 每次重建
 	page("result", "")  # 內容在 show_result() 每次重建
 	show_page("main")
@@ -473,8 +477,8 @@ func show_page(id: String) -> void:
 				b.disabled = false
 			if b.has_meta("fullscreen"):  # 用系統按鈕進出全螢幕後, 開關照視窗現在的樣子
 				(b as CheckButton).set_pressed_no_signal(g.sync_fullscreen())
-	if id in ["levelup", "loot", "route"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
-		g.menu_lock = Time.get_ticks_msec() + 350
+	if id in ["levelup", "loot", "parts", "route"]:  # 戰鬥中突然跳出來的頁: 不自動選第一個, 也先鎖一下, 免得正在按的鍵誤選
+		g.menu_lock = Time.get_ticks_msec() + (800 if id in ["parts", "route"] else 350)  # 選路、裝車廂件不能反悔, 天亮時又常常正在按 1 蓋塔: 鎖久一點
 		var held := get_viewport().gui_get_focus_owner()
 		if held != null:
 			held.release_focus()
@@ -676,13 +680,15 @@ func show_loot() -> void:
 	deck.add_theme_constant_override("h_separation", 14)
 	deck.add_theme_constant_override("v_separation", 10)
 	var evolve := false
+	var fuse := false
 	for line: String in g.sim.loot:
 		var info := Cards.loot_info(line)
 		evolve = evolve or info.gold
+		fuse = fuse or line.contains(" 合體成 ")
 		deck.add_child(Cards.new(info, false))
 	p.add_child(deck)
 	var title: Label = p.get_child(0)
-	title.text = "武器進化了！" if evolve else "寶箱！一次開到 %d 樣" % g.sim.loot.size() if g.sim.loot.size() > 1 else "寶箱！"
+	title.text = "武器合體了！" if fuse else "武器進化了！" if evolve else "寶箱！一次開到 %d 樣" % g.sim.loot.size() if g.sim.loot.size() > 1 else "寶箱！"
 	title.add_theme_color_override("font_color", UI.BRIGHT if evolve else UI.GOLD)
 	UI.primary(button(p, "收下", g.take_loot))
 	show_page("loot")
@@ -690,16 +696,47 @@ func show_loot() -> void:
 		box_style.border_color = UI.BRIGHT
 
 
-# 遠征路線 (D-050 提議中): 天亮時跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是最後一晚), 下面一條路一顆按鈕
-const ROUTE_NOTE := "從王國平原出發，每天天亮從岔路選下一站，最後一晚都回到王國平原"
+# 車廂件三選一 (D-060 提議中): 和升級一樣的卡片, 右上角寫價格; 買不起的不能選, 寫還差幾個
+func show_parts() -> void:
+	var p := clear("parts")
+	var sim: Sim = g.sim
+	var have := text("車上有 木頭 %d、石頭 %d（沒用完的會帶回王城）" % [sim.wood, sim.stone], UI.TEXT)
+	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(have)
+	var deck := HBoxContainer.new()
+	deck.alignment = BoxContainer.ALIGNMENT_CENTER
+	deck.add_theme_constant_override("separation", 14)
+	for i in sim.shelf.size():
+		var id := sim.shelf[i]
+		var part: Dictionary = D.PARTS[id]
+		var short := Parts.block(sim, id)
+		var info := {"key": str(i + 1), "icon": part.icon, "title": id, "tag": price(part.cost), "new": short == "", "body": part.note, "notes": [], "gold": false}
+		if short != "":
+			info.notes.append([short, UI.BAD])
+		var card := Cards.new(info, short == "")
+		card.pressed.connect(g.take_part.bind(i))
+		if short != "":  # 買不起: 框和旁邊的一樣, 整張暗一點
+			card.add_theme_stylebox_override("disabled", card.get_theme_stylebox("normal"))
+			card.modulate = Color(0.7, 0.7, 0.7)
+		deck.add_child(card)
+	p.add_child(deck)
+	button(p, "%d　先不裝" % (sim.shelf.size() + 1), func() -> void: g.take_part(sim.shelf.size()))
+	show_page("parts")
+
+
+static func price(cost: Array) -> String:
+	return "木 %d、石 %d" % cost if cost[1] > 0 else "木 %d" % cost[0]
+
+
+# 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是頭目), 下面一條路一顆按鈕, 寫著那一站有什麼
+const ROUTE_NOTE := "每晚守完選下一站：森林木頭多，山谷石頭多，獵場經驗多，遺跡有人等著救。最後一晚打頭目"
 const ROUTE_COLORS := {"王國平原": Color("7fbf5a"), "黑潮沼澤": Color("8f7ad6"), "灰燼荒原": Color("e0703a")}
-const ROUTE_MAP := Vector2(620, 300)
+const ROUTE_MAP := Vector2(620, 424)
+const ROUTE_STEP := Vector2(130, 70)  # 左右兩個節點、上下兩層離多遠
 
 
 func route_name(n: Dictionary) -> String:
-	if n.kind == D.ROUTE_BOSS:
-		return "頭目" if g.sim.boss_run else "最後一晚"
-	return "%s・%s" % [n.map, n.kind]
+	return "%s・%s" % ([n.kind, g.sim.boss_kind] if n.kind == D.ROUTE_BOSS else [n.kind, n.map])
 
 
 func show_route() -> void:
@@ -715,23 +752,27 @@ func show_route() -> void:
 	p.add_child(map)
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 20)
 	p.add_child(row)
-	var about := text("", UI.SMALL)
-	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	about.custom_minimum_size = Vector2(0, 48)
 	for i in sim.fork.size():
 		var n: Dictionary = sim.route[sim.fork[i]]
-		var b := button(row, "%d　%s" % [i + 1, route_name(n)], func() -> void: g.take_route(i))
-		b.custom_minimum_size = Vector2(250, 44)
-		var note: String = D.MAPS[n.map].note if n.kind != D.ROUTE_BOSS else "所有的路都到這裡"
-		b.tooltip_text = note
+		var col := VBoxContainer.new()
+		row.add_child(col)
+		var b := button(col, "%d　%s" % [i + 1, route_name(n)], func() -> void: g.take_route(i))
+		b.custom_minimum_size = Vector2(320, 44)
 		b.focus_entered.connect(func() -> void:
-			about.text = note
 			route_focus = sim.fork[i]
 			map.queue_redraw())
 		b.mouse_entered.connect(b.grab_focus)
-	p.add_child(about)
+		var lines: Array = ["打倒牠就過關"] if n.kind == D.ROUTE_BOSS else [D.ROUTE_KINDS[n.kind].note]
+		if n.map != D.MAP:  # 王國平原的說明是「原本的地圖」, 選路時沒有用
+			lines.append(D.MAPS[n.map].note)
+		for line: String in lines:
+			var about := text(line, UI.SMALL)
+			about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			about.custom_minimum_size.x = 320
+			col.add_child(about)
 	route_focus = -1
 	show_page("route")
 
@@ -739,55 +780,42 @@ func show_route() -> void:
 var route_focus := -1  # 選取框在哪個節點的按鈕上 (圖上那一條路畫亮)
 
 
-func route_at(n: Dictionary, width: int) -> Vector2:
-	var x := ROUTE_MAP.x * float(n.slot + 1) / float(width + 1)
-	var y := ROUTE_MAP.y - 28.0 - (ROUTE_MAP.y - 56.0) * float(n.layer) / float(D.ROUTE_LAYERS)
-	return Vector2(x, y)
+# 節點的腳底在圖上的哪裡: 每一層都置中, 左右兩條路對稱地往上岔開
+func route_at(n: Dictionary) -> Vector2:
+	var x: float = 0.0 if n.kind == D.ROUTE_BOSS else n.slot - n.layer / 2.0
+	return Vector2(ROUTE_MAP.x / 2.0 + x * ROUTE_STEP.x, ROUTE_MAP.y - 24.0 - n.layer * ROUTE_STEP.y).round()
 
 
 func draw_route(c: Control) -> void:
 	var sim: Sim = g.sim
 	var r: Array = sim.route
-	var widths := {}
-	for n: Dictionary in r:
-		widths[n.layer] = widths.get(n.layer, 0) + 1
-	var at: Array = r.map(func(n: Dictionary) -> Vector2: return route_at(n, widths[n.layer]))
+	var at: Array = r.map(route_at)
 	var ahead := {sim.node: true}  # 從現在這裡還走得到的節點 (編號小的在下層, 照順序走一遍就好)
 	for i in r.size():
 		if ahead.has(i):
 			for t: int in r[i].next:
 				ahead[t] = true
-	for i in r.size():
+	for i in r.size():  # 路: 一點一點的虛線
 		for t: int in r[i].next:
 			var live: bool = i == sim.node and sim.fork.has(t)
-			c.draw_line(at[i], at[t], UI.BRIGHT if live and t == route_focus else UI.GOLD if live else UI.BRONZE if ahead.has(i) else UI.LINE, 3.0 if live else 2.0)
-	for i in r.size():
+			var color: Color = UI.BRIGHT if live and t == route_focus else UI.GOLD if live else UI.BRONZE if ahead.has(i) else UI.LINE
+			var dots := int((at[i] as Vector2).distance_to(at[t]) / 12.0)
+			for k in range(2, dots):
+				c.draw_rect(Rect2(((at[i] as Vector2).lerp(at[t], float(k) / dots) / 2.0).round() * 2.0 - Vector2(2, 2), Vector2(4, 4)), color)
+	for i in range(r.size() - 1, -1, -1):  # 上面的先畫, 下面的圖蓋在前面
 		var n: Dictionary = r[i]
+		var p: Vector2 = at[i]
 		var here: bool = i == sim.node
 		var open: bool = sim.fork.has(i)
-		var color: Color = ROUTE_COLORS.get(n.map, UI.INK)
-		if n.kind == D.ROUTE_BOSS:
-			color = UI.BAD
-		if not here and not open:
-			color = color.darkened(0.3) if ahead.has(i) else color.darkened(0.75)  # 之後走得到的稍微暗一點 (還是要看得出是什麼, 才能先想好怎麼走), 過去的、走不到的很暗
-		var size := 15.0 if open or here else 12.0
-		var shape := route_shape(n.kind, at[i], size)
-		c.draw_colored_polygon(shape, color)
-		shape.append(shape[0])
-		c.draw_polyline(shape, UI.BRIGHT if i == route_focus else UI.INK if here else UI.GOLD if open else UI.LINE, 3.0 if i == route_focus or here else 2.0)
-		if here:
-			UI.label(c, at[i] + Vector2(size + 8.0, 6.0), "現在", UI.SMALL, UI.INK)
-		elif open:
-			UI.label(c, at[i] + Vector2(size + 8.0, 6.0), "%d" % (sim.fork.find(i) + 1), UI.SMALL, UI.BRIGHT if i == route_focus else UI.GOLD)
-
-
-	var y := 24.0  # 左邊: 形狀是什麼種類; 右邊: 顏色是哪張地圖
-	for kind: String in D.ROUTE_KINDS.keys() + [D.ROUTE_BOSS]:
-		var mark := route_shape(kind, Vector2(14, y), 8.0)
-		c.draw_colored_polygon(mark, UI.BAD if kind == D.ROUTE_BOSS else UI.DIM)
-		UI.label(c, Vector2(32, y + 6.0), route_name({"kind": kind}) if kind == D.ROUTE_BOSS else kind, UI.SMALL, UI.DIM)
-		y += 26.0
-	y = 24.0
+		var shade := 1.0 if here or open else 0.7 if ahead.has(i) else 0.3  # 之後走得到的稍微暗一點 (還是要看得出是什麼, 才能先想好怎麼走), 過去的、走不到的很暗
+		plate(c, p, Vector2(28, 12), UI.BRIGHT if i == route_focus else UI.INK if here else UI.GOLD if open else UI.LINE)
+		plate(c, p, Vector2(24, 8), ROUTE_COLORS.get(n.map, UI.INK).darkened(1.0 - shade))  # 腳下的地: 顏色是哪張地圖
+		var img: Dictionary = Sprites.pick(Sprites.ENEMIES, sim.boss_kind) if n.kind == D.ROUTE_BOSS else Sprites.pick(Sprites.ROUTE, n.kind)
+		if not img.is_empty():
+			Sprites.put(c, img, p + Vector2(0, 4.0 - Sprites.foot(img, Vector2.ZERO)).round(), false, Color(shade, shade, shade))
+		var name: String = "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
+		UI.outlined(c, p + Vector2(-50, 24), name, UI.SMALL, UI.INK if here else UI.BRIGHT if i == route_focus else UI.GOLD if open else UI.DIM.darkened(1.0 - shade), HORIZONTAL_ALIGNMENT_CENTER, 100)
+	var y := 24.0  # 右上角: 顏色是哪張地圖
 	for m: String in ROUTE_COLORS:
 		if r.any(func(n: Dictionary) -> bool: return n.map == m):
 			c.draw_rect(Rect2(ROUTE_MAP.x - 104.0, y - 8.0, 16, 16), ROUTE_COLORS[m])
@@ -795,19 +823,10 @@ func draw_route(c: Control) -> void:
 			y += 26.0
 
 
-func route_shape(kind: String, at: Vector2, size: float) -> PackedVector2Array:
-	var shape := PackedVector2Array()
-	match kind:
-		"採集地":
-			for k in 16:
-				shape.append(at + Vector2.from_angle(TAU * k / 16.0) * size)
-		"獵場":
-			shape = PackedVector2Array([at + Vector2(0, -size * 1.2), at + Vector2(size * 1.1, size * 0.8), at + Vector2(-size * 1.1, size * 0.8)])
-		"遺跡":
-			shape = PackedVector2Array([at + Vector2(-size, -size), at + Vector2(size, -size), at + Vector2(size, size), at + Vector2(-size, size)])
-		_:
-			shape = PackedVector2Array([at + Vector2(0, -size * 1.4), at + Vector2(size * 1.4, 0), at + Vector2(0, size * 1.4), at + Vector2(-size * 1.4, 0)])
-	return shape
+# 一塊缺角的扁地板 (half: 寬、高的一半)
+static func plate(c: Control, at: Vector2, half: Vector2, color: Color) -> void:
+	c.draw_rect(Rect2(at - half + Vector2(0, 4), half * 2.0 - Vector2(0, 8)), color)
+	c.draw_rect(Rect2(at - half + Vector2(4, 0), half * 2.0 - Vector2(8, 0)), color)
 
 
 # 這局的獸骨是怎麼算出來的 (照 logic/meta.gd 的 reward 和 farmed)。回傳 [[說明, 數字的字], ...], 最後一列是合計
@@ -843,7 +862,7 @@ func show_result() -> void:
 	title.add_theme_color_override("font_color", tone)
 	title.add_theme_font_size_override("font_size", UI.HUGE)
 	p.get_child(1).color = tone
-	var sub := text("戰車撐過了 %d 個夜晚，天亮了" % D.NIGHTS_TO_WIN if won else "倒在第 %d %s，離過關還差 %d 晚" % [sim.day, "晚" if sim.night else "天的白天", D.NIGHTS_TO_WIN - days], UI.TEXT)
+	var sub := text("無盡模式：撐過了 %d 個夜晚" % days if sim.endless else "戰車撐過了 %d 個夜晚，天亮了" % D.NIGHTS_TO_WIN if won else "倒在第 %d %s，離過關還差 %d 晚" % [sim.day, "晚" if sim.night else "天的白天", D.NIGHTS_TO_WIN - days], UI.TEXT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", UI.INK if won else UI.DIM)
 	p.add_child(sub)
@@ -856,7 +875,7 @@ func show_result() -> void:
 	var stats := HBoxContainer.new()
 	stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	stats.add_theme_constant_override("separation", 12)
-	for part: Array in [["%d / %d" % [days, D.NIGHTS_TO_WIN], "撐過幾天"], [str(sim.kills), "擊殺"], ["Lv %d" % sim.level, "英雄等級"]]:
+	for part: Array in [[str(days) if sim.endless else "%d / %d" % [days, D.NIGHTS_TO_WIN], "撐過幾天"], [str(sim.kills), "擊殺"], ["Lv %d" % sim.level, "英雄等級"]]:
 		var cell := PanelContainer.new()
 		cell.add_theme_stylebox_override("panel", UI.flat(Color("1d1826"), UI.LINE, 12.0))
 		cell.custom_minimum_size.x = 150
@@ -894,9 +913,10 @@ func show_result() -> void:
 	for who in sim.party():
 		sim.swap(who)
 		var gear: Array = []
-		for w in sim.weapons:
-			var hurt: float = sim.dealt.get(Sim.dealt_key(who, w), 0.0)
-			gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w), short_num(hurt), best > 0.0 and hurt >= best])
+		for cell: String in Weapons.cells(sim):
+			var w := cell.get_slice("＋", 0)
+			var hurt := cell_hurt(sim, who, cell)
+			gear.append([cell, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w), short_num(hurt), best > 0.0 and hurt >= best])
 		var skills: Array = []
 		for s in sim.passives:
 			skills.append([s, str(sim.passives[s]), false])
@@ -943,7 +963,7 @@ func show_result() -> void:
 
 	# 這局還帶回什麼: 一行一件事
 	var more := PackedStringArray()
-	if sim.boss_killed:
+	if g.last_threat:
 		more.append("威脅等級升到 %d：怪變強，夜裡多了%s" % [g.progress.threat, D.BOSS_MINION])
 	var saved := PackedStringArray(sim.rescued)  # D-018、D-020 提議中: 救回的人和國民
 	if sim.citizens > 0:
@@ -1024,10 +1044,11 @@ func fill_build() -> void:
 	for who in sim.party():
 		sim.swap(who)
 		if sim.party() == 1:
-			for w in sim.weapons:
+			for cell: String in Weapons.cells(sim):
+				var w := cell.get_slice("＋", 0)
 				var line := evolve_line(sim, w)
-				var row := weapon_row(w, sim.weapons[w], sim.evolved.has(w), line[0], line[1])
-				var hurt := text("傷害 " + short_num(sim.dealt.get(Sim.dealt_key(who, w), 0.0)), UI.SMALL)  # 這局到現在這把打出多少
+				var row := weapon_row(cell, sim.weapons[w], sim.evolved.has(w), line[0], line[1])
+				var hurt := text("傷害 " + short_num(cell_hurt(sim, who, cell)), UI.SMALL)  # 這局到現在這把打出多少
 				hurt.custom_minimum_size.x = 96
 				hurt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				hurt.add_theme_color_override("font_color", UI.DIM)
@@ -1043,8 +1064,9 @@ func fill_build() -> void:
 		else:
 			var gear: Array = []
 			var ready := PackedStringArray()
-			for w in sim.weapons:
-				gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w)])
+			for cell: String in Weapons.cells(sim):
+				var w := cell.get_slice("＋", 0)
+				gear.append([cell, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w)])
 				if Weapons.can_evolve(sim, w):
 					ready.append("〈%s〉" % w)
 			for s in sim.passives:
@@ -1111,8 +1133,12 @@ static func evolve_line(sim, w: String) -> Array:
 	if not D.EVOLVE_WITH.has(w):
 		return ["", false]
 	var into: String = D.EVOLVED[w][0]
-	if sim.evolved.has(w):
-		return ["已進化成〈%s〉" % into, true]
+	if sim.evolved.has(w):  # 合體 (D-062 提議中): 合了寫是哪兩把; 還沒合寫還差什麼
+		var other := Weapons.partner(sim, w)
+		if other != "":
+			return ["〈%s〉和〈%s〉合成一格" % [into, D.EVOLVED[other][0]], true]
+		var rest := Weapons.loose(sim).filter(func(o: String) -> bool: return o != w)
+		return [("已進化成〈%s〉，再進化一把就能合體" % into) if rest.is_empty() else "已進化成〈%s〉，★ 開寶箱就合體" % into, true]
 	if Weapons.can_evolve(sim, w):
 		return ["★ 開寶箱就進化成〈%s〉" % into, true]
 	var need := PackedStringArray()
@@ -1126,6 +1152,14 @@ static func evolve_line(sim, w: String) -> Array:
 	return ["進化成〈%s〉還要%s" % [into, "、".join(need)], false]
 
 
+# 這一格這局打出多少傷害 (合體的兩把加起來)
+static func cell_hurt(sim, who: int, cell: String) -> float:
+	var sum := 0.0
+	for w in cell.split("＋"):
+		sum += sim.dealt.get(Sim.dealt_key(who, w), 0.0)
+	return sum
+
+
 # 暫停頁一把武器一行: 圖示、名字和等級、進化條件
 func weapon_row(w: String, lv: int, evolved: bool, line: String, gold: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -1135,7 +1169,7 @@ func weapon_row(w: String, lv: int, evolved: bool, line: String, gold: bool) -> 
 	c.draw.connect(func() -> void:
 		UI.icon(c, w, Vector2.ZERO, 32, UI.BRIGHT if evolved else UI.LINE, evolved))
 	row.add_child(c)
-	var label := text("%s　Lv %d" % [w, lv] if not evolved else "%s　★" % w, UI.SMALL)
+	var label := text("%s　Lv %d" % [w, lv] if not evolved else "%s　★" % (Weapons.fuse_name(w) if "＋" in w else w), UI.SMALL)
 	label.custom_minimum_size.x = 110
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(label)
@@ -1179,14 +1213,15 @@ static func short_num(v: float) -> String:
 # 城門最上面和最下面的字
 func fill_gate_note() -> void:
 	var head := "獸骨 %d　　" % g.progress.bones
-	if Meta.boss_next(g.progress):
-		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress)
+	var boss: bool = g.route_on or Meta.boss_next(g.progress)  # 走遠征路線: 每次最後都有頭目
+	if boss:
+		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress, 1 if g.route_on else D.BOSS_EVERY)
 	else:
 		head += "這次之後再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)  # 數字是「這次不算」: 剩 1 = 下一次出城有頭目
 	if g.progress.threat > 0:
 		head += "\n威脅等級 %d：怪物血量 +%d%%，夜裡會混進%s" % [g.progress.threat, roundi(D.THREAT_HP * 100 * g.progress.threat), D.BOSS_MINION]
 	gate_head.text = head
-	gate_head.add_theme_color_override("font_color", UI.DUSK if Meta.boss_next(g.progress) else UI.INK)
+	gate_head.add_theme_color_override("font_color", UI.DUSK if boss else UI.INK)
 	rest_notes()
 	gate_note.text = gate_text()
 
@@ -1259,6 +1294,10 @@ func fill_shelter() -> void:
 			b.set_meta("row", n)
 			b.disabled = owned or g.progress.bones < info.cost
 		p.add_child(row)
+		if saved:  # 救回來的人說一句話 (看上一局打得怎樣)
+			var said := text("「%s」" % Talk.line(n, g.last_run, g.progress.runs), UI.SMALL)
+			said.add_theme_color_override("font_color", UI.DIM)
+			p.add_child(said)
 	# D-020 提議中: 救回的國民派去工作
 	var folk := text("國民 %d 位，%d 位閒著" % [g.progress.citizens, Meta.idle(g.progress)], UI.TEXT)
 	folk.add_theme_color_override("font_color", UI.BRIGHT)
@@ -1352,3 +1391,12 @@ func fill_difficulty() -> void:
 		explain(b, "難度", D.DIFFICULTIES[d].note if open else D.DIFFICULTIES[d].note + "\n" + b.tooltip_text)
 		if refocus and g.progress.difficulty == d:
 			b.grab_focus()
+	var open_endless: bool = Meta.has_endless(g.progress)
+	var on: bool = g.progress.get("endless", false) == true
+	var e := option(diff_row, "無盡" if open_endless else "無盡 未開放", on and open_endless, 120, func() -> void:
+		g.toggle_endless()
+		fill_gate_note()
+		fill_difficulty())
+	e.disabled = not open_endless
+	e.tooltip_text = "撐過第 %d 晚也不結束，一直打到戰車被攻破" % D.NIGHTS_TO_WIN if open_endless else "任何難度過關一次後開放"
+	explain(e, "難度", e.tooltip_text)
