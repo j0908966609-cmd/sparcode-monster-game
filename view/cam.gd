@@ -4,6 +4,7 @@ extends RefCounted
 
 const Game := preload("res://game.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Camp := preload("res://view/camp.gd")
 
 const FOLLOW := 10.0  # 跟上目標的快慢 (越大越貼)
 const ZOOM_PACE := 4.0
@@ -42,6 +43,14 @@ static func offset(quake: float, phase: float) -> Vector2:
 
 static func follow(g: Game, delta: float) -> void:
 	shake += delta
+	if Camp.seated():  # 選路前扎營: 鏡頭靠近營火 (營火在左邊, 右邊留給路線圖)
+		g.split.rest()
+		at = Camp.eye(g)
+		zoom = Camp.ZOOM
+		g.camera.position = at.round()
+		g.camera.zoom = Vector2(zoom, zoom)
+		g.camera.offset = Vector2.ZERO
+		return
 	if g.split.follow(g, delta, offset(g.sim.quake * g.settings.shake / 100.0, shake)):  # 2 人: 靠近共用一個畫面、走遠先拉遠、再遠切成兩半 (view/split.gd)
 		at = g.camera.position
 		zoom = g.camera.zoom.x
