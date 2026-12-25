@@ -68,7 +68,7 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	if (LIGHT_IS_DIRECTIONAL) {
 		float s = floor(clamp(d * 0.75 + 0.25, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
-		vec3 shade = vec3(0.34, 0.33, 0.50);
+		vec3 shade = vec3(0.41, 0.39, 0.48);
 		vec3 lit = vec3(1.06, 1.02, 0.94);
 		DIFFUSE_LIGHT += own > 0.5 ? vec3(1.0) : mix(mix(shade, lit, s), vec3(0.97, 0.96, 1.0), dark);  // 夜裡的明暗由 stage.gd 的 GLOW 管, 這裡只給顏色
 	}

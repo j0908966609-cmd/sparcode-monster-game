@@ -15,7 +15,7 @@ LINE = hx('1a1721')
 # 戰車只用野外素材圖 (assets/v2 的破屋、木桶、倒木、營地) 裡有的顏色, 站在一起才像同一套圖; 最後一排是鐵、銅、褪色的布
 PAL = np.array([hx(c) for c in '''201f2c 2e2427 3a2c29 48352e 494130 5b4530 644e34 655442 6e523a 75503a 7d5a3c 785d39 87653f 906f47 a87a4c af8b46 c09d68
 524e2f 5d5829 6f7230 7e793c 776449 857e6a aaa28d
-494a50 5f6062 73716b 8f8c80 7a4038 a45a4c c8b88e'''.split()])
+494a50 5f6062 73716b 8f8c80 7a4038 a45a4c c8b88e e0d0a4'''.split()])
 def h(*a):  # 固定的亂數 0..1
     v = sum(np.asarray(k) * m for k, m in zip(a, (127.1, 311.7, 74.7)))
     return np.modf(np.abs(np.sin(v) * 43758.5453))[0]
@@ -79,13 +79,13 @@ class Model:
                 hit = (nb >= 0) & (deep < 0) & (far < 0)
                 far[hit] = nb[hit]; kind[hit] = 1; zs[hit] = np.roll(zs, sg, ax)[hit]
                 inner = (deep >= 0) & (nb - deep > edge)
-                rgb[inner, :3] *= .42 if smooth else .5
+                rgb[inner, :3] *= .5
         rim = (deep < 0) & (far >= 0)
-        if not smooth:  # 戰車、輪子: 只留素材圖裡有的顏色
+        if True:  # 只留素材圖裡有的顏色
             q = (deep >= 0) & (rgb[..., 3] > .9)
             rgb[q, :3] = PAL[((rgb[q][:, None, :3] - PAL) ** 2 * [.9, 1.4, .7]).sum(-1).argmin(1)]
         rgb[rim] = [*LINE, 150 / 255]
-        if not smooth:  # 外框跟著旁邊的顏色走 (深咖啡), 不要一整圈黑的
+        if True:  # 外框跟著旁邊的顏色走 (深咖啡), 不要一整圈黑的
             for a, b in zip(*np.nonzero(rim)):
                 near = [rgb[a + i, b + j, :3] for i, j in ((0, 1), (0, -1), (1, 0), (-1, 0)) if 0 <= a + i < X and 0 <= b + j < H and deep[a + i, b + j] >= 0]
                 if near: rgb[a, b, :3] = PAL[2] if np.mean(near) > .36 else PAL[1]
@@ -231,12 +231,13 @@ def mammoth(pose):
     skirt=(np.abs(az-24.5+.0022*(x-85)**2*.6)<3.5)&(y>hem)&(y<64)&(x>18)&(x<150)
     chin=(az<15)&(x>150)&(x<176)&(y<66)&(y>44-9*np.abs(np.mod(x/9,1)-.5)*2+.5*az)
     furm=(fur<0)|skirt|chin
-    m.put(legs<0,np.where((h(np.floor(x/3),np.floor(y/7),np.floor(z/3))<.28)[...,None],hx('48352e'),hx('66503a')))
+    m.put(legs<0,np.where((h(np.floor(x/3),np.floor(y/7),np.floor(z/3))<.28)[...,None],hx('48352e'),hx('5b4530')))
     for lx, up, lz in paws:  # 腳趾甲
         for a in (-9,0,9):
-            m.put(np.sqrt(((x-lx-4-a)/4.4)**2+((ground-4-up)/6)**2+((z-lz-13.5+abs(a)*.25)/4)**2)<1,hx('94705e'))
-    c=np.where((fx<.42)[...,None],hx('958f4e'),hx('7e793c')); c=np.where((fv>.72)[...,None],hx('6a6534'),c)
-    c=np.where((~inside)[...,None],hx('4b4629'),c); c=np.where(((y<40)&(h(i,j,2.)<.55))[...,None],hx('5b4a30'),c)
+            m.put(np.sqrt(((x-lx-4-a)/4.4)**2+((ground-4-up)/6)**2+((z-lz-13.5+abs(a)*.25)/4)**2)<1,hx('857e6a'))
+    c=np.where((fx<.42)[...,None],hx('87653f'),hx('6e523a')); c=np.where((fv>.72)[...,None],hx('5b4530'),c)
+    mossy=(y+10*h(i,j,4.)+6*np.sin(x/9.)>84)|(h(np.floor(i/2),np.floor(j/2),6.)<.16); m_=np.where((fx<.42)[...,None],hx('7e793c'),hx('6f7230')); m_=np.where((fv>.72)[...,None],hx('5d5829'),m_); c=np.where(mossy[...,None],m_,c)
+    c=np.where((~inside)[...,None],hx('48352e'),c); c=np.where(((y<40)&(h(i,j,2.)<.55))[...,None],hx('5b4530'),c)
     m.put(furm,c)
     m.put((cap((10,66,0),(0,34,0),4,3)<0),hx('5b4a30'))
     # 象鼻、耳朵
@@ -244,20 +245,20 @@ def mammoth(pose):
     pts=[(px+sway*(k/6)**1.5,py+min(low,12)*(k/6)) for k,(px,py) in enumerate(pts)]  # 越靠鼻尖甩越多; 趴下時鼻尖不要插進地裡
     for a,(p,q) in enumerate(zip(pts,pts[1:])):
         d=cap((*p,0),(*q,0),12.5-a*1.45,11.2-a*1.45)<0
-        m.put(d,np.where((np.mod(y+x*.35,5)<1.2)[...,None],hx('4b3a34'),hx('75604c')))
+        m.put(d,np.where((np.mod(y+x*.35,5)<1.2)[...,None],hx('48352e'),hx('6e523a')))
     ear=ell((139,80,0),(13,21,99))<0
-    m.put(ear&(np.abs(az-28+.05*(139-x))<2.6),np.where((((x-139)/9)**2+((y-79)/16)**2<1)[...,None],hx('5c4538'),hx('6a6534')))
+    m.put(ear&(np.abs(az-28+.05*(139-x))<2.6),np.where((((x-139)/9)**2+((y-79)/16)**2<1)[...,None],hx('5b4530'),hx('644e34')))
     # 青石板 (身體兩側、腳上) 和頭上的石面
     surf=m.occ
     def plate(px,py,rx,ry,sk,on,y=y):
         a=np.abs((x-px)+sk*(y-py))/rx; b=np.abs(y-py)/ry; d=np.maximum(np.maximum(a,b),(a+b)*.72)
-        near=(np.abs(on)<3.2)&(az>12)&(d<1); c=np.where((d>.80)[...,None],hx('3f3a3e'),hx('64806c'))
-        c=np.where(((d<.8)&(h(np.floor((x+y)/5),np.floor(y/4),px)<.25))[...,None],hx('7d9882'),c); c=np.where(((d<.8)&(h(np.floor(x/3),np.floor(y/3),py)<.09))[...,None],hx('86744c'),c)
+        near=(np.abs(on)<3.2)&(az>12)&(d<1); c=np.where((d>.80)[...,None],hx('494a50'),hx('73716b'))
+        c=np.where(((d<.8)&(h(np.floor((x+y)/5),np.floor(y/4),px)<.25))[...,None],hx('8f8c80'),c); c=np.where(((d<.8)&(h(np.floor(x/3),np.floor(y/3),py)<.09))[...,None],hx('6f7230'),c)
         m.put(near&(z>0),c); m.put(near&(z<0),c)
     for a in ((44,64,15,16,.25,body),(106,60,15,15,-.3,body),(paws[0][0],24+paws[0][1]-low*.6,9,8,.2,legs,ground),(paws[1][0],25+paws[1][1]-low*.6,10,9,-.2,legs,ground)): plate(*a)
     mask=(blur(surf,2)>.10)&(x>146)&(y>90+.45*(170-x))&(y+0*x>0)
     pat=np.abs(np.sin((x*.9+y)*.16)*7+(y-103)-az*.35)<1.7
-    m.put(mask,np.where(pat[...,None],hx('b98a48'),np.where((h(np.floor(x/4),np.floor(y/4),np.floor(z/4))<.3)[...,None],hx('4c6666'),hx('5f7b76'))))
+    m.put(mask,np.where(pat[...,None],hx('af8b46'),np.where((h(np.floor(x/4),np.floor(y/4),np.floor(z/4))<.3)[...,None],hx('5f6062'),hx('73716b'))))
     eye=(blur(m.occ,1)>.25)&(((x-174)/4.2)**2+((y-82)/3.2)**2<1)&(az>8); m.put(eye,hx('201f2c'))
     if pose < 14:  # 趴著睡的時候眼睛閉起來
         e2=eye&(np.abs(x-175)<1.6)&(np.abs(y-82.5)<1.3); m.put(e2,hx('f0b04c')); m.glow|=e2
@@ -268,11 +269,11 @@ def mammoth(pose):
         if prev is not None:
             for sg in (1,-1):
                 a,b=prev*[1,1,sg],p*[1,1,sg]; d=cap(a,b,5-3*t,4.8-3*t)<0
-                m.put(d,np.where((y+x*.2>p[1]+x*.2+1)[...,None],hx('f3e4bb'),hx('d2b888')))
+                m.put(d,np.where((y+x*.2>p[1]+x*.2+1)[...,None],hx('e0d0a4'),hx('c09d68')))
         prev=p
     # 皮帶、木軛
     band=np.abs(x-133-(y-62)*.22)<3.6
-    m.put(band&(blur(m.occ,2)>.16)&(y>46)&(x<150),np.where((np.abs(x-133-(y-62)*.22)>2.4)[...,None],hx('5c3a2c'),hx('a8703f')))
+    m.put(band&(blur(m.occ,2)>.16)&(y>46)&(x<150),np.where((np.abs(x-133-(y-62)*.22)>2.4)[...,None],hx('48352e'),hx('75503a')))
     for sg in (1,-1): m.put(ell((134,64,sg*30),(5,5,3.5))<0,hx('c9a25a'))
     # 背上的平台 (不要房子): 放木頭、石頭, 坐救回來的人。直接用方塊的座標, 木板的縫才會整齊
     x, y, z = m.x, m.y + down, m.z; az = np.abs(z)
