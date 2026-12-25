@@ -41,6 +41,7 @@ class Enemy:
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
 	var bound := false  # 破石像叫醒的 (D-058 提議中): 精英死掉不掉寶箱, 全部打完才由石像掉一個
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)
+	var stage := 0  # 空王打到第幾段 (0～2)
 	var rush := 0  # 角獸王的衝撞做到哪 (logic/enemies.gd 的 WINDUP、RUSH、DIZZY; 0 = 沒有)
 	var rush_t := 0.0  # 預告或撞暈還剩幾秒
 	var rush_warn := 0.0  # 這次預告總共幾秒 (畫面算路線長到哪)

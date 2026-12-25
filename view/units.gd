@@ -384,7 +384,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
 		h = px * (1.0 + 0.04 * sin(now * 2.5 + born * 9.0))
-	var wind := windup(sim, e, goal) if kind in WINDUP_KINDS else 0.0
+	var wind := windup(sim, e, goal) if kind in WINDUP_KINDS or kind == D.LAST_BOSS and e.stage > 0 else 0.0
 	match kind:
 		"爬行者":  # 最常見的放最前面
 			feet.x += sin(step * 2.3) * l.sway
@@ -553,11 +553,11 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	var age := now - born
 	color.a = clampf(age / RISE, 0.0, 1.0)  # 剛出現: 淡入
 	oval(g, p + Vector2(0, size), size, size * 0.35, Color(0, 0, 0, 0.25 * color.a))
-	if kind in WINDUP_KINDS:
+	if kind in WINDUP_KINDS or kind == D.LAST_BOSS and e.stage > 0:
 		windup_ring(g, p + Vector2(0, size), size, windup(g.sim, e, heading(g.sim, e, look(kind).chase)))
 	if e.freeze <= 0.0:
 		p.y -= (10.0 + sin(now * 5.0 + born * 7.0) * 4.0) if kind == "飛蝠" else absf(sin(p.x * 0.2 + p.y * 0.13)) * 3.0
-	if kind == D.BOSS or kind == D.BOSS_MINION:  # 頭上的角
+	if kind == D.BOSS or kind == D.LAST_BOSS or kind == D.BOSS_MINION:  # 頭上的角
 		for side in [-1.0, 1.0]:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(side * size * 0.3, -size * 0.7), p + Vector2(side * size * 0.9, -size * 1.5), p + Vector2(side * size * 0.75, -size * 0.45)]), Color("f1e3c4"))
 	var heavy := kind == "重甲"
