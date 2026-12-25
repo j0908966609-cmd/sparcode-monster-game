@@ -2344,6 +2344,27 @@ func check_sprites() -> void:
 	var dawn: Array = Night.phase(false, D.DAY_LEN - 0.75, Night.DAWN * 0.25)
 	check(dawn[2] > 0.9 and dawn[0] < 0.5, "天亮沒多久: 亮一下, 暗的退掉大半")
 	check(Night.phase(false, D.DAY_LEN - Night.DAWN, Night.DAWN) == [0.0, 0.0, 0.0], "天亮的過場結束: 回到一般的白天")
+	# 天色 (D-067 提議中): 陽光顏色一路連續地變, 夕陽接手時不染; 月亮在天黑、天亮的交界不會跳
+	var Skies := Night.Skies
+	var worst := 0.0
+	for i in 200:
+		worst = maxf(worst, (Skies.tone(i / 200.0)[0] - Skies.tone((i + 1) / 200.0)[0]).length())
+	check(worst < 0.03 and Skies.tone(1.0)[0] == Vector3.ONE and Skies.tone(0.02)[0].z > Skies.tone(0.02)[0].y + 0.1 and Skies.tone(0.13)[0].x > Skies.tone(0.13)[0].z + 0.15 and absf(Skies.tone(0.45)[0].x - Skies.tone(0.45)[0].z) < 0.05, "天色: 天剛亮偏紫、早上暖、中午不染、天黑前交給夕陽, 中間沒有突然變色 (最大一步 %.3f)" % worst)
+	var sky := fresh()
+	for day in [1, 3, 5, 7]:
+		sky.day = day
+		sky.night = false
+		sky.clock = 0.0
+		var before: Array = Skies.moon(sky)
+		sky.night = true
+		sky.clock = D.NIGHT_LEN
+		var rise: Array = Skies.moon(sky)
+		sky.clock = 0.0
+		var fall: Array = Skies.moon(sky)
+		sky.night = false
+		sky.day = day + 1
+		sky.clock = D.DAY_LEN
+		check(before == rise and fall == Skies.moon(sky) and rise[0] == 0.0 and fall[0] == 1.0, "天色: 第 %d 晚的月亮從頭走到尾, 天黑和天亮的那一刻不會跳" % day)
 	# 鏡頭震動 (view/cam.gd): 有上限, 沒震動時不動
 	var Cam = load("res://view/cam.gd")
 	check(Cam.offset(0.0, 1.23) == Vector2.ZERO, "沒有震動時鏡頭不晃")
