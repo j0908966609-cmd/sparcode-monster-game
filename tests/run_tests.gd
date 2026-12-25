@@ -85,7 +85,7 @@ func roar_tests() -> void:
 		check(s.gems.size() == 10 * D.ENEMIES["爬行者"].xp, "%d 人: 被吼掉的怪照常掉經驗 (%d 顆)" % [party, s.gems.size()])
 		check(s.enemies.has(champion) and is_equal_approx(champion.hp, 1000.0 - D.ROAR_ELITE), "%d 人: 猛獁大吼對精英只扣 %d (剩 %.0f)" % [party, int(D.ROAR_ELITE), champion.hp])
 		check(s.enemies.has(far) and far.hp == far.max_hp, "%d 人: 600 外的怪還在" % party)
-		check(s.state == "play" and s.alert == "猛獁大吼！" and s.sounds.has("boss") and s.bursts.any(func(b: Array) -> bool: return b.size() > 4 and b[4] == "猛獁"), "%d 人: 大吼有字、聲音和特效" % party)
+		check(s.state == "play" and s.alert == "巨獸大吼！" and s.sounds.has("boss") and s.bursts.any(func(b: Array) -> bool: return b.size() > 4 and b[4] == "猛獁"), "%d 人: 大吼有字、聲音和特效" % party)
 		s.clear_events()
 		s.beast_hp = s.beast_max
 		s.step(0.01, Vector2.ZERO)

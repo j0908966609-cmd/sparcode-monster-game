@@ -349,7 +349,7 @@ func roar() -> void:
 	roared = true
 	bursts.append([beast, D.ROAR_REACH, Color("e8dcc4"), 0.8, "猛獁"])
 	quake = maxf(quake, 12.0)
-	Enemies.announce(self, "猛獁大吼！", "boss")
+	Enemies.announce(self, "巨獸大吼！", "boss")  # 遊戲的像素字沒有「獁」這個字
 	Pickups.clear_around(self, beast, D.ROAR_REACH, D.ROAR_ELITE)
 
 
