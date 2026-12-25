@@ -140,7 +140,7 @@ static func world(g: Game) -> void:
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
 			lamps(g)
-		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.rain)
+		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.rain, Night.Skies.moon(sim))
 		Night.place(g)
 	Stage.live = null
 
