@@ -91,6 +91,7 @@ static func world(g: Game) -> void:
 				g.stage.lamp(Vector2(t[1].x, t[0] + 2.0), fire[0], fire[1], fire[2], FLAME)
 		Cliff.show(g)
 	g.fx.zones(g, now)  # 毒池
+	Ground.fires(g, seen)  # 灰燼荒原的火裂縫噴火
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
