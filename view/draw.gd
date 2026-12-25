@@ -422,7 +422,10 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	else:
 		var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
 		if not who.is_empty():
-			Sprites.put(g, who, at)
+			var inside := at - Vector2(0, 6.0 if Stage.live != null else 0.0)  # 站在鐵柵後面一點: 兩片板子貼在一起, 光會一點一點地閃
+			if Stage.live != null:
+				g.stage.cast_img(who, box_of(who, inside))
+			Sprites.put(g, who, inside)
 		if not cage.is_empty():
 			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.6))  # 半透明: 看得到籠子裡的人
 			if Stage.live != null:

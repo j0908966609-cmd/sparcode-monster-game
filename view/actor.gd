@@ -17,6 +17,7 @@ const PX := 2.0  # 一個方塊幾個世界單位
 const LAYER := 8  # 只有這裡的鏡頭看得到
 const GROUND := 76.0  # 模型站的地方: 巨獸位置往下多少 (路的中間)
 const DECK := 78.0  # 甲板離地多高 (世界單位)
+const SADDLE := 144.0  # 猛獁背上的平台離地多高 (趴下時再減 down)
 const MAMMOTH_X := 133.0  # 猛獁在哪 (方塊; 繩子剛好接到車頭的拉桿)
 const WHEEL_Z := 32.0
 const AREA := Rect2(-212, -200, 832, 368)  # 小畫面蓋住哪一塊 (相對巨獸位置)
