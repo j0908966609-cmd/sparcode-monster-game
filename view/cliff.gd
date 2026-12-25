@@ -78,6 +78,7 @@ class Kind:
 static var kinds: Array[Kind] = []
 static var home := 0  # 上面那些放在哪一個 stage 裡
 static var alpha: Image  # 哪幾格有岩壁
+static var grass := Color.WHITE  # 上面的草現在染成什麼顏色
 static var known := {}  # Vector2i(第幾段, 上下) -> [決定時的 zone, 位置 (INF = 沒有), 哪一座]
 static var known_for := []  # 記的時候是哪一局、哪張地圖、路在哪
 static var shown: Array = []  # 現在 3D 世界裡放著哪幾座
@@ -111,9 +112,22 @@ static func shape(n: int) -> ArrayMesh:
 	return st.commit()
 
 
+# 草跟著地圖的顏色 (荒原是枯的), 石頭不染
+static func dye(tint: Color) -> void:
+	grass = tint
+	var img := ART.get_image()
+	if tint != Color.WHITE:
+		for x in img.get_width():
+			for y in img.get_height():
+				var c := img.get_pixel(x, y)
+				if c.g > c.r and c.g > c.b * 1.5:
+					img.set_pixel(x, y, c * tint)
+	Sprites.textures["cliff"] = Sprites.crisp(ImageTexture.create_from_image(img))
+
+
 static func setup(stage: Stage) -> void:
 	home = stage.get_instance_id()
-	Sprites.textures["cliff"] = Sprites.crisp(ART)
+	dye(Color.WHITE)
 	alpha = ART.get_image()
 	var day := Shader.new()
 	day.code = DAY
@@ -138,13 +152,13 @@ static func at(g: Game, cx: int, side: int, road: float) -> Array:
 		return old
 	var out := [z, Vector2.INF, 0]
 	# 越深的石頭地越多: 剛進石頭地偶爾一座, 山谷裡幾乎連在一起
-	if z < Draw.ROCKY and h % 100 < 10.0 + clampf((-0.32 - z) * 450.0, 0.0, 82.0):
-		var n := h / 9700 % HALF.size()
-		if side > 0 and n == 2:  # 下面那排擋在人的前面: 不用最高最窄的
-			n = 3
-		for back: float in [0.0, 50.0, 100.0]:  # 有晶簇擋著就往外退一點
-			var foot := road + side * (ROAD + back + 20.0 * float(h / 700 % 89) / 89.0) + (DEEP[n] + HIGH[n] * 0.4 if side > 0 else 0.0)
-			var p := (Vector2(x, foot) / 2.0).round() * 2.0
+	if z < Draw.ROCKY and h % 100 < 10.0 + clampf((-0.27 - z) * 400.0, 0.0, 85.0):
+		for i in 24:  # 有晶簇、水擋著就換地方試: 往左右挪、往外退, 再換別種形狀
+			var n := posmod(cx + side + i / 8, HALF.size())  # 輪流: 旁邊那座不會長得一樣
+			if side > 0 and n == 2:  # 下面那排擋在人的前面: 不用最高最窄的
+				n = 0
+			var foot := road + side * (ROAD + i / 2 % 4 * 45.0 + 20.0 * float(h / 700 % 89) / 89.0) + (DEEP[n] + HIGH[n] * 0.4 if side > 0 else 0.0)
+			var p := (Vector2(x + (i % 2) * (70.0 if h / 5 % 2 == 0 else -70.0), foot) / 2.0).round() * 2.0
 			if fits(g, p, n, road):
 				out = [z, p, n]
 				break
@@ -163,7 +177,7 @@ static func fits(g: Game, p: Vector2, n: int, road: float) -> bool:
 		if Ground.in_water(Vector2(p.x + (k - 1) * HALF[n], p.y - DEEP[n] / 2.0).round(), 120.0 if k == 1 else 60.0):
 			return false
 	for c: Vector2 in Draw.chopped(g):  # 可以採的晶簇、樹、石頭 (採掉的也記著)
-		if r.grow(34.0).has_point(c):
+		if r.grow(16.0).has_point(c):
 			return false
 	for c: Dictionary in g.sim.sites:
 		if r.grow(90.0).has_point(c.pos):
@@ -210,6 +224,8 @@ static func show(g: Game) -> void:
 				var c: Array = known.get(Vector2i(cx, side), [])
 				if not c.is_empty() and c[1] != Vector2.INF and not list.has(c) and box(c[1], c[2]).intersects(near):
 					list.append(c)
+	if grass != Ground.plants(g.sim.map):
+		dye(Ground.plants(g.sim.map))
 	for c: Array in list:
 		var p: Vector2 = c[1]
 		var img := {"sheet": "cliff", "frame": CELL, "frames": HALF.size(), "f": c[2], "scale": 2}
