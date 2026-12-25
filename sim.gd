@@ -58,6 +58,7 @@ var fill_cd := 0.0  # 夜晚怪太少時, 多久後補下一隻
 var events_done: Array[String] = []  # 這個夜晚已經發生過的事件
 var alert := ""  # 事件提示 (給畫面顯示)
 var alert_t := 0.0  # 提示還要顯示幾秒
+var squad: Array[Enemy] = []  # 最近一次衝鋒隊的那幾隻 (只給畫面指方向; 平常每波也有衝鋒者, 不能只看種類)
 
 var beast := Vector2.ZERO
 var beast_hp := 0.0
@@ -149,7 +150,7 @@ var pickups: Array[Dictionary] = []  # 地上道具 {pos, kind}
 var shots: Array = []  # [起點, 終點, 誰打的 (武器或塔的名字, 進化／滿級多一個「+」; 可省略)]
 var hits: Array = []  # [位置, 傷害]
 var pops: Array[Vector2] = []  # 怪死掉的位置
-var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英], 畫面照這個決定碎片的顏色和大小
+var deaths: Array = []  # 和 pops 一一對應: [位置, 種類, 是不是精英, 被打飛的速度 (沒被擊退是零)], 畫面照這個決定碎片的顏色、大小和往哪噴
 var bursts: Array = []  # [位置, 半徑, 顏色, 秒數, 誰放的, 方向] (後四格可省略)
 var sounds: Array[String] = []
 var got: Array = []  # [什麼, 位置]: 這一步誰撿到經驗 ("gem")、養分 ("orb")、把養分交給戰車 ("store"), 畫面的特效要畫在那位玩家身上
@@ -262,6 +263,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	events_done = []
 	alert = ""
 	alert_t = 0.0
+	squad = []
 	rest = 0.0
 	late = false
 	vacuum = 0.0

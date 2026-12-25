@@ -225,6 +225,9 @@ static func marks(g: Game) -> void:
 	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, chest, UI.BRIGHT])
 	if Time.get_ticks_msec() / 1000.0 - g.bitten_at < BITTEN_SHOW:  # 戰車在畫面外被咬: 指出戰車在哪
 		list.append([sim.beast, "戰車被咬", UI.BAD])
+	var squad: Array = sim.squad.filter(func(e: Sim.Enemy) -> bool: return e.hp > 0.0) if sim.alert_t > 0.0 and sim.alert == "衝鋒隊！" else []
+	if not squad.is_empty():  # 跳字的那幾秒: 指出衝鋒隊從哪一側來 (用還活著的平均位置, 進到畫面就不指了)
+		list.append([squad.reduce(func(sum: Vector2, e: Sim.Enemy) -> Vector2: return sum + e.pos, Vector2.ZERO) / squad.size(), "衝鋒隊", UI.BAD])
 	# D-029 提議中: 破屋、牢籠、被抓走的人都不標箭頭, 要玩家自己找
 	if sim.party() > 2:  # 3、4 人共用一個畫面, 鏡頭拉到最遠還是可能有人走出去: 指出他在哪 (寫幾 P, 不只靠顏色)
 		for who in sim.party():
@@ -271,6 +274,7 @@ static func arrow(c: Control, at: Vector2, dir: Vector2, text: String, color: Co
 	c.draw_texture(PIN, -PIN.get_size() / 2.0, color.lerp(Color.WHITE, 0.25))
 	c.draw_set_transform(Vector2.ZERO)
 	# 字寫在箭頭的內側 (往畫面裡面), 長一點的字 (「寶箱・能進化」) 也不會跑出畫面
+	text = TranslationServer.translate(text)  # 先翻再量寬度: 英文比較長, 照中文的寬度會被切掉
 	var w := UI.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 2.0
 	var mid := at - dir * 24.0 - Vector2(dir.x * w * 0.5, dir.y * 6.0)
 	var x := clampf(mid.x - w * 0.5, 4.0, c.size.x - w - 4.0)

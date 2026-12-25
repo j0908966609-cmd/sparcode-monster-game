@@ -213,7 +213,7 @@ func take(g: Game) -> void:
 		count += 1
 	var crowd := sim.deaths.size() > 2 or bit_alive > 60
 	for d in sim.deaths:
-		die(d[0], d[1], d[2], crowd)
+		die(d[0], d[1], d[2], crowd, d[3])
 	for e in sim.got:  # [什麼, 發生在哪位玩家身上]: 多人時不一定是 1P
 		var at: Vector2 = e[1]
 		if e[0] == "gem" and gem_cd <= 0.0:
@@ -447,7 +447,7 @@ func add_num(pos: Vector2, amount: float) -> void:
 
 
 # 怪死掉: 幾片照牠顏色的碎片加一團煙; 精英和頭目更多更大。crowd: 這一幀死很多隻, 每隻少放一點
-func die(pos: Vector2, kind: String, elite: bool, crowd: bool) -> void:
+func die(pos: Vector2, kind: String, elite: bool, crowd: bool, kb := Vector2.ZERO) -> void:  # kb: 死前被打飛的速度, 七成碎片往那邊噴
 	var color: Color = Draw.ENEMY_COLORS.get(kind, Color("6a3c8e"))
 	var boss := kind == "角獸王" or kind == "深淵母巢" or kind == "酸霧女王"
 	var size: float = D.ENEMIES[kind].size if D.ENEMIES.has(kind) else 12.0
@@ -455,6 +455,8 @@ func die(pos: Vector2, kind: String, elite: bool, crowd: bool) -> void:
 	var push := 2.0 if boss else (1.5 if elite else 1.0)
 	for i in many:
 		var a := randf() * TAU
+		if kb != Vector2.ZERO and randf() < 0.7:  # 每片自己抽: 一次死很多隻時每隻只有 1 片
+			a = kb.angle() + randf_range(-0.4, 0.4)
 		var tint := color.lightened(0.25) if i % 3 == 1 else color  # 不混亮藍色的碎片: 會被看成經驗
 		emit(SHARD, pos + Vector2.from_angle(a) * size * 0.4, Vector2.from_angle(a) * randf_range(60, 190) * push + Vector2(0, -70), randf_range(0.3, 0.5) * push, randf_range(5, 8) * push, tint)
 	for i in (8 if boss else (3 if elite else (0 if crowd else 1))):
