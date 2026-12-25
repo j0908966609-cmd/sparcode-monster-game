@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
+const Weapons := preload("res://logic/weapons.gd")
 
 
 static func reward(s: Sim) -> int:
@@ -242,13 +243,19 @@ static func clean(raw: Dictionary) -> Dictionary:
 	return p
 
 
-# 圖鑑: 拿過的武器、進化過的武器、拿過的被動、每種怪打倒過幾隻。存檔裡長得不對的丟掉
+# 圖鑑: 拿過的武器、進化過的武器、合體過哪幾種 (「落雷＋飛刀」)、拿過的被動、每種怪打倒過幾隻。存檔裡長得不對的丟掉
 static func codex(raw: Variant) -> Dictionary:
-	var book := {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}
+	var book := {"weapons": [], "evolved": [], "fused": [], "passives": [], "slain": {}, "hurt": {}}
 	if not raw is Dictionary:
 		return book
 	book.weapons = names(raw.get("weapons"), D.WEAPONS.keys())
 	book.evolved = names(raw.get("evolved"), D.EVOLVED.keys())
+	var order := D.FUSE_NAME.keys()
+	var pairs: Array = []
+	for i in order.size():
+		for j in range(i + 1, order.size()):
+			pairs.append(Weapons.fuse_key(order[i], order[j]))
+	book.fused = names(raw.get("fused"), pairs)
 	book.passives = names(raw.get("passives"), D.PASSIVES.keys())
 	var slain = raw.get("slain")
 	if slain is Dictionary:
@@ -342,7 +349,7 @@ static func note_best(progress: Dictionary, kills: int, level: int, days: int) -
 static func note_codex(progress: Dictionary, s: Sim) -> Array:
 	var found: Array = []
 	var book: Dictionary = progress.get("codex", {})
-	for key in ["weapons", "evolved", "passives"]:
+	for key in ["weapons", "evolved", "fused", "passives"]:
 		if not book.get(key) is Array:
 			book[key] = []
 	if not book.get("slain") is Dictionary:
@@ -360,6 +367,11 @@ static func note_codex(progress: Dictionary, s: Sim) -> Array:
 				if not book[part[0]].has(n):
 					book[part[0]].append(n)
 					found.append(D.EVOLVED[n][0] if part[0] == "evolved" else n)
+		for w in s.fused:
+			var pair := Weapons.fuse_key(w, s.fused[w])
+			if not book.fused.has(pair):
+				book.fused.append(pair)
+				found.append(Weapons.fuse_name(pair))
 		s.swap(p)
 	for kind in s.slain:
 		if not book.slain.has(kind):

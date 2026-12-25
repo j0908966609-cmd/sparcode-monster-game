@@ -179,7 +179,7 @@ func sim_problem(s: Sim) -> String:
 	for m in s.mates:
 		if not m.hero.is_finite() or is_nan(m.hero_hp) or m.hero_hp > m.hero_max + 0.01:
 			return "隊友的數值壞了"
-		if m.weapons.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS:
+		if m.weapons.size() - m.fused.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS:
 			return "隊友的武器或被動超過格數"
 		for w in m.weapons:
 			if m.weapons[w] > D.WEAPON_MAX_LV:
@@ -187,7 +187,7 @@ func sim_problem(s: Sim) -> String:
 	for w in s.weapons:
 		if s.weapons[w] > D.WEAPON_MAX_LV:
 			return "%s超過滿級" % w
-	if s.weapons.size() > s.weapon_slots or s.passives.size() > D.PASSIVE_SLOTS:
+	if s.weapons.size() - s.fused.size() > s.weapon_slots or s.passives.size() > D.PASSIVE_SLOTS:
 		return "武器或被動超過格數"
 	if s.stored < 0 or s.carried < 0 or s.xp < 0 or s.day < 1 or s.day > D.NIGHTS_TO_WIN:
 		return "資源或天數超出範圍"
@@ -1312,6 +1312,8 @@ func run() -> void:
 		for who in players:  # 每個人武器、被動都裝滿, 還各有一把能進化: 暫停頁最高的情況
 			s.swap(who)
 			s.weapons = {}
+			s.evolved = {}
+			s.fused = {}
 			s.passives = {}
 			for w: String in D.EVOLVE_WITH.keys().slice(who, who + s.weapon_slots):
 				s.weapons[w] = D.WEAPON_MAX_LV

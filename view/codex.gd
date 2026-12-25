@@ -5,6 +5,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Weapons := preload("res://logic/weapons.gd")
 
 const PARTS := [["weapons", "武器"], ["evolved", "進化"], ["passives", "被動"], ["slain", "怪物"]]
 # 怪物的說明 (照 logic/enemies.gd 寫的行為)
@@ -97,6 +98,8 @@ static func entry(book: Dictionary, part: String, id: String, unlocked: Array) -
 			var how := "把〈%s〉升到 %d 級、拿被動〈%s〉，再開寶箱。" % [id, D.WEAPON_MAX_LV, D.EVOLVE_WITH[id]]
 			if not seen:
 				return {"name": "？？？", "body": "還沒進化過的武器。", "note": how if has(book, "weapons", id) else "先拿到對應的武器。"}
+			var mixes: Array = book.get("fused", []).filter(func(key: String) -> bool: return id in key.split("＋")).map(func(key: String) -> String: return "〈%s〉" % Weapons.fuse_name(key))  # 合體 (D-062 提議中)
+			how += "　合體過：" + "、".join(mixes.slice(0, 5)) + (" 等 %d 種" % mixes.size() if mixes.size() > 5 else "") if not mixes.is_empty() else "　兩把進化武器再開一個寶箱，會合成一格。"
 			return {"name": D.EVOLVED[id][0], "body": D.EVOLVED[id][1] + "。", "note": how}
 		"passives":
 			if not seen:

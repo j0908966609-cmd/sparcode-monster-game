@@ -47,7 +47,7 @@ static func pool(s: Sim) -> Array[String]:
 		var owned: bool = s.weapons.has(w)
 		if s.locked.has(w) and not owned:  # 還沒在鐵匠鋪解鎖的不出現; 已經在身上的照常能升 (工兵的十字弩、隊友分到的英雄)
 			continue
-		if (owned and s.weapons[w] < D.WEAPON_MAX_LV) or (not owned and s.weapons.size() < s.weapon_slots):
+		if (owned and s.weapons[w] < D.WEAPON_MAX_LV) or (not owned and s.weapons.size() - s.fused.size() < s.weapon_slots):
 			out.append(w)
 	return out
 

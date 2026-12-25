@@ -4,6 +4,7 @@ extends Translation
 # 對照表裡有 %d、%s 的句子當成樣板: 組好的句子 (例如「第 3 晚」) 會比對樣板再填回數字和名字。
 
 const EN := preload("res://view/en.gd")
+const Weapons := preload("res://logic/weapons.gd")
 const SPEC := "%[-+ 0#]*[0-9]*(?:\\.[0-9]+)?[dsf]"
 
 static var one: Translation
@@ -31,6 +32,10 @@ static func use(english: bool) -> void:
 static func build() -> void:
 	for k: String in EN.WORDS:
 		words[k] = EN.WORDS[k]
+	var fuse := EN.FUSE.keys()  # 合體武器的名字: 105 種組合, 用兩把各一個字拼出來
+	for i in fuse.size():
+		for j in range(i + 1, fuse.size()):
+			words[Weapons.fuse_name(Weapons.fuse_key(fuse[i], fuse[j]))] = "%s %s" % [EN.FUSE[fuse[i]][0], EN.FUSE[fuse[j]][1]]
 	for k: String in EN.WORDS:
 		var bare := k.strip_edges().lstrip("　").rstrip("　").strip_edges().trim_suffix("：")
 		var en := String(EN.WORDS[k]).strip_edges().trim_suffix(":")

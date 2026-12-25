@@ -680,13 +680,15 @@ func show_loot() -> void:
 	deck.add_theme_constant_override("h_separation", 14)
 	deck.add_theme_constant_override("v_separation", 10)
 	var evolve := false
+	var fuse := false
 	for line: String in g.sim.loot:
 		var info := Cards.loot_info(line)
 		evolve = evolve or info.gold
+		fuse = fuse or line.contains(" 合體成 ")
 		deck.add_child(Cards.new(info, false))
 	p.add_child(deck)
 	var title: Label = p.get_child(0)
-	title.text = "武器進化了！" if evolve else "寶箱！一次開到 %d 樣" % g.sim.loot.size() if g.sim.loot.size() > 1 else "寶箱！"
+	title.text = "武器合體了！" if fuse else "武器進化了！" if evolve else "寶箱！一次開到 %d 樣" % g.sim.loot.size() if g.sim.loot.size() > 1 else "寶箱！"
 	title.add_theme_color_override("font_color", UI.BRIGHT if evolve else UI.GOLD)
 	UI.primary(button(p, "收下", g.take_loot))
 	show_page("loot")
@@ -911,9 +913,10 @@ func show_result() -> void:
 	for who in sim.party():
 		sim.swap(who)
 		var gear: Array = []
-		for w in sim.weapons:
-			var hurt: float = sim.dealt.get(Sim.dealt_key(who, w), 0.0)
-			gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w), short_num(hurt), best > 0.0 and hurt >= best])
+		for cell: String in Weapons.cells(sim):
+			var w := cell.get_slice("＋", 0)
+			var hurt := cell_hurt(sim, who, cell)
+			gear.append([cell, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w), short_num(hurt), best > 0.0 and hurt >= best])
 		var skills: Array = []
 		for s in sim.passives:
 			skills.append([s, str(sim.passives[s]), false])
@@ -1041,10 +1044,11 @@ func fill_build() -> void:
 	for who in sim.party():
 		sim.swap(who)
 		if sim.party() == 1:
-			for w in sim.weapons:
+			for cell: String in Weapons.cells(sim):
+				var w := cell.get_slice("＋", 0)
 				var line := evolve_line(sim, w)
-				var row := weapon_row(w, sim.weapons[w], sim.evolved.has(w), line[0], line[1])
-				var hurt := text("傷害 " + short_num(sim.dealt.get(Sim.dealt_key(who, w), 0.0)), UI.SMALL)  # 這局到現在這把打出多少
+				var row := weapon_row(cell, sim.weapons[w], sim.evolved.has(w), line[0], line[1])
+				var hurt := text("傷害 " + short_num(cell_hurt(sim, who, cell)), UI.SMALL)  # 這局到現在這把打出多少
 				hurt.custom_minimum_size.x = 96
 				hurt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				hurt.add_theme_color_override("font_color", UI.DIM)
@@ -1060,8 +1064,9 @@ func fill_build() -> void:
 		else:
 			var gear: Array = []
 			var ready := PackedStringArray()
-			for w in sim.weapons:
-				gear.append([w, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w)])
+			for cell: String in Weapons.cells(sim):
+				var w := cell.get_slice("＋", 0)
+				gear.append([cell, "★" if sim.evolved.has(w) else str(sim.weapons[w]), sim.evolved.has(w)])
 				if Weapons.can_evolve(sim, w):
 					ready.append("〈%s〉" % w)
 			for s in sim.passives:
@@ -1128,8 +1133,12 @@ static func evolve_line(sim, w: String) -> Array:
 	if not D.EVOLVE_WITH.has(w):
 		return ["", false]
 	var into: String = D.EVOLVED[w][0]
-	if sim.evolved.has(w):
-		return ["已進化成〈%s〉" % into, true]
+	if sim.evolved.has(w):  # 合體 (D-062 提議中): 合了寫是哪兩把; 還沒合寫還差什麼
+		var other := Weapons.partner(sim, w)
+		if other != "":
+			return ["〈%s〉和〈%s〉合成一格" % [into, D.EVOLVED[other][0]], true]
+		var rest := Weapons.loose(sim).filter(func(o: String) -> bool: return o != w)
+		return [("已進化成〈%s〉，再進化一把就能合體" % into) if rest.is_empty() else "已進化成〈%s〉，★ 開寶箱就合體" % into, true]
 	if Weapons.can_evolve(sim, w):
 		return ["★ 開寶箱就進化成〈%s〉" % into, true]
 	var need := PackedStringArray()
@@ -1143,6 +1152,14 @@ static func evolve_line(sim, w: String) -> Array:
 	return ["進化成〈%s〉還要%s" % [into, "、".join(need)], false]
 
 
+# 這一格這局打出多少傷害 (合體的兩把加起來)
+static func cell_hurt(sim, who: int, cell: String) -> float:
+	var sum := 0.0
+	for w in cell.split("＋"):
+		sum += sim.dealt.get(Sim.dealt_key(who, w), 0.0)
+	return sum
+
+
 # 暫停頁一把武器一行: 圖示、名字和等級、進化條件
 func weapon_row(w: String, lv: int, evolved: bool, line: String, gold: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -1152,7 +1169,7 @@ func weapon_row(w: String, lv: int, evolved: bool, line: String, gold: bool) -> 
 	c.draw.connect(func() -> void:
 		UI.icon(c, w, Vector2.ZERO, 32, UI.BRIGHT if evolved else UI.LINE, evolved))
 	row.add_child(c)
-	var label := text("%s　Lv %d" % [w, lv] if not evolved else "%s　★" % w, UI.SMALL)
+	var label := text("%s　Lv %d" % [w, lv] if not evolved else "%s　★" % (Weapons.fuse_name(w) if "＋" in w else w), UI.SMALL)
 	label.custom_minimum_size.x = 110
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(label)
