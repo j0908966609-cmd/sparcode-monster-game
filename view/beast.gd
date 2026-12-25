@@ -83,6 +83,7 @@ static func draw(g: Game, now: float) -> void:
 				Sprites.put(g, fire, foot)
 				Draw.embers(g, foot + Vector2(0, -44), now, k)
 				g.stage.flame(foot + Vector2(0, -38), 46.0, Draw.FLAME)
+		flames(g, now, Vector2(0, -actor.bob))
 		smoking(g, now, hurt, WAGON_SMOKE[1])
 		health(g, now, hurt)
 		return
@@ -309,7 +310,12 @@ static func flames(g: Game, now: float, shift: Vector2) -> void:
 			if sheet == null:
 				g.draw_rect(box.grow(-3.0), Color("ff8a2a"))
 				continue
-			if int(now * 1.6 + k * 0.5) % 2 == 1:  # 寬度給負的就是左右翻面
+			var flip := int(now * 1.6 + k * 0.5) % 2 == 1
+			if Draw.Stage.live != null:  # 2.5D: 火自己會亮, 夜裡不變暗
+				g.stage.cast(sheet, FLAME, box, flip, Draw.Stage.Actor.DECK, false, true)
+				if k == 1:
+					g.stage.flame(box.get_center() + Vector2(0, 14), 50.0, Draw.FLAME)
+			if flip:  # 寬度給負的就是左右翻面
 				box.size.x = -box.size.x
 			g.draw_texture_rect_region(sheet, box, FLAME)
 
