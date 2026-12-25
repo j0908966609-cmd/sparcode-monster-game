@@ -375,6 +375,7 @@ const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96�
 	"飛蝠": {"sheet": "v2_enemy_bat", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"鑽地蟲": {"sheet": "v2_enemy_burrower", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
 	"攻城蟲": {"sheet": "v2_enemy_siege", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+	"空王": {"sheet": "v2_boss_hollowking", "frame": Vector2i(96, 96), "frames": 8, "scale": 1},
 	"深淵母巢": {"sheet": "v2_boss_broodmother", "frame": Vector2i(128, 128), "frames": 8, "scale": 1},
 	"酸霧女王": {"sheet": "v2_boss_acidqueen", "frame": Vector2i(96, 96), "frames": 8, "scale": 1},
 	"擄人怪": {"sheet": "v2_enemy_kidnapper", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},

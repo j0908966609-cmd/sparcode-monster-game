@@ -496,7 +496,7 @@ func add_num(pos: Vector2, amount: float) -> void:
 # 怪死掉: 幾片照牠顏色的碎片加一團煙; 精英和頭目更多更大。crowd: 這一幀死很多隻, 每隻少放一點
 func die(pos: Vector2, kind: String, elite: bool, crowd: bool, kb := Vector2.ZERO) -> void:  # kb: 死前被打飛的速度, 七成碎片往那邊噴
 	var color: Color = Draw.ENEMY_COLORS.get(kind, Color("6a3c8e"))
-	var boss := kind == "角獸王" or kind == "深淵母巢" or kind == "酸霧女王"
+	var boss: bool = D.ENEMIES.get(kind, {}).get("boss", false)
 	var size: float = D.ENEMIES[kind].size if D.ENEMIES.has(kind) else 12.0
 	var many := 20 if boss else (8 if elite else (1 if crowd else 3))
 	var push := 2.0 if boss else (1.5 if elite else 1.0)
