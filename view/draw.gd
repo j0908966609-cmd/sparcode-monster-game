@@ -203,6 +203,8 @@ static func lamps(g: Game) -> void:
 		g.stage.lamp(at + Vector2(0, 26), 20.0, 120.0, 0.85, CHEST_LIGHT)
 	for item in sim.pickups:
 		g.stage.lamp(item.pos + Vector2(0, 24), 18.0, 80.0, 0.8, PICKUP_LIGHT)
+	for p: Vector2 in Units.route_lights(sim):  # 角獸王要衝的路線: 暗處也看得到
+		g.stage.lamp(p, 20.0, 130.0, 0.9, Units.ROUTE)
 	for z in sim.zones:  # 毒池自己發綠光, 快消失時跟著淡掉
 		g.stage.lamp(z.pos, 24.0, z.r * 2.4, 0.65 * minf(z.t, 1.0), POISON_LIGHT)
 	for c in sim.crystals:  # 四個人分散時一次看得到幾十簇: 放在寶箱、道具、毒池後面, 名額滿了少的是水晶
