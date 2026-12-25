@@ -4,6 +4,7 @@ extends RefCounted
 # 圖的格子見 assets/beast/make_beast.py, 遊戲裡放大 3 倍。
 
 const D := preload("res://data.gd")
+const Alive := preload("res://view/alive.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
@@ -41,7 +42,7 @@ static func cart(g: Game, b: Vector2, now: float, walking: bool) -> void:
 	var trot := Vector2(0, -2.0 if walking and sin(now * 9.0) > 0.0 else 0.0)
 	Sprites.put(g, Sprites.horse(), b + Sprites.HORSE_AT + trot, true)
 	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.scale_of("cart")), false)
-	for i in mini(sim.riders.size(), Sprites.CART_SEATS.size()):
+	for i in range(Alive.off(g), mini(sim.riders.size(), Sprites.CART_SEATS.size())):
 		var who: String = sim.riders[i]
 		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
 		var bob := Vector2(0, -1.0 if walking and sin(now * 9.0 + i) > 0.0 else 0.0)
@@ -173,7 +174,7 @@ static func pack(g: Game, now: float) -> void:
 	var note := sim.beast.round() + PACK_NOTE + low
 	pile(g, 0, sim.wood, sim.beast.round() + PACK_WOOD + low, up, note)
 	pile(g, 1, sim.stone, sim.beast.round() + PACK_STONE + low, up, note + Vector2(48, 0))
-	for i in mini(sim.riders.size(), PACK_SEATS.size()):
+	for i in range(Alive.off(g), mini(sim.riders.size(), PACK_SEATS.size())):
 		var who: String = sim.riders[i]
 		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
 		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")

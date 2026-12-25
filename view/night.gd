@@ -26,6 +26,9 @@ const DARKEN := 8.0  # 白天剩幾秒開始變暗
 # 每一晚的月色: 第 1 晚照舊的深藍, 一晚比一晚冷、偏紫, 最後一晚淡淡的紅月。只換顏色, 亮度差不多, 怪才看得清楚
 const MOONS: Array[Vector3] = [Vector3(1.0, 1.0, 1.0), Vector3(0.86, 1.05, 1.12), Vector3(1.12, 0.95, 1.16), Vector3(1.42, 0.86, 1.08), Vector3(1.75, 0.76, 0.76)]
 const DAWN := 3.0  # 天亮的過場幾秒
+const MIST := 9.0  # 2.5D: 天亮後地上的薄霧幾秒散掉 (和出發前的整頓差不多長)
+# 2.5D: 每張地圖白天的光 [染上的顏色, 陽光多強]。王國平原照舊的暖黃; 沼澤灰綠、陽光弱; 荒原像有煙, 影子偏紫灰
+const AIRS := {"黑潮沼澤": [Vector3(0.88, 1.0, 0.92), 0.5], "灰燼荒原": [Vector3(0.98, 0.93, 1.0), 0.65]}
 const CODE := """
 shader_type canvas_item;
 uniform float dark = 0.0;
@@ -48,6 +51,8 @@ uniform vec2 cam2 = vec2(0.0);  // 2 人分割畫面: 2P 那一側用 2P 鏡頭�
 uniform float zoom = 1.0;
 uniform vec3 moon_tint = vec3(1.0);  // 每一晚的月色 (凱昀 12/25): 只染暗的地方
 #ifdef LIT
+uniform vec3 air = vec3(1.0);  // 這張地圖白天的光色
+uniform float mist = 0.0;  // 天亮的薄霧 0～1
 uniform sampler2D screen : hint_screen_texture, filter_nearest;
 uniform sampler2D lit_a : filter_nearest;
 uniform sampler2D lit_b : filter_nearest;  // 分割畫面: 2P 那一側
@@ -153,6 +158,7 @@ void fragment() {
 	bool two = split > 0.0 && mine > 0.0;
 	vec2 spot = (two ? cam2 : cam) + p / zoom;
 	vec3 seen = texture(screen, SCREEN_UV).rgb;
+	float land = smoothstep(0.12, 0.02, seen.b - seen.r);  // 水面上沒有霧: 水上的光不能動 (凱昀 12/15)
 	vec3 l = (two ? texture(lit_b, (spot - box_b.xy) / box_b.zw).rgb : texture(lit_a, (spot - box_a.xy) / box_a.zw).rgb) * 2.0;
 	// 草、石頭、路面也有高低: 圖上亮的地方當作凸起來, 朝著燈 (光圖往哪邊變亮) 的那一面亮、背面暗
 	vec2 toward = vec2(glow_at(two, spot + vec2(8.0, 0.0)) - glow_at(two, spot - vec2(8.0, 0.0)), glow_at(two, spot + vec2(0.0, 8.0)) - glow_at(two, spot - vec2(0.0, 8.0)));
@@ -171,7 +177,7 @@ void fragment() {
 	vec2 cell = floor(spot / 2.0);
 	vec2 drift = cell * 2.0;  // 貼著地面慢慢飄的夜霧: 自己不亮, 旁邊有火就是橘的, 沒有就是淡淡的藍
 	float fog = noise(drift / vec2(260.0, 150.0) + vec2(TIME * 0.022, TIME * 0.004)) * 0.6 + noise(drift / vec2(110.0, 60.0) + vec2(-TIME * 0.016, TIME * 0.006)) * 0.4;
-	now += l * smoothstep(0.42, 0.95, fog) * 0.15 * smoothstep(0.12, 0.02, seen.b - seen.r) * smoothstep(1.3, 0.6, max(l.r, l.b));  // 水面上沒有霧: 水上的光不能動 (凱昀 12/15); 火把旁、車上也沒有, 那裡的光才不會一明一暗
+	now += l * smoothstep(0.42, 0.95, fog) * 0.15 * land * smoothstep(1.3, 0.6, max(l.r, l.b));  // 火把旁、車上也沒有, 那裡的光才不會一明一暗
 	for (int i = 0; i < fires; i++) {  // 火焰周圍的光暈: 幾階, 一格一格的
 		float d = distance(cell * 2.0 + 1.0, fire[i].xy) / fire[i].z;
 		if (d < 1.0) { now += hue[i] * floor((1.0 - d) * (1.0 - d) * 6.0 + 0.5) / 6.0 * 0.42; }
@@ -181,10 +187,15 @@ void fragment() {
 	float bright = dot(day, LUM);
 	day = mix(vec3(bright), day, 1.08) * mix(vec3(0.94, 0.98, 1.08), vec3(1.07, 1.03, 0.94), smoothstep(0.12, 0.55, bright));
 	seen = mix(seen, max(day, vec3(0.0)), sun * (1.0 - 0.3 * dusk));
+	seen *= mix(vec3(1.0), mix(air * air, air, smoothstep(0.12, 0.55, bright)), sun);  // 影子裡染得多一點
 	seen *= mix(vec3(1.0), vec3(0.36, 0.40, 0.60), cloudy);  // 白天的雲影、樹蔭: 乘上冷色, 顏色還是飽的
 	seen = mix(seen, mix(seen * vec3(0.88, 0.72, 1.00) + vec3(0.045, 0.012, 0.085), seen * vec3(1.24, 0.91, 0.60), smoothstep(0.10, 0.42, dot(seen, LUM))), dusk * (1.0 - 0.75 * dark));  // 夕陽: 照得到的地方金黃, 影子裡偏藍紫
 	float between = 4.0 * dark * (1.0 - dark);  // 太陽下山到全黑中間那幾秒 (和天剛亮時): 天空的紫紅, 不然會灰灰的
 	seen = mix(seen, seen * mix(vec3(0.80, 0.88, 1.50), vec3(1.10, 0.95, 1.04), smoothstep(0.10, 0.36, dot(seen, LUM))) + vec3(0.010, 0.002, 0.045), between * 0.9);
+	if (mist > 0.0) {  // 一層一層橫的薄霧, 慢慢散掉
+		float bank = noise(drift / vec2(420.0, 70.0) + vec2(TIME * 0.05, 0.0)) * 0.6 + noise(drift / vec2(170.0, 34.0) - vec2(TIME * 0.04, 0.0)) * 0.4;
+		seen = mix(seen, vec3(0.74, 0.82, 0.90), smoothstep(0.75 - 0.4 * mist, 1.05 - 0.3 * mist, bank) * mist * 0.34 * land);
+	}
 	COLOR = vec4(mix(seen, col, a), 1.0);
 #else
 	COLOR = vec4(col, a);
@@ -334,6 +345,11 @@ static func phase(night: bool, clock: float, since_dawn: float) -> Array:
 	return [dark, dusk, glow]
 
 
+# 天亮後的薄霧: 一秒半浮起來, 然後慢慢散掉
+static func mist_at(since: float) -> float:
+	return smoothstep(0.0, 1.5, since) * (1.0 - smoothstep(2.5, MIST, since))
+
+
 static func update(g: Game, shade: ColorRect, now: float) -> void:
 	var lit: bool = Sprites.back and g.stage != null and g.started  # 2.5D: 乘光
 	shade.material = lamplight if lit else veil
@@ -440,7 +456,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
 	if glow_mat != null:
 		sunlight.visible = sun > 0.0
-		glow_mat.set_shader_parameter("sun", sun)
+		glow_mat.set_shader_parameter("sun", sun * (AIRS[sim.map][1] if lit and AIRS.has(sim.map) else 1.0))
 		glow_mat.set_shader_parameter("zoom", zoom)
 		glow_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
 		glow_mat.set_shader_parameter("cam2", corner2)
@@ -464,6 +480,9 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 		mat.set_shader_parameter("cam2", corner2)
 	mat.set_shader_parameter("dark", light[0])
 	mat.set_shader_parameter("moon_tint", MOONS[clampi(sim.day, 1, MOONS.size()) - 1])
+	if lit:
+		mat.set_shader_parameter("air", AIRS[sim.map][0] if AIRS.has(sim.map) else Vector3.ONE)
+		mat.set_shader_parameter("mist", mist_at(now - dawn_at))
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
 	mat.set_shader_parameter("view_size", shade.size)

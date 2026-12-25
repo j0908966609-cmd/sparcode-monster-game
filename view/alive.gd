@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
+const Draw := preload("res://view/draw.gd")
 const Ground := preload("res://view/ground.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Units := preload("res://view/units.gd")
@@ -37,6 +38,15 @@ const BIRD := 6  # 素材包 tiny_creatures 第 14 排的烏鴉: 展翅的那格
 static var birds := {}  # 第幾段路 -> 那一群 [[位置, 停著時朝左嗎, 飛走的時間 (INF = 還停著), 飛的方向]]
 static var arts := {}  # 第幾格 -> [展翅, 停著]
 static var last_x := 0.0
+
+# ---- 營火 ----
+const CAMP_X: Array[float] = [170.0, -190.0, 60.0, -60.0, -260.0, 300.0, -330.0, -400.0, 420.0]  # 停車時營火放在戰車前面哪裡: 前一個有水或會被樹擋住就換下一個, 都不行這次就不點
+const CAMP := Rect2(-74, -60, 148, 76)  # 一圈人站的範圍
+const SEATS: Array[Vector2] = [Vector2(-42, -14), Vector2(42, -14), Vector2(-56, 14), Vector2(56, 14)]  # 圍著火站, 最多 4 人
+
+static var camp_at := Vector2.INF  # 現在的營火 (INF = 沒有)
+static var glow := 0.0  # 出現到幾成
+static var glow_at := 0.0
 
 
 static func reset(g: Game) -> void:
@@ -74,6 +84,8 @@ static func ground(g: Game, now: float) -> void:
 		var tex := blob(clampi(roundi(m[1] * 0.42), 9, 30), m[4])
 		var c: Color = FROST if m[2] else SCORCH
 		g.draw_texture_rect(tex, Rect2(((m[0] as Vector2) / 2.0).round() * 2.0 - tex.get_size(), tex.get_size() * 2.0), false, Color(c, c.a * left))
+	for i in off(g):  # 圍著營火的人腳下的影子
+		Units.oval(g, camp_at + SEATS[i] + Vector2(0, -1), 12.0, 4.0, Color(0, 0, 0, 0.3 * glow))
 
 
 # 不規則的一片 (半徑 r 格, 壓扁): 中間濃, 邊緣碎成幾格。不用圓的, 才不像貼上去的洞
@@ -91,6 +103,44 @@ static func blob(r: int, kind: int) -> Texture2D:
 					img.set_pixel(x, y, Color(1, 1, 1, 1.0 if far < 0.36 else 0.62 if far < 0.64 else 0.32))
 		blobs[key] = Sprites.crisp(ImageTexture.create_from_image(img))
 	return blobs[key]
+
+
+# ---- 營火 ----
+
+# 備戰和天亮整頓時戰車停著: 旁邊點起營火, 這一局救回來坐在車上的人下來圍著火。入夜和出發前收起來。
+# 和樹一樣放進 Draw.tall, 前後順序和 2.5D 的光、影子都照那邊的做
+static func camp(g: Game) -> void:
+	var sim := g.sim
+	var now := Time.get_ticks_msec() / 1000.0
+	var up: bool = Sprites.on and g.started and sim.resting() != ""
+	glow = move_toward(glow, 1.0 if up else 0.0, clampf(now - glow_at, 0.0, 0.1) / 0.6)
+	glow_at = now
+	if glow <= 0.0:
+		camp_at = Vector2.INF
+		return
+	var fire := {"sheet": "v2_campfire_lit", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)}
+	if camp_at == Vector2.INF and up:
+		for k in CAMP_X.size() * 2:
+			var at := (sim.beast + Vector2(CAMP_X[k / 2], 230.0 + 55.0 * (k % 2))).round()
+			var room := Rect2(at + CAMP.position, CAMP.size)
+			if not Ground.in_water(at, 70.0) and Draw.tall.values().all(func(t: Array) -> bool: return Sprites.dims(t[2]).y < 50.0 or not Draw.box_of(t[2], t[1]).intersects(room)):
+				camp_at = at
+				break
+	if camp_at == Vector2.INF or not Sprites.textures.has(fire.sheet):
+		return
+	var tint := Color(1, 1, 1, glow)
+	Draw.tall["camp"] = [camp_at.y, camp_at, fire, tint, Callable()]
+	for i in mini(sim.riders.size(), SEATS.size()):
+		var who := Sprites.pick(Sprites.PEOPLE, sim.riders[i] if Sprites.PEOPLE.has(sim.riders[i]) else "國民")
+		if who.is_empty():
+			continue
+		var at := camp_at + SEATS[i]
+		Draw.tall["camp%d" % i] = [at.y, at, who.merged({"offset": Vector2(0, -24), "faces_left": SEATS[i].x > 0.0}), tint, Callable()]
+
+
+# 幾個人下車圍著火了 (他們不再畫在車上, view/beast.gd)
+static func off(g: Game) -> int:
+	return mini(g.sim.riders.size(), SEATS.size()) if camp_at != Vector2.INF else 0
 
 
 # ---- 草 ----
