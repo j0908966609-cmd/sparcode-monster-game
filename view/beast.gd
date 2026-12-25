@@ -258,19 +258,33 @@ static func kick(t: Object, now: float) -> float:
 	return 1.0 - clampf((now - (t.get_meta(FIRED, -100.0) as float)) / KICK_TIME, 0.0, 1.0)
 
 
+# 2.5D 的塔座: 平放在甲板上的一塊石板, 一格 2 單位 (和別的圖一樣粗), 看得到朝上的面、前緣的厚度和右後方的影子
+const SLAB := [
+	[Rect2(-16, -12, 38, 2), Color(0.05, 0.03, 0.06, 0.4)], [Rect2(22, -10, 4, 22), Color(0.05, 0.03, 0.06, 0.4)],
+	[Rect2(-20, -10, 40, 30), Color("1a120e")], [Rect2(-22, -8, 44, 26), Color("1a120e")],
+	[Rect2(-20, -8, 40, 18), Color("96918a")], [Rect2(-18, -6, 36, 14), Color("a39e96")], [Rect2(-20, 10, 40, 2), Color("c0bcb4")],
+	[Rect2(-20, 12, 40, 4), Color("77726d")], [Rect2(-20, 16, 40, 2), Color("5a5653")],
+	[Rect2(-12, -4, 24, 10), Color("7d7974")], [Rect2(-10, -4, 20, 8), Color("4e4c50")], [Rect2(-10, -4, 20, 2), Color("38353b")],
+]
+
+
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
+	var solid := Draw.Stage.live != null
 	for i in sim.slots:
 		var at := (sim.slot_pos(i) + shift).round()
 		var t: Sim.Tower = sim.tower_at(i)
-		if art != null:
+		if solid:
+			for r: Array in SLAB:
+				g.draw_rect(Rect2(at + r[0].position, r[0].size), r[1])
+		elif art != null:
 			g.draw_texture_rect_region(art, Rect2(at + Vector2(-21, -9), Vector2(42, 30)), Rect2(160, 40, 14, 10))
 		if t == null:
 			var near := sim.slot_near_hero() == i or range(1, sim.party()).any(func(who: int) -> bool: return sim.slot_near(who) == i)
 			if art == null:
 				g.draw_arc(at, 18, 0, TAU, 20, Color(1, 0.95, 0.7, 0.9 if near else 0.45), 3 if near else 2)
 				continue
-			g.draw_rect(Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.3))  # 凹槽裡的暖光 (不閃): 這裡可以蓋塔
+			g.draw_rect(Rect2(at + Vector2(-10, -2), Vector2(20, 6)) if solid else Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.3))  # 凹槽裡的暖光 (不閃): 這裡可以蓋塔
 			if near:  # 有人站在旁邊: 亮一圈, 上面一個跳動的加號
 				g.draw_arc(at + Vector2(0, 4), 26, 0, TAU, 24, Color(1, 0.95, 0.7, 0.6 + 0.3 * sin(now * 6.0)), 3)
 				var mark := at + Vector2(0, -20.0 + roundf(sin(now * 6.0) * 3.0))
