@@ -20,6 +20,11 @@ const SHEETS := {
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
 	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py); 格子的用法在 view/beast.gd
 	"cart": "res://assets/beast/cart.png",  # D-029 提議中: 戰車前面的馬車
+	"farm_0": "res://assets/field/farm_0.png",  # 出城那段路旁的廢棄農田 (assets/field/make_farm.py)
+	"farm_1": "res://assets/field/farm_1.png",
+	"farm_2": "res://assets/field/farm_2.png",
+	"farm_grass_tall": "res://assets/field/farm_grass_tall.png",
+	"farm_grass_s": "res://assets/field/farm_grass_s.png",
 	"field": "res://assets/field/field.png",  # 野外的石頭、車上堆的木頭和石塊: 自己畫的 (assets/field/make_field.py)
 	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd); 下面 Lv 圖不見時才用
 	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): PixelLab 生成, 304×128 (來源見 docs/素材來源.md)
@@ -572,7 +577,15 @@ const LANDMARK_ROAD := 330.0  # 離路至少這麼遠 (不和戰車、塔位搶)
 # 而且另外一層放得很開 (BUILDING_GAP), 房子才不會擠在一起; 樹另外長成一片一片的森林 (view/draw.gd 的 forests)
 const MIX_MAP := "王國平原"
 const BUILDING_GAP := 1500.0  # 沿著路每這麼長最多一棟
-const BUILDING_CHANCE := 55
+# D-068 提議中 (凱昀 12/26): 剛出城的路旁有廢棄農田和農舍, 越往外越少, FARM_END 以後就沒有房子了; 走到「遺跡」那一站才有城池的廢墟
+const FARM_END := 4300.0  # 離王城這麼遠以後沒有農田 (一個白天大約走 3800)
+const FARM_GAP := 620.0  # 沿著路每這麼長, 路的上下各最多一塊田
+const FARM_ROW := 34.0  # 田埂隔多遠 (make_farm.py 的 GAP 乘 2)
+const FARM_CROPS := [{"sheet": "farm_grass_tall", "frame": Vector2i(48, 48), "scale": 1}, {"sheet": "farm_grass_s", "frame": Vector2i(32, 32), "scale": 1}]  # 枯稻
+const FARM_HOUSES := ["v2_house_small", "v2_house_stone", "v2_ruin_barn", "v2_ruin_windmill"]
+const FARM_THINGS := ["v2_scarecrow", "v2_haystack", "v2_fence_broken", "v2_cart_broken", "v2_well", "v2_woodpile"]
+const CITY_HOUSES := ["v2_ruin_gatehouse", "v2_ruin_manor", "v2_ruin_chapel", "v2_ruin_twostory"]
+const CITY_WALLS := ["v2_ruin_wall_arch", "v2_ruin_wall_window", "v2_ruin_wall_barrels", "v2_pillar_broken", "v2_statue_broken"]
 const FOREST_GAP := 1000.0  # 沿著路每這麼長, 路的上下各最多一片森林
 const FOREST_CHANCE := 75
 const MIX_DECOR_CHANCE := 70  # 王國平原的路邊裝飾比別張地圖密 (凱昀 12/12: 畫面豐富一點)
