@@ -9,6 +9,7 @@ const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Units := preload("res://view/units.gd")
 const Ground := preload("res://view/ground.gd")
+const Bet := preload("res://logic/bet.gd")
 
 
 # 一顆十字形的小亮點 (晶簇和寶箱旁邊一閃一閃的)
@@ -231,3 +232,60 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 			g.draw_line(p + Vector2(-11, -12), p + Vector2(11, -12), Color(Color("f1e3c4"), fade), 3)
 			g.draw_line(p + Vector2(-11, 12), p + Vector2(11, 12), Color(Color("f1e3c4"), fade), 3)
 	UI.outlined(g, base + Vector2(-40, 34), item.kind, UI.SMALL, Color(Color("f4ecd8"), fade), HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+const TIDE := Color("b06cff")  # 暗潮的紫
+const TIDE_HOT := Color("f0d0ff")
+const BET_PX := 2.0  # 一格 2 單位, 和素材圖一樣粗
+static var pool: Texture2D  # 圈裡地上的紫光 (算一次存起來)
+
+
+# D-056 提議中: 加碼的圖騰。備戰時地上一個紫圈 (就是要站進去的範圍), 站滿的進度沿著圈變亮;
+# 圖騰頂上三格亮幾格就是加了幾級。入夜後只有加了碼才留著, 地上的圈收掉
+static func totem(g: Game) -> void:
+	var sim := g.sim
+	var open := Bet.open(sim)
+	if not open and not (sim.night and sim.bet > 0):
+		return
+	var at := Bet.spot(sim).round()
+	if open:
+		circle(g, at)
+	var img := Sprites.pick(Sprites.BET_TOTEM, "圖騰")
+	var done := totem_marks.bind(g, at, open)
+	if img.is_empty():
+		g.draw_rect(Rect2(at + Vector2(-10, -30), Vector2(20, 60)), Color("4a2a5e"))
+		done.call()
+		return
+	Sprites.cast(g, img, at, false, Units.dark)
+	Sprites.rim(g, img, at, false, TIDE, BET_PX)  # 一圈紫邊: 天黑時也看得出來
+	Draw.tall["bet"] = [Sprites.foot(img, at), at, img, Color.WHITE, done]  # 和人、怪照腳底排前後
+
+
+static func circle(g: Game, at: Vector2) -> void:
+	var r := D.BET_REACH
+	if pool == null:
+		var n := int(r)  # 直徑 2r, 一格 2 單位
+		var pic := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var far := (Vector2(x, y) + Vector2(0.5, 0.5) - Vector2(n, n) / 2.0).length() / (n / 2.0)
+				if far < 1.0:
+					pic.set_pixel(x, y, Color(TIDE, 0.5) if far > 1.0 - 4.0 / n else Color(TIDE, 0.12 + 0.2 * far * far))
+		pool = Sprites.crisp(ImageTexture.create_from_image(pic))
+	g.draw_texture_rect(pool, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false)
+	var full := g.sim.bet_t / D.BET_TIME if g.sim.bet < D.BET_MAX else 1.0
+	var steps := int(TAU * r / BET_PX)
+	for i in int(steps * full):  # 從正上方順時針走一圈
+		var p := at + Vector2.from_angle(TAU * i / steps - PI / 2.0) * (r - 3.0)
+		g.draw_rect(Rect2((p / BET_PX).floor() * BET_PX - Vector2(BET_PX, BET_PX), Vector2(BET_PX, BET_PX) * 2.0), TIDE_HOT)
+
+
+static func totem_marks(g: Game, at: Vector2, open: bool) -> void:
+	var sim := g.sim
+	for i in D.BET_MAX:
+		var c := at + Vector2(-19 + i * 14, -48)
+		g.draw_rect(Rect2(c, Vector2(10, 10)), Color("14101c"))
+		g.draw_rect(Rect2(c + Vector2(2, 2), Vector2(6, 6)), TIDE_HOT if i < sim.bet else Color("4a3a5e"))
+	var here := Bet.crowd(sim)
+	var waiting := open and here[0] > 0 and here[0] < here[1] and sim.bet < D.BET_MAX
+	UI.outlined(g, at + Vector2(-80, -56), "等隊友進圈" if waiting else "加碼 %d／%d" % [sim.bet, D.BET_MAX], UI.SMALL, TIDE_HOT, HORIZONTAL_ALIGNMENT_CENTER, 160)

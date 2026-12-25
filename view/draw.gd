@@ -98,6 +98,7 @@ static func world(g: Game) -> void:
 		Cliff.show(g)
 	g.fx.zones(g, now)  # 毒池
 	Ground.fires(g, seen)  # 灰燼荒原的火裂縫噴火
+	Items.totem(g)  # D-056 提議中
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)

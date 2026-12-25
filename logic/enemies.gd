@@ -170,9 +170,12 @@ static func night_events(s: Sim) -> void:
 	if passed >= D.NIGHT_LEN / 3.0 and not s.events_done.has("包圍"):
 		s.events_done.append("包圍")
 		var count: int = D.RING_BASE + D.RING_GROWTH * s.day
+		count += roundi(count * D.BET_RING * s.bet)
 		var turn := s.rng.randf() * TAU
 		for i in count:  # 一圈爬行者同時從四面八方出現
 			add(s, "爬行者", unseen(s, s.beast + Trig.from_angle(turn + TAU * i / count) * D.RING_REACH))
+		for i in s.bet:  # D-056 提議中: 加碼幾級就多幾隻精英, 平均分在包圍圈上
+			add_elite(s, "重甲", unseen(s, s.beast + Trig.from_angle(turn + TAU * i / s.bet) * D.RING_REACH))
 		announce(s, "包圍！")
 	if s.day >= D.CHARGE_FROM_DAY and passed >= D.NIGHT_LEN * 2.0 / 3.0 and not s.events_done.has("衝鋒隊"):
 		s.events_done.append("衝鋒隊")

@@ -1782,6 +1782,7 @@ func _initialize() -> void:
 	tower_fire_tests()
 	trig_tests()
 	route_tests()
+	bet_tests()
 	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
@@ -4505,3 +4506,114 @@ func route_tests() -> void:
 	check(s.state == "won" and s.fork.is_empty(), "遠征路線: 打倒頭目就過關, 不再選路")
 	route_kind_tests()
 	check(Meta.has_route({"wins": 1}) and not Meta.has_route({"wins": 0}), "遠征路線: 過關一次 (開了別的地圖) 才能選")
+
+
+# D-056 提議中: 備戰時全隊站進圖騰的圈加碼, 今晚更難, 天亮多寶箱
+func bet_tests() -> void:
+	var Bet = load("res://logic/bet.gd")
+	var prep := func(day: int, mates: int) -> Sim:  # 剛開始備戰, 人都不在圈裡
+		var s := fresh()
+		s.weapons = {}
+		s.day = day
+		s.add_mates(mates)
+		s.crystals = []
+		s.clock = 0.0
+		s.rest = D.DUSK_REST
+		s.hero = s.beast + Vector2(40, 200)
+		for m in s.mates:
+			m.hero = s.hero
+		return s
+	var wait := func(s: Sim, secs: float) -> void:
+		for i in roundi(secs * 10.0):
+			s.step(0.1, Vector2.ZERO)
+
+	var s: Sim = prep.call(1, 0)
+	wait.call(s, 3.5)
+	check(s.bet == 0 and s.bet_t == 0.0, "加碼: 沒站進圈不加")
+	s.hero = Bet.spot(s) + Vector2(D.BET_REACH - 5.0, 0)
+	wait.call(s, D.BET_TIME - 0.3)
+	check(s.bet == 0 and s.bet_t > 0.0, "加碼: 沒站滿還不算")
+	s.hero = Bet.spot(s) + Vector2(D.BET_REACH + 5.0, 0)
+	wait.call(s, 0.1)
+	check(s.bet_t == 0.0, "加碼: 走開計時歸零")
+	s.hero = Bet.spot(s)
+	wait.call(s, D.BET_TIME - 0.3)
+	check(s.bet == 0, "加碼: 走開再回來要從頭站")
+	wait.call(s, 0.5)
+	check(s.bet == 1 and s.alert.contains("1"), "加碼: 站滿加一級並提示")
+	s.rest = D.DUSK_REST
+	wait.call(s, D.BET_TIME * 4.0)
+	check(s.bet == D.BET_MAX and D.BET_MAX == 3, "加碼: 最多三級 (現在 %d)" % s.bet)
+	check(D.BET_TIME * D.BET_MAX < D.DUSK_REST, "加碼: 一次備戰來得及加滿")
+	s.reset(1)
+	check(s.bet == 0 and s.bet_t == 0.0, "加碼: 重開一局清掉")
+
+	# 白天、天亮整頓、最後一晚都沒有
+	s = prep.call(1, 0)
+	check(Bet.open(s), "加碼: 備戰時有圖騰")
+	s.clock = 50.0
+	check(not Bet.open(s), "加碼: 天亮的整頓沒有圖騰")
+	s.rest = 0.0
+	check(not Bet.open(s), "加碼: 白天沒有圖騰")
+	s = prep.call(D.NIGHTS_TO_WIN, 0)
+	s.hero = Bet.spot(s)
+	wait.call(s, D.BET_TIME + 1.0)
+	check(not Bet.open(s) and s.bet == 0, "加碼: 最後一晚沒有圖騰")
+
+	# 多人: 少一個人不算, 倒下的不用等, 全倒不算
+	s = prep.call(1, 3)
+	s.hero = Bet.spot(s)
+	s.mates[0].hero = Bet.spot(s) + Vector2(40, 0)
+	s.mates[1].hero = Bet.spot(s) + Vector2(-40, 0)
+	wait.call(s, D.BET_TIME + 0.5)
+	check(s.bet == 0 and Bet.crowd(s) == [3, 4], "加碼: 四個人少一個不算")
+	s.mates[2].down = 99.0
+	wait.call(s, D.BET_TIME + 0.2)
+	check(s.bet == 1, "加碼: 倒下的人不用等")
+	s.down = 99.0
+	for m in s.mates:
+		m.down = 99.0
+	wait.call(s, D.BET_TIME + 0.2)
+	check(s.bet == 1 and s.bet_t == 0.0, "加碼: 大家都倒下不會自己加")
+
+	# 圖騰的位置: 每一級戰車都在車尾外側, 圈不碰到車身; 不在河、湖裡
+	var ok_side := true
+	var ok_dry := true
+	for lv in D.WAGON_BODY.size():
+		for x in range(0, 24000, 170):
+			s = fresh() if x == 0 else s
+			s.wagon_lv = lv
+			s.beast.x = x
+			var at: Vector2 = Bet.spot(s)
+			ok_side = ok_side and at.x + D.BET_REACH < s.beast.x + D.WAGON_BODY[lv].position.x
+			ok_dry = ok_dry and not Terrain.wet(s, at, D.BET_REACH)
+	check(ok_side and ok_dry, "加碼: 圖騰在車尾外側, 整個圈不碰車身、不在水裡")
+
+	# 夜晚: 包圍的怪變多、每級多一隻精英; 天亮每級一個寶箱
+	var siege := func(level: int) -> Sim:
+		var n: Sim = prep.call(2, 0)
+		n.bet = level
+		n.dusk()
+		n.clock = D.NIGHT_LEN * 0.6
+		load("res://logic/enemies.gd").night_events(n)
+		return n
+	var elites := func(n: Sim) -> int:
+		return n.enemies.filter(func(x: Sim.Enemy) -> bool: return x.elite).size()
+	var ring := D.RING_BASE + D.RING_GROWTH * 2
+	for level in D.BET_MAX + 1:
+		s = siege.call(level)
+		check(elites.call(s) == level and s.enemies.size() - level == ring + roundi(ring * D.BET_RING * level), "加碼 %d 級: 包圍 %d 隻, 其中精英 %d 隻" % [level, s.enemies.size(), elites.call(s)])
+		s.chests.clear()
+		s.dawn()
+		check(s.chests.size() == level and s.bet == 0, "加碼 %d 級: 天亮掉 %d 個寶箱, 隔天重新算" % [level, s.chests.size()])
+	# 沒加碼的晚上: 包圍只抽原本那幾次亂數 (方向一次、每隻怪一次), 整局的指紋另外由 tests/perf_golden.gd 看著
+	var plain: Sim = prep.call(2, 0)
+	plain.dusk()
+	var twin := RandomNumberGenerator.new()
+	twin.state = plain.rng.state
+	plain.clock = D.NIGHT_LEN * 0.6
+	load("res://logic/enemies.gd").night_events(plain)
+	twin.randf()
+	for i in ring:
+		twin.randf_range(0.5, D.SPIT_EVERY)
+	check(plain.rng.state == twin.state and plain.enemies.size() == ring, "加碼: 沒加碼的晚上怪數和亂數都和原本一樣")

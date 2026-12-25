@@ -16,6 +16,7 @@ const Chest := preload("res://logic/chest.gd")
 const Meta := preload("res://logic/meta.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Npc := preload("res://logic/npc.gd")
+const Bet := preload("res://logic/bet.gd")
 const Route := preload("res://logic/route.gd")
 
 class Enemy:
@@ -56,6 +57,8 @@ var day := 1
 var clock := 0.0
 var late := false  # 頭目局最後一晚時鐘走完了、頭目還活著 (加時): 之後頭目一死就天亮, 不等下一次每 5 秒的檢查
 var rest := 0.0  # D-038 休整還剩幾秒 (白天時鐘走完後是入夜前的備戰, 天亮後是出發前的整頓)
+var bet := 0  # D-056 提議中: 今晚加碼幾級 (logic/bet.gd)
+var bet_t := 0.0  # 全隊在圖騰的圈裡站了幾秒
 var wave_cd := 0.0
 var spawn_cd := 0.0
 var fill_cd := 0.0  # 夜晚怪太少時, 多久後補下一隻
@@ -270,6 +273,8 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	alert_t = 0.0
 	rest = 0.0
 	late = false
+	bet = 0
+	bet_t = 0.0
 	vacuum = 0.0
 	quake = 0.0
 	hero_hit = 0.0
@@ -337,6 +342,7 @@ func step(delta: float, move: Vector2) -> void:
 	Weapons.tick_zones(self, delta)
 	Pickups.run(self, delta)
 	Npc.run(self, delta)
+	Bet.run(self, delta)
 	alert_t = maxf(0.0, alert_t - delta)
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
@@ -427,6 +433,7 @@ func dawn() -> void:
 		if e.elite:
 			e.awake = true  # 夜裡沒打倒的精英白天繼續追
 	bolts = []
+	Bet.pay(self)
 	fork = Route.choices(route, node)  # 只有一條路 (例如接下來是頭目) 也停下來給玩家看走到哪了
 
 

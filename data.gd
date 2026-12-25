@@ -302,6 +302,12 @@ const RING_REACH := 720.0  # 包圍圈的半徑
 const CHARGE_FROM_DAY := 3  # 「衝鋒隊」第幾天起出現
 const CHARGE_BASE := 6  # 衝鋒隊的衝鋒者數量 = CHARGE_BASE + CHARGE_GROWTH × 第幾天
 const CHARGE_GROWTH := 3
+# D-056 提議中: 今晚自己加碼 (logic/bet.gd)
+const BET_MAX := 3  # 最多幾級
+const BET_TIME := 3.0  # 全隊在圈裡站幾秒加一級
+const BET_REACH := 80.0  # 圈的半徑: 四個人站得下
+const BET_AT := Vector2(-120, 66)  # 圖騰離車尾 (WAGON_BODY 的左邊) 多遠: 圈不碰到車身, 上下剛好閃過湖和火裂縫
+const BET_RING := 0.5  # 每級讓今晚「包圍」的怪多這個比例
 const ALERT_TIME := 3.0  # 事件提示顯示幾秒
 const DAY_PACK_BASE := 2  # 白天一群怪的數量 = DAY_PACK_BASE + 第幾天
 const DAY_PACK_SPREAD := 40.0  # 一群怪散開的半徑
