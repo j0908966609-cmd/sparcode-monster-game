@@ -88,6 +88,7 @@ const ENEMIES := {
 	"角獸王": {"hp": 15000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 頭目
 	"深淵母巢": {"hp": 15000.0, "speed": 30.0, "hit": 35.0, "xp": 30, "size": 40.0, "chase": false, "boss": true},  # 頭目: 一直生爬行者
 	"酸霧女王": {"hp": 15000.0, "speed": 40.0, "hit": 30.0, "xp": 30, "size": 34.0, "chase": false, "boss": true},  # 頭目: 向四周放一圈酸液
+	"空王": {"hp": 20000.0, "speed": 44.0, "hit": 40.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 最終頭目: 血每少三分之一換一種打法 (衝撞、召怪、酸液加熄塔)
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 	"竊食蟲": {"hp": 16.0, "speed": 105.0, "hit": 4.0, "xp": 2, "size": 12.0, "chase": true},  # 摸到英雄就偷身上的養分逃走, 打死掉回來
 	"爆囊蟲": {"hp": 22.0, "speed": 58.0, "hit": 8.0, "xp": 2, "size": 14.0, "chase": true},  # 死掉向四周噴酸液
@@ -129,6 +130,8 @@ const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
 # 頭目戰: 每 BOSS_EVERY 局一次, 最後一晚出現, 沒打倒天不會亮
 const BOSS := "角獸王"  # 第一隻頭目 (之後輪流, 見 BOSSES)
 const BOSSES := ["角獸王", "深淵母巢", "酸霧女王"]  # 每次頭目局輪到下一隻
+const LAST_BOSS := "空王"  # D-070 提議中: 三隻頭目都打倒過 (王冠碎片集滿), 遠征路線的最後是牠
+const LAST_DARK := 3.0  # 空王第三段: 每放一圈酸液, 隨機一座塔停幾秒
 const BROOD_EVERY := 5.0  # 深淵母巢幾秒生一次小怪
 const BROOD_COUNT := 4
 const RING_EVERY := 3.5  # 酸霧女王幾秒放一圈酸液

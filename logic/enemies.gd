@@ -266,11 +266,13 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 				for o in (s.enemies if s.herd.is_empty() else s.herd):  # 多人分群移動時 s.enemies 只有一群, 旁邊追別人的怪也要補
 					if o.hp > 0.0 and o.pos.distance_to(e.pos) < D.HEAL_REACH and not o.elite and not is_boss(o.kind):  # 精英和頭目血太多, 照比例補會打不死
 						o.hp = minf(o.max_hp, o.hp + o.max_hp * D.HEAL_RATIO)
-		if kind == "深淵母巢" or kind == "酸霧女王":
+		if kind == D.LAST_BOSS:
+			next_stage(s, e)
+		if kind == "深淵母巢" or kind == "酸霧女王" or kind == D.LAST_BOSS and e.stage > 0:
 			e.cd -= delta
 			if e.cd <= 0.0:
 				boss_skill(s, e)
-		if kind == D.BOSS:
+		if kind == D.BOSS or kind == D.LAST_BOSS and e.stage == 0:
 			e.cd -= delta
 			if e.cd <= 0.0 or e.rush_left > 0:
 				var near := (dist if chase else e.pos.distance_to(aim)) < D.RUSH_LEN
@@ -381,7 +383,7 @@ static func on_body(s: Sim, p: Vector2) -> bool:
 
 # 深淵母巢: 在身邊生一圈爬行者; 酸霧女王: 向四周放一圈酸液 (只打英雄, 要閃)
 static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
-	if e.kind == "深淵母巢":
+	if e.kind == "深淵母巢" or e.stage == 1:
 		e.cd = D.BROOD_EVERY
 		for i in D.BROOD_COUNT:
 			add(s, "爬行者", e.pos + Trig.from_angle(TAU * i / D.BROOD_COUNT) * 50.0)
@@ -393,7 +395,24 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 			b.pos = e.pos
 			b.vel = Trig.from_angle(TAU * i / D.RING_BOLTS + s.rng.randf()) * 170.0
 			s.bolts.append(b)
+		if e.stage == 2 and not s.towers.is_empty():  # 空王: 順便熄掉一座塔
+			var t: Sim.Tower = s.towers[s.rng.randi() % s.towers.size()]
+			t.cd = maxf(t.cd, D.LAST_DARK)
+			s.bursts.append([Towers.slot_pos(s, t.slot), 34.0, Color(0.45, 0.3, 0.7), 0.5])
 	s.sounds.append("ring")
+
+
+# 空王: 血每少三分之一換下一段, 換的時候停兩秒才出手
+static func next_stage(s: Sim, e: Sim.Enemy) -> void:
+	var now := clampi(floori((1.0 - e.hp / e.max_hp) * 3.0), 0, 2)
+	if now <= e.stage:
+		return
+	e.stage = now
+	e.rush_left = 0
+	e.cd = 2.0
+	s.bursts.append([e.pos, 150.0, Color(1.0, 0.8, 0.35), 0.4, "頭目"])
+	s.quake = maxf(s.quake, 10.0)
+	s.sounds.append("boss")
 
 
 # 角獸王開始預告: 方向和長度在這裡就決定好, 之後不再瞄準。路上馬上就會碰到車就不衝 (回傳 false)

@@ -428,7 +428,7 @@ static func hammer(s: Sim, w: String, lv: int) -> void:
 	for e in s.enemies.duplicate():
 		if s.hero.distance_to(e.pos) < reach:
 			Enemies.hurt(s, e, (12.0 + 4.0 * (lv - 1)) * power_of(s, w))
-			if not D.BOSSES.has(e.kind):
+			if not Enemies.is_boss(e.kind):
 				e.freeze = maxf(e.freeze, stop)
 	s.bursts.append([s.hero, reach, Color(0.85, 0.75, 0.55), 0.25, look(s, w)])
 	s.quake = maxf(s.quake, 3.0)
@@ -447,7 +447,7 @@ static func whirlwind(s: Sim, w: String, lv: int) -> void:
 	var crowd := Crowd.new(near, reach)
 	var champ: Sim.Enemy = null  # 附近有精英或頭目: 第一道旋風颳在牠身上 (不然牠通常不在怪最密的地方, 一直打不到)
 	for e: Sim.Enemy in near:
-		if (e.elite or D.BOSSES.has(e.kind)) and (champ == null or s.hero.distance_to(e.pos) < s.hero.distance_to(champ.pos)):
+		if (e.elite or Enemies.is_boss(e.kind)) and (champ == null or s.hero.distance_to(e.pos) < s.hero.distance_to(champ.pos)):
 			champ = e
 	for i in (2 if big else 1):
 		var best: Sim.Enemy = champ if i == 0 and champ != null else crowd.densest(near, picked)
@@ -459,6 +459,6 @@ static func whirlwind(s: Sim, w: String, lv: int) -> void:
 		for e in s.enemies.duplicate():
 			if e.pos.distance_to(at) < reach:
 				Enemies.hurt(s, e, (6.0 + 2.0 * (lv - 1)) * power_of(s, w))
-				if not e.elite and not D.BOSSES.has(e.kind) and e.pos.distance_to(at) > 8.0:
+				if not e.elite and not Enemies.is_boss(e.kind) and e.pos.distance_to(at) > 8.0:
 					e.kb = e.pos.direction_to(at) * minf(260.0, e.pos.distance_to(at) * 4.0)
 	s.sounds.append("wind")

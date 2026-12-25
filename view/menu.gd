@@ -813,7 +813,7 @@ func draw_route(c: Control) -> void:
 		var img: Dictionary = Sprites.pick(Sprites.ENEMIES, sim.boss_kind) if n.kind == D.ROUTE_BOSS else Sprites.pick(Sprites.ROUTE, n.kind)
 		if not img.is_empty():
 			Sprites.put(c, img, p + Vector2(0, 4.0 - Sprites.foot(img, Vector2.ZERO)).round(), false, Color(shade, shade, shade))
-		var name: String = "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
+		var name: String = "舊王座" if n.kind == D.ROUTE_BOSS and sim.boss_kind == D.LAST_BOSS else "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
 		UI.outlined(c, p + Vector2(-50, 24), name, UI.SMALL, UI.INK if here else UI.BRIGHT if i == route_focus else UI.GOLD if open else UI.DIM.darkened(1.0 - shade), HORIZONTAL_ALIGNMENT_CENTER, 100)
 	var y := 24.0  # 右上角: 顏色是哪張地圖
 	for m: String in ROUTE_COLORS:
@@ -963,6 +963,8 @@ func show_result() -> void:
 
 	# 這局還帶回什麼: 一行一件事
 	var more := PackedStringArray()
+	if g.last_shard > 0:
+		more.append("拿回一塊王冠碎片（%d／%d）" % [g.last_shard, D.BOSSES.size()])
 	if g.last_threat:
 		more.append("威脅等級升到 %d：怪變強，夜裡多了%s" % [g.progress.threat, D.BOSS_MINION])
 	var saved := PackedStringArray(sim.rescued)  # D-018、D-020 提議中: 救回的人和國民
@@ -1215,7 +1217,7 @@ func fill_gate_note() -> void:
 	var head := "獸骨 %d　　" % g.progress.bones
 	var boss: bool = g.route_on or Meta.boss_next(g.progress)  # 走遠征路線: 每次最後都有頭目
 	if boss:
-		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress, 1 if g.route_on else D.BOSS_EVERY)
+		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % (Meta.route_boss(g.progress) if g.route_on else Meta.boss_kind(g.progress))
 	else:
 		head += "這次之後再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)  # 數字是「這次不算」: 剩 1 = 下一次出城有頭目
 	if g.progress.threat > 0:

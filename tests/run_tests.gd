@@ -948,6 +948,7 @@ func _initialize() -> void:
 	queen.cd = 0.0
 	queen_s.step(0.05, Vector2.ZERO)
 	check(queen_s.bolts.size() == D.RING_BOLTS and queen.kb == Vector2.ZERO, "酸霧女王向四周放一圈酸液")
+	crown_tests()
 	s = Sim.new()
 	s.reset(1234, {}, true)
 	s.day = D.NIGHTS_TO_WIN
@@ -4898,6 +4899,9 @@ func check_talk() -> void:
 	var Talk := preload("res://logic/talk.gd")
 	check(Talk.line("老兵", {"won": true, "days": 5, "boss": false}, 0).begins_with("五個晚上"), "過關後老兵說過關的話")
 	check(Talk.line("獵戶", {"won": false, "days": 1, "boss": false}, 0).begins_with("黑潮來得"), "第 1 天就輸: 獵戶叫你早點回車邊")
+	var tale := {"won": true, "days": 5, "boss": true, "story": "shard"}
+	check(range(3).all(func(t: int) -> bool: return Talk.line("老兵", tale, t).begins_with("我認得這塊金子")), "剛拿回王冠碎片: 先說碎片的事")
+	check(Talk.line("老兵", {"won": true, "days": 5, "boss": true, "story": ""}, 0).begins_with("五個晚上"), "沒有新碎片: 照舊說過關的話")
 	var calm := Talk.line("藥師", {}, 0)
 	check(calm != "" and Talk.line("藥師", {}, 1) != calm, "還沒打過: 說平常的話, 出征次數不同換一句")
 	var Lang := preload("res://view/lang.gd")
@@ -5184,6 +5188,45 @@ func check_lore() -> void:
 	book.slain.爬行者 = 20
 	check(Codex.entry(book, "slain", "爬行者", []).body.contains(Codex.LORE.爬行者), "打倒 20 隻: 看得到記載")
 	check(Codex.entry(book, "slain", "角獸王", []).body.contains(Codex.LORE.角獸王), "頭目打倒 1 次就看得到記載")
+
+
+# D-070 提議中: 王冠碎片決定路線最後是誰, 空王三段打法
+func crown_tests() -> void:
+	var book := func(names: Array, runs := 0) -> Dictionary:
+		var slain := {}
+		for n: String in names:
+			slain[n] = 1
+		return {"runs": runs, "codex": {"slain": slain}}
+	check(Meta.route_boss({}) == D.BOSSES[0] and Meta.shards({}).is_empty() and not Meta.ended({}), "王冠: 新存檔沒有碎片, 先遇到第一隻頭目")
+	check(Meta.route_boss(book.call([D.BOSSES[0], D.BOSSES[2]], 9)) == D.BOSSES[1], "王冠: 少哪一塊就遇到哪一隻, 不用等輪到")
+	check(Meta.route_boss(book.call(D.BOSSES)) == D.LAST_BOSS and Meta.shards(book.call(D.BOSSES)).size() == 3, "王冠: 三塊集滿, 路線最後是空王")
+	var after := range(4).map(func(r: int) -> String: return Meta.route_boss(book.call(D.BOSSES + [D.LAST_BOSS], r)))
+	check(after == D.BOSSES + [D.LAST_BOSS], "王冠: 打倒空王以後四隻輪流")
+	check(range(12).all(func(r: int) -> bool: return Meta.boss_kind({"runs": r}, 1) != D.LAST_BOSS), "王冠: 平常的頭目局不會遇到空王")
+	var Enemies = load("res://logic/enemies.gd")
+	var s := rush_sim()
+	var king := add(s, D.LAST_BOSS, s.hero + Vector2(100, 0))
+	king.cd = 0.0
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(s.boss() == king and king.rush == Enemies.WINDUP and king.stage == 0, "空王第一段: 會衝撞")
+	king.rush = 0
+	king.hp = king.max_hp * 0.6
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(king.stage == 1 and king.cd > 1.5, "空王第二段: 換打法先停一下, 不會馬上出手")
+	king.cd = 0.0
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(s.enemies.filter(func(x: Sim.Enemy) -> bool: return x.kind == "爬行者").size() == D.BROOD_COUNT and king.rush == 0, "空王第二段: 召一圈小怪, 不再衝撞")
+	var tower := Sim.Tower.new()
+	tower.kind = "箭塔"
+	s.towers = [tower]
+	king.hp = king.max_hp * 0.2
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	king.cd = 0.0
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(king.stage == 2 and s.bolts.size() == D.RING_BOLTS and tower.cd > D.LAST_DARK - 0.1, "空王第三段: 放一圈酸液, 熄掉一座塔")
+	king.hp = king.max_hp
+	s.step(1.0 / 60.0, Vector2.ZERO)
+	check(king.stage == 2, "空王: 補血不會退回上一段")
 
 
 func check_english() -> void:
