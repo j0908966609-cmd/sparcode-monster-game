@@ -1,0 +1,25 @@
+{
+  "name": "ui_slot_gold",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-ddc05e47-aaa6-4103-b712-13a922728fe7.png",
+  "prompt": "Recolor ONLY the frame of this exact 1254x1254 source into a clearly visible selected inventory slot. Leave the exact opaque footprint x225..1028 y225..1028, unchanged square geometry and magenta outside. FILL the whole existing dark iron and wood frame rails with durable warm GOLD BRONZE (do not just draw a thin gold hairline on the outer edge). The straight rails should read clearly as gold when reduced to 24 pixels; use a broad 60–100 px gold midtone (#bd8a45) inside each straight edge, warm darker gold shadows, same small rivets, and one crisp little pale-gold diamond at top-right inside its corner. Aim for visible gold analogous to a high-priority frame, muted enough for dark fantasy. Each rail has solid uniform flat bands, no glare or gradients. Unchanged exact flat #1a1420 center, no text and no new silhouette.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "attempts/second/ui_slot_gold.png",
+      "sha256": "7a097bd6a5697998a77b14effc4bdc8a0b77517f0d4920f2ea5b220ba1210b9b"
+    }
+  ],
+  "source_sha256": "d9e3b11825c3ebe761d893a8341e1f899432d5c5cc2d0c51ddf0a092fcd8ded4",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    24,
+    24
+  ],
+  "use": "可以進化的武器格、選到的格子",
+  "previous_attempt": "attempts/second/ui_slot_gold.json"
+}

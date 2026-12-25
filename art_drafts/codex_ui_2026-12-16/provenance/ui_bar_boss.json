@@ -1,0 +1,24 @@
+{
+  "name": "ui_bar_boss",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-a6476cb3-d97c-476a-a1d4-d9182ef651c3.png",
+  "prompt": "Flat front-facing game interface element, no perspective, perfectly straight horizontal and vertical edges, symmetrical left and right. A long ornate bar frame for a boss health bar: iron end caps shaped like small horned skulls, a dark iron rim, the inside an empty dark channel. Material theme shared by every interface image: dark aged oak wood and blackened iron, bronze corner rivets, a thin warm bronze inner line, a dark plum-black inner area (#1a1420) that is completely plain and flat. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 128×16 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nTransform the attached accepted UI art into the specified companion element. Use the source only for material, palette, light, shape language. Transform the plated frame into a long boss HP track. The visible opaque footprint itself is VERY panoramic, exactly 8 width × 1 height, with flat magenta padding above and below on a large landscape canvas. Single uninterrupted straight empty black-plum rectangular channel, restrained dark iron rim, paired tiny matching horned skull iron caps INSIDE the left and right 12.5% of width and within the same total 16px height when reduced. No metal ornaments across the middle. Muted dark bronze highlights, no brilliant yellow, no red health fill, no text. Whole shape fully inside canvas. This is a native game sprite, not a UI mockup. Solid pure flat RGB magenta #FF00FF on all unpainted areas; no words, no scene, no checkerboard.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "source/ui_panel_gold.png",
+      "sha256": "cbba58eaa6ea4fca83bf6f1e38bca5108e62f7825222a25955a31742931b9cf1"
+    }
+  ],
+  "source_sha256": "3ce624d61b549c40f791d54ae8c06830676d40de88816aeacb347fef8b2a76da",
+  "source_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    128,
+    16
+  ],
+  "use": "頭目出場時畫面上方的大血條"
+}

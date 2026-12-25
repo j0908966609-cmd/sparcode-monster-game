@@ -1,0 +1,19 @@
+{
+  "name": "ui_slot",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-e14db274-1ac3-4144-b203-8e520cce4fed.png",
+  "prompt": "Flat front-facing game interface element, no perspective, perfectly straight horizontal and vertical edges, symmetrical left and right. A small square inventory slot: a sunk dark socket with an iron rim and four tiny rivets. Material theme shared by every interface image: dark aged oak wood and blackened iron, bronze corner rivets, a thin warm bronze inner line, a dark plum-black inner area (#1a1420) that is completely plain and flat. The frame border is exactly one quarter of the image width on every side and the four corners are identical; the straight edges between the corners repeat a simple even pattern so they can be stretched. The inner area has no pattern, no text and no icons. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 24×24 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nStrict square 1:1 sprite, equal solid magenta margins. One flat front-view iron square socket with subdued dark bronze tiny corner rivets, simplified broad shapes and exactly flat #1a1420 center. Border stays inside outer quarter on each side, and middle spans have continuous parallel bands. Four matching corners; no center object, no gradients, no labels. Keep dark oak and bronze subdued. This is a usable 24x24 sprite, not an illustration.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [],
+  "source_sha256": "c54cbc448017e4dde00099535d3d79019fbaa64210eb238cabce93db2c0791f7",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    24,
+    24
+  ],
+  "use": "武器、被動、塔的格子、圖鑑的格子"
+}

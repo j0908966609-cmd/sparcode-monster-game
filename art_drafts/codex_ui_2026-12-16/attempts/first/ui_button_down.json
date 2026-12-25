@@ -1,0 +1,24 @@
+{
+  "name": "ui_button_down",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-a9605118-b3a7-4e59-870b-327da73446d0.png",
+  "prompt": "Flat front-facing game interface element, no perspective, perfectly straight horizontal and vertical edges, symmetrical left and right. The same wide rectangular interface button pressed down: the plate looks sunk in, the top edge darker and the bottom edge lighter, everything else identical. Material theme shared by every interface image: dark aged oak wood and blackened iron, bronze corner rivets, a thin warm bronze inner line, a dark plum-black inner area (#1a1420) that is completely plain and flat. The frame border is exactly one quarter of the height of the image width on every side and the four corners are identical; the straight edges between the corners repeat a simple even pattern so they can be stretched. The inner area has no pattern, no text and no icons. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×24 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nEdit only the lighting of the supplied normal button (identical exact canvas, footprint, border positions, clip-corner geometry and inset). Preserve every corner silhouette and rivet position. Make the top bevel dim and the bottom bevel brighter like a pressed-in switch; lower the light oak to muted darker brown, no movement of any line. Flat #1a1420 inner plate, pure magenta outer background. No lettering.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "attempts/first/ui_button.png",
+      "sha256": "ab4aecb64a91031e073246506893e2a7573979ef6213451fcd742faa7e882b4a"
+    }
+  ],
+  "source_sha256": "66e735037b36a89c17d3f4d0991a8c0741ac33ac413d6f28194fd140506e6740",
+  "source_size": [
+    1774,
+    887
+  ],
+  "target_size": [
+    48,
+    24
+  ],
+  "use": "按鈕按下時"
+}
