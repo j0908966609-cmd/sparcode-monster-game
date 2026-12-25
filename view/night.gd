@@ -159,9 +159,10 @@ void fragment() {
 	l *= 1.0 + clamp(dot(slope, toward / max(steep, 0.001)) * 2.4, -0.25, 0.4) * smoothstep(0.0, 0.10, steep) * smoothstep(0.7, 0.35, steep);  // 影子和血條的邊 (一下子變很多) 不算
 	l *= mix(vec3(1.0), vec3(0.78, 0.62, 0.92), edge);  // 畫面邊緣泛紫 = 黑潮
 	vec3 now = seen * l;
-	now.g += max(now.r - now.g, 0.0) * 0.22 * smoothstep(0.1, 0.7, l.r - l.b);  // 火照到木板是金黃的, 不是紅的
+	now.g = max(now.g, mix(now.g, now.r * 0.56, 0.85 * smoothstep(0.1, 0.7, l.r - l.b) * smoothstep(0.25, 0.42, now.g / max(now.r, 0.001))));  // 火照到紅木板是金黃的, 不是紅的; 純紅的 (頭目外框、受傷) 和本來就偏黃的不動
 	float top = max(now.r, max(now.g, now.b));
-	now = now / max(top, 0.001) * (top > 0.7 ? 1.0 - 0.3 * exp((0.7 - top) / 0.3) : top) + max(top - 1.0, 0.0) * vec3(0.18, 0.2, 0.12);  // 太亮的地方慢慢收住、往黃白走, 不會一整片爆掉
+	vec3 soft = now / max(top, 0.001) * (top > 0.6 ? 0.95 - 0.35 * exp((0.6 - top) / 0.35) : top);  // 太亮的地方慢慢收住, 不會一整片爆掉
+	now = mix(min(now, vec3(1.0)), soft, 0.85) + max(top - 1.0, 0.0) * vec3(0.12, 0.13, 0.11);  // 最亮的往黃白走
 	vec2 cell = floor(spot / 2.0);
 	vec2 drift = cell * 2.0;  // 貼著地面慢慢飄的夜霧: 自己不亮, 旁邊有火就是橘的, 沒有就是淡淡的藍
 	float fog = noise(drift / vec2(260.0, 150.0) + vec2(TIME * 0.022, TIME * 0.004)) * 0.6 + noise(drift / vec2(110.0, 60.0) + vec2(-TIME * 0.016, TIME * 0.006)) * 0.4;
