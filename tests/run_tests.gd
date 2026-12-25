@@ -1777,6 +1777,7 @@ func _initialize() -> void:
 	npc_tests()
 	save_tests()
 	dealt_tests()
+	fuse_tests()
 	codex_tests()
 	best_tests()
 	mate_pickup_tests()
@@ -2421,6 +2422,75 @@ func check_resonance() -> void:
 	check(dealt[1] > 0.0 and is_equal_approx(dealt[0], dealt[1] * (1.0 + D.RESONANCE_TOWER * 5)), "箭塔在共鳴時打得比較痛")
 
 
+# 武器合體 (logic/weapons.gd fuse, D-062 提議中): 兩把進化過的武器開寶箱合成一格, 兩把都照常攻擊, 空出一格
+func fuse_tests() -> void:
+	var Weapons = load("res://logic/weapons.gd")
+	var Chest = load("res://logic/chest.gd")
+	var s := fresh()
+	s.weapons = {"飛刀": 5, "旋斧": 5, "落雷": 5, "長矛": 5}
+	s.evolved = {"飛刀": true}
+	Chest.open(s)
+	check(s.fused.is_empty(), "合體: 只有一把進化過, 開寶箱不合體 %s" % [s.loot])
+	s.loot.clear()
+	s.passives = {}
+	s.evolved = {"飛刀": true, "落雷": true}
+	Levelup.roll(s)
+	var fresh_guns := func(sim: Sim) -> Array: return Levelup.pool(sim).filter(func(p: String) -> bool: return D.WEAPONS.has(p) and not sim.weapons.has(p))
+	check(fresh_guns.call(s).is_empty() and Weapons.cells(s).size() == 4, "合體前: 四格都滿, 升級不會出現新武器")
+	s.picks.clear()
+	s.passives[D.EVOLVE_WITH["旋斧"]] = 1
+	Chest.open(s)
+	check(s.evolved.has("旋斧") and s.fused.is_empty(), "合體: 有武器能進化時先進化")
+	s.loot.clear()
+	Chest.open(s)
+	check(s.fused == {"飛刀": "落雷"} and s.loot == ["落雷＋飛刀 合體成 雷刃"], "合體: 最早進化的兩把合成一格 %s %s" % [s.fused, s.loot])
+	check(s.weapons.size() == 4 and Weapons.cells(s) == ["落雷＋飛刀", "旋斧", "長矛"] and fresh_guns.call(s).size() > 0, "合體: 兩把都還在, 只佔一格, 升級又會出現新武器 %s" % [Weapons.cells(s)])
+	check(Weapons.partner(s, "飛刀") == "落雷" and Weapons.partner(s, "落雷") == "飛刀" and Weapons.partner(s, "旋斧") == "", "合體: 查得到另一把是誰")
+	s.loot.clear()
+	Chest.open(s)
+	check(s.fused.size() == 1, "合體: 合過的不會再和第三把合")
+	s.loot.clear()
+	s.weapons["毒池"] = 1
+	check(fresh_guns.call(s).is_empty(), "合體: 空出的那一格拿了新武器就又滿了")
+	# 兩把照常攻擊, 傷害和合體前一樣; 事件帶著另一把的名字給畫面混色
+	var dealt := []
+	for on in [false, true]:
+		s = fresh()
+		s.weapons = {"飛刀": 5, "落雷": 5}
+		s.evolved = {"飛刀": true, "落雷": true}
+		s.fused = {"飛刀": "落雷"} if on else {}
+		var dummy := add(s, "重甲", s.hero + Vector2(100, 0), 99999.0)
+		Weapons.attack(s, 0.05)
+		dealt.append(99999.0 - dummy.hp)
+		var looks := s.shots.map(func(shot: Array) -> String: return shot[2])
+		check(looks.has("飛刀+&落雷") == on and looks.has("落雷+&飛刀") == on and looks.has("飛刀+") != on, "合體: 攻擊事件的名字 %s" % [looks])
+	check(dealt[0] > 0.0 and dealt[0] == dealt[1], "合體: 兩把都照常打, 傷害和分開時一樣 %s" % [dealt])
+	# 105 種組合的名字都不一樣, 也不和現有的武器、進化撞名
+	var seen := {}
+	var order := D.FUSE_NAME.keys()
+	check(order.size() == D.WEAPONS.size() and D.WEAPONS.keys().all(func(w: String) -> bool: return D.FUSE_NAME.has(w)), "合體: 每把武器都有字可以拼名字")
+	for i in order.size():
+		for j in range(i + 1, order.size()):
+			var name: String = Weapons.fuse_name(Weapons.fuse_key(order[j], order[i]))
+			check(not seen.has(name) and not D.WEAPONS.has(name) and not D.EVOLVED.values().any(func(e: Array) -> bool: return e[0] == name), "合體: 名字不重複 %s" % name)
+			seen[name] = true
+	# 多人各自算; 新的一局清掉
+	s = fresh()
+	s.add_mates(2)
+	s.mates[1].weapons = {"寒霜": 5, "十字弩": 5}
+	s.mates[1].evolved = {"寒霜": true, "十字弩": true}
+	s.chests.append(s.mates[1].hero)
+	s.hero += Vector2(-900, 0)
+	s.mates[0].hero += Vector2(900, 0)
+	s.step(0.01, Vector2.ZERO)
+	check(s.mates[1].fused == {"寒霜": "十字弩"} and s.fused.is_empty() and s.mates[0].fused.is_empty() and s.loot == ["3P：寒霜＋十字弩 合體成 冰弩"], "合體: 多人只有開箱那位合體 %s" % [s.loot])
+	var progress := Meta.clean({})
+	var found := Meta.note_codex(progress, s)
+	check(progress.codex.fused == ["寒霜＋十字弩"] and found.has("冰弩") and Meta.clean(progress.duplicate(true)).codex == progress.codex, "合體: 記進圖鑑 %s" % [found])
+	s.reset(3)
+	check(s.fused.is_empty(), "合體: 新的一局清掉")
+
+
 # 結算畫面的傷害排行 (Sim.dealt): 每位玩家的每把武器、每種塔各記各的, 只算真的打掉的血
 func dealt_tests() -> void:
 	var Weapons = load("res://logic/weapons.gd")
@@ -2502,8 +2572,8 @@ func codex_tests() -> void:
 	var early := Meta.clean({"rescued": ["藥師"], "codex": {"slain": {"爬行者": 3}}})
 	check(early.codex.slain.get(D.CAPTOR, 0) == 1 and early.codex.slain["爬行者"] == 3, "存檔整理: 圖鑑上線前就救回藥師的舊存檔, 補上擄人怪那一格 %s" % [early.codex.slain])
 	check(not Meta.clean({"codex": {"slain": {"爬行者": 3}}}).codex.slain.has(D.CAPTOR) and Meta.clean({"rescued": ["藥師"], "codex": {"slain": {D.CAPTOR: 4}}}).codex.slain[D.CAPTOR] == 4, "存檔整理: 沒救過藥師的不補, 已經記過的不改")
-	var odd := Meta.codex({"weapons": ["不存在", "飛刀", "飛刀", 3], "evolved": "飛刀", "passives": ["急速"], "slain": {"爬行者": -3, "鐵殼蟲": 4.0, "舊的怪": 9, "重甲": "多"}, "hurt": {"飛刀": -5, "毒池": 30.0, "不存在": 9, "旋斧": "多"}})
-	check(odd == {"weapons": ["飛刀"], "evolved": [], "passives": ["急速"], "slain": {"鐵殼蟲": 4}, "hurt": {"毒池": 30}}, "圖鑑裡不存在、重複、型別不對的丟掉 %s" % [odd])
+	var odd := Meta.codex({"weapons": ["不存在", "飛刀", "飛刀", 3], "evolved": "飛刀", "passives": ["急速"], "fused": ["飛刀＋毒池", "落雷＋飛刀", "落雷＋飛刀", 5], "slain": {"爬行者": -3, "鐵殼蟲": 4.0, "舊的怪": 9, "重甲": "多"}, "hurt": {"飛刀": -5, "毒池": 30.0, "不存在": 9, "旋斧": "多"}})
+	check(odd == {"weapons": ["飛刀"], "evolved": [], "fused": ["落雷＋飛刀"], "passives": ["急速"], "slain": {"鐵殼蟲": 4}, "hurt": {"毒池": 30}}, "圖鑑裡不存在、重複、型別不對的丟掉 %s" % [odd])
 	s.reset(5)
 	check(s.slain.is_empty(), "新的一局擊殺重算")
 
@@ -2539,11 +2609,11 @@ func best_tests() -> void:
 # 存檔整理 (logic/meta.gd clean): 空白、舊版、型別不對、名字已經不存在的存檔都要整理成能用的進度
 func save_tests() -> void:
 	var blank := Meta.clean({})
-	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}}, "空白存檔整理成全新的進度 %s" % [blank])
+	check(blank == {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "fused": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}}, "空白存檔整理成全新的進度 %s" % [blank])
 	var old := Meta.clean({"bones": 50, "lv": {"堅韌": 1}, "runs": 3})
 	check(old.bones == 50 and old.lv == {"堅韌": 1} and old.runs == 3 and old.hero == "獵人" and old.jobs == {} and old.rescued == [], "舊版存檔少的欄位補預設值")
 	# 完整、正常的進度整理後一模一樣
-	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 3, "伐木工": 2}, "wood": 12, "stone": 7, "build": {"伐木場": 2, "城牆": 3}, "codex": {"weapons": ["飛刀", "毒池"], "evolved": ["飛刀"], "passives": ["急速"], "slain": {"爬行者": 120, "角獸王": 1}, "hurt": {"飛刀": 48210}}, "best": {"kills": 812, "level": 23, "days": 4}, "maps": {"黑潮沼澤": {"普通": 5, "困難": 3}}}
+	var full := {"bones": 321, "lv": {"堅韌": 5, "重抽": 3, "利爪": 1}, "runs": 12, "threat": 2, "unlocked": ["毒池", "寒霜"], "heroes": ["術士"], "hero": "術士", "wins": 4, "difficulty": "惡夢", "map": "黑潮沼澤", "rescued": ["獵戶", "老兵"], "perks": ["陷阱"], "cleared": ["普通", "困難"], "citizens": 7, "jobs": {"農夫": 2, "礦工": 3, "伐木工": 2}, "wood": 12, "stone": 7, "build": {"伐木場": 2, "城牆": 3}, "codex": {"weapons": ["飛刀", "毒池"], "evolved": ["飛刀"], "fused": ["毒池＋飛刀"], "passives": ["急速"], "slain": {"爬行者": 120, "角獸王": 1}, "hurt": {"飛刀": 48210}}, "best": {"kills": 812, "level": 23, "days": 4}, "maps": {"黑潮沼澤": {"普通": 5, "困難": 3}}}
 	check(Meta.clean(full.duplicate(true)) == full, "正常的存檔整理後不變 %s" % [Meta.clean(full.duplicate(true))])
 	# 每一欄都放錯型別: 不能出錯, 當成沒有這一欄
 	var wrong := Meta.clean({"bones": "abc", "lv": [1, 2], "runs": [], "threat": null, "unlocked": "飛刀", "heroes": 5, "hero": 5, "wins": {}, "difficulty": 3, "map": ["a"], "rescued": {}, "perks": 7, "cleared": "困難", "citizens": Vector2(1, 2), "jobs": [], "wood": "many", "stone": [], "build": 3, "codex": 3, "best": "很多", "maps": [1]})

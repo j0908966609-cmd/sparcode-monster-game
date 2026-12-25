@@ -205,6 +205,18 @@ static func run(check: Callable) -> void:
 	check.call(card.icon == "急速" and card.tag == "升到 Lv2" and card.body == D.PASSIVES["急速"], "寶箱卡片: 被動升級")
 	card = Cards.loot_info("飛刀 進化成 %s" % D.EVOLVED["飛刀"][0])
 	check.call(card.gold and card.title == D.EVOLVED["飛刀"][0] and card.body == D.EVOLVED["飛刀"][1], "寶箱卡片: 進化")
+	card = Cards.loot_info("2P：落雷＋飛刀 合體成 雷刃")
+	check.call(card.key == "2P" and card.gold and card.title == "雷刃" and card.body.contains("千刃") and card.body.contains("雷暴") and card.notes[0][0].contains("空出一格"), "寶箱卡片: 合體寫出哪兩把合成什麼、空出一格 %s" % [card])
+	var mix := fresh()
+	mix.weapons = {"飛刀": 5, "落雷": 3}
+	mix.evolved = {"飛刀": true}
+	check.call(Cards.pick_info(mix, "落雷", "1").notes.any(func(n: Array) -> bool: return n[0] == "進化後和〈千刃〉合成〈雷刃〉，空出一格"), "升級卡片: 寫出進化後和誰合體")
+	mix.weapons["落雷"] = 5
+	mix.evolved["落雷"] = true
+	check.call(Hud.fuse_ready(mix) and Menu.evolve_line(mix, "飛刀")[0].contains("開寶箱就合體"), "合體: 湊齊兩把, 寶箱箭頭和暫停頁都提醒")
+	mix.fused = {"飛刀": "落雷"}
+	mix.dealt = {Sim.dealt_key(0, "飛刀"): 100.0, Sim.dealt_key(0, "落雷"): 50.0}
+	check.call(not Hud.fuse_ready(mix) and Menu.evolve_line(mix, "飛刀")[0] == "〈千刃〉和〈雷暴〉合成一格" and Menu.cell_hurt(mix, 0, "落雷＋飛刀") == 150.0, "合體: 暫停頁寫是哪兩把, 傷害加起來")
 	card = Cards.loot_info("2P：旋斧 Lv2")
 	check.call(card.key == "2P" and card.icon == "旋斧", "寶箱卡片: 多人時標出是誰開的")
 	check.call(Cards.loot_info("獸骨 +%d（帶回城鎮）" % D.CHEST_BONES).title == "獸骨 +%d" % D.CHEST_BONES, "寶箱卡片: 獸骨")
@@ -259,6 +271,8 @@ static func run(check: Callable) -> void:
 	check.call(e.name == "飛刀" and e.note.contains(D.EVOLVE_WITH["飛刀"]) and e.note.contains(D.EVOLVED["飛刀"][0]), "圖鑑: 拿過的武器寫怎麼進化 (%s)" % e.note)
 	e = Codex.entry(book, "evolved", "飛刀", [])
 	check.call(e.name == "？？？" and e.note.contains("開寶箱"), "圖鑑: 拿過武器但還沒進化, 提示怎麼進化 (%s)" % e.note)
+	var mixed := Meta.codex({"weapons": ["飛刀"], "evolved": ["飛刀"], "fused": ["落雷＋飛刀"]})
+	check.call(Codex.entry(mixed, "evolved", "飛刀", []).note.contains("合體過：〈雷刃〉"), "圖鑑: 進化那格寫合體過什麼 (%s)" % Codex.entry(mixed, "evolved", "飛刀", []).note)
 	e = Codex.entry(book, "evolved", "旋斧", [])
 	check.call(e.name == "？？？" and not e.note.contains("旋斧"), "圖鑑: 連武器都還沒拿過的進化不露名字 (%s)" % e.note)
 	var locked: String = D.UNLOCKS.keys()[0]

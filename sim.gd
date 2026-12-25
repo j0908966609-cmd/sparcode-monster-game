@@ -116,6 +116,7 @@ var rerolls := 0  # 這局還能重抽升級選項幾次
 var weapons := {}  # 名稱 -> 等級
 var passives := {}  # 名稱 -> 等級
 var evolved := {}  # 已進化的武器 (名稱 -> true)
+var fused := {}  # 合體的武器 (D-062 提議中): 第一把 -> 第二把。兩把都還在 weapons 裡照常攻擊, 只是合佔一格
 var loot: Array[String] = []  # 開寶箱拿到的東西, 非空代表開箱畫面中 (遊戲暫停)
 var elite_done := false  # 這個白天／夜晚的精英已經出過
 var weapon_cd := {}
@@ -245,6 +246,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	weapon_cd = {}
 	passives = {}
 	evolved = {}
+	fused = {}
 	loot = []
 	if D.HEROES[hero_kind].has("passive"):  # 工兵: 開局就有被動
 		Levelup.add_passive(self, D.HEROES[hero_kind].passive)
@@ -566,7 +568,7 @@ func offer(p: int) -> Array[String]:
 
 # ---- 同螢幕多人 (D-019 提議中) ----
 # 隊友 (2P～4P) 的英雄變數存在 mates, 每步把一位換進來跑一次現有的英雄規則。經驗共用, 每次升級每人各選一個
-const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard", "actor"]
+const MATE_KEYS := ["hero", "hero_hp", "hero_max", "hero_speed", "down", "carried", "magnet", "power", "armor", "haste", "regen", "weapons", "passives", "evolved", "fused", "weapon_cd", "hero_hit", "hero_kind", "picks", "guard", "actor"]
 const MAX_PARTY := 4
 const PARTY_HP := 0.25  # 每多一人, 怪的血量 +25% (D-041 提議中, 原本 +50%: 兩人簡單的機器人 8 局全輸在第 3 晚)
 const PARTY_BEAST := 0.5  # D-041 提議中: 每多一人, 戰車血量 +50% (怪還是會一起咬同一台戰車)
@@ -629,6 +631,7 @@ func add_mates(n: int) -> void:
 		m.weapons = {D.HEROES[kind].weapon: int(D.HEROES[kind].get("weapon_lv", 1))}
 		m.passives = {}
 		m.evolved = {}
+		m.fused = {}
 		m.weapon_cd = {}
 		var none: Array[String] = []
 		m.picks = none

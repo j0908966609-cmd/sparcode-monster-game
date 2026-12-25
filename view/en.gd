@@ -642,4 +642,23 @@ const WORDS := {
 	"破解版：資源用不完（存檔和正常版分開）": "Cheat build: unlimited resources (separate save)",
 	"開發版": "Dev build",
 	"版本 ": "Version",
+	"合體！": "Fused!",
+	"武器合體了！": "Weapons fused!",
+	"%s 合體成 %s": "%s fused into %s",
+	"〈%s〉和〈%s〉合成一格，兩種攻擊都留著": "%s + %s in 1 slot",
+	"★ 空出一格，升級時可以再拿一把新武器": "★ 1 slot free: pick a new weapon on level up",
+	"進化後和〈%s〉合成〈%s〉，空出一格": "Evolved + {1} = {2}, frees a slot",
+	"寶箱・能合體": "Chest · can fuse",
+	"〈%s〉和〈%s〉合成一格": "<%s> + <%s> in one slot",
+	"已進化成〈%s〉，再進化一把就能合體": "Evolved into <%s>. Evolve one more to fuse",
+	"已進化成〈%s〉，★ 開寶箱就合體": "Evolved into <%s>. ★ A chest fuses it",
+	"兩把進化武器再開一個寶箱，會合成一格。": "Two evolved weapons and one more chest: they fuse into one slot.",
+	"合體過：": "Fused: ",
+	" 等 %d 種": " and more (%d)",
+}
+# 合體武器的名字 (和 data.gd 的 FUSE_NAME 同一個順序、同一種拼法)
+const FUSE := {
+	"落雷": ["Thunder", "Thunder"], "連鎖閃電": ["Volt", "Chain"], "火環": ["Flame", "Ring"], "寒霜": ["Frost", "Frost"], "毒池": ["Venom", "Swamp"],
+	"隕石": ["Star", "Meteor"], "聖光": ["Holy", "Light"], "旋風": ["Wind", "Gale"], "血鐮": ["Blood", "Scythe"], "迴旋鏢": ["Moon", "Wheel"],
+	"震地錘": ["Earth", "Hammer"], "旋斧": ["Whirl", "Axe"], "飛刀": ["Thousand", "Blade"], "長矛": ["Piercing", "Spear"], "十字弩": ["Repeating", "Crossbow"],
 }

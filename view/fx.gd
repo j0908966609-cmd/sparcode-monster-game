@@ -12,6 +12,7 @@ const UI := preload("res://view/ui.gd")
 const Draw := preload("res://view/draw.gd")
 const Alive := preload("res://view/alive.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Weapons := preload("res://logic/weapons.gd")
 
 const MAX_FLY := 70  # 同時在飛的東西
 const MAX_BOLTS := 50  # 同時畫的電和線
@@ -42,6 +43,12 @@ const VENOM := Color("8ee03a")
 const HEAL := Color("7dff9a")
 const BLOOD := Color("e0304a")
 const DARK := Color("14101c")
+# 合體的武器 (D-062 提議中): 每把的攻擊都混進「另一把」的顏色, 一看就知道這兩把是一起的
+const MIX := {
+	"飛刀": Color("d2ecff"), "旋斧": Color("ff7a3a"), "落雷": Color("b98cff"), "火環": Color("ff5a2a"), "長矛": Color("ffd45e"),
+	"連鎖閃電": Color("4f9cff"), "毒池": Color("8ee03a"), "寒霜": Color("7fe0ff"), "迴旋鏢": Color("d0a0ff"), "血鐮": Color("ff3a5a"),
+	"隕石": Color("ff9a4a"), "聖光": Color("fff3a0"), "十字弩": Color("ffc24a"), "震地錘": Color("d0a070"), "旋風": Color("8af0c8"),
+}
 # 爆炸的像素動畫 (assets/fx/make_fx.py 畫的): 爆炸半徑 -> 圖, 一條 BOOM_FRAMES 格
 const BOOM_FRAMES := 9
 const BOOMS := {56: [preload("res://assets/fx/boom_fire_56.png"), preload("res://assets/fx/boom_blue_56.png")], 72: [preload("res://assets/fx/boom_fire_72.png"), preload("res://assets/fx/boom_blue_72.png")], 90: [preload("res://assets/fx/boom_fire_90.png"), preload("res://assets/fx/boom_blue_90.png")], 112: [preload("res://assets/fx/boom_fire_112.png"), preload("res://assets/fx/boom_blue_112.png")], 140: [preload("res://assets/fx/boom_fire_140.png"), preload("res://assets/fx/boom_blue_140.png")]}
@@ -53,6 +60,7 @@ const POOLS := {55: preload("res://assets/fx/pool_55.png"), 68: preload("res://a
 class Shot:
 	var tag := ""
 	var big := false
+	var mix := Color.TRANSPARENT  # 合體的另一把是什麼顏色 (透明 = 沒有合體)
 	var from: Vector2
 	var to: Vector2
 	var age := 0.0
@@ -63,6 +71,7 @@ class Shot:
 class Ring:
 	var tag := ""
 	var big := false
+	var mix := Color.TRANSPARENT  # 同 Shot
 	var pos: Vector2
 	var r := 0.0
 	var color: Color
@@ -277,8 +286,15 @@ func watch(sim: Sim) -> void:
 	last_beast = sim.beast_hp
 
 
+# 事件名字「飛刀+&落雷」裡 & 後面那把的顏色; 沒有合體是透明
+static func mix_of(tag: String) -> Color:
+	return MIX.get(tag.get_slice("&", 1), Color.TRANSPARENT) if "&" in tag else Color.TRANSPARENT
+
+
 func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 	var s := Shot.new()
+	s.mix = mix_of(tag)
+	tag = tag.get_slice("&", 0)
 	s.big = tag.ends_with("+")
 	s.tag = tag.trim_suffix("+")
 	s.from = from
@@ -332,6 +348,8 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 	if rings.size() >= MAX_RINGS:
 		rings.pop_front()
 	var b := Ring.new()
+	b.mix = mix_of(tag)
+	tag = tag.get_slice("&", 0)
 	b.big = tag.ends_with("+")
 	b.tag = tag.trim_suffix("+")
 	b.pos = pos
@@ -340,6 +358,10 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 	b.life = life
 	b.dir = dir
 	b.seed = randf() * TAU
+	if b.mix.a > 0.0:  # 合體: 圈的外緣噴出另一把顏色的碎片
+		for i in 8:
+			var out := Vector2.from_angle(b.seed + TAU * i / 8.0)
+			emit(SHARD, pos + out * r * 0.75, out * randf_range(60, 130) + Vector2(0, -70), randf_range(0.4, 0.6), 8.0 if i % 2 == 0 else 6.0, b.mix)
 	match b.tag:
 		"火環":
 			b.life = 0.4
@@ -646,6 +668,9 @@ func dust(sim: Sim, deep := false) -> void:
 
 # 飛的東西到了: 冰碎開、毒液濺開、石頭砸在巨獸身上
 func land(s: Shot) -> void:
+	if s.mix.a > 0.0:  # 合體: 飛到底爆一小撮另一把的顏色
+		for i in 3:
+			emit(SHARD, s.to, Vector2.from_angle(randf() * TAU) * randf_range(60, 130) + Vector2(0, -60), 0.35, 6.0, s.mix)
 	match s.tag:
 		"冰霜塔":
 			for i in (6 if s.big else 4):
@@ -941,6 +966,11 @@ func zones(g: Game, now: float) -> void:
 			var off := Vector2.from_angle(at.x + i * 2.1 + now * 0.4) * r * 0.35
 			dot(g, at + off, r * 0.45, Color(0.45, 0.9, 0.2, thick * 0.45 * fade))
 		ring(g, at, r, Color(0.65, 1.0, 0.3, 0.45 * fade), 2)
+		var mix := mix_of(z.get("look", ""))
+		if mix.a > 0.0:  # 合體: 毒池邊上慢慢轉的另一把顏色的弧
+			for i in 6:
+				var a := TAU * i / 6.0 + now * 0.5
+				arc(g, at, r - 6.0, a, a + 0.5, Color(mix, 0.7 * fade), 4.0)
 		for i in 2 + int(r / 45.0):
 			var phase := fposmod(now * (0.7 + 0.3 * rnd(i + at.y)) + rnd(i * 3.1 + at.x), 1.0)
 			var where := at + Vector2.from_angle(rnd(i + at.x) * TAU) * r * 0.8 * rnd(i * 1.7 + at.y)
@@ -1005,12 +1035,15 @@ func axes(g: Game, now: float) -> void:
 			var big: bool = sim.evolved.has("旋斧")
 			var reach := sim.axe_reach()
 			var scale := 2.1 if big else 1.7
+			var mix: Color = MIX.get(Weapons.partner(sim, "旋斧"), Color.TRANSPARENT)
 			for i in n:
 				var a := now * 6.0 + TAU * i / n
 				var at := sim.hero + Vector2.from_angle(a) * reach
 				arc(g, sim.hero, reach, a - (1.0 if big else 0.6), a, Color(FIRE if big else STEEL, 0.22), 10.0 if big else 6.0)
 				if big:
 					arc(g, sim.hero, reach, a - 0.5, a, Color(EMBER, 0.4), 4.0)
+				if mix.a > 0.0:  # 合體: 斧頭外側多拖一道另一把的顏色
+					arc(g, sim.hero, reach + 12.0, a - 0.8, a, Color(mix, 0.7), 4.0)
 				var spin := now * 14.0 + i
 				if art(g, "axe", big, at, Vector2.ZERO, spin):  # 有圖就畫圖 (自己轉), 後面的弧照畫
 					continue
@@ -1100,6 +1133,18 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 	var dir := s.from.direction_to(s.to)
 	var angle := dir.angle()
 	var at := s.from.lerp(s.to, t)
+	if s.mix.a > 0.0:  # 合體: 兩旁多兩道另一把顏色的光
+		var head := at
+		match s.tag:  # 這三種不是等速直直飛 (和下面的算法一樣)
+			"長矛":
+				head = s.from.lerp(s.to, ease_out(minf(1.0, t * 1.6)))
+			"迴旋鏢":
+				head = s.from.lerp(s.to, sin(t * PI))
+			"隕石":
+				head = s.from.lerp(s.to, t * t)
+		for side: float in [-1.0, 1.0]:
+			var off := dir.orthogonal() * side
+			stroke(g, head - dir * 58.0 + off * 12.0, head - dir * 8.0 + off * 6.0, Color(s.mix, 0.75), 4.0)
 	match s.tag:
 		"飛刀":
 			var k := 2.0 if s.big else 1.6
@@ -1230,6 +1275,9 @@ func draw_bolt(g: CanvasItem, s: Shot) -> void:
 		var out := (s.to - s.from).normalized().rotated(0.9 if rnd(s.seed) > 0.5 else -0.9)
 		jag(mid, mid + out * (50.0 + 40.0 * rnd(s.seed + 1.0)), s.seed + frame * 5.1, amp * 0.6)
 		strokes(g, Color(core, 0.8 * fade), wide * 0.5)
+	if s.mix.a > 0.0:  # 合體: 旁邊纏一條另一把顏色的電
+		jag(s.from, s.to, s.seed + frame * 2.3 + 40.0, amp * 2.0)
+		strokes(g, Color(s.mix, minf(1.0, fade * 1.4)), wide)
 	spark(g, s.to, (8.0 + wide * 2.5) * (0.5 + 0.5 * fade), Color(core, fade), Color(glow, 0.7 * fade))
 
 
@@ -1347,6 +1395,10 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 	var fade := 1.0 - t
 	var grow := ease_out(t)
 	var at := b.pos
+	if b.mix.a > 0.0:  # 合體: 六段另一把顏色的弧跟著往外轉
+		for i in 6:
+			var a := b.seed + TAU * i / 6.0 + t * 1.5
+			arc(g, at, b.r * (0.35 + 0.5 * grow), a, a + 0.55, Color(b.mix, 0.85 * fade), 6.0)
 	match b.tag:
 		"火環":  # 一圈往外燒的火: 橘色的圈、圈上一根根火舌
 			if Sprites.on:  # 12/15 試玩: 原本把一張火圈圖直接放大 -> 改成一格一格的像素動畫 (fire_ring)

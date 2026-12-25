@@ -167,17 +167,19 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 static func gear_row(c: Control, sim: Sim, have: Dictionary, slots: int, at: Vector2, px: float, weapons: bool) -> bool:
 	var any := false
 	var i := 0
-	for id: String in have:
+	var waiting := Weapons.loose(sim) if weapons else []  # 兩把進化過的在等: 下一個寶箱就合體
+	for cell: String in (Weapons.cells(sim) if weapons else have.keys()):
+		var id := cell.get_slice("＋", 0)
 		var p := at + Vector2(i * (px + 4.0), 0)
 		var star: bool = weapons and sim.evolved.has(id)
-		var tuned: bool = weapons and Resonance.weapon_mul(sim, id) > 1.0  # 正在和塔共鳴
+		var tuned: bool = weapons and (Resonance.weapon_mul(sim, id) > 1.0 or Resonance.weapon_mul(sim, cell.get_slice("＋", cell.get_slice_count("＋") - 1)) > 1.0)  # 正在和塔共鳴 (合體的兩把有一把在共鳴就算)
 		any = any or tuned
-		UI.icon(c, id, p, px, UI.BRIGHT if tuned else UI.LINE, star)
+		UI.icon(c, cell, p, px, UI.BRIGHT if tuned else UI.LINE, star)
 		if tuned:
 			UI.frame(c, Rect2(p, Vector2(px, px)).grow(1.0), UI.BRIGHT)
 			if px >= 36.0:  # 小格子放不下, 金框就夠了
 				UI.outlined(c, p + Vector2(1, 14), "◆", UI.SMALL, UI.BRIGHT)
-		if weapons and Weapons.can_evolve(sim, id):  # 滿級又有配對的被動: 下一個寶箱就進化, 外面多一圈會閃的白框
+		if weapons and (Weapons.can_evolve(sim, id) or (waiting.size() >= 2 and waiting.find(id) in [0, 1])):  # 滿級又有配對的被動: 下一個寶箱就進化 (或合體), 外面多一圈會閃的白框
 			var pulse := 0.45 + 0.55 * absf(sin(Time.get_ticks_msec() / 1000.0 * 4.0))
 			UI.frame(c, Rect2(p, Vector2(px, px)).grow(3.0), Color(UI.INK, pulse), 2.0)
 		var top: bool = have[id] >= (D.WEAPON_MAX_LV if weapons else D.PASSIVE_MAX_LV)
@@ -226,7 +228,7 @@ static func marks(g: Game) -> void:
 	var c := g.hud
 	var sim := g.sim
 	var size := c.size
-	var chest := "寶箱・能進化" if evolve_ready(sim) else "寶箱"
+	var chest := "寶箱・能進化" if evolve_ready(sim) else "寶箱・能合體" if fuse_ready(sim) else "寶箱"
 	var list := sim.chests.map(func(at: Vector2) -> Array: return [at, chest, UI.BRIGHT])
 	var lit := Towers.burning(sim)
 	if not lit.is_empty():  # D-057 提議中: 塔在畫面外著火。和「戰車被咬」指同一個地方, 只寫一個才不會疊字
@@ -274,6 +276,16 @@ static func evolve_ready(sim: Sim) -> bool:
 			if w[id] >= D.WEAPON_MAX_LV and not done.has(id) and D.EVOLVE_WITH.has(id) and has.has(D.EVOLVE_WITH[id]):
 				return true
 	return false
+
+
+# 有沒有哪位玩家開到寶箱就會合體 (身上有兩把進化過、還沒合體的武器)
+static func fuse_ready(sim: Sim) -> bool:
+	var ready := false
+	for who in sim.party():
+		sim.swap(who)
+		ready = ready or Weapons.loose(sim).size() >= 2
+		sim.swap(who)
+	return ready
 
 
 # 一個指方向的小三角加名字
@@ -603,7 +615,9 @@ static func offers(g: Game) -> void:
 			if not D.SNACKS.has(id):
 				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
 				tag = ("第一次" if card.first else "新") if lv == 0 else "Lv%d" % (lv + 1)
-			rows.append([keys[i], id, tag, card.body])
+			var into := Cards.fuse_into(sim, id)
+			var swap_in := into != "" and sim.party() > 2  # 3、4 人: 小框再高就會疊在一起, 合體的提示直接代替說明那一行
+			rows.append([keys[i], id, tag, TranslationServer.translate(into) if swap_in else card.body, "" if swap_in else into])
 		var reroll := Levelup.can_reroll(sim)  # 重抽出來還是同一組時不顯示
 		var left: int = sim.rerolls
 		sim.swap(who)
@@ -614,9 +628,13 @@ static func offers(g: Game) -> void:
 		var title := ("升級，選一個" if sim.party() == 1 else "%dP 升級，選一個" % (who + 1)) + ("（還有 %d 次）" % more if more > 0 else "")
 		var color: Color = Draw.PLAYER_COLORS[who]
 		var w := maxf(250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項說明長時 (「2P 升級，選一個（還有 2 次）」), 框跟著變寬
+		var tall := 46.0 * rows.size()
 		for row: Array in rows:
 			w = maxf(w, 46.0 + UI.font().get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
-		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + 46 * rows.size() + (26 if reroll else 0)))
+			if row[4] != "":  # 合體的提示 (D-062 提議中) 多佔一行; 先翻再量, 英文比較長
+				w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
+				tall += 20.0
+		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + tall + (26 if reroll else 0)))
 		var hero: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己的鏡頭)
 		box.position = (hero + Vector2(24, -box.size.y - 30)).clamp(Vector2(4, 12), c.size - box.size - Vector2(4, 4)).round()
 		for i in 2:  # 大家站在一起時小框會疊住: 往下排開 (排兩輪, 挪開後可能又碰到另一個)
@@ -635,16 +653,18 @@ static func offers(g: Game) -> void:
 		c.draw_rect(box, Color(UI.BG, 0.92))
 		UI.frame(c, box, color.lerp(UI.BRIGHT, blink) if nag else color, 4.0 if nag else 2.0)
 		UI.label(c, box.position + Vector2(8, 21), title, UI.SMALL, color)
-		for i in rows.size():
-			var row: Array = rows[i]
-			var ry := box.position.y + 30 + 46 * i
+		var ry := box.position.y + 30
+		for row: Array in rows:
 			var kw := keycap(c, Vector2(box.position.x + 8, ry), row[0], color)
 			var tx := box.position.x + 14 + kw
 			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.LINE)
 			UI.label(c, Vector2(tx + 28, ry + 17), row[1], UI.SMALL, UI.INK)
 			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] in ["新", "第一次"] else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
 			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.DIM)
+			if row[4] != "":
+				UI.label(c, Vector2(tx, ry + 58), row[4], UI.SMALL, UI.GOLD)
+				ry += 20.0
+			ry += 46.0
 		if reroll:
-			var ry := box.position.y + 30 + 46 * rows.size()
 			var kw := keycap(c, Vector2(box.position.x + 8, ry), keys[3], color)
 			UI.label(c, Vector2(box.position.x + 14 + kw, ry + 17), "重抽（剩 %d 次）" % left, UI.SMALL, UI.DIM)
