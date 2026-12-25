@@ -128,6 +128,7 @@ vec3 relief(vec2 uv, vec2 d, vec2 near) {
 # COLOR.a = 0 是自己會發光的 (火焰、血條)
 const GLOW_BOARD := RELIEF + """
 uniform float top = 1.7;  // 火焰多亮
+varying float near_fire;
 uniform float lift = 0.0;  // 英雄加亮一點: 圖小又是深色, 夜裡要找得到自己
 uniform float gem = 0.0;  // 怪身上的水晶、斑紋、囊夜裡自己發亮 (多亮), 不閃
 uniform bool sacs = false;  // 橘色的也亮 (自爆蟲、母巢的囊); 別的怪橘色是角和皮
@@ -143,6 +144,7 @@ void vertex() {
 	self = 1.0 - COLOR.a;
 	lean = COLOR.r;
 	at = VERTEX;
+	near_fire = shy > 0.0 ? close_to(at) : 0.0;  // 四個角各算一次就夠, 不用每一格算
 	VERTEX += vec3(0.0, 0.11, 0.11);  // 往鏡頭靠一點 (畫面上位置不變): 不會被自己的影子蓋到
 }
 void fragment() {
@@ -155,7 +157,7 @@ void fragment() {
 	wrap = 0.26;
 	ALBEDO = vec3(1.0);
 	base = others(at, face, wrap, min(length(n1), 1.0), false) + vec3(0.05, 0.05, 0.06) * (1.0 - shy) + lift;
-	if (shy > 0.0) { base += shy * close_to(at) * vec3(0.46, 0.38, 0.36); }  // 走進火光: 背光的那面也看得清楚是哪一種怪
+	base += shy * near_fire * vec3(0.46, 0.38, 0.36);  // 走進火光: 背光的那面也看得清楚是哪一種怪
 	base += vec3(0.20, 0.27, 0.40) * (1.0 + 7.0 * shy) * step(0.5, dot(n1, vec2(0.45, 0.9)));  // 月光勾出上面和右邊的輪廓: 黑的怪在暗處也看得到
 	if (gem > 0.0) {
 		vec3 near = gem_at(UV + vec2(d.x, 0.0)) + gem_at(UV - vec2(d.x, 0.0)) + gem_at(UV + vec2(0.0, d.y)) + gem_at(UV - vec2(0.0, d.y));
