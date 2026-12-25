@@ -344,6 +344,25 @@ func light_checks() -> void:
 	alive.marks.clear()
 	check(range(40).any(func(k: int) -> bool: return alive.flock(g, k).size() >= 3) and range(40).all(func(k: int) -> bool: return alive.flock(g, k).size() <= 5), "鳥一群最多 5 隻")
 	check(alive.scare(g, s.hero + Vector2(60, 16), false) != Vector2.INF and alive.scare(g, s.beast + Vector2(3000, 0), false) == Vector2.INF and alive.scare(g, s.beast + Vector2(3000, 0), true) != Vector2.INF, "人靠近或備戰開始, 鳥才飛走")
+	var night := load("res://view/night.gd")  # 天亮的薄霧、停車時的營火
+	check(night.mist_at(0.0) == 0.0 and night.mist_at(2.0) == 1.0 and night.mist_at(night.MIST) == 0.0, "天亮的薄霧: 浮起來再散掉")
+	var kept := [s.night, s.clock, s.rest, s.riders.duplicate()]
+	s.night = false
+	s.clock = 0.0
+	s.rest = 5.0
+	s.riders.assign(["獵戶", "遊民", "老兵", "士兵", "藥師"])
+	alive.camp_at = s.beast + Vector2(170, 230)
+	alive.glow = 1.0
+	alive.camp(g)
+	check(not load("res://view/sprites.gd").on or alive.off(g) == 4 and g.Draw.tall.has("camp3") and not g.Draw.tall.has("camp4"), "停車時最多 4 個救回來的人圍著營火")
+	s.rest = 0.0
+	alive.glow = 0.0
+	alive.camp(g)
+	check(alive.off(g) == 0, "出發後營火收起來, 人回到車上")
+	s.night = kept[0]
+	s.clock = kept[1]
+	s.rest = kept[2]
+	s.riders.assign(kept[3])
 	check(lean.call("v2_tree_m") >= 1.0 and lean.call("v2_stump_tree_m") == 0.0, "2.5D 的風: 樹會被推, 樹樁不會")
 	g.settings.calm = true
 	check(lean.call("v2_tree_m") == 0.0, "開了「減少閃光」: 樹不跟著風動")

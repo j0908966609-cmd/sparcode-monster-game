@@ -85,6 +85,7 @@ static func world(g: Game) -> void:
 	Wade.ripples(g, now)
 	Alive.flocks(g, now, seen, false)
 	Items.crystals(g, now, seen)
+	Alive.camp(g)
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
 			torches(g, now)
