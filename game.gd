@@ -17,6 +17,7 @@ const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
 const Works := preload("res://logic/works.gd")
+const Parts := preload("res://logic/parts.gd")
 const Menu := preload("res://view/menu.gd")
 const WindowInfo := preload("res://view/window.gd")
 const Town := preload("res://view/town.gd")
@@ -196,6 +197,7 @@ func start_run() -> void:
 		sim.begin_route(D.MAPS.keys().filter(func(m: String) -> bool: return Meta.has_map(progress, m)))
 	sim.boss_kind = Meta.boss_kind(progress, 1 if routed else D.BOSS_EVERY)  # 路線每局都有頭目: 每局換一隻
 	sim.npc_on = true  # D-018 提議中: 救 NPC
+	sim.parts_on = true  # D-060 提議中: 天亮車廂件三選一
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
 	sim.stored += D.MINE_STORED * int(progress.jobs.get("礦工", 0))  # D-020 提議中: 礦工
@@ -253,6 +255,19 @@ func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 	sim.go(i)
 	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
 	play("take")
+	hold()
+	main_menu.visible = false
+
+
+func take_part(i: int) -> void:  # D-060 提議中: 車廂件選了第 i 個; 最後面那一個是「先不裝」
+	if locked() or i < 0 or i > sim.shelf.size() or sim.shelf.is_empty():
+		return
+	if i == sim.shelf.size():
+		sim.shelf = []
+		play("take")
+	elif not Parts.fit(sim, i):  # 木頭、石頭不夠
+		play("deny")
+		return
 	hold()
 	main_menu.visible = false
 
@@ -652,6 +667,9 @@ func _process(delta: float) -> void:
 			loot_at = 0
 			main_menu.visible = true
 			main_menu.show_loot()
+	elif started and not main_menu.visible and not sim.shelf.is_empty():  # 先挑車廂件再選路
+		main_menu.visible = true
+		main_menu.show_parts()
 	elif started and not main_menu.visible and not sim.fork.is_empty():
 		main_menu.visible = true
 		main_menu.show_route()
@@ -786,6 +804,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif main_menu.current == "loot":
 			if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1]:
 				take_loot()
+		elif main_menu.current == "parts":
+			if code >= KEY_1 and code <= KEY_1 + sim.shelf.size():
+				take_part(code - KEY_1)
+			elif code in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D, KEY_ENTER, KEY_KP_ENTER]:
+				pad_focus()
 		elif main_menu.current == "route":  # 一定要選一條才能繼續, Esc 不關
 			if code >= KEY_1 and code < KEY_1 + sim.fork.size():
 				take_route(code - KEY_1)

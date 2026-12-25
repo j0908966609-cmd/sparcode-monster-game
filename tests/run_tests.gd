@@ -1792,6 +1792,8 @@ func _initialize() -> void:
 	trig_tests()
 	route_tests()
 	bet_tests()
+	early_tests()
+	parts_tests()
 	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
@@ -4904,3 +4906,222 @@ func bet_tests() -> void:
 	for i in ring:
 		twin.randf_range(0.5, D.SPIT_EVERY)
 	check(plain.rng.state == twin.state and plain.enemies.size() == ring, "加碼: 沒加碼的晚上怪數和亂數都和原本一樣")
+
+
+# D-061 提議中: 備戰時全隊站到巨獸前面的綠圈, 馬上入夜, 剩下的秒數換成養分
+func early_tests() -> void:
+	var Early = load("res://logic/early.gd")
+	var Bet = load("res://logic/bet.gd")
+	var Deck = load("res://logic/deck.gd")
+	var Alive = load("res://view/alive.gd")
+	var prep := func(day: int, mates: int) -> Sim:  # 剛開始備戰, 人都不在圈裡
+		var s := fresh()
+		s.weapons = {}
+		s.day = day
+		s.add_mates(mates)
+		s.crystals = []
+		s.clock = 0.0
+		s.rest = D.DUSK_REST
+		s.hero = s.beast + Vector2(40, 200)
+		for m in s.mates:
+			m.hero = s.hero
+		return s
+	var wait := func(s: Sim, secs: float) -> void:
+		for i in roundi(secs * 10.0):
+			s.step(0.1, Vector2.ZERO)
+
+	var s: Sim = prep.call(1, 0)
+	wait.call(s, 4.0)
+	check(not s.night and s.early_t == 0.0, "提早開打: 沒站進圈照常倒數")
+	s.hero = Early.spot(s)
+	wait.call(s, D.EARLY_TIME - 0.3)
+	check(not s.night and s.early_t > 0.0, "提早開打: 沒站滿還不算")
+	s.hero = Early.spot(s) + Vector2(D.BET_REACH + 5.0, 0)
+	wait.call(s, 0.1)
+	check(s.early_t == 0.0, "提早開打: 走開計時歸零")
+	s.rest = 9.9
+	s.stored = 5
+	s.hero = Early.spot(s)
+	wait.call(s, D.EARLY_TIME - 0.1)
+	check(not s.night and s.bet == 0, "提早開打: 走開再回來要從頭站, 也不會變成加碼")
+	wait.call(s, 0.2)
+	var food := 7 * D.EARLY_FOOD
+	check(s.night and s.rest == 0.0 and s.clock > D.NIGHT_LEN - 1.0 and s.stored == 5 + food and s.alert.contains(str(food)), "提早開打: 站滿馬上入夜, 剩 7 秒換 %d 養分 (拿到 %d)" % [food, s.stored - 5])
+	wait.call(s, 4.0)
+	check(s.stored == 5 + food and s.day == 1, "提早開打: 一晚只換一次")
+
+	# 白天、天亮的整頓沒有; 加過碼再提早開打, 加的還在; 最後一晚頭目照樣出現
+	s = prep.call(1, 0)
+	s.clock = 50.0
+	check(not Early.open(s), "提早開打: 天亮的整頓沒有")
+	s.rest = 0.0
+	check(not Early.open(s), "提早開打: 白天沒有")
+	s = prep.call(D.NIGHTS_TO_WIN, 0)
+	s.boss_run = true
+	s.bet = 2
+	s.hero = Early.spot(s)
+	wait.call(s, D.EARLY_TIME + 0.2)
+	check(s.night and s.bet == 2 and s.boss() != null, "提早開打: 加的碼還在, 最後一晚頭目照樣出現")
+
+	# 多人: 少一個人不算, 倒下的不用等, 全倒不算
+	s = prep.call(1, 3)
+	s.hero = Early.spot(s)
+	s.mates[0].hero = s.hero + Vector2(40, 0)
+	s.mates[1].hero = s.hero + Vector2(-40, 0)
+	wait.call(s, D.EARLY_TIME + 0.5)
+	check(not s.night, "提早開打: 四個人少一個不算")
+	s.mates[2].down = 99.0
+	wait.call(s, D.EARLY_TIME + 0.2)
+	check(s.night, "提早開打: 倒下的人不用等")
+	s = prep.call(1, 1)
+	s.down = 99.0
+	s.mates[0].down = 99.0
+	wait.call(s, D.EARLY_TIME + 0.2)
+	check(not s.night, "提早開打: 大家都倒下不會自己開打")
+
+	# 圈的位置: 不碰到加碼的圈、戰車、樓梯、拉車的巨獸 (畫面最多到 +620)、工事和營火; 不在河、湖裡
+	var ok_apart := true
+	var ok_dry := true
+	for lv in D.WAGON_BODY.size():
+		for x in range(0, 24000, 170):
+			s = fresh() if x == 0 else s
+			s.wagon_lv = lv
+			s.beast.x = x
+			var at: Vector2 = Early.spot(s) - s.beast
+			ok_apart = ok_apart and at.x - D.BET_REACH > 620.0 and at.x - D.BET_REACH > D.WORKBENCH.x + D.WORK_REACH and at.x - D.BET_REACH > Deck.stairs(s).end.x
+			ok_apart = ok_apart and (at + s.beast).distance_to(Bet.spot(s)) > D.BET_REACH * 2.0 and Alive.CAMP_X.all(func(c: float) -> bool: return c + Alive.CAMP.end.x < at.x - D.BET_REACH)
+			ok_dry = ok_dry and not Terrain.wet(s, at + s.beast, D.BET_REACH)
+	check(ok_apart and ok_dry, "提早開打: 圈和加碼、戰車、樓梯、工事、營火都不重疊, 不在水裡")
+
+
+# D-060 提議中: 天亮三選一裝車廂件
+func parts_tests() -> void:
+	var Parts = load("res://logic/parts.gd")
+	var dawn := func(on: bool, wood: int, stone: int) -> Sim:  # 第一晚剛天亮
+		var s := fresh()
+		s.weapons = {}
+		s.crystals = []
+		s.parts_on = on
+		s.wood = wood
+		s.stone = stone
+		s.dusk()
+		s.dawn()
+		return s
+	var with := func(names: Array, day := 2) -> Sim:  # 夜裡, 已經裝好 names
+		var s := fresh()
+		s.weapons = {}
+		s.crystals = []
+		s.day = day
+		s.parts.assign(names)
+		s.night = true
+		s.clock = 60.0
+		s.wave_cd = 99.0
+		s.fill_cd = 99.0
+		s.elite_done = true
+		s.events_done.assign(["包圍", "衝鋒隊"])
+		return s
+
+	# 沒打開 (測試、機器人): 天亮不停、不抽亂數
+	var s := fresh()
+	s.wood = 60
+	s.dusk()
+	var before := s.rng.state
+	s.dawn()
+	check(s.shelf.is_empty() and not s.paused() and s.rng.state == before, "車廂件: 沒打開時天亮和原本一樣")
+
+	# 天亮出三個不一樣的, 停下來等; 選了才扣錢、不會再出現
+	s = dawn.call(true, 60, 60)
+	check(s.shelf.size() == 3 and s.paused() and s.shelf.all(func(p: String) -> bool: return D.PARTS.has(p) and s.shelf.count(p) == 1), "車廂件: 天亮出三個不一樣的 %s" % [s.shelf])
+	check(not Parts.fit(s, 3) and not Parts.fit(s, -1) and s.wood == 60, "車廂件: 亂選不算")
+	for night in D.NIGHTS_TO_WIN - 1:  # 一路裝到最後一晚前: 每次都還有三個可以選
+		if night > 0:
+			s.wood = 60
+			s.stone = 60
+			s.dusk()
+			s.dawn()
+		check(s.shelf.size() == 3 and not s.shelf.any(func(p: String) -> bool: return s.parts.has(p)), "車廂件: 第 %d 天還有三個沒裝過的" % s.day)
+		var part: String = s.shelf[1]
+		var ok: bool = Parts.fit(s, 1)
+		check(ok and s.parts[night] == part and s.shelf.is_empty() and not s.paused() and s.wood == 60 - D.PARTS[part].cost[0] and s.stone == 60 - D.PARTS[part].cost[1], "車廂件: 裝上%s, 扣木頭石頭" % part)
+	s.dusk()
+	s.dawn()
+	check(s.state == "won" and s.shelf.is_empty(), "車廂件: 過關那個天亮不用選")
+	s.reset(1)
+	check(s.parts.is_empty() and s.shelf.is_empty() and not s.parts_on, "車廂件: 重開一局清掉")
+
+	# 木頭石頭不夠: 全部都裝不起就不停; 只夠一部分時, 裝不起的不能選
+	s = dawn.call(true, 0, 0)
+	check(s.shelf.is_empty() and not s.paused() and s.alert.contains("不夠"), "車廂件: 一個都裝不起就不停下來")
+	s.shelf.assign(["瞭望台", "藥草箱"])
+	s.wood = 9
+	check(not Parts.fit(s, 0) and s.parts.is_empty() and s.wood == 9 and Parts.fit(s, 1) and s.wood == 1, "車廂件: 木頭不夠的裝不上去")
+
+	# 遠征路線: 先挑車廂件再選路, 兩個都選完才繼續
+	s = fresh()
+	s.parts_on = true
+	s.begin_route([D.MAP])
+	s.wood = 60
+	s.stone = 60
+	s.dusk()
+	s.dawn()
+	check(not s.shelf.is_empty() and not s.fork.is_empty(), "車廂件: 遠征路線天亮兩個都要選")
+	Parts.fit(s, 0)
+	check(s.paused(), "車廂件: 裝完還要選路")
+	s.go(0)
+	check(not s.paused() and s.parts.size() == 1, "車廂件: 選完路, 裝好的還在車上")
+
+	# 六種的效果
+	s = dawn.call(true, 60, 60)
+	s.shelf.assign(["鐵皮外殼"])
+	Parts.fit(s, 0)
+	check(is_equal_approx(s.beast_armor, D.PART_PLATE), "鐵皮外殼: 戰車受到的傷害變少")
+
+	s = with.call(["寒霧箱"])
+	var near := add(s, "重甲", s.beast + Vector2(D.WAGON_BODY[0].end.x, 0) + Vector2(D.PART_MIST_REACH - 5.0, -60), 999.0)
+	var far := add(s, "重甲", s.beast + Vector2(D.WAGON_BODY[0].end.x, 0) + Vector2(D.PART_MIST_REACH + 60.0, -60), 999.0)
+	Parts.run(s, 0.1)
+	check(near.slow > 0.0 and near.slow_mul == D.PART_MIST and far.slow <= 0.0 and not near.iced, "寒霧箱: 靠近車身的變慢, 遠的不會")
+	for i in 20:
+		near.slow -= 0.1
+		Parts.run(s, 0.1)
+	check(near.slow > 0.0, "寒霧箱: 待在旁邊一直是慢的")
+
+	s = with.call(["尖刺護板"], 3)
+	near = add(s, "重甲", s.beast + Vector2(D.WAGON_BODY[0].position.x - 20.0, 0), 999.0)
+	far = add(s, "重甲", s.beast + Vector2(D.WAGON_BODY[0].position.x - 80.0, 0), 999.0)
+	Parts.run(s, 0.1)
+	check(is_equal_approx(near.hp, 999.0 - D.PART_SPIKE * 3) and far.hp == 999.0, "尖刺護板: 貼著車的扣血, 遠的不會")
+
+	s = with.call(["瞭望台"])
+	var arrow := Sim.Tower.new()
+	arrow.kind = "箭塔"
+	s.towers.append(arrow)
+	near = add(s, "重甲", s.slot_pos(0) + Vector2(0, -D.TOWERS["箭塔"].reach - 10.0), 999.0)
+	s.run_towers(0.1)
+	check(near.hp < 999.0, "瞭望台: 本來打不到的打得到了")
+
+	s = with.call(["藥草箱"])
+	s.add_mates(1)
+	s.hero = s.beast + Vector2(0, 160)
+	s.mates[0].hero = s.beast + Vector2(0, -160)
+	s.hero_hp = 10.0
+	s.mates[0].hero_hp = 10.0
+	Parts.run(s, 1.0)
+	check(is_equal_approx(s.hero_hp, 10.0 + D.PART_HEAL) and is_equal_approx(s.mates[0].hero_hp, 10.0 + D.PART_HEAL), "藥草箱: 每位在車旁的都回血")
+	s.hero = s.beast + Vector2(0, 400)
+	Parts.run(s, 1.0)
+	check(is_equal_approx(s.hero_hp, 10.0 + D.PART_HEAL), "藥草箱: 離開車旁不回")
+
+	s = with.call(["磁鐵貨箱"])
+	s.hero = s.beast + Vector2(0, 900)
+	s.gems.assign([s.beast + Vector2(200, 0), s.beast + Vector2(D.PART_MAGNET + 50.0, 0), s.hero + Vector2(10, 0)])
+	s.orbs.assign([s.beast + Vector2(-200, 0)])
+	s.stored = 0
+	s.xp = 0
+	for i in 20:
+		Parts.run(s, 0.1)
+	check(s.gems.size() == 2 and s.xp == 1 and s.orbs.is_empty() and s.stored == 1, "磁鐵貨箱: 附近的經驗和養分上車, 太遠的不動")
+	s.gems.assign([s.beast + Vector2(200, 0)])
+	s.hero = s.beast + Vector2(190, 0)
+	Parts.run(s, 0.1)
+	check(s.gems[0] == s.beast + Vector2(200, 0), "磁鐵貨箱: 英雄正在吸的不搶")

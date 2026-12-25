@@ -213,6 +213,7 @@ func step(delta: float) -> void:
 	last_step = (Time.get_ticks_usec() - before) / 1000.0
 	sim.picks = []  # 升級三選一和開箱畫面不要跳出來
 	sim.loot = []
+	sim.shelf = []
 
 
 func finish_stage() -> void:

@@ -15,15 +15,18 @@ static func open(s: Sim) -> bool:
 
 # 圖騰 (圈的中心) 在哪: 車尾外側的路上, 跟著戰車等級的車長往後挪; 碰到河、湖就再往後
 static func spot(s: Sim) -> Vector2:
-	var at := s.beast + Vector2(D.WAGON_BODY[s.wagon_lv].position.x, 0) + D.BET_AT
+	return dry(s, s.beast + Vector2(D.WAGON_BODY[s.wagon_lv].position.x, 0) + D.BET_AT, -40.0)
+
+
+# at 這個圈碰到河、湖就沿著路一次挪 by, 挪到乾的地方 (提早開打的圈也用)
+static func dry(s: Sim, at: Vector2, by: float) -> Vector2:
 	while Terrain.wet(s, at, D.BET_REACH):
-		at.x -= 40.0
+		at.x += by
 	return at
 
 
-# [站在圈裡的幾位, 沒倒下的幾位]
-static func crowd(s: Sim) -> Array[int]:
-	var at := spot(s)
+# [站在圈裡的幾位, 沒倒下的幾位]。at: 圈的中心
+static func crowd(s: Sim, at := spot(s)) -> Array[int]:
 	var up: Array[Vector2] = []
 	if s.down <= 0.0:
 		up.append(s.hero)

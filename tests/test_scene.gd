@@ -109,7 +109,7 @@ func key(code: int) -> void:
 # 每個選單頁都打開一次 (包含還沒開放的), 畫一幀
 func tour_pages() -> void:
 	for id in g.main_menu.pages:
-		if id in ["levelup", "loot", "result", "route"]:
+		if id in ["levelup", "loot", "result", "parts", "route"]:
 			continue  # 這幾頁要有戰鬥中的資料, 在 play() 裡測
 		g.main_menu.visible = true
 		g.main_menu.show_page(id)
@@ -149,6 +149,9 @@ func answer_menus(bots: Array) -> void:
 	elif page() == "loot":
 		g.menu_lock = 0
 		g.take_loot()
+	elif page() == "parts":
+		g.menu_lock = 0
+		g.take_part(0 if g.Parts.block(s, s.shelf[0]) == "" else s.shelf.size())
 	for p in s.party():
 		if not s.offer(p).is_empty():
 			s.swap(p)
@@ -551,6 +554,46 @@ func edge_state_tests() -> void:
 
 
 # 結算畫面 → 回城鎮
+# D-060 提議中: 天亮先跳車廂件三選一, 再跳選路; 連按不會連下一頁也選走, 也不會多蓋一座塔
+func parts_checks() -> void:
+	for players in [1, 2]:
+		var s := await calm_run(players)
+		s.begin_route([D.MAP])
+		s.wood = 9  # 裝不起瞭望台
+		s.stone = 9
+		s.stored = 9999
+		s.hero = s.slot_pos(1)
+		s.dusk()
+		s.dawn()
+		s.shelf.assign(["瞭望台", "藥草箱", "鐵皮外殼"])
+		await frames(3)
+		check(page() == "parts", "%d 人: 天亮先挑車廂件 (在 %s)" % [players, page()])
+		await key(KEY_2)
+		check(s.parts.is_empty() and page() == "parts", "%d 人: 車廂件剛跳出來的一瞬間不收按鍵" % players)
+		g.menu_lock = 0
+		await key(KEY_1)
+		check(s.parts.is_empty() and page() == "parts", "%d 人: 裝不起的按了沒有用" % players)
+		await key(KEY_2)
+		await key(KEY_2)
+		check(s.parts == ["藥草箱"] and s.wood == 1 and page() == "route" and s.node == 0, "%d 人: 裝好接著選路, 連按不會連路也選走 (%s, 在 %s)" % [players, s.parts, page()])
+		g.menu_lock = 0
+		await key(KEY_1)
+		await key(KEY_1)
+		check(page() == "play" and s.node > 0 and s.towers.is_empty(), "%d 人: 選完路回到戰鬥, 沒有多蓋一座塔" % players)
+		s.dusk()
+		s.dawn()
+		s.shelf.assign(["鐵皮外殼", "寒霧箱", "尖刺護板"])
+		s.fork = []
+		await frames(3)
+		g.menu_lock = 0
+		await key(KEY_4)
+		check(page() == "play" and s.shelf.is_empty() and s.parts.size() == 1 and s.wood == 1, "%d 人: 可以先不裝 (在 %s)" % [players, page()])
+		g.pause_run()
+		g.quit_run()
+		await frames(3)
+	no_errors("車廂件三選一")
+
+
 func back_to_town(label: String) -> void:
 	await frames(3)
 	check(page() == "result" and not g.started and g.last_reward >= 0, "%s: 結束後進結算畫面 (在 %s)" % [label, page()])
@@ -974,6 +1017,7 @@ func run() -> void:
 	await back_focus_tests()
 	await gate_explain_tests()
 	await edge_state_tests()
+	await parts_checks()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)

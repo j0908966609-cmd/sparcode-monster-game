@@ -309,6 +309,10 @@ const BET_TIME := 3.0  # 全隊在圈裡站幾秒加一級
 const BET_REACH := 80.0  # 圈的半徑: 四個人站得下
 const BET_AT := Vector2(-120, 66)  # 圖騰離車尾 (WAGON_BODY 的左邊) 多遠: 圈不碰到車身, 上下剛好閃過湖和火裂縫
 const BET_RING := 0.5  # 每級讓今晚「包圍」的怪多這個比例
+# D-061 提議中: 提早開打 (logic/early.gd)。圈和加碼的一樣大 (BET_REACH)
+const EARLY_TIME := 3.0  # 全隊在圈裡站幾秒就入夜
+const EARLY_FOOD := 2  # 備戰剩下的每一秒換幾個養分
+const EARLY_AT := Vector2(705, 66)  # 圈在巨獸前面的路上 (相對巨獸位置), 不碰到拉車的巨獸
 const ALERT_TIME := 3.0  # 事件提示顯示幾秒
 const DAY_PACK_BASE := 2  # 白天一群怪的數量 = DAY_PACK_BASE + 第幾天
 const DAY_PACK_SPREAD := 40.0  # 一群怪散開的半徑
@@ -409,6 +413,23 @@ const WORK_REACH := 50.0
 const REPAIR := 0.2
 const RAIL_HP := 0.1
 const RAIL_MAX := 3
+# D-060 提議中: 車廂件三選一 (logic/parts.gd)。cost: [木頭, 石頭]; icon: 用哪個現有的圖示 (view/ui.gd)
+const PARTS := {
+	"磁鐵貨箱": {"cost": [8, 2], "icon": "磁力", "note": "戰車附近的經驗和養分會自己飛上車"},
+	"寒霧箱": {"cost": [6, 6], "icon": "寒霜", "note": "靠近戰車的怪變慢 30%"},
+	"尖刺護板": {"cost": [10, 2], "icon": "利爪", "note": "貼著戰車的怪一直被刺傷，越後面越痛"},
+	"瞭望台": {"cost": [12, 0], "icon": "築塔", "note": "塔的射程 +25%"},
+	"藥草箱": {"cost": [8, 0], "icon": "回復", "note": "待在戰車旁邊，每秒多回 2 點血"},
+	"鐵皮外殼": {"cost": [4, 8], "icon": "厚甲", "note": "戰車受到的傷害 -15%"},
+}
+const PART_TICK := 0.5  # 寒霧、尖刺每幾秒算一次
+const PART_MAGNET := 500.0  # 離戰車多近的經驗、養分會飛上車
+const PART_MIST := 0.7  # 怪的速度倍率
+const PART_MIST_REACH := 100.0  # 離車身多近會變慢
+const PART_SPIKE := 5.0  # 每次刺多痛, 再乘第幾天
+const PART_SIGHT := 1.25  # 塔的射程倍率
+const PART_HEAL := 2.0  # 每秒多回幾點血
+const PART_PLATE := 0.15  # 戰車受到的傷害減幾成
 const WORKER_YIELD := 2  # 每位伐木工、採石工每局, 建築每一級產幾個
 const WALL_HP := 0.1
 
