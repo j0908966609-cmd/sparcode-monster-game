@@ -1771,6 +1771,7 @@ func _initialize() -> void:
 	check_cheat()
 	check_english()
 	check_talk()
+	check_lore()
 	check_records()
 	check_calm()
 	check_telegraphs()
@@ -4434,6 +4435,17 @@ func check_calm() -> void:
 	fx.dust(dusty)
 	check(fx.bit_alive - puffs == 4, "戰車在走: 四個輪子後面各揚一撮土 (%d)" % (fx.bit_alive - puffs))
 	host.free()
+
+
+# 圖鑑的怪: 打倒夠多隻才看得到記載 (頭目 1 隻); 每隻怪都有一段
+func check_lore() -> void:
+	var Codex := preload("res://view/codex.gd")
+	check(Codex.LORE.size() == D.ENEMIES.size(), "每隻怪都有一段記載 (%d / %d)" % [Codex.LORE.size(), D.ENEMIES.size()])
+	var book := {"slain": {"爬行者": 19, "角獸王": 1}}
+	check(Codex.entry(book, "slain", "爬行者", []).body.contains("再打倒 1 隻"), "爬行者打倒 19 隻: 還差 1 隻才解鎖記載")
+	book.slain.爬行者 = 20
+	check(Codex.entry(book, "slain", "爬行者", []).body.contains(Codex.LORE.爬行者), "打倒 20 隻: 看得到記載")
+	check(Codex.entry(book, "slain", "角獸王", []).body.contains(Codex.LORE.角獸王), "頭目打倒 1 次就看得到記載")
 
 
 func check_english() -> void:
