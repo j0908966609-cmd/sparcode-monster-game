@@ -396,6 +396,12 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			for i in 8:
 				var a := TAU * i / 8.0 + randf_range(-0.2, 0.2)
 				emit(SHARD, pos, Vector2.from_angle(a) * randf_range(90, 170), randf_range(0.25, 0.4), 6.0, VENOM if i % 2 == 0 else Color("c8ff6a"))
+		"猛獁":  # 猛獁最後一吼 (D-054 提議中): 嘴前噴一口氣, 戰車四周的土往外掀
+			for i in 8:
+				emit(SMOKE, pos + Sprites.HORSE_AT + Vector2(30, randf_range(-14, 2)), Vector2(randf_range(90, 260), randf_range(-60, 40)), randf_range(0.4, 0.7), 14.0, DUST)
+			for i in 40:
+				var out := Vector2.from_angle(TAU * i / 40.0 + randf_range(-0.08, 0.08))
+				emit(SMOKE, pos + out * r * randf_range(0.35, 0.75), out * randf_range(160, 320), randf_range(0.5, 0.9), randf_range(12, 20), DUST)
 		"震地錘":  # 揚起的土和碎石往外噴
 			b.life = 0.5 if b.big else 0.4
 			for i in (10 if b.big else 6):
@@ -1082,6 +1088,11 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 					jag(at + Vector2(0, 10), at + Vector2(0, 10) + tip, b.seed + i, 7.0)
 					g.draw_polyline(path, Color(0.22, 0.14, 0.08, 0.85 * fade), 3.0)
 					g.draw_polyline(path, Color(1.0, 0.6, 0.25, 0.5 * fade), 1.0)
+		"猛獁":  # 吼聲: 三圈從猛獁嘴邊推出去, 推到底就是清怪的範圍。只有線、不鋪滿顏色, 不會整片閃一下
+			for i in 3:
+				var out := clampf(t * 1.5 - i * 0.2, 0.0, 1.0)
+				if out > 0.0:
+					g.draw_arc((at + Sprites.HORSE_AT).lerp(at, ease_out(out)), b.r * ease_out(out), 0, TAU, 64, Color(b.color, 0.8 * (1.0 - out)), 6.0 - i * 2.0)
 		"旋風":  # 三四道轉著往中間收的弧, 中間一團淡綠的風; 龍捲多一道往上的漏斗
 			var spin := now * (14.0 if b.big else 11.0) + b.seed
 			var r := b.r * (1.0 - 0.35 * grow)

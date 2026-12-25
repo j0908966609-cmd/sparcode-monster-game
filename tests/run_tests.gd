@@ -59,6 +59,57 @@ func bot_move(s: Sim) -> Vector2:
 	return s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 
 
+# 猛獁最後一吼 (D-054 提議中): 戰車血量第一次低於 25% 時清掉戰車周圍的怪, 一局一次
+func roar_tests() -> void:
+	var s := fresh()
+	for party in [1, 2]:  # 多人照同一條規則, 全隊共用一次
+		s.reset(1234)  # 第二輪也順便看: 重開一局又可以吼
+		s.crystals = []
+		s.add_mates(party - 1)
+		s.spawn_cd = 999.0
+		s.hero = s.beast + Vector2(0, 3000)  # 人走遠了: 中心是戰車, 武器也打不到這些怪
+		for m: Dictionary in s.mates:
+			m.hero = s.hero
+		var near: Array = []
+		for i in 10:
+			near.append(add(s, "爬行者", s.beast + Vector2.from_angle(TAU * i / 10.0) * 400.0))
+		var champion := add(s, "重甲", s.beast + Vector2(-200, 300), 1000.0)
+		champion.elite = true
+		var far := add(s, "爬行者", s.beast + Vector2(0, -600))
+		s.beast_hp = s.beast_max * D.ROAR_AT
+		s.step(0.01, Vector2.ZERO)
+		check(not s.roared and s.kills == 0, "%d 人: 戰車血量剛好 25%% 還不吼" % party)
+		s.beast_hp = s.beast_max * 0.24
+		s.step(0.01, Vector2.ZERO)
+		check(s.roared and s.kills == 10 and not near.any(func(e: Sim.Enemy) -> bool: return s.enemies.has(e)), "%d 人: 戰車血量 24%% 猛獁大吼, 近處 10 隻爬行者全倒, 照算擊殺 (擊殺 %d)" % [party, s.kills])
+		check(s.gems.size() == 10 * D.ENEMIES["爬行者"].xp, "%d 人: 被吼掉的怪照常掉經驗 (%d 顆)" % [party, s.gems.size()])
+		check(s.enemies.has(champion) and is_equal_approx(champion.hp, 1000.0 - D.ROAR_ELITE), "%d 人: 猛獁大吼對精英只扣 %d (剩 %.0f)" % [party, int(D.ROAR_ELITE), champion.hp])
+		check(s.enemies.has(far) and far.hp == far.max_hp, "%d 人: 600 外的怪還在" % party)
+		check(s.state == "play" and s.alert == "猛獁大吼！" and s.sounds.has("boss") and s.bursts.any(func(b: Array) -> bool: return b.size() > 4 and b[4] == "猛獁"), "%d 人: 大吼有字、聲音和特效" % party)
+		s.clear_events()
+		s.beast_hp = s.beast_max
+		s.step(0.01, Vector2.ZERO)
+		var late := add(s, "爬行者", s.beast + Vector2(0, 400))
+		s.beast_hp = s.beast_max * 0.1
+		s.step(0.01, Vector2.ZERO)
+		check(s.enemies.has(late) and not s.sounds.has("boss"), "%d 人: 修好再掉一次, 這局不會再吼" % party)
+	# 一下就從 25% 以上打到 0: 來不及吼, 照樣算輸 (不是免死)
+	s = fresh()
+	s.spawn_cd = 999.0
+	s.hero = s.beast + Vector2(0, 3000)
+	s.beast_max = D.BLAST_BEAST * 0.5
+	s.beast_hp = s.beast_max
+	var bystander := add(s, "爬行者", s.beast + Vector2(0, 400))
+	add(s, "自爆蟲", s.beast + D.WAGON_BODY[0].position + Vector2(-20, 100))
+	s.step(0.01, Vector2.ZERO)
+	check(s.beast_hp <= 0.0 and s.state == "lost" and not s.roared and s.enemies.has(bystander), "戰車滿血被一下炸到 0: 不吼, 算輸 (%s, 戰車 %.0f)" % [s.state, s.beast_hp])
+	# 吼的時候身邊沒有怪: 亂數一次都不抽, 同一個種子後面才會一樣
+	s = fresh()
+	var dice := s.rng.state
+	s.roar()
+	check(s.rng.state == dice, "猛獁大吼本身不抽亂數")
+
+
 # 每個 .gd 都要能編譯 (測試沒用到的畫面程式打錯字也會被抓到)
 func check_scripts(dir: String) -> void:
 	for f in DirAccess.get_files_at(dir):
@@ -1311,6 +1362,7 @@ func _initialize() -> void:
 	check(s.enemies.has(outside) and outside.hp == outside.max_hp, "震波打不到範圍外的怪")
 	check(s.enemies.has(champion) and is_equal_approx(champion.hp, 1000.0 - D.SHOCK_ELITE), "震波對精英只扣血")
 	check(s.enemies.has(lord) and is_equal_approx(lord.hp, king_hp - D.SHOCK_ELITE), "震波對頭目只扣血")
+	roar_tests()
 	# 沙漏: 範圍內的怪停住, 頭目只變慢
 	s = fresh()
 	s.weapons = {}

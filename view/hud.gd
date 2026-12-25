@@ -141,6 +141,10 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	UI.icon(c, "巨獸", Vector2(x, by), 36, UI.BAD if low else UI.BRONZE)
 	var beast_bar := Rect2(x + 44, by + 1, 200, 34)
 	UI.bar(c, beast_bar, sim.beast_hp / maxf(sim.beast_max, 1.0), UI.BAD.lerp(Color.WHITE, 0.5 * blink) if low else UI.BEAST)
+	if not sim.roared:  # D-054 提議中: 血條上緣的小缺口 = 掉到這裡猛獁會大吼一次; 吼過就沒了
+		var notch := beast_bar.position + Vector2(roundf(beast_bar.size.x * D.ROAR_AT / 2.0) * 2.0, 0)
+		for i in 3:
+			c.draw_rect(Rect2(notch + Vector2(-5 + i * 2, -4 + i * 2), Vector2(10 - i * 4, 2)), UI.INK)
 	UI.bar_number(c, beast_bar, "%d / %d" % [ceili(maxf(sim.beast_hp, 0.0)), int(sim.beast_max)], UI.TEXT)
 
 	# 武器一排、被動一排: 一格一個, 右下角是等級; 正在和塔共鳴的武器是金框加 ◆

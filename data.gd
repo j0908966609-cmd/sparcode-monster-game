@@ -272,6 +272,12 @@ const SHOCK_ELITE := 150.0  # 精英和頭目只扣這麼多
 const FREEZE_REACH := 600.0  # 沙漏的範圍
 const FREEZE_TIME := 6.0
 
+# 猛獁最後一吼 (D-054 提議中): 戰車血量第一次低於 ROAR_AT 時, 猛獁大吼清掉戰車周圍的怪, 一局一次 (全隊共用)。
+# 一下就從上面打到 0 來不及吼, 照樣算輸 (不是免死)。數字現在和道具「震波」一樣, 分開寫: 之後調道具這裡不會跟著變
+const ROAR_AT := 0.25  # 戰車血量低於上限的幾成
+const ROAR_REACH := 450.0  # 離戰車多遠以內
+const ROAR_ELITE := 150.0  # 精英和頭目只扣這麼多
+
 # 夜晚的怪不會斷、事件、白天怪群 (§4 F4)
 const NIGHT_MIN_BASE := 2  # 夜晚場上的怪下限 = NIGHT_MIN_BASE + NIGHT_MIN_GROWTH × 第幾天
 const NIGHT_MIN_GROWTH := 10

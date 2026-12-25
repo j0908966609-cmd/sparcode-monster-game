@@ -67,6 +67,7 @@ var slots := D.BASE_SLOTS  # 能蓋塔的格子數 (戰車等級, logic/meta.gd 
 var wagon_lv := 0  # 戰車等級 (0 = Lv1): 塔位畫在哪、車身多長 (D.WAGON_SLOTS、D.WAGON_BODY)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
 var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
+var roared := false  # 猛獁最後一吼 (D-054 提議中) 這局吼過沒
 var cargo_cap := D.CARGO_CAP  # 馬車能裝的木頭、石頭各幾個 (戰車等級)
 
 var hero := Vector2.ZERO
@@ -199,6 +200,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	wagon_lv = 0
 	beast_armor = 0.0
 	rails = 0
+	roared = false
 	cargo_cap = D.CARGO_CAP
 	beast_hp = beast_max
 	stored = 0
@@ -335,9 +337,20 @@ func step(delta: float, move: Vector2) -> void:
 	hero_hit = maxf(0.0, hero_hit - delta)
 	vacuum = maxf(0.0, vacuum - delta)
 	quake = maxf(0.0, quake - 30.0 * delta)
+	if not roared and state == "play" and beast_hp > 0.0 and beast_hp < beast_max * D.ROAR_AT:  # 已經歸零就來不及吼, 照下一行算輸
+		roar()
 	if beast_hp <= 0.0 and state == "play":  # 最後一晚天亮的那一步已經過關, 同一步戰車被咬到 0 不改判成輸
 		state = "lost"
 	own_picks()
+
+
+# 猛獁最後一吼 (D-054 提議中): 清掉戰車周圍的怪, 一局一次。被吼掉的怪照平常給經驗和擊殺數
+func roar() -> void:
+	roared = true
+	bursts.append([beast, D.ROAR_REACH, Color("e8dcc4"), 0.8, "猛獁"])
+	quake = maxf(quake, 12.0)
+	Enemies.announce(self, "猛獁大吼！", "boss")
+	Pickups.clear_around(self, beast, D.ROAR_REACH, D.ROAR_ELITE)
 
 
 # 時鐘: 休整中時鐘停著; 白天走完先備戰 DUSK_REST 秒才入夜
