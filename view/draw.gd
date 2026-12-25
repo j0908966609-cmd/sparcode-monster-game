@@ -9,6 +9,7 @@ const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
+const Wade := preload("res://view/wade.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
@@ -78,6 +79,7 @@ static func world(g: Game) -> void:
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	if Stage.live != null:
 		g.stage.paint(g)  # 影子蓋在地面和小草上, 樹、車、人畫在影子上面
+	Wade.ripples(g, now)
 	Items.crystals(g, now, seen)
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
@@ -394,14 +396,25 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
 	if t.state == "follow":
-		Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
+		var under := Wade.sink(g, "npc%d" % Units.npc_n, at + Vector2(0, 16), Wade.HERO, now, Units.frame_dt)
+		if under <= 0.0:
+			Units.oval(g, at + Vector2(0, 16), 12.0, 4.0, Color(0, 0, 0, 0.3))
 		if not who.is_empty():  # 凱昀 12/15: 跟著走時照走過的距離換走路的格子、一步一跳 (原本只有第一格上下抖 1 像素); 八格版一步換兩格
 			var walk := Units.walked_by("npc%d" % Units.npc_n, at, Units.npc_n * 40.0)
 			Units.npc_n += 1
 			var step: float = walk[0] * 0.052
-			if Stage.live != null:
+			if under > 0.0:  # 踩在水裡: 只畫水面以上
+				var r := box_of(who, at)
+				var f := floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0
+				var show := 1.0 - under / r.size.y
+				if Stage.live != null:
+					g.stage.cast_img(who, Rect2(r.position + Vector2(0, under), r.size * Vector2(1, show)), false, f, 0.0, false, false, false, 0.0, show)
+				Units.stamp(g, who, Vector2(r.get_center().x, r.end.y), r.size.x, r.size.y, false, Color.WHITE, false, show, f)
+				Wade.line(g, Vector2(r.get_center().x, r.end.y), 24.0)
+			elif Stage.live != null:
 				g.stage.cast_img(who, box_of(who, at), false, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
-			Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
+			if under <= 0.0:
+				Sprites.put(g, who, at + Vector2(0, -roundf(absf(sin(step)) * 2.0) if walk[1] else 0.0), false, Color.WHITE, false, 0, floori(step / PI * who.get("frames", 4) / 2.0) if walk[1] else 0)
 		else:
 			g.draw_circle(at, 10, Color("7fe0ff"))
 		UI.outlined(g, at + Vector2(-40, -26), t.who, UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)

@@ -464,11 +464,13 @@ static func lake(cx: int, road: float) -> Array:
 
 
 # 圖上 local 這一點 (以圖的左上角為原點) 附近 margin 內是不是水 (看透明度)
-static func wet(img: Image, local: Vector2, margin: float) -> bool:
+static func wet(img: Image, local: Vector2, margin: float, blue := false) -> bool:  # blue: 只算藍色的水, 不算圖上的泥岸
 	for off: Vector2 in [Vector2.ZERO, Vector2(margin, 0), Vector2(-margin, 0), Vector2(0, margin), Vector2(0, -margin)]:
 		var p := Vector2i((local + off).floor())
-		if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height() and img.get_pixel(p.x, p.y).a > 0.5:
-			return true
+		if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height():
+			var c := img.get_pixel(p.x, p.y)
+			if c.a > 0.5 and (not blue or c.b > c.r + 0.04):
+				return true
 	return false
 
 
@@ -496,19 +498,19 @@ static func in_water(at: Vector2, margin: float) -> bool:
 	return hit
 
 
-static func water_here(at: Vector2, margin: float) -> bool:
+static func water_here(at: Vector2, margin: float, blue := false) -> bool:
 	var r := river_at(at.x)
 	var kind := river_kind(r[0])
 	var img := river_img[kind.x]
 	var local := Vector2(at.x - r[1] + img.get_width() / 2.0, posmod(roundi(at.y - last_road) + img.get_height() / 2, img.get_height()))
 	if kind.y == 1:
 		local.x = img.get_width() - local.x
-	if wet(img, local, margin):
+	if wet(img, local, margin, blue):
 		return true
 	var c := floori(at.x / LAKE_GAP)
 	for dx in [-1, 0, 1]:
 		var l := lake(c + dx, last_road)
-		if not l.is_empty() and wet(lake_img[l[0]], at - l[1] + Vector2(lake_img[l[0]].get_size()) / 2.0, margin):
+		if not l.is_empty() and wet(lake_img[l[0]], at - l[1] + Vector2(lake_img[l[0]].get_size()) / 2.0, margin, blue):
 			return true
 	return false
 
