@@ -562,7 +562,7 @@ static func vent(g: Game, v: Vector2, state: String, t: float, glow: float) -> v
 		part.position.x = part.size.x
 	var lava := Color(0.95, 0.35, 0.12, glow)
 	if state == "warn":
-		lava = Color(1.0, 0.6, 0.2, 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.014)))  # 快噴了: 縫裡一閃一閃
+		lava = Color(1.0, 0.6, 0.2, 0.85 if g.settings.calm else 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.014)))  # 快噴了: 縫裡一閃一閃 (開「減少閃光」就一直亮著)
 		var reach := D.VENT_REACH * (0.6 + 0.4 * clampf(t / D.VENT_WARN, 0.0, 1.0))
 		for i in 48:  # 往外擴的一圈虛線: 等一下會燒到這裡
 			var at := v + Vector2.from_angle(TAU * i / 48.0) * Vector2(reach, reach * 0.6)
@@ -575,7 +575,7 @@ static func vent(g: Game, v: Vector2, state: String, t: float, glow: float) -> v
 # 噴出來的火: 蓋過地上的草, 人和怪再畫在火上面 (不然看不到自己站在火裡)
 static func fires(g: Game, view: Rect2) -> void:
 	var sim := g.sim
-	if vent_tex == null or sim.vents.is_empty() or Terrain.vent_state(sim) != "on":
+	if not Sprites.on or vent_tex == null or sim.vents.is_empty() or Terrain.vent_state(sim) != "on":
 		return
 	var f := clampi(floori((sim.vent_clock - (D.VENT_EVERY - D.VENT_ON)) / D.VENT_ON * VENT_FRAMES), 0, VENT_FRAMES - 1)
 	var size := Vector2(VENT_FIRE.get_width() / float(VENT_FRAMES), VENT_FIRE.get_height())
@@ -595,7 +595,7 @@ static func vents(g: Game, view: Rect2) -> void:
 		if not near.has_point(v):
 			continue
 		var seed := v.x * 0.013 + v.y * 0.007
-		if vent_tex != null:
+		if Sprites.on and vent_tex != null:
 			vent(g, v, state, t, 0.35 + 0.15 * sin(now * 2.0 + seed * 9.0))
 			continue
 		g.draw_set_transform(v, 0, Vector2(1, 0.6))  # 地上的坑: 壓扁的圓, 邊上一圈隆起的焦土
