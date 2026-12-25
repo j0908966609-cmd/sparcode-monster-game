@@ -160,8 +160,12 @@ static func chest(g: Game, at: Vector2, now: float) -> void:
 	if at.distance_to(g.camera.position) > 1100 / g.camera.zoom.x:
 		return
 	var glow := 0.5 + 0.5 * sin(now * 5.0)
-	Units.oval(g, at, 34.0 + glow * 8.0, 34.0 + glow * 8.0, Color(1.0, 0.85, 0.3, 0.14 + 0.1 * glow))
 	var img := Sprites.pick(Sprites.ITEMS, "寶箱")
+	if Draw.Stage.live == null:
+		Units.oval(g, at, 34.0 + glow * 8.0, 34.0 + glow * 8.0, Color(1.0, 0.85, 0.3, 0.14 + 0.1 * glow))
+	else:  # 2.5D: 金光平貼在箱子腳下的地上, 不動; 晚上另外有真的燈 (Draw.lamps)
+		Units.oval(g, at + Vector2(0, 16), 34.0, 14.0, Color(1.0, 0.85, 0.3, 0.12))
+		Units.oval(g, at + Vector2(0, 16), 24.0, 9.0, Color(1.0, 0.85, 0.3, 0.16))
 	if Draw.Stage.live != null:
 		g.stage.cast_img(img, Draw.box_of(img, at))
 	else:
@@ -198,7 +202,8 @@ static func pickup(g: Game, item: Dictionary, now: float) -> void:
 			g.stage.cast_img(img, Draw.box_of(img, p), false, 0, base.y + 12.0 - Draw.box_of(img, p).end.y)
 	else:
 		Units.oval(g, base + Vector2(0, 12), 12.0, 4.2, Color(0, 0, 0, 0.3 * fade))
-	Units.oval(g, p, 18.0, 18.0, Color(1, 1, 1, glow * 0.5 * fade))
+	if Draw.Stage.live == null:
+		Units.oval(g, p, 18.0, 18.0, Color(1, 1, 1, glow * 0.5 * fade))
 	Sprites.put(g, img, p, false, Color(1, 1, 1, fade))
 	match item.kind if img.is_empty() else "":  # 有素材圖的上面畫過了, 沒有的畫色塊
 		"烤肉":  # 紅色的肉加一根骨頭

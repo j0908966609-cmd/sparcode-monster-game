@@ -313,10 +313,14 @@ func light_checks() -> void:
 		for c: Dictionary in s.crystals:
 			lit += int(g.stage.glows.any(func(l: Array) -> bool: return l[0] == (c.pos as Vector2) + Vector2(0, 20)))
 		var gems := s.gems.duplicate()
+		var chests := s.chests.duplicate()
+		s.chests.assign([s.hero + Vector2(-270, 60)])
 		s.gems.assign([s.hero + Vector2(-240, 0), s.hero + Vector2(-300, 0)])
 		await frames(2)
 		check(g.stage.sheen_n >= 2, "2.5D 的夜晚: 地上的經驗自己發光 (%d 片光斑)" % g.stage.sheen_n)
+		check(g.stage.glows.any(func(l: Array) -> bool: return l[0] == s.chests[0] + Vector2(0, 26)), "2.5D 的夜晚: 寶箱旁邊有光")
 		s.gems.assign(gems)
+		s.chests.assign(chests)
 	check(lit == 12 and count <= Night.LIGHTS, "4 人的夜晚: 畫面上 12 個晶簇每一個都有光 (有光的 %d 個, 光源共 %d 個)" % [lit, count])
 	s.night = keep[0]
 	s.clock = keep[1]

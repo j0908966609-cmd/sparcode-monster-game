@@ -185,6 +185,10 @@ static func lamps(g: Game) -> void:
 	for c in sim.crystals:
 		if not c.has("kind"):
 			g.stage.lamp(c.pos + Vector2(0, 20), 16.0, 95.0, 0.62, Night.CRYSTAL_TINT)
+	for at in sim.chests:  # 寶箱和掉落的道具晚上也要一眼看到
+		g.stage.lamp(at + Vector2(0, 26), 20.0, 120.0, 0.85, CHEST_LIGHT)
+	for item in sim.pickups:
+		g.stage.lamp(item.pos + Vector2(0, 24), 18.0, 80.0, 0.8, PICKUP_LIGHT)
 	for f: Array in Night.flashes_of(g.fx).slice(0, Night.FLASHES):  # 閃光放最後: 燈的名額滿了, 少的是閃光, 不是火裂縫
 		g.stage.lamp(f[0], 26.0, f[1] * 1.5, f[2] * 1.3, f[3])
 	for s in g.fx.flying if not g.settings.calm else []:  # 飛在半空的箭、砲彈、冰: 一小圈光跟著走 (設定「減少閃光」時沒有)
@@ -192,6 +196,8 @@ static func lamps(g: Game) -> void:
 		g.stage.lamp(s.from.lerp(s.to, clampf(s.age / s.life, 0.0, 1.0)) + Vector2(0, 14), 14.0, 90.0, 0.8, tint)
 
 
+const CHEST_LIGHT := Color(1.0, 0.82, 0.4)
+const PICKUP_LIGHT := Color(1.0, 0.95, 0.85)
 const SHOT_LIGHT := {"冰霜塔": Color(0.45, 0.78, 1.0), "毒霧塔": Color(0.55, 1.0, 0.4), "雷塔": Color(0.55, 0.7, 1.0), "砲塔": Color(1.0, 0.6, 0.28)}
 
 
@@ -379,6 +385,8 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 			Sprites.put(g, who, at)
 		if not cage.is_empty():
 			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.6))  # 半透明: 看得到籠子裡的人
+			if Stage.live != null:
+				g.stage.cast_img(cage, box_of(cage, at))
 		else:
 			for x in [-16, -6, 6, 16]:
 				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)
