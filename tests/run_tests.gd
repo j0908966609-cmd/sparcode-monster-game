@@ -2345,7 +2345,7 @@ func check_sprites() -> void:
 	check(dawn[2] > 0.9 and dawn[0] < 0.5, "天亮沒多久: 亮一下, 暗的退掉大半")
 	check(Night.phase(false, D.DAY_LEN - Night.DAWN, Night.DAWN) == [0.0, 0.0, 0.0], "天亮的過場結束: 回到一般的白天")
 	# 天色 (D-067 提議中): 陽光顏色一路連續地變, 夕陽接手時不染; 月亮在天黑、天亮的交界不會跳
-	var Skies := Night.Skies
+	var Skies = Night.Skies
 	var worst := 0.0
 	for i in 200:
 		worst = maxf(worst, (Skies.tone(i / 200.0)[0] - Skies.tone((i + 1) / 200.0)[0]).length())
