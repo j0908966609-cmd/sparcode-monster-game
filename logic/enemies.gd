@@ -243,7 +243,7 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 		if chase and up and Deck.out_of_reach(s, s.hero, kind):
 			chase = false
 		if kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
-			e.pos += s.hero.direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡
+			e.pos += nearest_player(s, e.pos).direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡。多人: 逃離最近的那一位 (原本只逃離換進來的這位, 偷了隊友就卡在隊友身邊不走)
 			continue
 		var target := s.hero if chase else s.beast
 		var dist := e.pos.distance_to(target)
@@ -317,6 +317,18 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 			biting += 1
 			bite_beast(s, hit * delta)
 	return biting
+
+
+# 離 at 最近、沒倒下的玩家站在哪 (多人分群時 s.hero 是現在換進來的那位, s.mates 是其他人); 都倒下就是 s.hero
+static func nearest_player(s: Sim, at: Vector2) -> Vector2:
+	var best := s.hero
+	var best_d := INF if s.down > 0.0 else at.distance_squared_to(s.hero)
+	for m: Dictionary in s.mates:
+		var d := at.distance_squared_to(m.hero)
+		if m.down <= 0.0 and d < best_d:
+			best = m.hero
+			best_d = d
+	return best
 
 
 # 戰車被咬、被砸: 前幾晚比較輕, 白天更輕, 再扣掉護甲
