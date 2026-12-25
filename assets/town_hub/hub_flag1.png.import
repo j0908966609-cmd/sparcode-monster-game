@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cgymawu15mqhg"
-path="res://.godot/imported/hub_shelter_shut.png-aec05da97cab5c0505668807c91ecf1c.ctex"
+uid="uid://cujej70xkuefy"
+path="res://.godot/imported/hub_flag1.png-931b16d4873eecdc62dd47095016e60b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/coarse/town_hub/hub_shelter_shut.png"
-dest_files=["res://.godot/imported/hub_shelter_shut.png-aec05da97cab5c0505668807c91ecf1c.ctex"]
+source_file="res://assets/town_hub/hub_flag1.png"
+dest_files=["res://.godot/imported/hub_flag1.png-931b16d4873eecdc62dd47095016e60b.ctex"]
 
 [params]
 

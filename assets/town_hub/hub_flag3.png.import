@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cu02u28s1uy0n"
-path="res://.godot/imported/hub_workshop_lv3.png-1d4bd07941aa2839c6b71860723df72a.ctex"
+uid="uid://b152l2am4etmt"
+path="res://.godot/imported/hub_flag3.png-e4347552e4dd6d181f46bc02d86bab11.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/coarse/town_hub/hub_workshop_lv3.png"
-dest_files=["res://.godot/imported/hub_workshop_lv3.png-1d4bd07941aa2839c6b71860723df72a.ctex"]
+source_file="res://assets/town_hub/hub_flag3.png"
+dest_files=["res://.godot/imported/hub_flag3.png-e4347552e4dd6d181f46bc02d86bab11.ctex"]
 
 [params]
 

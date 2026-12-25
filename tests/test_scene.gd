@@ -786,6 +786,10 @@ func town_tests() -> void:
 	g.progress.rescued = []
 	town.refresh()
 
+	# 城門的拱門中間、還沒蓋東西的空地也點得到
+	for spot: Array in [["城門", Vector2(88, 268)], ["伐木場", Vector2(520, 222)], ["採石場", Vector2(520, 345)]]:
+		check(town.hit_test(town.native_to_screen(spot[1])) == spot[0], "王城一覽: 點%s的空地 (或拱門中間) 也算點到它" % spot[0])
+
 	# 透明範圍不應因矩形包圍盒而攔截點擊。
 	var transparent := Vector2(-1, -1)
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:

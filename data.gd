@@ -340,14 +340,14 @@ const TOWN_BUILDS := {
 # 王城一覽（D-045）：640×400 原生像素座標，pos 為建築底部中心。
 # nav 是巡覽順序；levels 包含 Lv0，收容所的兩張是開放／未開放狀態。
 const TOWN_HUB_LAYOUT := [
-	{"id": "城牆", "pos": Vector2(128, 310), "size": Vector2(256, 144), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
-	{"id": "收容所", "pos": Vector2(247, 226), "size": Vector2(96, 88), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
-	{"id": "伐木場", "pos": Vector2(526, 249), "size": Vector2(192, 120), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
-	{"id": "酒館", "pos": Vector2(189, 299), "size": Vector2(128, 104), "prefix": "hub_tavern", "levels": 1, "page": "shop", "nav": 1},
-	{"id": "城門", "pos": Vector2(72, 312), "size": Vector2(112, 128), "prefix": "hub_gate", "levels": 1, "page": "gate", "nav": 4},
-	{"id": "戰車工坊", "pos": Vector2(396, 326), "size": Vector2(128, 104), "prefix": "hub_workshop_lv", "levels": 5, "page": "", "nav": 7},
-	{"id": "鐵匠鋪", "pos": Vector2(251, 374), "size": Vector2(176, 120), "prefix": "hub_smith", "levels": 1, "page": "smith", "nav": 0},
-	{"id": "採石場", "pos": Vector2(548, 374), "size": Vector2(176, 144), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
+	{"id": "城牆", "pos": Vector2(105, 286), "size": Vector2(210, 111), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
+	{"id": "收容所", "pos": Vector2(251, 231), "size": Vector2(120, 75), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
+	{"id": "伐木場", "pos": Vector2(518, 249), "size": Vector2(208, 74), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
+	{"id": "城門", "pos": Vector2(81, 300), "size": Vector2(124, 143), "prefix": "hub_gate", "levels": 1, "page": "gate", "nav": 4},
+	{"id": "酒館", "pos": Vector2(187, 298), "size": Vector2(122, 79), "prefix": "hub_tavern", "levels": 1, "page": "shop", "nav": 1},
+	{"id": "戰車工坊", "pos": Vector2(396, 340), "size": Vector2(128, 104), "prefix": "hub_workshop_lv", "levels": 5, "page": "", "nav": 7},
+	{"id": "鐵匠鋪", "pos": Vector2(246, 374), "size": Vector2(162, 102), "prefix": "hub_smith", "levels": 1, "page": "smith", "nav": 0},
+	{"id": "採石場", "pos": Vector2(543, 374), "size": Vector2(180, 104), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
 ]
 
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
