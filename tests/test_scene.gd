@@ -383,12 +383,20 @@ func sound_checks() -> void:
 		music.level = 1.0
 	for id: String in ["hit", "hit_shell", "hit_big"]:  # 三種受擊聲共用間隔: 剛播過其中一種, 另外兩種馬上來都不播
 		g.last_played.clear()
+		for p: AudioStreamPlayer in g.speakers:  # 前一輪的受擊聲還在響, 會先碰到「同時最多 2 個」
+			p.stop()
 		g.play(id)
 		var at: float = g.last_played.get("hit", -1.0)
 		var before: int = g.speaker_at.count(at)
 		for other: String in ["hit", "hit_shell", "hit_big"]:
 			g.play(other)
 		check(at >= 0.0 and before >= 1 and g.last_played.hit == at and g.speaker_at.count(at) == before, "剛播過 %s: 其他受擊聲不會馬上疊上去" % id)
+	for p: AudioStreamPlayer in g.speakers:
+		p.stop()
+	for id: String in ["hit", "hit_shell", "hit_big"]:  # 間隔都過了, 同時還是最多 2 個 (三種合起來算)
+		g.last_played.clear()
+		g.play(id)
+	check(g.playing_count() == 2 and not g.last_played.has("hit"), "三種受擊聲合起來同時最多響 2 個 (現在 %d 個)" % g.playing_count())
 	s.clear_events()
 	s.hits = [[Vector2.ZERO, 1.0, "hit"], [Vector2.ZERO, 1.0, "hit_shell"]]
 	check(g.hit_voice() == "hit_shell", "同一幀打到軟的和硬殼的: 播硬殼的")

@@ -52,6 +52,9 @@ static func share(id: String) -> String:
 	return SHARE.get(id, id)
 
 
+static var dice := RandomNumberGenerator.new()  # 雜音用的亂數: build() 每次從同一個種子開始, 合成出來的音量才不會每次開遊戲都不同
+
+
 # 一層聲音加進 buf。l = [開始秒, 長度秒, 波形, 起始頻率, 結束頻率, 音量, 衰減曲線 (預設 2; 0 = 不衰減), 起音秒 (預設 0.003), 抖音 Hz, 抖音幅度]
 # 波形: sine / tri / square / saw / noise (noise 的頻率是每秒換幾次亂數, 越低越悶)
 static func add(buf: PackedFloat32Array, l: Array) -> void:
@@ -87,7 +90,7 @@ static func add(buf: PackedFloat32Array, l: Array) -> void:
 				v = 2.0 * p - 1.0
 			_:
 				if p < f / RATE:
-					hold = randf_range(-1.0, 1.0)
+					hold = dice.randf_range(-1.0, 1.0)
 				v = hold
 		var env := minf(1.0, i / attack) * minf(1.0, (n - i) / release)
 		if curve > 0.0:
@@ -109,6 +112,7 @@ static func build(layers: Array) -> AudioStreamWAV:
 		length = maxf(length, float(l[0]) + float(l[1]))
 	var buf := PackedFloat32Array()
 	buf.resize(int(length * RATE) + 2)
+	dice.seed = 1
 	for l in layers:
 		add(buf, l)
 	var data := PackedByteArray()
@@ -144,7 +148,7 @@ static func defs() -> Dictionary:
 		# ---- 一直在響的: 短、小聲 ----
 		"hit": [[0, 0.04, "noise", 3200, 1500, 0.2]],
 		"hit_shell": [[0, 0.012, "noise", 7000, 5000, 0.12], [0, 0.05, "square", 980, 760, 0.12], [0.022, 0.04, "tri", 1240, 1000, 0.1]],  # 打到硬殼: 短短的「喀喀」, 比鐵殼蟲擋傷的「鏗」低
-		"hit_big": [[0, 0.1, "sine", 240, 120, 0.04], [0, 0.09, "square", 230, 120, 0.085], [0, 0.03, "noise", 1100, 400, 0.07]],  # 打到精英、頭目: 低沉的「咚」
+		"hit_big": [[0, 0.1, "sine", 240, 120, 0.04], [0, 0.09, "square", 230, 120, 0.075], [0, 0.03, "noise", 1100, 400, 0.06]],  # 打到精英、頭目: 低沉的「咚」
 		"kill": [[0, 0.11, "square", 480, 90, 0.2], [0, 0.06, "noise", 1400, 300, 0.12]],
 		"gem": [[0, 0.045, "tri", 1800, 2400, 0.12]],
 		"orb": [[0, 0.06, "sine", 900, 1300, 0.16]],
