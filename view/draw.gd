@@ -71,6 +71,7 @@ static func world(g: Game) -> void:
 	Items.orbs(g, now, small)
 	for at in sim.chests:
 		Items.chest(g, at, now)
+	cries.clear()
 	for site in sim.sites:  # D-029 提議中: 破屋、牢籠和救出來跟著走的人
 		if seen.grow(120.0).has_point(site.pos):
 			npc(g, site, now)
@@ -217,6 +218,19 @@ static func see_through(g: Game, img: Dictionary, at: Vector2, tint: Color, hole
 		y += 1
 
 
+static var cries: Array[Vector2] = []  # 這一幀誰在喊救命, 字畫在哪
+
+
+# 「救命！」在夜色上面再畫一次, 晚上才看得到 (game.gd 的 sparks)。shortcut: 2 人分割畫面時左右鏡頭不同, 這裡先不畫, 和 view/weather.gd 的 over_night 一樣
+static func over_night(g: Game, dark: float) -> void:
+	if not g.started or g.town.visible or g.split.active() or dark <= 0.02:
+		return
+	g.sparks.draw_set_transform_matrix(g.get_viewport().get_canvas_transform())
+	for at in cries:
+		UI.outlined(g.sparks, at, "救命！", UI.SMALL, Color(Color("7fe0ff"), dark), HORIZONTAL_ALIGNMENT_CENTER, 80)
+	g.sparks.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 # D-029 提議中: 野外的破屋 (遊民、獵戶) 和牢籠 (士兵、老兵)。還關著時畫屋子或籠子和救援進度圈, 救出來後只畫人跟著走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
@@ -252,7 +266,8 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		else:
 			for x in [-16, -6, 6, 16]:
 				g.draw_line(at + Vector2(x, -22), at + Vector2(x, 24), Color("8a7a66"), 3.0)
-		UI.outlined(g, at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)), "救命！", UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
+		cries.append(at + Vector2(-40, -40 - 3.0 * sin(now * 4.0)))
+		UI.outlined(g, cries[-1], "救命！", UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 	if t.t > 0.0:
 		g.draw_arc(at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, 32, Color("7fe0ff"), 4.0)
 
