@@ -9,6 +9,7 @@ const UI := preload("res://view/ui.gd")
 const DUSK_LEN := 3.0  # 字卡顯示幾秒
 const DAWN_LEN := 2.4
 const BOSS_LEN := 3.6
+const ARRIVE_BLACK := 0.8  # 到了新的一站, 從全黑慢慢亮起來幾秒
 const FADE_IN := 0.35
 const FADE_OUT := 0.7
 const BARS := 54.0  # 上下黑邊多高
@@ -16,10 +17,11 @@ const BOSS_LOOK := 2.6  # 頭目出現後鏡頭拉遠幾秒
 
 static var was_night := false
 static var had_boss := false
-static var kind := ""  # 現在的字卡: "dusk"、"dawn"、"boss"、"" 沒有
+static var kind := ""  # 現在的字卡: "dusk"、"dawn"、"boss"、"arrive" (遠征路線到了新的一站)、"" 沒有
 static var since := 0.0  # 字卡出現的時間 (秒)
 static var day := 0  # 字卡是哪一天的
 static var boss_name := ""
+static var place := {}  # 到了路線上的哪個節點
 
 
 static func reset() -> void:
@@ -52,6 +54,13 @@ static func show(what: String, now: float, which: int) -> void:
 	day = which
 
 
+# 選好下一站: 景色整個換掉, 先黑一下再亮起來, 字卡寫到了哪裡
+static func arrive(node: Dictionary, now: float, which: int) -> void:
+	place = node
+	was_night = false  # 這次天亮不用再跳「天亮了」
+	show("arrive", now, which)
+
+
 static func length() -> float:
 	return BOSS_LEN if kind == "boss" else DUSK_LEN if kind == "dusk" else DAWN_LEN
 
@@ -76,12 +85,14 @@ static func look_at(g: Node, now: float):
 
 
 static func draw(c: Control, now: float) -> void:
+	if kind == "arrive":
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0, 0, 0, clampf(1.0 - (now - since) / ARRIVE_BLACK, 0.0, 1.0)))
 	var k := strength(now)
 	if k <= 0.0:
 		return
 	var size := c.size
 	var ease := k * k * (3.0 - 2.0 * k)
-	if kind != "dawn":  # 上下黑邊
+	if kind in ["dusk", "boss"]:  # 上下黑邊
 		var h := BARS * ease
 		c.draw_rect(Rect2(0, 0, size.x, h), Color(0, 0, 0, 0.85))
 		c.draw_rect(Rect2(0, size.y - h, size.x, h), Color(0, 0, 0, 0.85))
@@ -102,6 +113,10 @@ static func draw(c: Control, now: float) -> void:
 			color = Color("ffd479")
 			var left := D.NIGHTS_TO_WIN - day
 			sub = "撐過第 %d 晚，還剩 %d 晚" % [day, left]
+		"arrive":
+			title = "最後一站" if place.kind == D.ROUTE_BOSS else place.kind
+			color = Color("ffd479")
+			sub = "第 %d 天・%s" % [day, place.map]
 		"boss":
 			title = boss_name
 			color = Color("ff6a5a")

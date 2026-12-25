@@ -333,6 +333,7 @@ enum { GRASS, FLOWERS, ROCKS, WOODS }
 const ROCKY := -0.18
 const LEAFY := 0.18
 static var land: FastNoiseLite
+static var lean := 0.0  # 遠征路線這一站偏樹林 (正) 還是石頭地 (負), 平常 0 (data.gd ROUTE_KINDS 的 land)
 static var pools := {}  # "第一張圖_種類" -> 那一組裡這個種類的圖
 
 
@@ -341,7 +342,7 @@ static func zone(at: Vector2) -> float:
 		land = FastNoiseLite.new()
 		land.seed = 7
 		land.frequency = 1.0 / 1300.0
-	return land.get_noise_2dv(at)
+	return land.get_noise_2dv(at) + lean
 
 
 static func kind_of(sheet: String) -> int:
@@ -371,6 +372,7 @@ static func choose(list: Array, at: Vector2, h: int) -> Dictionary:
 
 static func decor(g: Game, view: Rect2) -> void:
 	g_now = g
+	lean = g.sim.here().get("land", 0.0)
 	smalls.clear()
 	bigs.clear()
 	taken.clear()
@@ -553,7 +555,7 @@ static func forests(g: Game, view: Rect2) -> void:
 	for cx in range(floori(view.position.x / gap), ceili(view.end.x / gap)):
 		for side in [-1, 1]:
 			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 53)))
-			if h % 100 >= Sprites.FOREST_CHANCE:
+			if h % 100 >= Sprites.FOREST_CHANCE + lean * 100.0:
 				continue
 			var center := Vector2((cx + 0.25 + 0.5 * float(h / 100 % 97) / 97.0) * gap, road + side * (250.0 + 80.0 * float(h / 9700 % 89) / 89.0))
 			if zone(center) < ROCKY:  # 石頭地不長森林
@@ -587,7 +589,7 @@ static var chops_run := Vector3(INF, INF, 0)  # 記的時候的 sim.grown、戰�
 
 static func chopped(g: Game) -> Array:
 	var s := g.sim
-	var run := Vector3(s.grown, s.beast.x, hash(s.map))
+	var run := Vector3(s.grown, s.beast.x, hash([s.map, s.node]))
 	if run.x < chops_run.x or run.y < chops_run.y - 1.0 or run.z != chops_run.z:
 		chops.clear()
 	chops_run = run

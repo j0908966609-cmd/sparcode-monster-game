@@ -6,6 +6,7 @@ const D := preload("res://data.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
+const Sprites := preload("res://view/sprites.gd")
 const Sim := preload("res://sim.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Cards := preload("res://view/cards.gd")
@@ -690,16 +691,15 @@ func show_loot() -> void:
 		box_style.border_color = UI.BRIGHT
 
 
-# 遠征路線 (D-050 提議中): 天亮時跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是最後一晚), 下面一條路一顆按鈕
-const ROUTE_NOTE := "從王國平原出發，每天天亮從岔路選下一站，最後一晚都回到王國平原"
+# 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是頭目), 下面一條路一顆按鈕, 寫著那一站有什麼
+const ROUTE_NOTE := "每晚守完選下一站：森林木頭多，山谷石頭多，獵場經驗多，遺跡有人等著救。最後一晚打頭目"
 const ROUTE_COLORS := {"王國平原": Color("7fbf5a"), "黑潮沼澤": Color("8f7ad6"), "灰燼荒原": Color("e0703a")}
-const ROUTE_MAP := Vector2(620, 300)
+const ROUTE_MAP := Vector2(620, 392)
+const ROUTE_STEP := Vector2(130, 70)  # 左右兩個節點、上下兩層離多遠
 
 
 func route_name(n: Dictionary) -> String:
-	if n.kind == D.ROUTE_BOSS:
-		return "頭目" if g.sim.boss_run else "最後一晚"
-	return "%s・%s" % [n.map, n.kind]
+	return "%s・%s" % ([n.kind, g.sim.boss_kind] if n.kind == D.ROUTE_BOSS else [n.kind, n.map])
 
 
 func show_route() -> void:
@@ -715,23 +715,27 @@ func show_route() -> void:
 	p.add_child(map)
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 20)
 	p.add_child(row)
-	var about := text("", UI.SMALL)
-	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	about.custom_minimum_size = Vector2(0, 48)
 	for i in sim.fork.size():
 		var n: Dictionary = sim.route[sim.fork[i]]
-		var b := button(row, "%d　%s" % [i + 1, route_name(n)], func() -> void: g.take_route(i))
-		b.custom_minimum_size = Vector2(250, 44)
-		var note: String = D.MAPS[n.map].note if n.kind != D.ROUTE_BOSS else "所有的路都到這裡"
-		b.tooltip_text = note
+		var col := VBoxContainer.new()
+		row.add_child(col)
+		var b := button(col, "%d　%s" % [i + 1, route_name(n)], func() -> void: g.take_route(i))
+		b.custom_minimum_size = Vector2(320, 44)
 		b.focus_entered.connect(func() -> void:
-			about.text = note
 			route_focus = sim.fork[i]
 			map.queue_redraw())
 		b.mouse_entered.connect(b.grab_focus)
-	p.add_child(about)
+		var lines: Array = ["打倒牠就過關"] if n.kind == D.ROUTE_BOSS else [D.ROUTE_KINDS[n.kind].note]
+		if n.map != D.MAP:  # 王國平原的說明是「原本的地圖」, 選路時沒有用
+			lines.append(D.MAPS[n.map].note)
+		for line: String in lines:
+			var about := text(line, UI.SMALL)
+			about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			about.custom_minimum_size.x = 320
+			col.add_child(about)
 	route_focus = -1
 	show_page("route")
 
@@ -739,55 +743,42 @@ func show_route() -> void:
 var route_focus := -1  # 選取框在哪個節點的按鈕上 (圖上那一條路畫亮)
 
 
-func route_at(n: Dictionary, width: int) -> Vector2:
-	var x := ROUTE_MAP.x * float(n.slot + 1) / float(width + 1)
-	var y := ROUTE_MAP.y - 28.0 - (ROUTE_MAP.y - 56.0) * float(n.layer) / float(D.ROUTE_LAYERS)
-	return Vector2(x, y)
+# 節點的腳底在圖上的哪裡: 每一層都置中, 左右兩條路對稱地往上岔開
+func route_at(n: Dictionary) -> Vector2:
+	var x: float = 0.0 if n.kind == D.ROUTE_BOSS else n.slot - n.layer / 2.0
+	return Vector2(ROUTE_MAP.x / 2.0 + x * ROUTE_STEP.x, ROUTE_MAP.y - 24.0 - n.layer * ROUTE_STEP.y).round()
 
 
 func draw_route(c: Control) -> void:
 	var sim: Sim = g.sim
 	var r: Array = sim.route
-	var widths := {}
-	for n: Dictionary in r:
-		widths[n.layer] = widths.get(n.layer, 0) + 1
-	var at: Array = r.map(func(n: Dictionary) -> Vector2: return route_at(n, widths[n.layer]))
+	var at: Array = r.map(route_at)
 	var ahead := {sim.node: true}  # 從現在這裡還走得到的節點 (編號小的在下層, 照順序走一遍就好)
 	for i in r.size():
 		if ahead.has(i):
 			for t: int in r[i].next:
 				ahead[t] = true
-	for i in r.size():
+	for i in r.size():  # 路: 一點一點的虛線
 		for t: int in r[i].next:
 			var live: bool = i == sim.node and sim.fork.has(t)
-			c.draw_line(at[i], at[t], UI.BRIGHT if live and t == route_focus else UI.GOLD if live else UI.BRONZE if ahead.has(i) else UI.LINE, 3.0 if live else 2.0)
-	for i in r.size():
+			var color: Color = UI.BRIGHT if live and t == route_focus else UI.GOLD if live else UI.BRONZE if ahead.has(i) else UI.LINE
+			var dots := int((at[i] as Vector2).distance_to(at[t]) / 12.0)
+			for k in range(2, dots):
+				c.draw_rect(Rect2(((at[i] as Vector2).lerp(at[t], float(k) / dots) / 2.0).round() * 2.0 - Vector2(2, 2), Vector2(4, 4)), color)
+	for i in range(r.size() - 1, -1, -1):  # 上面的先畫, 下面的圖蓋在前面
 		var n: Dictionary = r[i]
+		var p: Vector2 = at[i]
 		var here: bool = i == sim.node
 		var open: bool = sim.fork.has(i)
-		var color: Color = ROUTE_COLORS.get(n.map, UI.INK)
-		if n.kind == D.ROUTE_BOSS:
-			color = UI.BAD
-		if not here and not open:
-			color = color.darkened(0.3) if ahead.has(i) else color.darkened(0.75)  # 之後走得到的稍微暗一點 (還是要看得出是什麼, 才能先想好怎麼走), 過去的、走不到的很暗
-		var size := 15.0 if open or here else 12.0
-		var shape := route_shape(n.kind, at[i], size)
-		c.draw_colored_polygon(shape, color)
-		shape.append(shape[0])
-		c.draw_polyline(shape, UI.BRIGHT if i == route_focus else UI.INK if here else UI.GOLD if open else UI.LINE, 3.0 if i == route_focus or here else 2.0)
-		if here:
-			UI.label(c, at[i] + Vector2(size + 8.0, 6.0), "現在", UI.SMALL, UI.INK)
-		elif open:
-			UI.label(c, at[i] + Vector2(size + 8.0, 6.0), "%d" % (sim.fork.find(i) + 1), UI.SMALL, UI.BRIGHT if i == route_focus else UI.GOLD)
-
-
-	var y := 24.0  # 左邊: 形狀是什麼種類; 右邊: 顏色是哪張地圖
-	for kind: String in D.ROUTE_KINDS.keys() + [D.ROUTE_BOSS]:
-		var mark := route_shape(kind, Vector2(14, y), 8.0)
-		c.draw_colored_polygon(mark, UI.BAD if kind == D.ROUTE_BOSS else UI.DIM)
-		UI.label(c, Vector2(32, y + 6.0), route_name({"kind": kind}) if kind == D.ROUTE_BOSS else kind, UI.SMALL, UI.DIM)
-		y += 26.0
-	y = 24.0
+		var shade := 1.0 if here or open else 0.7 if ahead.has(i) else 0.3  # 之後走得到的稍微暗一點 (還是要看得出是什麼, 才能先想好怎麼走), 過去的、走不到的很暗
+		plate(c, p, Vector2(28, 12), UI.BRIGHT if i == route_focus else UI.INK if here else UI.GOLD if open else UI.LINE)
+		plate(c, p, Vector2(24, 8), ROUTE_COLORS.get(n.map, UI.INK).darkened(1.0 - shade))  # 腳下的地: 顏色是哪張地圖
+		var img: Dictionary = Sprites.pick(Sprites.ENEMIES, sim.boss_kind) if n.kind == D.ROUTE_BOSS else Sprites.pick(Sprites.ROUTE, n.kind)
+		if not img.is_empty():
+			Sprites.put(c, img, p + Vector2(0, 4.0 - Sprites.foot(img, Vector2.ZERO)).round(), false, Color(shade, shade, shade))
+		var name: String = "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
+		UI.outlined(c, p + Vector2(-50, 24), name, UI.SMALL, UI.INK if here else UI.BRIGHT if i == route_focus else UI.GOLD if open else UI.DIM.darkened(1.0 - shade), HORIZONTAL_ALIGNMENT_CENTER, 100)
+	var y := 24.0  # 右上角: 顏色是哪張地圖
 	for m: String in ROUTE_COLORS:
 		if r.any(func(n: Dictionary) -> bool: return n.map == m):
 			c.draw_rect(Rect2(ROUTE_MAP.x - 104.0, y - 8.0, 16, 16), ROUTE_COLORS[m])
@@ -795,19 +786,10 @@ func draw_route(c: Control) -> void:
 			y += 26.0
 
 
-func route_shape(kind: String, at: Vector2, size: float) -> PackedVector2Array:
-	var shape := PackedVector2Array()
-	match kind:
-		"採集地":
-			for k in 16:
-				shape.append(at + Vector2.from_angle(TAU * k / 16.0) * size)
-		"獵場":
-			shape = PackedVector2Array([at + Vector2(0, -size * 1.2), at + Vector2(size * 1.1, size * 0.8), at + Vector2(-size * 1.1, size * 0.8)])
-		"遺跡":
-			shape = PackedVector2Array([at + Vector2(-size, -size), at + Vector2(size, -size), at + Vector2(size, size), at + Vector2(-size, size)])
-		_:
-			shape = PackedVector2Array([at + Vector2(0, -size * 1.4), at + Vector2(size * 1.4, 0), at + Vector2(0, size * 1.4), at + Vector2(-size * 1.4, 0)])
-	return shape
+# 一塊缺角的扁地板 (half: 寬、高的一半)
+static func plate(c: Control, at: Vector2, half: Vector2, color: Color) -> void:
+	c.draw_rect(Rect2(at - half + Vector2(0, 4), half * 2.0 - Vector2(0, 8)), color)
+	c.draw_rect(Rect2(at - half + Vector2(4, 0), half * 2.0 - Vector2(8, 0)), color)
 
 
 # 這局的獸骨是怎麼算出來的 (照 logic/meta.gd 的 reward 和 farmed)。回傳 [[說明, 數字的字], ...], 最後一列是合計

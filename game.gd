@@ -12,6 +12,7 @@ const UI := preload("res://view/ui.gd")
 const Night := preload("res://view/night.gd")
 const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
+const Cinema := preload("res://view/cinema.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
@@ -242,6 +243,7 @@ func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 	if locked() or i < 0 or i >= sim.fork.size():
 		return
 	sim.go(i)
+	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
 	play("take")
 	main_menu.visible = false
 

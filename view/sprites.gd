@@ -626,6 +626,14 @@ const RESOURCE_ICONS := {
 	"石頭": {"sheet": "v2_icon_stone", "frame": Vector2i(16, 16), "scale": 1},
 	"獸骨": {"sheet": "v2_icon_bone", "frame": Vector2i(16, 16), "scale": 1},
 }
+# 遠征路線圖上每一站的圖 (頭目用 ENEMIES 裡這局的那一隻)
+const ROUTE := {
+	"採集地": {"sheet": "v2_signpost", "frame": Vector2i(32, 48), "scale": 1},
+	"森林": {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1},
+	"山谷": {"sheet": "v2_ore_node", "frame": Vector2i(48, 40), "scale": 1},
+	"獵場": {"sheet": "v2_enemy_armored", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},
+	"遺跡": {"sheet": "v2_chest", "frame": Vector2i(32, 32), "scale": 1},
+}
 const DECOR_GAP := 220.0
 const DECOR_CHANCE := 16  # 每格有幾 % 放東西 (原本 30, 還有紅蘑菇: 太密, 而且紅色和怪、道具搶)
 
