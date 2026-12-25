@@ -60,9 +60,9 @@ const DAYS := {
 		{"at": Vector2(338, 273)},
 	]},
 	"巡牆": {"back": true, "stops": [  # 在垛口後面走, 只露出上半身; 兩頭走進塔裡
-		{"at": Vector2(52, 217), "go": "march", "on": "城牆", "do": "guard", "sec": 5.0, "face": 1},
-		{"at": Vector2(89, 217), "go": "march", "on": "城牆", "do": "guard", "sec": 8.0, "face": -1},
-		{"at": Vector2(131, 217), "go": "march", "on": "城牆", "do": "guard", "sec": 5.0, "face": 1},
+		{"at": Vector2(52, 215), "go": "march", "on": "城牆", "do": "guard", "sec": 5.0, "face": 1},
+		{"at": Vector2(89, 215), "go": "march", "on": "城牆", "do": "guard", "sec": 8.0, "face": -1},
+		{"at": Vector2(131, 215), "go": "march", "on": "城牆", "do": "guard", "sec": 5.0, "face": 1},
 	]},
 	"守城門": {"back": true, "stops": [
 		{"at": Vector2(112, 303), "do": "guard", "sec": 22.0, "face": -1},
@@ -311,15 +311,15 @@ static func birds(time: float, calm := false) -> Array:
 		elif t < 30.0:  # 飛走: 先跳起來再越飛越快
 			var away := t - 24.0
 			var side := 1.0 if i % 2 == 0 else -1.0
-			out.append([spot + Vector2(side * (away * 14.0 + away * away * 5.0), -6.0 - away * 16.0), "hub_bird_small", int(away * 12.0) % 6, side < 0.0])
-		elif t > (47.0 + i * 6.0) - 5.0:  # 飛回來: 滑翔下來, 最後拍幾下
+			out.append([spot + Vector2(side * (away * 14.0 + away * away * 5.0), -6.0 - away * 16.0 - away * away * 6.0), "hub_bird_small", int(away * 12.0) % 6, side < 0.0])
+		elif t > (47.0 + i * 6.0) - 9.0:  # 從天上飛回來: 滑翔下來, 最後拍幾下
 			var left := (47.0 + i * 6.0) - t
 			var side := 1.0 if i % 2 == 0 else -1.0
-			out.append([spot + Vector2(-side * left * left * 7.0, -5.0 - left * left * 3.4), "hub_bird_small", int(left * 11.0) % 6 if left < 1.3 else 6, side < 0.0])
+			out.append([spot + Vector2(-side * (left * 14.0 + left * left * 1.5), -5.0 - left * left * 3.7), "hub_bird_small", int(left * 11.0) % 6 if left < 1.3 or fmod(left, 3.1) > 2.0 else 6, side < 0.0])
 	if calm:
 		return out
 	# 飛過天空的: [一群幾隻, 幾秒一輪, 飛多快, 從哪進來, 往上偏多少, 大小, 往左]
-	for flock: Array in [[7, 83.0, 13.0, Vector2(-30, 118), -0.10, "hub_bird_small", false], [4, 61.0, 21.0, Vector2(670, 96), -0.05, "hub_bird_big", true], [5, 97.0, 11.0, Vector2(676, 62), 0.05, "hub_bird_small", true]]:
+	for flock: Array in [[7, 83.0, 13.0, Vector2(-30, 118), -0.10, "hub_bird_small", false], [4, 53.0, 21.0, Vector2(670, 14), 0.12, "hub_bird_big", true], [5, 97.0, 11.0, Vector2(676, 62), 0.05, "hub_bird_small", true]]:
 		var t := fposmod(time + flock[3].x * 0.05 + 40.0, flock[1])
 		for k: int in flock[0]:
 			var seed := float(k * k * 7 + k * 3)

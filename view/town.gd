@@ -60,6 +60,7 @@ var _stick_directions: Dictionary = {}
 var _stick_repeat: Dictionary = {}
 var _last_art := true
 var _last_progress := ""
+var _crew := [[], []]  # 城裡的人、每個人的工作 (進度變了才重排)
 
 
 func _init(game: Node) -> void:
@@ -307,6 +308,8 @@ func refresh() -> void:
 	info.text = "獸骨 %d　木頭 %d　石頭 %d\n救回國民 %d 位　%d 人玩（F2 更換）" % [p.get("bones", 0), p.get("wood", 0), p.get("stone", 0), p.get("citizens", 0), g.players]
 	info.visible = not _menu_visible()
 	_last_progress = _progress_stamp()
+	var names := walker_names()
+	_crew = [names, Life.assign(names, _built())]
 	_update_panel()
 	_update_selection_label()
 	scene.queue_redraw()
@@ -314,7 +317,7 @@ func refresh() -> void:
 
 func _progress_stamp() -> String:
 	# 只追蹤王城介面會顯示的資料；避免每幀重建 Label 及 StyleBox。
-	return str([g.progress.get("bones", 0), g.progress.get("wood", 0), g.progress.get("stone", 0), g.progress.get("citizens", 0), g.progress.get("build", {}), g.progress.get("rescued", []), g.players])
+	return str([g.progress.get("bones", 0), g.progress.get("wood", 0), g.progress.get("stone", 0), g.progress.get("citizens", 0), g.progress.get("build", {}), g.progress.get("rescued", []), g.progress.get("jobs", {}), g.players])
 
 
 func select(id: String) -> void:
@@ -658,7 +661,7 @@ func _fallback_building(entry: Dictionary, dest: Rect2, chosen: bool) -> void:
 func _clouds() -> void:
 	# 少量低對比雲，固定於遠景天空；不蓋住互動入口。
 	for i in 3:
-		var x := fmod(_time * 1.4 + float(i) * 238.0, 760.0) - 80.0
+		var x := fmod(_beat() * 1.4 + float(i) * 238.0, 760.0) - 80.0
 		var y := 34.0 + float(i % 2) * 24.0
 		var color := Color(0.35, 0.27, 0.36, 0.09)
 		for j in 4:
@@ -670,7 +673,7 @@ func _ambience(entry: Dictionary) -> void:
 	var id := str(entry.id)
 	for k in WINDOWS.get(id, []).size():
 		var pane: Rect2 = WINDOWS[id][k]
-		var glow := 0.10 + 0.08 * sin(_time * 1.7 + float(k) * 2.1 + float(int(entry.nav)))
+		var glow := 0.10 + 0.08 * sin(_beat() * 1.7 + float(k) * 2.1 + float(int(entry.nav)))
 		scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(1.0, 0.72, 0.30, glow))
 	if id == "鐵匠鋪":
 		_hearth()
@@ -679,7 +682,7 @@ func _ambience(entry: Dictionary) -> void:
 	elif id == "伐木場" and level(id) == int(entry.levels) - 1:  # 滿級才有水車
 		_strip("hub_wheel", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))
 	for pot: Array in Life.CHIMNEYS.get(id, []):
-		var lv: int = _built().get(id, 0)
+		var lv: int = 1 if id == "收容所" else level(id)
 		if lv >= pot[2] and lv <= pot[3]:
 			_smoke(pot[0], pot[1], int(pot[0].x))
 	if Life.LADDERS.has(id):
@@ -705,7 +708,7 @@ func _flag(i: int) -> void:
 		return
 	var size := texture.get_size()
 	for x in int(size.x):
-		var sway := roundf(sin(_time * 4.0 + i * 1.7 - x * 0.5) * 0.08 * x)
+		var sway := roundf(sin(_beat() * 4.0 + i * 1.7 - x * 0.5) * 0.08 * x)
 		scene.draw_texture_rect_region(texture, Rect2(native_to_screen(FLAGS[i] + Vector2(x, sway)), Vector2(1.0, size.y) * hub_scale()), Rect2(x, 0, 1, size.y))
 
 
@@ -738,8 +741,8 @@ func _built() -> Dictionary:
 
 # 每個人現在的樣子, 加上 slot: 畫在第幾棟之後 (0 = 全部建築之前), 遠的先畫
 func _folk() -> Array:
-	var names := walker_names()
-	var days := Life.assign(names, _built())
+	var names: Array = _crew[0]
+	var days: Array = _crew[1]
 	var out: Array = []
 	for i in names.size():
 		var one := Life.at(days[i], i, _time, _calm())
