@@ -49,7 +49,7 @@ static func sites(s: Sim, delta: float) -> void:
 			at.x += 100.0
 		s.sites.append({"pos": at, "kind": kind, "who": resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})
 		s.site_count += 1
-		s.site_next += D.SITE_GAP
+		s.site_next += s.here().get("sites", D.SITE_GAP)
 	for site in s.sites.duplicate():
 		var helper := closest(s, site.pos)  # 多人時誰都可以救, 救出來跟著最近的玩家走
 		if site.state == "closed":
@@ -64,6 +64,8 @@ static func sites(s: Sim, delta: float) -> void:
 				site.pos += Vector2(0, 30)  # 走出屋子或牢籠
 				if site.kind == "破屋":
 					Gather.load_cargo(s, D.HOUSE_WOOD, 0)
+					if s.here().get("chests", false):  # 救完人才搬出來: 先放在旁邊的話, 寶箱的箭頭會直接指出破屋在哪 (D-029: 要自己找)
+						s.chests.append(site.pos + Vector2(40, 0))
 				Enemies.announce(s, "救出%s了！帶到戰車前面的馬車" % site.who, "pickup")
 			elif site.pos.x < s.beast.x - 1500.0:
 				s.sites.erase(site)  # 被甩在後面太遠: 這次錯過了

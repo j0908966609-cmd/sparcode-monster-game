@@ -455,28 +455,37 @@ func add_elite(kind: String, pos: Vector2) -> void:
 	Enemies.add_elite(self, kind, pos)
 
 
-# 開遠征路線 (reset 之後叫): 這一局照路線圖走, 每天亮選下一個節點。maps: 這位玩家開放了的地圖
+# 開遠征路線 (reset 之後叫): 這一局照路線圖走, 每天亮選下一個節點, 最後一晚一定有頭目。maps: 這位玩家開放了的地圖
 func begin_route(maps: Array) -> void:
 	route = Route.make(rng.randi(), maps)
 	node = 0
 	fork = []
+	boss_run = true
 
 
-# 選路: 去 fork 裡的第 i 個節點, 地圖跟著換
+# 現在這個節點的數值 (data.gd ROUTE_KINDS); 沒走路線、頭目那一站是空的 = 都照平常
+func here() -> Dictionary:
+	return {} if route.is_empty() else D.ROUTE_KINDS.get(route[node].kind, {})
+
+
+# 選路: 去 fork 裡的第 i 個節點。到了新的地方: 泥沼、火裂縫、樹、石頭、晶簇、還沒救的人都留在上一站, 前面照這一站重新長
 func go(i: int) -> void:
 	if i < 0 or i >= fork.size():
 		return
 	node = fork[i]
 	fork = []
-	var to: String = route[node].map
-	if to == map:
-		return
-	map = to
-	mud.clear()  # 上一張地圖的泥沼、火裂縫不帶過來; 新的從戰車後面一路長到前面, 和開局一樣
+	map = route[node].map
+	mud.clear()  # 從戰車後面一路長到前面, 和開局一樣
 	mud_x = beast.x - 1600.0
 	vents.clear()
 	vent_x = beast.x - 1600.0
-	crystals = crystals.filter(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(self, c.pos))  # 前面已經長好的樹、石頭不能泡在新地圖的河、湖裡
+	vent_clock = 0.0  # 從頭算一輪: 新的火裂縫不會一出現就在噴
+	woods.clear()
+	cut.clear()
+	crystals.clear()
+	Gather.spawn_crystals(self, beast.x - 700.0, maxf(beast.x + 1400.0, lead_x() + Gather.GROW_PAST))  # 一次長滿看得到的範圍, 不留空白
+	sites = sites.filter(func(x: Dictionary) -> bool: return x.state != "closed")
+	site_next = beast.x + D.SITE_FIRST
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」

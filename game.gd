@@ -12,6 +12,7 @@ const UI := preload("res://view/ui.gd")
 const Night := preload("res://view/night.gd")
 const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
+const Cinema := preload("res://view/cinema.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
@@ -95,6 +96,7 @@ var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面�
 var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
 var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var last_threat := false  # 這局結算時威脅等級有沒有升 (結算畫面寫出來)
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
 var last_best: Array = []  # 這局破了哪幾項個人紀錄 (結算畫面那格標「新紀錄」)
@@ -192,7 +194,7 @@ func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
 		sim.begin_route(D.MAPS.keys().filter(func(m: String) -> bool: return Meta.has_map(progress, m)))
-	sim.boss_kind = Meta.boss_kind(progress)
+	sim.boss_kind = Meta.boss_kind(progress, 1 if routed else D.BOSS_EVERY)  # 路線每局都有頭目: 每局換一隻
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.known = progress.rescued.duplicate()
 	Npc.apply_perks(sim, progress.perks)
@@ -249,7 +251,9 @@ func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 	if locked() or i < 0 or i >= sim.fork.size():
 		return
 	sim.go(i)
+	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
 	play("take")
+	hold()
 	main_menu.visible = false
 
 
@@ -536,10 +540,14 @@ func take_loot() -> void:  # 開箱畫面按「收下」
 		return
 	sim.take_loot()
 	play("take")
-	for p in sim.party():  # 開箱頁底下等著的升級選項現在才看得到: 重新上鎖, 連按收下不會順便選走一張
-		offer_at[p] = Time.get_ticks_msec()
-		picked_at[p] = offer_at[p]  # 收下和蓋塔也是同一顆鍵 (1、A): 剛收下的一瞬間不蓋塔
+	hold()
 	main_menu.visible = false
+
+
+func hold() -> void:  # 開箱頁、路線圖底下等著的升級選項現在才看得到: 重新上鎖, 連按不會順便選走一張
+	for p in sim.party():
+		offer_at[p] = Time.get_ticks_msec()
+		picked_at[p] = offer_at[p]  # 收下、選路和蓋塔也是同一顆鍵 (1、A): 剛按完的一瞬間不蓋塔
 
 
 func reroll() -> void:  # 升級三選一的選項重抽
@@ -623,7 +631,8 @@ func _process(delta: float) -> void:
 			progress.wins += 1
 			if not progress.cleared.has(sim.difficulty):  # 在哪些難度過關過 (惡夢要先過困難)
 				progress.cleared.append(sim.difficulty)
-		if sim.boss_killed:
+		last_threat = sim.boss_killed and (sim.route.is_empty() or progress.runs % D.BOSS_EVERY == 0)  # 路線每局都有頭目: 怪永久變強的速度還是和平常一樣, 每 BOSS_EVERY 局最多一次
+		if last_threat:
 			progress.threat += 1
 		last_found = Meta.note_codex(progress, sim)
 		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)
