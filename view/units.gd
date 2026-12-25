@@ -33,6 +33,9 @@ const MOVES := {
 	"鑽地蟲": {"hop": 0.5, "pace": 1.0, "sway": 2.0},
 	"攻城蟲": {"hop": 0.7, "pace": 0.8, "sway": 0.0},
 }
+const ROUTE := Color("ff4a5e")  # 會傷人的路線 (和 #398 出手前的圈同一個紅)
+const ROUTE_RIM := Color(0.16, 0.02, 0.06, 0.8)
+const ROUTE_FEET := Vector2(0, 16)  # 路線畫在英雄腳底的高度: 腳踩在外面就真的撞不到
 const WALK := {"hop": 1.0, "pace": 1.0, "sway": 0.0}  # 表裡沒有的怪
 
 static var now := 0.0
@@ -177,6 +180,70 @@ static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 		sprite(g, e, l, size, born)
 	else:
 		blob(g, e, size, born)
+	if e.rush == Enemies.DIZZY:
+		dizzy(g, e.pos + Vector2(0, -size * 1.5))
+
+
+# 角獸王要衝的路線: 預告時從腳下往前長, 長滿就衝, 衝完才收掉。寬度就是真的會撞到人的寬度
+static func routes(g: Game) -> void:
+	for e in g.sim.enemies:
+		if e.rush != Enemies.WINDUP and e.rush != Enemies.RUSH:
+			continue
+		var reach := look(e.kind).size + Enemies.TOUCH
+		var k := 1.0 - e.rush_t / e.rush_warn if e.rush == Enemies.WINDUP else 1.0
+		route(g, e.rush_from + ROUTE_FEET, e.rush_dir, (e.rush_len + reach) * k, reach)
+
+
+# 一條斜的路, 一排一排畫在 2×2 的格子上: 外面一格深色, 往內兩格亮邊, 中間淡淡一層
+static func route(g: Game, from: Vector2, dir: Vector2, length: float, half: float) -> void:
+	var color := ROUTE.lightened(0.45 * dark)  # 夜色會把顏色壓暗: 夜裡先調亮
+	var layers: Array[PackedVector2Array] = []
+	for inset: float in [-2.0, 0.0, 4.0]:
+		var side := dir.orthogonal() * (half - inset)
+		var a := from + dir * inset
+		var b := from + dir * maxf(length - inset, inset)
+		layers.append(PackedVector2Array([a + side, b + side, b - side, a - side]))
+	var box := Rect2(layers[0][0], Vector2.ZERO)
+	for p in layers[0]:
+		box = box.expand(p)
+	var y := floorf(box.position.y / 2.0) * 2.0
+	while y < box.end.y:
+		var o := across(layers[0], y + 1.0)
+		var m := across(layers[1], y + 1.0)
+		var i := across(layers[2], y + 1.0)
+		if m.y <= m.x:
+			m = Vector2(o.y, o.y)
+		if i.y <= i.x:
+			i = Vector2(m.y, m.y)
+		for part: Array in [[o.x, m.x, ROUTE_RIM], [m.x, i.x, color], [i.x, i.y, Color(color, 0.25)], [i.y, m.y, color], [m.y, o.y, ROUTE_RIM]]:
+			if part[1] > part[0]:
+				g.draw_rect(Rect2(part[0], y, part[1] - part[0], 2.0), part[2])
+		y += 2.0
+
+
+# 這一排在四邊形裡面從哪到哪 (對齊 2 單位的格子); 沒碰到就是空的
+static func across(quad: PackedVector2Array, y: float) -> Vector2:
+	var x0 := INF
+	var x1 := -INF
+	for n in 4:
+		var a := quad[n]
+		var b := quad[(n + 1) % 4]
+		if (a.y <= y) != (b.y <= y):
+			var x := lerpf(a.x, b.x, (y - a.y) / (b.y - a.y))
+			x0 = minf(x0, x)
+			x1 = maxf(x1, x)
+	return Vector2(roundf(x0 / 2.0), roundf(x1 / 2.0)) * 2.0 if x1 > x0 else Vector2.ZERO
+
+
+# 撞暈: 頭上三顆小星星慢慢繞
+static func dizzy(g: Game, at: Vector2) -> void:
+	for i in 3:
+		var a := now * 4.0 + TAU * i / 3.0
+		var p := ((at + Vector2(cos(a) * 26.0, sin(a) * 8.0)) / 2.0).round() * 2.0
+		for r: Rect2 in [Rect2(-6, -2, 12, 4), Rect2(-2, -6, 4, 12)]:
+			g.draw_rect(Rect2(p + r.position, r.size).grow(2.0), ROUTE_RIM)
+		for r: Rect2 in [Rect2(-6, -2, 12, 4), Rect2(-2, -6, 4, 12)]:
+			g.draw_rect(Rect2(p + r.position, r.size), GOLD)
 
 
 # 鑽地蟲在地下時的土堆; 一邊走一邊抖
@@ -195,6 +262,8 @@ static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
 	var p := e.pos
 	if e.kind == "竊食蟲" and e.loot > 0:
 		return p + (p - chased)
+	if e.rush > 0:  # 預告、衝、撞暈時一直朝著衝的方向
+		return p + e.rush_dir * 100.0
 	if (sim.down if who == 0 else sim.mates[who - 1].down) > 0.0:
 		return sim.beast
 	var far := p.distance_to(chased)

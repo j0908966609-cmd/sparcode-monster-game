@@ -65,6 +65,7 @@ static func world(g: Game) -> void:
 	var small := seen.grow(8.0)  # 養分、經驗、酸液: 半徑都不到 8
 	Items.crystals(g, now, seen)
 	g.fx.zones(g, now)  # 毒池
+	Units.routes(g)  # 角獸王要衝的路線: 畫在地上, 戰車和怪會蓋在上面
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
