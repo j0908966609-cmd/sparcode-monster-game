@@ -86,6 +86,7 @@ static func world(g: Game) -> void:
 	Wade.ripples(g, now)
 	Alive.flocks(g, now, seen, false)
 	Items.crystals(g, now, seen)
+	Items.falling()
 	Alive.camp(g)
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
@@ -586,14 +587,19 @@ static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, 
 const STUMP := {"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1}
 const TRUNK_UP := 20.0  # 圖的最下面往上多少是樹幹底 (圖底下還有樹根和影子)
 static var g_now: Game
+static var chopping := {}  # 砍到一半的樹 (倒下那一刻才演動畫, 早就倒的不演)
 
 
 static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	var k := Vector2i(at)
 	if g.sim.cut.get(k, 1.0) <= 0.0:
+		if chopping.erase(k):  # 剛剛砍倒
+			Items.fell(img, at, "樹")
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
 		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
 	stands[k] = Vector2(at.x, foot - TRUNK_UP)  # 記樹幹的位置 (不是整張圖的中間): 砍樹、撞到樹都看樹幹
+	if g.sim.cut.has(k):
+		chopping[k] = true
 	return [foot, at, img, Color.WHITE, TREE]
 
 

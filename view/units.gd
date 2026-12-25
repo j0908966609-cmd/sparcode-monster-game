@@ -495,19 +495,29 @@ static func hero(g: Game) -> void:
 	if sim.guard > 0.0 and calm:  # 減少閃光: 固定半透明
 		body.a = 0.5
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
+	var work := working(sim) if walk < 0.5 else []
+	var swing := Sprites.pick(Sprites.HERO_GATHER, sim.hero_kind) if not work.is_empty() else {}
 	if not img.is_empty():
+		if not swing.is_empty():
+			img = swing
 		var size := Sprites.dims(img)
 		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
 		var show := 1.0 - under / size.y
 		var steps: int = img.get("frames", 6) - 2  # 走路有幾格: 頭尾是站和倒地 (12/15 八格版 10 格: 走 1-8 格)
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
+		var left: bool = g.face_left
+		if not swing.is_empty():  # 站著敲東西: 揮斧頭 (前 6 格) 或十字鎬 (後 6 格); 邊走邊敲照舊走路
+			f = posmod(floori(now * 10.0), 6) + (0 if work[1] == "樹" else 6)
+			left = work[0].x < p.x
 		if Draw.Stage.live != null:
-			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), g.face_left, f, hop + Draw.Stage.Actor.deck(sim, p + Vector2(0, 16)), true, false, false, 0.0, show)
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), left, f, hop + Draw.Stage.Actor.deck(sim, p + Vector2(0, 16)), true, false, false, 0.0, show)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
-		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, HERO_RIM, 2.0, show, f)
-		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, body, false, show, f)
+		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, HERO_RIM, 2.0, show, f)
+		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, body, false, show, f)
 		g.draw_set_transform(Vector2.ZERO)
+		if not swing.is_empty() and f % 6 >= 2:  # 第 2 格敲到: 碎屑從工具那頭噴出來
+			Sprites.put(g, Sprites.pick(Sprites.CHIPS, "樹" if work[1] == "樹" else "石"), p + Vector2(-26.0 if left else 26.0, 4), left, Color.WHITE, false, 0, f % 6 - 2)
 		if under > 0.0:
 			Wade.line(g, p + Vector2(0, 16), 24.0)
 		if dark > LANTERN_DARK:
@@ -517,6 +527,17 @@ static func hero(g: Game) -> void:
 		color.a = body.a
 		g.draw_circle(p + Vector2(0, -hop), 15, color)
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)
+
+
+# 英雄正在敲什麼: [位置, "樹"／"石"／""(晶簇)], 沒有就是空的。範圍和 logic/gather.gd 一樣
+static func working(sim: Sim) -> Array:
+	for c in sim.crystals:
+		if sim.hero.distance_to(c.pos) < 46:
+			return [c.pos, c.get("kind", "")]
+	for k: Vector2i in sim.woods:
+		if sim.hero.distance_to(sim.woods[k]) < 46 and sim.cut.get(k, 1.0) > 0.0:
+			return [sim.woods[k], "樹"]
+	return []
 
 
 # 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。走路時跟著步伐輕輕晃

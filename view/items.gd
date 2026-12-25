@@ -44,6 +44,10 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 	for e in list:
 		if not e[1].is_empty() and Draw.Stage.live == null:
 			Sprites.cast(g, e[1], e[0].pos, false, Units.dark)
+	for e in hit:  # 上一幀還在敲、現在沒了: 剛敲倒
+		if e[0].hp <= 0.0:
+			fell(e[1], e[0].pos, e[0].kind)
+	hit = list.filter(func(e: Array) -> bool: return e[0].has("kind") and e[0].hp < D.CRYSTAL_HP)
 	for e in list:
 		var c: Dictionary = e[0]
 		var p: Vector2 = c.pos
@@ -53,6 +57,9 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			var raw: Dictionary = e[1]
 			if not raw.is_empty():
 				var spot := p + Vector2(0, 18) if Sprites.baked(raw) else p  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
+				var broken := Sprites.pick(Sprites.FELL, raw.sheet) if c.hp < D.CRYSTAL_HP else {}
+				if not broken.is_empty():  # 敲到一半: 掉葉子、有缺口
+					raw = broken.merged({"f": mini(2, int((1.0 - c.hp / D.CRYSTAL_HP) * 3.0))})
 				# 凱昀 12/23: 路邊可以砍的樹、可以敲的石頭也和人、怪照腳底排前後 (view/draw.gd depth); 血條和字等圖畫完再畫
 				Draw.tall["c%d,%d" % [roundi(p.x), roundi(p.y)]] = [e[2], spot, raw, Color.WHITE, marks.bind(g, c, p, kind)]
 				continue
@@ -77,6 +84,29 @@ static func marks(g: Game, c: Dictionary, p: Vector2, kind: String) -> void:
 	if kind != "" and close(g, p):  # 走近才寫字 (路邊裝飾已經畫淡了, 圖本身分得出來; 字只是告訴玩家敲了拿到什麼)
 		var label := "木頭" if kind == "樹" else "石頭"
 		UI.outlined(g, p + Vector2(-40, 44), label, UI.SMALL, Color("f4ecd8"), HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+# 剛敲倒的樹、石頭: 倒下 (碎掉) 的動畫加一把碎屑, 演完就不見。只管畫面
+const FALL_FPS := 9.0
+static var hit: Array = []  # 正在敲的樹、石頭 [那一筆, 圖]
+static var falls: Array = []  # [動畫, 位置, 樹或石, 開始的時間]
+
+
+static func fell(img: Dictionary, at: Vector2, kind: String) -> void:
+	falls.append([Sprites.pick(Sprites.FELL, img.get("sheet", "")), at, kind, Time.get_ticks_msec() / 1000.0])
+
+
+static func falling() -> void:  # 和樹一樣排前後、打光 (view/draw.gd depth)
+	var t := Time.get_ticks_msec() / 1000.0
+	falls = falls.filter(func(e: Array) -> bool: return t - e[3] < 6.0 / FALL_FPS)
+	for e in falls:
+		var f := floori((t - e[3]) * FALL_FPS)
+		var foot: float = e[1].y + 16.0
+		if f < 5 and not e[0].is_empty():  # 動畫的第 3～7 格 (前 3 格是還沒倒)
+			Draw.tall["f%s" % e[1]] = [foot, e[1], e[0].merged({"f": 3 + f}), Color.WHITE, Callable()]
+		var chips := Sprites.pick(Sprites.CHIPS, e[2])
+		if not chips.is_empty():
+			Draw.tall["p%s" % e[1]] = [foot + 1.0, e[1] + Vector2(0, 4), chips.merged({"f": f}), Color.WHITE, Callable()]
 
 
 # 12/15 試玩: 晶簇的光原本只是一個淡綠圓圈 -> 改成:

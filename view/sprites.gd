@@ -29,6 +29,14 @@ const SHEETS := {
 	"wagon5": "res://assets/beast/wagon_lv5.png",
 	# V2 像素素材 (art_drafts/codex_v2_2026-12-11, 來源見 docs/素材來源.md): 一張圖一個角色, 動畫格橫排, 原尺寸畫 (scale 1)
 	"v2_hero_hunter": "res://assets/v2/hero_hunter.png",
+	"v2_hero_hunter_gather": "res://assets/v2/hero_hunter_gather.png",
+	"v2_hero_warrior_gather": "res://assets/v2/hero_warrior_gather.png",
+	"v2_hero_warlock_gather": "res://assets/v2/hero_warlock_gather.png",
+	"v2_hero_engineer_gather": "res://assets/v2/hero_engineer_gather.png",
+	"v2_fx_wood_chips": "res://assets/v2/fx_wood_chips.png",
+	"v2_fx_stone_chips": "res://assets/v2/fx_stone_chips.png",
+	"v2_tree_pine_fall": "res://assets/v2/tree_pine_fall.png",
+	"v2_stone_node_break": "res://assets/v2/stone_node_break.png",
 	"v2_hero_warrior": "res://assets/v2/hero_warrior.png",
 	"v2_hero_warlock": "res://assets/v2/hero_warlock.png",
 	"v2_hero_engineer": "res://assets/v2/hero_engineer.png",
@@ -154,7 +162,7 @@ const SHEETS := {
 	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
 	"bet_totem": "res://assets/v2/corrupt_totem.png",  # D-056 提議中: 加碼的圖騰, 原圖放大 2 倍 (一格剛好 2×2), 不粗化
 	"v2_stump": "res://assets/v2/stump.png",
-	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (assets/v2/make_stumps.py)
+	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (Codex 生成)
 	"v2_stump_tree_tall": "res://assets/v2/stump_tree_tall.png",
 	"v2_stump_tree_s": "res://assets/v2/stump_tree_s.png",
 	"v2_stump_tree_m": "res://assets/v2/stump_tree_m.png",
@@ -335,6 +343,23 @@ const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
 	"鬥士": {"sheet": "v2_hero_warrior", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
 	"術士": {"sheet": "v2_hero_warlock", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
 	"工兵": {"sheet": "v2_hero_engineer", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
+}
+
+# 採集時的樣子 (Codex 生成, assets/v2/make_gather.py): 前 6 格砍樹、後 6 格挖石頭
+const HERO_GATHER := {
+	"獵人": {"sheet": "v2_hero_hunter_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"鬥士": {"sheet": "v2_hero_warrior_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"術士": {"sheet": "v2_hero_warlock_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"工兵": {"sheet": "v2_hero_engineer_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+}
+const CHIPS := {
+	"樹": {"sheet": "v2_fx_wood_chips", "frame": Vector2i(16, 16), "frames": 6, "scale": 2},
+	"石": {"sheet": "v2_fx_stone_chips", "frame": Vector2i(16, 16), "frames": 6, "scale": 2},
+}
+# 樹倒下、石頭碎掉 (位置和原本那張圖一樣): 原本的圖 -> 動畫。只有松樹和大石頭有, 其他的樹直接變樹樁
+const FELL := {
+	"v2_tree_pine": {"sheet": "v2_tree_pine_fall", "frame": Vector2i(96, 112), "frames": 8, "scale": 1, "offset": Vector2(0, -38)},
+	"v2_stone_node": {"sheet": "v2_stone_node_break", "frame": Vector2i(80, 64), "frames": 8, "scale": 1, "offset": Vector2(0, -12)},
 }
 
 const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96、128)
@@ -672,16 +697,16 @@ const ITEMS := {
 }
 
 # 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
-# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (寬和樹一樣, 樹幹在同一個 x; 大樹粗、小樹細)
+# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (Codex 畫的, 切面在圖中間; 腐化樹的樹幹偏左, 所以往左移)
 const STUMPS := {
-	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(64, 11), "scale": 1},
-	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(64, 14), "scale": 1},
-	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(64, 16), "scale": 1},
-	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(112, 28), "scale": 1},
-	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(144, 44), "scale": 1},
-	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(112, 36), "scale": 1},
-	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(80, 23), "scale": 1},
-	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(64, 22), "scale": 1},
+	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(64, 40), "scale": 1},
+	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(96, 56), "scale": 1},
+	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(80, 48), "scale": 1},
+	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(56, 36), "scale": 1},
+	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(48, 32), "scale": 1, "offset": Vector2(-16, 0)},
 }
 const TREES := {
 	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_l", "frame": Vector2i(144, 128), "scale": 1, "offset": Vector2(0, -46)}, {"sheet": "v2_tree_round", "frame": Vector2i(112, 128), "scale": 1, "offset": Vector2(0, -46)}],

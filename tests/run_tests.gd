@@ -609,7 +609,7 @@ func _initialize() -> void:
 	var Collide = load("res://logic/collide.gd")
 	var col := fresh()
 	col.woods.clear()
-	var col_trunk := col.hero + Vector2(40, 0)
+	var col_trunk := col.beast + Vector2(0, 400)  # 離戰車遠一點
 	col.woods[Vector2i(col_trunk)] = col_trunk
 	col.hero = col_trunk - Deck.FEET + Vector2(-30, 3)
 	for i in 4:
@@ -2215,7 +2215,7 @@ func check_sprites() -> void:
 		if image != null:
 			sizes[id] = image.get_size() / Sprites.CELL
 			pixels[id] = image.get_size()
-	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "塔": D.TOWERS, "進化塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
+	var names := {"英雄": D.HEROES, "敵人": D.ENEMIES, "採集": D.HEROES, "塔": D.TOWERS, "進化塔": D.TOWERS, "道具": D.PICKUP_WEIGHTS, "射擊": D.WEAPONS.merged(D.TOWERS)}
 	var decor := {}
 	for i in Sprites.DECOR.size():
 		decor[i] = Sprites.DECOR[i]
@@ -2230,7 +2230,7 @@ func check_sprites() -> void:
 			field["%s地標%d" % [m, i]] = Sprites.LANDMARKS[m][i]
 	for k in Sprites.RESOURCE_ICONS:
 		field[k] = Sprites.RESOURCE_ICONS[k]
-	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor, "野外": field}
+	var tables := {"英雄": Sprites.HEROES, "敵人": Sprites.ENEMIES, "塔": Sprites.TOWERS, "道具": Sprites.PICKUPS, "物件": Sprites.ITEMS, "進化塔": Sprites.TOWERS_EVO, "養分包": {"養分包": Sprites.NUTRIENT_PACK}, "射擊": Sprites.SHOTS, "人物": Sprites.PEOPLE, "裝飾": decor, "野外": field, "採集": Sprites.HERO_GATHER, "碎屑": Sprites.CHIPS, "倒下": Sprites.FELL, "樹樁": Sprites.STUMPS}
 	for group in tables:
 		for id in tables[group]:
 			var img: Dictionary = tables[group][id]
@@ -2793,9 +2793,9 @@ func party_fair_tests() -> void:
 	s.weapons = {}
 	s.mates[0].weapons = {}
 	s.mates[0].hero = s.beast + Vector2(-900, 0)
-	s.hero = s.beast + Vector2(500, 0)
+	s.hero = s.beast + Vector2(500, 180)  # 在貨台 (CART_BODY) 外面
 	s.down = 4.0
-	var walker := add(s, "爬行者", s.beast + Vector2(520, 0))
+	var walker := add(s, "爬行者", s.beast + Vector2(520, 180))
 	walker.awake = true
 	for i in 20:
 		s.move_enemies(0.05)
