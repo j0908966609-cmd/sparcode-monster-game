@@ -1839,6 +1839,7 @@ func _initialize() -> void:
 	rush_tests()
 	early_tests()
 	parts_tests()
+	settled_tests()
 	check_same_as_before()
 	print("failed: ", failed)
 	quit(1 if failed else 0)
@@ -5890,3 +5891,24 @@ func parts_tests() -> void:
 	s.hero = s.beast + Vector2(190, 0)
 	Parts.run(s, 0.1)
 	check(s.gems[0] == s.beast + Vector2(200, 0), "磁鐵貨箱: 英雄正在吸的不搶")
+
+
+# D-068 提議中: 剛出城有農田和房子, 越遠越少; 走路線時只有遺跡那一站有城池
+func settled_tests() -> void:
+	var Draw := load("res://view/draw.gd")
+	var Sprites := load("res://view/sprites.gd")
+	var count := func(from: int, to: int) -> int:
+		return range(from, to).filter(func(cx: int) -> bool: return Draw.building_at(cx, 75.0) != Vector2.INF).size()
+	Draw.style = ""
+	check(count.call(3, 60) == 0 and count.call(-20, 1) > 10, "離王城遠的路旁沒有房子, 剛出城有")
+	Draw.style = "遺跡"
+	check(count.call(3, 60) > 35, "遺跡那一站, 再遠也有城池的廢墟")
+	Draw.style = ""
+	check(Draw.settled(0.0) == 1.0 and Draw.settled(Sprites.FARM_END) == 0.0 and Draw.settled(1000.0) > Draw.settled(3000.0), "越往外農田越少")
+	var s := fresh()
+	check(Draw.style_of(s) == "", "不走路線: 沒有城池")
+	s.route = [{"layer": 0, "slot": 0, "map": s.map, "kind": "遺跡", "next": []}]
+	s.node = 0
+	check(Draw.style_of(s) == "遺跡", "走到遺跡那一站")
+	for sheet: String in Sprites.FARM_HOUSES + Sprites.FARM_THINGS + Sprites.CITY_HOUSES + Sprites.CITY_WALLS:
+		check(Sprites.LANDMARKS[Sprites.MIX_MAP].any(func(e: Dictionary) -> bool: return e.sheet == sheet), "農田、城池用的圖在地標裡找得到: " + sheet)

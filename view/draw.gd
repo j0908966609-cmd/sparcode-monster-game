@@ -672,12 +672,13 @@ static func decor(g: Game, view: Rect2) -> void:
 			smalls = old[1]
 			bigs = old[2]
 			stands = old[3]
+			fields = old[4]
 			found = true
 			break
 	if not found:
 		place(g, area)
 		placed = placed.filter(func(old: Array) -> bool: return old[0] != key)
-		placed.append([key, smalls, bigs, stands])
+		placed.append([key, smalls, bigs, stands, fields])
 		if placed.size() > 4:
 			placed.pop_front()
 	for k: Vector2i in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
@@ -691,7 +692,9 @@ static func place(g: Game, view: Rect2) -> void:
 	smalls = []
 	bigs = []
 	stands = {}
+	fields = []
 	taken.clear()
+	style = style_of(g.sim)
 	Cliff.place(g, view)  # 2.5D 的岩壁先佔位置
 	for site in g.sim.sites:  # 樹、裝飾讓開神龕和破石像的圈 (D-058 提議中)
 		if Sprites.ODD_SITES.has(site.kind):
@@ -700,6 +703,8 @@ static func place(g: Game, view: Rect2) -> void:
 	var wild := Sprites.DECOR_BY_MAP.has(g.sim.map)  # 凱昀 12/13: 灰燼荒原、黑潮沼澤也和王國平原一樣分區、成片、有森林和草
 	if mix:
 		buildings(g, view.grow(200.0))
+		if style != "遺跡":
+			farms(g, view.grow(260.0))
 	landmarks(g, view.grow(160.0))
 	if wild:
 		forests(g, view.grow(240.0))
@@ -744,6 +749,9 @@ static func paint_decor(g: Game, view: Rect2) -> void:
 	var far_view := view.grow(240.0)
 	var low := smalls.filter(func(t: Array) -> bool: return near_view.has_point(t[1]))
 	var high := bigs.filter(func(t: Array) -> bool: return far_view.has_point(t[1]))
+	for f: Array in fields:
+		if far_view.intersects(f[1]):
+			g.draw_texture_rect(f[0], f[1], false, Ground.soil)
 	for t in low:
 		if t[4] != FLAT:
 			Sprites.cast(g, t[2], t[1], false, Units.dark)
@@ -828,6 +836,8 @@ static func landmarks(g: Game, view: Rect2) -> void:
 					continue
 				if building(entry):
 					continue
+			elif building(entry) and not g.sim.route.is_empty() and style != "遺跡":  # 別的地圖走路線時, 也是到遺跡那一站才有房子
+				continue
 			add(bigs, Sprites.pick({"d": entry}, "d"), at, LANDMARK_TINT)
 
 
@@ -835,9 +845,23 @@ static func building(entry: Dictionary) -> bool:
 	return String(entry.sheet).contains("ruin") or String(entry.sheet).contains("house")  # 房子也照建築的間隔放, 不會擠在一起
 
 
+# 這一段路是什麼樣子 (D-068 提議中): "遺跡" 有城池的廢墟, 其他的離王城越遠房子和田越少
+static var style := ""
+static var fields: Array = []  # 看得到的田: [圖, 範圍]
+
+
+static func style_of(s: Sim) -> String:
+	return "遺跡" if not s.route.is_empty() and s.route[s.node].kind == "遺跡" else ""
+
+
+# 離王城多近: 1 剛出城 ～ 0 沒有人住過的地方
+static func settled(x: float) -> float:
+	return clampf(1.0 - x / Sprites.FARM_END, 0.0, 1.0)
+
+
 # 王國平原的路邊第 cx 段有沒有建築 (V2 的廢墟): 每 BUILDING_GAP 最多一棟, 房子才不會擠在一起; 沒有回傳 INF
 # 森林每試一個點要問左中右三段, 每幀幾百次; 答案只看 cx、路和河在哪 -> 記下來, Ground 重記水的時候 (換地圖、路換了) 這裡也重記
-static var houses := {}  # Vector2(cx, 路) -> building_at 的答案
+static var houses := {}  # [cx, 路, style] -> building_at 的答案
 static var houses_gen := -1  # houses 是在 Ground.wet_gen 第幾次時記的
 
 
@@ -845,7 +869,7 @@ static func building_at(cx: int, road: float) -> Vector2:
 	if houses_gen != Ground.wet_gen or houses.size() > 4000:
 		houses.clear()
 		houses_gen = Ground.wet_gen
-	var key := Vector2(cx, road)
+	var key := [cx, road, style]
 	var at: Variant = houses.get(key)
 	if at == null:
 		at = house_at(cx, road)
@@ -855,28 +879,77 @@ static func building_at(cx: int, road: float) -> Vector2:
 
 static func house_at(cx: int, road: float) -> Vector2:
 	var h := absi(hash(Vector2i(cx, 41)))
-	if h % 100 >= Sprites.BUILDING_CHANCE:
+	if h % 100 >= (90.0 if style == "遺跡" else 110.0 * settled(cx * Sprites.BUILDING_GAP)):
 		return Vector2.INF
 	var side := 1.0 if h / 7 % 2 == 0 else -1.0
 	var at := Vector2((cx + 0.3 + 0.4 * float(h / 100 % 97) / 97.0) * Sprites.BUILDING_GAP, road + side * (240.0 + 70.0 * float(h / 9700 % 89) / 89.0)).round()
 	return Vector2.INF if Ground.in_water(at, 150.0) else at
 
 
-static var ruins: Array = []  # LANDMARKS 王國平原裡的建築 (第一次用到時挑出來)
+static func named(sheet: String) -> Dictionary:  # 王國平原的地標裡叫這個名字的那張
+	for entry: Dictionary in Sprites.LANDMARKS[Sprites.MIX_MAP]:
+		if entry.sheet == sheet:
+			return Sprites.pick({"d": entry}, "d")
+	return {}
 
 
 static func buildings(g: Game, view: Rect2) -> void:
-	if ruins.is_empty():
-		ruins = Sprites.LANDMARKS.get(Sprites.MIX_MAP, []).filter(building)
-		if ruins.is_empty():
-			return
+	var list := Sprites.CITY_HOUSES if style == "遺跡" else Sprites.FARM_HOUSES
+	if style == "遺跡":  # 一段城牆從主屋往右伸很長: 主屋還在畫面外時就要放
+		view = view.grow_individual(1300.0, 0.0, 700.0, 0.0)
 	var road := g.sim.beast.y + 75.0
 	for cx in range(floori(view.position.x / Sprites.BUILDING_GAP), ceili(view.end.x / Sprites.BUILDING_GAP)):
 		var at := building_at(cx, road)
 		if at == Vector2.INF:
 			continue
 		var h := absi(hash(Vector2i(cx, 43)))
-		add(bigs, Sprites.pick({"d": ruins[h % ruins.size()]}, "d"), at, LANDMARK_TINT)
+		add(bigs, named(list[h % list.size()]), at, LANDMARK_TINT)
+		if style != "遺跡":
+			continue
+		for i in 14:  # 城池: 路的兩旁各一排倒掉的城牆、柱子, 對面隔幾步還有一間, 看得出以前是一條街
+			var k := absi(hash(Vector2i(cx * 17 + i, 47)))
+			var far := i % 2 == 1
+			var p := Vector2(at.x - 480.0 + i * 95.0 + k % 40, at.y + 10.0 + k / 40 % 40)
+			if far:
+				p.y = road * 2.0 - at.y + 30.0 + k / 40 % 40
+			if i != 9 and k / 7 % 4 == 0 or Ground.in_water(p, 60.0):
+				continue
+			var what: String = list[(h + 1) % list.size()] if i == 9 else Sprites.CITY_WALLS[k / 11 % Sprites.CITY_WALLS.size()]
+			add(bigs, named(what), p.round(), LANDMARK_TINT)
+
+
+# 廢棄的農田: 路的上下每 FARM_GAP 最多一塊, 旁邊一兩樣農具。越遠越少
+static func farms(g: Game, view: Rect2) -> void:
+	var road := g.sim.beast.y + 75.0
+	for cx in range(floori(view.position.x / Sprites.FARM_GAP), ceili(view.end.x / Sprites.FARM_GAP)):
+		for side in [-1, 1]:
+			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 59)))
+			if h % 100 >= 75.0 * settled(cx * Sprites.FARM_GAP):
+				continue
+			var tex := Sprites.sheet("farm_%d" % (h / 100 % 3))
+			if tex == null:
+				return
+			var size := tex.get_size() * 2.0
+			var mid := Vector2((cx + 0.4 + 0.2 * float(h / 300 % 97) / 97.0) * Sprites.FARM_GAP, road + side * (150.0 + size.y / 2.0 + h / 29100 % 60))
+			var r := Rect2(((mid - size / 2.0) / 2.0).round() * 2.0, size)
+			if not room(r) or range(9).any(func(i: int) -> bool: return Ground.in_water(r.position + r.size * Vector2(i % 3, i / 3) / 2.0, 30.0)):
+				continue
+			for i in 2:  # 農具放在田邊, 先放才佔得到位置
+				var k := absi(hash(Vector2i(h, i)))
+				var spot_at := Vector2(r.position.x + 40.0 + (size.x - 80.0) * float(k % 89) / 89.0, r.position.y - 4.0) if i == 0 else Vector2(r.end.x + 34.0, r.position.y + 60.0 + k % 70)
+				add(bigs, named(Sprites.FARM_THINGS[k % Sprites.FARM_THINGS.size()]), spot_at.round(), LANDMARK_TINT)
+			for row in int(size.y / Sprites.FARM_ROW):  # 枯稻一株一株立在田埂上, 有的整段都沒了
+				for col in int(size.x / 26.0):
+					var c := absi(hash(Vector2i(h + row * 41, col)))
+					if c % 100 > 62 or absi(hash(Vector2i(h + row / 2, col / 4))) % 100 > 62:
+						continue
+					var crop: Dictionary = Sprites.pick({"d": Sprites.FARM_CROPS[0 if c / 100 % 5 < 3 else 1]}, "d")
+					var root := (r.position + Vector2(24.0 + col * 26.0 + c / 700 % 9, 10.0 + row * Sprites.FARM_ROW)).round()
+					if not crop.is_empty() and root.x < r.end.x - 24.0:
+						root.y -= Sprites.foot(crop, root) - root.y  # 根對在田埂上
+						smalls.append([Sprites.foot(crop, root), root, crop, Color.WHITE, ITEM])
+			take(r)
+			fields.append([tex, r])
 
 
 # 王國平原的森林: 路的上下每 FOREST_GAP 一段, 有一半會長一片 (幾棵到十來棵擠在一起), 有的只是一棵;
@@ -953,7 +1026,7 @@ static func grove(id: int, h: int, count: int, center: Vector2, road: float, kin
 	if groves_gen != Ground.wet_gen or groves.size() > 400:
 		groves.clear()
 		groves_gen = Ground.wet_gen
-	var key := "%d_%d_%d" % [id, road, kinds.hash()]  # 換地圖 (樹的種類不同) 不會拿到上一張的
+	var key := "%d_%d_%d_%s" % [id, road, kinds.hash(), style]  # 換地圖 (樹的種類不同) 不會拿到上一張的
 	if groves.has(key):
 		return groves[key]
 	var out := []
