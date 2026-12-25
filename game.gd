@@ -16,6 +16,7 @@ const Cinema := preload("res://view/cinema.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
+const Calendar := preload("res://logic/calendar.gd")
 const Works := preload("res://logic/works.gd")
 const Parts := preload("res://logic/parts.gd")
 const Menu := preload("res://view/menu.gd")
@@ -90,7 +91,7 @@ const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}, "endless": false}  # endless: 無盡模式開關 (提議中); wood、stone、build: D-025 提議中; codex: 圖鑑
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}, "endless": false, "clock": Calendar.START}  # clock: 王城的日期和時間 (logic/calendar.gd, 提議中); endless: 無盡模式開關 (提議中); wood、stone、build: D-025 提議中; codex: 圖鑑
 const HITSTOP := {"elite": 0.08, "boss": 0.3, "down": 0.12}  # 打擊感: 精英死、頭目死、英雄倒下時遊戲放慢幾幀 (秒)
 const HITSTOP_SPEED := 0.1  # 放慢時遊戲時間走多快
 var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面震動」也一起關
@@ -350,6 +351,7 @@ func load_progress() -> void:
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
 		progress.map = map_name if D.MAPS.has(map_name) and Meta.has_map(progress, map_name) else D.MAP
 		progress.endless = cfg.get_value("meta", "endless", false) == true
+		progress.clock = Calendar.clean(cfg.get_value("meta", "clock", Calendar.START))
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		progress.achieved = cfg.get_value("meta", "achieved", [])
 		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
@@ -455,6 +457,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "best", progress.best)
 	cfg.set_value("meta", "maps", progress.maps)
 	cfg.set_value("meta", "endless", progress.get("endless", false))
+	cfg.set_value("meta", "clock", progress.get("clock", Calendar.START))
 	Achieve.note(progress)  # 局外買東西、解鎖英雄也可能做到成就; 成就上線前的舊存檔第一次存檔時補上 (都不寫在結算畫面)
 	cfg.set_value("meta", "achieved", progress.achieved)
 	cfg.set_value("meta", "records", progress.get("records", []))
@@ -649,6 +652,7 @@ func _process(delta: float) -> void:
 		var good: bool = sim.state == "won"
 		play("win" if good else "lose")
 		progress.runs += 1
+		progress.clock = Calendar.returned(Calendar.clean(progress.get("clock")), sim.day)
 		for n in sim.rescued:  # D-018 提議中: 這局救到的人住進收容所
 			if not progress.rescued.has(n):
 				progress.rescued.append(n)

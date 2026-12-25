@@ -1,6 +1,7 @@
 extends SceneTree
 # 無頭測試: godot --headless --path . -s tests/run_tests.gd
 
+const Calendar := preload("res://logic/calendar.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
 const D := preload("res://data.gd")
@@ -1805,6 +1806,7 @@ func _initialize() -> void:
 	check_sprites()
 	check_weather()
 	check_town_hub()
+	check_calendar()
 	check_town_life()
 	check_cheat()
 	check_english()
@@ -3288,6 +3290,23 @@ func check_town_hub() -> void:
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
 
 
+# 王城的日期、天色、四季 (logic/calendar.gd)
+func check_calendar() -> void:
+	var C := Calendar
+	check(C.day(C.START) == 1 and C.season(C.START) == 0 and C.part(C.START) == "傍晚", "王城: 新存檔從春季第 1 天傍晚開始")
+	check(C.season(9.99) == 0 and C.season(10.0) == 1 and C.season(39.9) == 3 and C.season(40.0) == 0, "王城: 每 10 天換一季, 四季輪完再從春天來")
+	var back := C.returned(C.START, 5)
+	check(C.day(back) == 6 and C.part(back) == "傍晚" and C.day(C.returned(3.9, 0)) == 5, "王城: 出征撐了幾天, 日期就過幾天, 回來是傍晚")
+	var smooth := true
+	for k in 2400:
+		var now := C.light(k / 2400.0)
+		smooth = smooth and now[2] >= 0.0 and now[2] <= 1.0 and absf(C.dark((k + 1) / 2400.0) - C.dark(k / 2400.0)) < 0.02
+	check(smooth and C.dark(0.0) == 1.0 and C.dark(0.5) == 0.0, "王城: 天色慢慢換, 不會突然變")
+	for junk: Variant in [null, "x", -1.0, NAN, INF, 1e9, []]:
+		check(C.clean(junk) == C.START, "王城: 存檔裡壞掉的日期從第 1 天開始 (%s)" % [junk])
+	check(C.clean(12) == 12.0 and C.clean(12.25) == 12.25, "王城: 好的日期照舊")
+
+
 # 王城的居民、水、水車: 路線一點一點對著真的圖查 (不是只對自己寫的範圍)
 func check_town_life() -> void:
 	var L = load("res://view/town_life.gd")
@@ -3319,13 +3338,15 @@ func check_town_life() -> void:
 				turned += int(wheel.get_pixel(x, y) != wheel.get_pixel(x + 90, y))
 	check(steady and turned > 60, "水車: 每一格的外框一樣大, 輻條真的有轉 (%d 個像素換了)" % turned)
 	for day: String in L.DAYS:
-		var whole: float = L.legs(day)[0]
+		var plan: Array = L.whole_day(day)
+		var slept := 0
 		var last := {}
 		var earth := 0
 		var steps := 0
 		var bad := ""
-		for k in int(whole * 10.0) + 1:
-			var one: Dictionary = L.at(day, 0, k * 0.1)
+		for k in int(Calendar.DAY_SECONDS * 10.0) + 1:  # 一整天: 出門、上工、晚上、回家
+			var one: Dictionary = L.at(day, k * 0.1)
+			slept += int(one.hidden and (one.pos == L.HOMES[L.SHIFTS[day][2]]))
 			var feet := Vector2i(one.pos)
 			if not last.is_empty() and one.pos.distance_to(last.pos) > 3.0:
 				bad += "跳位 %s->%s；" % [last.pos, one.pos]
@@ -3352,6 +3373,9 @@ func check_town_life() -> void:
 						held = held and (one.climbing or house.get_pixelv(in_pic).a > 0.0)
 				if not held:
 					bad += "屋頂上踩空 %s；" % one.pos
+		check(plan[1][-2][0] < Calendar.DAY_SECONDS - 40.0 and slept > 400, "王城居民「%s」會回家睡覺 (%.0f 秒)" % [day, slept * 0.1])
+		var hour := 4.0 if day != "守城門" else 12.0  # 守城門的值夜班, 白天睡
+		check(L.at(day, hour * Calendar.DAY_SECONDS / 24.0).hidden or day in ["推石車", "敲石頭"], "王城居民「%s」%d 點在睡覺" % [day, hour])
 		check(bad == "", "王城居民「%s」的路線: %s" % [day, bad.left(200)])
 		check(steps == 0 or earth >= steps * 0.7, "王城居民「%s」走在路上, 不是草上 (%d／%d)" % [day, earth, steps])
 	var nine := ["國民", "遊民", "士兵", "國民", "遊民", "士兵", "國民", "遊民", "士兵"]
@@ -3361,7 +3385,7 @@ func check_town_life() -> void:
 	check(once.call(bare) and once.call(full), "王城居民: 九個人各做各的 %s %s" % [bare, full])
 	check(bare.all(func(day: String) -> bool: return not day in ["鋸木頭", "劈柴", "搬木頭", "敲石頭", "推石車"]), "王城居民: 還沒蓋的地方沒有人去工作 %s" % [bare])
 	check(full.slice(0, 3) == ["鋸木頭", "敲石頭", "推石車"], "王城居民: 工人做自己的工作 %s" % [full])
-	check(L.at("去城堡", 1, 3.0, true) == L.at("去城堡", 1, 40.0, true) and L.birds(3.0, true) == L.birds(40.0, true), "王城: 減少閃光時人和鳥都不動")
+	check(L.at("去城堡", 120.0, true) == L.at("去城堡", 140.0, true) and L.birds(3.0, true) == L.birds(40.0, true), "王城: 減少閃光時人和鳥都不動")
 
 
 # 特效的像素圓和環: 每一格只畫一次 (半透明疊兩次會變深), 最外圈離真正的範圍不超過一格; 爆炸、毒池的圖大小和檔名一致

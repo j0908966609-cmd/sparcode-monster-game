@@ -5,12 +5,26 @@ extends CanvasLayer
 const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
+const Calendar := preload("res://logic/calendar.gd")
+const SHADER := preload("res://view/town.gdshader")
 const Sprites := preload("res://view/sprites.gd")
 const Life := preload("res://view/town_life.gd")  # 居民、鳥、煙、水的位置和時間
 const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
 	"酒館": [Rect2(160, 245, 9, 8), Rect2(152, 265, 7, 7), Rect2(171, 264, 9, 9)],
 	"收容所": [Rect2(216, 208, 7, 9), Rect2(298, 193, 6, 8)],
 }
+const COTTAGE_WINDOWS := [[Rect2(324, 167, 2, 5)], [Rect2(415, 172, 2, 4), Rect2(425, 172, 2, 4)], [Rect2(356, 179, 2, 5), Rect2(368, 178, 3, 5)], [Rect2(382, 192, 3, 6), Rect2(398, 193, 3, 4)]]  # 村子的窗, 順序同 Life.COTTAGES
+const LIT := 1.0  # 加在透明度上的記號 (view/town.gdshader): 自己發光, 晚上不變暗
+const PLAIN := 2.0  # 不受季節影響
+const GRADES := {  # 傍晚的圖乘多少、顏色淡多少、太陽月亮照在邊緣的顏色和多亮、光從左 (-1) 還是右 (1) 來、兩邊差多少、霧、雲影
+	"dawn": [Vector3(0.90, 0.90, 1.06), 0.22, Color(1.0, 0.82, 0.70, 0.55), 1.0, 0.14, 0.5, 0.0],
+	"day": [Vector3(1.07, 1.15, 1.27), 0.0, Color(1.0, 0.98, 0.90, 0.35), 0.0, 0.0, 0.0, 0.30],
+	"dusk": [Vector3.ONE, 0.0, Color(1.0, 0.72, 0.40, 0.45), -1.0, 0.10, 0.0, 0.0],
+	"night": [Vector3(0.34, 0.43, 0.72), 0.45, Color(0.62, 0.74, 1.0, 0.60), 1.0, 0.10, 0.0, 0.0],
+}
+const DRIFT := [  # 春夏秋冬飄的東西: [幾片, 往下多快, 往旁邊多快, 顏色]
+	[10, 9.0, 7.0, [Color("eebcc4"), Color("f5dcdc")]], [0, 1.0, 0.0, [Color.WHITE]], [16, 13.0, 11.0, [Color("c9772c"), Color("a84f28"), Color("d9a13c")]], [70, 15.0, 4.0, [Color("eef1f5"), Color("cfd6e2")]],
+]
 const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKERS_MAX := 9
@@ -29,7 +43,10 @@ const GROUNDS := {  # 沒有點到任何圖時也算點到它: 城門的拱門�
 }
 
 var g: Node
+var sky := Control.new()  # 天空 (在 scene 後面, 不受 town.gdshader 影響)
 var scene := Control.new()
+var date := Label.new()
+var _paint := ShaderMaterial.new()
 var info := Label.new()  # 保留 game/menu/tests 使用的介面；現在位於底列。
 var selected_id := "城門"
 var hovered_id := ""
@@ -74,6 +91,11 @@ func _ready() -> void:
 	scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scene.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	scene.theme = UI.theme()
+	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.draw.connect(paint_sky)
+	add_child(sky)
+	_paint.shader = SHADER
 	scene.draw.connect(paint)
 	scene.resized.connect(_layout)
 	add_child(scene)
@@ -86,6 +108,12 @@ func _ready() -> void:
 	_label(title, "王城", UI.HUGE, UI.GOLD)
 	_label(lore, "失落的王國：派英雄跟著戰車出征，救回國民，重建王城。", UI.SMALL, UI.INK)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label(date, "", UI.TEXT, UI.BRIGHT)
+	date.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for label: Label in [title, lore, date]:  # 白天的天空很亮, 字要有深色的邊
+		label.add_theme_constant_override("outline_size", 6)
+		label.add_theme_color_override("font_outline_color", Color("17131f"))
+	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	title.resized.connect(_layout)  # 切換語言時標題變寬
 	lore.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.96), UI.BRONZE, 8.0))
@@ -146,7 +174,9 @@ func _layout() -> void:
 	var s := _viewport_size()
 	title.position = Vector2(24, 14)
 	lore.position = Vector2(maxf(124.0, title.position.x + title.size.x + 16.0), 31)  # 英文的標題比較長, 說明往後排
-	lore.size = Vector2(maxf(100.0, s.x - lore.position.x - 26.0), 40)
+	lore.size = Vector2(maxf(100.0, s.x - lore.position.x - 340.0), 40)
+	date.position = Vector2(s.x - 324.0, 22)
+	date.size = Vector2(300, 40)
 	var bh := 50.0
 	bar.position = Vector2(0, s.y - bh)
 	bar.size = Vector2(s.x, bh)
@@ -539,6 +569,11 @@ func _process(delta: float) -> void:
 		_stick_directions.clear()
 		return
 	_time += delta
+	var before := floori(clock() * 24.0)
+	g.progress.clock = clock() + delta / Calendar.DAY_SECONDS
+	if floori(clock() * 24.0) != before:  # 王城每過一小時存一次, 直接關掉遊戲也記得日期
+		g.save_progress()
+	date.text = "%s季　第 %d 天　%s" % [Calendar.SEASONS[Calendar.season(clock())], Calendar.day(clock()), Calendar.part(clock())]
 	if _menu_visible():
 		info.visible = false
 		upgrade_panel.visible = false
@@ -557,14 +592,78 @@ func _process(delta: float) -> void:
 	if _last_art != art() or _last_progress != _progress_stamp():
 		_last_art = art()
 		refresh()
+	sky.queue_redraw()
 	scene.queue_redraw()
 
 
+func clock() -> float:
+	return g.progress.get("clock", Calendar.START)
+
+
+# 天空: 四張同一片雲、不同顏色的圖, 慢慢換過去
+func paint_sky() -> void:
+	sky.draw_rect(Rect2(Vector2.ZERO, _viewport_size()), Color("17131f"))
+	if not art():
+		return
+	var now := Calendar.light(clock())
+	for k in 2:
+		if now[0] == now[1] and k == 1 or k == 1 and now[2] <= 0.0:
+			break
+		var pic := _texture("hub_backdrop" if now[k] == "dusk" else "hub_sky_" + now[k])
+		if pic != null:
+			var size := Vector2(640, 150)
+			sky.draw_texture_rect_region(pic, Rect2(hub_origin(), size * hub_scale()), Rect2(Vector2.ZERO, size), Color(1, 1, 1, 1.0 if k == 0 else now[2]))
+
+
+# 這一刻的光: 顏色、季節、哪些燈亮著
+func _light() -> void:
+	scene.material = _paint if art() else null
+	var now := Calendar.light(clock())
+	var a: Array = GRADES[now[0]]
+	var b: Array = GRADES[now[1]]
+	_paint.set_shader_parameter("origin", hub_origin())
+	_paint.set_shader_parameter("zoom", hub_scale())
+	_paint.set_shader_parameter("gain", (a[0] as Vector3).lerp(b[0], now[2]))
+	_paint.set_shader_parameter("fade", lerpf(a[1], b[1], now[2]))
+	_paint.set_shader_parameter("beam", (a[2] as Color).lerp(b[2], now[2]))
+	_paint.set_shader_parameter("beam_side", Vector2(roundf(lerpf(a[3], b[3], now[2])), -1.0))
+	_paint.set_shader_parameter("slant", lerpf(a[4] * absf(a[3]), b[4] * absf(b[3]), now[2]) if a[3] == b[3] or a[3] * b[3] == 0.0 else absf(1.0 - 2.0 * now[2]) * (a[4] if now[2] < 0.5 else b[4]))
+	_paint.set_shader_parameter("mist", lerpf(a[5], b[5], now[2]))
+	_paint.set_shader_parameter("shade", lerpf(a[6], b[6], now[2]))
+	_paint.set_shader_parameter("drift", _beat() * 1.5)
+	_paint.set_shader_parameter("dark", Calendar.dark(clock()))
+	_paint.set_shader_parameter("season", Calendar.season(clock()))
+	var lamps := PackedVector4Array([Vector4(292, 356, 46, 1.0 if forge() else 0.3), Vector4(98, 296, 34, 0.75), Vector4(516, 132, 30, 0.6)])  # 爐子、城門、城堡門口
+	if lit():
+		lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95), Vector4(282, 262, 26, 0.6)])  # 酒館的窗、門口、攤子
+		if not shut("收容所"):
+			lamps.append_array([Vector4(220, 216, 24, 0.7), Vector4(300, 200, 24, 0.7)])
+		for i in COTTAGE_WINDOWS.size():
+			if _lived_in(i):
+				lamps.append(Vector4(COTTAGE_WINDOWS[i][0].position.x + 2.0, COTTAGE_WINDOWS[i][0].position.y + 8.0, 22, 0.7))
+	_paint.set_shader_parameter("lamp_count", lamps.size())
+	lamps.resize(16)
+	_paint.set_shader_parameter("lamps", lamps)
+
+
+func lit() -> bool:  # 窗裡有沒有點燈: 傍晚點, 睡覺前熄
+	var h := Calendar.hour(clock())
+	return h >= 16.0 and h < 23.2 or h >= 5.0 and h < 7.0
+
+
+func forge() -> bool:  # 鐵匠在打鐵
+	var h := Calendar.hour(clock())
+	return h >= 6.5 and h < 18.5
+
+
+func _lived_in(i: int) -> bool:
+	return int(g.progress.get("citizens", 0)) >= (i + 1) * 2
+
+
 func paint() -> void:
-	var s := _viewport_size()
+	_light()
 	var whole := Rect2(hub_origin(), NATIVE_SIZE * hub_scale())
-	scene.draw_rect(Rect2(Vector2.ZERO, s), Color("17131f"))
-	var backdrop := _texture("hub_backdrop") if art() else null
+	var backdrop := _texture("hub_land") if art() else null
 	if backdrop != null:
 		scene.draw_texture_rect(backdrop, whole, false)
 	else:
@@ -574,8 +673,10 @@ func paint() -> void:
 	if art():
 		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176))
 		for i in Life.COTTAGES.size():
-			if int(g.progress.get("citizens", 0)) >= (i + 1) * 2:
+			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
+				for pane: Rect2 in COTTAGE_WINDOWS[i] if lit() else []:
+					scene.draw_rect(Rect2(native_to_screen(pane.position), pane.size * hub_scale()), Color(0.95, 0.66, 0.28, LIT + 0.9))
 		for i in range(1, FLAGS.size()):
 			_flag(i)
 		folk = _folk()
@@ -593,15 +694,27 @@ func paint() -> void:
 			if id == highlight:
 				var edge := _rim(name)
 				if edge != null:
-					scene.draw_texture_rect(edge, dest.grow(hub_scale()), false)
+					scene.draw_texture_rect(edge, dest.grow(hub_scale()), false, Color(1, 1, 1, LIT + 1.0))
 		else:
 			_fallback_building(entry, dest, id == highlight)
 		if art() and not shut(id):
 			_ambience(entry)
 		_walkers(folk, k + 1)
-	for bird: Array in Life.birds(_time, _calm()) if art() else []:
+	for bird: Array in Life.birds(_time, _calm()) if art() and Calendar.dark(clock()) < 0.5 else []:
 		var cell := Vector2(7, 7) if bird[1] == "hub_bird_perch" else Vector2(7, 6) if bird[1] == "hub_bird_small" else Vector2(13, 10)
 		_strip(bird[1], bird[2], cell, (bird[0] - cell / 2.0).round(), bird[3])
+	if art():
+		_drift()
+
+
+# 飄的東西: 春天花瓣、秋天落葉、冬天雪。每片自己的快慢和路線 (減少閃光時不動)
+func _drift() -> void:
+	var kind: Array = DRIFT[Calendar.season(clock())]
+	for i: int in kind[0]:
+		var seed := fposmod(float(i) * 0.61803, 1.0)
+		var t := _beat() * (0.7 + 0.6 * fposmod(seed * 7.3, 1.0)) + seed * 400.0
+		var p := Vector2(fposmod(seed * 9173.0 + t * kind[2] + 6.0 * sin(t * 0.8 + seed * 30.0), 640.0), fposmod(seed * 5381.0 + t * kind[1], 372.0))
+		scene.draw_rect(Rect2(native_to_screen(p.floor()), Vector2(2.0 if i % 4 == 0 else 1.0, 1.0) * hub_scale()), Color(kind[3][i % kind[3].size()], PLAIN + 0.9))
 
 
 func _calm() -> bool:
@@ -622,6 +735,7 @@ func _strip(name: String, frame: int, cell: Vector2, at: Vector2, flip := false,
 	var dest := Rect2(native_to_screen(at), cell * hub_scale())
 	if flip:
 		dest.size.x = -dest.size.x  # 負的寬 = 左右翻面, 位置不變
+	tint.a += PLAIN
 	scene.draw_texture_rect_region(texture, dest, Rect2(Vector2(frame % across, frame / across) * cell, cell), tint)
 
 
@@ -673,8 +787,11 @@ func _ambience(entry: Dictionary) -> void:
 	var id := str(entry.id)
 	for k in WINDOWS.get(id, []).size():
 		var pane: Rect2 = WINDOWS[id][k]
+		if not lit():  # 圖上的窗畫成亮的, 白天和睡覺後蓋暗
+			scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(0.11, 0.12, 0.17, PLAIN + 0.78))
+			continue
 		var glow := 0.10 + 0.08 * sin(_beat() * 1.7 + float(k) * 2.1 + float(int(entry.nav)))
-		scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(1.0, 0.72, 0.30, glow))
+		scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(1.0, 0.72, 0.30, LIT + glow))
 	if id == "鐵匠鋪":
 		_hearth()
 	elif id == "城門":
@@ -695,10 +812,11 @@ func _ambience(entry: Dictionary) -> void:
 # 爐膛裡的火: 疊在原圖的火上, 一格一格的火舌每秒換 8 次高度 (減少閃光時不動)
 func _hearth() -> void:
 	var beat := 0.0 if g.settings.get("calm", false) else floorf(_time * 8.0)
+	var big := 1.0 if forge() else 0.45  # 收工後剩一點炭火
 	for layer: Array in [[Color("e0701c"), 1.0], [Color("f7a52e"), 0.72], [Color("ffe07a"), 0.42]]:
 		for i in 6:
-			var tall := (6.0 + 5.0 * sin(float(i) * 0.63) + 3.0 * absf(sin(beat * 2.4 + float(i) * 1.9))) * float(layer[1])
-			scene.draw_rect(Rect2(native_to_screen(HEARTH + Vector2(i * 2.0, -roundf(tall))), Vector2(2.0, roundf(tall)) * hub_scale()), layer[0])
+			var tall := (6.0 + 5.0 * sin(float(i) * 0.63) + 3.0 * absf(sin(beat * 2.4 + float(i) * 1.9))) * float(layer[1]) * big
+			scene.draw_rect(Rect2(native_to_screen(HEARTH + Vector2(i * 2.0, -roundf(tall))), Vector2(2.0, roundf(tall)) * hub_scale()), Color(layer[0], LIT + 1.0))
 
 
 # 旗子: 一直條一直條上下錯開, 離旗桿越遠擺越大
@@ -745,7 +863,7 @@ func _folk() -> Array:
 	var days: Array = _crew[1]
 	var out: Array = []
 	for i in names.size():
-		var one := Life.at(days[i], i, _time, _calm())
+		var one := Life.at(days[i], fposmod(clock(), 1.0) * Calendar.DAY_SECONDS, _calm())
 		if one.hidden:
 			continue
 		one.row = Life.ROLES.get(names[i], 0) + (1 if names[i] == "國民" and i % 2 == 1 else 0)

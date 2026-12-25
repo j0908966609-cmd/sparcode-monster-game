@@ -1,7 +1,9 @@
 extends RefCounted
 # 王城裡的居民、鳥、煙、水 (view/town.gd 畫)。全部是「第幾秒 -> 在哪裡、做什麼」的算式, 不用記狀態。
+# 居民照王城的時鐘過日子 (logic/calendar.gd): 起床、走去上工、做幾輪 DAYS 的工作、晚上去坐坐、回家睡覺。
 # 座標是底圖的原生像素 (640×400), 對著 assets/town_hub 的圖一點一點量的: 換底圖要重量。圖由 assets/town_hub/make_life.py 產生。
 
+const Calendar := preload("res://logic/calendar.gd")
 const SIZES := [15, 13, 11, 9, 7]  # 五種身高各有一張圖 (hub_folk0～4): 遠的人換小張的, 不縮放, 像素才一樣大
 const SIZE_FROM := [265.0, 222.0, 196.0, 172.0, 0.0]  # 站在 y 多低的地方用哪一張
 const ROLES := {"國民": 0, "遊民": 2, "士兵": 3, "獵戶": 4, "藥師": 5, "老兵": 6, "農夫": 7, "礦工": 8, "工匠": 9, "伐木工": 10, "採石工": 11}  # 圖上第幾排 (第 1 排是換了衣服的國民)
@@ -178,6 +180,22 @@ const DAYS := {
 		{"at": Vector2(396, 340), "go": "barrow", "do": "stand", "sec": 6.0, "face": -1},  # 戰車工坊門口
 	]},
 }
+const HOMES := {"酒館": Vector2(206, 291), "村子": Vector2(316, 181), "收容所": Vector2(251, 232), "城堡": Vector2(514, 139), "鐵匠鋪": Vector2(287, 356), "城牆": Vector2(131, 215)}  # 睡在哪 (走到門口就進屋看不見)
+const SHIFTS := {  # 每份工作: [幾點上工, 幾點下工 (做完手上那一輪才走), 睡在哪, 下工後去哪 (沒有 = 直接回家), 幾點離開]
+	"打鐵": [7.0, 17.0, "鐵匠鋪"], "掃煙囪": [9.0, 16.0, "酒館", "酒館門口", 22.0], "修屋瓦": [8.0, 16.0, "收容所"],
+	"擺攤": [8.0, 17.5, "村子"], "打水": [6.5, 15.0, "酒館", "井邊", 20.0], "巡牆": [6.0, 18.5, "城牆"],
+	"守城門": [18.0, 30.0, "酒館"], "去城堡": [8.0, 17.0, "城堡"], "獵人回城": [6.0, 18.0, "酒館"], "送藥草": [8.0, 17.0, "村子"],
+	"種菜": [6.0, 16.5, "村子"], "喝酒": [14.0, 23.0, "酒館"], "聊天": [12.0, 21.5, "酒館"],
+	"鋸木頭": [7.0, 16.0, "村子", "廣場", 20.0], "劈柴": [7.0, 16.0, "村子", "工棚", 19.5], "搬木頭": [7.0, 16.5, "酒館"],
+	"敲石頭": [8.0, 15.5, "村子"], "推石車": [8.0, 16.0, "酒館"],
+}
+const EVENINGS := {"酒館門口": [Vector2(194, 300), "talk", 1], "井邊": [Vector2(330, 272), "talk", 1], "廣場": [Vector2(318, 274), "sit", 1], "工棚": [Vector2(356, 260), "drink", 1]}
+const ROADS := [  # DAYS 沒走過、上下班要走的路
+	[Vector2(396, 340), Vector2(412, 338), Vector2(430, 328), Vector2(455, 319), Vector2(478, 310), Vector2(492, 296), Vector2(499, 280), Vector2(504, 268), Vector2(494, 260), Vector2(472, 250), Vector2(452, 252), Vector2(436, 249)],  # 石橋那條
+	[Vector2(287, 364), Vector2(287, 356)], [Vector2(303, 256), Vector2(307, 258)], [Vector2(291, 256), Vector2(303, 256)], [Vector2(194, 300), Vector2(196, 299)],
+	[Vector2(251, 232), Vector2(264, 234)], [Vector2(300, 272), Vector2(318, 274), Vector2(330, 272), Vector2(338, 272)], [Vector2(338, 272), Vector2(356, 260)],
+]
+const LINK := 14.0  # 兩條路的點離這麼近就算接在一起
 const WANTS := {  # 誰先挑哪份工作; 都被挑走就照上面的順序拿剩下的
 	"國民": ["掃煙囪", "擺攤", "打鐵"], "遊民": ["打水", "喝酒", "搬木頭"], "士兵": ["巡牆", "去城堡", "守城門"],
 	"獵戶": ["獵人回城"], "藥師": ["送藥草"], "老兵": ["守城門", "巡牆"], "農夫": ["種菜", "擺攤"], "工匠": ["打鐵", "修屋瓦", "鋸木頭"],
@@ -204,6 +222,88 @@ const COTTAGES := [Vector2(343, 146), Vector2(424, 158), Vector2(352, 159), Vect
 const PERCHES := [Vector2(238, 291), Vector2(330, 234), Vector2(106, 208), Vector2(287, 170)]  # 鳥停的地方: 鐵匠鋪屋脊、水井頂、城門垛口、大屋屋脊
 
 static var _legs := {}  # 工作 -> [一輪幾秒, 每一段]
+static var _whole := {}  # 工作 -> [起床是幾秒, 一整天的每一段]
+static var _map: AStar2D
+static var _spots := {}  # [哪一點, 在城牆上還是地面] -> 路網的第幾點
+static var _ways := {}  # 路網: Vector2i(從哪點, 到哪點) -> [走法, 在哪, 前面擋著什麼]
+
+
+# 路網: 把每份工作走過的路接起來, 上下班沿著走
+static func _roads() -> void:
+	_map = AStar2D.new()
+	var open := {}  # 在地面上的點 (屋頂和牆上的不能抄近路)
+	var node := func(p: Vector2, on: String) -> int:
+		var key := [p, on]
+		if not _spots.has(key):
+			_spots[key] = _spots.size()
+			_map.add_point(_spots[key], p)
+			if on == "":
+				open[_spots[key]] = p
+		return _spots[key]
+	for day: String in DAYS:
+		for leg: Array in legs(day)[1]:
+			if leg[8] > 0.0 and leg[3] != "climb":  # 梯子只有屋頂上的人用
+				var a: int = node.call(leg[1], leg[4])
+				var b: int = node.call(leg[2], leg[4])
+				_map.connect_points(a, b)
+				var way := ["march" if leg[3] == "march" else "walk", leg[4], leg[7]]
+				_ways[Vector2i(a, b)] = way
+				_ways[Vector2i(b, a)] = way
+	for road: Array in ROADS:
+		for k in road.size() - 1:
+			_map.connect_points(node.call(road[k], ""), node.call(road[k + 1], ""))
+	for a: int in open:
+		for b: int in open:
+			if a < b and open[a].distance_to(open[b]) <= LINK:
+				_map.connect_points(a, b)
+
+
+# 從 a 走到 b 的每一段 (格式同 legs), 從第 clock 秒開始
+static func walk(a: Vector2, b: Vector2, clock: float, on := "") -> Array:
+	if _map == null:
+		_roads()
+	var out: Array = []
+	var ids := _map.get_id_path(_spots.get([a, on], -1), _spots.get([b, on], -1))
+	for k in ids.size() - 1:
+		var from := _map.get_point_position(ids[k])
+		var to := _map.get_point_position(ids[k + 1])
+		var way: Array = _ways.get(Vector2i(ids[k], ids[k + 1]), ["walk", "", "hub_stall" if from.y == 256.0 and to.y == 256.0 else ""])
+		var far := from.distance_to(to)
+		clock += far / (11.0 * float(SIZES[size_of(DEPTH.get(way[1], (from.y + to.y) / 2.0))]) / SIZES[0])
+		out.append([clock, from, to, way[0], way[1], 1 if to.x >= from.x else -1, false, way[2], far])
+	return out
+
+
+# 一整天: [起床是半夜過後幾秒, 每一段 (時間從起床算)]。最後一段是在家睡覺, 睡到隔天起床
+static func whole_day(day: String) -> Array:
+	if _whole.has(day):
+		return _whole[day]
+	var hour := Calendar.DAY_SECONDS / 24.0
+	var shift: Array = SHIFTS[day]
+	var on := "城牆" if shift[2] == "城牆" else ""
+	var home: Vector2 = HOMES[shift[2]]
+	var round_trip := legs(day)
+	var post: Vector2 = round_trip[1][0][1]
+	var out := walk(home, post, 0.0, on)
+	var clock: float = out[-1][0] if not out.is_empty() else 0.0
+	var wake: float = shift[0] * hour - clock
+	for k in maxi(1, roundi((shift[1] - shift[0]) * hour / round_trip[0])):
+		for leg: Array in round_trip[1]:
+			var one := leg.duplicate()
+			one[0] += clock
+			out.append(one)
+		clock += round_trip[0]
+	var at_now := post
+	if shift.size() > 3:
+		var spot: Array = EVENINGS[shift[3]]
+		out.append_array(walk(at_now, spot[0], clock))
+		clock = maxf(out[-1][0] + 5.0, shift[4] * hour - wake)
+		out.append([clock, spot[0], spot[0], spot[1], "", spot[2], false, "", -1.0])
+		at_now = spot[0]
+	out.append_array(walk(at_now, home, clock, on))
+	out.append([Calendar.DAY_SECONDS, home, home, "stand", on, 1, true, "", -1.0])
+	_whole[day] = [wake, out]
+	return _whole[day]
 
 
 # 一輪走完的每一段: [幾秒結束, 起點, 終點, 動作, 在哪, 面向, 看不見, 前面擋著什麼, 這一段走多長 (-1 = 站著做事)]
@@ -270,12 +370,11 @@ static func assign(names: Array, built: Dictionary) -> Array:
 	return out
 
 
-# 第 i 個人做 day 這份工作, 現在在哪。calm (減少閃光): 站在自己的崗位上不動
-static func at(day: String, i: int, time: float, calm := false) -> Dictionary:
-	var plan := legs(day)
-	var clock := fposmod(time + float(i) * 0.618 * float(plan[0]), float(plan[0]))  # 每個人從一天的不同時候開始
-	if calm:
-		clock = 0.0
+# 做 day 這份工作的人現在在哪。time: 王城的半夜過後幾秒 (一天 Calendar.DAY_SECONDS 秒)。calm (減少閃光): 醒著就站在自己的崗位上不動
+static func at(day: String, time: float, calm := false) -> Dictionary:
+	var plan := whole_day(day)
+	var clock := fposmod(time - plan[0], Calendar.DAY_SECONDS)
+	if calm and clock < plan[1][-2][0]:
 		for leg: Array in plan[1]:
 			if leg[8] < 0.0 and not leg[6]:
 				clock = leg[0] - 0.01
