@@ -15,6 +15,7 @@ const Beast := preload("res://view/beast.gd")
 const Items := preload("res://view/items.gd")
 const Weather := preload("res://view/weather.gd")
 const Stage := preload("res://view/stage.gd")
+const Cliff := preload("res://view/cliff.gd")
 const Enemies := preload("res://logic/enemies.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
 const ENEMY_COLORS := {"竊食蟲": Color("8a8a96"), "爆囊蟲": Color("6ab04a"), "鐵殼蟲": Color("4a6a4a"), "爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
@@ -88,6 +89,7 @@ static func world(g: Game) -> void:
 			if not fire.is_empty() and Night.dark_now > 0.0:
 				g.stage.flame(Vector2(t[1].x, t[0] - fire[0]), 40.0, FLAME)
 				g.stage.lamp(Vector2(t[1].x, t[0] + 2.0), fire[0], fire[1], fire[2], FLAME)
+		Cliff.show(g)
 	g.fx.zones(g, now)  # 毒池
 	behind_wagon(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
@@ -551,6 +553,7 @@ static func decor(g: Game, view: Rect2) -> void:
 	smalls.clear()
 	bigs.clear()
 	taken.clear()
+	Cliff.place(g, view)  # 2.5D 的岩壁先佔位置
 	var mix := g.sim.map == Sprites.MIX_MAP
 	var wild := Sprites.DECOR_BY_MAP.has(g.sim.map)  # 凱昀 12/13: 灰燼荒原、黑潮沼澤也和王國平原一樣分區、成片、有森林和草
 	if mix:
