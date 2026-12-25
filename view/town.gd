@@ -19,7 +19,7 @@ const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
 	"酒館": [Rect2(160, 245, 9, 8), Rect2(152, 265, 7, 7), Rect2(171, 264, 9, 9)],
 	"收容所": [Rect2(216, 208, 7, 9), Rect2(298, 193, 6, 8)],
 }
-const HEARTH := Vector2(267, 344)  # 鐵匠鋪爐膛裡火的左下角
+const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKER_SIZE := 0.42  # 32×48 的人物畫成原生 13×20 左右, 跟門差不多高 (近處)
 const WALKER_SPEED := 9.0  # 原生像素／秒
@@ -32,6 +32,10 @@ const BUILD_COLORS := {
 	"城門": Color("89715b"), "鐵匠鋪": Color("686271"), "酒館": Color("94694c"),
 	"收容所": Color("6f7956"), "戰車工坊": Color("8b6448"), "城牆": Color("73717b"),
 	"採石場": Color("8b8278"), "伐木場": Color("647350"),
+}
+
+const GROUNDS := {  # 沒有點到任何圖時也算點到它: 城門的拱門中間、還沒蓋東西的空地 (原生座標)
+	"城門": Rect2(71, 240, 34, 56), "伐木場": Rect2(430, 196, 145, 40), "採石場": Rect2(458, 330, 145, 36),
 }
 
 var g: Node
@@ -286,6 +290,9 @@ func hit_test(point: Vector2) -> String:
 		var pixel := Vector2i(int(uv.x * pixels.get_width()), int(uv.y * pixels.get_height()))
 		if pixel.x >= 0 and pixel.y >= 0 and pixel.x < pixels.get_width() and pixel.y < pixels.get_height() and pixels.get_pixelv(pixel).a > 0.0:
 			return str(entry.id)
+	for id: String in GROUNDS if art() else {}:
+		if GROUNDS[id].has_point(local):
+			return id
 	return ""
 
 
@@ -450,6 +457,11 @@ func _update_selection_label() -> void:
 	selection_label.text = id + ("　Lv%d" % level(id) if D.TOWN_BUILDS.has(id) else "") + ("（尚未開放）" if shut(id) else "")
 	selection_label.reset_size()
 	var rect := building_rect(id)
+	var pic := sprite_name(id)
+	if art() and _texture(pic) != null:  # 名字放在現在這一級的圖上面, 不是每一級共用的那個大框
+		var used := Rect2(_images[pic].get_used_rect())
+		var k := rect.size / Vector2(_images[pic].get_size())
+		rect = Rect2(rect.position + used.position * k, used.size * k)
 	var at := native_to_screen(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y))
 	var s := _viewport_size()
 	selection_label.position = Vector2(clampf(at.x - selection_label.size.x * 0.5, 12.0, maxf(12.0, s.x - selection_label.size.x - 12.0)), maxf(68.0, at.y - 38.0))

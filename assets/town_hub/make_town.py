@@ -46,6 +46,9 @@ SHAPES = {
  ('+', [(414,224),(419,221),(424,220),(450,222),(455,225),(457,228),(456,231),(446,234),(440,234),(414,228)]),
  ('+', [(433,202),(442,201),(443,198),(447,198),(448,200),(451,200),(452,197),(455,197),(456,199),(459,198),(459,195),(463,195),(464,198),(470,197),(471,194),(474,194),(475,196),(478,196),(478,193),(482,193),(483,195),(486,195),(486,228),(480,223),(465,226),(464,229),(458,229),(457,224),(440,222),(436,221),(437,206),(433,205)]),
 ],
+'post': [  # 伐木場 Lv1: 吊架右邊那根柱子 (原圖是鋸木棚的柱子), 不然吊架會被直直切斷
+ ('+', [(484,194),(490,194),(490,227),(484,227)]),
+],
 'mill': [  # 伐木場 Lv2: 鋸木棚
  ('+', [(483,196),(484,193),(506,177),(510,176),(556,178),(567,185),(579,194),(579,196),(573,197),(573,224),(567,226),(566,232),(560,236),(540,237),(536,234),(520,236),(500,234),(498,230),(484,227),(483,221),(485,220),(485,197)]),
 ],
@@ -70,6 +73,7 @@ SHAPES = {
 }
 
 FLAGS = [(43, 160, 65, 171), (474, 69, 488, 78), (526, 41, 542, 50), (564, 67, 579, 76)]  # 城門、城堡的旗子: 底圖上拿掉, view/town.gd 讓它飄
+POLES = [(473, 69, 475, 80), (525, 41, 527, 51), (563, 67, 565, 78)]  # 城堡的旗桿: 拿掉旗子時會一起不見, 從原圖貼回來
 BIRDS = [(146, 91, 162, 101), (160, 100, 174, 108)]
 
 # 採石場單張圖 (Lv2) 裡, 靠著十字鎬的那堆石塊的輪廓 (原圖的像素)
@@ -254,14 +258,18 @@ def dry_mill(native):
 def build():
     master, empty = unsmoke(source('hub_master_sunset')), source('hub_backdrop')
     lots = raster(master.shape, [p for n in ('wall', 'logs', 'mill', 'wheel', 'workshop', 'blocks', 'crane', 'pile') for p in SHAPES[n]])
-    lots |= box_mask(master.shape, FLAGS + BIRDS) | box_mask(master.shape, [(538, 230, 568, 242)])  # 水車底下的水花
+    lots |= box_mask(master.shape, FLAGS + BIRDS) | box_mask(master.shape, [(538, 230, 568, 242), (182, 172, 209, 182)])  # 水車底下的水花、收容所煙囪左邊的屋頂 (下面的 eave)
     base = small(blend(master, empty, ndimage.binary_dilation(lots, iterations=9)))
     full = small(master)
+    poles = box_mask((H, W), [(x0, y0, x1 - 1, y1 - 1) for x0, y0, x1, y1 in POLES])
+    base[poles] = full[poles]
     fixed = mask('gate', 'tavern', 'shelter', 'smith')
     flag = box_mask((H, W), FLAGS)
     cut = lambda *names: layer(full, mask(*names))
+    yy, xx = np.mgrid[0:H, 0:W]
+    eave = mask('shelter') & (xx < 209) & (yy < 182)  # 收容所煙囪左邊那段屋頂: 下半截在原圖被滿級的城牆擋住, 城牆還矮的時候會懸空, 所以跟著滿級的城牆出現
     out = {}
-    one = {'hub_gate': layer(full, mask('gate') & ~mask('tavern') & ~flag), 'hub_tavern': cut('tavern'), 'hub_smith': cut('smith'), 'hub_shelter': cut('shelter')}
+    one = {'hub_gate': layer(full, mask('gate') & ~mask('tavern') & ~flag), 'hub_tavern': cut('tavern'), 'hub_smith': cut('smith'), 'hub_shelter': layer(full, mask('shelter') & ~eave)}
     one['hub_shelter_shut'] = shut(one['hub_shelter'])
     town = mask('wall') & ~fixed
     yard = lambda lv: piece('hub_lumberyard_lv%d' % lv, 192, 120, 430, 129)
@@ -276,10 +284,10 @@ def build():
     pick = np.zeros((H, W, 4), np.uint8)
     pick[325:351, 534:580] = cv.cell(a, 46, 26, False)
     pick = layer(tone(pick[..., :3].astype(float)), pick[..., 3] > 0)
-    full_wall = layer(full, town)
+    full_wall = layer(full, town | eave)
     levels = {
         'hub_wall_lv': [wall(0, 0.62, town, full_wall), wall(1, 0.74, town), wall(2, 0.70, town, full_wall), full_wall],
-        'hub_lumberyard_lv': [yard(0), cut('logs'), over(cut('logs'), dry_mill(full)), cut('logs', 'mill', 'wheel')],
+        'hub_lumberyard_lv': [yard(0), cut('logs', 'post'), over(cut('logs'), dry_mill(full)), cut('logs', 'mill', 'wheel')],
         'hub_workshop_lv': [shop(0), shop(1), shop(2), cut('workshop'), shop(4)],
         'hub_quarry_lv': [rope, over(cut('blocks'), pick), cut('blocks', 'crane'), cut('blocks', 'crane', 'pile')],
     }
