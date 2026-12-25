@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Hero := preload("res://logic/hero.gd")
+const Deck := preload("res://logic/deck.gd")
 const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
@@ -72,6 +73,7 @@ var beast_hp := 0.0
 var beast_max := 0.0
 var stored := 0  # 巨獸身上的養分
 var slots := D.BASE_SLOTS  # 能蓋塔的格子數 (戰車等級, logic/meta.gd 的 wagon)
+var ride := 0.0  # 這一步戰車往前走了多少 (站在車上的人跟著走, logic/deck.gd)
 var wagon_lv := 0  # 戰車等級 (0 = Lv1): 塔位畫在哪、車身多長 (D.WAGON_SLOTS、D.WAGON_BODY)
 var beast_armor := 0.0  # 巨獸受到的傷害減幾成 (戰車等級)
 var rails := 0  # 這局加了幾次護欄 (logic/works.gd)
@@ -294,8 +296,9 @@ func step(delta: float, move: Vector2) -> void:
 	if paused():
 		return
 	tick_clock(delta)
-	if not night and rest <= 0.0:  # 休整時戰車停著
-		beast.x += D.BEAST_PACE * delta
+	ride = D.BEAST_PACE * delta if not night and rest <= 0.0 else 0.0  # 休整時戰車停著
+	if ride > 0.0:
+		beast.x += ride
 		Gather.grow_ahead(self)
 	Terrain.grow(self)
 	Terrain.burn(self, delta)
@@ -657,11 +660,11 @@ func swap(p: int) -> void:
 # 這隻怪這一步追誰 (0 = 1P)。只有真的會追隊友的才分給隊友, 打巨獸的都留在 1P 那群, 咬巨獸的嘴數上限才不會重複算
 func chaser(foe: Enemy) -> int:
 	var best := 0
-	var best_d := INF if down > 0.0 else foe.pos.distance_to(hero)
+	var best_d := INF if down > 0.0 or Deck.out_of_reach(self, hero, foe.kind) else foe.pos.distance_to(hero)
 	for p in range(1, party()):
 		var m: Dictionary = mates[p - 1]
 		var d: float = foe.pos.distance_to(m.hero)
-		if m.down <= 0.0 and d < best_d:
+		if m.down <= 0.0 and d < best_d and not Deck.out_of_reach(self, m.hero, foe.kind):
 			best = p
 			best_d = d
 	if best == 0:

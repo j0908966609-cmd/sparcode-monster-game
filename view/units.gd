@@ -5,6 +5,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
+const Deck := preload("res://logic/deck.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Enemies := preload("res://logic/enemies.gd")
@@ -202,7 +203,7 @@ static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
 	var p := e.pos
 	if e.kind == "竊食蟲" and e.loot > 0:
 		return p + (p - chased)
-	if (sim.down if who == 0 else sim.mates[who - 1].down) > 0.0:
+	if (sim.down if who == 0 else sim.mates[who - 1].down) > 0.0 or Deck.out_of_reach(sim, chased, e.kind):
 		return sim.beast
 	var far := p.distance_to(chased)
 	if sim.night:
