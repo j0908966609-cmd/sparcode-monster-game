@@ -1768,6 +1768,7 @@ func _initialize() -> void:
 	check_sprites()
 	check_weather()
 	check_town_hub()
+	check_town_life()
 	check_cheat()
 	check_english()
 	check_records()
@@ -3046,6 +3047,82 @@ func check_town_hub() -> void:
 		check(ids.has(id), "王城一覽: 沿用選單 " + id)
 	navs.sort()
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
+
+
+# 王城的居民、水、水車: 路線一點一點對著真的圖查 (不是只對自己寫的範圍)
+func check_town_life() -> void:
+	var L = load("res://view/town_life.gd")
+	var pic := func(name: String) -> Image: return Image.load_from_file(ProjectSettings.globalize_path("res://assets/town_hub/%s.png" % name))
+	for i in L.SIZES.size():
+		var cell := Vector2i(L.SIZES[i] * 2 + 8, L.SIZES[i] * 2 + 6)
+		check((pic.call("hub_folk%d" % i) as Image).get_size() == Vector2i(cell.x * L.FRAMES, cell.y * 12), "王城居民: 圖的格數和 town_life.gd 寫的一樣 (第 %d 種身高)" % i)
+	var ground: Image = pic.call("hub_backdrop")
+	var water: Image = pic.call("hub_water")
+	var steady := true
+	var bank := 0
+	for y in 224:
+		for x in 208:
+			var wet := water.get_pixel(x, y).a > 0.0
+			for f in 24:
+				steady = steady and (water.get_pixel(x + f % 6 * 208, y + f / 6 * 224).a > 0.0) == wet
+			var under := ground.get_pixel(420 + x, 176 + y)
+			if wet and under.b < under.r - 0.05:
+				bank += 1
+	check(steady and bank == 0, "王城的溪: 每一格只動水的像素, 不碰岸和石頭 (%d 格不是水)" % bank)
+	var wheel: Image = pic.call("hub_wheel")
+	var turned := 0
+	for y in range(12, 49):
+		for x in range(12, 36):  # 輪子正面 (底圖 542～566, 198～235)
+			if Vector2((x - 23.5) / 13.0, (y - 30.0) / 19.0).length() < 1.0:
+				for f in 8:
+					var cell := Vector2i(x + f % 4 * 90, y + f / 4 * 60)
+					steady = steady and wheel.get_pixelv(cell).a == 1.0
+				turned += int(wheel.get_pixel(x, y) != wheel.get_pixel(x + 90, y))
+	check(steady and turned > 60, "水車: 每一格的外框一樣大, 輻條真的有轉 (%d 個像素換了)" % turned)
+	for day: String in L.DAYS:
+		var whole: float = L.legs(day)[0]
+		var last := {}
+		var earth := 0
+		var steps := 0
+		var bad := ""
+		for k in int(whole * 10.0) + 1:
+			var one: Dictionary = L.at(day, 0, k * 0.1)
+			var feet := Vector2i(one.pos)
+			if not last.is_empty() and one.pos.distance_to(last.pos) > 3.0:
+				bad += "跳位 %s->%s；" % [last.pos, one.pos]
+			last = one
+			if one.hidden or one.on == "城牆":
+				continue
+			var hue := ground.get_pixelv(feet)
+			if one.on == "":
+				var bridge := Geometry2D.is_point_in_polygon(one.pos, L.BRIDGE)
+				var spot := feet - Vector2i(420, 176)
+				if not bridge and Rect2i(0, 0, 208, 224).has_point(spot) and water.get_pixelv(spot).a > 0.0:
+					bad += "踩在水上 %s；" % one.pos
+				steps += 1
+				earth += int(hue.r > hue.g * 1.16 or bridge or one.cover != "")  # 泥土、石板、木橋偏紅; 草地的紅綠差不多
+			else:
+				var ladder: Rect2 = L.LADDERS[one.on]
+				var held := ladder.has_point(one.pos)
+				for roof: Array in L.ROOFS[one.on]:
+					held = held or Geometry2D.is_point_in_polygon(one.pos, roof)
+				for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+					if entry.id == one.on:
+						var house: Image = pic.call(entry.prefix)
+						var in_pic := feet - Vector2i(entry.pos - Vector2(entry.size.x / 2.0, entry.size.y))
+						held = held and (one.climbing or house.get_pixelv(in_pic).a > 0.0)
+				if not held:
+					bad += "屋頂上踩空 %s；" % one.pos
+		check(bad == "", "王城居民「%s」的路線: %s" % [day, bad.left(200)])
+		check(steps == 0 or earth >= steps * 0.7, "王城居民「%s」走在路上, 不是草上 (%d／%d)" % [day, earth, steps])
+	var nine := ["國民", "遊民", "士兵", "國民", "遊民", "士兵", "國民", "遊民", "士兵"]
+	var bare: Array = L.assign(nine, {"收容所": 1})
+	var full: Array = L.assign(["伐木工", "採石工", "礦工"] + nine.slice(3), {"收容所": 1, "伐木場": 3, "採石場": 3})
+	var once := func(days: Array) -> bool: return days.all(func(day: String) -> bool: return days.count(day) == 1)
+	check(once.call(bare) and once.call(full), "王城居民: 九個人各做各的 %s %s" % [bare, full])
+	check(bare.all(func(day: String) -> bool: return not day in ["鋸木頭", "劈柴", "搬木頭", "敲石頭", "推石車"]), "王城居民: 還沒蓋的地方沒有人去工作 %s" % [bare])
+	check(full.slice(0, 3) == ["鋸木頭", "敲石頭", "推石車"], "王城居民: 工人做自己的工作 %s" % [full])
+	check(L.at("去城堡", 1, 3.0, true) == L.at("去城堡", 1, 40.0, true) and L.birds(3.0, true) == L.birds(40.0, true), "王城: 減少閃光時人和鳥都不動")
 
 
 # 特效的像素圓和環: 每一格只畫一次 (半透明疊兩次會變深), 最外圈離真正的範圍不超過一格; 爆炸、毒池的圖大小和檔名一致
