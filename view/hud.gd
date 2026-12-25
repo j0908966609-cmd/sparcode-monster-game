@@ -13,6 +13,7 @@ const Tips := preload("res://view/tips.gd")
 const Works := preload("res://logic/works.gd")
 const Towers := preload("res://logic/towers.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Camp := preload("res://view/camp.gd")
 const Weapons := preload("res://logic/weapons.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
@@ -68,6 +69,11 @@ static func overlay(g: Game) -> void:
 	var boss := sim.boss()
 	var low := sim.state == "play" and sim.beast_hp < sim.beast_max * LOW
 	Cinema.watch(g, now)
+	if Camp.stage != "":  # 選路前扎營: 戰鬥的資訊先收起來
+		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, Camp.black()))
+		if Camp.seated():
+			Cinema.draw(c, now)
+			return
 	Cinema.draw(c, now)  # 天黑、天亮、頭目出現的字卡和上下黑邊 (view/cinema.gd), 畫在面板底下
 
 	# 巨獸快倒了: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的血條)

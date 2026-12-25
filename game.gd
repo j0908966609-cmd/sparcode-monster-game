@@ -13,6 +13,7 @@ const Night := preload("res://view/night.gd")
 const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Camp := preload("res://view/camp.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
@@ -192,6 +193,7 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
+	Camp.stage = ""
 	var routed := route_on and Meta.has_route(progress)
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
@@ -255,11 +257,15 @@ func choose_route() -> void:
 func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 	if locked() or i < 0 or i >= sim.fork.size():
 		return
+	play("take")
+	main_menu.visible = false
+	Camp.leave(self, i)
+
+
+func set_out(i: int) -> void:  # 收好營地 (或沒有扎營), 真的走到下一站
 	sim.go(i)
 	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
-	play("take")
 	hold()
-	main_menu.visible = false
 
 
 func take_part(i: int) -> void:  # D-060 提議中: 車廂件選了第 i 個; 最後面那一個是「先不裝」
@@ -631,7 +637,7 @@ func _process(delta: float) -> void:
 		face_left = move.x < 0.0
 	if perf != null:
 		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
-	elif started and not main_menu.visible:
+	elif started and not main_menu.visible and Camp.stage == "":
 		var step := minf(delta, MAX_STEP)
 		if hitstop > 0.0:
 			hitstop -= delta
@@ -683,8 +689,7 @@ func _process(delta: float) -> void:
 		main_menu.visible = true
 		main_menu.show_parts()
 	elif started and not main_menu.visible and not sim.fork.is_empty():
-		main_menu.visible = true
-		main_menu.show_route()
+		Camp.tick(self)
 	for p in sim.party():
 		var now_offer := sim.offer(p)
 		if now_offer.is_empty():
@@ -830,6 +835,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif code == KEY_ESCAPE:
 			main_menu.back()
 		return
+	if Camp.stage != "":  # 扎營、收營的幾秒: 按任何鍵跳過
+		Camp.skip()
+		return
 	if town.visible:
 		if code == KEY_ESCAPE:
 			if town.panel_id != "":  # 建築的升級面板開著: Esc 先關面板 (鍵盤原本沒有別的鍵能關)
@@ -906,6 +914,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pad == null or not pad.pressed:
 		return
 	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
+	if where == "play" and Camp.stage != "":
+		Camp.skip()
+		return
 	if where == "play" and pad_player(pad.device) == 1:
 		mate_pad = true
 	if where == "play":  # 有升級選項在等: A B X 選、Y 重抽 (選完才能用這幾顆蓋塔); 凱昀 12/15 單人也是

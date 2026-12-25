@@ -607,7 +607,7 @@ static func hero(g: Game) -> void:
 		oval(g, p + Vector2(0, 16), 12.0 - hop * 0.6, 4.5 - hop * 0.2, Color(0, 0, 0, 0.16))
 	else:
 		oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
-	if sim.party() > 1:
+	if sim.party() > 1 and not Draw.Camp.seated():
 		feet_mark(g, p + Vector2(0, 16), who)
 	var hurt := sim.hero_hit > 0.15
 	var calm: bool = g.settings.calm

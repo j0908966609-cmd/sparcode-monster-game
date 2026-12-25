@@ -12,6 +12,7 @@ const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
 const Wade := preload("res://view/wade.gd")
 const Alive := preload("res://view/alive.gd")
+const Camp := preload("res://view/camp.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
@@ -126,7 +127,7 @@ static func world(g: Game) -> void:
 			g.fx.acid(g, b.pos)
 	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
 		g.sim.swap(who)
-		if g.sim.down <= 0.0:
+		if g.sim.down <= 0.0 and not Camp.seated():
 			bar(g, g.sim.hero + Vector2(0, -46), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
 			if g.sim.party() > 1:
 				UI.outlined(g, g.sim.hero + Vector2(-10, -54), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
@@ -162,7 +163,7 @@ static func embers(g: Game, at: Vector2, now: float, k: int) -> void:
 
 
 const FLAME := Color(1.0, 0.58, 0.25)
-const FIRES := {"torch": [], "v2_torch_stand": [36.0, 230.0, 0.95], "v2_campfire_lit": [22.0, 270.0, 1.0], "v2_brazier": [34.0, 230.0, 0.95], "v2_lantern_post": [30.0, 190.0, 0.8], "v2_candles": [14.0, 120.0, 0.7]}  # 野外自己有火的東西: 火離地多高、照多遠、多亮
+const FIRES := {"torch": [], "v2_torch_stand": [36.0, 230.0, 0.95], "v2_campfire_lit": [22.0, 270.0, 1.0], "camp_fire": [22.0, 270.0, 1.0], "v2_brazier": [34.0, 230.0, 0.95], "v2_lantern_post": [30.0, 190.0, 0.8], "v2_candles": [14.0, 120.0, 0.7]}  # 野外自己有火的東西: 火離地多高、照多遠、多亮
 static var camp := Vector2.INF  # 今晚在哪裡停車插火把
 
 
@@ -265,11 +266,12 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 	if Stage.live != null:  # 猛獁也是高東西: 走在牠前面的怪不能被牠蓋住
 		mark.call(g.stage.actor.beast_box())
 	var later := {}
-	for e in sim.enemies:
+	for e in [] if Camp.seated() else sim.enemies:  # 扎營時怪不在旁邊
 		if cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
 			later[e] = true
 			order.append([Units.feet_y(e), 1, e])
-	Units.enemies(g, seen, later)
+	if not Camp.seated():
+		Units.enemies(g, seen, later)
 	for who in sim.party():
 		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
 		order.append([at.y + HERO_FEET, 2, who])

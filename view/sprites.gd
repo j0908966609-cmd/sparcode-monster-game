@@ -193,6 +193,8 @@ const SHEETS := {
 	"v2_well": "res://assets/v2/well.png",
 	"v2_berry_basket": "res://assets/v2/berry_basket.png",
 	"v2_brazier": "res://assets/v2/brazier.png",
+	"camp_fire": "res://assets/camp/campfire.png",
+	"camp_tent": "res://assets/camp/tent.png",
 	"v2_campfire_lit": "res://assets/v2/campfire_lit.png",
 	"v2_candles": "res://assets/v2/candles.png",
 	"v2_gold_node": "res://assets/v2/gold_node.png",

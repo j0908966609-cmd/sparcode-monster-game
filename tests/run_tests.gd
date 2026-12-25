@@ -5550,6 +5550,14 @@ func route_tests() -> void:
 		check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "遠征路線: 換地圖後樹、石頭不泡在水裡")
 		for i in 20:
 			s.step(0.1, Vector2.ZERO)
+	var two := Sim.new()
+	two.reset(1)
+	two.add_mates(1)
+	two.mates[0].down = 3.0
+	var lain: Vector2 = two.mates[0].hero
+	var seats: Array[Vector2] = [Vector2(500, 700), Vector2(640, 700)]
+	two.gather_at(seats)
+	check(two.hero == seats[0] and two.mates[0].hero == lain, "扎營: 站著的人坐到營火旁, 倒下的人不動")
 	check(Route.is_boss(s.route, s.node) and s.day == D.NIGHTS_TO_WIN, "遠征路線: 走完 %d 個節點到最後一晚" % D.ROUTE_LAYERS)
 	s.dusk()
 	s.dawn()

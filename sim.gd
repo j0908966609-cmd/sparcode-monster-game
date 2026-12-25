@@ -563,6 +563,16 @@ func go(i: int) -> void:
 	site_next = beast.x + D.SITE_FIRST
 
 
+func gather_at(spots: Array[Vector2]) -> void:  # 選路前扎營 (view/camp.gd): 大家走到營火旁邊坐下; 倒下的人不動
+	if down <= 0.0:
+		hero = spots[0]
+		air = 0.0
+	for i in mates.size():
+		if mates[i].down <= 0.0:
+			mates[i].hero = spots[i + 1]
+			mates[i].air = 0.0
+
+
 func take_loot() -> void:  # 開箱畫面按「收下」
 	loot = []
 
