@@ -342,7 +342,7 @@ const TOWN_BUILDS := {
 const TOWN_HUB_LAYOUT := [
 	{"id": "城牆", "pos": Vector2(105, 286), "size": Vector2(210, 111), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
 	{"id": "收容所", "pos": Vector2(251, 231), "size": Vector2(120, 75), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
-	{"id": "伐木場", "pos": Vector2(518, 249), "size": Vector2(208, 74), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
+	{"id": "伐木場", "pos": Vector2(518, 249), "size": Vector2(208, 73), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
 	{"id": "城門", "pos": Vector2(81, 300), "size": Vector2(124, 143), "prefix": "hub_gate", "levels": 1, "page": "gate", "nav": 4},
 	{"id": "酒館", "pos": Vector2(187, 298), "size": Vector2(122, 79), "prefix": "hub_tavern", "levels": 1, "page": "shop", "nav": 1},
 	{"id": "戰車工坊", "pos": Vector2(396, 340), "size": Vector2(128, 104), "prefix": "hub_workshop_lv", "levels": 5, "page": "", "nav": 7},
