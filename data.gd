@@ -107,6 +107,12 @@ const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追
 const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
 const WAGON_STAIRS: Array[float] = [123.0, 97.0, 15.0, -17.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
 const CART_BODY := Rect2(250, 5, 290, 120)
+# D-063 提議中: 夜裡有人在車上時, 爬行者從前面的樓梯爬上來 (logic/climb.gd)
+const CLIMB_FROM_DAY := 2  # 第幾晚開始
+const CLIMBERS := 2  # 同時最多幾隻 (走向樓梯、在爬、在車上的都算); 四人多一隻
+const CLIMB_REACH := 220.0  # 離樓梯口這麼近的才會去爬
+const CLIMB_GAP := 30.0  # 前一隻爬上去這麼遠, 下一隻才踏上樓梯
+const CLIMB_DIZZY := 1.0  # 被踢下去暈幾秒
 const BEAST_BITE_GAP := 12.0  # 離車身邊緣多近咬得到
 const BEAST_BITERS := 6  # 同時最多幾隻怪咬得到巨獸 (沒有上限的話, 一大群貼上來幾秒就咬死, 巨獸血量和強化都沒差)
 const NIGHT_BITE_START := 0.15  # 第 1 晚怪咬巨獸的傷害倍率; 每天 +NIGHT_BITE_STEP 到 1 為止 (第一局不蓋塔也不該第一晚就輸)

@@ -15,6 +15,7 @@ const SaveDir := preload("res://logic/save_dir.gd")
 const Perf := preload("res://view/perf.gd")
 const Bot := preload("res://tests/bot.gd")
 const Deck := preload("res://logic/deck.gd")
+const Climb := preload("res://logic/climb.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
 var failed := 0
@@ -1789,6 +1790,7 @@ func _initialize() -> void:
 	crew_ice_tests()
 	tower_fire_tests()
 	deck_tests()
+	climb_tests()
 	trig_tests()
 	route_tests()
 	bet_tests()
@@ -3318,6 +3320,111 @@ func deck_tests() -> void:
 				check((n.hero_hp < hp) == (not up or kind != "爬行者"), "%s: 打不打得到人 (%.0f -> %.0f)" % [who, hp, n.hero_hp])
 				if up and kind == "爬行者":
 					check(n.beast_hp < cart, "%s: 改咬戰車" % who)
+
+
+# D-063 提議中: 夜裡爬行者從前面的樓梯爬上車。day 第幾晚, party 幾個人, foes 幾隻在樓梯口前面
+func climb_night(day: int, party: int, foes: int, lv := 0) -> Sim:
+	var s := fresh()
+	s.wagon_lv = lv
+	s.slots = D.WAGON_SLOTS[lv].size()
+	s.night = true
+	s.day = day
+	s.add_mates(party - 1)
+	s.hero = s.slot_pos(0)
+	for m in s.mates:
+		m.hero = s.slot_pos(0)
+	for i in foes:
+		add(s, "爬行者", s.beast + Vector2(D.WAGON_STAIRS[lv] - 40.0 + i * 16.0, 190.0), 1e6)
+	return s
+
+
+func climbers(s: Sim) -> int:
+	return s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.climb != Climb.NO).size()
+
+
+func climb_tests() -> void:
+	for lv in D.WAGON_BODY.size():
+		for party in [1, 2, 4]:
+			var s := climb_night(2, party, 6, lv)
+			var most := 0
+			var lost := false
+			var hp := s.hero_hp
+			var up_at := -1.0
+			for i in 160:
+				s.move_enemies(0.05)
+				most = maxi(most, climbers(s))
+				for e in s.enemies:
+					var p := e.pos + Deck.FEET - s.beast
+					lost = lost or e.climb >= Climb.STAIRS and not Deck.can_stand(s, p) or e.climb == Climb.NO and Deck.aboard(s, p) and D.WAGON_BODY[lv].has_point(e.pos - s.beast)
+					if e.climb == Climb.ON_DECK and up_at < 0.0:
+						up_at = i * 0.05
+			var hurt: bool = s.hero_hp < hp or s.mates.any(func(m: Dictionary) -> bool: return m.hero_hp < m.hero_max)
+			check(most == (3 if party == 4 else 2) and up_at > 2.0 and up_at < 5.0 and hurt and not lost, "爬樓梯: 戰車 Lv%d、%d 人, 最多 %d 隻在爬、%.1f 秒上車、咬得到人、沒有卡進車身" % [lv + 1, party, most, up_at])
+	for day in [1, 2]:  # 第 1 晚不爬; 沒人在車上不爬
+		for up in [true, false]:
+			var s := climb_night(day, 1, 5)
+			if not up:
+				s.hero = s.beast + Vector2(-600, 0)
+			var most := 0
+			var cart := s.beast_hp
+			for i in 80:
+				s.move_enemies(0.05)
+				most = maxi(most, climbers(s))
+			check((most > 0) == (day == 2 and up) and s.beast_hp < cart, "爬樓梯: 第 %d 晚, %s: %d 隻去爬, 其他的照舊咬車" % [day, "有人在車上" if up else "沒人在車上", most])
+	for party in [1, 2]:  # 站在樓梯頂: 一隻都上不來。多人時由 2P 守、1P 倒下
+		var s := climb_night(3, party, 5)
+		var top := s.beast + Vector2(D.WAGON_STAIRS[0], 30.0) - Deck.FEET
+		if party == 1:
+			s.hero = top
+		else:
+			s.mates[0].hero = top
+			s.down = 1e6
+		var kicks := 0
+		var dizzy := 0
+		var aboard := false
+		for i in 400:
+			s.move_enemies(0.05)
+			kicks += int(s.sounds.has("clank"))
+			s.sounds.clear()
+			for e in s.enemies:
+				aboard = aboard or e.climb == Climb.ON_DECK
+				if e.dizzy > 0.0:
+					dizzy += 1
+					aboard = aboard or Deck.block(s).has_point(e.pos + Deck.FEET - s.beast)
+		check(kicks >= 3 and dizzy > 20 and not aboard, "爬樓梯: %s站在樓梯頂, 20 秒踢下去 %d 次, 沒有一隻上得來, 都落在車外" % ["" if party == 1 else "2P ", kicks])
+	var two := climb_night(2, 2, 4)  # 只有 2P 在車上, 1P 在遠處: 咬的是 2P
+	two.hero = two.beast + Vector2(-700, 0)
+	var first := two.hero_hp
+	var second: float = two.mates[0].hero_hp
+	for i in 160:
+		two.move_enemies(0.05)
+	check(two.hero_hp == first and two.mates[0].hero_hp < second, "爬樓梯: 只有 2P 在車上就爬上去咬 2P")
+	var gone := climb_night(2, 1, 2)  # 爬上去以後人走了: 在車上咬車, 不會掉進車身
+	for i in 100:
+		gone.move_enemies(0.05)
+	gone.hero = gone.beast + Vector2(-700, 0)
+	var left := gone.beast_hp
+	gone.move_enemies(0.05)
+	check(climbers(gone) == 2 and gone.beast_hp < left, "爬樓梯: 車上沒人了, 已經上車的就地咬車")
+	var moving := climb_night(2, 1, 1)  # 天亮車開了: 爬到一半的跟著車走
+	while moving.enemies[0].climb != Climb.STAIRS:
+		moving.move_enemies(0.05)
+	moving.night = false
+	for i in 20:
+		moving.beast.x += 5.0
+		moving.hero.x += 5.0
+		moving.ride = 5.0
+		moving.move_enemies(0.05)
+	check(moving.enemies[0].climb == Climb.STAIRS and is_equal_approx(moving.enemies[0].pos.x - moving.beast.x, D.WAGON_STAIRS[0]), "爬樓梯: 車開動時爬到一半的跟著車走")
+	var shot := climb_night(2, 1, 2)  # 邊爬邊被打: 不會被推進車身
+	var inside := false
+	for i in 200:
+		for e in shot.enemies:
+			shot.hurt(e, 20.0, e.pos + Vector2(30 if i % 2 else -30, 25 if i % 3 else -25))
+		shot.move_enemies(0.05)
+		for e in shot.enemies:
+			inside = inside or e.climb >= Climb.STAIRS and not Deck.can_stand(shot, e.pos + Deck.FEET - shot.beast)
+	check(not inside, "爬樓梯: 被打退時留在樓梯或甲板上, 不會掉進車身")
 
 
 # 突變測試 (r5) 補的檢查: 每一條都對應一個「把規則改壞了, 原本的測試卻照樣通過」的改法

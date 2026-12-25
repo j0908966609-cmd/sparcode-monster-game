@@ -9,6 +9,7 @@ const Terrain := preload("res://logic/terrain.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Trig := preload("res://logic/trig.gd")
 const Towers := preload("res://logic/towers.gd")
+const Climb := preload("res://logic/climb.gd")
 
 
 static func is_boss(kind: String) -> bool:
@@ -207,10 +208,18 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 		e.flash = maxf(0.0, e.flash - delta)
 		e.slow = maxf(0.0, e.slow - delta)
 		if e.kb != Vector2.ZERO:
-			e.pos += e.kb * delta
+			if e.climb != 0:
+				Climb.shove(s, e, e.kb * delta)
+			else:
+				e.pos += e.kb * delta
 			e.kb = e.kb.move_toward(Vector2.ZERO, 1400 * delta)
 		if e.freeze > 0.0:  # 被沙漏停住: 什麼都不能做
 			e.freeze -= delta
+			continue
+		if e.climb != 0:  # 正在爬樓梯、在車上: 走路和咬人在 logic/climb.gd
+			continue
+		if e.dizzy > 0.0:  # 剛被踢下樓梯
+			e.dizzy -= delta
 			continue
 		if not s.night and not e.awake:
 			if e.pos.distance_to(s.hero) < D.DAY_AGGRO or e.pos.distance_to(s.beast) < D.DAY_AGGRO:
@@ -264,7 +273,7 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 				e.cd = D.SIEGE_EVERY
 				s.shots.append([e.pos, s.beast, "攻城蟲"])
 				Towers.spark(s, e.pos, D.FIRE_ROCK)
-				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
+				bite_beast(s, D.SIEGE_DAMAGE)
 			continue  # 站在遠處丟, 不靠近
 		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if kind == "飛蝠" or not muddy else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
 		if kind == "鑽地蟲" and burrowed(s, e):  # 先看是不是鑽地蟲再問: 其他的怪不用白白多呼叫一次
@@ -291,8 +300,13 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 				s.sounds.append("steal")
 		elif target == s.beast and e.pos.distance_to(body_point(s, e.pos, info.size, bite_body(s))) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 戰車身邊擠不下那麼多張嘴; 繞馬車的路上還咬不到
 			biting += 1
-			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
+			bite_beast(s, hit * delta)
 	return biting
+
+
+# 戰車被咬、被砸: 前幾晚比較輕, 白天更輕, 再扣掉護甲
+static func bite_beast(s: Sim, amount: float) -> void:
+	s.beast_hp -= amount * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 
 
 # 車身的每一塊 (相對巨獸位置): 這一級的戰車和車頭的馬車

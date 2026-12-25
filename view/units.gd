@@ -9,6 +9,7 @@ const Deck := preload("res://logic/deck.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Enemies := preload("res://logic/enemies.gd")
+const Climb := preload("res://logic/climb.gd")
 const Wade := preload("res://view/wade.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
@@ -236,6 +237,9 @@ static func mound(g: Game, p: Vector2, size: float, alpha: float) -> void:
 # 牠現在往哪裡去, 圖就朝哪邊。和 logic/enemies.gd move() 同一套規則 (那邊改了這裡要跟著改):
 # 夜晚「會追的種類」英雄夠近才追 (飛蝠看得比較遠), 白天醒著的怪不分種類打比較近的那個; 倒下的人不追; 偷到養分的竊食蟲往反方向逃
 static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
+	if e.climb >= Climb.STAIRS:  # 在樓梯上、車上: 朝車上離牠最近的人
+		var foe := Climb.prey(Climb.riders(sim), e.pos + Deck.FEET - sim.beast)
+		return sim.beast if foe.is_empty() else sim.beast + foe[1] - Deck.FEET
 	var who := sim.chaser(e) if sim.party() > 1 else 0  # 多人: 牠追的是哪一位, 就朝那一位
 	var chased: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
 	var p := e.pos
@@ -277,7 +281,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var w := pw
 	var h := px
 	var show := 1.0
-	var still := e.freeze > 0.0
+	var still := e.freeze > 0.0 or e.dizzy > 0.0
 	var step: float = walked_by(e.get_instance_id(), p, born * 97.0)[0] * 0.22 * l.pace
 	var lift := absf(sin(step)) * l.hop * scale  # 離地多高
 	var shade := size
@@ -347,6 +351,12 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		windup_ring(g, p + Vector2(0, px * 0.5), size, wind)
 	if still:
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
+	var high := 0.0  # 樓梯、甲板離地多高 (2.5D 的影子)
+	if e.climb >= Climb.STAIRS:
+		var up := Deck.rise(sim, p + Deck.FEET - sim.beast)
+		high = Draw.Stage.Actor.DECK * up
+		if e.climb == Climb.FALL:  # 被踢下去: 先彈起來一點再掉下去
+			lift = 18.0 * sin(PI * clampf(up * 2.0, 0.0, 1.0))
 	var age := now - born
 	var tint := Color.WHITE
 	var beat: float = img.get("frames", 4) / 4.0  # 12/15 八格版: 一輪走路走一樣遠、拍翅一樣快, 格數多一倍就換得快一倍
@@ -372,7 +382,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		var fly := kind == "飛蝠"  # 飛蝠: 圖不動 (打得到的位置就在圖上), 只有影子照飛得更高算, 離身體遠一點才看得出在飛
 		if not fly and under <= 0.0:
 			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
-		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift + (FLY_HIGH if fly else 0.0), false, false, false, 0.0, show)
+		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift + high + (FLY_HIGH if fly else 0.0), false, false, false, 0.0, show)
 	elif under <= 0.0:
 		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
@@ -390,7 +400,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var calm: bool = g.settings.calm
 	if e.flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
 		stamp(g, img, feet, w, h, flip, FLASH, true, show, f)
-	elif e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
+	elif e.slow > 0.0 or e.freeze > 0.0:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
 		stamp(g, img, feet, w, h, flip, ICE, true, show, f)
 	elif kind == "自爆蟲":
 		stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75 * fuse(sim, p, goal, l.size)), true, show, f)  # 快爆了: 越近越亮, 不閃
@@ -398,6 +408,10 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		stamp(g, img, feet, w, h, flip, FLASH_CALM, true, show, f)
 	if under > 0.0:
 		Wade.line(g, feet, size * 1.6)
+	if e.dizzy > 0.0 and not ghost:  # 暈了: 頭上三顆小星星慢慢繞
+		for i in 3:
+			var turn := now * 5.0 + TAU * i / 3.0
+			g.fx.px(g, (feet + Vector2(cos(turn) * 12.0, -h - 2.0 + sin(turn) * 4.0)).snapped(Vector2(2, 2)), 4.0, GOLD)
 	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
 		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
 		g.fx.dot(g, bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))

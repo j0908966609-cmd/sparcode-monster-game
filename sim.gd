@@ -5,6 +5,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Hero := preload("res://logic/hero.gd")
 const Deck := preload("res://logic/deck.gd")
+const Climb := preload("res://logic/climb.gd")
 const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
@@ -33,6 +34,8 @@ class Enemy:
 	var slow_mul := 1.0  # 減速時的速度倍率
 	var iced := false  # 現在的減速是不是冰霜塔凍的 (D-053 提議中: 砲塔炸到會冰碎)
 	var freeze := 0.0  # 被沙漏停住的剩餘秒數 (不動、不咬、不吐)
+	var climb := 0  # D-063 提議中: 爬樓梯爬到哪了 (logic/climb.gd 的 enum)
+	var dizzy := 0.0  # 被踢下樓梯, 還要暈幾秒
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
 	var bound := false  # 破石像叫醒的 (D-058 提議中): 精英死掉不掉寶箱, 全部打完才由石像掉一個
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)
@@ -678,8 +681,9 @@ func chaser(foe: Enemy) -> int:
 
 # 怪依「追誰」分群, 每群把那位玩家換進來跑一次移動
 func move_enemies(delta: float) -> void:
+	var bitten := Climb.run(self, delta)  # 已經有幾隻在咬戰車
 	if party() == 1:
-		Enemies.move(self, delta)
+		Enemies.move(self, delta, bitten)
 		return
 	var groups: Array = []
 	for p in party():
@@ -689,7 +693,7 @@ func move_enemies(delta: float) -> void:
 	var kept: Array[Enemy] = []
 	herd = enemies
 	var waiting := enemies.size()  # 還沒輪到的那幾群有幾隻
-	var bitten := 0  # 前面幾群已經有幾隻在咬戰車: 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
+	# bitten: 前面幾群已經有幾隻在咬戰車, 接著算。各群各算的話, 這一步被擊退到別群的怪會讓「同時最多 6 隻」多出一口
 	for p in party():
 		waiting -= groups[p].size()
 		elsewhere = kept.size() + waiting
