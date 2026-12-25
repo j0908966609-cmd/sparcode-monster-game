@@ -363,6 +363,36 @@ func sound_checks() -> void:
 		music.live = keep[0]
 		music.on_air = ["", ""]
 		music.gain = [0.0, 0.0]
+		var own := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))
+		music.tick(0.0, "night", true, 0.4)
+		music.tick(10.0, "night", true, 0.4)  # 夜曲淡入完了, 音量也降到底
+		var low := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music%d" % music.live))
+		music.tick(0.1, "night", true, 0.9)
+		var step: float = music.level - 0.4
+		music.tick(10.0, "night", true, 0.9)  # 怪圍上來: 淡入完之後照樣會變大聲
+		var high := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music%d" % music.live))
+		check(absf(low - linear_to_db(0.4)) < 0.1 and absf(high - linear_to_db(0.9)) < 0.1 and step > 0.0 and step < 0.05, "夜曲淡入完後音量跟著戰況慢慢變 (%.1f 到 %.1f dB, 0.1 秒只變 %.3f)" % [low, high, step])
+		music.tick(0.1, "", true)
+		check(music.level == 0.9, "要安靜時照現在的音量淡出, 不會先變大聲")
+		check(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) == own, "戰況只動曲子自己的音量, 玩家設定的音樂音量不變")
+		for p: AudioStreamPlayer in music.players:
+			p.stop()
+		music.live = keep[0]
+		music.on_air = ["", ""]
+		music.gain = [0.0, 0.0]
+		music.level = 1.0
+	for id: String in ["hit", "hit_shell", "hit_big"]:  # 三種受擊聲共用間隔: 剛播過其中一種, 另外兩種馬上來都不播
+		g.last_played.clear()
+		g.play(id)
+		var at: float = g.last_played.get("hit", -1.0)
+		var before: int = g.speaker_at.count(at)
+		for other: String in ["hit", "hit_shell", "hit_big"]:
+			g.play(other)
+		check(at >= 0.0 and before >= 1 and g.last_played.hit == at and g.speaker_at.count(at) == before, "剛播過 %s: 其他受擊聲不會馬上疊上去" % id)
+	s.clear_events()
+	s.hits = [[Vector2.ZERO, 1.0, "hit"], [Vector2.ZERO, 1.0, "hit_shell"]]
+	check(g.hit_voice() == "hit_shell", "同一幀打到軟的和硬殼的: 播硬殼的")
+	s.clear_events()
 	no_errors("聲音")
 
 

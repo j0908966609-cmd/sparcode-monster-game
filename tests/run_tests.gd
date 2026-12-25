@@ -1706,6 +1706,8 @@ func _initialize() -> void:
 	load("res://tests/ui_tests.gd").run(check)  # 介面: 新手提示、升級卡片、結算的獸骨
 	check_resonance()
 	check_audio()
+	check_hit_sounds()
+	check_night_tension()
 	check_sprites()
 	check_weather()
 	check_town_hub()
@@ -2895,6 +2897,116 @@ func check_audio() -> void:
 	s.clear_events()
 	s.build("箭塔")
 	check(first.has("build") and s.sounds.has("upgrade") and not s.sounds.has("build"), "蓋塔和升級塔的聲音不一樣")
+
+
+# 打到不同的怪聲音不同: 每種怪對到哪一個, 三個聲音真的不一樣而且都不比原本的大聲
+func check_hit_sounds() -> void:
+	var Sfx = load("res://sfx.gd")
+	var shells := ["重甲", "鐵殼蟲", "攻城蟲"]
+	var wrong: Array = []
+	for kind: String in D.ENEMIES:
+		for elite: bool in [false, true]:
+			var s := fresh()
+			var e := add(s, kind, Vector2(300, 0), 9999.0)
+			e.elite = elite
+			s.clear_events()
+			s.hurt(e, 20.0)
+			var want: String = "hit_big" if elite or D.ENEMIES[kind].get("boss", false) else "hit_shell" if shells.has(kind) else "hit"
+			if s.hits.size() != 1 or s.hits[0][2] != want or s.sounds != ["hit"]:
+				wrong.append([kind, elite, s.hits, s.sounds])
+	check(wrong.is_empty(), "每種怪、精英、頭目被打的聲音: 軟的、硬殼、大隻 (不對的: %s)" % [wrong])
+	var s := fresh()
+	var shell := add(s, "鐵殼蟲", Vector2(300, 0), 9999.0)
+	s.clear_events()
+	s.hurt(shell, 3.0)
+	check(s.sounds == ["clank", "hit"], "鐵殼蟲擋掉小傷害照舊「鏗」一聲 (%s)" % [s.sounds])
+	for id: String in Sfx.HITS:
+		check(Sfx.share(id) == "hit" and Sfx.rule(id) == Sfx.RULES.hit, "%s 和其他受擊聲共用間隔和數量上限" % id)
+	var soft := wave_stats(AudioStreamWAV.load_from_file(Sfx.file("hit")))
+	var hard := wave_stats(Sfx.build(Sfx.defs().hit_shell))
+	var big := wave_stats(Sfx.build(Sfx.defs().hit_big))
+	for w: Array in [["硬殼", hard], ["大隻", big]]:
+		check(w[1].peak > 0.05 and w[1].peak <= soft.peak and w[1].loud <= soft.loud, "%s的受擊聲聽得到, 但不比原本的大聲 (峰值 %.3f / %.3f, 最響的 30 毫秒 %.3f / %.3f)" % [w[0], w[1].peak, soft.peak, w[1].loud, soft.loud])
+	check(big.pitch < 400.0 and hard.pitch > 800.0 and hard.pitch < 1500.0, "大隻的低沉、硬殼的比較高、又比「鏗」低 (約 %d、%d Hz)" % [big.pitch, hard.pitch])
+
+
+# 16-bit 單聲道波形的 {峰值, 最響的 30 毫秒平均音量, 最響那 30 毫秒裡最強的頻率}
+func wave_stats(w: AudioStreamWAV) -> Dictionary:
+	check(w.format == AudioStreamWAV.FORMAT_16_BITS and not w.stereo, "量波形: 是 16-bit 單聲道")
+	var n := w.data.size() / 2
+	var span := mini(n, int(w.mix_rate * 0.03))
+	var peak := 0.0
+	var loud := 0.0
+	var at := 0
+	for from in range(0, n - span + 1, maxi(1, span / 6)):
+		var sum := 0.0
+		for i in range(from, from + span):
+			var v := w.data.decode_s16(i * 2) / 32768.0
+			peak = maxf(peak, absf(v))
+			sum += v * v
+		if sqrt(sum / span) > loud:
+			loud = sqrt(sum / span)
+			at = from
+	var pitch := 0.0
+	var best := 0.0
+	for hz in range(60, 4000, 30):
+		var re := 0.0
+		var im := 0.0
+		for i in span:
+			var v := w.data.decode_s16((at + i) * 2) / 32768.0
+			re += v * cos(TAU * hz * i / w.mix_rate)
+			im += v * sin(TAU * hz * i / w.mix_rate)
+		if re * re + im * im > best:
+			best = re * re + im * im
+			pitch = hz
+	return {"peak": peak, "loud": loud, "pitch": pitch}
+
+
+# 夜裡越危險越緊: 備戰音樂變小, 咬車的怪越多音樂越大聲、咬木頭越密, 頭目在就放滿
+func check_night_tension() -> void:
+	var Music = load("res://music.gd")
+	var Sfx = load("res://sfx.gd")
+	var s := fresh()
+	check(Music.loudness(s) == 1.0, "白天音樂是原本的音量")
+	s.clock = 0.0
+	var last := 1.1
+	var down := true
+	for i in 16:
+		s.rest = D.DUSK_REST - i * 0.99
+		down = down and Music.loudness(s) < last and Music.loudness(s) >= Music.QUIET
+		last = Music.loudness(s)
+	check(down and last < Music.QUIET + 0.05, "備戰: 音樂一路慢慢變小, 不會小到沒有 (最後 %.2f)" % last)
+	s.rest = 0.0
+	s.night = true
+	var loud: Array = []
+	var gaps: Array = []
+	for n in D.BEAST_BITERS + 4:
+		s.biters = n
+		loud.append(Music.loudness(s))
+		gaps.append(Sfx.bite_gap(n))
+	var up := true
+	for n in range(1, loud.size()):
+		up = up and (loud[n] > loud[n - 1] if n <= D.BEAST_BITERS else loud[n] == loud[n - 1]) and gaps[n] <= gaps[n - 1]
+	check(up and is_equal_approx(loud[0], Music.QUIET) and is_equal_approx(loud.back(), Music.CROWDED) and Music.QUIET > 0.0 and Music.CROWDED < 1.0, "夜裡音樂: 咬車的怪越多越大聲, 有上下限 (%s)" % [loud])
+	check(is_equal_approx(gaps[1], 0.7) and is_equal_approx(gaps.back(), Sfx.RULES.bite[0]), "咬木頭的聲音: 越多隻越密, 有上限 (%s)" % [gaps])
+	s.biters = 0
+	add(s, "角獸王", s.beast + Vector2(600, 0))
+	check(Music.loudness(s) == 1.0, "頭目在場: 音樂放滿")
+	for mates in [0, 2]:  # 咬車的怪真的數得到 (多人分群移動時也是)
+		s = fresh()
+		if mates > 0:
+			s.add_mates(mates)
+		s.night = true
+		for i in 9:
+			add(s, "重甲", s.beast + D.WAGON_BODY[0].position + Vector2(-22, 10 + i), 9999.0)
+		s.hero = s.beast + Vector2(-3000, 0)
+		for m in s.mates:
+			m.hero = s.hero
+		s.move_enemies(0.01)
+		check(s.biters == D.BEAST_BITERS, "%d 人: 數得到幾隻在咬車, 最多 %d (現在 %d)" % [mates + 1, D.BEAST_BITERS, s.biters])
+		s.enemies.clear()
+		s.move_enemies(0.01)
+		check(s.biters == 0, "%d 人: 怪清掉就歸零" % (mates + 1))
 
 
 # 蓋一座塔讓它打一隻怪, 回傳它開火的聲音

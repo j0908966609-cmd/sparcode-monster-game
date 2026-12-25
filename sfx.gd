@@ -2,6 +2,7 @@ extends RefCounted
 # 音效: assets/sfx 有同名音檔就用音檔, 沒有才用程式合成。每個合成的聲音由幾層簡單的波形疊起來, 定義在 defs()。
 # 混音規則 (同一種聲音的最短間隔、同時幾個) 在 RULES, 由 game.gd 的 play() 照著做。
 
+const D := preload("res://data.gd")
 const RATE := 22050
 
 # 混音規則 [最短間隔秒, 同時最多幾個, 優先度, 音高隨機幅度]。沒列的用 DEFAULT。
@@ -11,7 +12,7 @@ const RULES := {
 	"hit": [0.09, 2, 0, 0.1], "kill": [0.06, 3, 0, 0.1], "gem": [0.05, 2, 0, 0.08], "orb": [0.06, 2, 0, 0.08],
 	"knife": [0.1, 2, 0, 0.08], "axe": [0.3, 1, 0, 0.08], "crossbow": [0.25, 1, 0, 0.08], "steal": [0.3, 1, 2, 0.05], "clank": [0.15, 1, 0, 0.1], "splat": [0.12, 2, 1, 0.08], "hammer": [0.3, 1, 1, 0.08], "wind": [0.4, 1, 0, 0.06], "t_arrow": [0.12, 2, 0, 0.08], "t_frost": [0.2, 1, 0, 0.06],
 	"t_poison": [0.3, 1, 0, 0.06], "t_zap": [0.25, 1, 0, 0.06], "t_cannon": [0.2, 2, 1, 0.08], "t_mend": [0.8, 1, 0, 0.0],
-	"bite": [0.7, 1, 1, 0.1], "warn": [1.1, 1, 2, 0.0], "hurt": [0.15, 1, 2, 0.05], "blast": [0.12, 2, 1, 0.08],
+	"bite": [0.4, 1, 1, 0.1], "warn": [1.1, 1, 2, 0.0], "hurt": [0.15, 1, 2, 0.05], "blast": [0.12, 2, 1, 0.08],
 	"boom": [0.12, 2, 1, 0.08], "crack": [0.1, 2, 1, 0.08], "chop": [0.1, 2, 1, 0.08], "rock": [0.1, 2, 1, 0.08], "store": [0.3, 1, 1, 0.0], "ring": [0.3, 1, 1, 0.0],
 	"move": [0.03, 2, 1, 0.0], "click": [0.03, 2, 2, 0.0], "deny": [0.1, 1, 2, 0.0], "buy": [0.05, 2, 2, 0.0],
 	"level": [0.2, 1, 2, 0.0], "pick": [0.05, 2, 2, 0.0], "reroll": [0.05, 1, 2, 0.0], "take": [0.05, 1, 2, 0.0],
@@ -29,12 +30,26 @@ const GAIN := {
 }
 
 
+# 共用混音規則的聲音: 三種受擊聲合起來算一種 (同一個間隔、同一個數量上限), 分得出打到誰, 但不會變吵
+const SHARE := {"hit_shell": "hit", "hit_big": "hit"}
+const HITS := ["hit_big", "hit_shell", "hit"]  # 同一幀打到好幾種時播排前面的
+
+
 static func gain(id: String) -> float:
 	return GAIN.get(id, 0.0)
 
 
 static func rule(id: String) -> Array:
-	return RULES.get(id, DEFAULT)
+	return RULES.get(share(id), DEFAULT)
+
+
+# 咬木頭的聲音隔多久一次: 一隻在咬 0.7 秒 (原本的間隔), 越多隻越密, 最密是 RULES 的間隔
+static func bite_gap(biters: int) -> float:
+	return remap(clampi(biters, 1, D.BEAST_BITERS), 1, D.BEAST_BITERS, 0.7, RULES.bite[0])
+
+
+static func share(id: String) -> String:
+	return SHARE.get(id, id)
 
 
 # 一層聲音加進 buf。l = [開始秒, 長度秒, 波形, 起始頻率, 結束頻率, 音量, 衰減曲線 (預設 2; 0 = 不衰減), 起音秒 (預設 0.003), 抖音 Hz, 抖音幅度]
@@ -109,7 +124,7 @@ static func build(layers: Array) -> AudioStreamWAV:
 
 # 每個聲音優先用 assets/sfx/<名字>.wav (ElevenLabs 生成, 已裁掉開頭的空白、調好音量)。音檔讀不到時退回 defs() 的合成音。
 const DIR := "res://assets/sfx/"
-const SYNTH_ONLY := ["boom"]  # 沒有用到的聲音, 不做音檔
+const SYNTH_ONLY := ["boom", "hit_shell", "hit_big"]  # 沒有音檔, 用程式合成的 (boom 沒有用到)
 
 
 static func file(id: String) -> String:
@@ -128,6 +143,8 @@ static func defs() -> Dictionary:
 	return {
 		# ---- 一直在響的: 短、小聲 ----
 		"hit": [[0, 0.04, "noise", 3200, 1500, 0.2]],
+		"hit_shell": [[0, 0.012, "noise", 7000, 5000, 0.12], [0, 0.05, "square", 980, 760, 0.12], [0.022, 0.04, "tri", 1240, 1000, 0.1]],  # 打到硬殼: 短短的「喀喀」, 比鐵殼蟲擋傷的「鏗」低
+		"hit_big": [[0, 0.1, "sine", 240, 120, 0.04], [0, 0.09, "square", 230, 120, 0.085], [0, 0.03, "noise", 1100, 400, 0.07]],  # 打到精英、頭目: 低沉的「咚」
 		"kill": [[0, 0.11, "square", 480, 90, 0.2], [0, 0.06, "noise", 1400, 300, 0.12]],
 		"gem": [[0, 0.045, "tri", 1800, 2400, 0.12]],
 		"orb": [[0, 0.06, "sine", 900, 1300, 0.16]],
