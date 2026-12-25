@@ -524,7 +524,7 @@ static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	if g.sim.cut.get(k, 1.0) <= 0.0:
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
 		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
-	g.sim.woods[k] = at
+	stands.append(at)
 	return [foot, at, img, Color.WHITE, TREE]
 
 
@@ -570,10 +570,43 @@ static func choose(list: Array, at: Vector2, h: int) -> Dictionary:
 	return pool[(patch if h / 7 % 4 != 0 else h / 13) % pool.size()]
 
 
+# 野外的東西放哪裡只看位置、地圖、路、泥坑、長過的晶簇和砍過的樹: 排一次就記下來, 這些沒變就直接拿來畫。
+# (原本每一幀、每一個鏡頭都重排, 分割畫面時佔掉大半的時間, #329)。範圍對齊到 PLACE_SNAP 的格子, 鏡頭走過一格才重排一次
+const PLACE_SNAP := 256.0
+static var placed: Array = []  # 最近排好的幾份: [條件, smalls, bigs, stands]; 分割畫面兩個鏡頭各用一份
+static var stands: Array[Vector2] = []  # 這一份裡還站著的森林樹
+
+
 static func decor(g: Game, view: Rect2) -> void:
+	var s := g.sim
+	var from := (view.position / PLACE_SNAP).floor() * PLACE_SNAP
+	var area := Rect2(from, (view.end / PLACE_SNAP).ceil() * PLACE_SNAP - from)
+	var key := [area, s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen,
+		s.crystals[0].pos if not s.crystals.is_empty() else Vector2.INF]  # 最舊的晶簇: 新的一局位置不一樣, 不會拿到上一局排的
+	var found := false
+	for old: Array in placed:
+		if old[0] == key and not old[3].any(func(at: Vector2) -> bool: return s.cut.get(Vector2i(at), 1.0) <= 0.0):  # 有樹剛倒: 重排, 換成樹樁
+			smalls = old[1]
+			bigs = old[2]
+			stands = old[3]
+			found = true
+			break
+	if not found:
+		place(g, area)
+		placed = placed.filter(func(old: Array) -> bool: return old[0] != key)
+		placed.append([key, smalls, bigs, stands])
+		if placed.size() > 4:
+			placed.pop_front()
+	for at in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
+		s.woods[Vector2i(at)] = at
+	paint_decor(g, view)
+
+
+static func place(g: Game, view: Rect2) -> void:
 	g_now = g
-	smalls.clear()
-	bigs.clear()
+	smalls = []
+	bigs = []
+	stands = []
 	taken.clear()
 	Cliff.place(g, view)  # 2.5D 的岩壁先佔位置
 	var mix := g.sim.map == Sprites.MIX_MAP
@@ -616,24 +649,29 @@ static func decor(g: Game, view: Rect2) -> void:
 		smalls = smalls.filter(func(t: Array) -> bool: return not upright(t))
 	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for t in smalls:
+
+
+# 把排好的畫出來。排的範圍比畫面大, 看不到的不畫 (大東西多留一點: 樹冠和影子會伸進畫面)
+static func paint_decor(g: Game, view: Rect2) -> void:
+	var near_view := view.grow(40.0)
+	var far_view := view.grow(240.0)
+	var low := smalls.filter(func(t: Array) -> bool: return near_view.has_point(t[1]))
+	var high := bigs.filter(func(t: Array) -> bool: return far_view.has_point(t[1]))
+	for t in low:
 		if t[4] != FLAT:
 			Sprites.cast(g, t[2], t[1], false, Units.dark)
-	for t in smalls:
+	for t in low:
 		Sprites.put(g, t[2], t[1], false, t[3])
-	for t in bigs:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
+	for t in high:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
 		if t[4] == TREE:
 			tufts(g, t[1] + Vector2(0, 18), absi(hash(Vector2i(t[1]))))
 	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
-	for t in bigs:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
+	for t in high:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
 		if t[4] == TREE:
 			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
-	for t in bigs if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子 (2.5D 有真的影子, 不用這個)
+	for t in high if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
-	for t in bigs:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
-		if Stage.live != null and t[2].sheet == "v2_corrupt_pool":  # 2.5D: 水窪是平的, 畫在地上, 不立起來
-			Sprites.put(g, t[2], t[1], false, t[3])
-			continue
+	for t in high:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
 		tall["%d,%d,%s" % [roundi(t[1].x), roundi(t[1].y), t[2].get("sheet", "")]] = [t[0], t[1], t[2], t[3], Callable()]  # 分割畫面時兩個鏡頭都會放到同一棵: 用位置和圖當名字, 只記一次
 
 
