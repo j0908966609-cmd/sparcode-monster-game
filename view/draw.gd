@@ -221,13 +221,16 @@ static func see_through(g: Game, img: Dictionary, at: Vector2, tint: Color, hole
 static var cries: Array[Vector2] = []  # 這一幀誰在喊救命, 字畫在哪
 
 
-# 「救命！」在夜色上面再畫一次, 晚上才看得到 (game.gd 的 sparks)。shortcut: 2 人分割畫面時左右鏡頭不同, 這裡先不畫, 和 view/weather.gd 的 over_night 一樣
+# 「救命！」在夜色上面再畫一次, 晚上才看得到 (game.gd 的 sparks); 2 人分割畫面時各照自己的鏡頭
 static func over_night(g: Game, dark: float) -> void:
-	if not g.started or g.town.visible or g.split.active() or dark <= 0.02:
+	if not g.started or g.town.visible or dark <= 0.02:
 		return
-	g.sparks.draw_set_transform_matrix(g.get_viewport().get_canvas_transform())
-	for at in cries:
-		UI.outlined(g.sparks, at, "救命！", UI.SMALL, Color(Color("7fe0ff"), dark), HORIZONTAL_ALIGNMENT_CENTER, 80)
+	var z: float = g.split.zoom() if g.split.active() else g.get_viewport().get_canvas_transform().get_scale().x
+	for who in 2 if g.split.active() else 1:
+		for at in cries:
+			if g.split.sees(g, at + Vector2(40, 0), who):  # 字的正中間在這一側
+				g.sparks.draw_set_transform(g.split.to_screen(g, at, who), 0.0, Vector2(z, z))
+				UI.outlined(g.sparks, Vector2.ZERO, "救命！", UI.SMALL, Color(Color("7fe0ff"), dark), HORIZONTAL_ALIGNMENT_CENTER, 80)
 	g.sparks.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
