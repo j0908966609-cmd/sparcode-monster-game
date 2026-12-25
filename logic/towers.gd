@@ -71,10 +71,16 @@ static func run(s: Sim, delta: float) -> void:
 	s.source = ""
 
 
+# D-053 提議中: 親自操塔, 每位英雄站在哪個塔位 (倒下是 -1; 兩個人站同一格不疊加)。畫面的光也問這裡
+static func manned(s: Sim) -> Array:
+	return range(s.party()).map(func(p: int) -> int: return s.slot_near(p))
+
+
 static func shoot_all(s: Sim, delta: float) -> void:
+	var crew := manned(s)
 	for t in s.towers:
 		var info: Dictionary = D.TOWERS[t.kind]
-		t.cd -= delta
+		t.cd -= delta * D.MANNED_TOWER if crew.has(t.slot) else delta
 		if t.cd > 0.0:
 			continue
 		var from := slot_pos(s, t.slot)
@@ -98,9 +104,14 @@ static func shoot_all(s: Sim, delta: float) -> void:
 			s.quake = maxf(s.quake, 5.0 if top else 3.0)
 			for other in s.enemies.duplicate():
 				if at.distance_to(other.pos) < splash:
-					if top:  # 震地砲: 炸到的怪變慢
+					var ice: bool = other.iced and other.slow > 0.0  # D-053 提議中: 冰碎。只認冰霜塔凍的, 震地砲不能自己連招自己
+					if ice:  # 用掉減速, 這一發也不再套
+						other.slow = 0.0
+						s.bursts.append([other.pos, 20.0, Color("9fe3ff"), 0.3, "冰碎"])
+						s.sounds.append("crack")
+					elif top:  # 震地砲: 炸到的怪變慢
 						Enemies.apply_slow(other, 1.5, 0.5)
-					Enemies.hurt(s, other, amount, from)
+					Enemies.hurt(s, other, amount * D.ICE_BREAK if ice else amount, from)
 		elif t.kind == "毒霧塔":  # 留一灘毒, 由 Weapons.tick_zones 結算
 			s.shots.append([from, at, look])
 			s.zones.append({"pos": at, "r": 90.0 if top else 55.0, "t": 5.0 if top else 3.0, "dps": amount, "tick": 0.0, "src": s.source})
@@ -118,6 +129,7 @@ static func shoot_all(s: Sim, delta: float) -> void:
 				s.shots.append([from, o.pos, look])
 				if t.kind == "冰霜塔":
 					Enemies.apply_slow(o, 1.5, 0.2 if top else 0.5)
+					o.iced = true
 				Enemies.hurt(s, o, amount, null if t.kind == "冰霜塔" else from)
 
 

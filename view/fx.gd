@@ -358,6 +358,9 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 		"砲塔":
 			b.age = -0.16
 			b.life = 0.4
+		"冰碎":  # D-053 提議中: 和砲彈同時落地, 冰屑在 boom() 裡噴
+			b.age = -0.16
+			b.life = 0.1
 		"自爆蟲":
 			b.life = 0.4
 			boom(b)
@@ -412,6 +415,11 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 
 # 爆炸落地的那一下: 碎石和煙 (砲彈、隕石等到飛到了才放)
 func boom(b: Ring) -> void:
+	if b.tag == "冰碎":  # 凍住的怪被砲塔炸碎: 往上噴幾塊白的、淡藍的冰屑
+		for i in 7:
+			var a := b.seed + TAU * i / 7.0
+			emit(SHARD, b.pos + Vector2.from_angle(a) * 8.0, Vector2.from_angle(a) * randf_range(110, 190) + Vector2(0, -130), randf_range(0.45, 0.65), 8.0 if i % 2 == 0 else 6.0, Color.WHITE if i % 3 == 0 else ICE)
+		return
 	var rock := Color("6b5a4a") if b.tag != "自爆蟲" else Color("ff6a3d")
 	var many := 6 if b.big else 4
 	for i in many:
@@ -1111,6 +1119,8 @@ func draw_ring(g: Game, b: Ring, now: float) -> void:
 			g.draw_circle(Vector2.ZERO, b.r * (0.4 + 0.6 * grow), Color(0.45, 0.75, 0.2, 0.35 * fade))
 			g.draw_arc(Vector2.ZERO, b.r * (0.5 + 0.7 * grow), 0, TAU, 24, Color(Color("c8ff6a"), 0.8 * fade), 3.0)
 			g.draw_set_transform(Vector2.ZERO)
+		"冰碎":  # 只有冰屑 (boom), 不畫圈
+			pass
 		"落點":  # 雷打到地上的那一下
 			g.draw_set_transform(at + Vector2(0, 6), 0, Vector2(1, 0.45))
 			g.draw_circle(Vector2.ZERO, b.r * (0.5 + 0.5 * grow), Color(b.color, 0.6 * fade))

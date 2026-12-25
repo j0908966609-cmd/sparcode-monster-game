@@ -381,6 +381,7 @@ static func apply_slow(e: Sim.Enemy, secs: float, mul: float) -> void:
 	if e.slow <= 0.0 or mul < e.slow_mul:
 		e.slow = secs
 		e.slow_mul = mul
+		e.iced = false  # 冰霜塔打到的由 logic/towers.gd 另外記
 	elif is_equal_approx(mul, e.slow_mul):
 		e.slow = maxf(e.slow, secs)
 
