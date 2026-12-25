@@ -381,6 +381,11 @@ const PEOPLE := {  # V2 人物: 8 格走路 (12/15 八格版), 每格 32×48; �
 
 # D-029 提議中: 野外的破屋 (V2 一張圖; 底對齊在人站的位置下面)。圖不見時才用下面的 Tiny Town 格子拼
 const RUIN_V2 := {"sheet": "v2_ruin_hut", "frame": Vector2i(112, 96), "scale": 1, "offset": Vector2(0, -24)}
+# D-058 提議中: 可以用的神龕和破石像 (和野外擺設同一張圖, 腳下多一圈才分得出來)
+const ODD_SITES := {
+	"神龕": {"sheet": "v2_shrine", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -24)},
+	"破石像": {"sheet": "v2_statue_broken", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -24)},
+}
 # 舊的拼法 (Tiny Town 的屋頂只剩一半、牆上破洞, 整間調暗) [格子, 相對位置]
 const RUIN := [
 	[Vector2i(1, 6), Vector2(-24, 0)],  # 木牆

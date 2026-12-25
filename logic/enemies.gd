@@ -426,7 +426,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0, Color(1.0, 0.6, 0.2), 0.25, "頭目"])
 			s.quake = 12.0
-		if e.elite or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
+		if (e.elite and not e.bound) or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
 			s.chests.append(e.pos)
 		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0) + (0 if s.night else s.here().get("xp", 0)):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
