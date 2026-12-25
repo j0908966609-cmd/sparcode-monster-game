@@ -1726,6 +1726,7 @@ func _initialize() -> void:
 	party_pull_tests()
 	pixel_fx_tests()
 	mutation_guard_tests()
+	crew_ice_tests()
 	trig_tests()
 	route_tests()
 	check_same_as_before()
@@ -3184,6 +3185,82 @@ func night_and_terrain_tests() -> void:
 
 # 突變測試 (r5) 補的檢查: 每一條都對應一個「把規則改壞了, 原本的測試卻照樣通過」的改法
 # (括號裡是那個改法改的地方。這裡紅燈 = 那條規則被改到了)
+func crew_ice_tests() -> void:
+	var Enemies = load("res://logic/enemies.gd")
+	# D-053 提議中: 親自操塔。箭塔打一隻打不死的怪 10 秒, 數射了幾發。where: 每位玩家站在塔旁邊嗎; down: 第幾位倒下
+	var shots := func(where: Array, down: int) -> int:
+		var s := fresh()
+		s.hero = s.slot_pos(0)
+		s.stored = 999
+		s.build("箭塔")
+		s.weapons = {}
+		s.add_mates(where.size() - 1)
+		for p in where.size():
+			var at: Vector2 = s.slot_pos(0) if where[p] else s.beast + Vector2(0, 400)
+			if p == 0:
+				s.hero = at
+				s.down = 3.0 if down == 0 else 0.0
+			else:
+				s.mates[p - 1].hero = at
+				s.mates[p - 1].down = 3.0 if down == p else 0.0
+		add(s, "重甲", s.slot_pos(0) + Vector2(80, 0), 1.0e9)
+		for i in 600:
+			s.run_towers(1.0 / 60.0)
+		return s.shots.size()
+	var alone: int = shots.call([false], -1)
+	var crewed: int = shots.call([true], -1)
+	check(absf(float(crewed) / alone - D.MANNED_TOWER) < 0.1, "親自操塔: 站在塔旁邊 10 秒射 %d 發, 沒人站 %d 發, 約 %.1f 倍" % [crewed, alone, D.MANNED_TOWER])
+	check(shots.call([true, true], -1) == crewed, "親自操塔: 兩個人站同一座不疊加")
+	check(shots.call([false, true], -1) == crewed and shots.call([false, false], -1) == alone, "親自操塔: 只有隊友站也算, 都沒站就照常")
+	check(shots.call([true], 0) == alone and shots.call([false, true], 1) == alone, "親自操塔: 倒下的人站著沒有加成")
+
+	# D-053 提議中: 冰碎。砲塔旁邊兩隻一樣的怪, 只有一隻被冰霜塔凍慢
+	var cannon := func(lv: int) -> Sim:
+		var s := fresh()
+		s.hero = s.slot_pos(1)
+		s.stored = 999
+		for i in lv:
+			s.build("砲塔")
+		s.weapons = {}
+		s.hero = s.beast + Vector2(0, 400)
+		return s
+	var breaks := func(s: Sim) -> int:
+		return s.bursts.filter(func(b: Array) -> bool: return b.size() > 4 and b[4] == "冰碎").size()
+	var s: Sim = cannon.call(1)
+	var cold := add(s, "重甲", s.slot_pos(1) + Vector2(100, 0), 999.0)
+	var warm := add(s, "重甲", s.slot_pos(1) + Vector2(120, 0), 999.0)
+	var frost := Sim.Tower.new()  # 真的用冰霜塔凍, 不是直接改數字
+	frost.kind = "冰霜塔"
+	frost.slot = 1
+	var guns := s.towers.duplicate()
+	s.towers.assign([frost])
+	s.run_towers(0.1)
+	check(cold.slow > 0.0 and warm.slow == 0.0, "冰碎: 冰霜塔只凍到近的那隻")
+	s.towers.assign(guns)
+	cold.hp = 999.0
+	s.run_towers(0.1)
+	var plain := 999.0 - warm.hp
+	check(plain > 0.0 and is_equal_approx(999.0 - cold.hp, plain * D.ICE_BREAK) and cold.slow == 0.0, "冰碎: 凍慢的那隻掉 %.1f 倍血、減速用掉 (掉 %.1f, 另一隻 %.1f)" % [D.ICE_BREAK, 999.0 - cold.hp, plain])
+	check(breaks.call(s) == 1 and s.sounds.has("crack"), "冰碎: 只碎一隻, 有特效和聲音")
+	Enemies.apply_slow(cold, 2.4, 0.5)  # 寒霜武器那種減速
+	s.towers[0].cd = 0.0
+	s.run_towers(0.1)
+	check(breaks.call(s) == 1 and cold.slow > 0.0, "冰碎: 不是冰霜塔凍的不會碎, 減速也留著")
+	# 滿級的震地砲自己會讓怪變慢: 連打同一隻不能自己連招自己; 被冰霜塔凍過一次就只碎一次
+	for iced in [false, true]:
+		s = cannon.call(D.TOWER_MAX_LV)
+		s.hero = s.slot_pos(1)  # 有人操塔: 射得比減速消失還快
+		var wall := add(s, "重甲", s.slot_pos(1) + Vector2(100, 0), 1.0e9)
+		if iced:
+			Enemies.apply_slow(wall, 1.5, 0.5)
+			wall.iced = true
+		s.run_towers(0.1)
+		check(wall.slow == (0.0 if iced else 1.5), "冰碎: 碎掉的那一發震地砲不再套減速")
+		for i in 600:
+			s.run_towers(1.0 / 60.0)
+		check(s.shots.size() > 5 and breaks.call(s) == int(iced), "冰碎: 震地砲連打 %d 發, 碎 %d 次" % [s.shots.size(), breaks.call(s)])
+
+
 func mutation_guard_tests() -> void:
 	var Npc = load("res://logic/npc.gd")
 

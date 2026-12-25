@@ -10,6 +10,7 @@ const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Units := preload("res://view/units.gd")
 const UI := preload("res://view/ui.gd")
+const Towers := preload("res://logic/towers.gd")
 
 const CRACKED := 0.6  # 血量比例低於這個: 殼上有裂痕
 const BROKEN := 0.3  # 低於這個: 裂痕更多、冒煙
@@ -268,9 +269,25 @@ const SLAB := [
 ]
 
 
+static var halo: Texture2D  # 有人在操的塔底下那圈光
+
+
+# D-053 提議中: 有人在操的塔, 塔腳一圈淡金色的光 (不閃)。一格 2 單位, 一格一色, 往外慢慢淡掉
+static func crew_light(g: Game, at: Vector2) -> void:
+	if halo == null:
+		var img := Image.create(46, 30, false, Image.FORMAT_RGBA8)
+		for y in 30:
+			for x in 46:
+				var far := Vector2((x - 22.5) / 23.0, (y - 14.5) / 15.0).length()
+				img.set_pixel(x, y, Color(1.0, 0.88, 0.55, 0.8 * smoothstep(1.0, 0.4, far)))
+		halo = Sprites.crisp(ImageTexture.create_from_image(img))
+	g.draw_texture_rect(halo, Rect2(at + Vector2(-46, -24), Vector2(92, 60)), false)
+
+
 static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 	var sim := g.sim
 	var solid := Draw.Stage.live != null
+	var crew := Towers.manned(sim)
 	for i in sim.slots:
 		var at := (sim.slot_pos(i) + shift).round()
 		var t: Sim.Tower = sim.tower_at(i)
@@ -296,6 +313,8 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 		if built < 0.0:
 			built = now
 			t.set_meta(BUILT, now)
+		if crew.has(i):
+			crew_light(g, at)
 		var fall := clampf((now - built) / 0.22, 0.0, 1.0)
 		var base := at  # 塔腳 (等級的小黃點畫在這, 不跟著落下)
 		at.y -= roundf((1.0 - fall) * (1.0 - fall) * 26.0)  # 剛蓋好: 從上面落下來

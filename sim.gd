@@ -29,6 +29,7 @@ class Enemy:
 	var awake := false  # 白天的怪醒來前在原地等
 	var slow := 0.0  # 被寒霜減速的剩餘秒數
 	var slow_mul := 1.0  # 減速時的速度倍率
+	var iced := false  # 現在的減速是不是冰霜塔凍的 (D-053 提議中: 砲塔炸到會冰碎)
 	var freeze := 0.0  # 被沙漏停住的剩餘秒數 (不動、不咬、不吐)
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)

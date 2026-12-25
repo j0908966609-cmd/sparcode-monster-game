@@ -17,6 +17,7 @@ const ALL := {
 	"身上養分": "把養分帶回戰車旁邊，會自動存起來",
 	"蓋塔": "養分夠了：走到戰車上的方格，按 1～6 蓋塔",
 	"共鳴": "待在戰車附近，塔和配對的武器都會變強",  # 金色圈只在走出範圍時才畫 (view/draw.gd): 蓋完塔人就在車上, 這時叫人「待在圈裡」畫面上沒有圈
+	"操塔": "站在塔旁邊，那座塔會打得更快",
 	"升級": "每次升級選一張卡：拿新的，或把手上的變強",
 	"多人升級": "升級了！按自己角色旁小框裡的鍵選一個",
 	"工事": "木頭石頭夠了：到馬車的木頭堆修車、加護欄",
@@ -93,6 +94,8 @@ static func fits(s: Sim, id: String) -> bool:
 			return s.stored >= cheapest() and s.towers.size() < s.slots
 		"共鳴":
 			return not s.towers.is_empty()
+		"操塔":
+			return s.tower_at(s.slot_near_hero()) != null
 		"黃昏":
 			return not s.night and s.clock < DUSK_WARN
 		"夜晚":

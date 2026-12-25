@@ -595,6 +595,8 @@ const WORDS := {
 	"把養分帶回戰車旁邊，會自動存起來": "Bring essence back to the wagon to store it",
 	"養分夠了：走到戰車上的方格，按 1～6 蓋塔": "Enough essence: step on a wagon slot and press 1-6 to build",
 	"待在戰車附近，塔和配對的武器都會變強": "Stay near the wagon: towers and matching weapons get stronger",
+	"操塔": "Man a tower",
+	"站在塔旁邊，那座塔會打得更快": "Stand next to a tower and it fires faster",
 	"每次升級選一張卡：拿新的，或把手上的變強": "Pick a card each level: a new one, or power up one you have",
 	"多人升級": "Multiplayer level up",
 	"升級了！按自己角色旁小框裡的鍵選一個": "Level up! Press a key in the small box by your hero",
