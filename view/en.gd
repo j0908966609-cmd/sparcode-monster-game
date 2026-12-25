@@ -246,6 +246,7 @@ const WORDS := {
 	"包圍！": "Surrounded!",
 	"衝鋒隊": "Charge Squad",
 	"衝鋒隊！": "Charge Squad!",
+	"巨獸大吼！": "The beast roars!",
 	"偷": "Steal",
 	"鐵殼": "Shell",
 	"爆囊": "Blister",
