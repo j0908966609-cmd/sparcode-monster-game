@@ -18,6 +18,7 @@ const GOLD := Color("ffd45e")
 const BOSS_RIM := Color(0.62, 0.05, 0.12)
 const ICE := Color(0.62, 0.89, 1.0, 0.6)
 const FLASH := Color(1, 1, 1, 0.5)
+const FLASH_CALM := Color(1.0, 0.85, 0.75, 0.2)  # 設定「減少閃光」: 被打到只蓋淡淡一層
 const FLASH_SHOW := 0.05  # sim 的 flash 從 0.1 秒倒數; 只有前半段畫白 (閃一下就好)
 
 # 每種怪走路的樣子: hop 跳多高 (乘上放大倍數), pace 步伐快慢, sway 左右扭多少
@@ -320,14 +321,15 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	elif boss:  # 頭目: 暗紅的邊
 		rim(g, img, feet, w, h, flip, BOSS_RIM, 4.0, show, f)
 	stamp(g, img, feet, w, h, flip, tint, false, show, f)
-	if e.flash > FLASH_SHOW:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
+	var calm: bool = g.settings.calm
+	if e.flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
 		stamp(g, img, feet, w, h, flip, FLASH, true, show, f)
 	elif e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
 		stamp(g, img, feet, w, h, flip, ICE, true, show, f)
 	elif kind == "自爆蟲":
-		var near := p.distance_to(goal)
-		if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
-			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show, f)
+		stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75 * fuse(sim, p, goal, l.size)), true, show, f)  # 快爆了: 越近越亮, 不閃
+	elif calm and e.flash > 0.0:  # 減少閃光: 排在最後, 才不會和冰、自爆蟲的亮光換來換去
+		stamp(g, img, feet, w, h, flip, FLASH_CALM, true, show, f)
 	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
 		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
 		g.draw_circle(bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
@@ -335,6 +337,12 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		g.draw_circle(bag + Vector2(-2, -2), 2.0, Color.WHITE)
 	if e.hp < e.max_hp and e.elite:  # 只有精英有血條 (原本重甲也有: 後期一群重甲, 滿畫面都是血條)
 		Draw.bar(g, p + Vector2(0, -px / 2.0 - 12), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
+
+
+# 自爆蟲多快要爆了: 0 = 還遠, 1 = 到了會爆的距離。打車時量到車身邊緣 (和 logic/enemies.gd move() 同一個距離)
+static func fuse(sim: Sim, p: Vector2, goal: Vector2, size: float) -> float:
+	var near := p.distance_to(Enemies.bite_aim(sim, p, size) if goal == sim.beast else goal)
+	return clampf(inverse_lerp(170.0, size + 30.0, near), 0.0, 1.0)
 
 
 # 沿著外形描一圈邊: 把剪影往八個方向各移 thick 畫一次, 圖再畫在上面
@@ -358,7 +366,7 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	if e.slow > 0.0 or e.freeze > 0.0:
 		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
 	if e.flash > FLASH_SHOW:
-		color = color.lerp(Color.WHITE, 0.6)
+		color = color.lerp(Color.WHITE, 0.2 if g.settings.calm else 0.6)
 	var age := now - born
 	color.a = clampf(age / RISE, 0.0, 1.0)  # 剛出現: 淡入
 	oval(g, p + Vector2(0, size), size, size * 0.35, Color(0, 0, 0, 0.25 * color.a))
@@ -401,8 +409,12 @@ static func hero(g: Game) -> void:
 	if sim.party() > 1:
 		feet_mark(g, p + Vector2(0, 16), who)
 	var hurt := sim.hero_hit > 0.15
-	if sim.guard > 0.0 and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
+	var calm: bool = g.settings.calm
+	if sim.guard > 0.0 and not calm and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
 		return
+	var body := Color("ff5a5a") if hurt else Color.WHITE
+	if sim.guard > 0.0 and calm:  # 減少閃光: 固定半透明
+		body.a = 0.5
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
 	if not img.is_empty():
 		var size := Sprites.dims(img)
@@ -411,12 +423,13 @@ static func hero(g: Game) -> void:
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
-		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
+		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, body, false, 1.0, f)
 		g.draw_set_transform(Vector2.ZERO)
 		if dark > LANTERN_DARK:
 			lantern(g, p + Vector2(-12.0 if g.face_left else 12.0, 6.0 - hop), hero_step[who] * walk, (dark - LANTERN_DARK) / (1.0 - LANTERN_DARK))
 	else:
 		var color: Color = Color("ff5a5a") if hurt else Draw.HERO_COLORS[sim.hero_kind]  # 佔位: 之後換英雄美術
+		color.a = body.a
 		g.draw_circle(p + Vector2(0, -hop), 15, color)
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)
 

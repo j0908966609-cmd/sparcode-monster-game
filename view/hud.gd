@@ -71,7 +71,7 @@ static func overlay(g: Game) -> void:
 
 	# 巨獸快倒了: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的血條)
 	if low:
-		var pulse := 0.6 + 0.3 * sin(now * 6.7)
+		var pulse := 0.6 if g.settings.calm else 0.6 + 0.3 * sin(now * 6.7)  # 減少閃光: 固定亮度
 		for i in 5:  # 往內漸淡的幾圈, 怪滿場時也看得到
 			c.draw_rect(Rect2(Vector2.ONE * (4 + i * 8), size - Vector2.ONE * (8 + i * 16)), Color(1.0, 0.15, 0.15, pulse * (1.0 - i / 5.0)), false, 8.0)
 
