@@ -1770,6 +1770,7 @@ func _initialize() -> void:
 	check_town_hub()
 	check_cheat()
 	check_english()
+	check_talk()
 	check_records()
 	check_calm()
 	check_telegraphs()
@@ -4323,6 +4324,22 @@ func mutation_guard_tests() -> void:
 	check(s.down == D.HERO_DOWN and s.hero_hp <= 0.0, "血量歸零的那一步, 被動回復不會把人救回來 (照樣倒下)")
 
 
+# 收容所的人說的話 (logic/talk.gd): 看上一局挑, 還沒打過說平常的; 每句都翻得出英文
+func check_talk() -> void:
+	var Talk := preload("res://logic/talk.gd")
+	check(Talk.line("老兵", {"won": true, "days": 5, "boss": false}, 0).begins_with("五個晚上"), "過關後老兵說過關的話")
+	check(Talk.line("獵戶", {"won": false, "days": 1, "boss": false}, 0).begins_with("黑潮來得"), "第 1 天就輸: 獵戶叫你早點回車邊")
+	var calm := Talk.line("藥師", {}, 0)
+	check(calm != "" and Talk.line("藥師", {}, 1) != calm, "還沒打過: 說平常的話, 出征次數不同換一句")
+	var Lang := preload("res://view/lang.gd")
+	Lang.use(true)
+	var missing := []
+	for who in Talk.LINES:
+		for row: Array in Talk.LINES[who]:
+			if TranslationServer.translate(row[1]) == row[1]:
+				missing.append(row[1])
+	Lang.use(false)
+	check(missing.is_empty(), "收容所的台詞都有英文 %s" % [missing])
 # 戰績 (logic/records.gd): 過關在前、再比天數、難度、擊殺; 只留 10 名; 存檔壞掉的丟掉
 func check_records() -> void:
 	var R := preload("res://logic/records.gd")
