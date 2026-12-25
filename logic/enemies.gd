@@ -4,6 +4,7 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Hero := preload("res://logic/hero.gd")
+const Deck := preload("res://logic/deck.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Trig := preload("res://logic/trig.gd")
@@ -191,6 +192,7 @@ static func announce(s: Sim, text: String, sound := "alert") -> void:  # sound: 
 static func move(s: Sim, delta: float, bitten := 0) -> int:
 	var biting := bitten  # 這一幀已經有幾隻在咬巨獸
 	var bite := bite_body(s)  # 這一步車身不會變: 先問一次, 不用每隻怪都重新做一份清單
+	var up := Deck.out_of_reach(s, s.hero, "")  # 英雄站在戰車上
 	var muddy := not s.mud.is_empty()  # 沒有泥沼的地圖不用每隻怪都去問一次「這裡會不會陷住」
 	for e: Sim.Enemy in s.enemies.duplicate():  # 自爆蟲會在迴圈中消失
 		var kind := e.kind  # 下面要比十次種類: 先拿出來放著, 比每次都回去跟怪要快
@@ -215,6 +217,8 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if kind == "飛蝠" else D.CHASE_RANGE)
 		else:
 			chase = s.down <= 0.0 and e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個 (倒下的人不追)
+		if chase and up and Deck.out_of_reach(s, s.hero, kind):
+			chase = false
 		if kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
 			e.pos += s.hero.direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡
 			continue

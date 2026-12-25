@@ -51,6 +51,11 @@ static func rise(s: Sim, p: Vector2) -> float:
 	return clampf(minf((p.y - FOOT.x) / (TOP.x - FOOT.x), (FOOT.y - p.y) / (FOOT.y - TOP.y)), 0.0, 1.0)
 
 
+# 站在甲板上的人, 地面的怪搆不到, 改去咬車; 會飛的、會往上吐的才打得到。at: 英雄的位置。樓梯上還是搆得到
+static func out_of_reach(s: Sim, at: Vector2, kind: String) -> bool:
+	return kind != "飛蝠" and kind != "吐酸者" and deck(s).has_point(at + FEET - s.beast)
+
+
 # 英雄從現在的位置走 by 這麼遠, 回傳走到哪。ride: 這一步戰車往右走了多少 (站在車上的人跟著走)
 static func walk(s: Sim, by: Vector2, ride := 0.0) -> Vector2:
 	var p := s.hero + FEET - s.beast

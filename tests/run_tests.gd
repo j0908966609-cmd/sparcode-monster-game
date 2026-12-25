@@ -15,6 +15,7 @@ const SaveDir := preload("res://logic/save_dir.gd")
 const Perf := preload("res://view/perf.gd")
 const Bot := preload("res://tests/bot.gd")
 const Deck := preload("res://logic/deck.gd")
+const Enemies := preload("res://logic/enemies.gd")
 
 var failed := 0
 
@@ -3191,6 +3192,27 @@ func deck_tests() -> void:
 	r.hero = r.beast + Vector2(60, 80)
 	HeroRules.move(r, 0.01, Vector2.ZERO)
 	check(Deck.can_stand(r, r.hero + Deck.FEET - r.beast), "出現在車身裡的人會移到旁邊")
+	for kind: String in ["爬行者", "飛蝠", "吐酸者"]:  # 地面的怪搆不到車上的人, 改咬車; 會飛的、往上吐的打得到
+		for party in [1, 2]:
+			for up in [true, false]:
+				var n := fresh()
+				n.night = true
+				n.add_mates(party - 1)
+				var at: Vector2 = n.slot_pos(1) if up else n.beast + Vector2(-300, 150)
+				n.hero = at
+				for m in n.mates:
+					m.hero = at
+				for i in 5:
+					add(n, kind, at + Vector2(-60 + i * 30, 120), 1e6)
+				var hp := n.hero_hp
+				var cart := n.beast_hp
+				for i in 80:
+					n.move_enemies(0.05)
+					Enemies.move_bolts(n, 0.05)
+				var who := "%s, %d 人, %s" % [kind, party, "人在車上" if up else "人在地上"]
+				check((n.hero_hp < hp) == (not up or kind != "爬行者"), "%s: 打不打得到人 (%.0f -> %.0f)" % [who, hp, n.hero_hp])
+				if up and kind == "爬行者":
+					check(n.beast_hp < cart, "%s: 改咬戰車" % who)
 
 
 # 突變測試 (r5) 補的檢查: 每一條都對應一個「把規則改壞了, 原本的測試卻照樣通過」的改法

@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Hero := preload("res://logic/hero.gd")
+const Deck := preload("res://logic/deck.gd")
 const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
@@ -620,11 +621,11 @@ func swap(p: int) -> void:
 # 這隻怪這一步追誰 (0 = 1P)。只有真的會追隊友的才分給隊友, 打巨獸的都留在 1P 那群, 咬巨獸的嘴數上限才不會重複算
 func chaser(foe: Enemy) -> int:
 	var best := 0
-	var best_d := INF if down > 0.0 else foe.pos.distance_to(hero)
+	var best_d := INF if down > 0.0 or Deck.out_of_reach(self, hero, foe.kind) else foe.pos.distance_to(hero)
 	for p in range(1, party()):
 		var m: Dictionary = mates[p - 1]
 		var d: float = foe.pos.distance_to(m.hero)
-		if m.down <= 0.0 and d < best_d:
+		if m.down <= 0.0 and d < best_d and not Deck.out_of_reach(self, m.hero, foe.kind):
 			best = p
 			best_d = d
 	if best == 0:
