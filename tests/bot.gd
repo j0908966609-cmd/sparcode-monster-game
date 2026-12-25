@@ -56,6 +56,8 @@ func move(s: Sim) -> Vector2:
 	if rescue and not s.night:  # D-018／D-029 提議中: 救出來的人帶回馬車, 還關著的就去開, 擄人怪就去打
 		var site = null
 		for x in s.sites:
+			if x.kind != "破屋" and x.kind != "牢籠":  # 神龕、破石像 (D-058 提議中) 機器人不去
+				continue
 			if x.state == "follow" or site == null or s.hero.distance_to(x.pos) < s.hero.distance_to(site.pos):
 				site = x
 			if x.state == "follow":

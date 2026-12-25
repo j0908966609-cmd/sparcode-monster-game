@@ -68,6 +68,9 @@ static func run(check: Callable) -> void:
 	s.crystals[0].pos = s.hero + Vector2(Tips.SEE - 50, 0)
 	check.call(Tips.due(s, ["移動"]) == "晶簇", "新手提示: 第一次看到晶簇")
 	s.carried = 3
+	s.sites = [{"pos": s.hero + Vector2(100, 0), "kind": "神龕", "state": "closed"}]
+	check.call(Tips.due(s, ["移動", "晶簇"]) == "神龕" and Tips.ALL["神龕"].length() <= 24, "新手提示: 第一次看到神龕")
+	s.sites = []
 	check.call(Tips.due(s, ["移動", "晶簇"]) == "身上養分", "新手提示: 第一次身上有養分")
 	s.stored = Tips.cheapest()
 	check.call(Tips.due(s, ["移動", "晶簇", "身上養分"]) == "蓋塔", "新手提示: 背上的養分夠蓋最便宜的塔")

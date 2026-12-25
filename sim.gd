@@ -33,6 +33,7 @@ class Enemy:
 	var iced := false  # 現在的減速是不是冰霜塔凍的 (D-053 提議中: 砲塔炸到會冰碎)
 	var freeze := 0.0  # 被沙漏停住的剩餘秒數 (不動、不咬、不吐)
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
+	var bound := false  # 破石像叫醒的 (D-058 提議中): 精英死掉不掉寶箱, 全部打完才由石像掉一個
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)
 
 class Tower:
@@ -124,8 +125,9 @@ var npc_on := false  # 這局有沒有 NPC (遊戲出城時打開; 測試和機�
 var known: Array = []  # 之前已經救回城鎮的
 var rescued: Array = []  # 這局救到的
 var sites: Array[Dictionary] = []  # D-029 提議中: 野外的破屋和牢籠 {pos, kind, who, t, state ("closed" 還關著 / "follow" 救出來跟著走), guarded}
+# D-058 提議中: 神龕、破石像也在 sites 裡, state 是 "closed" 還沒碰 / "awake" 石像醒著 (foes: 還活著的怪) / "done" 用過了; 神龕多一格 boon (D.SHRINE_BOONS 的鍵)
 var site_next := 0.0  # 下一處出現在哪個 x (0 = 還沒開始)
-var site_count := 0  # 這局出現過幾處 (破屋、牢籠輪流)
+var site_count := 0  # 這局出現過幾處 (D.SITE_KINDS 輪流)
 var riders: Array[String] = []  # 這局坐上馬車的人 (畫在馬車上; 士兵讓塔變強)
 var citizens := 0  # 這局救回的一般國民 (回城後可以派工, D-020 提議中)
 var captor: Enemy = null  # 抓著藥師的擄人怪
@@ -510,7 +512,9 @@ func go(i: int) -> void:
 	cut.clear()
 	crystals.clear()
 	Gather.spawn_crystals(self, beast.x - 700.0, maxf(beast.x + 1400.0, lead_x() + Gather.GROW_PAST))  # 一次長滿看得到的範圍, 不留空白
-	sites = sites.filter(func(x: Dictionary) -> bool: return x.state != "closed")
+	for x in sites.duplicate():
+		if x.state != "follow":
+			Npc.leave(self, x)
 	site_next = beast.x + D.SITE_FIRST
 
 

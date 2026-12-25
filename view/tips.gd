@@ -18,6 +18,7 @@ const ALL := {
 	"加碼": "全員站進圖騰的圈 3 秒：今晚更難，寶箱更多",
 	"移動": "WASD 移動，武器會自己打。跟著戰車走",
 	"晶簇": "走到綠色晶簇旁邊，會自己敲碎它",
+	"神龕": "站進神龕的圈裡 3 秒，全隊都會變強",
 	"身上養分": "把養分帶回戰車旁邊，會自動存起來",
 	"蓋塔": "養分夠了：走到戰車上的方格，按 1～6 蓋塔",
 	"共鳴": "待在戰車附近，塔和配對的武器都會變強",  # 金色圈只在走出範圍時才畫 (view/draw.gd): 蓋完塔人就在車上, 這時叫人「待在圈裡」畫面上沒有圈
@@ -92,6 +93,8 @@ static func fits(s: Sim, id: String) -> bool:
 			return not s.night and s.day == 1
 		"晶簇":
 			return not s.night and s.crystals.any(func(c: Dictionary) -> bool: return not c.has("kind") and c.pos.distance_to(s.hero) < SEE)  # 樹和石頭也放在 crystals 裡 (有 kind): 旁邊只有樹時不講「綠色晶簇」
+		"神龕":
+			return s.sites.any(func(x: Dictionary) -> bool: return x.kind == "神龕" and x.state == "closed" and x.pos.distance_to(s.hero) < SEE)
 		"身上養分":
 			return s.carried > 0
 		"蓋塔":

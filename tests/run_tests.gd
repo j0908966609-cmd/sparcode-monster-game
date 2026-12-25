@@ -2174,7 +2174,7 @@ func check_sprites() -> void:
 	var decor := {}
 	for i in Sprites.DECOR.size():
 		decor[i] = Sprites.DECOR[i]
-	var field := {"破屋": Sprites.RUIN_V2}  # V2 野外: 每張地圖的樹、裝飾都要在圖裡面
+	var field := {"破屋": Sprites.RUIN_V2, "神龕": Sprites.ODD_SITES["神龕"], "破石像": Sprites.ODD_SITES["破石像"]}  # V2 野外: 每張地圖的樹、裝飾都要在圖裡面
 	for m in D.MAPS:
 		check(Sprites.TREES.has(m) and Sprites.DECOR_BY_MAP.has(m), "%s有自己的樹和路邊裝飾" % m)
 		for i in Sprites.TREES.get(m, []).size():
@@ -3508,7 +3508,10 @@ func mutation_guard_tests() -> void:
 	s = fresh()
 	s.npc_on = true
 	s.step(0.1, Vector2.ZERO)
-	s.beast.x = 2450.0  # 前方再長出兩處 (牢籠、破屋), 第一間破屋還沒被甩掉
+	s.beast.x = 1000.0  # 前方再長出牢籠
+	s.step(0.1, Vector2.ZERO)
+	s.site_count = 4  # 跳過神龕和破石像, 下一處又是破屋 (第一間還沒被甩掉)
+	s.beast.x = 2450.0
 	s.step(0.1, Vector2.ZERO)
 	check(s.sites.map(func(x: Dictionary) -> String: return x.who) == ["獵戶", "老兵", "遊民"], "獵戶還在第一間破屋等人救時, 後面的破屋住的是遊民 (不會同時有兩位獵戶): %s" % [s.sites.map(func(x: Dictionary) -> String: return x.who)])
 	s = fresh()
@@ -4335,6 +4338,169 @@ func at_kind(kind: String, seed_value := 1) -> Sim:
 	return s
 
 
+# 只放一處神龕或破石像, 前方不再長別的; 英雄站遠一點
+func odd_sim(kind: String, mates := 0) -> Sim:
+	var s := fresh()
+	s.npc_on = true
+	if mates > 0:
+		s.add_mates(mates)
+		s.crystals = []
+	s.spawn_cd = 1e9
+	s.elite_done = true
+	s.sites = [{"pos": s.beast + Vector2(300, 800), "kind": kind, "who": "", "t": 0.0, "state": "closed", "guarded": false, "boon": "傷害"}]
+	s.site_next = 1e9
+	s.weapons = {}
+	return s
+
+
+# 走 secs 秒, 1P 站在 at
+func stand_at(s: Sim, at: Vector2, secs: float) -> void:
+	for i in roundi(secs / 0.1):
+		s.hero = at
+		s.step(0.1, Vector2.ZERO)
+
+
+# 路邊的神龕和破石像 (D-058 提議中, logic/npc.gd)
+func shrine_tests() -> void:
+	# 總數沒增加, 四種輪流, 位置避開水和路邊的樹, 同一個種子每次一樣
+	var runs := []
+	for again in 2:
+		var s := fresh()
+		s.npc_on = true
+		var kinds := []
+		var boons := []
+		var wet := 0
+		var close := 0
+		var seen := {}
+		while s.beast.x < D.SITE_GAP * 40.0:
+			load("res://logic/npc.gd").sites(s, 0.0)
+			for x in s.sites:
+				if not seen.has(x.pos):
+					seen[x.pos] = true
+					kinds.append(x.kind)
+					if x.kind == "神龕":
+						boons.append(x.boon)
+					if x.kind == "神龕" or x.kind == "破石像":
+						wet += int(Terrain.wet(s, x.pos, D.SHRINE_REACH))
+						close += int(absf(x.pos.y - s.beast.y) < D.ODD_SIDE)
+			s.beast.x += 300.0
+		runs.append([kinds, boons])
+		var gaps := floori((s.beast.x - 300.0 + D.SITE_AHEAD - D.SITE_FIRST) / D.SITE_GAP) + 1
+		check(absi(kinds.size() - gaps) <= 1, "神龕和破石像不增加野外的總數 (%d 處, 照間隔算 %d 處)" % [kinds.size(), gaps])
+		check(kinds.slice(0, 5) == ["破屋", "牢籠", "神龕", "破石像", "破屋"], "破屋、牢籠、神龕、破石像輪流 %s" % [kinds.slice(0, 5)])
+		check(wet == 0 and close == 0, "神龕和破石像的圈不在水裡、離路夠遠 (水裡 %d, 太近 %d)" % [wet, close])
+		check(D.SHRINE_BOONS.keys().all(func(k: String) -> bool: return boons.has(k) or boons.size() < 12) and boons.any(func(k: String) -> bool: return k != boons[0]), "神龕的加成有好幾種 %s" % [boons])
+	check(runs[0] == runs[1], "神龕的加成由種子決定")
+
+	# 站滿才給, 走開歸零, 只給一次
+	var s := odd_sim("神龕")
+	var at: Vector2 = s.sites[0].pos
+	var far := at + Vector2(-500, 0)
+	stand_at(s, at, D.SHRINE_TIME - 0.3)
+	check(s.power == 1.0 and s.sites[0].t > 2.0, "神龕: 還沒站滿不給")
+	stand_at(s, far, 0.1)
+	check(s.sites[0].t == 0.0, "神龕: 走開就歸零")
+	stand_at(s, at, D.SHRINE_TIME - 0.3)
+	check(s.power == 1.0, "神龕: 回來要從頭站")
+	stand_at(s, at, 0.5)
+	check(is_equal_approx(s.power, 1.0 + D.SHRINE_BOONS["傷害"].step) and s.sites[0].state == "done", "神龕: 站滿 3 秒拿到傷害")
+	stand_at(s, far, 1.0)
+	stand_at(s, at, D.SHRINE_TIME * 2.0)
+	check(is_equal_approx(s.power, 1.0 + D.SHRINE_BOONS["傷害"].step), "神龕: 只給一次")
+	check(s.sites[0].pos == at and s.riders.is_empty() and s.picks.is_empty(), "神龕: 用過留在原地, 不跳選單")
+	s.down = 100.0
+	s.sites[0].merge({"state": "closed", "t": 0.0}, true)
+	stand_at(s, at, D.SHRINE_TIME * 2.0)
+	check(s.sites[0].t == 0.0, "神龕: 倒下的人不算站在圈裡")
+	s.reset(1234)
+	check(s.sites.is_empty() and s.power == 1.0, "重開一局: 神龕和加成都清掉")
+
+	# 每一種全隊都有 (隊友站也算, 倒下的人也拿得到); 戰車只加一次
+	for boon: String in D.SHRINE_BOONS:
+		s = odd_sim("神龕", 2)
+		s.sites[0].boon = boon
+		s.beast_hp = s.beast_max - 200.0
+		s.mates[1].down = 100.0
+		var key: String = {"傷害": "power", "速度": "hero_speed", "回血": "regen", "磁力": "magnet", "戰車": ""}[boon]
+		var was := [s.beast_max, s.beast_hp] if key == "" else [s.get(key), s.mates[0][key], s.mates[1][key]]
+		for i in 32:
+			s.hero = s.beast + Vector2(0, 140)
+			s.mates[0].hero = s.sites[0].pos
+			s.step(0.1, Vector2.ZERO)
+		var step: float = D.SHRINE_BOONS[boon].step
+		var want: Array
+		if boon == "戰車":
+			want = [was[0] + step, was[1] + step + D.SHRINE_BOONS[boon].repair]
+		else:
+			want = was.map(func(v: float) -> float: return v * (1.0 + step) if boon == "速度" else v + step)
+		var now := [s.beast_max, s.beast_hp] if key == "" else [s.get(key), s.mates[0][key], s.mates[1][key]]
+		check(range(want.size()).all(func(i: int) -> bool: return is_equal_approx(now[i], want[i])), "神龕〈%s〉: 全隊都拿到一次 (%s, 應該 %s)" % [boon, now, want])
+		check(str(D.SHRINE_BOONS[boon].note).contains(str(roundi(step * 100.0)) + "%" if boon in ["傷害", "速度"] else str(step).trim_suffix(".0")), "神龕〈%s〉寫的數字和給的一樣" % boon)
+
+	# 破石像: 碰到才醒, 精英先死不掉寶箱, 全部打完掉一個
+	s = odd_sim("破石像")
+	at = s.sites[0].pos
+	stand_at(s, at + Vector2(D.STATUE_REACH + 20.0, 0), 1.0)
+	check(s.enemies.is_empty(), "破石像: 沒碰到不會醒")
+	stand_at(s, at, 0.1)
+	var foes: Array = s.sites[0].foes.duplicate()
+	check(foes.size() == 1 + D.STATUE_BASE + s.day and foes.filter(func(e: Sim.Enemy) -> bool: return e.elite).size() == 1, "破石像: 醒來一隻精英加幾隻")
+	stand_at(s, at, 0.1)
+	check(s.enemies.size() == foes.size(), "破石像: 只叫醒一次")
+	for e: Sim.Enemy in foes:
+		check(s.chests.is_empty(), "破石像: 沒打完 (精英先死) 不掉寶箱")
+		s.hurt(e, 1e6)
+		stand_at(s, far, 0.1)
+	check(s.chests.size() == 1 and s.sites[0].state == "done", "破石像: 打完剛好一個寶箱 (%d)" % s.chests.size())
+	stand_at(s, far, 1.0)
+	check(s.chests.size() == 1, "破石像: 寶箱只掉一次")
+	s.add_elite("重甲", s.hero + Vector2(300, 0))
+	s.hurt(s.enemies.back(), 1e6)
+	check(s.chests.size() == 2, "一般的精英照常掉寶箱")
+
+	# 戰車走遠: 畫面外的收掉, 沒有寶箱; 畫面裡的變回普通的怪, 不會憑空不見
+	s = odd_sim("破石像")
+	stand_at(s, at, 0.1)
+	s.beast.x = at.x + 1600.0
+	stand_at(s, s.beast + Vector2(0, 140), 0.1)
+	check(s.sites.is_empty() and s.enemies.is_empty() and s.chests.is_empty(), "破石像: 戰車走遠、沒打完就收掉")
+	s = odd_sim("破石像")
+	stand_at(s, at, 0.1)
+	s.beast.x = at.x + 1600.0
+	stand_at(s, at, 0.1)
+	check(s.sites.is_empty() and s.enemies.size() == foes.size(), "破石像: 正在玩家眼前的怪不會憑空消失")
+	for e: Sim.Enemy in s.enemies.duplicate():
+		s.hurt(e, 1e6)
+	check(s.chests.size() == 1, "破石像: 收掉之後再打倒精英, 還是只有一個寶箱")
+
+	# 天亮帶走小怪: 打倒精英照樣有寶箱, 不會卡住
+	s = odd_sim("破石像")
+	stand_at(s, at, 0.1)
+	s.dusk()
+	s.hero = at + Vector2(-3000, 0)
+	s.dawn()
+	check(s.enemies.size() == 1 and s.enemies[0].elite, "天亮只留下石像的精英")
+	s.hurt(s.enemies[0], 1e6)
+	stand_at(s, s.hero, 0.1)
+	check(s.chests.size() == 1 and s.sites[0].state == "done", "破石像: 天亮後打倒精英照樣掉寶箱, 不會卡住")
+
+	# 換到下一站、重開: 不留東西
+	s = at_kind("森林")
+	s.sites = [{"pos": s.beast + Vector2(300, 800), "kind": "破石像", "who": "", "t": 0.0, "state": "closed", "guarded": false},
+		{"pos": s.beast + Vector2(900, 800), "kind": "神龕", "who": "", "t": 0.0, "state": "done", "guarded": false, "boon": "傷害"}]
+	s.site_next = 1e9
+	stand_at(s, s.sites[0].pos, 0.1)
+	s.hero = s.beast + Vector2(0, -3000)
+	s.dusk()
+	s.dawn()
+	s.go(0)
+	check(s.sites.is_empty() and not s.enemies.any(func(e: Sim.Enemy) -> bool: return e.bound), "到了下一站: 神龕、石像和牠的怪留在上一站")
+	s = odd_sim("破石像")
+	stand_at(s, at, 0.1)
+	s.reset(1234)
+	check(s.sites.is_empty() and s.enemies.is_empty(), "重開一局: 石像的怪清掉")
+
+
 # 節點的種類 (D-052 提議中): 選哪條路真的有差; 沒走路線時和原本一樣
 func route_kind_tests() -> void:
 	var grown := {}  # 種類 -> [路邊的樹, 石頭, 晶簇] 5 個種子加起來
@@ -4504,6 +4670,7 @@ func route_tests() -> void:
 	s.enemies.clear()
 	s.dawn()
 	check(s.state == "won" and s.fork.is_empty(), "遠征路線: 打倒頭目就過關, 不再選路")
+	shrine_tests()
 	route_kind_tests()
 	check(Meta.has_route({"wins": 1}) and not Meta.has_route({"wins": 0}), "遠征路線: 過關一次 (開了別的地圖) 才能選")
 

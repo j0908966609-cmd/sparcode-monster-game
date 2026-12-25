@@ -321,9 +321,24 @@ const NPCS := {
 }
 # D-029 提議中: 野外的破屋 (遊民; 第一次是獵戶) 和牢籠 (士兵; 第一次是老兵), 不在畫面和小地圖上標位置
 const SITE_FIRST := 1000.0  # 第一處在巨獸前方多遠
-const SITE_GAP := 1500.0  # 巨獸每走這麼遠, 前方多一處 (破屋、牢籠輪流)
+const SITE_GAP := 1500.0  # 巨獸每走這麼遠, 前方多一處 (SITE_KINDS 輪流)
+const SITE_KINDS := ["破屋", "牢籠", "神龕", "破石像"]
 const SITE_AHEAD := 1600.0  # 巨獸前方這麼遠以內的先生出來
 const SITE_SIDE := Vector2(620, 900)  # 離巨獸走的路上下多遠 (比晶簇遠, 要特地走過去)
+# D-058 提議中: 路邊的神龕和破石像, 和破屋、牢籠輪流出現 (總數不變), 一樣不標位置
+const ODD_SIDE := 700.0  # 神龕、破石像離路至少多遠: 比可以砍的樹、泥沼、火裂縫都遠, 圈不會壓到
+const SHRINE_REACH := 60.0  # 圈的半徑
+const SHRINE_TIME := 3.0  # 站滿幾秒才給 (走開歸零)
+const SHRINE_BOONS := {  # 這一局有效, 全隊都拿到; 大約是升級卡一級的三分之一
+	"傷害": {"note": "全隊傷害 +5%", "step": 0.05},
+	"速度": {"note": "全隊移動速度 +4%", "step": 0.04},
+	"回血": {"note": "全隊每秒回 0.3 點血", "step": 0.3},
+	"磁力": {"note": "全隊撿東西範圍 +15", "step": 15.0},
+	"戰車": {"note": "戰車血量上限 +30，再修 60", "step": 30.0, "repair": 60.0},
+}
+const STATUE_REACH := 40.0  # 碰到破石像的距離
+const STATUE_BASE := 3  # 醒來的怪 = 1 隻精英重甲 + STATUE_BASE + 第幾天
+const STATUE_RING := 180.0  # 怪圍在石像外面多遠
 const HOUSE_WOOD := 2  # 搜破屋順便撿到的木頭
 const GUARD_WAKE := 380.0  # 玩家走到牢籠這麼近, 看守的怪出現
 const GUARD_BASE := 3  # 看守的怪 = GUARD_BASE + 第幾天

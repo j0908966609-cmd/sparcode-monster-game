@@ -1,6 +1,7 @@
 extends RefCounted
 # D-018／D-029 提議中：野外救 NPC，要玩家自己去找 (畫面和小地圖不標位置)
 # 破屋 = 遊民 (第一次是獵戶); 牢籠 = 士兵 (第一次是老兵, 靠近時有怪看守); 擄人怪抓著藥師 (第 2 天)
+# 神龕、破石像 (D-058 提議中) 和破屋、牢籠輪流出現: 站圈拿全隊的小加成; 碰到叫醒一群怪, 打完掉寶箱
 # 救出來的人跟著最近的玩家走, 帶到戰車前面的馬車就坐上去 (s.riders)
 # 獵戶、藥師、老兵記在 s.rescued, 一局結束 (贏或輸, 放棄不算) 才存進進度; 遊民、士兵記在 s.citizens (回王城變國民)。已經救過的 (s.known) 不會再出現
 
@@ -37,21 +38,32 @@ static func resident(s: Sim, kind: String) -> String:
 	return "遊民" if kind == "破屋" else "士兵"
 
 
-# 前方離路比較遠的地方生出破屋、牢籠; 站旁邊 3 秒救出來 (離開會慢慢退回), 跟著玩家走到馬車就坐上去
+# 前方離路比較遠的地方生出破屋、牢籠 (和神龕、破石像); 站旁邊 3 秒救出來 (離開會慢慢退回), 跟著玩家走到馬車就坐上去
 static func sites(s: Sim, delta: float) -> void:
 	if s.site_next == 0.0:
 		s.site_next = s.beast.x + D.SITE_FIRST
 	while s.beast.x + D.SITE_AHEAD > s.site_next:
-		var kind := "破屋" if s.site_count % 2 == 0 else "牢籠"
+		var kind: String = D.SITE_KINDS[s.site_count % D.SITE_KINDS.size()]
+		var odd := kind == "神龕" or kind == "破石像"
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
-		var at := Vector2(s.site_next, s.beast.y + side * s.rng.randf_range(D.SITE_SIDE.x, D.SITE_SIDE.y))
-		while Terrain.wet(s, at, 60.0):  # 不蓋在河裡、湖裡 (樹、石頭、路邊的裝飾都會避開水): 往前挪到岸上
+		var at := Vector2(s.site_next, s.beast.y + side * s.rng.randf_range(D.ODD_SIDE if odd else D.SITE_SIDE.x, D.SITE_SIDE.y))
+		while Terrain.wet(s, at, D.SHRINE_REACH + 20.0 if odd else 60.0):  # 不蓋在河裡、湖裡 (樹、石頭、路邊的裝飾都會避開水): 往前挪到岸上
 			at.x += 100.0
-		s.sites.append({"pos": at, "kind": kind, "who": resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})
+		s.sites.append({"pos": at, "kind": kind, "who": "" if odd else resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})
+		if kind == "神龕":
+			s.sites.back().boon = D.SHRINE_BOONS.keys()[s.rng.randi() % D.SHRINE_BOONS.size()]
 		s.site_count += 1
 		s.site_next += s.here().get("sites", D.SITE_GAP)
 	for site in s.sites.duplicate():
 		var helper := closest(s, site.pos)  # 多人時誰都可以救, 救出來跟著最近的玩家走
+		if site.kind == "神龕" or site.kind == "破石像":
+			if site.pos.x < s.beast.x - 1500.0:
+				leave(s, site)
+			elif site.kind == "神龕":
+				shrine(s, site, helper, delta)
+			else:
+				statue(s, site, helper)
+			continue
 		if site.state == "closed":
 			if site.kind == "牢籠" and not site.guarded and helper.distance_to(site.pos) < D.GUARD_WAKE:
 				site.guarded = true
@@ -75,6 +87,62 @@ static func sites(s: Sim, delta: float) -> void:
 		if site.pos.distance_to(Enemies.body_point(s, site.pos, 0.0)) < D.BOARD_REACH or Enemies.on_body(s, site.pos):
 			s.sites.erase(site)
 			board(s, site.who)
+
+
+# 神龕: 站在圈裡 SHRINE_TIME 秒 (走開歸零), 全隊拿到這一局有效的小加成, 只給一次
+static func shrine(s: Sim, site: Dictionary, helper: Vector2, delta: float) -> void:
+	if site.state != "closed":
+		return
+	site.t = site.t + delta if helper.distance_to(site.pos) < D.SHRINE_REACH else 0.0
+	if site.t < D.SHRINE_TIME:
+		return
+	site.state = "done"
+	var boon: Dictionary = D.SHRINE_BOONS[site.boon]
+	if site.boon == "戰車":  # 戰車大家共用: 只加一次
+		s.beast_max += boon.step
+		s.beast_hp = minf(s.beast_max, s.beast_hp + boon.step + boon.repair)
+	else:
+		for p in s.party():  # 倒下的人也拿得到
+			s.swap(p)
+			match site.boon:
+				"傷害": s.power += boon.step
+				"速度": s.hero_speed *= 1.0 + boon.step
+				"回血": s.regen += boon.step
+				"磁力": s.magnet += boon.step
+			s.swap(p)
+	Enemies.announce(s, boon.note, "rescue")
+
+
+# 破石像: 碰到就叫醒一隻精英和幾隻怪; 都不在了 (精英一定是被打倒的, 天亮只會帶走小怪) 就在最後一隻的位置掉一個寶箱
+static func statue(s: Sim, site: Dictionary, helper: Vector2) -> void:
+	if site.state == "closed" and helper.distance_to(site.pos) < D.STATUE_REACH:
+		site.state = "awake"
+		var before := s.enemies.size()
+		var count: int = D.STATUE_BASE + s.day
+		Enemies.add_elite(s, "重甲", site.pos + Vector2(D.STATUE_RING, 0))
+		for i in range(1, count + 1):
+			Enemies.add(s, "爬行者" if i % 3 else "衝鋒者", site.pos + Trig.from_angle(TAU * i / (count + 1)) * D.STATUE_RING, true)
+		site.foes = s.enemies.slice(before)
+		for e: Sim.Enemy in site.foes:
+			e.awake = true
+			e.bound = true
+		s.quake = maxf(s.quake, 6.0)
+		Enemies.announce(s, "石像醒了！全部打倒掉寶箱")
+	elif site.state == "awake":
+		var left: Array = site.foes.filter(func(e: Sim.Enemy) -> bool: return s.enemies.has(e))
+		if left.is_empty():
+			site.state = "done"
+			s.chests.append(site.foes.back().pos)
+		site.foes = left
+
+
+# 神龕、破石像、還沒救的人留在後面: 沒打完的怪跟著消失。正在玩家畫面裡的不會憑空不見, 變回普通的怪 (精英照常掉自己的寶箱)
+static func leave(s: Sim, site: Dictionary) -> void:
+	for e: Sim.Enemy in site.get("foes", []):
+		e.bound = false
+		if not Enemies.seen_by_someone(s, e.pos):
+			s.enemies.erase(e)
+	s.sites.erase(site)
 
 
 static func board(s: Sim, who: String) -> void:

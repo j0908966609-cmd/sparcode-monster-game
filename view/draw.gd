@@ -7,6 +7,7 @@ const Game := preload("res://game.gd")
 const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
+const Npc := preload("res://logic/npc.gd")
 const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
 const Wade := preload("res://view/wade.gd")
@@ -419,6 +420,9 @@ static func over_night(g: Game, dark: float) -> void:
 # D-029 提議中: 野外的破屋 (遊民、獵戶) 和牢籠 (士兵、老兵)。還關著時畫屋子或籠子和救援進度圈, 救出來後只畫人跟著走
 static func npc(g: Game, t: Dictionary, now: float) -> void:
 	var at: Vector2 = t.pos
+	if Sprites.ODD_SITES.has(t.kind):
+		odd_site(g, t)
+		return
 	var who := Sprites.pick(Sprites.PEOPLE, t.who if Sprites.PEOPLE.has(t.who) else "國民")
 	if t.state == "follow":
 		var under := Wade.sink(g, "npc%d" % Units.npc_n, at + Vector2(0, 16), Wade.HERO, now, Units.frame_dt)
@@ -475,6 +479,49 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		UI.outlined(g, cries[-1], "救命！", UI.SMALL, Color("7fe0ff"), HORIZONTAL_ALIGNMENT_CENTER, 80)
 	if t.t > 0.0:
 		g.fx.arc(g, at, 40, -PI / 2, -PI / 2 + TAU * t.t / D.FREE_TIME, Color("7fe0ff"), 4.0)
+
+
+# D-058 提議中: 神龕 (淡青色的圈, 站著時從上面順時針一格一格亮起來) 和破石像 (暗紅色的圈 = 危險); 走近時寫會拿到什麼。用過的變暗、沒有圈
+const ODD_SEE := 260.0  # 多近才寫字
+static var rings := {}  # 半徑 -> 圈上的每一格 (一格 2 單位), 照順時針排
+
+
+static func ring(g: Game, at: Vector2, r: float, dim: Color, lit := dim, part := 0.0) -> void:
+	if not rings.has(r):
+		var cells := []
+		var n := ceili(r / 2.0)
+		for y in range(-n, n):
+			for x in range(-n, n):
+				var p := Vector2(x * 2 + 1, y * 2 + 1)
+				if absf(p.length() - r + 1.5) <= 1.5:
+					cells.append(p)
+		cells.sort_custom(func(a: Vector2, b: Vector2) -> bool: return fposmod(a.angle() + PI / 2, TAU) < fposmod(b.angle() + PI / 2, TAU))
+		rings[r] = cells
+	var from := at.round() - Vector2.ONE
+	for i in rings[r].size():
+		g.draw_rect(Rect2(from + rings[r][i], Vector2(2, 2)), lit if i < part * rings[r].size() else dim)
+
+
+static func odd_site(g: Game, t: Dictionary) -> void:
+	var at: Vector2 = t.pos
+	var shrine: bool = t.kind == "神龕"
+	var color := Color("8fd8c8") if shrine else Color("b8322c")
+	var reach := D.SHRINE_REACH if shrine else D.STATUE_REACH
+	if t.state == "closed":
+		Units.oval(g, at, reach, reach, Color(color, 0.1))
+		ring(g, at, reach, Color(color, 0.6), Color("e8fff6"), t.t / D.SHRINE_TIME)
+	var tint: Color = {"closed": Color.WHITE if shrine else Color(1.0, 0.8, 0.76), "awake": Color(1.0, 0.5, 0.45), "done": Color(0.6, 0.6, 0.66)}[t.state]
+	var img := Sprites.pick(Sprites.ODD_SITES, t.kind)
+	if img.is_empty():
+		g.draw_rect(Rect2(at + Vector2(-14, -44), Vector2(28, 44)), Color("8a8478") * tint)
+	else:
+		if Stage.live != null:
+			g.stage.cast_img(img, box_of(img, at))
+		else:
+			Sprites.cast(g, img, at, false, Units.dark)
+		tall["site%d" % roundi(at.x)] = [at.y, at, img, tint, Callable()]  # 和人、怪照腳底排前後
+	if t.state == "closed" and Npc.closest(g.sim, at).distance_to(at) < ODD_SEE:
+		UI.outlined(g, at + Vector2(-120, -68 if shrine else -58), D.SHRINE_BOONS[t.boon].note if shrine else "危險！碰到會醒來", UI.SMALL, Color("b8f0e2") if shrine else Color("ff7a66"), HORIZONTAL_ALIGNMENT_CENTER, 240)
 
 
 # 野外的灌木和小芽 (只是畫面): 每一格照位置決定放不放、放哪一個, 巨獸走的路上和泥沼裡不放。
@@ -602,7 +649,7 @@ static func decor(g: Game, view: Rect2) -> void:
 	var s := g.sim
 	var from := (view.position / PLACE_SNAP).floor() * PLACE_SNAP
 	var area := Rect2(from, (view.end / PLACE_SNAP).ceil() * PLACE_SNAP - from)
-	var key := [area, s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen, s.node,
+	var key := [area, s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen, s.node, s.sites.map(func(t: Dictionary) -> Vector2: return t.pos if Sprites.ODD_SITES.has(t.kind) else Vector2.ZERO),
 		s.crystals[0].pos if not s.crystals.is_empty() else Vector2.INF]  # 最舊的晶簇: 新的一局位置不一樣, 不會拿到上一局排的
 	var found := false
 	for old: Array in placed:
@@ -631,6 +678,9 @@ static func place(g: Game, view: Rect2) -> void:
 	stands = []
 	taken.clear()
 	Cliff.place(g, view)  # 2.5D 的岩壁先佔位置
+	for site in g.sim.sites:  # 樹、裝飾讓開神龕和破石像的圈 (D-058 提議中)
+		if Sprites.ODD_SITES.has(site.kind):
+			take(Rect2(site.pos - Vector2(1, 1) * D.SHRINE_REACH, Vector2(2, 2) * D.SHRINE_REACH))
 	var mix := g.sim.map == Sprites.MIX_MAP
 	var wild := Sprites.DECOR_BY_MAP.has(g.sim.map)  # 凱昀 12/13: 灰燼荒原、黑潮沼澤也和王國平原一樣分區、成片、有森林和草
 	if mix:
