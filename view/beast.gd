@@ -286,7 +286,7 @@ static func slots(g: Game, now: float, shift: Vector2, art: Texture2D) -> void:
 				continue
 			g.draw_rect(Rect2(at + Vector2(-10, -2), Vector2(20, 6)) if solid else Rect2(at + Vector2(-9, 0), Vector2(18, 6)), Color(1.0, 0.85, 0.4, 0.75 if near else 0.3))  # 凹槽裡的暖光 (不閃): 這裡可以蓋塔
 			if near:  # 有人站在旁邊: 亮一圈, 上面一個跳動的加號
-				g.draw_arc(at + Vector2(0, 4), 26, 0, TAU, 24, Color(1, 0.95, 0.7, 0.6 + 0.3 * sin(now * 6.0)), 3)
+				g.fx.ring(g, at + Vector2(0, 4), 26, Color(1, 0.95, 0.7, 0.6 + 0.3 * sin(now * 6.0)), 4)
 				var mark := at + Vector2(0, -20.0 + roundf(sin(now * 6.0) * 3.0))
 				Units.oval(g, mark, 11.0, 11.0, Color(0.08, 0.06, 0.11, 0.85))
 				g.draw_rect(Rect2(mark + Vector2(-6, -2), Vector2(12, 4)), Color("ffd45e"))

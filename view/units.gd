@@ -349,9 +349,9 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show, f)
 	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
 		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
-		g.draw_circle(bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
-		g.draw_circle(bag, 6.0, Color("5dffa0"))
-		g.draw_circle(bag + Vector2(-2, -2), 2.0, Color.WHITE)
+		g.fx.dot(g, bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
+		g.fx.dot(g, bag, 6.0, Color("5dffa0"))
+		g.fx.px(g, bag + Vector2(-2, -2), 4.0, Color.WHITE)
 	if e.hp < e.max_hp and e.elite:  # 只有精英有血條 (原本重甲也有: 後期一群重甲, 滿畫面都是血條)
 		Draw.bar(g, p + Vector2(0, -px / 2.0 - 12), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 
@@ -478,10 +478,7 @@ static func feet_mark(g: Game, at: Vector2, who: int) -> void:
 	var color := Color(Draw.PLAYER_COLORS[who], 0.85)
 	var shape: Array = FEET_SHAPES[who]
 	if shape.is_empty():
-		g.draw_set_transform(at, 0.0, Vector2(1.0, FEET_SIZE.y / FEET_SIZE.x))
-		g.draw_arc(Vector2.ZERO, FEET_SIZE.x, 0.0, TAU, 24, color, 2.0)
-		g.draw_set_transform(Vector2.ZERO)
+		g.fx.ring(g, at, FEET_SIZE.x, color, 2.0, FEET_SIZE.y / FEET_SIZE.x)
 		return
-	var points := PackedVector2Array(shape.map(func(v: Vector2) -> Vector2: return at + v * FEET_SIZE))
-	points.append(points[0])
-	g.draw_polyline(points, color, 2.0)
+	for i in shape.size():
+		g.fx.stroke(g, at + shape[i] * FEET_SIZE, at + shape[(i + 1) % shape.size()] * FEET_SIZE, color, 2.0)

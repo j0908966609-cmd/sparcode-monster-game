@@ -380,7 +380,7 @@ static func minimap(g: Game) -> void:
 		c.draw_rect(Rect2(to_map.call(chest) - Vector2(4, 4), Vector2(8, 8)), UI.BRIGHT, false, 2.0)  # 空心框, 和實心的精英分開
 	for site in sim.sites:  # D-029 提議中: 只標已經救出來、跟著走的人 (還沒找到的不標)
 		if site.state == "follow":
-			c.draw_circle(to_map.call(site.pos), 4.5, Color("7fe0ff"))
+			g.fx.dot(c, to_map.call(site.pos), 4.0, Color("7fe0ff"))
 	var center := map.get_center()  # 怪最多: 不經過 to_map, 同一個算式直接寫在迴圈裡
 	var low := map.position + MAP_EDGE
 	var high := map.end - MAP_EDGE
@@ -390,11 +390,11 @@ static func minimap(g: Game) -> void:
 		var at: Vector2 = ((e.pos - beast) / span * map.size + center).clamp(low, high)
 		c.draw_rect(Rect2(at - Vector2(dot, dot), Vector2(dot, dot) * 2), UI.BRIGHT if e.elite else UI.BAD)
 	for item in sim.pickups:  # 地上道具
-		c.draw_circle(to_map.call(item.pos), 2.0, Color.WHITE)
-	c.draw_circle(to_map.call(sim.beast), 6, UI.BEAST)
-	c.draw_circle(to_map.call(sim.hero), 3.5, UI.HP)
+		g.fx.dot(c, to_map.call(item.pos), 2.0, Color.WHITE)
+	g.fx.dot(c, to_map.call(sim.beast), 6.0, UI.BEAST)
+	g.fx.dot(c, to_map.call(sim.hero), 4.0, UI.HP)
 	for who in range(1, sim.party()):
-		c.draw_circle(to_map.call(sim.mates[who - 1].hero), 3.5, Draw.PLAYER_COLORS[who])
+		g.fx.dot(c, to_map.call(sim.mates[who - 1].hero), 4.0, Draw.PLAYER_COLORS[who])
 
 
 # 第 who 位玩家蓋塔的六個鍵 (畫面上寫的字)
