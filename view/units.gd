@@ -13,8 +13,7 @@ const Climb := preload("res://logic/climb.gd")
 const Wade := preload("res://view/wade.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
-const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
-const FACING := &"facing"  # 記在怪身上: 現在朝左 (true) 還是朝右 (只有畫面用)
+const MIND := &"mind"  # 記在怪身上 (只有畫面用, sim 不讀): 下面的 Mind
 const TURN_GAP := 8.0  # 目標要偏到另一邊這麼遠才轉身: 目標剛好在正上、正下方時不會每一幀左右翻來翻去
 const SHADOW := Color(0, 0, 0, 0.25)
 const GHOST := Color(1.0, 0.35, 0.3, 0.4)
@@ -67,6 +66,7 @@ const LAMP_REACH := 420.0  # 離巨獸這麼遠以外, 夜晚就沒有明顯的�
 static var lamp := Vector2.ZERO  # 巨獸的位置 (夜晚的主要光源)
 static var dark := 0.0  # 現在多暗 (view/night.gd 的 dark_now)
 static var frame_dt := 0.0
+static var ready := false  # 這一幀有沒有怪的素材圖可以畫
 
 
 # 每幀畫世界之前叫一次
@@ -81,7 +81,39 @@ static func cast(feet: Vector2, size: float) -> Vector2:
 	return day + away / d * size * LAMP_PUSH * k
 
 
+# 畫面替一隻怪記的事。收成一個物件: 幾百隻怪每隻每幀都要查, 分開記很花時間
+class Mind:
+	var born := -1.0  # 畫面第一次看到牠的時間
+	var left := false  # 現在朝左
+	var turned := false  # 朝哪邊決定過了沒
+	var at := Vector2.ZERO  # 最後一次畫在哪
+	var gone := 0.0  # 走過多遠
+	var tick := -9  # 最後一次是第幾幀畫的
+
+static var tick := 0
+
+
+static func mind(e: Object) -> Mind:
+	if e.has_meta(MIND):
+		return e.get_meta(MIND)
+	var m := Mind.new()
+	e.set_meta(MIND, m)
+	return m
+
+
+# 這隻怪走了多遠; 上一幀沒畫到 (在畫面外) 就從 start 重新算, 同一幀再問一次答案一樣
+static func gone(m: Mind, p: Vector2, start: float) -> float:
+	if m.tick == tick:
+		return m.gone
+	m.gone = m.gone + minf(p.distance_to(m.at), 40.0) if m.tick == tick - 1 else start  # 被傳送、擊退太遠不算走路
+	m.at = p
+	m.tick = tick
+	return m.gone
+
+
 static func begin(time: float) -> void:
+	tick += 1
+	ready = Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
 	frame_dt = clampf(time - last_frame, 0.0, 0.1)
 	last_frame = time
 	now = time
@@ -183,6 +215,9 @@ class Look:
 	var sway: float
 	var boss: bool
 	var chase: bool
+	var left: bool  # 圖本來就朝左
+	var blank := -1  # 圖下面空幾排 (-1 = 還沒查)
+	var tex: Texture2D
 
 static var looks := {}
 
@@ -200,6 +235,7 @@ static func look(kind: String) -> Look:
 		l.sway = move.sway  # 原本誤寫成 l.sway = l.sway, 每種怪的左右扭都變成 0
 		l.boss = info.get("boss", false)
 		l.chase = info.chase
+		l.left = l.img.get("faces_left", false)
 		looks[kind] = l
 	return l
 
@@ -221,22 +257,19 @@ static func feet_y(e: Sim.Enemy) -> float:
 const FLY_HIGH := 28.0  # 2.5D: 飛蝠的影子照再高這麼多算
 static var ghost := false  # 2.5D: 怪被猛獁擋住時只畫淡淡的影子 (加上閃光、血條、偷走的養分), 蓋在猛獁上面
 static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
-	var sprites := Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
-	var wide := seen.grow(40.0)  # 一般大小的怪 (含影子、血條) 超出這個範圍就整隻在畫面外
-	var born: float = e.get_meta(BORN, -1.0)
-	if born < 0.0:
-		born = now
-		e.set_meta(BORN, now)
+	var m := mind(e)
+	if m.born < 0.0:
+		m.born = now
 	var l := look(e.kind)
 	var size := l.size
 	if e.elite:
 		size *= D.ELITE_SIZE  # 精英大一圈
-	if not (wide.has_point(e.pos) if size < 20.0 else seen.grow(size * 1.5 + 12.0).has_point(e.pos)):
+	if not seen.grow(40.0 if size < 20.0 else size * 1.5 + 12.0).has_point(e.pos):  # 一般大小的怪 (含影子、血條) 超出 40 就整隻在畫面外
 		return
-	if sprites and not l.img.is_empty():
-		sprite(g, e, l, size, born)
+	if ready and not l.img.is_empty():
+		sprite(g, e, l, size, m)
 	else:
-		blob(g, e, size, born)
+		blob(g, e, size, m.born)
 	if e.rush == Enemies.DIZZY:
 		dizzy(g, e.pos + Vector2(0, -size * 1.5))
 
@@ -352,15 +385,18 @@ static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
 
 # 怪朝左嗎: 目標在左邊夠遠就朝左、右邊夠遠就朝右, 差不多正上正下時維持原本的方向
 static func facing(e: Object, dx: float) -> bool:
-	var left: bool = e.get_meta(FACING, dx < 0.0)
-	if left and dx > TURN_GAP or not left and dx < -TURN_GAP:
-		left = not left
-	e.set_meta(FACING, left)
-	return left
+	var m := mind(e)
+	if not m.turned:
+		m.turned = true
+		m.left = dx < 0.0
+	if m.left and dx > TURN_GAP or not m.left and dx < -TURN_GAP:
+		m.left = not m.left
+	return m.left
 
 
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
-static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> void:
+static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void:
+	var born := m.born
 	var sim := g.sim
 	var p := e.pos
 	var kind := e.kind
@@ -379,7 +415,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var h := px
 	var show := 1.0
 	var still := e.freeze > 0.0 or e.dizzy > 0.0
-	var step: float = walked_by(e.get_instance_id(), p, born * 97.0)[0] * 0.22 * l.pace
+	var step: float = gone(m, p, born * 97.0) * 0.22 * l.pace
 	var lift := absf(sin(step)) * l.hop * scale  # 離地多高
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
@@ -479,7 +515,16 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		var fly := kind == "飛蝠"  # 飛蝠: 圖不動 (打得到的位置就在圖上), 只有影子照飛得更高算, 離身體遠一點才看得出在飛
 		if not fly and under <= 0.0:
 			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
-		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift + high + (FLY_HIGH if fly else 0.0), false, false, false, 0.0, show)
+		if l.blank < 0:
+			l.blank = Draw.Stage.blank(img)
+			l.tex = Sprites.textures[img.sheet]
+		var src := Sprites.region(img, f)  # 和 cast_img 一樣, 只是空幾排、哪張圖先記好了
+		var cut := l.blank if show >= 1.0 else 0
+		var tall := h * show
+		if cut > 0:
+			tall -= cut * tall / src.size.y
+		src.size.y = src.size.y * show - cut
+		g.stage.cast(l.tex, src, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, tall), flip != l.left, lift + high + (FLY_HIGH if fly else 0.0))
 	elif under <= 0.0:
 		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
