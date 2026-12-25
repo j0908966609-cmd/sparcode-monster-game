@@ -122,7 +122,7 @@ static func motes(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 
 
 # 夜色上面那一層 (game.gd 的 sparks): 用世界的座標轉換畫, 位置和世界裡那一份完全一樣。
-# 2 人分割畫面時夜色左右各算各的, 這一層先不畫 (火星和螢光還在, 只是晚上比較暗)
+# 2 人分割畫面時左右各一個鏡頭, 改由 view/fx.gd 的 draw_glow 畫
 static func over_night(g: Node2D, dark: float) -> void:
 	if not g.started or g.town.visible or g.split.active() or dark <= 0.02:
 		return
