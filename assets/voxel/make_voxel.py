@@ -261,7 +261,7 @@ def mammoth(pose):
     X0, X1, Y0, Z1 = 14, 84, 70, 22
     m.occ[(x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0 - 4)] = False
     m.put((x >= X0) & (x <= X1) & (y >= Y0 - 4) & (y < Y0) & (az <= Z1), wood(x, az, 6, ('6b4a35', '7a5540', '5b4030')))
-    m.put((x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0) & (y < Y0 + 2) & (az <= Z1 + 2), wood(x, z, 6, ('a45a4c', 'b56c50', '8f5546'), 2))
+    m.put((x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0) & (y < Y0 + 2) & (az <= Z1 + 2), wood(x, z, 6, LOOK[2][0], 2))
     for px in (X0, X0 + 22, X0 + 45, X1 - 2):
         for sz in (1, -1): m.put((x >= px - 1) & (x <= px + 2) & (y >= Y0) & (y < Y0 + 12) & (z * sz >= Z1 - 1) & (z * sz <= Z1 + 2), hx('c0844e'))
     m.put((x >= X0) & (x <= X1) & (y >= Y0 + 7) & (y < Y0 + 9) & (np.abs(az - Z1 - .5) < 1.1), wood(x, y, 9, ('a8703f', 'b87d48', '9a6440'), 5))
