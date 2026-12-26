@@ -61,7 +61,7 @@ func bot_move(s: Sim) -> Vector2:
 				break
 		if s.slot_near_hero() >= 0:
 			s.build("箭塔" if s.towers.size() % 2 == 0 else "砲塔")
-	goal = Bot.way(s, goal)
+	goal = Deck.way(s, goal)
 	return s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 
 
@@ -870,6 +870,27 @@ func _initialize() -> void:
 	s.clock = 0.0
 	s.step(0.01, Vector2.ZERO)
 	check(s.state == "won", "撐過最後一晚就贏")
+
+	# 過關後的幾秒 (D-074 提議中): 怪化成灰, 可以走動, 走完才進結算; 頭目的屍體擋路
+	check(s.outro == D.OUTRO and s.enemies.is_empty() and not s.night, "過關: 天亮, 怪都不見")
+	var spot0 := s.hero
+	var purse := [s.kills, s.wood, s.beast_hp]
+	s.hero = s.beast + Vector2(-300, 260)
+	spot0 = s.hero
+	for i in roundi(D.OUTRO / 0.1) + 2:
+		s.step(0.1, Vector2.DOWN)
+	check(s.outro == 0.0 and s.paused() and s.hero.y > spot0.y + 100.0 and purse == [s.kills, s.wood, s.beast_hp], "過關: 還能走幾秒, 不再有收入或損失, 然後停下來")
+	s = fresh()
+	s.crystals = []
+	var lying := add(s, D.BOSS, s.beast + Vector2(-500, 300), 1.0)
+	s.hurt(lying, 99.0)
+	check(s.bodies.size() == 1 and s.bodies[0].size.x > 60.0, "頭目倒下: 屍體留在地上")
+	s.hero = Vector2(s.bodies[0].get_center().x, s.bodies[0].position.y - 60.0)
+	for i in 20:
+		s.step(0.05, Vector2.DOWN)
+	check(s.hero.y + 16.0 <= s.bodies[0].position.y, "頭目倒下: 走不過屍體")
+	s.reset(1)
+	check(s.bodies.is_empty() and s.outro == 0.0, "重開一局: 屍體和過關的倒數清掉")
 
 	# 局外養成
 	s = fresh()
@@ -3759,11 +3780,11 @@ func deck_tests() -> void:
 			for k in 200:
 				if s.slot_near_hero() == i:
 					break
-				s.hero = Deck.walk(s, s.hero.direction_to(Bot.way(s, s.slot_pos(i))) * 210.0 * 0.05)
+				s.hero = Deck.walk(s, s.hero.direction_to(Deck.way(s, s.slot_pos(i))) * 210.0 * 0.05)
 			check(s.slot_near_hero() == i, "戰車 Lv%d: 從地面走得到第 %d 格塔位" % [lv + 1, i])
 			var out := s.beast + Vector2(-420, -200 if i % 2 else 200)
 			for k in 200:
-				s.hero = Deck.walk(s, s.hero.direction_to(Bot.way(s, out)) * 210.0 * 0.05)
+				s.hero = Deck.walk(s, s.hero.direction_to(Deck.way(s, out)) * 210.0 * 0.05)
 			check(s.hero.distance_to(out) < 20.0, "戰車 Lv%d: 從第 %d 格塔位下得了車" % [lv + 1, i])
 	var r := fresh()
 	r.hero = r.slot_pos(1)
@@ -5441,8 +5462,19 @@ func at_kind(kind: String, seed_value := 1) -> Sim:
 	s.dusk()
 	s.dawn()
 	s.go(0)
+	ride_on(s)
 	s.rest = 0.0
 	return s
+
+
+# 騎巨獸到下一站 (logic/trip.gd)
+func ride_on(s: Sim) -> void:
+	s.hurry = true
+	for i in 600:
+		if s.trip <= 0.0:
+			return
+		s.step(0.05, Vector2.ZERO)
+	check(false, "去下一站的路上走不完")
 
 
 # 只放一處神龕或破石像, 前方不再長別的; 英雄站遠一點
@@ -5675,10 +5707,11 @@ func route_kind_tests() -> void:
 		var houses := 0  # 站到第一間破屋前面救人, 多了幾個寶箱
 		s = at_kind(kind)
 		s.chests.clear()
-		while s.sites.is_empty() or s.sites.back().kind != "破屋":
-			s.site_next = s.beast.x
-			s.step(0.1, Vector2.ZERO)
-		var home: Dictionary = s.sites.back()
+		s.sites = []
+		s.site_count = D.SITE_KINDS.find("破屋")
+		s.site_next = s.beast.x + D.SITE_AHEAD - 1.0
+		s.step(0.1, Vector2.ZERO)
+		var home: Dictionary = s.sites[0]
 		for i in 32:
 			s.enemies.clear()
 			s.hero = home.pos + Vector2(-50, 0) if home.state == "closed" else s.beast
@@ -5766,7 +5799,15 @@ func route_tests() -> void:
 		s.go(want.size() - 1)
 		seen[s.map] = true
 		check(s.node == to and s.map == s.route[to].map and s.fork.is_empty() and not s.paused(), "遠征路線: 選了就到那個節點, 地圖跟著換")
-		check(s.mud.is_empty() and s.vents.is_empty() and s.cut.is_empty() and s.woods.is_empty(), "遠征路線: 上一站的泥沼、火裂縫、砍過的樹不帶過來")
+		var turned: float = s.road_to - s.was.y
+		check(turned == (0.0 if want.size() < 2 else 200.0), "遠征路線: 兩條路時選下面那條, 路往下彎 (%s)" % turned)
+		check(s.crystals.all(func(c: Dictionary) -> bool: return c.pos.x < s.bend.x or absf(c.pos.y - s.lane(c.pos.x)) >= 150.0 or c.has("kind")), "遠征路線: 彎過去的路上沒有晶簇擋著")
+		var clock0 := s.clock
+		var from := s.beast
+		ride_on(s)
+		check(s.beast.x > from.x + 2000.0 and is_equal_approx(s.beast.y, s.road_to) and s.clock == clock0, "遠征路線: 騎巨獸到下一站, 路上不扣時間")
+		check(Deck.on_beast(s.hero + Deck.FEET - s.beast), "遠征路線: 英雄自己爬上巨獸, 到了還在上面")
+		check(s.beast.x > s.bend.y and s.mud.all(func(m: Vector2) -> bool: return m.x > s.seam) and s.vents.all(func(m: Vector2) -> bool: return m.x > s.seam), "遠征路線: 上一站的泥沼、火裂縫不帶過來")
 		check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "遠征路線: 換地圖後樹、石頭不泡在水裡")
 		for i in 20:
 			s.step(0.1, Vector2.ZERO)
@@ -5787,6 +5828,7 @@ func route_tests() -> void:
 	check(s.state == "won" and s.fork.is_empty(), "遠征路線: 打倒頭目就過關, 不再選路")
 	shrine_tests()
 	route_kind_tests()
+	check(Meta.has_map({"wins": 0, "codex": {"slain": {D.BOSS: 1}}}, "黑潮沼澤") and not Meta.has_map({"wins": 0, "codex": {"slain": {"爬行者": 9}}}, "黑潮沼澤"), "打倒過頭目就解開別的地圖")
 	check(Meta.has_route({"wins": 1}) and not Meta.has_route({"wins": 0}), "遠征路線: 過關一次 (開了別的地圖) 才能選")
 
 

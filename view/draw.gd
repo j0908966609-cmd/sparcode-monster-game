@@ -142,7 +142,7 @@ static func world(g: Game) -> void:
 	Beast.fire_marks(g, now)
 	fx(g)
 	Weather.drops(g, now, eyes, false, g.settings.calm)
-	Weather.draw(g, sim.map, now, eyes, Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
+	Weather.both(g, sim, now, eyes, Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
@@ -699,11 +699,85 @@ static var walls := {}  # 這一份裡擋路的東西: 名字 -> 腳底佔的方
 static var stands := {}  # 這一份裡還站著的森林樹: Vector2i(圖的中間) -> 樹幹
 
 
+# 換地圖的路上 (D-073 提議中, logic/trip.gd) 左邊是上一站、右邊是新的一站。野外的東西都照 sim 的地圖、節點、路的高低排:
+# 畫哪一邊就先換成那一邊的 (enter), 畫完換回來 (leave)。回傳 view 裡有哪幾邊: [是不是上一站, 從 x, 到 x]
+static func sides(s: Sim, view: Rect2) -> Array:
+	if s.was.is_empty():
+		return [[false, -INF, INF]]
+	var out := []
+	var mid := s.seam + Ground.BLEND / 2.0
+	if view.position.x < s.seam + Ground.BLEND:
+		out.append([true, -INF, mid])
+	if view.end.x > s.seam:
+		out.append([false, mid, INF])
+	return out
+
+
+static func enter(s: Sim, old: bool) -> Array:
+	var keep := [s.map, s.node, s.beast.y]
+	if not s.was.is_empty():
+		if old:
+			s.map = s.was.map
+			s.node = s.was.node
+		s.beast.y = s.was.y if old else s.road_to
+	return keep
+
+
+static func leave(s: Sim, keep: Array) -> void:
+	s.map = keep[0]
+	s.node = keep[1]
+	s.beast.y = keep[2]
+
+
+# 這一點的東西算不算這一邊的 (中間那段兩邊的交雜著), 有沒有擋在彎過去的路上
+static func belongs(s: Sim, old: bool, at: Vector2, room: float) -> bool:
+	if s.was.is_empty():
+		return true
+	if at.x > s.bend.x - 60.0 and at.x < s.bend.y + 60.0 and absf(at.y - s.lane(at.x) - D.ROAD_MID) < room:
+		return false
+	var mix := float(absi(hash(Vector2i(at))) % 1000) / 1000.0 - 0.5
+	return (at.x + mix * Ground.BLEND * 0.7 < s.seam + Ground.BLEND / 2.0) == old
+
+
 static func decor(g: Game, view: Rect2) -> void:
+	var s := g.sim
+	var all := [[], [], {}, [], {}]
+	for side: Array in sides(s, view):
+		var part := view
+		if not s.was.is_empty():
+			var from := s.seam if not side[0] else -INF
+			var to := s.seam + Ground.BLEND if side[0] else INF
+			part.position.x = maxf(view.position.x, from)
+			part.end.x = minf(view.end.x, to)
+		var keep := enter(s, side[0])
+		Ground.use(s)
+		decor_of(g, part, side[0])
+		leave(s, keep)
+		all[0].append_array(smalls)
+		all[1].append_array(bigs)
+		all[2].merge(stands)
+		all[3].append_array(fields)
+		all[4].merge(walls)
+	smalls = all[0]
+	bigs = all[1]
+	stands = all[2]
+	fields = all[3]
+	if s.was.is_empty():
+		pass
+	else:
+		smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for k: Vector2i in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
+		s.woods[k] = stands[k]
+	s.walls.merge(all[4])
+	paint_decor(g, view)
+
+
+static func decor_of(g: Game, view: Rect2, old_side: bool) -> void:
 	var s := g.sim
 	var from := (view.position / PLACE_SNAP).floor() * PLACE_SNAP
 	var area := Rect2(from, (view.end / PLACE_SNAP).ceil() * PLACE_SNAP - from)
-	var key := [area, s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen, s.node, s.sites.map(func(t: Dictionary) -> Vector2: return t.pos if Sprites.ODD_SITES.has(t.kind) else Vector2.ZERO),
+	var key := [area, s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen, s.node, s.seam, s.was.is_empty(), old_side, s.sites.map(func(t: Dictionary) -> Vector2: return t.pos if Sprites.ODD_SITES.has(t.kind) else Vector2.ZERO),
 		s.crystals[0].pos if not s.crystals.is_empty() else Vector2.INF]  # 最舊的晶簇: 新的一局位置不一樣, 不會拿到上一局排的
 	var found := false
 	for old: Array in placed:
@@ -717,14 +791,26 @@ static func decor(g: Game, view: Rect2) -> void:
 			break
 	if not found:
 		place(g, area)
+		if not s.was.is_empty():
+			sift(g, old_side)
 		placed = placed.filter(func(old: Array) -> bool: return old[0] != key)
 		placed.append([key, smalls, bigs, stands, fields, walls])
-		if placed.size() > 4:
+		if placed.size() > 6:
 			placed.pop_front()
-	for k: Vector2i in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
-		s.woods[k] = stands[k]
-	s.walls.merge(walls)
-	paint_decor(g, view)
+
+
+static func sift(g: Game, old: bool) -> void:
+	var s := g.sim
+	var y := s.beast.y
+	smalls = smalls.filter(func(t: Array) -> bool: return belongs(s, old, t[1], 90.0))
+	bigs = bigs.filter(func(t: Array) -> bool: return belongs(s, old, Vector2(t[1].x, t[0]), 150.0))
+	fields = fields.filter(func(f: Array) -> bool: return belongs(s, old, f[1].get_center(), 260.0))
+	for k: Vector2i in stands.keys():
+		if not bigs.any(func(t: Array) -> bool: return t.size() > 5 and t[5] is Vector2i and t[5] == k):
+			stands.erase(k)
+	for k: String in walls.keys():
+		if not belongs(s, old, walls[k].get_center(), 150.0):
+			walls.erase(k)
 
 
 static func place(g: Game, view: Rect2) -> void:
@@ -839,7 +925,7 @@ static func paint_decor(g: Game, view: Rect2) -> void:
 	var high := bigs.filter(func(t: Array) -> bool: return far_view.has_point(t[1]))
 	for f: Array in fields:
 		if far_view.intersects(f[1]):
-			g.draw_texture_rect(f[0], f[1], false, Ground.soil)
+			g.draw_texture_rect(f[0], f[1], false, f[2])
 	if Units.dark < 1.0:
 		for t in low:
 			if t[4] != FLAT:
@@ -983,14 +1069,12 @@ static func settled(x: float) -> float:
 # 王國平原的路邊第 cx 段有沒有建築 (V2 的廢墟): 每 BUILDING_GAP 最多一棟, 房子才不會擠在一起; 沒有回傳 INF
 # 森林每試一個點要問左中右三段, 每幀幾百次; 答案只看 cx、路和河在哪 -> 記下來, Ground 重記水的時候 (換地圖、路換了) 這裡也重記
 static var houses := {}  # [cx, 路, style] -> building_at 的答案
-static var houses_gen := -1  # houses 是在 Ground.wet_gen 第幾次時記的
 
 
 static func building_at(cx: int, road: float) -> Vector2:
-	if houses_gen != Ground.wet_gen or houses.size() > 4000:
+	if houses.size() > 4000:
 		houses.clear()
-		houses_gen = Ground.wet_gen
-	var key := [cx, road, style]
+	var key := [Ground.wet_gen, cx, road, style]
 	var at: Variant = houses.get(key)
 	if at == null:
 		at = house_at(cx, road)
@@ -1071,7 +1155,7 @@ static func farms(g: Game, view: Rect2) -> void:
 						root = Sprites.snug(crop, root)
 						smalls.append([Sprites.foot(crop, root), root, crop, Color.WHITE, ITEM])
 			take(r)
-			fields.append([tex, r])
+			fields.append([tex, r, Ground.soil])
 
 
 # 王國平原的森林: 路的上下每 FOREST_GAP 一段, 有一半會長一片 (幾棵到十來棵擠在一起), 有的只是一棵;
@@ -1119,13 +1203,13 @@ static func forests(g: Game, view: Rect2) -> void:
 # 森林讓開可以採的東西 (晶簇、可以砍的樹、可以敲的石頭) 的地方: 採掉之後還是記著。
 # 不然採掉一個, 森林就照新的情況重新挑樹, 一棵棵的位置跟著變, 後面放的裝飾、草也一起挪 (沙子軒 12/15: 採完水晶附近的東西會重新排列)
 static var chops := {}  # Vector2i(位置) -> 位置: 這一局長過的
-static var chops_run := Vector3(INF, INF, 0)  # 記的時候的 sim.grown、戰車的 x、地圖: 長過的數量或戰車往回退表示開了新的一局
+static var chops_run := Vector2(INF, INF)  # 記的時候的 sim.grown、戰車的 x: 長過的數量或戰車往回退表示開了新的一局
 
 
 static func chopped(g: Game) -> Array:
 	var s := g.sim
-	var run := Vector3(s.grown, s.beast.x, hash([s.map, s.node]))
-	if run.x < chops_run.x or run.y < chops_run.y - 1.0 or run.z != chops_run.z:
+	var run := Vector2(s.grown, s.beast.x)
+	if run.x < chops_run.x or run.y < chops_run.y - 1.0:
 		chops.clear()
 	chops_run = run
 	for c: Dictionary in s.crystals:
@@ -1141,14 +1225,12 @@ static func chopped(g: Game) -> Array:
 # 這些只看位置、路和河 (不看可以砍的樹和已經放的東西), 每幀都一樣, 所以一片森林只算一次記下來;
 # 剩下要看這一幀的 (太擠、可以砍的樹、和別的東西重疊) 留在 forests 每幀算
 static var groves := {}  # "第幾片_路_樹種" -> 上面那串
-static var groves_gen := -1  # groves 是在 Ground.wet_gen 第幾次時記的
 
 
 static func grove(id: int, h: int, count: int, center: Vector2, road: float, kinds: Array, homes: bool) -> Array:
-	if groves_gen != Ground.wet_gen or groves.size() > 400:
+	if groves.size() > 400:
 		groves.clear()
-		groves_gen = Ground.wet_gen
-	var key := "%d_%d_%d_%s" % [id, road, kinds.hash(), style]  # 換地圖 (樹的種類不同) 不會拿到上一張的
+	var key := "%d_%d_%d_%d_%s" % [Ground.wet_gen, id, road, kinds.hash(), style]  # 換地圖 (樹的種類不同) 不會拿到上一張的
 	if groves.has(key):
 		return groves[key]
 	var out := []

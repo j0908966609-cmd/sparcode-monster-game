@@ -325,9 +325,11 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 		c.draw_rect(top.grow(-3.0), Color(UI.DUSK, 0.10 + 0.12 * blink))
 	Skies.strip(c, Rect2(top.position + Vector2(6, 6), Vector2(212, 36)), sim)
 	var rest := sim.resting()  # D-038 休整: 時鐘停著, 改顯示休整倒數
-	var title := "第 %d 晚" % sim.day if sim.night else "備戰" if rest == "dusk" else "整頓" if rest == "dawn" else "第 %d 天" % sim.day
+	var over := sim.state == "won"  # 過關後的幾秒 (D-074 提議中): 不倒數
+	var title := "天亮了" if over else "第 %d 晚" % sim.day if sim.night else "備戰" if rest == "dusk" else "整頓" if rest == "dawn" else "第 %d 天" % sim.day
 	UI.outlined(c, top.position + Vector2(14, 31), title, UI.TEXT, color)
-	UI.outlined(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
+	if not over:
+		UI.outlined(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
 	# 一格一天: 過完的整格亮, 現在這格白天的部分填到現在、天黑後接著填夜晚的顏色
 	var days := maxi(D.NIGHTS_TO_WIN, sim.day)  # 無盡模式 (提議中) 過了第 5 天, 一天多一格
 	var whole := D.DAY_LEN + D.NIGHT_LEN
@@ -375,6 +377,10 @@ static func messages(c: Control, sim: Sim, boss: Sim.Enemy, blink: float, y: flo
 	if sim.state != "play":
 		return
 	var room := c.size.x - (580.0 if sim.party() == 1 else 644.0)  # 左邊是自己的面板, 右邊是隊友的
+	if sim.trip > 0.0:  # D-073 提議中: 騎巨獸去下一站
+		if not sim.hurry:
+			shout(c, y, room, "前往下一站（按任意鍵走快一點）", UI.HEAD, UI.DAY)
+		return
 	var rest := sim.resting()
 	if rest == "dusk":  # D-038 入夜前的備戰
 		y += 34

@@ -647,6 +647,8 @@ func parts_checks() -> void:
 
 
 func back_to_town(label: String) -> void:
+	while g.sim.outro > 0.0:  # 過關後的幾秒 (D-074 提議中) 走完才有結算
+		g.sim.step(DT, Vector2.ZERO)
 	await frames(3)
 	check(page() == "result" and not g.started and g.last_reward >= 0, "%s: 結束後進結算畫面 (在 %s)" % [label, page()])
 	var until := Time.get_ticks_msec() + 3000  # 結算剛跳出來的 0.8 秒按鈕先鎖著 (怕手還按著就跳走)

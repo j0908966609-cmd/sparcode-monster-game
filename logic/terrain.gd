@@ -13,21 +13,20 @@ const GROW_PAST := 1900.0  # 離跑最前面的英雄這麼遠才長, 和晶簇�
 # 沿著巨獸的路往前長泥沼, 太後面的丟掉 (清單一直很短, 每幀查很便宜)
 static func grow(s: Sim) -> void:
 	var ahead := maxf(s.beast.x + 1600, s.lead_x() + GROW_PAST)
+	for list in [s.vents, s.mud]:
+		while not list.is_empty() and list[0].x < s.beast.x - 1600:
+			list.pop_front()
 	if D.MAPS[s.map].get("vents", false):
 		while s.vent_x < ahead:
 			s.vent_x += s.rng.randf_range(D.VENT_GAP * 0.6, D.VENT_GAP * 1.4)
 			var side := 1.0 if s.rng.randf() < 0.5 else -1.0
-			s.vents.append(Vector2(s.vent_x, s.beast.y + side * s.rng.randf_range(D.VENT_REACH + 140.0, 600.0)))  # 不壓在巨獸的路上
-		while not s.vents.is_empty() and s.vents[0].x < s.beast.x - 1600:
-			s.vents.pop_front()
+			s.vents.append(Vector2(s.vent_x, s.lane(s.vent_x) + side * s.rng.randf_range(D.VENT_REACH + 140.0, 600.0)))  # 不壓在巨獸的路上
 	if not D.MAPS[s.map].mud:
 		return
 	while s.mud_x < ahead:
 		s.mud_x += s.rng.randf_range(D.MUD_GAP * 0.6, D.MUD_GAP * 1.4)
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
-		s.mud.append(Vector2(s.mud_x, s.beast.y + side * s.rng.randf_range(D.MUD_REACH + 40.0, 600.0)))  # 不壓在巨獸的路上
-	while not s.mud.is_empty() and s.mud[0].x < s.beast.x - 1600:
-		s.mud.pop_front()
+		s.mud.append(Vector2(s.mud_x, s.lane(s.mud_x) + side * s.rng.randf_range(D.MUD_REACH + 40.0, 600.0)))  # 不壓在巨獸的路上
 
 
 # 站在泥沼裡的速度倍率
@@ -79,7 +78,10 @@ static func river_at(x: float) -> Array:
 	return [n, n * D.RIVER_EVERY + D.RIVER_AT]
 
 
-# 沿著路第 cx 格的湖: [第幾張, 中心]; 這格沒有湖或太靠近河回傳 [] (road: 路中間的 y)
+static var dry := Vector2.INF  # 從哪裡到哪裡沒有湖: 路正在彎 (logic/trip.gd)
+
+
+# 沿著路第 cx 格的湖: [第幾張, 中心]; 這格沒有湖、路正在彎或太靠近河回傳 [] (road: 路中間的 y)
 static func lake(cx: int, road: float) -> Array:
 	var h := absi(hash(Vector2i(cx, 5)))
 	if h % 100 >= D.LAKE_CHANCE:
@@ -88,21 +90,23 @@ static func lake(cx: int, road: float) -> Array:
 	var size: Vector2 = D.LAKE_SIZES[k]
 	var side := 1.0 if h / 13 % 2 == 0 else -1.0
 	var at := Vector2((cx + 0.3 + 0.4 * float(h / 1100 % 97) / 97.0) * D.LAKE_GAP, road + side * (D.LAKE_ROAD + size.y / 2.0 + 90.0 * float(h / 9700 % 89) / 89.0)).round()
-	if absf(at.x - river_at(at.x)[1]) < size.x / 2.0 + D.RIVER_HALF + 60.0:
+	if absf(at.x - river_at(at.x)[1]) < size.x / 2.0 + D.RIVER_HALF + 60.0 or at.x + size.x / 2.0 > dry.x and at.x - size.x / 2.0 < dry.y:
 		return []
 	return [k, at]
 
 
 # at 離河、湖 margin 以內 (河看整條的寬度、湖看橢圓: 比圖上真的水寬一點, 寧可多讓開)
 static func wet(s: Sim, at: Vector2, margin := 40.0) -> bool:
-	if s.map != D.WATER_MAP:
+	var old := not s.was.is_empty() and at.x < s.seam + 512.0  # 換地圖後, 後面那一段還是上一站的地
+	if (s.was.map if old else s.map) != D.WATER_MAP:
 		return false
-	var half := D.RIVER_ROAD.x if absf(at.y - s.beast.y - D.ROAD_MID) < D.RIVER_ROAD.y else D.RIVER_HALF
+	var road: float = s.was.y if old else s.beast.y if s.was.is_empty() else s.road_to
+	var half := D.RIVER_ROAD.x if absf(at.y - road - D.ROAD_MID) < D.RIVER_ROAD.y else D.RIVER_HALF
 	if absf(at.x - river_at(at.x)[1]) < half + margin:
 		return true
 	var c := floori(at.x / D.LAKE_GAP)
 	for dx in [-1, 0, 1]:
-		var l := lake(c + dx, s.beast.y + D.ROAD_MID)
+		var l := lake(c + dx, road + D.ROAD_MID)
 		if not l.is_empty() and ((at - (l[1] as Vector2)) / ((D.LAKE_SIZES[l[0]] as Vector2) / 2.0 + Vector2(margin, margin))).length() < 1.0:
 			return true
 	return false

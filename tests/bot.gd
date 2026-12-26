@@ -76,7 +76,7 @@ func move(s: Sim) -> Vector2:
 	for p in s.pickups:  # 附近有道具就順路去撿
 		if s.hero.distance_to(p.pos) < 200:
 			goal = p.pos
-	goal = way(s, goal)
+	goal = Deck.way(s, goal)
 	var dir := s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 	var push := Vector2.ZERO
 	var dodge := 75.0 if s.weapons.has("旋斧") else DODGE  # 拿旋斧要貼近才打得到
@@ -87,45 +87,6 @@ func move(s: Sim) -> Vector2:
 	if push.length() > 0.3:
 		dir = (dir + push * 1.5).normalized()
 	return dir
-
-
-# 要去的地方在車上、或隔著車 (D-055 提議中): 先走到樓梯口, 再上下車。回傳現在該往哪走
-static func way(s: Sim, goal: Vector2) -> Vector2:
-	var a := s.hero + Deck.FEET - s.beast
-	var b := goal + Deck.FEET - s.beast
-	var on := Deck.deck(s)
-	if Deck.block(s).has_point(b) and not Deck.stairs(s).has_point(b):  # 塔位在甲板邊: 站得到的最近那一點
-		b = b.clamp(on.position, on.end - Vector2(0.1, 0.1))
-	if Deck.BULK.has_point(b):
-		b = Deck.settle(s, b) if not Deck.SADDLE.has_point(b) else Vector2(b.x, Deck.BULK.end.y + 2.0)
-	var up := on.has_point(b)
-	var round_it := false  # 隔著拉車的巨獸: 從牠前面繞
-	for k in 9:
-		round_it = round_it or Deck.BULK.grow(-2.0).has_point(a.lerp(b, k / 8.0))
-	var nose := Deck.BULK.end.x + 14.0
-	if round_it and up and a.x > Deck.BULK.position.x and a.y > Deck.BULK.position.y and a.y < Deck.BULK.end.y:  # 在巨獸前面要上車: 先走到路的下緣
-		return Vector2(nose, Deck.BULK.end.y + 12.0) + s.beast - Deck.FEET
-	if round_it and not Deck.aboard(s, a) and not up:
-		return Vector2(nose, a.y if a.x < nose - 6.0 else b.y) + s.beast - Deck.FEET
-	var body := Deck.block(s)
-	if on.has_point(a) and up:
-		return goal
-	var across := false
-	for k in 9:
-		across = across or body.has_point(a.lerp(b, k / 8.0))
-	if not across:
-		return goal
-	var lane: float = D.WAGON_STAIRS[s.wagon_lv]
-	var mid := on.get_center().y
-	var at := Vector2(lane, mid)
-	if Deck.aboard(s, a):
-		if not up:  # 下車: 先對準樓梯
-			at = Vector2(lane, Deck.foot(s) + 12.0 if b.y > mid else Deck.FOOT.x - 12.0) if absf(a.x - lane) < Deck.HALF - 1.0 else Vector2(lane, a.y)
-			if absf(a.x - lane) >= Deck.HALF - 1.0 and not on.has_point(a):
-				at.y = mid
-	elif absf(a.x - lane) > Deck.HALF - 1.0:  # 上車: 先走到自己這一側的樓梯口
-		at.y = Deck.foot(s) + 2.0 if a.y > mid else Deck.FOOT.x - 2.0
-	return at + s.beast - Deck.FEET
 
 
 # 升級三選一：先湊到 3 把武器，之後優先把已經有的武器升上去、拿進化要配的被動，再來是其他被動

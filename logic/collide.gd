@@ -28,7 +28,7 @@ static func hero(s: Sim, p: Vector2, from := p) -> Vector2:
 				feet = off(feet, c.pos + LONE)
 			"石":
 				feet = off(feet, c.pos + ROCK, FOOT_R + ROCK_R)
-	for r: Rect2 in s.walls.values():
+	for r: Rect2 in s.solids():
 		feet = out(feet, r.grow(FOOT_R))
 	if walled(s, feet) and not walled(s, from + Deck.FEET):  # 兩面牆的夾角: 留在原地
 		return from
@@ -54,7 +54,7 @@ static func out(p: Vector2, r: Rect2) -> Vector2:
 
 
 static func walled(s: Sim, p: Vector2) -> bool:
-	for r: Rect2 in s.walls.values():
+	for r: Rect2 in s.solids():
 		if r.grow(FOOT_R - 0.2).has_point(p):
 			return true
 	return false
@@ -62,7 +62,7 @@ static func walled(s: Sim, p: Vector2) -> bool:
 
 # 掉在岩壁、廢墟裡的寶箱和道具移到牆邊, 不然撿不到
 static func free_loot(s: Sim) -> void:
-	for r: Rect2 in s.walls.values():
+	for r: Rect2 in s.solids():
 		for i in s.chests.size():
 			s.chests[i] = out(s.chests[i], r)
 		for p: Dictionary in s.pickups:

@@ -145,6 +145,7 @@ const RUSH_MIN := 60.0  # 離車身比這近就不衝 (貼著戰車時照舊咬)
 const RUSH_SPEED := 460.0
 const RUSH_WAGON := 40.0  # 撞到戰車扣多少 (和自爆蟲一樣)
 const RUSH_DIZZY := 1.5  # 撞到車之後暈幾秒
+const OUTRO := 8.0  # D-074 提議中: 過關後還能在天亮的地圖上走幾秒, 才進結算
 const BOSS_MINION := "角獸"
 const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率

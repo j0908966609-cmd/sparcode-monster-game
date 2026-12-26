@@ -101,6 +101,7 @@ var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面�
 var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
 var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var story_end := false  # 第一次打倒空王: 天亮那幾秒走完再播結局
 var last_shard := 0  # 這局拿到新的王冠碎片: 現在一共幾塊 (0 = 沒有新的)
 var last_threat := false  # 這局結算時威脅等級有沒有升 (結算畫面寫出來)
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
@@ -271,8 +272,7 @@ func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 
 func set_out(i: int) -> void:  # 收好營地 (或沒有扎營), 真的走到下一站
 	sim.go(i)
-	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
-	hold()
+	Cinema.was_night = false  # 不用再跳「天亮了」: 到了才跳站名
 
 
 func take_part(i: int) -> void:  # D-060 提議中: 車廂件選了第 i 個; 最後面那一個是「先不裝」
@@ -651,7 +651,11 @@ func _process(delta: float) -> void:
 		if hitstop > 0.0:
 			hitstop -= delta
 			step *= HITSTOP_SPEED
+		var going := sim.trip > 0.0
 		sim.step(step, move)
+		if going and sim.trip <= 0.0:  # 到了下一站
+			Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
+			hold()
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱、Esc 選單) 模擬不跑, 震動也要停下來
@@ -681,7 +685,7 @@ func _process(delta: float) -> void:
 		last_found = Meta.note_codex(progress, sim)
 		last_shard = Meta.shards(progress).size() if Meta.shards(progress).size() > shards else 0
 		if Meta.ended(progress) and not ended:  # 第一次打倒空王: 先看結局, 看完底下就是結算
-			add_child(Ending.new(progress.rescued, progress.citizens))
+			story_end = true
 		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)
 		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
 		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
@@ -689,8 +693,11 @@ func _process(delta: float) -> void:
 		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed, "story": "ended" if Meta.ended(progress) and not ended else "" if last_shard == 0 else "whole" if last_shard == D.BOSSES.size() else "shard"}
 		last_rank = Records.add(progress, Records.entry(sim.hero_kind, sim.map, sim.difficulty, sim.party(), map_days, sim.kills, sim.level, good, Time.get_date_string_from_system()))
 		save_progress()
-	if started and sim.state != "play":  # 一局結束, 進結算畫面
+	if started and sim.state != "play" and sim.outro <= 0.0:  # 一局結束, 進結算畫面
 		started = false
+		if story_end:
+			story_end = false
+			add_child(Ending.new(progress.rescued, progress.citizens))
 		main_menu.visible = true
 		main_menu.show_result()
 	elif started and not main_menu.visible and not sim.loot.is_empty():
@@ -852,6 +859,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if Camp.stage != "":  # 扎營、收營的幾秒: 按任何鍵跳過
 		Camp.skip()
+		return
+	if started and sim.trip > 0.0 and code != KEY_ESCAPE:  # 去下一站的路上: 按任何鍵走更快
+		sim.hurry = true
 		return
 	if town.visible:
 		if code == KEY_ESCAPE:

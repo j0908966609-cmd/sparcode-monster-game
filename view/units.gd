@@ -488,7 +488,7 @@ static func acting(e: Sim.Enemy, wind: float, up: bool) -> int:
 
 
 const FALL_STEP := 0.24  # 倒下一格幾秒
-const FALL_LIE := 3.5  # 倒好以後躺幾秒再淡掉
+const FALL_AWAY := 2600.0  # 倒下的頭目一直躺在原地 (D-074 提議中), 戰車走這麼遠才拿掉
 static var boss_flip := false
 static var fallen: Array = []  # 倒下的頭目: [腳底, 種類, 朝左嗎, 什麼時候]
 
@@ -503,15 +503,14 @@ static func corpses(g: Game) -> void:
 		var c: Array = fallen[i]
 		var img: Dictionary = Sprites.BOSS_ACTS[c[1]].fall
 		var t: float = now - c[3]
-		var full: float = img.frames * FALL_STEP
-		if t < 0.0 or t > full + FALL_LIE + 1.0:
+		if t < 0.0 or absf(c[0].x - g.sim.beast.x) > FALL_AWAY:
 			fallen.remove_at(i)
 			continue
 		var f := mini(floori(t / FALL_STEP), img.frames - 1)
 		var size := Sprites.dims(img)
 		var feet: Vector2 = c[0] + Vector2(0, img.get("drop", 0))
 		oval(g, c[0], size.x * 0.4, size.x * 0.12, Color(SHADOW, 0.2))
-		stamp(g, img, feet, size.x, size.y, c[2], Color(1, 1, 1, clampf(full + FALL_LIE + 1.0 - t, 0.0, 1.0)), false, 1.0, f)
+		stamp(g, img, feet, size.x, size.y, c[2], Color.WHITE, false, 1.0, f)
 
 
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
@@ -758,7 +757,6 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 
 
 const JUMP_ARC := 22.0  # 跳下車時往上彈多高
-const HERO_RIM := Color("1a1420")  # 英雄外面一格深色的邊: 衣服是棕色的, 站在草叢、泥土路上會看不到自己在哪
 
 
 # 英雄的身體和影子 (血條和武器由 view/draw.gd 接著畫)。走路時一步一跳、左右晃; 站著時慢慢呼吸; 面向移動的方向; 被打到染紅
@@ -816,7 +814,6 @@ static func hero(g: Game) -> void:
 		if Draw.Stage.live != null:
 			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), left, f, hop + Draw.Stage.Actor.deck(sim), true, false, false, 0.0, show)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
-		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, HERO_RIM, 2.0, show, f)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, body, false, show, f)
 		g.draw_set_transform(Vector2.ZERO)
 		if not swing.is_empty() and f % 6 >= 2:  # 第 2 格敲到: 碎屑從工具那頭噴出來

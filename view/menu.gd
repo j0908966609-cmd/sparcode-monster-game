@@ -1368,7 +1368,7 @@ func fill_map() -> void:
 			fill_map())
 		b.disabled = not open
 		b.tooltip_text = D.MAPS[m].note
-		explain(b, "地圖", D.MAPS[m].note if open else D.MAPS[m].note + "\n任何難度過關一次後開放")
+		explain(b, "地圖", D.MAPS[m].note if open else D.MAPS[m].note + "\n過關一次，或打倒一隻頭目後開放")
 		if refocus and g.progress.map == m and not g.route_on:
 			b.grab_focus()
 	var can := Meta.has_route(g.progress)  # D-050 提議中: 第四個選項, 不是一張地圖而是一路選
@@ -1378,7 +1378,7 @@ func fill_map() -> void:
 		fill_map())
 	r.disabled = not can
 	r.tooltip_text = ROUTE_NOTE
-	explain(r, "地圖", ROUTE_NOTE if can else ROUTE_NOTE + "\n任何難度過關一次後開放")
+	explain(r, "地圖", ROUTE_NOTE if can else ROUTE_NOTE + "\n過關一次，或打倒一隻頭目後開放")
 	if refocus and g.route_on:
 		r.grab_focus()
 

@@ -569,6 +569,8 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 				s.bolts.append(b)
 		if is_boss(e.kind):
 			s.boss_killed = true
+			var wide: float = D.ENEMIES[e.kind].size * 1.3
+			s.bodies.append(Rect2(e.pos.x - wide, e.pos.y + D.ENEMIES[e.kind].size * 1.3 - 40.0, wide * 2.0, 40.0))
 			s.bursts.append([e.pos, 160.0, Color(1.0, 0.6, 0.2), 0.25, "頭目"])
 			s.quake = 12.0
 		if (e.elite and not e.bound) or is_boss(e.kind):  # 精英和頭目死掉留下寶箱

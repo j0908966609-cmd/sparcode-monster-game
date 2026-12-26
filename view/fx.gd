@@ -1028,7 +1028,7 @@ func draw_glow(who: int) -> void:
 	draw_bits(glow, true)
 	if cut:  # 火星和螢光: 不分割時由 view/weather.gd 的 over_night 畫
 		var dark: float = Draw.Night.dark_now
-		Draw.Weather.draw(glow, host.sim.map, now, Draw.Weather.views_of([host.split.cam if who == 1 else host.camera], glow.size), dark, dark)
+		Draw.Weather.both(glow, host.sim, now, Draw.Weather.views_of([host.split.cam if who == 1 else host.camera], glow.size), dark, dark)
 
 
 # 旋斧: 繞著英雄轉的斧頭, 後面拖一段弧; 進化 (風暴斧) 變大、雙刃、拖橘色的火

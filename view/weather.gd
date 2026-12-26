@@ -4,6 +4,7 @@ extends RefCounted
 # 世界鋪滿一樣的格子, 鏡頭看到哪幾格就畫哪幾格: 粒子釘在世界上, 鏡頭拉遠拉近、2 人分割畫面都不會亂跑
 # (12/15 試玩: 原本繞回「鏡頭看得到的範圍」, 範圍一變大小 (2 人拉遠、分割) 全部的粒子就一起滑動, 2P 那半邊最明顯)。
 
+const Sim := preload("res://sim.gd")
 const D := preload("res://data.gd")
 const Ground := preload("res://view/ground.gd")
 const Fx := preload("res://view/fx.gd")
@@ -114,6 +115,22 @@ static func shows(at: Vector2) -> bool:
 	return false
 
 
+# 換地圖的路上: 左邊是上一站的天氣, 右邊是新的一站的
+static func both(g: CanvasItem, sim: Sim, now: float, views: Array[Rect2], night: float, lit := -1.0) -> void:
+	if sim.was.is_empty():
+		draw(g, sim.map, now, views, night, lit)
+		return
+	var mid := sim.seam + 512.0
+	for old in [true, false]:
+		var part: Array[Rect2] = []
+		for v in views:
+			var r := v.intersection(Rect2(mid - 1e6 if old else mid, v.position.y, 1e6, v.size.y))
+			if r.has_area():
+				part.append(r)
+		if not part.is_empty():
+			draw(g, sim.was.map if old else sim.map, now, part, night, lit)
+
+
 # views: 每個畫面看得到的範圍 (世界座標; 2 人分割時兩個); night: 0 白天 ～ 1 深夜
 # lit < 0: 畫在世界裡 (全部); lit >= 0: 畫在夜色上面, 只畫會發光的火星和螢光, 亮度 × lit
 static func draw(g: CanvasItem, map: String, now: float, views: Array[Rect2], night: float, lit := -1.0) -> void:
@@ -191,7 +208,7 @@ static func over_night(g: Node2D, dark: float) -> void:
 		return
 	var c: Control = g.sparks
 	c.draw_set_transform_matrix(g.get_viewport().get_canvas_transform())
-	draw(c, g.sim.map, Time.get_ticks_msec() / 1000.0, views_of([g.camera], g.get_viewport_rect().size), dark, dark)
+	both(c, g.sim, Time.get_ticks_msec() / 1000.0, views_of([g.camera], g.get_viewport_rect().size), dark, dark)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

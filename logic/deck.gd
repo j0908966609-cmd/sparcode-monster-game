@@ -165,7 +165,7 @@ static func clear(s: Sim, q: Vector2) -> bool:
 	var land := q + s.beast + Vector2(D.BEAST_PACE * D.JUMP_TIME if s.ride > 0.0 else 0.0, 0)  # 車在開: 落地時車已經往前走了一段
 	if block(s).has_point(q) or BULK.grow(6.0).has_point(q) or Terrain.wet(s, land, 0.0):
 		return false
-	for r: Rect2 in s.walls.values():
+	for r: Rect2 in s.solids():
 		if r.grow(8.0).has_point(land):
 			return false
 	var at := land - FEET
@@ -189,3 +189,42 @@ static func fly(s: Sim, delta: float) -> void:
 # 現在這位英雄的腳離地多高 (0 地面 ～ 1 甲板; 跳下車時一路降到 0)
 static func height(s: Sim) -> float:
 	return s.air / D.JUMP_TIME * rise(s, s.air_from) if s.air > 0.0 else rise(s, s.hero + FEET - s.beast)
+
+
+# 要去的地方在車上、或隔著車 (D-055 提議中): 先走到樓梯口, 再上下車。回傳現在該往哪走
+static func way(s: Sim, goal: Vector2) -> Vector2:
+	var a := s.hero + FEET - s.beast
+	var b := goal + FEET - s.beast
+	var on := deck(s)
+	if block(s).has_point(b) and not stairs(s).has_point(b):  # 塔位在甲板邊: 站得到的最近那一點
+		b = b.clamp(on.position, on.end - Vector2(0.1, 0.1))
+	if BULK.has_point(b):
+		b = settle(s, b) if not SADDLE.has_point(b) else Vector2(b.x, BULK.end.y + 2.0)
+	var up := on.has_point(b)
+	var round_it := false  # 隔著拉車的巨獸: 從牠前面繞
+	for k in 9:
+		round_it = round_it or BULK.grow(-2.0).has_point(a.lerp(b, k / 8.0))
+	var nose := BULK.end.x + 14.0
+	if round_it and up and a.x > BULK.position.x and a.y > BULK.position.y and a.y < BULK.end.y:  # 在巨獸前面要上車: 先走到路的下緣
+		return Vector2(nose, BULK.end.y + 12.0) + s.beast - FEET
+	if round_it and not aboard(s, a) and not up:
+		return Vector2(nose, a.y if a.x < nose - 6.0 else b.y) + s.beast - FEET
+	var body := block(s)
+	if on.has_point(a) and up:
+		return goal
+	var across := false
+	for k in 9:
+		across = across or body.has_point(a.lerp(b, k / 8.0))
+	if not across:
+		return goal
+	var lane: float = D.WAGON_STAIRS[s.wagon_lv]
+	var mid := on.get_center().y
+	var at := Vector2(lane, mid)
+	if aboard(s, a):
+		if not up:  # 下車: 先對準樓梯
+			at = Vector2(lane, foot(s) + 12.0 if b.y > mid else FOOT.x - 12.0) if absf(a.x - lane) < HALF - 1.0 else Vector2(lane, a.y)
+			if absf(a.x - lane) >= HALF - 1.0 and not on.has_point(a):
+				at.y = mid
+	elif absf(a.x - lane) > HALF - 1.0:  # 上車: 先走到自己這一側的樓梯口
+		at.y = foot(s) + 2.0 if a.y > mid else FOOT.x - 2.0
+	return at + s.beast - FEET
