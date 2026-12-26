@@ -16,18 +16,15 @@
 
 | 順序 | 做什麼 | 要等什麼 |
 |---|---|---|
-| 1 | 王城往左右延伸：先做 `hub_left`、`hub_right` 並拼成 `hub_wide`（下面 A） | 不用等；拼好先給凱昀看 |
-| 2 | 太陽、月亮（2 張，下面 D） | 不用等 |
-| 3 | 城堡裡面（1 張，下面 E） | 不用等 |
-| 4 | 新動作的聲音（下面 F） | 不用等 |
-| 5 | 寬圖的空地版 `hub_wide_backdrop`（下面 A） | 凱昀看過 `hub_wide` |
-| 6 | 冬天：先 `hub_wide_winter`，再空地版（下面 B） | 凱昀看過 `hub_wide` |
-| 7 | 一開始破敗的王城 `hub_wide_ruined`（下面 C） | 凱昀看過 `hub_wide` |
+| 1 | **王城 16:9 左邊的巨獸休息處（2 張，下面 A，12/27 改過規格）** | 不用等 |
+| 2～4 | 太陽月亮、城堡裡面、聲音 | 做完了（#433），月亮、王座廳、聲音已經接進凱昀的試玩分支 |
+
+原本的第 5～7 項（寬圖空地版、冬天、破敗）**都取消，不用生**：程式已經做好冬天和破敗。
 
 - 圖放 `art_drafts/split_2026-12-27/source/`，聲音放 `art_drafts/split_2026-12-27/sound/`。
 - 只放原圖和聲音檔，不要改 `assets/` 和程式；接進遊戲由凱昀的 Claude 做。
 - 畫好的圖和 IMAGE 1 疊在一起看：沒有要改的東西，邊緣差超過 4 個像素就重生。另外放一張半透明疊圖在 `review/`。
-- PR #408 裡的四張冬天、中午提示詞都不用生：冬天改用這份的寬圖，中午繼續由程式調光。
+- PR #408 裡的四張冬天、中午提示詞都不用生：冬天和中午都由程式做。
 - 頭目的走路、招式、倒下 #420 已經生好了，不用再生。其他舊清單（#373、#396、#407、#415）照原本的 Issue，已經生好的不要再生。
 
 ## 每一張都要加在最後的共同規則
@@ -36,62 +33,27 @@
 Realistic dark-fantasy pixel art, same finish as IMAGE 1: one uniform pixel size over the whole picture, crisp clusters, no blur, no soft glow, no bloom, no anti-aliasing, no scattered single-pixel noise, no text, no people or creatures besides the subject described. Not cute, not cartoon.
 ```
 
-## A. 王城往左右延伸
+## A. 王城 16:9：左邊加寬，給巨獸躺著休息
 
-全螢幕的寬螢幕左右會空出來，凱昀也想要城門左邊多一點、採石場推到最右邊、多一個巨獸休息的地方。左右各多畫 400 像素，拼起來是 **2385×992**。遊戲的鏡頭會左右移動，所以一般 16:9 的螢幕也看得到兩邊。
+凱昀看過 `hub_wide` 後改了規格，`hub_wide`、`hub_left`、`hub_right` 都不用了：
 
-原圖是 `art_drafts/town_hub_v8_2026-12-15/source/hub_master_sunset.png`（1585×992，下面叫「原圖」）。A 的 IMAGE 1 是**先貼好的 1585×992 畫布**，空白的地方填純洋紅 #FF00FF。
+- 整張是 **16:9，1764×992**。
+- 原本的王城（採石場、河、橋、房子）一個像素都不動，整塊貼到最右邊。
+- 多出來的寬度全部在左邊，是 **179 像素**。那裡是巨獸躺著休息的地方，**不要任何建築**：沒有棚子、木樁、飼料架、水槽。
+- 圖上不要畫巨獸，巨獸由遊戲畫上去。
 
-拼接線在原圖的 x=1000：線的左邊用 `hub_left`，右邊用 `hub_right`。原圖裡的兩隻鳥、酒館的煙留著，新畫的地方不要加。
+原圖是 `art_drafts/town_hub_v8_2026-12-15/source/hub_master_sunset.png`（1585×992）。IMAGE 1 是先貼好的 1764×992 畫布：左邊 179 像素填純洋紅 #FF00FF，右邊 x=179 到 1764 貼底圖。生完後用程式把原圖的 1585 像素貼回去，確認一個像素都沒變；左邊的接縫也要對上。
 
-交三個檔：`hub_left.png`、`hub_right.png`、拼好的 `hub_wide.png`（2385×992）。
+兩張都放 `art_drafts/split_2026-12-27/source/`。工具只能畫固定比例時，先在外圍多留洋紅，生完再裁回 1764×992，不要縮放。
 
-hub_left｜畫布左邊 400 像素是洋紅，右邊 1185 像素貼原圖的 x=0 到 1185
+hub_169｜底圖：`hub_master_sunset.png`
 ```
-IMAGE 1 is a town picture whose left 400 pixels are flat magenta. Replace only the magenta area and keep the other 1185 pixels exactly as they are, to the pixel. Continue the hills, sky, sunset clouds, city wall and ground to the left without any visible seam. This is outside the city gate: the dirt road leaves the gate arch and curves away to the lower left edge. The city wall continues left and ends in a round corner tower partly hidden by trees. In front of the wall, beside the road, is a resting place for one enormous pack beast: a wide flat clearing of trampled earth and straw, a long low stone trough filled with water, a hay rack, two very thick wooden hitching posts with iron rings and heavy rope, and a simple open lean-to roof of dark timber. The clearing is empty: no animal. The clearing is at least 260 pixels wide so a huge animal fits. Same perspective, same horizon height, same light from the low sun.
-```
-
-hub_right｜畫布左邊 1185 像素貼原圖的 x=400 到 1585，右邊 400 像素是洋紅。IMAGE 2 是原圖，看採石場長什麼樣子
-```
-IMAGE 1 is a town picture whose right 400 pixels are flat magenta. IMAGE 2 is the full original town. Do two things.
-1. Move the quarry work yard (wooden crane with hanging block, open tool shed, stacks of cut blocks, handcart, loose blocks and the pale stone floor under them, all in the lower right) 400 pixels to the right, same size and same design, so that it ends at the new right edge, with stepped cut rock faces behind it. Fill the place where the yard was with a gentle grassy slope, a few natural rocks, low bushes, and a dirt cart track that leads from the small wooden bridge to the quarry.
-2. Replace the magenta area so that the castle hill, forest, rocks and sky continue to the right edge without any visible seam.
-Everything else stays exactly as it is, to the pixel: the castle, the forest, the lumber mill, the water wheel, the rock wall directly below the water wheel, the stream, both bridges and all houses. Same perspective and same light.
+IMAGE 1 is a town picture whose left 179 pixels are flat magenta. Replace only the magenta area and keep the other 1585 pixels exactly as they are, to the pixel. Continue the sunset sky, distant hills, stone city wall, trees and ground to the left without any visible seam. In the lower part of the new area, from about 78% to 93% of the picture height, paint an open resting place for one enormous animal: flat trampled bare earth with a little flattened straw and a few big footprints, soft grass at its edges, running into the ground of the original picture on the right. No building, no lean-to, no posts, no fence, no trough, no hay rack, no rope, no animal, no people. Same viewing angle, same light and same pixel size as the rest.
 ```
 
-hub_wide_backdrop｜空地版。遊戲用它加上單棟建築的圖，組出還沒升級的樣子。左、右兩張用 `hub_backdrop.png` 貼畫布，座標和拼接線同上；IMAGE 2 都是拼好的 `hub_wide.png`，只看位置。
-
-左邊：
+hub_169_backdrop｜底圖：空地版 `hub_backdrop.png`（同一個資料夾）；IMAGE 2 是做好的 `hub_169.png`
 ```
-IMAGE 1 is a town picture with empty building plots; its left 400 pixels are flat magenta. IMAGE 2 is the finished wide town, for layout only. Replace only the magenta area. Paint the same sky, distant hills, road and beast resting place (clearing, trough, hay rack, hitching posts, open lean-to) as in IMAGE 2. Do not paint the city wall or the corner tower: where they stand in IMAGE 2, paint trees and grass that join the existing left edge of the town without a visible seam. Everything else stays exactly as it is, to the pixel.
-```
-
-右邊：
-```
-IMAGE 1 is a town picture with empty building plots; its right 400 pixels are flat magenta. IMAGE 2 is the finished wide town, for layout only. Move the empty quarry plot (the bare earth in the lower right) 400 pixels to the right, so it lies exactly under the quarry in IMAGE 2. Where the plot was, paint the same grassy slope, rocks, bushes and cart track as in IMAGE 2. Replace the magenta area so the hills, rocks, forest and sky continue as in IMAGE 2. Do not draw any building, crane, shed, wall or block pile. Everything else stays exactly as it is, to the pixel.
-```
-
-## B. 冬天的王城
-
-凱昀看了現在的冬天覺得：整棟房子都變白、山和天空融在一起、雪一點一點太顆粒、河應該結冰。
-
-冬天、破敗都用拼好的 `hub_wide.png` 當 IMAGE 1，輸出也是 2385×992。工具一次畫不了這麼寬，就分左右兩張（各 1585×992，中間重疊 785 像素），先畫左邊，再把左邊畫好的重疊部分貼進右邊的畫布一起給，拼接線同樣在原圖的 x=1000。
-
-空地版 `hub_wide_backdrop_winter` 用同一段提示詞，IMAGE 1 改成 `hub_wide_backdrop.png`，再附冬天那張當 IMAGE 2，兩張除了空地以外要一模一樣，提示詞最後再加這一句：`Do not add any object that is not in IMAGE 1. The empty building plots stay empty.`
-
-hub_wide_winter｜2385×992
-```
-Edit IMAGE 1 into midwinter. Keep the same camera and framing, and keep every building, tree, road, wall and rock in exactly the same place with the same outline. Change only the season.
-Snow lies only on surfaces that face up: roof tops, battlement tops, wall tops, fence tops, the upper side of rocks and log piles, and the ground. Snow on each roof is one smooth continuous blanket with a clean thick edge at the eaves; the walls, doors, windows, beams, chimneys and everything under the eaves keep their original stone and wood colours with no snow at all. Trees carry snow only on the top of the crown; the lower half of the crown, the branches and the trunk stay dark and bare of snow. The stream and the mill race are frozen: flat blue-grey ice with a few long cracks and snow along the banks, icicles on the stopped water wheel. The distant mountains stay clearly readable: dark blue-grey rock with sharp ridges, snow only on the peaks and upper slopes, and every mountain layer has a different value, clearly darker than the sky behind it. The dirt roads are trodden brown earth with clean snow banks on both sides. Snow is off-white with pale blue shadow shapes in large calm areas, never pure white, with no speckles and no dotted texture. The sky, the sun and the light direction stay as in IMAGE 1. Remove the chimney smoke and the birds.
-```
-
-## C. 一開始破敗的王城
-
-遊戲一開始王城是破的，救回來的人越多越熱鬧。中間的階段由程式一棟一棟換，所以破的和好的位置要對得上。
-
-hub_wide_ruined｜IMAGE 1：`hub_wide.png`｜2385×992
-```
-Edit IMAGE 1 into the same town after years of neglect and an old attack. Keep the same camera and framing, and keep every building, road, wall and tree in exactly the same place with the same footprint. Roofs have large holes with broken rafters and missing slates, walls are cracked with fallen stones at the foot, windows are dark and some are boarded with planks, doors hang open, the market stalls have torn canvas, the smithy furnace is cold, the water wheel has broken paddles, the crane has a snapped rope, fences are broken, weeds grow through the paving, the red banners on the city gate are torn and faded. The city wall has two collapsed battlements. The castle still stands but has one broken tower roof and no banners. No fire, no lit windows, no bodies, no skeletons. The beast resting place outside the gate is overgrown, with a collapsed lean-to. Remove the chimney smoke and the birds. Damage only removes parts: nothing extends outside the original outline of each building.
+IMAGE 1 is the same town with empty building plots; its left 179 pixels are flat magenta. IMAGE 2 is the finished picture, for layout only. Replace only the magenta area and keep the other 1585 pixels exactly as they are, to the pixel. Paint the same sky, hills, trees and trampled resting place as in IMAGE 2, in exactly the same positions, but leave out the stone city wall: show the hills and trees behind it instead. No building, no posts, no animal, no people.
 ```
 
 ## D. 太陽和月亮
