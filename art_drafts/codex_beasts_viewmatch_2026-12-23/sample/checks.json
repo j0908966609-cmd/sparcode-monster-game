@@ -15,8 +15,8 @@
   "prompt_sha256": "6efca9671b07532a3ac8e913d278dd9e72f9004dd319815ab3d281b5fdc18688",
   "game_reference_sha256": "ba932efc74b160a93ec6b3d24d38f6e3de8b774c51de1fdb6aeec5ca6dbdc835",
   "tool": "image_gen.imagegen",
-  "angle_acceptance": "pending_user_review",
-  "animation": "blocked_until_angle_accepted",
-  "remaining_beasts": "blocked_until_angle_accepted",
+  "angle_acceptance": "approved_by_user",
+  "animation": "generated_in_walk",
+  "remaining_beasts": "generated_in_walk",
   "game_integration": "not_started"
 }

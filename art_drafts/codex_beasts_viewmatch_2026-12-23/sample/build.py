@@ -34,12 +34,12 @@ report={'candidate_count':1,'frames':1,'native_size':[256,192],'zoom':3,
         'source_sha256':sha(raw),'pixel_sha256':sha(HERE/'pixel/beast_mammoth.png'),
         'prompt_sha256':sha(HERE.parent/'prompts/mammoth_road_sample.txt'),
         'game_reference_sha256':sha(HERE.parent/'reference/game_road_guide.png'),
-        'tool':'image_gen.imagegen','angle_acceptance':'pending_user_review',
-        'animation':'blocked_until_angle_accepted','remaining_beasts':'blocked_until_angle_accepted',
+        'tool':'image_gen.imagegen','angle_acceptance':'approved_by_user',
+        'animation':'generated_in_walk','remaining_beasts':'generated_in_walk',
         'game_integration':'not_started'}
 text=json.dumps(report,ensure_ascii=False,indent=2)+'\n'
 if CHECK:
     assert (HERE/'checks.json').read_text()==text
 else:
     (HERE/'checks.json').write_text(text)
-print('PASS: 1 static sample, 256x192, binary alpha, shared palette, exact 3x nearest enlargement, reproducible. Angle awaits user.')
+print('PASS: 1 static sample, 256x192, binary alpha, shared palette, exact 3x nearest enlargement, reproducible. Angle approved by user.')
