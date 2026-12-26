@@ -3346,17 +3346,18 @@ func check_town_life() -> void:
 		for x in 208:
 			if water.get_pixel(x, y).a > 0.0 and y < 50:
 				wet[Vector2i(420 + x, 176 + y)] = true
-	var flood := [Vector2i(557, 237)]  # 從輪子底下的溪往回找, 找得到上游
+	var flood := [Vector2i(546, 242)]  # 從輪子底下的水往回找, 找得到上游
 	var been := {flood[0]: true}
 	while not flood.is_empty():
 		var at: Vector2i = flood.pop_back()
-		for dy in range(-1, 2):
+		for dy in range(-3, 4):  # 葉板的邊把水隔成一階一階
 			for dx in range(-2, 3):  # 槽上架著一格寬的橫木
 				var next := at + Vector2i(dx, dy)
 				if wet.has(next) and not been.has(next):
 					been[next] = true
 					flood.append(next)
 	check(been.keys().any(func(p: Vector2i) -> bool: return p.x > 612 and p.y < 186), "水車: 水從上游的溪、引水槽、輪子一路接到底下的溪")
+	check(range(549, 558).any(func(x: int) -> bool: return been.has(Vector2i(x, 203))) and not range(560, 575).any(func(x: int) -> bool: return been.has(Vector2i(x, 215))), "水車: 水澆在輪子頂上, 從左邊帶下去")
 	check(steady and turned > 60, "水車: 每一格的外框一樣大, 輻條真的有轉 (%d 個像素換了)" % turned)
 	for day: String in L.DAYS:
 		var plan: Array = L.whole_day(day)
