@@ -616,7 +616,41 @@
     "h": 32,
     "n": 4,
     "file": "art_drafts/codex_mechanics_2026-12-25/source/enemy_crawler_climb.png",
-    "active": false
+    "active": true,
+    "cuts": [
+      0,
+      546,
+      1088,
+      1621,
+      2172
+    ],
+    "sha256": "09e872dababfdd62867a1c2e9be94d92dda47dba67dabb689ac6ea8556fd2ab6",
+    "bounds": [
+      [
+        91,
+        198,
+        455,
+        555
+      ],
+      [
+        638,
+        199,
+        1005,
+        555
+      ],
+      [
+        1171,
+        184,
+        1538,
+        555
+      ],
+      [
+        1704,
+        199,
+        2079,
+        555
+      ]
+    ]
   },
   {
     "key": "npc_villager",

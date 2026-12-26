@@ -1,6 +1,6 @@
 # 五批美術草稿
 
-首輪樣本已由沙子軒確認。第二輪新增 31 張、151 格，包含 15 張人物、8 張野外建築和 8 張主線圖。兩輪合計 61 張、248 格。爬行者上樓仍等兩位確認，未生成。這裡只交圖，沒有接入遊戲。
+首輪樣本已由沙子軒確認。第二輪新增 31 張、151 格，包含 15 張人物、8 張野外建築和 8 張主線圖。另補爬行者上樓四格原圖，五批合計 62 張、252 格。這裡只交圖，沒有接入遊戲。
 
 ## 第二輪預覽
 
@@ -42,7 +42,7 @@
 |老兵坐著烤火 `npc_veteran_sit`|32×48|1|[原圖](../../art_drafts/codex_mechanics_2026-12-25/source/npc_veteran_sit.png)|
 |藥師坐著烤火 `npc_herbalist_sit`|32×48|1|[原圖](../../art_drafts/codex_mechanics_2026-12-25/source/npc_herbalist_sit.png)|
 |角獸王衝撞（4 格） `boss_hornking_charge`|384×96|4|[原圖](../../art_drafts/codex_mechanics_2026-12-25/source/boss_hornking_charge.png)|
-|爬行者往上爬（4 格） `enemy_crawler_climb`|128×32|4|等兩位確認|
+|爬行者往上爬（4 格） `enemy_crawler_climb`|128×32|4|[原圖](../../art_drafts/codex_mechanics_2026-12-25/source/enemy_crawler_climb.png) · [縮小預覽](crawler.png)|
 |國民 `npc_villager`|256×48|8|[原圖](../../art_drafts/grim_people_2026-12-26/source/npc_villager.png) · [像素圖](../../art_drafts/grim_people_2026-12-26/pixel/npc_villager.png)|
 |遊民 `npc_wanderer`|256×48|8|[原圖](../../art_drafts/grim_people_2026-12-26/source/npc_wanderer.png) · [像素圖](../../art_drafts/grim_people_2026-12-26/pixel/npc_wanderer.png)|
 |士兵 `npc_soldier`|256×48|8|[原圖](../../art_drafts/grim_people_2026-12-26/source/npc_soldier.png) · [像素圖](../../art_drafts/grim_people_2026-12-26/pixel/npc_soldier.png)|
