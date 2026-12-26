@@ -46,5 +46,16 @@ if __name__ == '__main__':
         assert (a[::2, ::2] == a[1::2, 1::2]).all()
         Image.fromarray(a, 'RGBA').save(ROOT + ('assets/v2/' if name in BOSS else 'assets/story/') + name + '.png')
         print(name, a.shape[1] // items[name]['n'], a.shape[0], items[name]['n'])
+    # 開場 (view/opening.gd) 的圖不放大: 那裡整個畫面放大 2 倍畫
+    king = half(items['boss_hollowking_acid'], .6)
+    king = king[:, :king.shape[1] // 4]
+    yy, xx = np.mgrid[:king.shape[0], :king.shape[1]]
+    king[(yy < 38) & (xx > 95) & (xx < 123)] = 0  # 開場的王冠是另外飄著碎掉的: 頭上那頂換成圓頂的頭盔
+    k = ((xx - 108.5) / 12.5) ** 2 + ((yy - 38) / 13.0) ** 2
+    for r, c in [(1.0, (34, 32, 44)), (0.84, (74, 82, 80)), (0.62, (100, 106, 100))]:
+        king[(k <= r) & (yy <= 38) & ((r > 0.7) | (xx < 110))] = (*c, 255)
+    king[(yy > 35) & (yy <= 38) & (k <= 0.84)] = (150, 104, 56, 255)
+    Image.fromarray(king, 'RGBA').save(ROOT + 'assets/story/open_king.png')
+    Image.fromarray(half(items['crown_shards'], .09), 'RGBA').save(ROOT + 'assets/story/open_shards.png')
     for name in ['ending_throne', 'ending_dawn']:  # 整張背景: 遊戲裡放大 2 倍剛好滿版
         Image.open(ROOT + items[name]['file']).convert('RGB').resize((640, 400), Image.BOX).quantize(192, dither=Image.Dither.NONE).convert('RGB').save(ROOT + 'assets/story/' + name + '.png', optimize=True)

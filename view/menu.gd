@@ -261,6 +261,7 @@ func _ready() -> void:
 		g.save_progress())
 	settings.add_child(english)
 	button(settings, "改按鍵", show_page.bind("keys"))
+	button(settings, "再看一次開場", func() -> void: g.add_child(g.Opening.new()))
 	var again := button(settings, "重置新手提示", func() -> void: pass)
 	again.pressed.connect(func() -> void:
 		g.tips.reset()

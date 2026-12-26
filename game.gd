@@ -14,6 +14,7 @@ const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Ending := preload("res://view/ending.gd")
+const Opening := preload("res://view/opening.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
@@ -181,6 +182,9 @@ func _ready() -> void:
 	main_menu = Menu.new(self)
 	add_child(main_menu)
 	add_child(WindowInfo.new(self))  # 視窗最小尺寸、右下角的版本字樣
+	if save_path == SAVE and not FileAccess.file_exists(SAVE) and not OS.get_cmdline_user_args().has("perf"):  # 全新的存檔: 先看開場
+		add_child(Opening.new())
+		save_progress()  # 有存檔了, 下次不再播
 	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
 		perf = Perf.new(self)
 		add_child(perf)
