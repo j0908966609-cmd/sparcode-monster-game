@@ -74,7 +74,8 @@ static func strip(c: CanvasItem, r: Rect2, s: Sim) -> void:
 			if i % 2 == 0 or light[1] < 0.8:
 				c.draw_rect(Rect2(r.position + Vector2(6 + i * 37 % int(r.size.x - 12), 2 + i * 11 % int(r.size.y - 14)).snappedf(CELL), Vector2(CELL, CELL)), Color(0.8, 0.86, 1.0, 0.75))
 	var part: float = light[0] if s.night else at
-	var spot := r.position + Vector2(lerpf(12.0, r.size.x - 12.0, part), r.size.y - 8.0 - sin(part * PI) * (r.size.y - 16.0))
+	# 太陽、月亮只在「第幾天」和倒數的中間走, 不壓在字後面
+	var spot := r.position + Vector2(lerpf(0.45, 0.65, part) * r.size.x, r.size.y - 8.0 - sin(part * PI) * (r.size.y - 16.0))
 	disc(c, spot, 5, Color("e8eefc") if s.night else Color("ffe9a0").lerp(Color("ffb060"), absf(part * 2.0 - 1.0)))
 	if s.night and light[1] < 0.8:  # 弦月、被雲遮住
 		disc(c, spot + Vector2(4, -2), 4, top.lerp(low, 0.4))
