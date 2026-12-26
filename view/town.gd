@@ -157,8 +157,8 @@ func _layout() -> void:
 	title.position = Vector2(24, 14)
 	lore.position = Vector2(maxf(124.0, title.position.x + title.size.x + 16.0), 31)  # 英文的標題比較長, 說明往後排
 	lore.size = Vector2(maxf(100.0, s.x - lore.position.x - 26.0), 40)
-	crown.position = Vector2(22, 50)
-	crown_note.position = Vector2(104, 82)
+	crown.position = Vector2(22, 58)
+	crown_note.position = Vector2(104, 90)
 	var bh := 50.0
 	bar.position = Vector2(0, s.y - bh)
 	bar.size = Vector2(s.x, bh)
