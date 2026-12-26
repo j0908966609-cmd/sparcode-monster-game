@@ -67,6 +67,8 @@ void fragment() {
 			if (mode < 0.5 && beam.a > 0.01) {
 				float lit = (1.0 - abs(beam_side)) * float(texture(TEXTURE, UV - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a < 0.5)
 					+ max(-beam_side, 0.0) * float(texture(TEXTURE, UV - TEXTURE_PIXEL_SIZE).a < 0.5) + max(beam_side, 0.0) * float(texture(TEXTURE, UV + vec2(TEXTURE_PIXEL_SIZE.x, -TEXTURE_PIXEL_SIZE.y)).a < 0.5);
+				bool wing = TEXTURE_PIXEL_SIZE.x > 0.005 && TEXTURE_PIXEL_SIZE.y < 0.0026 && TEXTURE_PIXEL_SIZE.y > 0.0024;  // 左右延伸圖 (176×400): 和底圖相接的那條直邊不是輪廓, 只亮朝上的
+				if (wing && texture(TEXTURE, UV - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a > 0.5) { lit = 0.0; }
 				now = mix(now, beam.rgb * (0.45 + lum), lit * beam.a * (cell.y < 148.0 && cell.x < 300.0 ? 0.25 : 1.0));
 			}  // 遠山的稜線淡一點
 			float low = smoothstep(120.0, 170.0, cell.y) * (1.0 - smoothstep(200.0, 262.0, cell.y));
