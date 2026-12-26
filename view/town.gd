@@ -25,6 +25,7 @@ const GRADES := {  # 傍晚的圖乘多少、顏色淡多少、太陽月亮照�
 const DRIFT := [  # 春夏秋冬飄的東西: [幾片, 往下多快, 往旁邊多快, 顏色]
 	[10, 9.0, 7.0, [Color("eebcc4"), Color("f5dcdc")]], [0, 1.0, 0.0, [Color.WHITE]], [16, 13.0, 11.0, [Color("c9772c"), Color("a84f28"), Color("d9a13c")]], [70, 15.0, 4.0, [Color("eef1f5"), Color("cfd6e2")]],
 ]
+const WINTER_WATER := Color(0.42, 0.56, 0.72)  # 兩岸都是雪, 水要深才看得出是河
 const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKERS_MAX := 9
@@ -93,6 +94,7 @@ func _ready() -> void:
 	scene.theme = UI.theme()
 	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sky.draw.connect(paint_sky)
 	add_child(sky)
 	_paint.shader = SHADER
@@ -668,10 +670,9 @@ func paint() -> void:
 		scene.draw_texture_rect(backdrop, whole, false)
 	else:
 		_fallback_backdrop(whole)
-	_clouds()
 	var folk: Array = []
 	if art():
-		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176))
+		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, WINTER_WATER if Calendar.season(clock()) == 3 else Color.WHITE)
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
@@ -770,17 +771,6 @@ func _fallback_building(entry: Dictionary, dest: Rect2, chosen: bool) -> void:
 	if shut(id):
 		scene.draw_line(dest.position + dest.size * Vector2(0.15, 0.3), dest.position + dest.size * Vector2(0.85, 0.75), Color("987349"), 6.0)
 		scene.draw_line(dest.position + dest.size * Vector2(0.15, 0.75), dest.position + dest.size * Vector2(0.85, 0.3), Color("987349"), 6.0)
-
-
-func _clouds() -> void:
-	# 少量低對比雲，固定於遠景天空；不蓋住互動入口。
-	for i in 3:
-		var x := fmod(_beat() * 1.4 + float(i) * 238.0, 760.0) - 80.0
-		var y := 34.0 + float(i % 2) * 24.0
-		var color := Color(0.35, 0.27, 0.36, 0.09)
-		for j in 4:
-			var p := native_to_screen(Vector2(x + j * 16.0, y + sin(float(j)) * 4.0)).round()
-			scene.draw_rect(Rect2(p, Vector2(28.0, 5.0 + float(j % 2) * 3.0) * hub_scale()), color)
 
 
 func _ambience(entry: Dictionary) -> void:
