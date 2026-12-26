@@ -104,7 +104,7 @@ static func road(a: Vector2, b: Vector2, skip: Array, bow: float, wave: float) -
 	return pts
 
 
-# 站和站不重疊、都在框裡; 路不碰到別站的圖和名牌; 路和路不交叉也不黏在一起
+# 站和站不重疊; 接的兩站一站比現在高、一站比現在低; 路不碰到別站的圖和名牌; 路和路不交叉也不黏在一起
 static func clean(p: Dictionary) -> bool:
 	var boxes: Array = p.box + [p.castle]
 	for i in boxes.size():
@@ -122,6 +122,10 @@ static func clean(p: Dictionary) -> bool:
 					if boxes[i].grow(2.0).has_point(q):
 						return false
 		for b in a:
+			if keys[a].x == keys[b].x:
+				var here: float = p.at[keys[a].x].y
+				if (p.at[keys[a].y].y - here) * (p.at[keys[b].y].y - here) >= 0.0:
+					return false
 			var two: PackedVector2Array = p.paths[keys[b]]
 			var near := 4.0 if keys[a].x == keys[b].x or keys[a].y == keys[b].y else 7.0
 			for q in one:
