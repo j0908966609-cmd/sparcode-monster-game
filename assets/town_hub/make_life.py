@@ -30,6 +30,7 @@ CREEK = [
     [(455, 331, 6), (440, 341, 8), (430, 352, 9), (428, 359, 9), (440, 364, 8)],
     [(449, 371, 8), (470, 381, 9), (493, 388, 9), (517, 394, 10), (550, 399, 9)],
 ]
+THIN = [(609, 206, 2), (604, 209, 2), (594, 214, 2), (584, 221, 2), (575, 227, 2), (568, 232, 2)]  # 兩段溪中間那截細流: 底圖畫成青灰的石溝, 補上水才接得起來
 CREEK_AT = (420, 176, 628, 400)  # hub_water 的一格蓋住底圖的這一塊
 CREEK_FRAMES = 24  # 亮紋每格往下游走一個像素, 走 24 個像素剛好接回開頭
 
@@ -86,6 +87,14 @@ def creek():
         for f, out in enumerate(frames):
             out[wet, :3] = table[lane[wet] % 32, (np.floor(flow[wet]).astype(int) - f) % CREEK_FRAMES]
             out[wet, 3] = 255
+            still = is_in(base, SHADE) & inside & (abs(side) <= 2.5)  # 河中間的暗水: 照原樣, 冬天才不會被雪蓋斷
+            out[still, :3] = base[still, :3]
+            out[still, 3] = 255
+    side, flow, inside = along(THIN, xx, yy)
+    wet = inside & (base[..., 2] >= base[..., 0] - 8) & (frames[0][..., 3] == 0)
+    for f, out in enumerate(frames):
+        out[wet, :3] = table[np.round(side[wet]).astype(int) + 8, (np.floor(flow[wet]).astype(int) - f) % CREEK_FRAMES]
+        out[wet, 3] = 255
     x0, y0, x1, y1 = CREEK_AT
     sheet([f[y0:y1, x0:x1] for f in frames], 6, 'hub_water')
 
@@ -110,10 +119,12 @@ def wheel():
     face = r <= 1
     drum = (abs(v) <= 1) & ~face & (u < 0) & (xx + 0.5 >= cx - DEPTH - half * RX)
     trough = is_in(mill, WET + SHADE) & (xx >= 565) & (yy < 208) & (yy > 208 - (xx - 565) * 0.28 - 8.5)
-    fall_top = 222
-    fall = (abs(xx - 554.5) <= 1.2 + (yy - fall_top) * 0.12) & (yy >= fall_top) & (yy < 236)
+    level = 202.3 - 0.27 * (xx - 573)  # 槽裡的水面: 從上游的溪一路斜下來
+    trough |= (abs(yy - level) <= 1) & (xx >= 565) & (xx <= 616) & ~np.isin(xx, [582, 592, 602])  # 空著的是架在槽上的橫木
+    # 落下來的水: 從槽口掉到右上的葉板, 貼著輪子右邊轉下去, 到底下流進溪裡
+    side, fallen, fall = along([(566, 201, 1.2), (565.5, 205, 1.2), (567, 212, 1.4), (567, 219, 1.4), (565.5, 226, 1.5), (562, 232, 1.8), (557, 237, 2.4)], xx, yy)
     pool = is_in(mill, WET) & (yy >= 233)
-    flat, down, slide = streaks(8, 2), streaks(24, 9), streaks(24, 3)
+    flat, down = streaks(8, 2), streaks(24, 9)
     grit = np.random.default_rng(4).random((32, 90))
     frames = []
     for f in range(WHEEL_FRAMES):
@@ -163,31 +174,30 @@ def wheel():
         put(hub < 3.2, WOOD[2])
         put(hub < 2.3, WOOD[4])
         put((xx == int(cx) - 1) & (yy == int(cy) - 1), WOOD[6])
-        # 槽裡的水往左流, 從槽口落在右上的葉板上, 被帶下去, 在輪子底下沖出來
+        # 槽裡的水往左流, 從槽口落在右上的葉板上, 被帶下去, 在輪子底下流進溪裡
         put(trough, 0)
-        out[trough, :3] = np.minimum(flat[(yy[trough] * 3) % 32, (-xx[trough] - f) % 8] + (yy[trough] % 2)[:, None] * 4, 255)
-        spout = (abs(xx - (566 - np.clip((yy - 201) / 7, 0, 1) * 1.6)) <= 1.0) & (yy >= 201) & (yy < 212 + (xx * 5) % 4)
-        for where, lanes in ((spout, xx), (fall, xx * 5)):
-            put(where, 0)
-            out[where, :3] = (down if where is fall else slide)[lanes[where] % 32, (yy[where] - f * 3) % 24]
+        out[trough, :3] = flat[(yy[trough] * 3) % 32, (-xx[trough] - f) % 8]
+        put(fall, 0)
+        out[fall, :3] = down[(np.round(side[fall]).astype(int) * 5 + 40) % 32, (np.floor(fallen[fall]).astype(int) - f * 3) % 24]
         put(pool, 0)
         out[pool, :3] = flat[(yy[pool] * 7) % 32, (-xx[pool] - f) % 8]
         # 水花: 幾顆水珠照拋物線彈開, 每顆錯開
         rng = np.random.default_rng(11)
-        for sx, sy, count, wide, high in ((564, 214, 5, 4, 5), (554, 236, 9, 10, 6)):
+        for sx, sy, count, wide, high in ((567, 207, 5, 4, 5), (558, 236, 9, 9, 6)):
             for k in range(count):
                 go = (f / 8 + rng.random()) % 1
                 px = int(round(sx + (rng.random() * 2 - 1) * wide * go))
                 py = int(round(sy - high * (0.5 + rng.random() * 0.5) * 4 * go * (1 - go)))
                 put((xx == px) & (yy == py), FOAM if k % 2 else LIGHT)
         swell = np.array([0, 1, 1, 2, 2, 1, 1, 0])[(xx + f + 3) % 8]
-        froth = (abs(xx - 554) <= 7) & (yy <= 237) & (yy >= 237 - np.clip(3 - abs(xx - 554) // 3, 0, 3) + swell // 2)
+        froth = (abs(xx - 558) <= 7) & (yy <= 237) & (yy >= 237 - np.clip(3 - abs(xx - 558) // 3, 0, 3) + swell // 2)
         put(froth, LIGHT)
-        put(froth & (np.array([1, 1, 0, 0, 1, 0, 0, 0])[(abs(xx - 554) - f + yy * 3) % 8] == 1), FOAM)
+        put(froth & (np.array([1, 1, 0, 0, 1, 0, 0, 0])[(abs(xx - 558) - f + yy * 3) % 8] == 1), FOAM)
         frames.append(out)
     for f in frames:  # 只有水珠會跳出輪廓
         assert (f[face | drum, 3] == 255).all()
     sheet(frames, 4, 'hub_wheel')
+    sheet([f * is_in(f, [FOAM, LIGHT, SOFT, WATER, DEEP])[..., None] for f in frames], 4, 'hub_wheel_water')  # 只有水: 冬天染成和溪一樣深
 
 # ---- 煙 ----
 SMOKE_FRAMES = 48  # 一口煙從煙囪口飄到散掉剛好一輪
