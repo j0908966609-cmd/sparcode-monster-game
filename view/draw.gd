@@ -111,7 +111,7 @@ static func world(g: Game) -> void:
 	pressed(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	if Stage.live != null:
-		in_front(g, sim.beast.y + Stage.Actor.wheel_foot(sim.wagon_lv))  # 長在輪子前面的草蓋在輪子上: 戰車才像站在草裡
+		in_front(g, sim.beast.y + Stage.Actor.wheel_foot(sim.wagon_lv), false)  # 長在輪子前面的草蓋在輪子上: 戰車才像站在草裡
 	resonance(g, now)
 	Items.orbs(g, now, small)
 	for at in sim.chests:
@@ -305,7 +305,7 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				var actor: Stage.Actor = g.stage.actor
 				var r := actor.beast_box()
 				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
-				in_front(g, o[0])
+				in_front(g, o[0], true)
 				Beast.pack(g, now)
 				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)
 				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪; 快爆的閃光、精英的血條、偷走的養分照樣看得到
@@ -765,9 +765,9 @@ static var verges: Array = []  # 這一幀畫了哪些
 
 
 # 路邊的草裡, 根長在 foot 前面的再畫一次, 蓋在剛畫好的戰車或巨獸上
-static func in_front(g: Game, foot: float) -> void:
+static func in_front(g: Game, foot: float, beast: bool) -> void:
 	for t: Array in verges:
-		if t[0] - Stage.blank(t[2]) * int(t[2].get("scale", 1)) > foot:
+		if (t[1].x > g.sim.beast.x + Stage.Actor.SPLIT) == beast and t[0] - Stage.blank(t[2]) * int(t[2].get("scale", 1)) > foot:
 			Sprites.put(g, t[2], t[1], false, t[3])
 
 
