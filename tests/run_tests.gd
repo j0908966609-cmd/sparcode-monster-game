@@ -110,7 +110,7 @@ func wagon_models(Actor: GDScript) -> void:
 			var hits := 0
 			for y in int(info.size.y):
 				for x in int(info.size.x):
-					if part == "瞭望台" and info.at.y + y > -78:  # 下半截在車的後面, 本來就看不到
+					if part == "瞭望台" and info.at.y + y > -84:  # 下半截在車的後面, 本來就看不到
 						continue
 					if pic.get_pixel(x + int(info.size.x) * Actor.gear_frame(part, lv, false), y).a > 0.7:
 						var spot := Vector2i(from) + Vector2i(x, y)

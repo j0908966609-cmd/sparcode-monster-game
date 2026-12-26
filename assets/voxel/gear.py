@@ -165,7 +165,7 @@ def wreck(m, lv, s):
     bays = [(a, b, f) for f in (1, 0) for a, b in zip(posts, posts[1:]) if abs((a + b) / 2 + 2 - mid) > 13]; bays.sort(key=lambda t: float(h(t[0] * .37, t[2] + 2., lv + 1.)))
     F, B = [t for t in bays if t[2]], [t for t in bays if not t[2]]; bays = [t for p in zip(F, B) for t in p]  # 一前一後輪流壞
     N = len(bays)
-    for k, (a, b, front) in enumerate(bays[:[0, 1 + (lv > 0), max(2, int(np.ceil(N * .6))), max(3, int(np.ceil(N * .85)))][s]]):
+    for k, (a, b, front) in enumerate(bays[:[0, 2, max(3 if lv == 0 else 2, int(np.ceil(N * .6))), max(3, int(np.ceil(N * .85)))][s]]):
         where = (az >= 28) & (back != bool(front)) & free; row = np.floor(y / 2)
         lo, hi = a + 6 + np.floor(5 * h(row, k, 1.)), b - 2 - np.floor(6 * h(row, k, 2.)); q = where & (x > lo) & (x < hi) & (y > DK + 4); m.occ[q | where & (np.abs(z) > 33) & (x > a + 4) & (x < b) & (y > DK + 4)] = False  # 連掛在上面的毯子
         m.col[where & m.occ & (y > DK + 4) & (np.abs(z) < 33) & ((x == lo) | (x == hi))] = RAW
@@ -176,14 +176,13 @@ def wreck(m, lv, s):
             if a != posts[0] and abs(a + 2 - mid) > 14:
                 p = where & (x >= a) & (x <= a + 4) & (az <= 34); cut = DK + 5 + 2 * h(x, k); m.occ[p & (y > cut)] = False; m.col[p & (y > cut - 2) & (y > DK + 3)] = RAW
                 if k % 3 == 1: bar(m, (a + 2, DK + 5, (30 if front else -30 + d * 2) - d * 2), (a - 5, DK + 15, (32 if front else -31 + d * 2) - d * 2), 1.7, hx(rail[2]))
-    for k, px in enumerate((x0, L)[:[0, 0, 1, 2][s]]):  # 車尾、車頭的欄杆
+    for k, px in enumerate((x0, L)[:[0, int(lv == 0), 1 + int(lv == 0), 2][s]]):  # 車尾、車頭的欄杆
         q = (np.abs(x - px) < 3) & (np.abs(m.z + d + 4) < 13 - d + 2 * h(np.floor(y / 2), k)); m.occ[q & (y > DK + 3)] = False
     if s == 3:
         p = back & (x <= x0 + 4) & (az <= 34); cut = DK + 4 + 3 * h(x, 6.); m.occ[p & (y > cut)] = False; m.col[p & (y > cut - 2) & (y > DK + 2)] = RAW  # 車尾後面的角柱斷了
         bar(m, (x0 + 3, DK + 4, -29), (x0 + 15 - 6 * (lv == 0), DK + 1, -20), 1.7, hx(rail[2]))
         for k, (a, b, front) in enumerate(bays):  # 甲板的邊被咬掉一塊一塊
-            if not front and not room(a + 6, b - 2, -31, -26): continue
-            e = 25 + 3 * h(np.floor(x / 2), k, 9.); q = where_(m, d, front) & (az > e) & (x > a + 5 + 2 * h(z, k)) & (x < b - 1 - 2 * h(z, k, 1.)) & free & (y > DK - 7) & (y <= DK + 5) & (az <= 32); m.occ[q] = False
+            e = (25 if front or room(a + 6, b - 2, -31, -26) else 28) + 3 * h(np.floor(x / 2), k, 9.); q = where_(m, d, front) & (az > e) & (x > a + 5 + 2 * h(z, k)) & (x < b - 1 - 2 * h(z, k, 1.)) & free & (y > DK - 7) & (y <= DK + 5) & (az <= 32); m.occ[q] = False
             m.put(where_(m, d, front) & (az > e) & (az <= 28) & (x > a + 5) & (x < b - 1) & free & (np.abs(y - DK + 8) < 1.1), INK)
         for k, (a, b, lo, hi) in enumerate(spots[holes:holes + 3]):  # 散在甲板上的斷板
             c = (lo + hi) / 2 - d * 2; bar(m, (a, DK + 1, c - 2), (b, DK + 2, c + 3), 1.2, hx(rail[(0, 1, 2)[k]]))
