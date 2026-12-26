@@ -92,7 +92,7 @@ void fragment() {
 const GLOW_LIGHT := """
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {  // 月光
-		float s = floor(clamp(dot(face, vec3(0.33, 0.74, 0.58)) * 0.7 + 0.3, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
+		float s = floor(clamp(dot(face, vec3(0.33, 0.74, 0.58)) * 0.7 + 0.3, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0 * LIGHT_COLOR.g / PI;
 		DIFFUSE_LIGHT += keep(base + vec3(0.145, 0.21, 0.31) * s * (1.0 - shy));
 	} else {
 		float q = pow(max(1.0 - sqrt(clamp(ATTENUATION, 0.0, 1.0)), 0.0), 0.25);  // 燈的衰減是 (1 - q^4)^2 (下面 omni_attenuation = 0), 倒推回離燈多遠; 被擋住 = 最遠
@@ -786,7 +786,7 @@ func sheen(at: Vector2, wide: float, color: Color, tall := 0.0) -> void:
 	sheen_n += 1
 
 
-func finish(dark: float, day: float, sunny := 1.0) -> void:  # sunny: 下雨時影子變淡
+func finish(dark: float, day: float, sunny := 1.0, night := [0.5, 1.0]) -> void:  # sunny: 下雨時影子變淡; night: [月亮走到哪, 月光多亮] (view/sky.gd)
 	sheens.visible = sheen_n > 0
 	if sheen_n > 0:
 		sheens.multimesh.buffer = sheen_data
@@ -816,12 +816,15 @@ func finish(dark: float, day: float, sunny := 1.0) -> void:  # sunny: 下雨時�
 			b.twin.custom_aabb = b.node.custom_aabb
 			b.lit.custom_aabb = b.node.custom_aabb
 			b.day.custom_aabb = b.node.custom_aabb
-	# 太陽從左前方照, 一天裡慢慢移: 早上影子長、偏右, 中午短, 傍晚又長。月亮不動。
+	# 太陽從左前方照, 一天裡慢慢移: 早上影子長、偏右, 中午短, 傍晚又長。月亮也一樣, 從右邊慢慢移到左邊。
 	# 天黑、天亮時兩個各自淡入淡出, 不是同一個燈轉過去 (影子會掃過整片地)
 	# 一小段一小段移: 每幀都轉一點點的話, 影子的邊整天在閃
 	var at := snappedf(day, 0.01)
 	sun.rotation_degrees = Vector3(-lerpf(36.0, 52.0, sin(at * PI)) + 12.0 * smoothstep(0.8, 1.0, at), lerpf(-58.0, -22.0, at), 0.0)  # 太陽快下山時影子拉得更長
 	sun.shadow_enabled = dark < 1.0
+	var late := snappedf(night[0], 0.02)
+	moon.rotation_degrees = Vector3(-lerpf(40.0, 52.0, sin(late * PI)), lerpf(46.0, 12.0, late), 0.0)
+	moon.light_energy = night[1]
 	moon.visible = dark > 0.0 or warm > 0
 	var spots := PackedVector4Array()
 	var hues := PackedVector4Array([Vector4.ZERO])
