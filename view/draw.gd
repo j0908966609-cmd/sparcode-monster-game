@@ -55,6 +55,7 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	tall.clear()
+	verges.clear()
 	Units.begin(now)
 	Units.lamp = sim.beast
 	Units.dark = Night.dark_now
@@ -107,7 +108,10 @@ static func world(g: Game) -> void:
 	Units.routes(g)  # 角獸王要衝的路線: 畫在地上, 戰車和怪會蓋在上面
 	Items.early(g)  # D-061 提議中
 	behind_wagon(g)
+	pressed(g)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
+	if Stage.live != null:
+		in_front(g, sim.beast.y + Stage.Actor.wheel_foot(sim.wagon_lv), false)  # 長在輪子前面的草蓋在輪子上: 戰車才像站在草裡
 	resonance(g, now)
 	Items.orbs(g, now, small)
 	for at in sim.chests:
@@ -301,6 +305,7 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				var actor: Stage.Actor = g.stage.actor
 				var r := actor.beast_box()
 				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
+				in_front(g, o[0], true)
 				Beast.pack(g, now)
 				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)
 				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪; 快爆的閃光、精英的血條、偷走的養分照樣看得到
@@ -549,7 +554,7 @@ const HERO_FEET := 16.0  # 英雄腳底在位置下面多少 (和腳下的記號
 const NEAR_CELL := 128.0  # 找「站在樹旁邊的怪」用的格子
 static var taken := {}  # 格子 -> 這一格裡已經放的東西的範圍
 const SPOT_CELL := 64
-enum { FLAT, ITEM, TREE }  # FLAT: 舊素材的裝飾, 沒有影子; TREE: 森林的樹 (腳下淡影 + 小草)
+enum { FLAT, ITEM, TREE, EDGE }  # EDGE: 路邊的草 (verge)。 FLAT: 舊素材的裝飾, 沒有影子; TREE: 森林的樹 (腳下淡影 + 小草)
 
 
 static func spot(img: Dictionary, at: Vector2) -> Rect2:
@@ -731,6 +736,8 @@ static func place(g: Game, view: Rect2) -> void:
 			add(smalls, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, DECOR_TINT * Ground.plants(g.sim.map), FLAT)
 	if wild:
 		grass(g, view.grow(40.0), GRASS_BY_MAP.get(g.sim.map, 1.0))
+		if GRASS_BY_MAP.get(g.sim.map, 1.0) > 0.5:  # 荒原沒什麼草
+			verge(g, view.grow(40.0))
 	if Stage.live != null:  # 2.5D: 大的石頭、樹叢、倒木、樹樁和樹一樣立著, 影子是真的
 		bigs.append_array(smalls.filter(upright))
 		smalls = smalls.filter(func(t: Array) -> bool: return not upright(t))
@@ -739,11 +746,45 @@ static func place(g: Game, view: Rect2) -> void:
 
 
 # 把排好的畫出來。排的範圍比畫面大, 看不到的不畫 (大東西多留一點: 樹冠和影子會伸進畫面)
+# 凱昀 12/26: 戰車和巨獸像貼在另一個圖層 -> 輪子和腳邊壓一圈貼地的暗影 (太陽的影子會移開, 這圈不會)
+static func pressed(g: Game) -> void:
+	if Stage.live == null:
+		return
+	var b := g.sim.beast
+	var lv := g.sim.wagon_lv
+	var shade := Color(0.05, 0.04, 0.08, 0.3)
+	for x: float in Stage.Actor.wheels_at(lv):
+		Units.oval(g, b + Vector2(x, Stage.Actor.wheel_foot(lv) - 2.0), 46.0, 9.0, shade)
+	for x: float in Stage.Actor.HOOVES:
+		Units.oval(g, b + Vector2(x, Stage.Actor.GROUND + Stage.Actor.FEET + 4.0), 44.0, 10.0, shade)
+
+
+# 路的下緣零星的草, 剛好長在輪子和巨獸的腳前面
+const VERGE := 52.0
+static var verges: Array = []  # 這一幀畫了哪些
+
+
+# 路邊的草裡, 根長在 foot 前面的再畫一次, 蓋在剛畫好的戰車或巨獸上
+static func in_front(g: Game, foot: float, beast: bool) -> void:
+	for t: Array in verges:
+		if (t[1].x > g.sim.beast.x + Stage.Actor.SPLIT) == beast and t[0] - Stage.blank(t[2]) * int(t[2].get("scale", 1)) > foot:
+			Sprites.put(g, t[2], t[1], false, t[3])
+
+
+static func verge(g: Game, view: Rect2) -> void:
+	for cx in range(floori(view.position.x / VERGE), ceili(view.end.x / VERGE)):
+		var h := absi(hash(Vector2i(cx, 4177)))
+		var at := Vector2(cx * VERGE + h % 31, g.sim.beast.y + 114.0 + h / 31 % 52).round()
+		if h / 7 % 100 < 50 and not Ground.in_water(at, 30.0):
+			add(smalls, Sprites.pick({"d": Sprites.GRASS_V2[h / 13 % Sprites.GRASS_V2.size()]}, "d"), at, Ground.plants(g.sim.map), EDGE)
+
+
 static func paint_decor(g: Game, view: Rect2) -> void:
 	var near_view := view.grow(40.0)
 	var far_view := view.grow(240.0)
 	var low := smalls.filter(func(t: Array) -> bool: return near_view.has_point(t[1]))
 	var high := bigs.filter(func(t: Array) -> bool: return far_view.has_point(t[1]))
+	verges.append_array(low.filter(func(t: Array) -> bool: return t[4] == EDGE))
 	for t in low:
 		if t[4] != FLAT:
 			Sprites.cast(g, t[2], t[1], false, Units.dark)
