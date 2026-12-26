@@ -5344,6 +5344,18 @@ func crown_tests() -> void:
 	king.hp = king.max_hp
 	s.step(1.0 / 60.0, Vector2.ZERO)
 	check(king.stage == 2, "空王: 補血不會退回上一段")
+	var Sheets := load("res://view/sprites.gd")
+	var Units := load("res://view/units.gd")
+	for kind: String in Sheets.BOSS_ACTS:
+		for name: String in Sheets.BOSS_ACTS[kind]:
+			var img: Dictionary = Sheets.BOSS_ACTS[kind][name]
+			var size: Vector2 = load(Sheets.SHEETS[img.sheet]).get_size()
+			check(size == Vector2(img.frame.x * img.frames, img.frame.y), "頭目動作: %s %s 的格子大小和圖一樣 (%s)" % [kind, name, size])
+	king.rush = 0
+	king.cd = D.RING_EVERY - 0.1
+	var shown := [Units.acting(king, 0.3, true), Units.acting(king, 0.9, true), Units.acting(king, 0.0, true)]
+	king.cd = 1.5
+	check(shown == [0, 1, 2] and Units.acting(king, 0.0, true) == -1, "頭目動作: 蓄力、出手、走路各畫對的格子 (%s)" % [shown])
 
 
 func check_english() -> void:

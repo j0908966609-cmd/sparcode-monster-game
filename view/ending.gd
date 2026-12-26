@@ -3,7 +3,8 @@ extends CanvasLayer
 # 按一下 = 字全部出來, 再按一下 = 關掉, 底下就是這局的結算。之後要重看: 圖鑑的空王記載
 
 const UI := preload("res://view/ui.gd")
-const SKY := preload("res://assets/town_hub/hub_backdrop.png")  # 暫用王城的背景, 等 Codex 的結局圖
+const THRONE := preload("res://assets/story/ending_throne.png")  # 沙子軒 #420: 王座廳和天亮後的王城
+const DAWN := preload("res://assets/story/ending_dawn.png")
 const LINES := [
 	"空王倒下，黑潮從王座上退去。",
 	"原來他沒有逃走。他守著王座，守到忘了自己是誰。",
@@ -12,7 +13,8 @@ const LINES := [
 ]
 const EVERY := 2.6  # 幾秒出一行
 const FADE := 1.2
-const DAWN := 9.0  # 天亮要幾秒
+const TURN := EVERY * 3.0  # 第幾秒從王座廳換到王城 (第四行字)
+const TURN_LEN := 2.4
 
 var lines: Array[String] = []
 var at := 0.0
@@ -63,11 +65,15 @@ func _input(event: InputEvent) -> void:
 
 func paint() -> void:
 	var s := paper.size
-	var k := maxf(s.x / SKY.get_width(), s.y / SKY.get_height())
-	var box := Vector2(SKY.get_size()) * k
-	var day := clampf(at / DAWN, 0.0, 1.0)
+	var k := maxf(s.x / DAWN.get_width(), s.y / DAWN.get_height())
+	var box := Vector2(DAWN.get_size()) * k
+	var hall := clampf(at / FADE, 0.0, 1.0)
+	var day := clampf((at - TURN) / TURN_LEN, 0.0, 1.0)
 	paper.draw_rect(Rect2(Vector2.ZERO, s), Color("0d0b16"))
-	paper.draw_texture_rect(SKY, Rect2(((s - box) / 2.0).round(), box), false, Color(0.16, 0.17, 0.30).lerp(Color(0.92, 0.86, 0.80), day))
+	var place := Rect2(((s - box) / 2.0).round(), box)
+	paper.draw_texture_rect(THRONE, place, false, Color(hall, hall, hall))
+	if day > 0.0:
+		paper.draw_texture_rect(DAWN, place, false, Color(1, 1, 1, day))
 	var step := 38.0
 	var top := s.y - 74.0 - step * lines.size()
 	paper.draw_rect(Rect2(0, top - 26.0, s.x, s.y - top + 26.0), Color(0.05, 0.04, 0.08, 0.72))

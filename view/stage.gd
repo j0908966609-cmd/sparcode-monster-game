@@ -704,7 +704,7 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 func sit(tex: Texture2D, person: bool, bright: bool, back: bool) -> Seat:
 	var sheet := str(Sprites.textures.find_key(tex))
 	var foe := sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss")
-	var sacs := sheet in ["v2_enemy_bomber", "v2_boss_broodmother"]
+	var sacs := sheet in ["v2_enemy_bomber", "v2_boss_broodmother", "v2_boss_broodmother_birth"]
 	var seat := Seat.new()
 	if Sprites.spots.has(tex):
 		seat.at = Sprites.spots[tex]

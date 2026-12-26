@@ -74,7 +74,17 @@ const SHEETS := {
 	"v2_boss_hornking": "res://assets/v2/boss_hornking.png",
 	"v2_boss_broodmother": "res://assets/v2/boss_broodmother.png",
 	"v2_boss_acidqueen": "res://assets/v2/boss_acidqueen.png",
-	"v2_boss_hollowking": "res://assets/v2/boss_hollowking.png",  # 暫用: 角獸王換顏色, 等 Codex 的圖 (codex_prompts_story_bosses_2026-12-26.md)
+	"v2_boss_hollowking": "res://assets/v2/boss_hollowking.png",
+	"v2_boss_hollowking_charge": "res://assets/v2/boss_hollowking_charge.png",
+	"v2_boss_hollowking_summon": "res://assets/v2/boss_hollowking_summon.png",
+	"v2_boss_hollowking_acid": "res://assets/v2/boss_hollowking_acid.png",
+	"v2_boss_hollowking_fall": "res://assets/v2/boss_hollowking_fall.png",
+	"v2_boss_hornking_charge": "res://assets/v2/boss_hornking_charge.png",
+	"v2_boss_hornking_fall": "res://assets/v2/boss_hornking_fall.png",
+	"v2_boss_broodmother_birth": "res://assets/v2/boss_broodmother_birth.png",
+	"v2_boss_broodmother_fall": "res://assets/v2/boss_broodmother_fall.png",
+	"v2_boss_acidqueen_ring": "res://assets/v2/boss_acidqueen_ring.png",
+	"v2_boss_acidqueen_fall": "res://assets/v2/boss_acidqueen_fall.png",
 	"v2_hand_lantern": "res://assets/v2/hand_lantern.png",  # 12/15 晚上英雄手提的油燈, 4 格火焰
 	"v2_tower_arrow": "res://assets/v2/tower_arrow.png",
 	"v2_tower_arrow_evo": "res://assets/v2/tower_arrow_evo.png",
@@ -382,13 +392,22 @@ const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96�
 	"飛蝠": {"sheet": "v2_enemy_bat", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"鑽地蟲": {"sheet": "v2_enemy_burrower", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
 	"攻城蟲": {"sheet": "v2_enemy_siege", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
-	"空王": {"sheet": "v2_boss_hollowking", "frame": Vector2i(96, 96), "frames": 8, "scale": 1},
+	"空王": {"sheet": "v2_boss_hollowking", "frame": Vector2i(92, 122), "frames": 8, "scale": 1},
 	"深淵母巢": {"sheet": "v2_boss_broodmother", "frame": Vector2i(128, 128), "frames": 8, "scale": 1},
 	"酸霧女王": {"sheet": "v2_boss_acidqueen", "frame": Vector2i(96, 96), "frames": 8, "scale": 1},
 	"擄人怪": {"sheet": "v2_enemy_kidnapper", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},
 	"竊食蟲": {"sheet": "v2_enemy_thief", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"爆囊蟲": {"sheet": "v2_enemy_pod", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"鐵殼蟲": {"sheet": "v2_enemy_shell", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+}
+
+# 頭目的動作 (沙子軒 #420 的圖, assets/coarse/make_story.py 轉的)。rush: 預告兩格、衝、撞暈; skill 加階段: 蓄力兩格、出手、收招;
+# fall: 倒下。drop: 圖的下緣比腳底低幾點 (掉在前面的王冠)
+const BOSS_ACTS := {
+	"角獸王": {"rush": {"sheet": "v2_boss_hornking_charge", "frame": Vector2i(132, 104), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_hornking_fall", "frame": Vector2i(116, 108), "frames": 5, "scale": 1, "drop": 6}},
+	"深淵母巢": {"skill0": {"sheet": "v2_boss_broodmother_birth", "frame": Vector2i(132, 142), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_broodmother_fall", "frame": Vector2i(132, 150), "frames": 5, "scale": 1, "drop": 18}},
+	"酸霧女王": {"skill0": {"sheet": "v2_boss_acidqueen_ring", "frame": Vector2i(96, 124), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_acidqueen_fall", "frame": Vector2i(96, 100), "frames": 5, "scale": 1, "drop": 2}},
+	"空王": {"rush": {"sheet": "v2_boss_hollowking_charge", "frame": Vector2i(180, 120), "frames": 4, "scale": 1}, "skill1": {"sheet": "v2_boss_hollowking_summon", "frame": Vector2i(156, 116), "frames": 4, "scale": 1}, "skill2": {"sheet": "v2_boss_hollowking_acid", "frame": Vector2i(156, 126), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_hollowking_fall", "frame": Vector2i(100, 114), "frames": 6, "scale": 1, "drop": 2}},
 }
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
