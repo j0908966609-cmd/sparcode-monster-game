@@ -73,8 +73,8 @@ void fragment() {
 			}  // 遠山的稜線淡一點
 			float low = smoothstep(120.0, 170.0, cell.y) * (1.0 - smoothstep(200.0, 262.0, cell.y));
 			float puff = soft(vec2(cell.x - drift, cell.y * 3.0) / 60.0);
-			now = mix(now, haze, mist * floor(low * (0.4 + 0.6 * puff) * 6.0) / 6.0);
-			now = mix(now, haze, fog * floor(mix(0.92, 0.18, smoothstep(110.0, 380.0, cell.y)) * (0.86 + 0.14 * puff) * 14.0) / 14.0);
+			now = mix(now, haze, mist * (1.0 - 0.7 * fog) * floor(low * (0.4 + 0.6 * puff) * 6.0) / 6.0);
+			now = mix(now, haze, fog * floor(mix(0.66, 0.14, smoothstep(110.0, 330.0, cell.y)) * (0.86 + 0.14 * puff) * 14.0) / 14.0);
 		}
 		if (dark > 0.01) {  // 燈照到的地方回到原本的顏色, 一階一階, 邊緣碎碎的
 			float near = 0.0;
