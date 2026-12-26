@@ -2347,6 +2347,7 @@ func check_sprites() -> void:
 		var corner: Vector2 = (to + img.offset).round() - (Atlas.dims(img) / 2.0).round()
 		if corner.posmod(2.0) != Vector2.ZERO or (to - from).abs() > Vector2.ONE * 1.01:
 			off += 1
+	check(Atlas.snug({}, Vector2(3, 5)) == Vector2(3, 5), "像素格子: 沒有素材圖的不挪")
 	check(off == 0, "像素格子: 不會動的東西都對齊 2×2 (沒對齊的 %d 個)" % off)
 	Atlas.atlas = kept[0]
 	Atlas.spots = kept[1]

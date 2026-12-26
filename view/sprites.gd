@@ -1018,6 +1018,8 @@ static func region(img: Dictionary, f := 0) -> Rect2:
 
 # 不會動的東西站在哪裡: 挪最多 1 單位, 讓圖的左上角落在 2×2 的格子上。整個世界 (地面、樹、草、影子) 才會是同一張像素格子
 static func snug(img: Dictionary, at: Vector2) -> Vector2:
+	if img.is_empty():  # 沒有素材圖 (畫色塊) 就不挪
+		return at
 	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (dims(img) / 2.0).round()
 	return at + (corner / PIXEL).round() * PIXEL - corner
 
