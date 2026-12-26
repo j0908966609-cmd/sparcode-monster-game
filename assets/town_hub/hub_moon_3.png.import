@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjg3gbxp150dw"
-path="res://.godot/imported/hub_moon.png-351c45c6bb1745c5fc4ee141c8cecc61.ctex"
+uid="uid://c0tf8oprk2rv1"
+path="res://.godot/imported/hub_moon_3.png-2808f9ac2be7a655245250d510d0b721.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/town_hub/hub_moon.png"
-dest_files=["res://.godot/imported/hub_moon.png-351c45c6bb1745c5fc4ee141c8cecc61.ctex"]
+source_file="res://assets/town_hub/hub_moon_3.png"
+dest_files=["res://.godot/imported/hub_moon_3.png-2808f9ac2be7a655245250d510d0b721.ctex"]
 
 [params]
 

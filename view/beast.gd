@@ -76,6 +76,7 @@ static func draw(g: Game, now: float) -> void:
 	worn = Draw.Stage.Actor.wear(was, hurt)
 	if worn > was and sim.state == "play":
 		splinters(g)
+		g.play(["wagon_crack_s", "wagon_crack_m", "wagon_crack_l"][clampi(worn - 1, 0, 2)])
 	if Draw.Stage.live != null:  # 2.5D: 立體的戰車和猛獁 (view/actor.gd); 猛獁和人、樹排前後, 由 Draw.depth 貼
 		var actor: Draw.Stage.Actor = g.stage.actor
 		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0, worn, sim.parts, pulling(g, now))

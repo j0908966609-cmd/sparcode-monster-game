@@ -101,6 +101,11 @@ static func moon(clock: float) -> Vector2:
 	return arc(fposmod(hour(clock) - SUNSET, 24.0) / (24.0 - SUNSET + SUNRISE))
 
 
+# 月相 (view/town.gd 的 hub_moon_0～4: 眉月、上弦、滿月、下弦、殘月): 八天一輪, 中午換 (月亮在地底下); 第一晚是滿月
+static func phase(clock: float) -> int:
+	return [2, 3, 3, 4, 0, 1, 1, 2][posmod(floori(clock - 0.5), 8)]
+
+
 static func arc(t: float) -> Vector2:  # t: 0 升起 ～ 1 落下; 其他時候在地底下
 	if t < 0.0 or t > 1.0:
 		return Vector2(ARC[0].x, 400.0)

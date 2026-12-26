@@ -74,8 +74,9 @@ def ball(n, rad, bands):  # bands: [離左上受光處多遠以內, 顏色]
     return out, x, y
 sun, _, _ = ball(52, 25, [(.5, 'fff4c4'), (.8, 'ffe59a'), (1.0, 'ffd272'), (1.2, 'f7bc58')])
 Image.fromarray((sun * 255).astype(np.uint8)).save(HERE + 'hub_sun.png')
-moon, x, y = ball(28, 13, [(9, 'd9dcd2')])
-moon[(moon[..., 3] > 0) & (np.hypot(x + 4, y + 3) > 13.2)] = [*hx('a9b0b8'), 1]
-for cx, cy, cr in ((-4, -4, 2.8), (3, 2, 3.6), (-3, 6, 1.9), (6, -6, 1.7), (-8, 2, 1.6)):
-    moon[(np.hypot(x - cx, y - cy) < cr) & (moon[..., 3] > 0)] = [*hx('b9bfc2'), 1]
-Image.fromarray((moon * 255).astype(np.uint8)).save(HERE + 'hub_moon.png')
+# 月亮: 沙子軒 #433 的五個月相 (八倍大, 縮回 1/8 就是原本的格子), 壓暗一點配夜空
+discs = np.asarray(Image.open(HERE + '../../art_drafts/split_2026-12-27/source/hub_moon_disc.png').convert('RGB').resize((320, 64), 0)).astype(float)
+solid = np.minimum(discs[..., 0], discs[..., 2]) - discs[..., 1] < 90
+discs = np.dstack([discs * (.86, .88, .94), solid * 255]).astype(np.uint8)
+for i in range(5):
+    Image.fromarray(discs[8:56, 64 * i + 8:64 * i + 56]).save(HERE + f'hub_moon_{i}.png')

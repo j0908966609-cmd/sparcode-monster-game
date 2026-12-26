@@ -716,12 +716,13 @@ func paint_sky() -> void:
 	var now := Calendar.light(clock())
 	if _sky_paint.shader == null:
 		_sky_paint.shader = preload("res://view/sky.gdshader")
-		for k: String in ["clouds", "sun", "moon"]:
+		for k: String in ["clouds", "sun"]:
 			_sky_paint.set_shader_parameter(k if k == "clouds" else k + "_tex", _texture("hub_" + k))
 	_sky_paint.set_shader_parameter("from_tex", _texture("hub_sky_" + now[0]))
 	_sky_paint.set_shader_parameter("to_tex", _texture("hub_sky_" + now[1]))
 	_sky_paint.set_shader_parameter("turn", now[2])
 	_sky_paint.set_shader_parameter("sun", Calendar.sun(clock()).round())
+	_sky_paint.set_shader_parameter("moon_tex", _texture("hub_moon_%d" % Calendar.phase(clock())))
 	_sky_paint.set_shader_parameter("moon", Calendar.moon(clock()).round())
 	var air_now := Calendar.sky(clock())
 	_sky_paint.set_shader_parameter("cloud", air_now[0])

@@ -3221,6 +3221,10 @@ func mate_pickup_tests() -> void:
 
 # 聲音: 程式裡用到的每個聲音都有做出來; 音樂每段都排得出音符; 舊存檔的音量讀得進來
 func check_audio() -> void:
+	var Ambience = load("res://view/ambience.gd")
+	check((Ambience.SHOTS + Ambience.LOOPS.keys()).all(func(id: String) -> bool: return ResourceLoader.exists(Ambience.DIR + id + ".ogg")), "環境聲和腳步的音檔都在")
+	var Moon = load("res://logic/calendar.gd")
+	check(Moon.phase(Moon.START) == 2 and Moon.phase(1.1) == 2 and range(8).map(func(d: int) -> int: return Moon.phase(d + 0.9)).all(func(p: int) -> bool: return p >= 0 and p <= 4), "月相: 第一晚滿月, 過半夜不換")
 	var Sfx = load("res://sfx.gd")
 	var Music = load("res://music.gd")
 	var defs: Dictionary = Sfx.defs()

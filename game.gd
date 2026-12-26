@@ -5,6 +5,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Sfx := preload("res://sfx.gd")
 const Music := preload("res://music.gd")
+const Ambience := preload("res://view/ambience.gd")
 const Draw := preload("res://view/draw.gd")
 const Lang := preload("res://view/lang.gd")
 const Hud := preload("res://view/hud.gd")
@@ -170,6 +171,7 @@ func _ready() -> void:
 	fx.setup(self)
 	frame(layer, PanelContainer.new(), hint, UI.SMALL, Control.PRESET_BOTTOM_LEFT)
 	sounds = Sfx.all()
+	sounds.merge(Ambience.shots())
 	Music.bus("Sfx", "Master")
 	if not OS.has_feature("web") and AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # 保險: 很多大聲的同時響也不會破音 (網頁版不支援效果器, 靠上面的規則)
@@ -183,6 +185,7 @@ func _ready() -> void:
 		speaker_at.append(0.0)
 	music = Music.new()
 	add_child(music)
+	add_child(Ambience.new())
 	get_tree().node_added.connect(wire_button)  # 選單和城鎮的按鈕都接上按下的聲音
 	get_viewport().gui_focus_changed.connect(focus_moved)
 	load_progress()
