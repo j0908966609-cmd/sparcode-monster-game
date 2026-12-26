@@ -699,7 +699,70 @@
     "h": 48,
     "n": 8,
     "file": "art_drafts/grim_people_2026-12-26/source/npc_wanderer.png",
-    "active": false
+    "active": true,
+    "sha256": "e2587485c1f08e203a31f72cb33b5dbff9b55b3869440c02fae1036bd20a2361",
+    "cuts": [
+      0,
+      271,
+      541,
+      793,
+      1076,
+      1358,
+      1625,
+      1880,
+      2172
+    ],
+    "bounds": [
+      [
+        14,
+        127,
+        258,
+        615
+      ],
+      [
+        284,
+        149,
+        514,
+        618
+      ],
+      [
+        568,
+        128,
+        770,
+        616
+      ],
+      [
+        817,
+        112,
+        1056,
+        586
+      ],
+      [
+        1097,
+        127,
+        1346,
+        617
+      ],
+      [
+        1371,
+        150,
+        1599,
+        618
+      ],
+      [
+        1651,
+        128,
+        1856,
+        618
+      ],
+      [
+        1904,
+        112,
+        2144,
+        578
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/npc_wanderer.png"
   },
   {
     "key": "npc_soldier",
@@ -709,7 +772,70 @@
     "h": 48,
     "n": 8,
     "file": "art_drafts/grim_people_2026-12-26/source/npc_soldier.png",
-    "active": false
+    "active": true,
+    "sha256": "a4de3eb3a76d66f3c77a140b2aeb675a04ccee91fdd12f13d1e39bb5f9a821f1",
+    "cuts": [
+      0,
+      277,
+      558,
+      824,
+      1089,
+      1364,
+      1643,
+      1909,
+      2172
+    ],
+    "bounds": [
+      [
+        11,
+        109,
+        269,
+        616
+      ],
+      [
+        285,
+        144,
+        542,
+        619
+      ],
+      [
+        575,
+        120,
+        811,
+        619
+      ],
+      [
+        837,
+        83,
+        1083,
+        589
+      ],
+      [
+        1095,
+        115,
+        1355,
+        612
+      ],
+      [
+        1374,
+        143,
+        1626,
+        619
+      ],
+      [
+        1661,
+        117,
+        1896,
+        615
+      ],
+      [
+        1923,
+        83,
+        2167,
+        589
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/npc_soldier.png"
   },
   {
     "key": "npc_trapper",
@@ -719,7 +845,70 @@
     "h": 48,
     "n": 8,
     "file": "art_drafts/grim_people_2026-12-26/source/npc_trapper.png",
-    "active": false
+    "active": true,
+    "sha256": "2944da2ccd213b82374a717b49981b2ba0b53302ca1899ca3782ed3a372ed620",
+    "cuts": [
+      0,
+      270,
+      540,
+      793,
+      1079,
+      1352,
+      1625,
+      1881,
+      2172
+    ],
+    "bounds": [
+      [
+        24,
+        121,
+        254,
+        616
+      ],
+      [
+        286,
+        141,
+        509,
+        617
+      ],
+      [
+        571,
+        126,
+        761,
+        616
+      ],
+      [
+        825,
+        100,
+        1056,
+        594
+      ],
+      [
+        1103,
+        123,
+        1332,
+        615
+      ],
+      [
+        1373,
+        140,
+        1596,
+        617
+      ],
+      [
+        1655,
+        132,
+        1848,
+        613
+      ],
+      [
+        1914,
+        101,
+        2146,
+        594
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/npc_trapper.png"
   },
   {
     "key": "npc_herbalist",
@@ -729,7 +918,70 @@
     "h": 48,
     "n": 8,
     "file": "art_drafts/grim_people_2026-12-26/source/npc_herbalist.png",
-    "active": false
+    "active": true,
+    "sha256": "4520c04e56d7533933523f4cea3917e1aff49d073e164735eb1c48f51a4786a2",
+    "cuts": [
+      0,
+      271,
+      537,
+      801,
+      1078,
+      1359,
+      1627,
+      1890,
+      2172
+    ],
+    "bounds": [
+      [
+        14,
+        130,
+        252,
+        611
+      ],
+      [
+        291,
+        149,
+        509,
+        614
+      ],
+      [
+        566,
+        133,
+        764,
+        615
+      ],
+      [
+        838,
+        113,
+        1050,
+        585
+      ],
+      [
+        1107,
+        134,
+        1338,
+        612
+      ],
+      [
+        1380,
+        150,
+        1599,
+        615
+      ],
+      [
+        1655,
+        133,
+        1851,
+        613
+      ],
+      [
+        1929,
+        113,
+        2147,
+        589
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/npc_herbalist.png"
   },
   {
     "key": "npc_veteran",
@@ -739,7 +991,70 @@
     "h": 48,
     "n": 8,
     "file": "art_drafts/grim_people_2026-12-26/source/npc_veteran.png",
-    "active": false
+    "active": true,
+    "sha256": "f4f5cfd7e4ae15a01ba83634a6b484efed60590adbe41c1dadbacf25a6985770",
+    "cuts": [
+      0,
+      268,
+      545,
+      820,
+      1087,
+      1359,
+      1631,
+      1904,
+      2172
+    ],
+    "bounds": [
+      [
+        4,
+        121,
+        253,
+        615
+      ],
+      [
+        284,
+        141,
+        528,
+        616
+      ],
+      [
+        563,
+        129,
+        804,
+        614
+      ],
+      [
+        836,
+        103,
+        1078,
+        592
+      ],
+      [
+        1096,
+        130,
+        1344,
+        615
+      ],
+      [
+        1375,
+        141,
+        1616,
+        616
+      ],
+      [
+        1647,
+        132,
+        1886,
+        611
+      ],
+      [
+        1922,
+        103,
+        2164,
+        590
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/npc_veteran.png"
   },
   {
     "key": "worker_farmer",
@@ -749,7 +1064,42 @@
     "h": 48,
     "n": 4,
     "file": "art_drafts/grim_people_2026-12-26/source/worker_farmer.png",
-    "active": false
+    "active": true,
+    "sha256": "84f9b3f5412939e1d85e7d98ccd673c533d8a798f9ef647041ef2ef628059841",
+    "cuts": [
+      0,
+      557,
+      1090,
+      1643,
+      2172
+    ],
+    "bounds": [
+      [
+        98,
+        28,
+        456,
+        692
+      ],
+      [
+        658,
+        28,
+        998,
+        697
+      ],
+      [
+        1183,
+        28,
+        1542,
+        697
+      ],
+      [
+        1744,
+        28,
+        2084,
+        672
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/worker_farmer.png"
   },
   {
     "key": "worker_miner",
@@ -759,7 +1109,42 @@
     "h": 48,
     "n": 4,
     "file": "art_drafts/grim_people_2026-12-26/source/worker_miner.png",
-    "active": false
+    "active": true,
+    "sha256": "5efdd9c169826bf7239f5680eabdd5040860d34711fb0a9e662f8e736893ad87",
+    "cuts": [
+      0,
+      573,
+      1078,
+      1635,
+      2172
+    ],
+    "bounds": [
+      [
+        138,
+        23,
+        456,
+        691
+      ],
+      [
+        690,
+        19,
+        953,
+        685
+      ],
+      [
+        1203,
+        25,
+        1519,
+        691
+      ],
+      [
+        1751,
+        21,
+        1996,
+        683
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/worker_miner.png"
   },
   {
     "key": "worker_craftsman",
@@ -769,7 +1154,42 @@
     "h": 48,
     "n": 4,
     "file": "art_drafts/grim_people_2026-12-26/source/worker_craftsman.png",
-    "active": false
+    "active": true,
+    "sha256": "fdd65ee2f63adda3f1046e71f4c5971736ddb0759379acb07c6bf876dd9bb3c5",
+    "cuts": [
+      0,
+      548,
+      1039,
+      1632,
+      2172
+    ],
+    "bounds": [
+      [
+        107,
+        58,
+        455,
+        697
+      ],
+      [
+        642,
+        55,
+        926,
+        697
+      ],
+      [
+        1152,
+        58,
+        1531,
+        696
+      ],
+      [
+        1734,
+        55,
+        1992,
+        697
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/worker_craftsman.png"
   },
   {
     "key": "worker_lumberjack",
@@ -779,7 +1199,42 @@
     "h": 48,
     "n": 4,
     "file": "art_drafts/grim_people_2026-12-26/source/worker_lumberjack.png",
-    "active": false
+    "active": true,
+    "sha256": "0c8abcaeba2efe403810b3796f47767175467bfaa2e2d46c61afa4f52bb455da",
+    "cuts": [
+      0,
+      554,
+      1088,
+      1640,
+      2172
+    ],
+    "bounds": [
+      [
+        106,
+        44,
+        449,
+        680
+      ],
+      [
+        659,
+        38,
+        993,
+        668
+      ],
+      [
+        1184,
+        45,
+        1535,
+        680
+      ],
+      [
+        1745,
+        39,
+        2080,
+        668
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/worker_lumberjack.png"
   },
   {
     "key": "worker_quarryman",
@@ -789,7 +1244,42 @@
     "h": 48,
     "n": 4,
     "file": "art_drafts/grim_people_2026-12-26/source/worker_quarryman.png",
-    "active": false
+    "active": true,
+    "sha256": "cf68be88461f121c858b81bd99e5df9d2d7ae6c42619c8c4d40d21a38f38a491",
+    "cuts": [
+      0,
+      536,
+      1065,
+      1608,
+      2172
+    ],
+    "bounds": [
+      [
+        79,
+        19,
+        428,
+        699
+      ],
+      [
+        645,
+        19,
+        971,
+        705
+      ],
+      [
+        1159,
+        19,
+        1512,
+        700
+      ],
+      [
+        1705,
+        19,
+        2057,
+        706
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/worker_quarryman.png"
   },
   {
     "key": "hero_hunter",
@@ -886,7 +1376,72 @@
     "h": 48,
     "n": 10,
     "file": "art_drafts/grim_people_2026-12-26/source/hero_warlock.png",
-    "active": false
+    "active": true,
+    "sha256": "aa932868802c67377889d6b1324c49a81bb407df2d216ddd2ab29df0248ad502",
+    "bounds": [
+      [
+        16,
+        184,
+        219,
+        540
+      ],
+      [
+        229,
+        186,
+        435,
+        540
+      ],
+      [
+        438,
+        199,
+        648,
+        535
+      ],
+      [
+        661,
+        190,
+        857,
+        540
+      ],
+      [
+        879,
+        176,
+        1071,
+        528
+      ],
+      [
+        1080,
+        192,
+        1279,
+        540
+      ],
+      [
+        1291,
+        202,
+        1499,
+        540
+      ],
+      [
+        1522,
+        192,
+        1708,
+        540
+      ],
+      [
+        1731,
+        182,
+        1932,
+        527
+      ],
+      [
+        1885,
+        413,
+        2167,
+        547
+      ]
+    ],
+    "split": "connected_components",
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/hero_warlock.png"
   },
   {
     "key": "hero_engineer",
@@ -896,7 +1451,72 @@
     "h": 48,
     "n": 10,
     "file": "art_drafts/grim_people_2026-12-26/source/hero_engineer.png",
-    "active": false
+    "active": true,
+    "sha256": "cf07919054be9d8073c0daddfc1833cee503de9b4b2b22e3389f9754d5cef1c8",
+    "bounds": [
+      [
+        25,
+        177,
+        206,
+        547
+      ],
+      [
+        232,
+        179,
+        424,
+        546
+      ],
+      [
+        445,
+        189,
+        634,
+        544
+      ],
+      [
+        670,
+        182,
+        827,
+        545
+      ],
+      [
+        876,
+        174,
+        1036,
+        530
+      ],
+      [
+        1086,
+        187,
+        1279,
+        546
+      ],
+      [
+        1290,
+        189,
+        1478,
+        544
+      ],
+      [
+        1524,
+        186,
+        1675,
+        545
+      ],
+      [
+        1719,
+        173,
+        1899,
+        527
+      ],
+      [
+        1897,
+        381,
+        2165,
+        552
+      ]
+    ],
+    "split": "connected_components",
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/hero_engineer.png"
   },
   {
     "key": "hero_hunter_gather",
@@ -906,7 +1526,84 @@
     "h": 64,
     "n": 12,
     "file": "art_drafts/grim_people_2026-12-26/source/hero_hunter_gather.png",
-    "active": false
+    "active": true,
+    "sha256": "73517ed76f64d2b749089fbaf20083473b2e59659f11cc1c5c0974181dfe0fea",
+    "bounds": [
+      [
+        26,
+        171,
+        179,
+        490
+      ],
+      [
+        206,
+        223,
+        377,
+        489
+      ],
+      [
+        378,
+        242,
+        559,
+        489
+      ],
+      [
+        571,
+        229,
+        727,
+        489
+      ],
+      [
+        742,
+        224,
+        907,
+        489
+      ],
+      [
+        925,
+        180,
+        1069,
+        489
+      ],
+      [
+        1101,
+        171,
+        1245,
+        489
+      ],
+      [
+        1280,
+        233,
+        1461,
+        489
+      ],
+      [
+        1464,
+        254,
+        1625,
+        489
+      ],
+      [
+        1651,
+        237,
+        1801,
+        489
+      ],
+      [
+        1828,
+        229,
+        1983,
+        489
+      ],
+      [
+        2007,
+        171,
+        2153,
+        489
+      ]
+    ],
+    "split": "connected_components",
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/hero_hunter_gather.png"
   },
   {
     "key": "hero_warlock_gather",
@@ -916,7 +1613,84 @@
     "h": 64,
     "n": 12,
     "file": "art_drafts/grim_people_2026-12-26/source/hero_warlock_gather.png",
-    "active": false
+    "active": true,
+    "sha256": "5f6659dc0b6641d4610dbf5f2a3521326b2abfaf23e713e095df66f895ff201a",
+    "bounds": [
+      [
+        19,
+        175,
+        167,
+        519
+      ],
+      [
+        191,
+        224,
+        387,
+        519
+      ],
+      [
+        370,
+        259,
+        555,
+        519
+      ],
+      [
+        571,
+        257,
+        734,
+        519
+      ],
+      [
+        750,
+        245,
+        911,
+        519
+      ],
+      [
+        929,
+        181,
+        1073,
+        519
+      ],
+      [
+        1104,
+        183,
+        1245,
+        519
+      ],
+      [
+        1265,
+        231,
+        1455,
+        519
+      ],
+      [
+        1440,
+        263,
+        1612,
+        520
+      ],
+      [
+        1634,
+        259,
+        1773,
+        519
+      ],
+      [
+        1806,
+        241,
+        1958,
+        519
+      ],
+      [
+        1994,
+        181,
+        2129,
+        519
+      ]
+    ],
+    "split": "connected_components",
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/hero_warlock_gather.png"
   },
   {
     "key": "hero_engineer_gather",
@@ -926,7 +1700,84 @@
     "h": 64,
     "n": 12,
     "file": "art_drafts/grim_people_2026-12-26/source/hero_engineer_gather.png",
-    "active": false
+    "active": true,
+    "sha256": "49549581a9d70a981db00fa8e24e68e26d8024c936cef869f60b6c3abf03a6ab",
+    "bounds": [
+      [
+        17,
+        183,
+        170,
+        516
+      ],
+      [
+        208,
+        209,
+        400,
+        516
+      ],
+      [
+        392,
+        226,
+        588,
+        516
+      ],
+      [
+        596,
+        227,
+        749,
+        516
+      ],
+      [
+        760,
+        214,
+        924,
+        516
+      ],
+      [
+        915,
+        183,
+        1064,
+        516
+      ],
+      [
+        1079,
+        153,
+        1232,
+        516
+      ],
+      [
+        1271,
+        217,
+        1450,
+        516
+      ],
+      [
+        1445,
+        235,
+        1623,
+        516
+      ],
+      [
+        1633,
+        225,
+        1797,
+        516
+      ],
+      [
+        1807,
+        214,
+        1978,
+        516
+      ],
+      [
+        1977,
+        162,
+        2136,
+        516
+      ]
+    ],
+    "split": "connected_components",
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/hero_engineer_gather.png"
   },
   {
     "key": "ruin_hut",
@@ -936,7 +1787,21 @@
     "h": 96,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/ruin_hut.png",
-    "active": false
+    "active": true,
+    "sha256": "750addcd2aa33e4aebf5ff0ad06e310ef9f63b4bba0bc1365041d8cf138155b1",
+    "cuts": [
+      0,
+      1355
+    ],
+    "bounds": [
+      [
+        20,
+        23,
+        1335,
+        1138
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/ruin_hut.png"
   },
   {
     "key": "ruin_barn",
@@ -946,7 +1811,21 @@
     "h": 112,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/ruin_barn.png",
-    "active": false
+    "active": true,
+    "sha256": "7c92bd3c4acedc15fd6f7f5eed4f0cbb361f0e2e39dff73f0478ffe6279cd72e",
+    "cuts": [
+      0,
+      1341
+    ],
+    "bounds": [
+      [
+        13,
+        16,
+        1328,
+        1161
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/ruin_barn.png"
   },
   {
     "key": "ruin_forge",
@@ -956,7 +1835,21 @@
     "h": 112,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/ruin_forge.png",
-    "active": false
+    "active": true,
+    "sha256": "10d959575808c8ec0ded154dadba48a3083cc9c9eba9f65e25e7142dff1c290c",
+    "cuts": [
+      0,
+      1341
+    ],
+    "bounds": [
+      [
+        16,
+        15,
+        1325,
+        1153
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/ruin_forge.png"
   },
   {
     "key": "ruin_twostory",
@@ -990,7 +1883,21 @@
     "h": 144,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/ruin_windmill.png",
-    "active": false
+    "active": true,
+    "sha256": "872b11d314107cc06147e47af8cd080e761dde9c0303fbc0b227970d14a93bf4",
+    "cuts": [
+      0,
+      1106
+    ],
+    "bounds": [
+      [
+        24,
+        26,
+        1080,
+        1410
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/ruin_windmill.png"
   },
   {
     "key": "ruin_manor",
@@ -1000,7 +1907,21 @@
     "h": 128,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/ruin_manor.png",
-    "active": false
+    "active": true,
+    "sha256": "7191f022907c4b5c9ea3bfd60be363b7ba9ee9364113a6052a29549e25b41696",
+    "cuts": [
+      0,
+      1330
+    ],
+    "bounds": [
+      [
+        7,
+        23,
+        1323,
+        1174
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/ruin_manor.png"
   },
   {
     "key": "ruin_chapel",
@@ -1010,7 +1931,21 @@
     "h": 144,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/ruin_chapel.png",
-    "active": false
+    "active": true,
+    "sha256": "edfc315d3472b81ddabab84fc55ecb283d06d39cf6b6b732e3c30b86ff85338a",
+    "cuts": [
+      0,
+      1182
+    ],
+    "bounds": [
+      [
+        17,
+        49,
+        1165,
+        1308
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/ruin_chapel.png"
   },
   {
     "key": "house_small",
@@ -1044,7 +1979,21 @@
     "h": 112,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/house_stone.png",
-    "active": false
+    "active": true,
+    "sha256": "404ff46ebf09c22dc272a88da8be4480a6e22e3559744a06787804d0ade06933",
+    "cuts": [
+      0,
+      1341
+    ],
+    "bounds": [
+      [
+        12,
+        19,
+        1329,
+        1137
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/house_stone.png"
   },
   {
     "key": "well",
@@ -1054,7 +2003,21 @@
     "h": 80,
     "n": 1,
     "file": "art_drafts/match_town_2026-12-26/source/well.png",
-    "active": false
+    "active": true,
+    "sha256": "51a44f58d08cef9df2a5de6dc60bb12f20bf222202baf0b12778d8aec73d292c",
+    "cuts": [
+      0,
+      1122
+    ],
+    "bounds": [
+      [
+        12,
+        12,
+        1096,
+        1392
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/well.png"
   },
   {
     "key": "boss_hollowking",
@@ -1136,7 +2099,41 @@
     "h": 128,
     "n": 4,
     "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_charge.png",
-    "active": false
+    "active": true,
+    "sha256": "0652ca65d994af84de2ae4cb857371df140da19db492403eb739f4ec3431c92e",
+    "cuts": [
+      0,
+      489,
+      1003,
+      1659,
+      2172
+    ],
+    "bounds": [
+      [
+        41,
+        165,
+        432,
+        570
+      ],
+      [
+        547,
+        241,
+        952,
+        563
+      ],
+      [
+        1054,
+        240,
+        1653,
+        560
+      ],
+      [
+        1666,
+        252,
+        2020,
+        563
+      ]
+    ]
   },
   {
     "key": "boss_hollowking_summon",
@@ -1146,7 +2143,41 @@
     "h": 128,
     "n": 4,
     "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_summon.png",
-    "active": false
+    "active": true,
+    "sha256": "e3e4fb32f814904cbddd28c365ed8e52dec47f1bd18bd96c314f88058efd70ba",
+    "cuts": [
+      0,
+      533,
+      1019,
+      1667,
+      2172
+    ],
+    "bounds": [
+      [
+        108,
+        177,
+        434,
+        566
+      ],
+      [
+        632,
+        215,
+        949,
+        567
+      ],
+      [
+        1090,
+        215,
+        1617,
+        567
+      ],
+      [
+        1718,
+        177,
+        2046,
+        566
+      ]
+    ]
   },
   {
     "key": "boss_hollowking_acid",
@@ -1156,7 +2187,41 @@
     "h": 128,
     "n": 4,
     "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_acid.png",
-    "active": false
+    "active": true,
+    "sha256": "ea4f5a9ab86d9376f43774e59d9a73d159c15da06ed25e53ea7797ea4c0d9a48",
+    "cuts": [
+      0,
+      491,
+      1007,
+      1629,
+      2172
+    ],
+    "bounds": [
+      [
+        59,
+        199,
+        394,
+        560
+      ],
+      [
+        589,
+        254,
+        933,
+        560
+      ],
+      [
+        1082,
+        157,
+        1573,
+        560
+      ],
+      [
+        1686,
+        195,
+        2025,
+        560
+      ]
+    ]
   },
   {
     "key": "boss_hollowking_fall",
@@ -1166,7 +2231,55 @@
     "h": 128,
     "n": 6,
     "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_fall.png",
-    "active": false
+    "active": true,
+    "sha256": "508189a8c421df86ac064480a33d7140e25afb8b12fb553cf8f0206f807ec7cb",
+    "cuts": [
+      0,
+      356,
+      705,
+      1062,
+      1414,
+      1776,
+      2172
+    ],
+    "bounds": [
+      [
+        15,
+        184,
+        325,
+        556
+      ],
+      [
+        388,
+        233,
+        660,
+        549
+      ],
+      [
+        751,
+        233,
+        1012,
+        549
+      ],
+      [
+        1113,
+        244,
+        1364,
+        549
+      ],
+      [
+        1465,
+        255,
+        1728,
+        549
+      ],
+      [
+        1825,
+        259,
+        2101,
+        556
+      ]
+    ]
   },
   {
     "key": "boss_hollowking_stages",
@@ -1176,7 +2289,34 @@
     "h": 64,
     "n": 3,
     "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_stages.png",
-    "active": false
+    "active": true,
+    "sha256": "a68d93e84a823ef98df3c36390b3e05def61825092ce8a42466a8ee18de43ef2",
+    "cuts": [
+      0,
+      710,
+      1434,
+      2172
+    ],
+    "bounds": [
+      [
+        66,
+        155,
+        630,
+        605
+      ],
+      [
+        790,
+        164,
+        1354,
+        604
+      ],
+      [
+        1515,
+        164,
+        2079,
+        605
+      ]
+    ]
   },
   {
     "key": "boss_hornking_fall",
@@ -1464,7 +2604,41 @@
     "h": 48,
     "n": 4,
     "file": "art_drafts/story_bosses_2026-12-26/source/crown_progress.png",
-    "active": false
+    "active": true,
+    "sha256": "87b5489c246a92b964ecddbdeaa6a9c66eba8433f62c9170c01c0f42fe34047e",
+    "cuts": [
+      0,
+      545,
+      1088,
+      1627,
+      2172
+    ],
+    "bounds": [
+      [
+        44,
+        362,
+        501,
+        644
+      ],
+      [
+        589,
+        138,
+        1045,
+        644
+      ],
+      [
+        1131,
+        122,
+        1587,
+        644
+      ],
+      [
+        1667,
+        122,
+        2129,
+        644
+      ]
+    ]
   },
   {
     "key": "ending_throne",
@@ -1474,7 +2648,20 @@
     "h": 400,
     "n": 1,
     "file": "art_drafts/story_bosses_2026-12-26/source/ending_throne.png",
-    "active": false
+    "active": true,
+    "sha256": "60b24f3908536d7427a23768c3fbfe5b31ae7753aa7fe87c148078c1f79fdedd",
+    "cuts": [
+      0,
+      1586
+    ],
+    "bounds": [
+      [
+        0,
+        0,
+        1586,
+        992
+      ]
+    ]
   },
   {
     "key": "ending_dawn",
@@ -1484,6 +2671,19 @@
     "h": 400,
     "n": 1,
     "file": "art_drafts/story_bosses_2026-12-26/source/ending_dawn.png",
-    "active": false
+    "active": true,
+    "sha256": "b19752bfd33be7ecfed3e416d6574b5f95fe57f87655196b2a665dd532d984b6",
+    "cuts": [
+      0,
+      1586
+    ],
+    "bounds": [
+      [
+        0,
+        0,
+        1586,
+        992
+      ]
+    ]
   }
 ]
