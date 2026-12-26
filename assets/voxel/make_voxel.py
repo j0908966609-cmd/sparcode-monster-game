@@ -156,7 +156,11 @@ def shot(a):  # 一個模型的一格: (哪一個, 第幾格)
     name, k = a
     if name in BEASTS: import beasts, glb; m, smooth, edge = (mammoth if name == 'mammoth' else getattr(glb if name in glb.SRC else beasts, name))(k), True, 9
     elif name == 'wheel': m, smooth, edge = wheel(k), False, 99
-    else: m, smooth, edge = wagon(int(name[-1]) - 1), False, 14
+    elif name == 'wheelx': import gear; m, smooth, edge = gear.wheelx(k), False, 99
+    elif name in GEAR: import gear; m, smooth, edge = getattr(gear, name)(k), False, 14
+    else:  # 戰車的 4 格: 完好、血量 75%、50%、25% 以下
+        m, smooth, edge = wagon(int(name[-1]) - 1), False, 14
+        if k: import gear; gear.wreck(m, int(name[-1]) - 1, k)
     return m.shoot(smooth, edge) + (m.occ.shape[1], m.x0, m.z0)
 
 def save(name, shots, out):
@@ -363,7 +367,7 @@ def wagon(lv):
     m.put(side_ & (np.abs(y - top(z) - 11) < 2) & (z >= 34), hx(rail[0]))
     m.put((np.abs(np.abs(x - mid) - 9) < 1.1) & (az >= 33) & (az <= 35) & (z < 0) & (y >= 2) & (y <= DK + 12), hx(rail[1]))  # 後面的梯子: 只看得到上面露出來的兩根
     for c in cx: m.put((np.hypot(x - c, y - 19) < 3) & (az < 32), hx('4b3a34'))
-    load(m, lv, posts, mid, cx, d)
+    load(m, lv, posts, mid, cx, d); m.pal = PAL[:-1]  # 最亮的那色是給高腳骨行獸的, 戰車的毯子不要那麼白
     z = m.z
     for s in (1, -1): m.put((np.abs((z + d * (1 - (x - L) / 18.)) * s - (21 - d - (19 - d) * (x - L) / 18.)) < 2.2) & (x >= L) & (x <= L + 18) & (y >= 20) & (y <= 23), hx(rail[0]))  # 拉桿
     m.put(box(L + 14, L + 30, 20, 24, -2, 2), wood(x, y, 9, rail, 8)); m.put(box(L + 26, L + 30, 18, 26, -4, 4), iron)
@@ -410,7 +414,8 @@ def wheel(f):
 def flat(out):  # 沒開 2.5D 時用的平面圖 (assets/beast/wagon_lv1～5.png): 同一個模型加上輪子, 所以兩種畫面大小一樣
     def pic(name): return Image.open(f'{HERE}/{name}.png').convert('RGBA'), json.load(open(f'{out}/{name}.json'))
     for lv in range(5):
-        car, a = pic('wagon%d' % (lv + 1)); w, b = pic('wheel'); w = w.crop((0, 0, *b['size']))
+        car, a = pic('wagon%d' % (lv + 1)); car = car.crop((0, 0, *a['size']))  # 第一格 (完好的)
+        w, b = pic('wheel'); w = w.crop((0, 0, *b['size']))
         big = Image.new('RGBA', (car.width, car.height + 20)); big.alpha_composite(solid(car))
         for c in wheels(lv): big.alpha_composite(solid(w), (c + b['at'][0] - a['at'][0], 32 - NARROW[lv] * 2 + b['at'][1] - a['at'][1]))
         big = big.crop((0, 0, car.width, big.getbbox()[3])); big.save(f'{HERE}/../beast/wagon_lv{lv + 1}.png')
@@ -420,10 +425,11 @@ def solid(im):
     a = np.array(im); a[..., 3] = np.where(a[..., 3] > 0, 255, 0); return Image.fromarray(a)
 
 BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24, 'elk3d': 20, 'strider3d': 24}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
-FRAMES = {**BEASTS, 'wheel': 6}
+GEAR = {'gear_magnet': 2, 'gear_frost': 1, 'gear_herbs': 1, 'gear_lookout': 1, 'gear_spikes': 5, 'gear_iron': 5}  # 車廂件 (gear.py): 尖刺、鐵皮一級戰車一格; 磁鐵第 2 格 = 吸到東西時
+FRAMES = {**BEASTS, **GEAR, 'wheel': 6, 'wheelx': 48, **{'wagon%d' % k: 4 for k in range(1, 6)}}
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    names = sys.argv[2:] or [*BEASTS, 'wheel'] + ['wagon%d' % k for k in range(1, 6)]
+    names = sys.argv[2:] or [*FRAMES]
     todo = [(n, k) for n in names for k in range(FRAMES.get(n, 1))]
     with Pool(6) as pool: done = dict(zip(todo, pool.map(shot, todo, 1)))
     for n in names: save(n, [done[n, k] for k in range(FRAMES.get(n, 1))], out)

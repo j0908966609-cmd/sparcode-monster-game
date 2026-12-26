@@ -18,6 +18,13 @@ const TEX := {
 	"wagon3": [preload("res://assets/voxel/wagon3.png"), preload("res://assets/voxel/wagon3_n.png")],
 	"wagon4": [preload("res://assets/voxel/wagon4.png"), preload("res://assets/voxel/wagon4_n.png")],
 	"wagon5": [preload("res://assets/voxel/wagon5.png"), preload("res://assets/voxel/wagon5_n.png")],
+	"wheelx": [preload("res://assets/voxel/wheelx.png"), preload("res://assets/voxel/wheelx_n.png")],
+	"gear_magnet": [preload("res://assets/voxel/gear_magnet.png"), preload("res://assets/voxel/gear_magnet_n.png")],
+	"gear_frost": [preload("res://assets/voxel/gear_frost.png"), preload("res://assets/voxel/gear_frost_n.png")],
+	"gear_herbs": [preload("res://assets/voxel/gear_herbs.png"), preload("res://assets/voxel/gear_herbs_n.png")],
+	"gear_lookout": [preload("res://assets/voxel/gear_lookout.png"), preload("res://assets/voxel/gear_lookout_n.png")],
+	"gear_spikes": [preload("res://assets/voxel/gear_spikes.png"), preload("res://assets/voxel/gear_spikes_n.png")],
+	"gear_iron": [preload("res://assets/voxel/gear_iron.png"), preload("res://assets/voxel/gear_iron_n.png")],
 }
 const PX := 2.0  # 一個方塊幾個世界單位
 const LAYER := 8  # 只有這裡的鏡頭看得到
@@ -26,7 +33,10 @@ const DECK := preload("res://logic/deck.gd").HIGH  # 甲板離地多高 (世界�
 const SADDLE := 144.0  # 猛獁背上的平台離地多高 (趴下時再減 down)
 const MAMMOTH_X := 133.0  # 猛獁在哪 (方塊; 繩子剛好接到車頭的拉桿)
 const WHEEL_Z := 32.0
-const AREA := Rect2(-212, -200, 832, 368)  # 小畫面蓋住哪一塊 (相對巨獸位置)
+const AREA := Rect2(-260, -200, 880, 368)  # 小畫面蓋住哪一塊 (相對巨獸位置)
+const GEAR := {"磁鐵貨箱": "gear_magnet", "寒霧箱": "gear_frost", "尖刺護板": "gear_spikes", "瞭望台": "gear_lookout", "藥草箱": "gear_herbs", "鐵皮外殼": "gear_iron"}  # data.gd 的 PARTS -> 裝在車上的模型 (assets/voxel/gear.py)
+const WEAR := [0.75, 0.5, 0.25]  # 戰車血量低到這裡就換成更破的模型
+const MEND := 0.03  # 要比門檻多修好這麼多才換回來: 血量在門檻上下跳時不會一直換
 const SPLIT := 272.0  # 這條線左邊是戰車, 右邊是猛獁
 const STEP := 50.7 / 12.0  # 走路換一格前進多遠: 照模型的步幅算的, 腳才不會在地上滑 (步子大的巨獸格數比較多, 每格一樣遠)
 const SPOKE := 30.3 / 6.0  # 輪子換一格轉過多遠
@@ -131,6 +141,10 @@ class Part:
 	var hide := ShaderMaterial.new()
 	var id := ""
 
+	func off() -> void:
+		for n: MeshInstance3D in [node, shade, twin, lit, mask]:
+			n.visible = false
+
 	func _init(home: Node, code: Shader, below: Node, flat_code: Shader, glow_code: Shader, mask_code: Shader) -> void:
 		hide.shader = mask_code
 		mask.material_override = hide
@@ -185,6 +199,7 @@ var cam := Camera3D.new()
 var body: Part
 var beast: Part
 var wheels: Array[Part] = []
+var gear := {}  # 車廂件的名字 -> Part
 var corner := Vector2.ZERO  # 小畫面左上角在世界的哪裡
 var bob := 0.0  # 車身現在往上顛多少 (世界單位; 塔、人跟著動)
 var down := 0.0  # 猛獁現在趴低多少 (世界單位)
@@ -209,7 +224,9 @@ func _init(host: Node, home: Node, world: World3D, below: Node, glow: String) ->
 	beast = Part.new(home, code, below, flat_code, glow_code, mask_code)
 	for i in 4:
 		wheels.append(Part.new(home, code, below, flat_code, glow_code, mask_code))
-	for w: Part in [body] + wheels:
+	for part: String in GEAR:
+		gear[part] = Part.new(home, code, below, flat_code, glow_code, mask_code)
+	for w: Part in [body] + wheels + gear.values():
 		w.shade.layers = 32
 	view.world_3d = world
 	view.transparent_bg = true
@@ -229,8 +246,8 @@ func _init(host: Node, home: Node, world: World3D, below: Node, glow: String) ->
 
 
 # lv: 戰車 0～4; rest: 0 站著 ～ 1 趴著; at: 巨獸位置
-# hp: 戰車還剩幾成血; alarm: 剛被咬
-func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float, hp := 1.0, alarm := false) -> void:
+# hp: 戰車還剩幾成血; alarm: 剛被咬; worn: 破到第幾階段 (wear()); fitted: 裝了哪些車廂件; pull: 磁鐵正吸到東西
+func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float, hp := 1.0, alarm := false, worn := 0, fitted: Array[String] = [], pull := false) -> void:
 	still = 0.0 if absf(at.x - last_x) > 0.001 else still + dt
 	last_x = at.x
 	var on := still < 0.15 and rest < 0.05
@@ -238,7 +255,7 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 	var lie := 0 if rest < 0.3 else 1 if rest < 0.75 else 3 if sin(now * 1.4) > 0.3 else 2
 	if alarm and lie > 1:  # 睡著時被咬: 半站起來, 睜開眼睛
 		lie = 1
-	var broken := clampf((0.6 - hp) / 0.6, 0.0, 1.0)
+	var broken := clampf((0.6 - hp) / 0.6, 0.0, 1.0) * 0.6  # 模型自己會破, 焦黑淡一點才看得到
 	body.mat.set_shader_parameter("hurt", broken)
 	bob = PX if on and fposmod(at.x, 46.0) < 9.0 else 0.0  # 路不平: 車身偶爾顛一下, 輪子不動
 	pace = posmod(floori(at.x / STEP), walk) / float(walk) if on else -1.0
@@ -249,16 +266,55 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 	var origin := Vector3(p.x, 0.0, (p.y + GROUND) * k) / 64.0
 	var mid := corner + AREA.size / 2.0
 	cam.position = Vector3(mid.x, 0.0, mid.y * k) / 64.0 + Vector3(0, 1, 1) / k * 40.0
-	body.put("wagon%d" % (lv + 1), 0, origin, Vector3(0, bob / PX, 0), dark)
+	body.put("wagon%d" % (lv + 1), worn, origin, Vector3(0, bob / PX, 0), dark)
 	beast.put(animal, posmod(floori(at.x / STEP), walk) if on else walk + lie, origin, Vector3(MAMMOTH_X, 0, 0), dark)
 	var spots: Array = MODELS.get_meta("wheels")[lv]
 	for i in wheels.size():
 		var w := wheels[i]
 		if i < spots.size():
-			w.put("wheel", posmod(floori(at.x / SPOKE), 6), origin, Vector3(spots[i], 0, WHEEL_Z - D.WAGON_TRIM[lv] / PX), dark)
+			var bad := wheel_bad(i, spots.size(), worn)
+			w.put("wheelx" if bad else "wheel", posmod(floori(at.x / SPOKE), 48 if bad else 6), origin, Vector3(spots[i], 0, WHEEL_Z - D.WAGON_TRIM[lv] / PX), dark)
 		else:
-			for n: MeshInstance3D in [w.node, w.shade, w.twin, w.lit, w.mask]:
-				n.visible = false
+			w.off()
+	for part: String in gear:
+		var p2: Part = gear[part]
+		if not fitted.has(part):
+			p2.off()
+			continue
+		if p2.id == "":  # 夜裡的燈: 和車身看同一張表 (stage.gd 只給了車身、巨獸、輪子)
+			p2.glow.set_shader_parameter("list", body.glow.get_shader_parameter("list"))
+		p2.put(GEAR[part], gear_frame(part, lv, pull), origin, gear_at(part, lv) + Vector3(0, bob / PX, 0), dark)
+
+
+# 戰車破到第幾階段: 0 完好、1～3 = 血量 75%、50%、25% 以下。was: 原本是第幾階段
+static func wear(was: int, hp: float) -> int:
+	var n := 0
+	for i in WEAR.size():
+		if hp <= WEAR[i] + (MEND if i < was else 0.0):
+			n = i + 1
+	return n
+
+
+# 第 i 個輪子是不是壞的: 50% 以下車頭那個 (只有一對輪子的小車還撐著), 25% 以下全部
+static func wheel_bad(i: int, many: int, worn: int) -> bool:
+	return worn >= 3 or worn == 2 and many > 1 and i == many - 1
+
+
+# 車廂件的原點離戰車的原點幾個方塊: 磁鐵、寒霧掛在車尾, 藥草、瞭望台靠車頭; 小車比較窄, 前面的往後縮
+static func gear_at(part: String, lv: int) -> Vector3:
+	var r: Rect2 = D.WAGON_BODY[lv]
+	var tail := ceilf(r.position.x / PX)
+	var head := r.end.x / PX - 1.0
+	match part:
+		"磁鐵貨箱": return Vector3(tail, 0, -6)  # 往後挪一點, Lv1 的寒霧箱才不會擋到它
+		"寒霧箱": return Vector3(tail, 0, -D.WAGON_TRIM[lv] / PX)
+		"藥草箱": return Vector3(head, 0, -D.WAGON_TRIM[lv] / PX / 2.0)
+		"瞭望台": return Vector3(head, 0, 0)
+	return Vector3.ZERO
+
+
+static func gear_frame(part: String, lv: int, pull: bool) -> int:
+	return lv if part == "尖刺護板" or part == "鐵皮外殼" else int(part == "磁鐵貨箱" and pull)
 
 
 const HOOVES: Array[float] = [325.0, 440.0]  # 猛獁靠近鏡頭那兩隻腳大約在哪 (相對巨獸位置)
