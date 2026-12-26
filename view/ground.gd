@@ -26,13 +26,13 @@ const WILDS := {"灰燼荒原": "ash", "黑潮沼澤": "swamp"}
 # 每 RIVER_EVERY 一條彎來彎去的河 (3 種輪流, 有的左右翻), 路過河的地方有橋 (放大 SCALE 倍); 路邊零星大大小小的湖
 const RIVER_EVERY := D.RIVER_EVERY  # 河、湖的位置在 data.gd (logic/terrain.gd 也要知道: 可以砍的樹不長在水上)
 const RIVERS := 3
-const LAKES := 8  # plains_lake_0 (最小) ～ 7 (最大)
+const LAKES := 5  # plains_lake_0 (最小) ～ 4 (最大)
 const LAKE_GAP := D.LAKE_GAP
 static var river_tex: Array[Texture2D] = []
 static var river_img: Array[Image] = []  # 拿來查哪裡是水 (透明度)
 static var lake_tex: Array[Texture2D] = []
 static var lake_img: Array[Image] = []
-# 水面的反光動畫 (凱昀 12/12: 反光要會動): *_glint.png 是 GLINT_FRAMES 格左右排, 每格和水一樣大; 疊在水上輪流播
+# *_glint.png 是 GLINT_FRAMES 格左右排, 每格和水一樣大, 疊在水上: 反光每格一樣 (不動), 河裡一階一階的瀑布每格不同 (會流)
 const GLINT_FRAMES := 4
 static var river_glint: Array[Texture2D] = []
 static var lake_glint: Array[Texture2D] = []
@@ -538,17 +538,18 @@ static func water_here(at: Vector2, margin: float, blue := false) -> bool:
 static func water(g: Game, view: Rect2, road: float) -> void:
 	last_road = road
 	var stage: Stage = Stage.live  # 2.5D: 凹下去、有倒影的水
-	var f := 0  # 凱昀 12/15: 水面的光不要一直動 -> 停在第一格
+	# 凱昀 12/15: 水面的光不要一直動 -> 反光每格都一樣, 只有河裡的瀑布會流 (減少閃光時停著)
+	var f := 0 if g.settings.calm else Time.get_ticks_msec() / 160 % GLINT_FRAMES
 	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
 		var l := lake(cx, road)
 		if not l.is_empty():
 			var size := Vector2(lake_img[l[0]].get_size())
 			var corner: Vector2 = (l[1] - size / 2.0).round()
 			if stage != null:
-				stage.pour(lake_tex[l[0]], lake_glint[l[0]], (f + cx) % GLINT_FRAMES, GLINT_FRAMES, Rect2(corner, size))
+				stage.pour(lake_tex[l[0]], lake_glint[l[0]], 0, GLINT_FRAMES, Rect2(corner, size))
 				continue
 			g.draw_texture_rect(lake_tex[l[0]], Rect2(corner, size), false)
-			glint(g, lake_glint[l[0]], Rect2(corner, size), (f + cx) % GLINT_FRAMES)
+			glint(g, lake_glint[l[0]], Rect2(corner, size), 0)
 	var half := Vector2(river_img[0].get_size()).x / 2.0
 	var r := river_at(view.position.x - half)
 	var x: float = r[1]
@@ -565,10 +566,10 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		while y < view.end.y:  # 上下接著畫 (圖的頭尾都在中線上, 接得起來)
 			var rect := Rect2(roundf(x - size.x / 2.0), y, -size.x if kind.y == 1 else size.x, size.y)
 			if stage != null:
-				stage.pour(tex, river_glint[kind.x], f % GLINT_FRAMES, GLINT_FRAMES, rect)
+				stage.pour(tex, river_glint[kind.x], f, GLINT_FRAMES, rect)
 			else:
 				g.draw_texture_rect(tex, rect, false)
-				glint(g, river_glint[kind.x], rect, f % GLINT_FRAMES)
+				glint(g, river_glint[kind.x], rect, f)
 			y += size.y
 		var bs := Vector2(bridge_tex.get_width(), bridge_tex.get_height()) * SCALE
 		bridges.append(Rect2((Vector2(x, road) - bs / 2.0).round(), bs))

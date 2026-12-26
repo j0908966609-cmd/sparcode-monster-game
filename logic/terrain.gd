@@ -84,7 +84,7 @@ static func lake(cx: int, road: float) -> Array:
 	var h := absi(hash(Vector2i(cx, 5)))
 	if h % 100 >= D.LAKE_CHANCE:
 		return []
-	var k := mini(h / 100 % 11, D.LAKE_SIZES.size() - 1) if h / 7 % 3 != 0 else h / 100 % 4  # 大的湖多一點, 也有小水塘
+	var k := h / 100 % D.LAKE_SIZES.size()
 	var size: Vector2 = D.LAKE_SIZES[k]
 	var side := 1.0 if h / 13 % 2 == 0 else -1.0
 	var at := Vector2((cx + 0.3 + 0.4 * float(h / 1100 % 97) / 97.0) * D.LAKE_GAP, road + side * (D.LAKE_ROAD + size.y / 2.0 + 90.0 * float(h / 9700 % 89) / 89.0)).round()
