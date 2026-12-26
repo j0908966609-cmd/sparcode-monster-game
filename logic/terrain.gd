@@ -97,7 +97,8 @@ static func lake(cx: int, road: float) -> Array:
 static func wet(s: Sim, at: Vector2, margin := 40.0) -> bool:
 	if s.map != D.WATER_MAP:
 		return false
-	if absf(at.x - river_at(at.x)[1]) < D.RIVER_HALF + margin:
+	var half := D.RIVER_ROAD.x if absf(at.y - s.beast.y - D.ROAD_MID) < D.RIVER_ROAD.y else D.RIVER_HALF
+	if absf(at.x - river_at(at.x)[1]) < half + margin:
 		return true
 	var c := floori(at.x / D.LAKE_GAP)
 	for dx in [-1, 0, 1]:

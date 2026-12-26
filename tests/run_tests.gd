@@ -597,6 +597,17 @@ func _initialize() -> void:
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.is_empty(), "王國平原沒有泥沼")
 	check(Terrain.wet(s, Vector2(D.RIVER_AT, s.beast.y + 300.0)) and not Terrain.wet(s, Vector2(D.RIVER_AT + D.RIVER_HALF + 100.0, s.beast.y + 2000.0)), "王國平原: 河上算水, 河外遠處不算")
+	check(Terrain.wet(s, Vector2(D.RIVER_AT + 250.0, s.beast.y + 700.0), 0.0) and not Terrain.wet(s, Vector2(D.RIVER_AT + 250.0, s.beast.y + 150.0), 0.0), "王國平原: 車邊的乾地不算水, 跳得下車")
+	var art := func(file: String) -> Image: return Image.load_from_file(ProjectSettings.globalize_path("res://assets/field/%s.png" % file))
+	for i in D.LAKE_SIZES.size():
+		check(Vector2(art.call("plains_lake_%d" % i).get_size()) == D.LAKE_SIZES[i], "湖 %d 的圖和 LAKE_SIZES 一樣大 (不然樹會長在水裡)" % i)
+	for i in 3:
+		var river: Image = art.call("plains_river_%d" % i)
+		var out := 0
+		for y in range(river.get_height() / 2 - int(D.RIVER_ROAD.y), river.get_height() / 2 + int(D.RIVER_ROAD.y), 2):
+			for x in range(0, river.get_width(), 2):
+				out += int(absf(x + 1 - river.get_width() / 2.0) > D.RIVER_ROAD.x and river.get_pixel(x, y).a > 0.5)
+		check(river.get_width() == D.RIVER_HALF * 2.0 and out == 0, "河 %d 的圖: 寬度和 RIVER_HALF 一樣, 路附近的水沒有超出 RIVER_ROAD (超出 %d 格)" % [i, out])
 	for i in 400:
 		Gather.spawn_crystals(s, i * 200.0, i * 200.0 + 200.0)
 	check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "可以砍的樹、敲的石頭不長在河、湖上")

@@ -461,6 +461,7 @@ const WATER_MAP := "王國平原"
 const RIVER_EVERY := 4096.0
 const RIVER_AT := 1800.0  # 第一條河在 x 多少 (開局不要正好在河上)
 const RIVER_HALF := 300.0  # 河的圖一半寬 (assets/field/plains_river_*.png 600 寬)
+const RIVER_ROAD := Vector2(210, 260)  # 路附近 (上下 y 以內) 的水彎得沒那麼開, 只算到這麼寬: 不然車邊的乾地也算水, 跳不下車
 const LAKE_GAP := 1100.0
 const LAKE_CHANCE := 28  # 凱昀 12/26: 小水池不要太多, 少一點、大一點 (原本 55)
 const LAKE_ROAD := 90.0  # 湖邊離路中間至少這麼遠
