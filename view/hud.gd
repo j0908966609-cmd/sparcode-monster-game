@@ -346,6 +346,9 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 		if i + 1 >= sim.day and sim.state != "won":
 			c.draw_rect(Rect2(r.position + Vector2(split, 0), Vector2(1, r.size.y)), Color(UI.NIGHT, 0.7))
 		UI.frame(c, r, Color(0, 0, 0, 0.6))
+	if sim.boss_run and not sim.boss_killed and sim.day <= D.NIGHTS_TO_WIN:  # 頭目在第幾晚來: 那一格的尾巴放長角的骷髏, 當天變紅眼
+		var skull := UI.skull(sim.day == D.NIGHTS_TO_WIN)
+		c.draw_texture(skull, Vector2(roundf((top.position.x + 10 + D.NIGHTS_TO_WIN * (w + 4.0) - 4.0) / 2.0) * 2.0 - 16.0, top.position.y + 38.0))
 	return top.end.y + 6
 
 
@@ -603,6 +606,35 @@ static func free_spot(box: Rect2, taken: Array[Rect2], screen: Vector2) -> Vecto
 	return best
 
 
+# 升級小框右邊的標籤 [字, 哪一種]: 新拿到的、已經有的升一級、選了就 (快) 能進化
+const TAG_COLORS := {"new": Color("ffd45e"), "up": Color("6ab8ff"), "evolve": Color("d08cff")}
+
+
+static func offer_tag(sim: Sim, id: String) -> Array:
+	if D.SNACKS.has(id):
+		return ["", ""]
+	if Cards.pair_note(sim, id)[1]:
+		return ["★快能進化", "evolve"]
+	var weapon: bool = D.WEAPONS.has(id)
+	var lv: int = sim.weapons.get(id, 0) if weapon else sim.passives.get(id, 0)
+	return ["新武器" if weapon else "新被動", "new"] if lv == 0 else ["▲Lv%d" % (lv + 1), "up"]
+
+
+static func chip_width(s: String) -> float:
+	return UI.font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0 if s != "" else 0.0
+
+
+# 標籤: 新的和快能進化是實心底、深色字; 升級是空心框
+static func chip(c: Control, corner: Vector2, s: String, kind: String) -> void:  # corner: 右上角
+	if s == "":
+		return
+	var color: Color = TAG_COLORS[kind]
+	var r := Rect2(corner - Vector2(chip_width(s), 0), Vector2(chip_width(s), 22))
+	c.draw_rect(r, UI.WELL if kind == "up" else color)
+	UI.frame(c, r, color, 2.0)
+	UI.label(c, r.position + Vector2(6, 17), s, UI.SMALL, color if kind == "up" else UI.WELL)
+
+
 static var offer_boxes: Array[Rect2] = []  # 這一幀畫了哪些升級小框 (給測試看有沒有疊在一起)
 
 
@@ -617,18 +649,15 @@ static func offers(g: Game) -> void:
 		if opts.is_empty():
 			continue
 		var keys: Array = pick_keys(g, who)
-		var rows: Array = []  # [按鍵, 名字, 新的還是升到幾級, 選了會怎樣]
+		var rows: Array = []  # [按鍵, 名字, 標籤 (新武器、升到幾級、快能進化), 選了會怎樣, 合體的提示, 標籤哪一種]
 		sim.swap(who)
 		for i in opts.size():
 			var id: String = opts[i]
 			var card: Dictionary = Cards.pick_info(sim, id, "", g.progress.get("codex", {}))
-			var tag := ""
-			if not D.SNACKS.has(id):
-				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
-				tag = ("第一次" if card.first else "新") if lv == 0 else "Lv%d" % (lv + 1)
+			var tag := offer_tag(sim, id)
 			var into := Cards.fuse_into(sim, id)
 			var swap_in := into != "" and sim.party() > 2  # 3、4 人: 小框再高就會疊在一起, 合體的提示直接代替說明那一行
-			rows.append([keys[i], id, tag, TranslationServer.translate(into) if swap_in else card.body, "" if swap_in else into])
+			rows.append([keys[i], id, tag[0], TranslationServer.translate(into) if swap_in else card.body, "" if swap_in else into, tag[1]])
 		var reroll := Levelup.can_reroll(sim)  # 重抽出來還是同一組時不顯示
 		var left: int = sim.rerolls
 		sim.swap(who)
@@ -642,6 +671,7 @@ static func offers(g: Game) -> void:
 		var tall := 46.0 * rows.size()
 		for row: Array in rows:
 			w = maxf(w, 46.0 + UI.font().get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
+			w = maxf(w, 88.0 + UI.font().get_string_size(TranslationServer.translate(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + chip_width(row[2]))
 			if row[4] != "":  # 合體的提示 (D-062 提議中) 多佔一行; 先翻再量, 英文比較長
 				w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
 				tall += 20.0
@@ -666,11 +696,13 @@ static func offers(g: Game) -> void:
 		UI.label(c, box.position + Vector2(8, 21), title, UI.SMALL, color)
 		var ry := box.position.y + 30
 		for row: Array in rows:
-			var kw := keycap(c, Vector2(box.position.x + 8, ry), row[0], color)
-			var tx := box.position.x + 14 + kw
+			if row[5] != "":  # 左邊一條同色的邊: 不用讀字, 掃一眼就分得出三種
+				c.draw_rect(Rect2(box.position.x + 2, ry - 2, 4, 42), TAG_COLORS[row[5]])
+			var kw := keycap(c, Vector2(box.position.x + 10, ry), row[0], color)
+			var tx := box.position.x + 16 + kw
 			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.LINE)
 			UI.label(c, Vector2(tx + 28, ry + 17), row[1], UI.SMALL, UI.INK)
-			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] in ["新", "第一次"] else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
+			chip(c, Vector2(box.end.x - 8, ry), row[2], row[5])
 			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.DIM)
 			if row[4] != "":
 				UI.label(c, Vector2(tx, ry + 58), row[4], UI.SMALL, UI.GOLD)

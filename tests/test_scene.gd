@@ -649,6 +649,8 @@ func parts_checks() -> void:
 func back_to_town(label: String) -> void:
 	await frames(3)
 	check(page() == "result" and not g.started and g.last_reward >= 0, "%s: 結束後進結算畫面 (在 %s)" % [label, page()])
+	var tall: float = g.main_menu.middle.get_child(0).size.y
+	check(tall <= g.get_viewport().get_visible_rect().size.y, "%s: 結算頁放得進畫面 (高 %d)" % [label, tall])
 	var until := Time.get_ticks_msec() + 3000  # 結算剛跳出來的 0.8 秒按鈕先鎖著 (怕手還按著就跳走)
 	var home_ok := false
 	while not home_ok and Time.get_ticks_msec() < until:
@@ -837,20 +839,22 @@ func gate_explain_tests() -> void:
 	var menu: Node = g.main_menu
 	var rest := [menu.notes["英雄"].text, menu.notes["難度"].text, menu.notes["地圖"].text]
 	check(rest[0] == D.HEROES["獵人"].note, "城門: 平常英雄那排底下寫現在選的獵人")
-	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次後開放", D.MAPS["黑潮沼澤"].note], 2]]:
+	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次，或打倒一隻頭目後開放", D.MAPS["黑潮沼澤"].note], 2]]:
 		var hit: Button = null
 		for b: Button in (c[0] as Node).find_children("*", "Button", true, false):
-			if b.text.begins_with(c[1]):
+			if b.get_meta("pick", "") == c[1]:
 				hit = b
 		check(hit != null, "城門: 找得到「%s」的按鈕" % c[1])
 		if hit == null:
 			continue
+		check(not hit.text.contains(c[1]) and hit.icon == g.UI.lock(), "城門: 鎖住的「%s」只畫鎖和條件 (寫的是「%s」)" % [c[1], hit.text])
 		hit.grab_focus()
 		await frames(1)
 		var shown: String = menu.notes[c[2]].text
 		check((c[3] as Array).all(func(part: String) -> bool: return shown.contains(part)), "城門: 選取框移到「%s」, 底下寫它是什麼、怎麼開放 (寫的是「%s」)" % [c[1], shown.replace("\n", "／")])
 		await key(KEY_DOWN)
 		check(menu.notes[c[2]].text == rest[c[4]], "城門: 選取框移開「%s」, 說明換回現在選的 (寫的是「%s」)" % [c[1], menu.notes[c[2]].text])
+	check(menu.bone_price(140) == "還差 20 獸骨" and menu.bone_price(120) == "120 獸骨", "商店: 買不起寫還差多少, 剛好夠寫價格")
 	check(g.progress.bones == 120 and g.progress.hero == "獵人", "城門: 只是移動選取框, 沒有買也沒有換英雄")
 	await key(KEY_ESCAPE)
 	g.progress = keep
