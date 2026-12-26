@@ -10,6 +10,8 @@ const TEX := {
 	"toad": [preload("res://assets/voxel/toad.png"), preload("res://assets/voxel/toad_n.png")],
 	"elk": [preload("res://assets/voxel/elk.png"), preload("res://assets/voxel/elk_n.png")],
 	"strider": [preload("res://assets/voxel/strider.png"), preload("res://assets/voxel/strider_n.png")],
+	"elk3d": [preload("res://assets/voxel/elk3d.png"), preload("res://assets/voxel/elk3d_n.png")],
+	"strider3d": [preload("res://assets/voxel/strider3d.png"), preload("res://assets/voxel/strider3d_n.png")],
 	"wheel": [preload("res://assets/voxel/wheel.png"), preload("res://assets/voxel/wheel_n.png")],
 	"wagon1": [preload("res://assets/voxel/wagon1.png"), preload("res://assets/voxel/wagon1_n.png")],
 	"wagon2": [preload("res://assets/voxel/wagon2.png"), preload("res://assets/voxel/wagon2_n.png")],
@@ -175,7 +177,7 @@ class Part:
 			n.visible = true
 
 
-static var animal := "mammoth"  # 哪一隻拉車: mammoth、toad、elk、strider。先看樣子用的, 啟動時加 -- beast=toad 換; 兩位選好以前遊戲裡都是猛獁
+static var animal := "mammoth"  # 哪一隻拉車: mammoth、toad、elk、strider, 還有沙子軒的 3D 模型轉的 elk3d、strider3d。先看樣子用的, 啟動時加 -- beast=toad 換; 兩位選好以前遊戲裡都是猛獁
 
 var view := SubViewport.new()
 var cam := Camera3D.new()
@@ -259,8 +261,9 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 
 
 const HOOVES: Array[float] = [325.0, 440.0]  # 猛獁靠近鏡頭那兩隻腳大約在哪 (相對巨獸位置)
-# 其他三隻的腿分得開, 腳下的暗影要跟著腳走: [後腳、前腳站著時在哪 (方塊), 踩在地上佔走一輪的幾成, 暗影多寬, 腳底比猛獁高多少]。和 assets/voxel/beasts.py 的 step 同一套算法
-const PAWS := {"toad": [12.0, 112.0, 0.7, 44.0, 0.0], "elk": [16.0, 95.0, 0.65, 28.0, 14.0], "strider": [16.0, 92.0, 0.62, 26.0, 12.0]}
+# 其他幾隻的腿分得開, 腳下的暗影要跟著腳走: [後腳、前腳站著時在哪 (方塊), 踩在地上佔走一輪的幾成, 暗影多寬, 腳底比猛獁高多少]。和 assets/voxel/beasts.py、glb.py 同一套算法
+const PAWS := {"toad": [12.0, 112.0, 0.7, 44.0, 0.0], "elk": [16.0, 95.0, 0.65, 28.0, 14.0], "strider": [16.0, 92.0, 0.62, 26.0, 12.0],
+	"elk3d": [17.0, 91.0, 0.65, 30.0, 12.0], "strider3d": [18.0, 86.0, 0.62, 28.0, 12.0]}
 
 
 # 靠近鏡頭那兩隻腳現在踩在哪: [x (相對巨獸位置), 暗影多寬, 往上多少]

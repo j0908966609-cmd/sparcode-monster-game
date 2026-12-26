@@ -42,6 +42,7 @@ class Model:
         s.col[m] = c if c.ndim == 1 else c[m]
 
     pal = PAL
+    nor = None
     def shoot(s, smooth, edge):
         """從鏡頭看過去的一張圖: 顏色、法線、每個像素的深度 (y + z) 和是哪一種面。smooth: 圓滾滾的 (法線用算的); edge: 前後差這麼多就描線"""
         X, Y, Z = s.occ.shape
@@ -49,6 +50,7 @@ class Model:
         f = blur(o, 3)
         g = -np.stack(np.gradient(f), -1)[1:-1, 1:-1, 1:-1]
         g /= np.linalg.norm(g, axis=-1, keepdims=True) + 1e-6
+        if s.nor is not None: g = np.where(s.nor.any(-1, keepdims=True), g * .35 + s.nor * .65, g); g /= np.linalg.norm(g, axis=-1, keepdims=True) + 1e-6  # 有稜角的模型: 一面一個方向
         ao = blur(o, 4)[1:-1, 1:-1, 1:-1]
         H = Y + Z + 2  # 第幾排 = z - y, 從 -(Y) 開始
         deep = np.full((X, H), -1, int)
@@ -151,7 +153,7 @@ def sheet(far, x0, z0, Y, step=3):
 
 def shot(a):  # 一個模型的一格: (哪一個, 第幾格)
     name, k = a
-    if name in BEASTS: import beasts; m, smooth, edge = (mammoth if name == 'mammoth' else getattr(beasts, name))(k), True, 9
+    if name in BEASTS: import beasts, glb; m, smooth, edge = (mammoth if name == 'mammoth' else getattr(glb if name in glb.SRC else beasts, name))(k), True, 9
     elif name == 'wheel': m, smooth, edge = wheel(k), False, 99
     else: m, smooth, edge = wagon(int(name[-1]) - 1), False, 14
     return m.shoot(smooth, edge) + (m.occ.shape[1], m.x0, m.z0)
@@ -194,7 +196,8 @@ def wood(al, ac, w, base, seed=0, joint=46, seam=0):
 def deck(m, down, tie=(13, 43, 15), foot=32, side=23):
     """背上的平台 (不要房子): 放木頭、石頭, 坐救回來的人。每隻巨獸都一樣高、一樣大, 人站的位置才對得上。直接用方塊的座標, 木板的縫才會整齊
     tie: 繩子綁在身上哪裡; foot: 梯子最下面多高; side: 梯子離中線多遠 (胖的要往外)"""
-    x, y, z = m.x, m.y + down, m.z; az = np.abs(z)
+    ground = getattr(m, 'ground', m.y)  # 離地多高 (beasts.py 的 m.y 已經跟著身體往下沉過)
+    x, y, z = m.x, ground + down, m.z; az = np.abs(z)
     X0, X1, Y0, Z1 = 14, 84, 70, 22
     m.occ[(x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0 - 4)] = False
     m.put((x >= X0) & (x <= X1) & (y >= Y0 - 4) & (y < Y0) & (az <= Z1), wood(x, az, 6, ('6b4a35', '7a5540', '5b4030')))
@@ -206,7 +209,7 @@ def deck(m, down, tie=(13, 43, 15), foot=32, side=23):
     lad = (z >= side) & (z <= side + 1) & (y >= foot) & (y < Y0)  # 梯子
     m.put(lad & ((np.abs(x - 49.5) < 1) | (np.abs(x - 62.5) < 1)), hx('906f47')); m.put(lad & (x > 50) & (x < 62) & (np.mod(y, 7) < 2), hx('87653f'))
     for sg in (1, -1):  # 拉車的繩子: 一頭在車的拉桿 (不跟著身體動), 一頭在身上
-        a, b = np.array([-6, 22, sg * 2]), np.array([tie[0], tie[1] - down, sg * tie[2]]); d = b - a; q = np.stack([m.x - a[0], m.y - a[1], m.z - a[2]], -1); t = np.clip(q @ d / (d @ d), 0, 1)
+        a, b = np.array([-6, 22, sg * 2]), np.array([tie[0], tie[1] - down, sg * tie[2]]); d = b - a; q = np.stack([m.x - a[0], ground - a[1], m.z - a[2]], -1); t = np.clip(q @ d / (d @ d), 0, 1)
         m.put(np.linalg.norm(q - t[..., None] * d, axis=-1) < 1.5, np.where((np.mod(m.x + m.y, 4) < 1)[..., None], hx('8a6a48'), hx('c9a878')))
 
 SIZE = .74  # 比樣本小一點: 太大會擋住打架的地方
@@ -415,7 +418,7 @@ def flat(out):  # 沒開 2.5D 時用的平面圖 (assets/beast/wagon_lv1～5.png
 def solid(im):
     a = np.array(im); a[..., 3] = np.where(a[..., 3] > 0, 255, 0); return Image.fromarray(a)
 
-BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
+BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24, 'elk3d': 20, 'strider3d': 24}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
 FRAMES = {**BEASTS, 'wheel': 6}
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
