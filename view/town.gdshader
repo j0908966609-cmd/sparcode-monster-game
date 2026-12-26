@@ -59,7 +59,7 @@ void fragment() {
 				if (top) { c.rgb = vec3(0.89, 0.89, 0.90); }
 				else if (grass) { c.rgb = mix(c.rgb, snow, lum < 0.14 ? 0.5 : 0.88); }
 				else if (slate) { c.rgb = mix(c.rgb, mix(vec3(0.58, 0.61, 0.68), vec3(0.90, 0.90, 0.90), lum * 2.2), land ? 0.78 : patchy > 0.34 ? 0.88 : 0.12); }
-				else if (earth) { c.rgb = mix(c.rgb, snow, patchy > 0.60 ? 0.62 : patchy > 0.50 ? 0.34 : 0.08); }
+				else if (earth) { c.rgb = mix(c.rgb, snow, patchy + (rnd(cell) - 0.5) * 0.14 > 0.60 ? 0.86 : 0.08); }
 			}
 			lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
 		}
@@ -68,7 +68,7 @@ void fragment() {
 			now *= 1.0 + slant * beam_side.x * (cell.x / 320.0 - 1.0);
 			if (shade > 0.0) { now *= 1.0 - shade * smoothstep(120.0, 175.0, cell.y) * floor(smoothstep(0.50, 0.68, soft(vec2(cell.x + drift, cell.y * 2.2) / 90.0)) * 4.0) / 4.0; }
 			// 邊緣往光的那邊是空的 = 照得到
-			if (beam.a > 0.01 && texture(TEXTURE, UV + beam_side * TEXTURE_PIXEL_SIZE).a < 0.5) { now = mix(now, beam.rgb * (0.45 + lum), cell.y < 148.0 && cell.x < 300.0 ? beam.a * 0.25 : beam.a); }  // 遠山的稜線淡一點
+			if (beam.a > 0.01 && texture(TEXTURE, UV + beam_side * TEXTURE_PIXEL_SIZE).a < 0.5) { now = mix(now, beam.rgb * (0.45 + lum), beam.a * (cell.y < 148.0 && cell.x < 300.0 ? 0.25 : season == 3 ? 0.45 : 1.0)); }  // 遠山的稜線淡一點; 冬天頂上已經有雪, 再加滿就像描邊
 			float low = smoothstep(120.0, 170.0, cell.y) * (1.0 - smoothstep(200.0, 262.0, cell.y));
 			now = mix(now, vec3(0.80, 0.76, 0.80), mist * floor(low * (0.4 + 0.6 * soft(vec2(cell.x - drift, cell.y * 3.0) / 60.0)) * 6.0) / 6.0);
 		}
