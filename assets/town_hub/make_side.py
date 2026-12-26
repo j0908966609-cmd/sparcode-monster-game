@@ -113,6 +113,11 @@ def clean_sky(name):
                         c = tuple(round(a * k + b * (1 - k)) for a, b in zip(c, src[near, y]))
                 px[q, y] = c
             x = end
+    if name == "hub_sky_dusk.png":  # 原圖山頭後面留了一塊深綠色的髒點: 用正上方的天空翻下來蓋掉
+        for y in range(125, 138):
+            for x in range(72, 172):
+                k = min(1.0, (x - 71) / 6, (172 - x) / 6)
+                px[x, y] = tuple(round(a * k + b * (1 - k)) for a, b in zip(px[x, 249 - y], px[x, y]))
     sky.convert(mode).save(path, optimize=True)
 
 
