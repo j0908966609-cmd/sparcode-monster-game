@@ -1016,6 +1016,14 @@ static func region(img: Dictionary, f := 0) -> Rect2:
 	return Rect2(Vector2(img.cell) * CELL, Vector2(CELL, CELL))
 
 
+# 不會動的東西站在哪裡: 挪最多 1 單位, 讓圖的左上角落在 2×2 的格子上。整個世界 (地面、樹、草、影子) 才會是同一張像素格子
+static func snug(img: Dictionary, at: Vector2) -> Vector2:
+	if img.is_empty():  # 沒有素材圖 (畫色塊) 就不挪
+		return at
+	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (dims(img) / 2.0).round()
+	return at + (corner / PIXEL).round() * PIXEL - corner
+
+
 # 畫一格圖, 中心在 at。flip: 左右翻面; white: 畫全白剪影 (再用 tint 染成想要的顏色); scale: 0 = 照對照表; f: 第幾格動畫
 static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint := Color.WHITE, white := false, scale := 0, f := 0) -> void:
 	if img.is_empty() or not textures.has(img.sheet):
@@ -1067,6 +1075,12 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 	var out_w := w + ceili(sun.x * foot) + 1
 	var out_h := ceili(absf(sun.y) * foot) + 1
 	var top := out_h - 1 if sun.y < 0.0 else 0  # 影子往上倒: 腳底在圖的最下面一排
+	if big_px:  # 影子的格子也要對齊: 腳底離左上角偶數排, 寬高都是偶數
+		var pad := (foot - top) & 1
+		top += pad
+		out_h += pad
+		out_h += out_h & 1
+		out_w += out_w & 1
 	var hit := PackedByteArray()
 	hit.resize(out_w * out_h)
 	for y in h:
@@ -1109,7 +1123,7 @@ static func overhead_of(src: Image, rect: Rect2, flip: bool, big_px := false) ->
 	var top: int = rows[0]
 	var foot: int = rows[-1]
 	var tall := roundi((foot - top) * OVERHEAD) + 1
-	var out := Image.create(w, tall + 1, false, Image.FORMAT_RGBA8)
+	var out := Image.create(w, tall + 1 + (tall + 1 & 1 if big_px else 0), false, Image.FORMAT_RGBA8)
 	for y in range(top, foot + 1):
 		var ny := roundi((foot - y) * OVERHEAD)  # 顛倒: 腳底那排在影子最上面
 		for x in w:

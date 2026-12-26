@@ -2339,6 +2339,16 @@ func check_sprites() -> void:
 	var boxes: Array = Atlas.spots.keys().map(func(k: int) -> Rect2: return Rect2(Atlas.spots[k], pieces[k].get_size() + Vector2i.ONE))
 	var fits := func(i: int) -> bool: return Rect2(0, 0, Atlas.ATLAS, Atlas.ATLAS).encloses(boxes[i]) and not range(i).any(func(j: int) -> bool: return boxes[i].intersects(boxes[j]))
 	check(boxes.size() == 40 and range(40).all(fits), "合成的大圖: 40 張各有位置、不重疊、不超出去, 太寬的不放 (放了 %d 張)" % boxes.size())
+	var off := 0  # 不會動的東西: 左上角一定落在 2×2 的格子上, 而且最多只挪 1 單位
+	for i in 200:
+		var img := {frame = Vector2i(9 + i % 7, 9 + i % 5), scale = 2, offset = Vector2(i % 3, -i % 4)}
+		var from := Vector2(i * 7.37 - 700.0, i * -3.91 + 300.0)
+		var to: Vector2 = Atlas.snug(img, from)
+		var corner: Vector2 = (to + img.offset).round() - (Atlas.dims(img) / 2.0).round()
+		if corner.posmod(2.0) != Vector2.ZERO or (to - from).abs() > Vector2.ONE * 1.01:
+			off += 1
+	check(Atlas.snug({}, Vector2(3, 5)) == Vector2(3, 5), "像素格子: 沒有素材圖的不挪")
+	check(off == 0, "像素格子: 不會動的東西都對齊 2×2 (沒對齊的 %d 個)" % off)
 	Atlas.atlas = kept[0]
 	Atlas.spots = kept[1]
 	var strider = Units.Mind.new()

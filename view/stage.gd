@@ -110,8 +110,8 @@ uniform sampler2D tex : source_color, filter_nearest;
 varying flat vec4 cut;  // 圖的哪一塊。取樣點常常剛好在兩格像素的交界: 固定往右下偏一點點, 才不會這一格取左邊、下一格取右邊
 varying flat float self;
 varying flat float lean;
-// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
-vec2 sway(vec2 uv) { return uv - vec2(floor(lean * (1.0 - uv.y) + 0.5) / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
+// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一次推 2 (畫面上一格)
+vec2 sway(vec2 uv) { return uv - vec2(floor((lean * (1.0 - uv.y) + 1.0) / 2.0) * 2.0 / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
 float solid_at(vec2 uv) {
 	return uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ? 0.0 : step(0.5, texture(tex, cut.xy + uv * cut.zw).a);
 }
@@ -219,8 +219,8 @@ uniform sampler2D tex : source_color, filter_nearest;
 uniform float windy = 1.0;  // 水裡的倒影 = 0: 不跟著風動 (凱昀 12/15: 水面不要一直動)
 varying flat vec4 cut;
 varying flat float lean;
-// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
-vec2 sway(vec2 uv) { return uv - vec2(floor(lean * (1.0 - uv.y) + 0.5) / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
+// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一次推 2 (畫面上一格)
+vec2 sway(vec2 uv) { return uv - vec2(floor((lean * (1.0 - uv.y) + 1.0) / 2.0) * 2.0 / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
 void vertex() { cut = INSTANCE_CUSTOM + vec4(0.03 / vec2(textureSize(tex, 0)), 0.0, 0.0); lean = COLOR.r * windy; }
 void fragment() {
 	vec2 uv = sway(UV);
@@ -322,6 +322,8 @@ class Eye:
 	var low := Camera3D.new()
 	var lit := SubViewport.new()  # 夜裡每一格照到什麼顏色的光 (3D)
 	var lens := Camera3D.new()
+	var sheet := Sprites.crisp(ink.get_texture())  # 貼到畫面上用的: 一格一格, 邊不要糊
+	var pond := Sprites.crisp(pool.get_texture())
 	var paper := RID()  # pool 的畫布
 	var waters := {}  # 圖 -> [畫布上的一項, 材質]
 	var wet := false  # 這一幀有沒有水
@@ -903,7 +905,7 @@ func fill(g: CanvasItem, view: Rect2) -> void:
 		if e.box.has_area() and view.has_point(e.box.get_center()):
 			e.fill()
 			if e.wet:
-				g.draw_texture_rect(e.pool.get_texture(), e.box, false)
+				g.draw_texture_rect(e.pond, e.box, false)
 
 
 # 把影子 (coat: 樹、怪、人身上的明暗) 疊到畫面上。兩個鏡頭重疊的地方只疊一次
@@ -914,7 +916,7 @@ func paint(g: CanvasItem, coat := false) -> void:
 		var b := eyes[i].box
 		if b.has_area():
 			for r in [b] if i == 0 else minus(b, eyes[0].box):
-				g.draw_texture_rect_region(eyes[i].ink.get_texture(), r, Rect2((r.position - b.position + Vector2(0, b.size.y if coat else 0.0)) / PX, r.size / PX))
+				g.draw_texture_rect_region(eyes[i].sheet, r, Rect2((r.position - b.position + Vector2(0, b.size.y if coat else 0.0)) / PX, r.size / PX))
 
 
 # 方框 a 扣掉方框 b 剩下的幾塊

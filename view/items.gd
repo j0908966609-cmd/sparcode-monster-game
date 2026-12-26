@@ -15,9 +15,10 @@ const Early := preload("res://logic/early.gd")
 
 # 一顆十字形的小亮點 (晶簇和寶箱旁邊一閃一閃的)
 static func twinkle(g: Game, at: Vector2, size: float, color: Color) -> void:
-	at = at.round()
-	g.draw_rect(Rect2(at + Vector2(-size, -1), Vector2(size * 2.0, 2)), color)
-	g.draw_rect(Rect2(at + Vector2(-1, -size), Vector2(2, size * 2.0)), color)
+	at = at.snapped(Vector2(2, 2))
+	var arm := maxf(0.0, snappedf(size - 1.0, 2.0))  # 一格一格長, 和圖的像素一樣粗
+	g.draw_rect(Rect2(at + Vector2(-arm, 0), Vector2(arm * 2.0 + 2.0, 2)), color)
+	g.draw_rect(Rect2(at + Vector2(0, -arm), Vector2(2, arm * 2.0 + 2.0)), color)
 
 
 # 樹、石頭用哪張圖 (晶簇和沒有素材圖的回傳 {}): 每棵樹照地圖和位置挑一種 (不翻面; V2 的枯樹本來就是枯的, 不用再染色)
@@ -62,6 +63,7 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 				if not broken.is_empty():  # 敲到一半: 掉葉子、有缺口
 					raw = broken.merged({"f": mini(2, int((1.0 - c.hp / D.CRYSTAL_HP) * 3.0))})
 				# 凱昀 12/23: 路邊可以砍的樹、可以敲的石頭也和人、怪照腳底排前後 (view/draw.gd depth); 血條和字等圖畫完再畫
+				spot = Sprites.snug(raw, spot)
 				Draw.tall["c%d,%d" % [roundi(p.x), roundi(p.y)]] = [e[2], spot, raw, Color.WHITE, marks.bind(g, c, p, kind)]
 				continue
 			elif kind == "樹":
@@ -119,6 +121,7 @@ const CRYSTAL_MOTES := 3  # 往上飄的光點有幾顆
 static func glow_of(g: Game, img: Dictionary, p: Vector2, now: float) -> void:
 	var phase := p.x * 0.013 + p.y * 0.007
 	var pulse := 0.5 + 0.5 * sin(now * 1.6 + phase * 6.0)  # 0 ～ 1, 大約 4 秒一輪
+	p = Sprites.snug(img, p)
 	var foot := (p + Vector2(0, 16)).snapped(Vector2(2, 2))
 	if Draw.Stage.live != null:  # 2.5D: 真的影子
 		g.stage.cast_img(img, Draw.box_of(img, p))
@@ -282,6 +285,7 @@ static func totem(g: Game) -> void:
 	if open:
 		circle(g, at)
 	var img := Sprites.pick(Sprites.BET_TOTEM, "圖騰")
+	at = Sprites.snug(img, at)
 	var done := totem_marks.bind(g, at, open)
 	if img.is_empty():
 		g.draw_rect(Rect2(at + Vector2(-10, -30), Vector2(20, 60)), Color("4a2a5e"))

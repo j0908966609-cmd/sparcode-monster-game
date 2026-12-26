@@ -182,6 +182,7 @@ static func torches(g: Game, now: float) -> void:
 		var img := torch(now, i)
 		if img.is_empty() or Ground.in_water(at, 6.0):
 			continue
+		at = Sprites.snug(img, at)
 		tall["torch%d" % i] = [at.y, at, img, Color.WHITE, embers.bind(g, at + Vector2(0, -44), now, i)]
 		g.stage.flame(at + Vector2(0, -38), 46.0, FLAME)
 		g.stage.lamp(at + Vector2(0, 2), 124.0, 420.0, 2.0 * lit, FLAME, i < 2, false, 38.0)  # 光源比火焰、比怪高很多: 怪貼著火把走過時, 影子才不會拉成一大塊蓋掉半邊地
@@ -300,7 +301,7 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 			3:  # 拉車的猛獁
 				var actor: Stage.Actor = g.stage.actor
 				var r := actor.beast_box()
-				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
+				punch(g, actor.sheet, Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
 				Beast.pack(g, now)
 				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)
 				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪; 快爆的閃光、精英的血條、偷走的養分照樣看得到
@@ -328,7 +329,7 @@ static func holes_for(r: Rect2, heroes: Array[Vector2]) -> Array[Vector2]:
 
 # 畫一個高東西; holes: 被它擋住的英雄在哪裡, 每個英雄周圍挖一圈半透明 (一排一排照圖的像素畫, 圈的邊是一格一格的像素)
 static func put_tall(g: Game, t: Array, holes: Array[Vector2], lean := 0.0) -> void:
-	if lean < 0.5:
+	if lean < 1.0:
 		see_through(g, t[2], t[1], t[3], holes)
 	else:
 		put_leaning(g, t, holes, lean)
@@ -355,8 +356,8 @@ static func put_leaning(g: Game, t: Array, holes: Array[Vector2], lean: float) -
 	var tint: Color = t[3] * img.get("tint", Color.WHITE)
 	var rows := src.size.y - Stage.blank(img)
 	var y := 0.0
-	for s in range(floori(lean + 0.5), -1, -1):  # 推 s 格的那幾排一起畫
-		var end := src.size.y if s == 0 else clampf(roundf(rows * (1.0 - (s - 0.5) / lean)), y, rows)
+	for s in range(floori((lean + 1.0) / 2.0) * 2, -1, -2):  # 推 s 的那幾排一起畫: 一次推 2, 從偶數排切開, 才不會推到半格
+		var end := src.size.y if s == 0 else clampf(roundf(rows * (1.0 - (s - 1.0) / lean) / 2.0) * 2.0, y, rows)
 		if end > y:
 			var from := Rect2(src.position + Vector2(0, y), Vector2(src.size.x, end - y))
 			var to := Rect2(r.position + Vector2(s, y) * k, from.size * k)
@@ -460,6 +461,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	if t.kind == "破屋":
 		var ruin := Sprites.pick({"破屋": Sprites.RUIN_V2}, "破屋")
 		if not ruin.is_empty():
+			at = Sprites.snug(ruin, at)
 			Sprites.put(g, ruin, at)
 			if Stage.live != null:
 				g.stage.cast_img(ruin, box_of(ruin, at))
@@ -473,11 +475,12 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	else:
 		var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
 		if not who.is_empty():
-			var inside := at - Vector2(0, 6.0 if Stage.live != null else 0.0)  # 站在鐵柵後面一點: 兩片板子貼在一起, 光會一點一點地閃
+			var inside := Sprites.snug(who, at - Vector2(0, 6.0 if Stage.live != null else 0.0))  # 站在鐵柵後面一點: 兩片板子貼在一起, 光會一點一點地閃
 			if Stage.live != null:
 				g.stage.cast_img(who, box_of(who, inside))
 			Sprites.put(g, who, inside)
 		if not cage.is_empty():
+			at = Sprites.snug(cage, at)
 			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.6))  # 半透明: 看得到籠子裡的人
 			if Stage.live != null:
 				g.stage.cast_img(cage, box_of(cage, at))
@@ -524,6 +527,7 @@ static func odd_site(g: Game, t: Dictionary) -> void:
 	if img.is_empty():
 		g.draw_rect(Rect2(at + Vector2(-14, -44), Vector2(28, 44)), Color("8a8478") * tint)
 	else:
+		at = Sprites.snug(img, at)
 		if Stage.live != null:
 			g.stage.cast_img(img, box_of(img, at))
 		else:
@@ -583,6 +587,7 @@ static func take(r: Rect2) -> void:
 static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, kind := ITEM) -> void:
 	if img.is_empty():
 		return
+	at = Sprites.snug(img, at)
 	var r := spot(img, at)
 	if not room(r):
 		return
@@ -599,11 +604,13 @@ static var chopping := {}  # 砍到一半的樹 (倒下那一刻才演動畫, �
 
 static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	var k := Vector2i(at)
+	at = Sprites.snug(img, at)
+	foot = Sprites.foot(img, at)
 	if g.sim.cut.get(k, 1.0) <= 0.0:
 		if chopping.erase(k):  # 剛剛砍倒
 			Items.fell(img, at, "樹")
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
-		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
+		return [foot, Sprites.snug(st, Vector2(at.x, foot - Sprites.dims(st).y / 2.0)), st, Color.WHITE, TREE]
 	stands[k] = Vector2(at.x, foot - TRUNK_UP)  # 記樹幹的位置 (不是整張圖的中間): 砍樹、撞到樹都看樹幹
 	if g.sim.cut.has(k):
 		chopping[k] = true
@@ -777,7 +784,7 @@ static func paint_decor(g: Game, view: Rect2) -> void:
 	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
 	for t in high:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
 		if t[4] == TREE:
-			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
+			Units.oval(g, Vector2(t[1].x, t[0] - 6.0).snapped(Vector2(2, 2)), 46.0, 18.0, shade)
 	for t in high if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
 	for t in high:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
@@ -819,7 +826,7 @@ static func tufts(g: Game, foot: Vector2, k: int) -> void:
 	for i in 2 + k / 3 % 2:  # 凱昀 12/12: 樹旁邊多一點草
 		var side := -1.0 if (k / 5 + i) % 2 == 0 else 1.0
 		var img := Sprites.pick({"d": set[(k / 11 + i * 3) % 5]}, "d")
-		var at := foot + Vector2(side * (14.0 + float(k / 17 % 10) + i * 8.0), 2.0 + i * 4.0)
+		var at := Sprites.snug(img, foot + Vector2(side * (14.0 + float(k / 17 % 10) + i * 8.0), 2.0 + i * 4.0))
 		Sprites.cast(g, img, at, false, Units.dark)
 		Sprites.put(g, img, at, false, Ground.plants(g.sim.map))
 
