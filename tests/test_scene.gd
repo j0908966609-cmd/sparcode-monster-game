@@ -643,6 +643,10 @@ func parts_checks() -> void:
 		g.pause_run()
 		g.quit_run()
 		await frames(3)
+	g.sim.begin_route([D.MAP])  # 走過的站: 中間漏記的照圖補上
+	g.sim.node = 4
+	g.main_menu.walked()
+	check(g.main_menu.trail.size() == 3 and g.main_menu.trail[0] == 0 and g.main_menu.trail[2] == 4, "路線圖: 走過的路接得起來 (%s)" % [g.main_menu.trail])
 	no_errors("車廂件三選一")
 
 

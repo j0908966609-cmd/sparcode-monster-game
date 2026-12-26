@@ -10,6 +10,7 @@ const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Sim := preload("res://sim.gd")
 const Weapons := preload("res://logic/weapons.gd")
+const RouteMap := preload("res://view/routemap.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 const Achieve := preload("res://logic/achieve.gd")
@@ -742,11 +743,9 @@ static func price(cost: Array) -> String:
 	return "木 %d、石 %d" % cost if cost[1] > 0 else "木 %d" % cost[0]
 
 
-# 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是頭目), 下面一條路一顆按鈕, 寫著那一站有什麼
+# 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面是羊皮紙地圖 (view/routemap.gd, 由左往右走), 下面一條路一顆按鈕, 寫著那一站有什麼
 const ROUTE_NOTE := "每晚守完選下一站：森林木頭多，山谷石頭多，獵場經驗多，遺跡有人等著救。最後一晚打頭目"
-const ROUTE_COLORS := {"王國平原": Color("7fbf5a"), "黑潮沼澤": Color("8f7ad6"), "灰燼荒原": Color("e0703a")}
-const ROUTE_MAP := Vector2(620, 424)
-const ROUTE_STEP := Vector2(130, 70)  # 左右兩個節點、上下兩層離多遠
+const ROUTE_COLORS := {"王國平原": Color("a9b05c"), "黑潮沼澤": Color("6f9c88"), "灰燼荒原": Color("a87a80")}  # 羊皮紙上那種地貌的顏色
 
 
 func route_name(n: Dictionary) -> String:
@@ -759,11 +758,46 @@ func show_route() -> void:
 	var title: Label = p.get_child(0)
 	title.text = "第 %d 天・選下一站" % sim.day
 	var map := Control.new()
-	map.custom_minimum_size = ROUTE_MAP
+	var wide := 330 if g.Camp.seated() and g.get_viewport().get_visible_rect().size.x < 1500.0 else 430  # 坐在營火旁: 左邊留給鏡頭
+	map.custom_minimum_size = Vector2(wide, RouteMap.TALL) * 2.0
+	map.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	map.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	map.draw.connect(func() -> void: draw_route(map))
+	walked()
+	var ahead := {sim.node: true}  # 從現在這裡還走得到的節點 (編號小的在前面, 照順序走一遍就好)
+	for i in sim.route.size():
+		if ahead.has(i):
+			for t: int in sim.route[i].next:
+				ahead[t] = true
+	var names := range(sim.route.size()).map(func(i: int) -> String:
+		var n: Dictionary = sim.route[i]
+		return "現在" if i == sim.node else ("%d　" % (sim.fork.find(i) + 1) if sim.fork.has(i) else "") + ("舊王座" if n.kind == D.ROUTE_BOSS and sim.boss_kind == D.LAST_BOSS else n.kind))
+	var plates: Array = sim.route.map(func(n: Dictionary) -> float: return RouteMap.plate_width("1　" + ("舊王座" if n.kind == D.ROUTE_BOSS else n.kind)))
+	var plan := RouteMap.plan(sim.route, sim.boss_kind, wide, plates)
+	var tex := RouteMap.bake(sim.route, sim.boss_kind, plan, wide, sim.node, ahead, trail)
+	var view := {"route": sim.route, "boss": sim.boss_kind, "plan": plan, "now": sim.node, "fork": sim.fork, "focus": -1, "ahead": ahead, "trail": trail.duplicate(), "names": names, "calm": g.settings.calm}
+	map.draw.connect(func() -> void:
+		view.focus = route_focus
+		RouteMap.paint(map, tex, view))
+	if not view.calm:  # 選到的路一段一段往前走
+		var beat := Timer.new()
+		beat.wait_time = 0.13
+		beat.autostart = true
+		beat.timeout.connect(map.queue_redraw)
+		map.add_child(beat)
 	p.add_child(map)
+	var key := HBoxContainer.new()  # 顏色是哪張地圖
+	key.alignment = BoxContainer.ALIGNMENT_CENTER
+	key.add_theme_constant_override("separation", 8)
+	for m: String in ROUTE_COLORS:
+		if sim.route.any(func(n: Dictionary) -> bool: return n.map == m):
+			var patch := ColorRect.new()
+			patch.color = ROUTE_COLORS[m]
+			patch.custom_minimum_size = Vector2(16, 16)
+			patch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			key.add_child(patch)
+			key.add_child(text(m + "　", UI.SMALL))
+	p.add_child(key)
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	row.add_theme_constant_override("separation", 20)
@@ -792,55 +826,27 @@ func show_route() -> void:
 
 
 var route_focus := -1  # 選取框在哪個節點的按鈕上 (圖上那一條路畫亮)
+var trail := []  # 這局走過的站, 照順序 (路線圖上畫實線)
+var trail_of := 0  # trail 是哪一張路線圖的
 
 
-# 節點的腳底在圖上的哪裡: 每一層都置中, 左右兩條路對稱地往上岔開
-func route_at(n: Dictionary) -> Vector2:
-	var x: float = 0.0 if n.kind == D.ROUTE_BOSS else n.slot - n.layer / 2.0
-	return Vector2(ROUTE_MAP.x / 2.0 + x * ROUTE_STEP.x, ROUTE_MAP.y - 24.0 - n.layer * ROUTE_STEP.y).round()
-
-
-func draw_route(c: Control) -> void:
+# 記下走到哪裡。中間漏記 (沒開過路線圖就到了) 的話, 照圖往回找一條走得到的路補上
+func walked() -> void:
 	var sim: Sim = g.sim
-	var r: Array = sim.route
-	var at: Array = r.map(route_at)
-	var ahead := {sim.node: true}  # 從現在這裡還走得到的節點 (編號小的在下層, 照順序走一遍就好)
-	for i in r.size():
-		if ahead.has(i):
-			for t: int in r[i].next:
-				ahead[t] = true
-	for i in r.size():  # 路: 一點一點的虛線
-		for t: int in r[i].next:
-			var live: bool = i == sim.node and sim.fork.has(t)
-			var color: Color = UI.BRIGHT if live and t == route_focus else UI.GOLD if live else UI.BRONZE if ahead.has(i) else UI.LINE
-			var dots := int((at[i] as Vector2).distance_to(at[t]) / 12.0)
-			for k in range(2, dots):
-				c.draw_rect(Rect2(((at[i] as Vector2).lerp(at[t], float(k) / dots) / 2.0).round() * 2.0 - Vector2(2, 2), Vector2(4, 4)), color)
-	for i in range(r.size() - 1, -1, -1):  # 上面的先畫, 下面的圖蓋在前面
-		var n: Dictionary = r[i]
-		var p: Vector2 = at[i]
-		var here: bool = i == sim.node
-		var open: bool = sim.fork.has(i)
-		var shade := 1.0 if here or open else 0.7 if ahead.has(i) else 0.3  # 之後走得到的稍微暗一點 (還是要看得出是什麼, 才能先想好怎麼走), 過去的、走不到的很暗
-		plate(c, p, Vector2(28, 12), UI.BRIGHT if i == route_focus else UI.INK if here else UI.GOLD if open else UI.LINE)
-		plate(c, p, Vector2(24, 8), ROUTE_COLORS.get(n.map, UI.INK).darkened(1.0 - shade))  # 腳下的地: 顏色是哪張地圖
-		var img: Dictionary = Sprites.pick(Sprites.ENEMIES, sim.boss_kind) if n.kind == D.ROUTE_BOSS else Sprites.pick(Sprites.ROUTE, n.kind)
-		if not img.is_empty():
-			Sprites.put(c, img, p + Vector2(0, 4.0 - Sprites.foot(img, Vector2.ZERO)).round(), false, Color(shade, shade, shade))
-		var name: String = "舊王座" if n.kind == D.ROUTE_BOSS and sim.boss_kind == D.LAST_BOSS else "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
-		UI.outlined(c, p + Vector2(-50, 24), name, UI.SMALL, UI.INK if here else UI.BRIGHT if i == route_focus else UI.GOLD if open else UI.DIM.darkened(1.0 - shade), HORIZONTAL_ALIGNMENT_CENTER, 100)
-	var y := 24.0  # 右上角: 顏色是哪張地圖
-	for m: String in ROUTE_COLORS:
-		if r.any(func(n: Dictionary) -> bool: return n.map == m):
-			c.draw_rect(Rect2(ROUTE_MAP.x - 104.0, y - 8.0, 16, 16), ROUTE_COLORS[m])
-			UI.label(c, Vector2(ROUTE_MAP.x - 82.0, y + 6.0), m, UI.SMALL, UI.DIM)
-			y += 26.0
-
-
-# 一塊缺角的扁地板 (half: 寬、高的一半)
-static func plate(c: Control, at: Vector2, half: Vector2, color: Color) -> void:
-	c.draw_rect(Rect2(at - half + Vector2(0, 4), half * 2.0 - Vector2(0, 8)), color)
-	c.draw_rect(Rect2(at - half + Vector2(4, 0), half * 2.0 - Vector2(8, 0)), color)
+	if trail_of != hash(sim.route) or trail.is_empty():
+		trail_of = hash(sim.route)
+		trail = [0]
+	if trail.back() == sim.node:
+		return
+	if not sim.route[trail.back()].next.has(sim.node):
+		trail = [sim.node]
+		while trail[0] != 0:
+			for i in sim.route.size():
+				if sim.route[i].next.has(trail[0]):
+					trail.push_front(i)
+					break
+		return
+	trail.append(sim.node)
 
 
 # 這局的獸骨是怎麼算出來的 (照 logic/meta.gd 的 reward 和 farmed)。回傳 [[說明, 數字的字], ...], 最後一列是合計
