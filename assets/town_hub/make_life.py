@@ -1,9 +1,10 @@
-# 王城會動的東西: 溪水、水車、煙、鳥、居民。用法 (在專案資料夾): python assets/town_hub/make_life.py      要 Pillow、numpy
+# 王城會動的東西: 溪水、水車、煙、鳥、居民。用法 (在專案資料夾): python assets/town_hub/make_life.py      要 Pillow、numpy、scipy
 # 只讀這個資料夾裡 make_town.py 做好的 hub_*.png (不改它們), 所以底圖換了要重跑、重看水的範圍和水車的位置。
 # 每張都是一格一格排好的動畫, 畫面上一格 = 底圖一格; 怎麼切、放哪裡寫在 view/town_life.gd (同名的常數要一致)。
 import os
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 rgba = lambda name: np.asarray(Image.open(HERE + name + '.png').convert('RGBA')).astype(int)
@@ -416,219 +417,198 @@ def ink(text):
     return out
 
 # ---- 居民 ----
-# 頭從遊戲裡同一個人的圖 (assets/v2) 縮下來, 身體手腳照關節重畫: 原圖只有走路, 沒有敲打、扛東西、爬梯子的動作。
-SIZES = [15, 13, 11, 9, 7]  # 從近到遠五種身高 (含頭, 不含外框); 每種各畫一次, 所以每一格都和底圖一樣大, 不是縮放
-SKIN = (224, 168, 112)
-OUTLINE = (46, 33, 32)
-# 頭在原圖的框 (x0, y0, x1, y1)、上衣、褲子、鞋、圍裙或背帶、揮動的工具
-FOLK = [
-    ('npc_villager', (4, 0, 28, 20), (206, 186, 152), (112, 78, 46), (66, 42, 30), (140, 92, 54), 'pick'),
-    ('npc_villager', (4, 0, 28, 20), (108, 122, 138), (84, 68, 62), (58, 40, 32), (72, 82, 98), 'pick'),
-    ('npc_wanderer', (5, 0, 30, 20), (156, 104, 62), (92, 78, 56), (72, 46, 32), (124, 80, 48), 'pick'),
-    ('npc_soldier', (3, 0, 25, 20), (94, 108, 74), (92, 64, 44), (74, 48, 34), (150, 128, 92), 'pick'),
-    ('npc_trapper', (9, 1, 26, 18), (150, 118, 74), (96, 72, 46), (72, 48, 32), (88, 98, 52), 'pick'),
-    ('npc_herbalist', (3, 0, 27, 20), (88, 104, 52), (110, 76, 54), (72, 46, 34), (176, 128, 90), 'pick'),
-    ('npc_veteran', (6, 0, 28, 22), (124, 140, 134), (94, 66, 46), (72, 48, 34), (98, 78, 50), 'pick'),
-    ('worker_farmer', (4, 3, 27, 21), (118, 128, 62), (70, 94, 82), (96, 62, 38), (92, 98, 50), 'hoe'),
-    ('worker_miner', (9, 5, 28, 24), (206, 190, 160), (108, 74, 46), (62, 42, 32), (92, 60, 42), 'pick'),
-    ('worker_craftsman', (5, 0, 25, 20), (208, 190, 158), (88, 60, 42), (70, 46, 34), (126, 80, 52), 'pick'),
-    ('worker_lumberjack', (9, 3, 26, 21), (114, 124, 66), (98, 66, 40), (72, 46, 32), (92, 62, 40), 'axe'),
-    ('worker_quarryman', (7, 5, 24, 22), (122, 142, 122), (112, 112, 104), (74, 48, 34), (92, 64, 46), 'pick'),
+# 沙子軒 #420 那批大人比例的居民 (art_drafts/grim_people_2026-12-26/source 的大圖): 走路直接用原圖的四格, 工作的動作在大圖上改
+# (上半身彎一點、換手臂、拿東西), 最後才一次縮成王城的大小, 所以每一格都和底圖一樣大。
+SIZES = [17, 15, 13, 10, 8]  # 從近到遠五種身高 (含頭)
+BIG_H = 300  # 在多高的圖上拼 (身高幾格)
+FOLK = [  # 原圖、揮動的工具、把衣服染成什麼 (第二個國民換一件衣服)
+    ('npc_villager', 'pick', None), ('npc_villager', 'pick', (0.80, 0.90, 1.00)), ('npc_wanderer', 'pick', None), ('npc_soldier', 'pick', None), ('npc_trapper', 'pick', None), ('npc_herbalist', 'pick', None),
+    ('npc_veteran', 'pick', None), ('worker_farmer', 'hoe', None), ('worker_miner', 'pick', None), ('worker_craftsman', 'pick', None), ('worker_lumberjack', 'axe', None), ('worker_quarryman', 'pick', None),
 ]
-STEEL, HANDLE, LOG, BARK = (164, 168, 164), (136, 92, 52), (206, 156, 92), (116, 76, 44)
+STEEL, HANDLE, LOG, BARK, OUTLINE = (156, 158, 156), (122, 82, 48), (186, 140, 84), (98, 66, 40), (38, 28, 30)
 
-def head(name, box, tall, back):
-    """tall 格高的頭 (臉朝右); back: 從後面看, 臉換成頭髮或帽子的顏色"""
-    im = Image.open(HERE + '../v2/' + name + '.png').convert('RGBA').crop((0, 0, 32, 48)).crop(box)
-    a = np.asarray(im).astype(float)
-    dark = (a[..., :3].sum(-1) < 150) & (a[..., 3] > 0)  # 原圖的深色外框先拿掉, 縮小後才不會糊成一團黑
-    a[dark, 3] = 0
-    wide = max(3, round(tall * (box[2] - box[0]) / (box[3] - box[1])))
-    pre = a[..., :3] * (a[..., 3:] / 255)
-    big = Image.fromarray(np.dstack([pre, a[..., 3]]).astype(np.uint8), 'RGBA').resize((wide * 4, tall * 4), Image.BOX)
-    b = np.asarray(big).astype(float).reshape(tall, 4, wide, 4, 4).mean((1, 3))
-    on = b[..., 3] > 95
-    rgb = b[..., :3] / np.maximum(b[..., 3:] / 255, 0.01)
-    rgb = np.clip((rgb - 110) * 1.12 + 112, 0, 255)
-    skin = on & (rgb[..., 0] > 165) & (rgb[..., 0] - rgb[..., 2] > 62) & (rgb[..., 1] > 105)
-    if back and skin.any():
-        rgb[skin] = rgb[on & ~skin].mean(0) * 0.85 if (on & ~skin).any() else (90, 64, 44)
-    if not back and 'wanderer' not in name:  # 縮小後臉只剩一條線: 補回一小塊臉和一格眼睛 (兜帽的人本來就看不到臉)
-        yy, xx = np.mgrid[0:tall, 0:wide]
-        rgb[on & (yy >= tall * 0.48) & (yy < tall * 0.85) & (xx >= wide * 0.55)] = SKIN
-        if tall >= 5:
-            rgb[int(tall * 0.55), wide - 2] = OUTLINE
-    return np.dstack([rgb, on * 255])
+def people(name):
+    """大圖切成四格, 縮成身高 BIG_H, 腳底對齊、胸口置中"""
+    a = np.asarray(Image.open(HERE + '../../art_drafts/grim_people_2026-12-26/source/' + name + '.png').convert('RGB')).astype(int)
+    pink = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+    solid = ndimage.binary_erosion(pink < 60, iterations=2)
+    a[..., ::2] -= np.clip(pink - 8, 0, None)[..., None]  # 邊緣沾到的洋紅底色拿掉
+    wide = a.shape[1] / (8 if name.startswith('npc') else 4)
+    cells = []
+    for i in range(4):
+        x0, x1 = round(i * wide), round((i + 1) * wide)
+        label, _ = ndimage.label(solid[:, x0:x1])  # 只留最大的一塊: 旁邊那格伸過來的手腳不要
+        on = label == np.bincount(label[label > 0]).argmax()
+        ys, xs = np.where(on)
+        cells.append((np.dstack([a[:, x0:x1], on * 255]).astype(np.uint8), xs, ys))
+    k = BIG_H / np.median([ys.max() - ys.min() for _, _, ys in cells])
+    out = []
+    for cell, xs, ys in cells:
+        im = Image.fromarray(cell, 'RGBA').resize((round(cell.shape[1] * k), round(cell.shape[0] * k)), Image.LANCZOS)
+        page = Image.new('RGBA', (BIG_H * 3, round(BIG_H * 1.7)))
+        chest = np.median(xs[ys < ys.min() + (ys.max() - ys.min()) * 0.45])
+        page.paste(im, (round(BIG_H * 1.5 - chest * k), round(BIG_H * 1.6 - ys.max() * k)))
+        out.append(page)
+    return out
+
+PEOPLE = {}
+
+def colors(im):
+    """這個人的 [上衣, 褲子, 鞋] 顏色: 從原圖那幾個位置取中間值"""
+    a = np.asarray(im)
+    def of(y0, y1, x0, x1):
+        part = a[round(BIG_H * (1.6 - y1)):round(BIG_H * (1.6 - y0)), round(BIG_H * (1.5 + x0)):round(BIG_H * (1.5 + x1))].reshape(-1, 4)
+        part = part[(part[:, 3] > 200) & (part[:, :3].sum(1) > 170)][:, :3]
+        return tuple(int(v) for v in np.median(part, 0)) if len(part) else (110, 80, 56)
+    return of(0.55, 0.74, -0.16, 0.10), of(0.22, 0.40, -0.10, 0.12), of(0.0, 0.07, -0.2, 0.25)
 
 def figure(who, size, pose):
-    """一格: 關節用身高當單位 (x 往臉的方向、y 往上, 腳底是 0)"""
-    name, box, shirt, trousers, boots, apron, tool = FOLK[who]
-    w, h = size * 2 + 8, size * 2 + 6
-    ox, oy = w // 2, h - 3  # 腳底正中間
-    yy, xx = np.mgrid[0:h, 0:w]
-    out = np.zeros((h, w, 4), int)
-    pt = lambda p: np.array([ox + p[0] * size - 0.5, oy - p[1] * size - 0.5])
-    def limb(a, b, thick, color):
-        a, b = pt(a), pt(b)
-        d = b - a
-        n = max((d ** 2).sum(), 1e-6)
-        t = np.clip(((xx - a[0]) * d[0] + (yy - a[1]) * d[1]) / n, 0, 1)
-        far = np.hypot(xx - a[0] - t * d[0], yy - a[1] - t * d[1])
-        hit = far <= max(thick * size / 2, 0.55)
-        out[hit, :3] = color
-        out[hit, 3] = 255
-    def dot(p, color, big=1):
-        q = np.round(pt(p) + (0 if big % 2 else 0.5)).astype(int)
-        y, x = slice(max(0, q[1] - big // 2), q[1] - big // 2 + big), slice(max(0, q[0] - big // 2), q[0] - big // 2 + big)
-        out[y, x] = (*color, 255)
+    """一格: 位置用身高當單位 (x 往臉的方向、y 往上, 腳底是 0)"""
+    name, tool, tint = FOLK[who]
+    if name not in PEOPLE:
+        PEOPLE[name] = people(name)
+    im = PEOPLE[name][pose.get('step', 2)].copy()
+    shirt, trousers, boots = colors(im)
+    skin = (190, 132, 88)
+    px = lambda p: (BIG_H * (1.5 + p[0]), BIG_H * (1.6 - p[1]))
+    pen = ImageDraw.Draw(im)
+    def limb(a, b, thick, color, edge=True):
+        a, b, r = px(a), px(b), thick * BIG_H / 2
+        for grow, c in (((3.5, OUTLINE), (0, color)) if edge else ((0, color),)):
+            w = r + grow
+            pen.line([a, b], fill=(*c, 255), width=max(1, round(w * 2)))
+            for q in (a, b):
+                pen.ellipse([q[0] - w, q[1] - w, q[0] + w, q[1] + w], fill=(*c, 255))
     dim = lambda c, k=0.72: tuple(int(v * k) for v in c)
-    hip, neck = pose['hip'], pose['neck']
-    hands, feet = pose['hands'], pose['feet']
-    prop, back = pose.get('prop', ''), pose.get('back', False)
-    shoulder = (neck[0], neck[1] - 0.05)
-    def leg(i, k):
-        knee = ((hip[0] + feet[i][0]) / 2 + pose.get('knee', 0.05), (hip[1] + feet[i][1]) / 2 + 0.03)
-        limb(hip, knee, 0.15, dim(trousers, k))
-        limb(knee, (feet[i][0], feet[i][1] + 0.07), 0.13, dim(trousers, k))
-        limb((feet[i][0] - 0.01, feet[i][1] + 0.05), (feet[i][0] + (0.0 if back else 0.08), feet[i][1] + 0.05), 0.10, dim(boots, k * 1.05))
-    def arm(i, k):
-        elbow = ((shoulder[0] + hands[i][0]) / 2 - 0.03, (shoulder[1] + hands[i][1]) / 2 - 0.03)
-        limb(shoulder, elbow, 0.13, dim(shirt, k))
-        limb(elbow, hands[i], 0.11, dim(shirt, k))
-        dot(hands[i], dim(SKIN, min(1, k + 0.12)), 2 if size >= 11 else 1)
+    drop, lean, waist = pose.get('drop', 0.0), pose.get('lean', 0), 0.44  # 坐著、跪著: 上半身往下移多少; 往前彎幾度
+    rad = np.radians(lean)
+    turn = lambda p: (p[0] * np.cos(rad) + (p[1] - waist) * np.sin(rad), (p[1] - waist) * np.cos(rad) - p[0] * np.sin(rad) + waist - drop)
+    if drop or lean:
+        cut = round(BIG_H * (1.6 - waist))
+        body, legs = Image.new('RGBA', im.size), im.copy()
+        body.paste(im.crop((0, 0, im.width, cut + 12)), (0, 0))
+        legs.paste((0, 0, 0, 0), (0, 0, im.width, cut))
+        im = Image.new('RGBA', im.size) if drop else legs
+        pen = ImageDraw.Draw(im)
+        for a, b, c in pose.get('legs', []):  # 後面那條腿先畫
+            limb(a, b, 0.105, dim(trousers, 0.8))
+            limb(b, c, 0.09, dim(trousers, 0.7))
+            limb(c, (c[0] + 0.07, c[1]), 0.06, boots)
+        im.alpha_composite(body.rotate(-lean, Image.BICUBIC, center=px((0, waist)), translate=(0, round(drop * BIG_H))))
+    def arm(hand, k=1.0):
+        shoulder, hand = np.array(turn((-0.05, 0.745))), np.array(hand, float)
+        d = hand - shoulder
+        far = max(np.hypot(*d), 1e-3)
+        side = np.array([d[1], -d[0]]) / far * np.sqrt(max(0.0, 0.21 ** 2 - (min(far, 0.41) / 2) ** 2))
+        elbow = (shoulder + hand) / 2 + (side if side[1] < 0 else -side)
+        wrist = elbow + (hand - elbow) * 0.45
+        limb(shoulder, elbow, 0.10, dim(shirt, k))
+        limb(elbow, wrist, 0.085, dim(shirt, k * 0.92))
+        limb(wrist, hand, 0.065, dim(skin, k))
+    prop, hands = pose.get('prop', ''), pose.get('hands', [])
+    if hands:  # 原本垂著的手臂用衣服的暗色蓋掉
+        limb(turn((-0.09, 0.70)), turn((-0.09, 0.47)), 0.15, dim(shirt, 0.62), False)
     def stuff():
-        n, f = np.array(hands[0], float), np.array(hands[1], float)
+        n = np.array(hands[0], float)
         if prop in ('hammer', 'swing'):
             kind = 'hammer' if prop == 'hammer' else tool
             a = np.radians(pose['aim'])
-            tip = n + np.array([np.cos(a), np.sin(a)]) * (0.30 if kind == 'hammer' else 0.52)
-            limb(n - (tip - n) * 0.25, tip, 0.05, HANDLE)
+            tip = n + np.array([np.cos(a), np.sin(a)]) * (0.24 if kind == 'hammer' else 0.44)
+            limb(n - (tip - n) * 0.25, tip, 0.035, HANDLE)
             side = np.array([-np.sin(a), np.cos(a)])
             if kind == 'hammer':
-                limb(tip - side * 0.07, tip + side * 0.07, 0.13, STEEL)
+                limb(tip - side * 0.06, tip + side * 0.06, 0.09, STEEL)
             elif kind == 'pick':
-                limb(tip - side * 0.24 - (tip - n) * 0.12, tip, 0.05, STEEL)
-                limb(tip + side * 0.24 - (tip - n) * 0.12, tip, 0.05, STEEL)
+                limb(tip - side * 0.2 - (tip - n) * 0.12, tip, 0.045, STEEL)
+                limb(tip + side * 0.2 - (tip - n) * 0.12, tip, 0.045, STEEL)
             elif kind == 'axe':
-                limb(tip - side * 0.05, tip - side * 0.14, 0.17, STEEL)
+                limb(tip - side * 0.04, tip - side * 0.11, 0.12, STEEL)
             else:
-                limb(tip, tip - side * 0.2, 0.06, STEEL)
+                limb(tip, tip - side * 0.16, 0.05, STEEL)
         elif prop == 'saw':
-            limb(n, n + (0.62, -0.10), 0.09, STEEL)
-            limb(n + (0, 0.05), n + (0, -0.07), 0.07, HANDLE)
+            limb(n, n + (0.50, -0.08), 0.06, STEEL)
+            limb(n + (0, 0.04), n + (0, -0.05), 0.06, HANDLE)
         elif prop == 'log':
-            limb((-0.62, neck[1] + 0.02), (0.58, neck[1] + 0.13), 0.21, BARK)
-            limb((-0.56, neck[1] + 0.07), (0.54, neck[1] + 0.18), 0.05, LOG)
-            dot((0.62, neck[1] + 0.13), LOG, 3 if size >= 11 else 2)
+            limb((-0.55, 0.83), (0.52, 0.92), 0.13, BARK)
+            limb((-0.50, 0.865), (0.48, 0.952), 0.03, LOG, False)
+            limb((0.52, 0.92), (0.53, 0.92), 0.09, LOG, False)
         elif prop == 'bucket':
-            limb(n + (0, -0.12), n + (0, -0.22), 0.20, HANDLE)
-            limb(n + (-0.07, -0.11), n + (0.07, -0.11), 0.05, (140, 156, 158))
+            limb(n + (0, -0.10), n + (0, -0.20), 0.15, HANDLE)
+            limb(n + (-0.05, -0.09), n + (0.05, -0.09), 0.04, (120, 138, 142), False)
         elif prop == 'basket':
-            limb(n + (-0.10, -0.01), n + (0.12, -0.01), 0.18, (166, 120, 66))
-            limb(n + (-0.08, 0.09), n + (0.10, 0.09), 0.09, (122, 134, 56))
-            dot(n + (0.02, 0.12), (186, 82, 58))
+            limb(n + (-0.08, -0.02), n + (0.10, -0.02), 0.13, (146, 106, 60))
+            limb(n + (-0.07, 0.06), n + (0.09, 0.06), 0.07, (98, 112, 50), False)
         elif prop == 'barrow':
-            limb(n, n + (0.75, -0.02), 0.06, HANDLE)
-            limb(n + (0.26, -0.02), n + (0.74, 0.02), 0.20, BARK)
-            limb(n + (0.32, 0.14), n + (0.52, 0.14), 0.22, (150, 140, 138))
-            limb(n + (0.60, 0.13), n + (0.66, 0.13), 0.17, (128, 118, 120))
-            limb((n[0] + 0.72, 0.13), (n[0] + 0.72, 0.13), 0.27, (72, 50, 36))
-            dot((n[0] + 0.72 + 0.05 * np.cos(pose['aim']), 0.13 + 0.05 * np.sin(pose['aim'])), LOG)
-            limb(n + (0.18, -0.06), (n[0] + 0.16, 0.10), 0.05, HANDLE)
+            limb(n, n + (0.62, -0.20), 0.04, HANDLE)
+            limb(n + (0.24, -0.10), n + (0.62, -0.10), 0.17, BARK)
+            limb(n + (0.29, 0.03), n + (0.55, 0.03), 0.16, (132, 124, 122))
+            axle = (n[0] + 0.56, 0.11)
+            limb(axle, axle, 0.20, (62, 44, 34))
+            limb((axle[0] + 0.04 * np.cos(pose['aim']), axle[1] + 0.04 * np.sin(pose['aim'])), axle, 0.03, LOG, False)
         elif prop == 'spear':
-            limb((n[0], 0.02), (n[0] + 0.02, 1.12), 0.05, HANDLE)
-            limb((n[0] + 0.02, 1.14), (n[0] + 0.02, 1.26), 0.09, STEEL)
+            limb((n[0], 0.02), (n[0] + 0.02, 1.10), 0.03, HANDLE)
+            limb((n[0] + 0.02, 1.12), (n[0] + 0.02, 1.24), 0.06, STEEL)
         elif prop == 'broom':
-            limb(n + (-0.12, -0.25), n + (0.42, 0.95), 0.05, HANDLE)
-            limb(n + (0.40, 0.92), n + (0.50, 1.12), 0.17, (74, 58, 54))
+            limb(n + (-0.12, -0.25), n + (0.36, 0.80), 0.035, HANDLE)
+            limb(n + (0.35, 0.78), n + (0.43, 0.96), 0.12, (66, 52, 48))
         elif prop == 'rope':
-            limb((0.40, 1.02), n, 0.03, (190, 160, 112))
-            limb(n, (n[0] - 0.04, max(0.05, n[1] - 0.4)), 0.03, (160, 130, 90))
+            limb((0.40, 1.05), n, 0.025, (150, 124, 88), False)
+            limb(n, (n[0] - 0.04, max(0.05, n[1] - 0.4)), 0.025, (130, 104, 74), False)
         elif prop == 'mug':
-            dot(n + (0.05, 0.05), (196, 156, 92), 2 if size >= 11 else 1)
-    if prop in ('log', 'spear'):
-        pass
-    arm(1, 0.66)
-    leg(1, 0.72)
-    leg(0, 1.0)
-    waist = (hip[0], hip[1] + 0.13)  # 上衣只到腰, 才看得到腿
-    limb(waist, shoulder, 0.29, shirt)
-    limb((hip[0] + (0 if back else 0.03), hip[1] + 0.10), (hip[0] * 0.5 + shoulder[0] * 0.5 + (0 if back else 0.04), hip[1] * 0.5 + shoulder[1] * 0.5), 0.2, apron)
-    if prop == 'log':
+            limb(n + (0.04, 0.02), n + (0.04, 0.07), 0.09, (166, 130, 78))
+    if len(hands) > 1:
+        arm(hands[1], 0.6)
+    if prop:
         stuff()
-    tall = max(3, round(size * 0.44))
-    face = head(name, box, tall, back)
-    at = pt((neck[0] + 0.01, neck[1] - 0.03))
-    x0, y0 = int(round(at[0] - face.shape[1] / 2 + 0.5)), int(round(at[1])) - tall + 1
-    for y in range(tall):
-        for x in range(face.shape[1]):
-            if face[y, x, 3] and 0 <= y0 + y < h and 0 <= x0 + x < w:
-                out[y0 + y, x0 + x] = face[y, x]
-    if prop != 'log':
-        stuff()
-    arm(0, 0.94)
-    # 夕陽在左邊、但人會左右翻面, 所以光從上面來: 上緣亮一點, 下緣暗一點
-    on = out[..., 3] > 0
-    behind = on & ~np.roll(on, 1, 1)  # 背後那一側暗一點, 身體才是圓的
-    out[behind, :3] = out[behind, :3] * 0.80
-    up, down = np.roll(on, 1, 0), np.roll(on, -1, 0)
-    out[on & ~up, :3] = np.clip(out[on & ~up, :3] * 1.10 + 8, 0, 255)
-    out[on & ~down, :3] = out[on & ~down, :3] * 0.88
-    out[on, :3] = out[on, :3] * (0.95, 0.88, 0.84)  # 調成和夕陽下的底圖一樣暖、一樣暗
-    ring = ~on & (up | down | np.roll(on, 1, 1) | np.roll(on, -1, 1))
-    out[ring] = (*OUTLINE, 255)
+    if hands:
+        arm(hands[0])
+    # 縮成王城的大小
+    w, h = size * 2 + 8, size * 2 + 6
+    k = BIG_H / size
+    a = np.asarray(im.transform((w * 8, h * 8), Image.AFFINE, (k / 8, 0, BIG_H * 1.5 - w / 2 * k, 0, k / 8, BIG_H * 1.6 - (h - 3) * k), Image.BILINEAR)).astype(float)
+    pre = np.dstack([a[..., :3] * (a[..., 3:] / 255), a[..., 3]]).reshape(h, 8, w, 8, 4).mean((1, 3))
+    on = pre[..., 3] > 105
+    rgb = pre[..., :3] / np.maximum(pre[..., 3:] / 255, 0.01)
+    if tint is not None:
+        row = (h - 3 - np.arange(h)[:, None]) / size
+        cloth = (rgb[..., 0] > rgb[..., 2] * 1.05) & (row > 0.42) & (row < 0.84)
+        rgb[cloth] = rgb[cloth].mean(1, keepdims=True) * tint * 0.9
+    rgb = (rgb - 84) * 1.30 + 112  # 縮小後會變糊, 對比拉回來一點
+    rgb = rgb * 0.88 + rgb.mean(2, keepdims=True) * 0.12
+    out = np.zeros((h, w, 4), int)
+    out[on, :3] = np.clip(rgb[on] * (0.97, 0.97, 0.87), 16, 235)
+    out[on, 3] = 255
+    side = on & (~np.roll(on, 1, 1) | ~np.roll(on, -1, 1) | ~np.roll(on, -1, 0))
+    out[side, :3] = out[side, :3] * 0.80  # 外圈暗一點: 在泥地和草上看得出輪廓, 但不要卡通的黑框
     return out
 
-def walk(n, prop='', aim=0):
-    """六格一輪; 拿著東西時手不擺"""
-    a = n / 6 * 2 * np.pi
-    lift = lambda t: max(0.0, np.sin(t)) * 0.09
-    rise = 0.02 * abs(np.sin(a))
-    swing = np.cos(a) * 0.17
-    p = {'hip': (0, 0.31 + rise), 'neck': (0.03, 0.62 + rise), 'feet': [(np.cos(a) * 0.19, lift(-a)), (-np.cos(a) * 0.19, lift(a))],
-         'hands': [(0.03 - swing, 0.36 - abs(swing) * -0.2), (0.03 + swing, 0.36 + abs(swing) * 0.2)], 'prop': prop, 'aim': aim}
-    if prop == 'log':
-        p['hands'] = [(0.17, 0.66), (0.03 + swing, 0.36)]
-    elif prop == 'bucket':
-        p['hands'][0] = (0.10, 0.34)
-    elif prop == 'basket':
-        p['hands'] = [(0.24, 0.42), (0.26, 0.42)]
-    elif prop == 'barrow':
-        p.update(neck=(0.09, 0.61 + rise), hands=[(0.24, 0.36), (0.26, 0.36)], aim=-a)
-    elif prop == 'spear':
-        p['hands'][0] = (0.20, 0.46)
-    return p
+def still(hands=(), prop='', aim=0, **more):
+    return {'hands': list(hands), 'prop': prop, 'aim': aim, **more}
 
-def still(near, far, prop='', aim=0, **more):
-    return {'hip': (0, 0.31), 'neck': (0.01, 0.63), 'feet': [(0.09, 0), (-0.08, 0)], 'hands': [near, far], 'prop': prop, 'aim': aim, **more}
+def walk(prop='', hands=()):
+    """原圖的四格走路; 拿東西的換掉手臂"""
+    return [still(hands, prop, -n * np.pi / 2, step=n) for n in range(4)]
 
 def swing(aims, reach, prop):
     """舉起來、揮下去、打到、彈起一點"""
-    out = []
-    for aim, (x, y), lean in zip(aims, reach, (0.0, 0.02, 0.10, 0.07)):
-        out.append({'hip': (-0.02, 0.30), 'neck': (0.01 + lean, 0.63 - lean * 0.5), 'feet': [(0.16, 0), (-0.14, 0)], 'hands': [(x, y), (x - 0.06, y - 0.05)], 'prop': prop, 'aim': aim})
-    return out
+    return [still([(x, y), (x - 0.05, y - 0.04)], prop, aim, lean=lean, step=0) for aim, (x, y), lean in zip(aims, reach, (0, 6, 24, 16))]
 
+KNEEL = {'drop': 0.17, 'legs': [((0.0, 0.27), (-0.10, 0.05), (-0.26, 0.04)), ((0.0, 0.27), (0.17, 0.24), (0.17, 0.03))]}
+SIT = {'drop': 0.34, 'legs': [((0.0, 0.10), (0.18, 0.15), (0.26, -0.03)), ((0.0, 0.10), (0.21, 0.13), (0.30, -0.05))]}
 POSES = [  # 名字、每一格; 順序就是 view/town_life.gd 的 POSES
-    ('walk', [walk(n) for n in range(6)]),
-    ('log', [walk(n, 'log') for n in range(6)]),
-    ('bucket', [walk(n, 'bucket') for n in range(6)]),
-    ('basket', [walk(n, 'basket') for n in range(6)]),
-    ('barrow', [walk(n, 'barrow') for n in range(6)]),
-    ('march', [walk(n, 'spear') for n in range(6)]),
-    ('stand', [still((0.09, 0.36), (-0.10, 0.36)), still((0.10, 0.37), (-0.10, 0.36), neck=(0.02, 0.61))]),
-    ('guard', [still((0.20, 0.46), (-0.10, 0.36), 'spear'), still((0.20, 0.46), (-0.10, 0.36), 'spear', neck=(0.03, 0.62))]),
-    ('talk', [still((0.10, 0.36), (-0.08, 0.36)), still((0.28, 0.48), (-0.08, 0.36)), still((0.30, 0.56), (0.2, 0.40), neck=(0.03, 0.62)), still((0.24, 0.44), (-0.08, 0.36))]),
-    ('drink', [still((0.22, 0.44), (-0.08, 0.36), 'mug'), still((0.24, 0.52), (-0.08, 0.36), 'mug'), still((0.20, 0.68), (-0.08, 0.36), 'mug', neck=(-0.01, 0.63)), still((0.22, 0.46), (-0.08, 0.36), 'mug')]),
-    ('hammer', swing((112, 60, -8, 24), ((0.14, 0.72), (0.24, 0.62), (0.30, 0.42), (0.28, 0.48)), 'hammer')),
-    ('swing', swing((128, 70, -30, -12), ((0.06, 0.74), (0.20, 0.66), (0.28, 0.38), (0.27, 0.42)), 'swing')),
-    ('saw', [still((0.16 + d, 0.50 - d * 0.2), (0.12, 0.46), 'saw', hip=(-0.04, 0.30), neck=(0.07 + d * 0.3, 0.60), feet=[(0.14, 0), (-0.16, 0)]) for d in (0.0, 0.07, 0.15, 0.08)]),
-    ('rope', [still((0.26, 0.70), (0.22, 0.50), 'rope'), still((0.24, 0.60), (0.24, 0.66), 'rope', neck=(0.0, 0.62)), still((0.20, 0.46), (0.26, 0.72), 'rope', neck=(-0.02, 0.61)), still((0.24, 0.58), (0.24, 0.60), 'rope')]),
-    ('climb', [{'hip': (0, 0.33), 'neck': (0, 0.63), 'feet': [(0.09, f), (-0.09, g)], 'hands': [(0.15, u), (-0.15, v)], 'back': True, 'knee': 0} for f, g, u, v in ((0.14, 0, 0.66, 0.94), (0.07, 0.07, 0.80, 0.80), (0, 0.14, 0.94, 0.66), (0.07, 0.07, 0.80, 0.80))]),
-    ('mend', [{'hip': (-0.06, 0.20), 'neck': (0.06 + l, 0.50 - l * 0.4), 'feet': [(0.14, 0), (-0.20, 0)], 'hands': [(x, y), (0.24, 0.12)], 'prop': 'hammer', 'aim': a, 'knee': 0.10} for a, x, y, l in ((100, 0.24, 0.52, 0), (50, 0.28, 0.42, 0.02), (-14, 0.30, 0.20, 0.06), (20, 0.29, 0.28, 0.04))]),
-    ('sit', [{'hip': (-0.02, 0.12), 'neck': (-0.03, 0.44), 'feet': [(0.26, -0.06), (0.22, -0.06)], 'hands': [(-0.14, 0.12), (0.16, 0.18)], 'knee': 0.08},
-             {'hip': (-0.02, 0.12), 'neck': (-0.02, 0.43), 'feet': [(0.26, -0.06), (0.24, -0.02)], 'hands': [(-0.14, 0.12), (0.16, 0.18)], 'knee': 0.08}]),
-    ('sweep', [still((0.20, 0.52 + d), (0.12, 0.36 + d), 'broom') for d in (0.0, 0.08, 0.16, 0.08)]),
+    ('walk', walk()), ('log', walk('log', [(0.10, 0.86)])), ('bucket', walk('bucket', [(0.07, 0.40)])), ('basket', walk('basket', [(0.20, 0.50)])), ('barrow', walk('barrow', [(0.20, 0.42)])), ('march', walk('spear', [(0.17, 0.55)])),
+    ('stand', [still(), still(lean=2)]),
+    ('guard', [still([(0.17, 0.55)], 'spear'), still([(0.17, 0.55)], 'spear', lean=2)]),
+    ('talk', [still(), still([(0.24, 0.54)]), still([(0.27, 0.64)], lean=3), still([(0.20, 0.50)])]),
+    ('drink', [still([(0.20, 0.52)], 'mug'), still([(0.21, 0.62)], 'mug'), still([(0.16, 0.78)], 'mug', lean=-5), still([(0.20, 0.55)], 'mug')]),
+    ('hammer', swing((112, 60, -8, 24), ((0.12, 0.84), (0.24, 0.74), (0.32, 0.42), (0.30, 0.50)), 'hammer')),
+    ('swing', swing((128, 70, -30, -12), ((0.02, 0.88), (0.18, 0.80), (0.30, 0.38), (0.29, 0.44)), 'swing')),
+    ('saw', [still([(0.18 + d, 0.48 - d * 0.2)], 'saw', lean=16 + d * 30, step=0) for d in (0.0, 0.07, 0.15, 0.08)]),
+    ('rope', [still([(0.24, 0.82), (0.20, 0.60)], 'rope'), still([(0.22, 0.70), (0.22, 0.76)], 'rope'), still([(0.18, 0.56), (0.24, 0.84)], 'rope', lean=-5), still([(0.22, 0.68), (0.22, 0.70)], 'rope')]),
+    ('climb', [still([(0.10, u), (0.04, v)], step=n) for n, (u, v) in enumerate(((0.80, 1.02), (0.92, 0.92), (1.02, 0.80), (0.92, 0.92)))]),
+    ('mend', [still([(x, y)], 'hammer', a, lean=lean, **KNEEL) for a, x, y, lean in ((100, 0.20, 0.64, 8), (50, 0.27, 0.50, 14), (-14, 0.31, 0.22, 28), (20, 0.30, 0.32, 20))]),
+    ('sit', [still([(0.14, 0.22)], **SIT), still([(0.16, 0.24)], lean=3, **SIT)]),
+    ('sweep', [still([(0.18, 0.62 + d), (0.10, 0.44 + d)], 'broom') for d in (0.0, 0.08, 0.16, 0.08)]),
 ]
 
 def folk():

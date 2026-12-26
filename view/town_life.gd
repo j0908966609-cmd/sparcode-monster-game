@@ -4,14 +4,14 @@ extends RefCounted
 # 座標是底圖的原生像素 (640×400), 對著 assets/town_hub 的圖一點一點量的: 換底圖要重量。圖由 assets/town_hub/make_life.py 產生。
 
 const Calendar := preload("res://logic/calendar.gd")
-const SIZES := [15, 13, 11, 9, 7]  # 五種身高各有一張圖 (hub_folk0～4): 遠的人換小張的, 不縮放, 像素才一樣大
+const SIZES := [17, 15, 13, 10, 8]  # 五種身高各有一張圖 (hub_folk0～4): 遠的人換小張的, 不縮放, 像素才一樣大
 const SIZE_FROM := [265.0, 222.0, 196.0, 172.0, 0.0]  # 站在 y 多低的地方用哪一張
 const ROLES := {"國民": 0, "遊民": 2, "士兵": 3, "獵戶": 4, "藥師": 5, "老兵": 6, "農夫": 7, "礦工": 8, "工匠": 9, "伐木工": 10, "採石工": 11}  # 圖上第幾排 (第 1 排是換了衣服的國民)
-const FRAMES := 78  # 圖上一排幾格
+const FRAMES := 66  # 圖上一排幾格
 const POSES := {  # 動作: [從第幾格開始, 幾格, 一秒換幾格 (走路類是照走的距離換, 這裡寫 0)]
-	"walk": [0, 6, 0.0], "log": [6, 6, 0.0], "bucket": [12, 6, 0.0], "basket": [18, 6, 0.0], "barrow": [24, 6, 0.0], "march": [30, 6, 0.0],
-	"stand": [36, 2, 0.5], "guard": [38, 2, 0.4], "talk": [40, 4, 1.6], "drink": [44, 4, 1.1], "hammer": [48, 4, 5.0], "swing": [52, 4, 4.0],
-	"saw": [56, 4, 5.0], "rope": [60, 4, 3.0], "climb": [64, 4, 0.0], "mend": [68, 4, 5.0], "sit": [72, 2, 0.4], "sweep": [74, 4, 4.0],
+	"walk": [0, 4, 0.0], "log": [4, 4, 0.0], "bucket": [8, 4, 0.0], "basket": [12, 4, 0.0], "barrow": [16, 4, 0.0], "march": [20, 4, 0.0],
+	"stand": [24, 2, 0.5], "guard": [26, 2, 0.4], "talk": [28, 4, 1.6], "drink": [32, 4, 1.1], "hammer": [36, 4, 5.0], "swing": [40, 4, 4.0],
+	"saw": [44, 4, 5.0], "rope": [48, 4, 3.0], "climb": [52, 4, 0.0], "mend": [56, 4, 5.0], "sit": [60, 2, 0.4], "sweep": [62, 4, 4.0],
 }
 const SPEED := {"climb": 6.0, "log": 8.0, "bucket": 9.0, "barrow": 8.0}  # 原生像素／秒 (近處); 其他 11
 const DEPTH := {"酒館": 290.0, "收容所": 233.0, "城牆": 290.0}  # 人在屋頂、牆上時算站在多遠: 房子腳下的 y, 不然爬高會變小
@@ -391,7 +391,7 @@ static func at(day: String, time: float, calm := false) -> Dictionary:
 			var depth := float(DEPTH.get(leg[4], pos.y))
 			var pose: Array = POSES[leg[3]]
 			var size := size_of(depth)
-			var beat: float = part * leg[8] * 6.0 / (0.95 * SIZES[size]) if leg[8] >= 0.0 else (clock - start) * pose[2]
+			var beat: float = part * leg[8] * 4.0 / (0.62 * SIZES[size]) if leg[8] >= 0.0 else (clock - start) * pose[2]
 			if leg[3] == "climb":
 				beat = part * leg[8] / 2.0
 			elif leg[3] in ["hammer", "swing", "mend"] and fmod(clock - start, 5.0) > 3.9:
