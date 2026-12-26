@@ -67,7 +67,7 @@ func bot_move(s: Sim) -> Vector2:
 # 拉車的巨獸模型: 每一隻都有走路的格子加最後 4 格 (站、蹲、趴、吸氣), 圖的寬度剛好放得下全部格子
 func beast_models() -> void:
 	const Actor := preload("res://view/actor.gd")
-	for id: String in ["mammoth", "toad", "elk", "strider"]:
+	for id: String in ["mammoth", "toad", "elk", "strider", "elk3d", "strider3d"]:
 		var info: Dictionary = Actor.MODELS.get_meta(id)
 		var tex: Texture2D = Actor.TEX[id][0]
 		check(info.meshes.size() >= 16, "%s 有走路和休息的動作 (%d 格)" % [id, info.meshes.size()])
