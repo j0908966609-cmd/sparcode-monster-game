@@ -5,6 +5,11 @@ const D := preload("res://data.gd")
 const Sprites := preload("res://view/sprites.gd")
 const PixelBox := preload("res://view/pixelbox.gd")
 
+const CHECK_ON := preload("res://assets/ui/ui_check_on.png")
+const CHECK_OFF := preload("res://assets/ui/ui_check_off.png")
+const KNOB := preload("res://assets/ui/ui_knob.png")
+const WAGON := preload("res://assets/ui/icon_wagon.png")
+
 const INK := Color("f4ecd8")  # 一般文字
 const DIM := Color("a89f8c")  # 次要文字
 const GOLD := Color("e0a84e")  # 標題、重點
@@ -117,6 +122,10 @@ static func sprite_of(id: String) -> Dictionary:
 static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE, gold := false) -> void:
 	var r := Rect2(at, Vector2(px, px))
 	c.draw_rect(r, WELL)
+	if "＋" in id:
+		crossed(c, id.split("＋"), r)
+		frame(c, r, rim, PixelBox.P)
+		return
 	var img := sprite_of(id + "★") if gold else Sprites.nothing  # 進化過的武器、滿級的塔有自己的圖
 	if img.is_empty():
 		img = sprite_of(id)
@@ -125,6 +134,8 @@ static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE,
 		if gold:
 			Sprites.rim(c, img, r.get_center(), false, BRIGHT, float(maxi(1, scale / 2)), scale)
 		Sprites.put(c, img, r.get_center(), false, Color.WHITE, false, scale)
+	elif id == "巨獸" and Sprites.on:
+		glyph(c, WAGON, r.get_center())
 	else:
 		var m: Array = MARK.get(id, [id.left(1), INK])
 		var color: Color = BRIGHT if gold else m[1]
@@ -132,6 +143,21 @@ static func icon(c: CanvasItem, id: String, at: Vector2, px: float, rim := LINE,
 		var size := maxi(int(px * 0.56), mini(SMALL, int(px) - 8))  # 小格子裡的字也不要小於 16
 		c.draw_string(font(), at + Vector2(0, px * 0.5 + size * 0.36).round(), m[0], HORIZONTAL_ALIGNMENT_CENTER, px, size, color)
 	frame(c, r, rim, PixelBox.P)  # 和面板、按鈕一樣粗的一格
+
+
+# 合體的一格 (D-062 提議中, 「落雷＋飛刀」): 兩把進化後的圖交叉疊在一起, 前面那把左右翻面、描一圈深色
+static func crossed(c: CanvasItem, two: PackedStringArray, r: Rect2) -> void:
+	var scale := maxi(1, int((r.size.x - 2.0) / Sprites.CELL))
+	for i in 2:
+		var img := sprite_of(two[i] + "★")
+		if img.is_empty():
+			var m: Array = MARK[two[i]]
+			c.draw_string(font(), r.position + (Vector2(2, 16) if i == 0 else r.size - Vector2(18, 4)), m[0], HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, m[1])
+			continue
+		if i == 1:
+			for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				Sprites.put(c, img, r.get_center() + d * maxf(1.0, scale / 2.0), true, WELL, true, scale)
+		Sprites.put(c, img, r.get_center(), i == 1, Color.WHITE, false, scale)
 
 
 # 空心框: 用四條實心的邊畫, 細線才不會糊
@@ -160,6 +186,11 @@ static func bar(c: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
 		if well.size.y >= p * 3.0:
 			c.draw_rect(Rect2(well.position, Vector2(w, p)), color.lightened(0.35))
 			c.draw_rect(Rect2(well.position + Vector2(0, well.size.y - p), Vector2(w, p)), color.darkened(0.3))
+
+
+# 介面小圖 (assets/ui, 16×16 放大 2 倍 = 32), 中心放在 at
+static func glyph(c: CanvasItem, art: Texture2D, at: Vector2, color := Color.WHITE) -> void:
+	c.draw_texture(art, (at - art.get_size() / 2.0).round(), color)
 
 
 static func label(c: CanvasItem, at: Vector2, s: String, size: int, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -212,7 +243,7 @@ static func theme() -> Theme:
 		look.set_stylebox("hover", kind, flat(Color("2c2333"), GOLD, 10.0, true))
 		look.set_stylebox("pressed", kind, flat(Color("47341f"), BRIGHT, 10.0, true, true))
 		look.set_stylebox("hover_pressed", kind, flat(Color("543d22"), BRIGHT, 10.0, true, true))
-		look.set_stylebox("disabled", kind, flat(Color("15121b"), Color("2c2731")))
+		look.set_stylebox("disabled", kind, flat(Color("15121b"), Color("2c2731"), 10.0, true))
 		look.set_stylebox("focus", kind, ring)
 		look.set_color("font_color", kind, INK)
 		look.set_color("font_hover_color", kind, BRIGHT)
@@ -220,6 +251,15 @@ static func theme() -> Theme:
 		look.set_color("font_pressed_color", kind, BRIGHT)
 		look.set_color("font_hover_pressed_color", kind, BRIGHT)
 		look.set_color("font_disabled_color", kind, Color("6b6470"))
+	for on in ["checked", "checked_disabled"]:
+		look.set_icon(on, "CheckButton", CHECK_ON)
+		look.set_icon("un" + on, "CheckButton", CHECK_OFF)
+	look.set_stylebox("slider", "HSlider", flat(WELL, BRONZE, 10.0))  # 高 12: 上下內距加起來
+	for area in ["grabber_area", "grabber_area_highlight"]:
+		look.set_stylebox(area, "HSlider", flat(GOLD if area == "grabber_area" else BRIGHT, BRONZE, 10.0))
+	for grab in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		look.set_icon(grab, "HSlider", KNOB)
+	look.set_stylebox("focus", "HSlider", ring)
 	look.set_color("font_color", "Label", INK)
 	var tip := flat(Color("14101c"), BRONZE, 8.0)
 	look.set_stylebox("panel", "TooltipPanel", tip)

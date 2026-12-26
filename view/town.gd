@@ -6,24 +6,26 @@ const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
-# 凱昀 12/15: 救回來的人在王城裡走來走去。路線 (原生座標) 照背景的路描: 城門路、往山上的村子、往伐木場
-const WALK_PATHS := [
-	[Vector2(111, 333), Vector2(160, 318), Vector2(207, 296), Vector2(259, 262), Vector2(300, 252), Vector2(335, 236)],
-	[Vector2(300, 252), Vector2(330, 232), Vector2(330, 200), Vector2(345, 180), Vector2(370, 167)],
-	[Vector2(335, 240), Vector2(380, 245), Vector2(426, 232), Vector2(470, 236), Vector2(520, 232)],
-]
-const WALKER_SIZE := 0.42  # 32×48 的人物畫成原生 13×20 左右, 跟門差不多高
-const WALKER_SPEED := 9.0  # 原生像素／秒
+const Life := preload("res://view/town_life.gd")  # 居民、鳥、煙、水的位置和時間
+const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
+	"酒館": [Rect2(160, 245, 9, 8), Rect2(152, 265, 7, 7), Rect2(171, 264, 9, 9)],
+	"收容所": [Rect2(216, 208, 7, 9), Rect2(298, 193, 6, 8)],
+}
+const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
+const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKERS_MAX := 9
 const TOWNSFOLK := ["國民", "遊民", "士兵"]
 const NATIVE_SIZE := Vector2(640, 400)
 const ASSET_DIR := "res://assets/town_hub/"
-const COARSE_DIR := "res://assets/coarse/town_hub/"  # 凱昀 12/15: 調過色、比較不紅的版本 (assets/coarse/make_coarse.py)
 const ACCEPT_KEYS := [KEY_W, KEY_UP, KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
 const BUILD_COLORS := {
 	"城門": Color("89715b"), "鐵匠鋪": Color("686271"), "酒館": Color("94694c"),
 	"收容所": Color("6f7956"), "戰車工坊": Color("8b6448"), "城牆": Color("73717b"),
 	"採石場": Color("8b8278"), "伐木場": Color("647350"),
+}
+
+const GROUNDS := {  # 沒有點到任何圖時也算點到它: 城門的拱門中間、還沒蓋東西的空地 (原生座標)
+	"城門": Rect2(71, 240, 34, 56), "伐木場": Rect2(430, 196, 145, 40), "採石場": Rect2(458, 330, 145, 36),
 }
 
 var g: Node
@@ -58,6 +60,7 @@ var _stick_directions: Dictionary = {}
 var _stick_repeat: Dictionary = {}
 var _last_art := true
 var _last_progress := ""
+var _crew := [[], []]  # 城裡的人、每個人的工作 (進度變了才重排)
 
 
 func _init(game: Node) -> void:
@@ -220,7 +223,7 @@ func sprite_name(id: String) -> String:
 
 func _texture(name: String) -> Texture2D:
 	if not _textures.has(name):
-		var path := COARSE_DIR + name + ".png" if ResourceLoader.exists(COARSE_DIR + name + ".png") else ASSET_DIR + name + ".png"
+		var path := ASSET_DIR + name + ".png"
 		var image: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
 		_textures[name] = image
 		if image != null:
@@ -278,6 +281,9 @@ func hit_test(point: Vector2) -> String:
 		var pixel := Vector2i(int(uv.x * pixels.get_width()), int(uv.y * pixels.get_height()))
 		if pixel.x >= 0 and pixel.y >= 0 and pixel.x < pixels.get_width() and pixel.y < pixels.get_height() and pixels.get_pixelv(pixel).a > 0.0:
 			return str(entry.id)
+	for id: String in GROUNDS if art() else {}:
+		if GROUNDS[id].has_point(local):
+			return id
 	return ""
 
 
@@ -302,6 +308,8 @@ func refresh() -> void:
 	info.text = "獸骨 %d　木頭 %d　石頭 %d\n救回國民 %d 位　%d 人玩（F2 更換）" % [p.get("bones", 0), p.get("wood", 0), p.get("stone", 0), p.get("citizens", 0), g.players]
 	info.visible = not _menu_visible()
 	_last_progress = _progress_stamp()
+	var names := walker_names()
+	_crew = [names, Life.assign(names, _built())]
 	_update_panel()
 	_update_selection_label()
 	scene.queue_redraw()
@@ -309,7 +317,7 @@ func refresh() -> void:
 
 func _progress_stamp() -> String:
 	# 只追蹤王城介面會顯示的資料；避免每幀重建 Label 及 StyleBox。
-	return str([g.progress.get("bones", 0), g.progress.get("wood", 0), g.progress.get("stone", 0), g.progress.get("citizens", 0), g.progress.get("build", {}), g.progress.get("rescued", []), g.players])
+	return str([g.progress.get("bones", 0), g.progress.get("wood", 0), g.progress.get("stone", 0), g.progress.get("citizens", 0), g.progress.get("build", {}), g.progress.get("rescued", []), g.progress.get("jobs", {}), g.players])
 
 
 func select(id: String) -> void:
@@ -442,6 +450,11 @@ func _update_selection_label() -> void:
 	selection_label.text = id + ("　Lv%d" % level(id) if D.TOWN_BUILDS.has(id) else "") + ("（尚未開放）" if shut(id) else "")
 	selection_label.reset_size()
 	var rect := building_rect(id)
+	var pic := sprite_name(id)
+	if art() and _texture(pic) != null:  # 名字放在現在這一級的圖上面, 不是每一級共用的那個大框
+		var used := Rect2(_images[pic].get_used_rect())
+		var k := rect.size / Vector2(_images[pic].get_size())
+		rect = Rect2(rect.position + used.position * k, used.size * k)
 	var at := native_to_screen(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y))
 	var s := _viewport_size()
 	selection_label.position = Vector2(clampf(at.x - selection_label.size.x * 0.5, 12.0, maxf(12.0, s.x - selection_label.size.x - 12.0)), maxf(68.0, at.y - 38.0))
@@ -557,8 +570,19 @@ func paint() -> void:
 	else:
 		_fallback_backdrop(whole)
 	_clouds()
+	var folk: Array = []
+	if art():
+		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176))
+		for i in Life.COTTAGES.size():
+			if int(g.progress.get("citizens", 0)) >= (i + 1) * 2:
+				_smoke(Life.COTTAGES[i], false, i)
+		for i in range(1, FLAGS.size()):
+			_flag(i)
+		folk = _folk()
 	var highlight := hovered_id if hovered_id != "" else selected_id
-	for entry: Dictionary in _draw_order:
+	_walkers(folk, 0)
+	for k in _draw_order.size():
+		var entry: Dictionary = _draw_order[k]
 		var id := str(entry.id)
 		var native := building_rect(id)
 		var dest := Rect2(native_to_screen(native.position), native.size * hub_scale())
@@ -572,10 +596,38 @@ func paint() -> void:
 					scene.draw_texture_rect(edge, dest.grow(hub_scale()), false)
 		else:
 			_fallback_building(entry, dest, id == highlight)
-		if not shut(id) and (not D.TOWN_BUILDS.has(id) or level(id) > 0):
+		if art() and not shut(id):
 			_ambience(entry)
-	if art():
-		_walkers()
+		_walkers(folk, k + 1)
+	for bird: Array in Life.birds(_time, _calm()) if art() else []:
+		var cell := Vector2(7, 7) if bird[1] == "hub_bird_perch" else Vector2(7, 6) if bird[1] == "hub_bird_small" else Vector2(13, 10)
+		_strip(bird[1], bird[2], cell, (bird[0] - cell / 2.0).round(), bird[3])
+
+
+func _calm() -> bool:
+	return bool(g.settings.get("calm", false))
+
+
+# 動畫用的時間 (減少閃光: 停在第 0 秒)
+func _beat() -> float:
+	return 0.0 if _calm() else _time
+
+
+# 一格一格排好的圖 (make_life.py), 畫第 frame 格, 左上角在底圖的 at
+func _strip(name: String, frame: int, cell: Vector2, at: Vector2, flip := false, tint := Color.WHITE) -> void:
+	var texture := _texture(name)
+	if texture == null:
+		return
+	var across := int(texture.get_width() / cell.x)
+	var dest := Rect2(native_to_screen(at), cell * hub_scale())
+	if flip:
+		dest.size.x = -dest.size.x  # 負的寬 = 左右翻面, 位置不變
+	scene.draw_texture_rect_region(texture, dest, Rect2(Vector2(frame % across, frame / across) * cell, cell), tint)
+
+
+func _smoke(mouth: Vector2, big: bool, i: int) -> void:
+	var cell := Life.SMOKE_BIG if big else Life.SMOKE_SMALL
+	_strip("hub_smoke_big" if big else "hub_smoke_small", int(_beat() * 8.0 + i * 17) % Life.SMOKE_FRAMES, cell, mouth - Vector2(6, cell.y))
 
 
 func _fallback_backdrop(rect: Rect2) -> void:
@@ -609,7 +661,7 @@ func _fallback_building(entry: Dictionary, dest: Rect2, chosen: bool) -> void:
 func _clouds() -> void:
 	# 少量低對比雲，固定於遠景天空；不蓋住互動入口。
 	for i in 3:
-		var x := fmod(_time * 1.4 + float(i) * 238.0, 760.0) - 80.0
+		var x := fmod(_beat() * 1.4 + float(i) * 238.0, 760.0) - 80.0
 		var y := 34.0 + float(i % 2) * 24.0
 		var color := Color(0.35, 0.27, 0.36, 0.09)
 		for j in 4:
@@ -619,20 +671,45 @@ func _clouds() -> void:
 
 func _ambience(entry: Dictionary) -> void:
 	var id := str(entry.id)
-	var rect := building_rect(id)
-	# 每棟只添一點窗燈；採石與城牆保持工作區的暗色。
-	if id in ["酒館", "鐵匠鋪", "收容所", "戰車工坊"]:
-		var light_at := rect.position + rect.size * Vector2(0.54, 0.71)
-		var flicker := 0.045 + 0.025 * sin(_time * 3.1 + float(int(entry.nav)))
-		scene.draw_rect(Rect2(native_to_screen(light_at).round(), Vector2(3, 4) * hub_scale()), Color(1.0, 0.62, 0.24, flicker))
-	if id not in ["鐵匠鋪", "酒館", "戰車工坊"]:
+	for k in WINDOWS.get(id, []).size():
+		var pane: Rect2 = WINDOWS[id][k]
+		var glow := 0.10 + 0.08 * sin(_beat() * 1.7 + float(k) * 2.1 + float(int(entry.nav)))
+		scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(1.0, 0.72, 0.30, glow))
+	if id == "鐵匠鋪":
+		_hearth()
+	elif id == "城門":
+		_flag(0)
+	elif id == "伐木場" and level(id) == int(entry.levels) - 1:  # 滿級才有水車
+		_strip("hub_wheel", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))
+	for pot: Array in Life.CHIMNEYS.get(id, []):
+		var lv: int = 1 if id == "收容所" else level(id)
+		if lv >= pot[2] and lv <= pot[3]:
+			_smoke(pot[0], pot[1], int(pot[0].x))
+	if Life.LADDERS.has(id):
+		var ladder: Rect2 = Life.LADDERS[id]
+		var texture := _texture("hub_ladder")
+		if texture != null:
+			scene.draw_texture_rect_region(texture, Rect2(native_to_screen(ladder.position), ladder.size * hub_scale()), Rect2(Vector2.ZERO, ladder.size))
+
+
+# 爐膛裡的火: 疊在原圖的火上, 一格一格的火舌每秒換 8 次高度 (減少閃光時不動)
+func _hearth() -> void:
+	var beat := 0.0 if g.settings.get("calm", false) else floorf(_time * 8.0)
+	for layer: Array in [[Color("e0701c"), 1.0], [Color("f7a52e"), 0.72], [Color("ffe07a"), 0.42]]:
+		for i in 6:
+			var tall := (6.0 + 5.0 * sin(float(i) * 0.63) + 3.0 * absf(sin(beat * 2.4 + float(i) * 1.9))) * float(layer[1])
+			scene.draw_rect(Rect2(native_to_screen(HEARTH + Vector2(i * 2.0, -roundf(tall))), Vector2(2.0, roundf(tall)) * hub_scale()), layer[0])
+
+
+# 旗子: 一直條一直條上下錯開, 離旗桿越遠擺越大
+func _flag(i: int) -> void:
+	var texture := _texture("hub_flag%d" % i)
+	if texture == null:
 		return
-	var chimney := rect.position + rect.size * Vector2(0.34, 0.18)
-	for i in 3:
-		var age := fmod(_time * 0.16 + i / 3.0, 1.0)
-		var drift := sin(age * 4.0 + float(i)) * 3.0 + age * 7.0
-		var at := native_to_screen(chimney + Vector2(drift, -age * 14.0)).round()
-		scene.draw_rect(Rect2(at, Vector2(2.0 + floorf(age * 3.0), 2.0) * hub_scale()), Color(0.23, 0.2, 0.26, 0.14 * (1.0 - age)))
+	var size := texture.get_size()
+	for x in int(size.x):
+		var sway := roundf(sin(_beat() * 4.0 + i * 1.7 - x * 0.5) * 0.08 * x)
+		scene.draw_texture_rect_region(texture, Rect2(native_to_screen(FLAGS[i] + Vector2(x, sway)), Vector2(1.0, size.y) * hub_scale()), Rect2(x, 0, 1, size.y))
 
 
 # 誰在城裡走: 點名救回的人 (獵戶、藥師、老兵) 先, 再補到國民人數, 最多 WALKERS_MAX 個
@@ -654,56 +731,47 @@ func walker_names() -> Array:
 	return names
 
 
-# 第 i 個人現在在哪: 沿自己的路來回走, 兩端停 2 秒。回傳 [位置, 朝左, 走了多遠 (-1 = 停著)]
-static func walker_at(i: int, time: float) -> Array:
-	var path: Array = WALK_PATHS[i % WALK_PATHS.size()]
-	var length := 0.0
-	for k in path.size() - 1:
-		length += (path[k] as Vector2).distance_to(path[k + 1])
-	var rest := 2.0
-	var cycle := (length / WALKER_SPEED + rest) * 2.0
-	var t := fmod(time + float(i) * 7.3, cycle)
-	var back := t >= cycle * 0.5
-	var leg := fmod(t, cycle * 0.5)
-	var moving := leg < length / WALKER_SPEED
-	var d := minf(leg * WALKER_SPEED, length)
-	if back:
-		d = length - d
-	var at: Vector2 = path[0]
-	var left := false
-	for k in path.size() - 1:
-		var a: Vector2 = path[k]
-		var b: Vector2 = path[k + 1]
-		var seg := a.distance_to(b)
-		if d <= seg or k == path.size() - 2:
-			at = a.lerp(b, clampf(d / maxf(seg, 0.01), 0.0, 1.0))
-			left = (b.x < a.x) != back
-			break
-		d -= seg
-	return [at, left, leg * WALKER_SPEED if moving else -1.0]
+# 建築 -> 等級; 收容所開放算 1 級
+func _built() -> Dictionary:
+	var out := {"收容所": 0 if shut("收容所") else 1}
+	for id: String in D.TOWN_BUILDS:
+		out[id] = level(id)
+	return out
 
 
-func _walkers() -> void:
-	var names := walker_names()
-	var drawn: Array = []
+# 每個人現在的樣子, 加上 slot: 畫在第幾棟之後 (0 = 全部建築之前), 遠的先畫
+func _folk() -> Array:
+	var names: Array = _crew[0]
+	var days: Array = _crew[1]
+	var out: Array = []
 	for i in names.size():
-		var img: Dictionary = Sprites.pick(Sprites.PEOPLE, names[i])
-		if img.is_empty():
+		var one := Life.at(days[i], i, _time, _calm())
+		if one.hidden:
 			continue
-		var w := walker_at(i, _time)
-		drawn.append([w[0].y, img, w])
-	drawn.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])  # 後面的人先畫
-	for row: Array in drawn:
-		var img: Dictionary = row[1]
-		var w: Array = row[2]
-		var walking: bool = w[2] >= 0.0
-		var f := floori(w[2] / (2.2 * 8.0 / float(img.get("frames", 8)))) if walking else 0  # 每走 2.2 原生像素換一格 (8 格一步週期; 工人只有 4 格, 一格走 4.4)
-		var size := Vector2(img.frame) * WALKER_SIZE * hub_scale()
-		var feet := native_to_screen(w[0])
-		var bob := -roundf(absf(sin(w[2] * 0.7)) * hub_scale() * 0.5) if walking else 0.0
-		var dest := Rect2((feet - Vector2(size.x * 0.5, size.y - bob)).round(), size)
-		scene.draw_rect(Rect2(feet + Vector2(-size.x * 0.25, -hub_scale()), Vector2(size.x * 0.5, hub_scale() * 1.5)).abs(), Color(0.05, 0.05, 0.1, 0.28))  # 腳下的影子
-		if w[1] != img.get("faces_left", false):
-			dest = Rect2(dest.position + Vector2(size.x, 0.0), Vector2(-size.x, size.y))
-		scene.draw_texture_rect_region(Sprites.textures[img.sheet], dest, Sprites.region(img, f))
+		one.row = Life.ROLES.get(names[i], 0) + (1 if names[i] == "國民" and i % 2 == 1 else 0)
+		one.slot = 0
+		for k in _draw_order.size():
+			var id: String = _draw_order[k].id
+			if one.on != "":
+				if id == one.on and id != "城牆":  # 城牆上的人在垛口後面, 要在牆之前畫
+					one.slot = k + 1
+			elif one.depth >= Life.FRONT[id] and building_rect(id).grow(12.0).has_point(one.pos):
+				one.slot = k + 1
+		out.append(one)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.depth < b.depth)
+	return out
 
+
+func _walkers(folk: Array, slot: int) -> void:
+	for one: Dictionary in folk:
+		if one.slot != slot:
+			continue
+		var tall: int = Life.SIZES[one.size]
+		var cell := Vector2(tall * 2 + 8, tall * 2 + 6)
+		if not one.climbing and one.on != "城牆":  # 腳下的影子
+			var half := roundf(tall * 0.27)
+			for row: Array in [[0.0, half], [1.0, half - 1.0]]:
+				scene.draw_rect(Rect2(native_to_screen(one.pos + Vector2(-row[1], row[0] - 1.0)), Vector2(row[1] * 2.0, 1.0) * hub_scale()), Color(0.05, 0.05, 0.1, 0.28))
+		_strip("hub_folk%d" % one.size, one.row * Life.FRAMES + one.frame, cell, one.pos - Vector2(cell.x / 2.0, cell.y - 3.0), one.left)
+		if one.cover != "":
+			_strip(one.cover, 0, _texture(one.cover).get_size() if _texture(one.cover) != null else Vector2.ONE, Life.COVERS[one.cover])

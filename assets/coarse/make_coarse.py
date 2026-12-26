@@ -72,24 +72,6 @@ def from_source(name, packs=PACKS):
     half = np.asarray(cc.convert(f, w // 2, h // 2, n, False, cc.palette_img()))
     return rim(half.repeat(2, 0).repeat(2, 1))
 
-def warm_to_ochre(rgb, k=0.7):
-    """RGB uint8 -> 紅~橘 (色相 -40..60 度) 往土黃推最多 28 度、鮮豔度降最多 30%; 其他顏色不動"""
-    h = np.asarray(Image.fromarray(rgb).convert('HSV')).astype(float)
-    d = h[..., 0] * 360 / 255
-    d = np.where(d > 300, d - 360, d)
-    w = np.clip(1 - np.abs(d - 10) / 50, 0, 1) * k
-    h[..., 0] = ((d + w * 28) % 360) * 255 / 360
-    h[..., 1] *= 1 - 0.3 * w
-    return np.asarray(Image.fromarray(np.round(h).astype(np.uint8), 'HSV').convert('RGB'))
-
-def forest_arch(a, backdrop):
-    """凱昀 12/15: 城門看出去要是路通到後面的森林 -> 拱門裡保留原圖的路, 路以上 (原本畫的天空、遠山) 換成背景左邊那片森林"""
-    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    cx, cy, r = 64, 91, 18.5  # 拱門: 半圓頂的圓心、半徑 (hub_gate 原生像素)
-    arch = (((xx - cx) ** 2 + (yy - cy) ** 2 <= r * r) | ((abs(xx - cx) <= r) & (yy >= cy))) & (yy < 126)
-    sky = arch & (yy < 97)  # 97 以下是原圖的路
-    a[sky] = backdrop[yy[sky] + 115, xx[sky] - 30]  # 背景 (原生) x 15..53, y 187..212: 城門左邊的樹
-
 def keep_fine(src):
     m = re.search(r'^const KEEP_FINE := \[([^\]]*)\]', src, re.M)
     return re.findall(r'"([^"]+)"', m[1])
@@ -116,16 +98,6 @@ if __name__ == '__main__':
         b = rim(coarse(a))[:h, :w]
         Image.fromarray(b, 'RGBA').save(OUT + sid + '.png')
         n += 1
-    # 凱昀 12/15: 王城一覽 (assets/town_hub) 太紅、跟遊戲本體不搭 -> 紅橘往土黃推、紅的鮮豔度降低 (挑「輕」的); 像素維持原本的細 (粗了太糊)
-    os.makedirs(OUT + 'town_hub', exist_ok=True)
-    for f in sorted(os.listdir(ROOT + 'assets/town_hub')):
-        if f.endswith('.png'):
-            a = np.asarray(Image.open(ROOT + 'assets/town_hub/' + f).convert('RGBA'))
-            b = np.dstack([warm_to_ochre(a[..., :3]), a[..., 3]])
-            if f == 'hub_gate.png':
-                forest_arch(b, np.asarray(Image.open(OUT + 'town_hub/hub_backdrop.png').convert('RGBA')))
-            Image.fromarray(b, 'RGBA').save(OUT + 'town_hub/' + f)
-            n += 1
     # 自我檢查: 每 2×2 同色、外框留著
     t = np.zeros((4, 4, 4), np.uint8); t[:, :, :3] = 200; t[:, :, 3] = 255; t[0, 0, :3] = 10
     r = coarse(t)
@@ -133,6 +105,4 @@ if __name__ == '__main__':
     q = np.zeros((6, 6, 4), np.uint8); q[1:5, 1:5] = (20, 20, 30, 255); q[2:4, 2:4] = (200, 200, 200, 255)
     r = rim(q)
     assert tuple(r[1, 1, :3]) == RIM and (r[2, 2, :3] == 200).all()
-    t = warm_to_ochre(np.array([[[200, 40, 30], [40, 120, 200]]], np.uint8))
-    assert t[0, 0, 1] > 40 and (abs(t[0, 1].astype(int) - [40, 120, 200]) <= 3).all()  # 紅變黃、藍不動
     print('ok', n)

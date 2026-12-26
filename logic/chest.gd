@@ -16,7 +16,7 @@ static func open_near(s: Sim) -> void:
 			open(s)
 
 
-# 有湊齊條件的武器就進化一把; 沒有就隨機升級身上已有的武器或被動 (有機率一次 3 個); 都滿了給獸骨
+# 有湊齊條件的武器就進化一把; 有兩把進化過的就合成一格 (D-062 提議中); 都沒有就隨機升級身上已有的武器或被動 (有機率一次 3 個); 都滿了給獸骨
 static func open(s: Sim) -> void:
 	s.sounds.append("chest")
 	var ready: Array = s.weapons.keys().filter(func(w: String) -> bool: return Weapons.can_evolve(s, w))
@@ -27,6 +27,13 @@ static func open(s: Sim) -> void:
 		s.quake = maxf(s.quake, 10.0)
 		s.sounds.append("evolve")
 		s.loot.append("%s 進化成 %s" % [w, D.EVOLVED[w][0]])
+		return
+	var two := Weapons.fuse(s)
+	if two != "":
+		s.bursts.append([s.hero, 320.0, CHEST_GOLD, 0.7, "寶箱+"])
+		s.quake = maxf(s.quake, 10.0)
+		s.sounds.append("evolve")
+		s.loot.append("%s 合體成 %s" % [two, Weapons.fuse_name(two)])
 		return
 	s.quake = maxf(s.quake, 4.0)
 	var count := 3 if s.rng.randf() < D.CHEST_BIG_CHANCE else 1

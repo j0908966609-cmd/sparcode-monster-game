@@ -1,8 +1,11 @@
 extends RefCounted
-# 地圖的環境粒子: 灰燼荒原飄落的灰燼和往上竄的火星、黑潮沼澤貼地的霧和螢光。只有畫面, sim 不知道這些。
+# 地圖的環境粒子: 偶爾的一場雨、灰燼荒原飄落的灰燼和往上竄的火星、黑潮沼澤貼地的霧和螢光。只有畫面, sim 不知道這些。
 # 不存狀態: 每顆粒子的起點用編號算雜湊, 位置 = 起點 + 速度 × 時間, 再繞回一塊固定大小的世界格子 TILE 裡 (所以不用每幀生、刪)。
 # 世界鋪滿一樣的格子, 鏡頭看到哪幾格就畫哪幾格: 粒子釘在世界上, 鏡頭拉遠拉近、2 人分割畫面都不會亂跑
 # (12/15 試玩: 原本繞回「鏡頭看得到的範圍」, 範圍一變大小 (2 人拉遠、分割) 全部的粒子就一起滑動, 2P 那半邊最明顯)。
+
+const D := preload("res://data.gd")
+const Ground := preload("res://view/ground.gd")
 
 const ASH := 90  # 灰燼片
 const EMBERS := 30  # 火星
@@ -19,6 +22,64 @@ const FIREFLY_COLOR := Color(0.95, 1.0, 0.45)
 const TILE := Vector2(1300, 800)  # 一塊世界格子多大: 每格的粒子數照原本一個畫面的數量, 密度不變
 const EDGE := 60.0  # 粒子會繞小圈、霧團很寬: 看得到的範圍外多畫這麼多
 static var seen: Array[Rect2] = []  # 這一幀看得到的範圍 (世界座標, 已經加上 EDGE), 外面的點不畫
+
+
+# ---- 雨: 一局最多一個白天, 只有平原和沼澤。哪一天下由畫面自己抽, 不碰模擬的亂數 ----
+const RAINY := ["王國平原", "黑潮沼澤"]
+const DROPS := 110  # 一塊世界格子幾個落點在輪流下
+const FALL := Vector2(-90, 360)  # 從哪裡斜著掉到落點
+const FALLING := 0.36  # 一輪 (一秒) 裡掉多久, 接著是地上的水花
+const SPLASH := 0.24
+const DROP_COLOR := Color(0.80, 0.89, 1.0)
+static var rain_day := 0  # 這一局第幾天下雨 (0 = 不下)
+static var rain := 0.0  # 現在下多大 0～1 (view/night.gd 每幀算)
+static var spots := PackedVector2Array()  # 固定的落點 (每個輪流四個地方): 水不水只查一次
+static var turns := PackedFloat32Array()
+
+
+static func roll() -> void:  # 新的一局
+	var dice := RandomNumberGenerator.new()
+	dice.randomize()
+	rain_day = dice.randi_range(2, D.NIGHTS_TO_WIN) if dice.randf() < 0.5 else 0
+
+
+# 晨霧散了才下, 太陽下山前停
+static func rain_at(map: String, day: int, night: bool, clock: float) -> float:
+	if night or day != rain_day or not map in RAINY:
+		return 0.0
+	return smoothstep(10.0, 16.0, D.DAY_LEN - clock) * smoothstep(24.0, 32.0, clock)
+
+
+# 雨絲 (splash = false) 或地上一格一格的小水花。落在水裡的都不畫: 水面不能動。calm: 設定「減少閃光」, 少一半、淡一半
+static func drops(g: CanvasItem, now: float, views: Array[Rect2], splash: bool, calm: bool) -> void:
+	if rain <= 0.0:
+		return
+	if spots.is_empty():
+		for i in DROPS:
+			turns.append(rnd(i, 51))
+			for k in 4:
+				spots.append((Vector2(rnd(i, 52 + k), rnd(i, 62 + k)) * TILE / PX).floor() * PX)
+	var a := rain * (0.5 if calm else 1.0)
+	for t in tiles(views):
+		var corner := Vector2(t) * TILE
+		for i in range(0, DROPS, 2 if splash or calm else 1):
+			var turn := now + turns[i]
+			var u := fposmod(turn, 1.0)
+			if u >= FALLING + SPLASH or splash != (u >= FALLING):
+				continue
+			var at := corner + spots[i * 4 + int(turn) % 4]
+			var up := Vector2.ZERO if splash else ((1.0 - u / FALLING) * FALL / PX).round() * PX
+			if not views.any(func(v: Rect2) -> bool: return v.has_point(at - up)) or Ground.in_water(at, 6.0):
+				continue
+			if splash:
+				var wide: float = [0.0, 4.0, 6.0][mini(2, int((u - FALLING) / SPLASH * 3.0))]  # 三格: 一點 → 往兩邊跳起來 → 落下散掉
+				var color := Color(DROP_COLOR, a * (0.95 - wide * 0.08))
+				g.draw_rect(Rect2(at + Vector2(-wide, -4.0 if wide == 4.0 else 0.0), Vector2(PX, PX)), color)
+				if wide > 0.0:
+					g.draw_rect(Rect2(at + Vector2(wide, -4.0 if wide == 4.0 else 0.0), Vector2(PX, PX)), color)
+			else:
+				for k in 3:
+					g.draw_rect(Rect2(at - up + Vector2(k * PX, -k * 8.0), Vector2(PX, 8.0)), Color(DROP_COLOR, a * (0.55 - k * 0.13)))
 
 
 static func rnd(i: int, k: int) -> float:
@@ -67,7 +128,7 @@ static func draw(g: CanvasItem, map: String, now: float, views: Array[Rect2], ni
 				swamp(g, now, area, 1.0, night, lit)
 			"王國平原":
 				if lit < 0.0:
-					motes(g, now, area, 1.0, night)
+					motes(g, now, area, 1.0, maxf(night, rain))  # 沒太陽就沒有
 				fireflies(g, now, area, 1.0, night, lit)
 
 
@@ -122,7 +183,7 @@ static func motes(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 
 
 # 夜色上面那一層 (game.gd 的 sparks): 用世界的座標轉換畫, 位置和世界裡那一份完全一樣。
-# 2 人分割畫面時夜色左右各算各的, 這一層先不畫 (火星和螢光還在, 只是晚上比較暗)
+# 2 人分割畫面時左右各一個鏡頭, 改由 view/fx.gd 的 draw_glow 畫
 static func over_night(g: Node2D, dark: float) -> void:
 	if not g.started or g.town.visible or g.split.active() or dark <= 0.02:
 		return

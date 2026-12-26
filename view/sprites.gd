@@ -29,6 +29,14 @@ const SHEETS := {
 	"wagon5": "res://assets/beast/wagon_lv5.png",
 	# V2 像素素材 (art_drafts/codex_v2_2026-12-11, 來源見 docs/素材來源.md): 一張圖一個角色, 動畫格橫排, 原尺寸畫 (scale 1)
 	"v2_hero_hunter": "res://assets/v2/hero_hunter.png",
+	"v2_hero_hunter_gather": "res://assets/v2/hero_hunter_gather.png",
+	"v2_hero_warrior_gather": "res://assets/v2/hero_warrior_gather.png",
+	"v2_hero_warlock_gather": "res://assets/v2/hero_warlock_gather.png",
+	"v2_hero_engineer_gather": "res://assets/v2/hero_engineer_gather.png",
+	"v2_fx_wood_chips": "res://assets/v2/fx_wood_chips.png",
+	"v2_fx_stone_chips": "res://assets/v2/fx_stone_chips.png",
+	"v2_tree_pine_fall": "res://assets/v2/tree_pine_fall.png",
+	"v2_stone_node_break": "res://assets/v2/stone_node_break.png",
 	"v2_hero_warrior": "res://assets/v2/hero_warrior.png",
 	"v2_hero_warlock": "res://assets/v2/hero_warlock.png",
 	"v2_hero_engineer": "res://assets/v2/hero_engineer.png",
@@ -152,8 +160,9 @@ const SHEETS := {
 	"v2_corrupt_bush": "res://assets/v2/corrupt_bush.png",
 	"v2_corrupt_crystal": "res://assets/v2/corrupt_crystal.png",
 	"v2_corrupt_totem": "res://assets/v2/corrupt_totem.png",
+	"bet_totem": "res://assets/v2/corrupt_totem.png",  # D-056 提議中: 加碼的圖騰, 原圖放大 2 倍 (一格剛好 2×2), 不粗化
 	"v2_stump": "res://assets/v2/stump.png",
-	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (assets/v2/make_stumps.py)
+	"v2_stump_tree_pine": "res://assets/v2/stump_tree_pine.png",  # 凱昀 12/15: 每種樹自己的樹樁 (Codex 生成)
 	"v2_stump_tree_tall": "res://assets/v2/stump_tree_tall.png",
 	"v2_stump_tree_s": "res://assets/v2/stump_tree_s.png",
 	"v2_stump_tree_m": "res://assets/v2/stump_tree_m.png",
@@ -193,6 +202,7 @@ const SHEETS := {
 	"v2_lantern_post": "res://assets/v2/lantern_post.png",
 	"v2_ore_node": "res://assets/v2/ore_node.png",
 	"v2_torch_stand": "res://assets/v2/torch_stand.png",
+	"torch": "res://assets/voxel/torch.png",  # 2.5D 停車時插的火把, 6 格火焰 (assets/voxel/make_torch.py)
 	"v2_tree_l": "res://assets/v2/tree_l.png",
 	"v2_tree_round": "res://assets/v2/tree_round.png",
 	"v2_shrine": "res://assets/v2/shrine.png",
@@ -335,6 +345,23 @@ const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
 	"工兵": {"sheet": "v2_hero_engineer", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
 }
 
+# 採集時的樣子 (Codex 生成, assets/v2/make_gather.py): 前 6 格砍樹、後 6 格挖石頭
+const HERO_GATHER := {
+	"獵人": {"sheet": "v2_hero_hunter_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"鬥士": {"sheet": "v2_hero_warrior_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"術士": {"sheet": "v2_hero_warlock_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+	"工兵": {"sheet": "v2_hero_engineer_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+}
+const CHIPS := {
+	"樹": {"sheet": "v2_fx_wood_chips", "frame": Vector2i(16, 16), "frames": 6, "scale": 2},
+	"石": {"sheet": "v2_fx_stone_chips", "frame": Vector2i(16, 16), "frames": 6, "scale": 2},
+}
+# 樹倒下、石頭碎掉 (位置和原本那張圖一樣): 原本的圖 -> 動畫。只有松樹和大石頭有, 其他的樹直接變樹樁
+const FELL := {
+	"v2_tree_pine": {"sheet": "v2_tree_pine_fall", "frame": Vector2i(96, 112), "frames": 8, "scale": 1, "offset": Vector2(0, -38)},
+	"v2_stone_node": {"sheet": "v2_stone_node_break", "frame": Vector2i(80, 64), "frames": 8, "scale": 1, "offset": Vector2(0, -12)},
+}
+
 const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96、128)
 	"爬行者": {"sheet": "v2_enemy_crawler", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"重甲": {"sheet": "v2_enemy_armored", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},
@@ -381,6 +408,11 @@ const PEOPLE := {  # V2 人物: 8 格走路 (12/15 八格版), 每格 32×48; �
 
 # D-029 提議中: 野外的破屋 (V2 一張圖; 底對齊在人站的位置下面)。圖不見時才用下面的 Tiny Town 格子拼
 const RUIN_V2 := {"sheet": "v2_ruin_hut", "frame": Vector2i(112, 96), "scale": 1, "offset": Vector2(0, -24)}
+# D-058 提議中: 可以用的神龕和破石像 (和野外擺設同一張圖, 腳下多一圈才分得出來)
+const ODD_SITES := {
+	"神龕": {"sheet": "v2_shrine", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -24)},
+	"破石像": {"sheet": "v2_statue_broken", "frame": Vector2i(32, 48), "scale": 1, "offset": Vector2(0, -24)},
+}
 # 舊的拼法 (Tiny Town 的屋頂只剩一半、牆上破洞, 整間調暗) [格子, 相對位置]
 const RUIN := [
 	[Vector2i(1, 6), Vector2(-24, 0)],  # 木牆
@@ -626,6 +658,14 @@ const RESOURCE_ICONS := {
 	"石頭": {"sheet": "v2_icon_stone", "frame": Vector2i(16, 16), "scale": 1},
 	"獸骨": {"sheet": "v2_icon_bone", "frame": Vector2i(16, 16), "scale": 1},
 }
+# 遠征路線圖上每一站的圖 (頭目用 ENEMIES 裡這局的那一隻)
+const ROUTE := {
+	"採集地": {"sheet": "v2_signpost", "frame": Vector2i(32, 48), "scale": 1},
+	"森林": {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1},
+	"山谷": {"sheet": "v2_ore_node", "frame": Vector2i(48, 40), "scale": 1},
+	"獵場": {"sheet": "v2_enemy_armored", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},
+	"遺跡": {"sheet": "v2_chest", "frame": Vector2i(32, 32), "scale": 1},
+}
 const DECOR_GAP := 220.0
 const DECOR_CHANCE := 16  # 每格有幾 % 放東西 (原本 30, 還有紅蘑菇: 太密, 而且紅色和怪、道具搶)
 
@@ -657,16 +697,16 @@ const ITEMS := {
 }
 
 # 可以砍的樹: 每張地圖幾種, 照位置挑一種 (view/items.gd)。腳都對齊在樹的位置下面一點
-# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (寬和樹一樣, 樹幹在同一個 x; 大樹粗、小樹細)
+# 森林的樹砍倒後的樹樁: 樹的圖 -> 它自己的樹樁 (Codex 畫的, 切面在圖中間; 腐化樹的樹幹偏左, 所以往左移)
 const STUMPS := {
-	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(64, 11), "scale": 1},
-	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(64, 14), "scale": 1},
-	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(64, 16), "scale": 1},
-	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(112, 28), "scale": 1},
-	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(144, 44), "scale": 1},
-	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(112, 36), "scale": 1},
-	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(80, 23), "scale": 1},
-	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(64, 22), "scale": 1},
+	"v2_tree_pine": {"sheet": "v2_stump_tree_pine", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_tall": {"sheet": "v2_stump_tree_tall", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_s": {"sheet": "v2_stump_tree_s", "frame": Vector2i(24, 20), "scale": 1},
+	"v2_tree_m": {"sheet": "v2_stump_tree_m", "frame": Vector2i(64, 40), "scale": 1},
+	"v2_tree_l": {"sheet": "v2_stump_tree_l", "frame": Vector2i(96, 56), "scale": 1},
+	"v2_tree_round": {"sheet": "v2_stump_tree_round", "frame": Vector2i(80, 48), "scale": 1},
+	"v2_tree_dead": {"sheet": "v2_stump_tree_dead", "frame": Vector2i(56, 36), "scale": 1},
+	"v2_corrupt_tree": {"sheet": "v2_stump_corrupt_tree", "frame": Vector2i(48, 32), "scale": 1, "offset": Vector2(-16, 0)},
 }
 const TREES := {
 	"王國平原": [{"sheet": "v2_tree_pine", "frame": Vector2i(64, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_tall", "frame": Vector2i(64, 96), "scale": 1, "offset": Vector2(0, -30)}, {"sheet": "v2_tree_s", "frame": Vector2i(64, 80), "scale": 1, "offset": Vector2(0, -22)}, {"sheet": "v2_tree_m", "frame": Vector2i(112, 112), "scale": 1, "offset": Vector2(0, -38)}, {"sheet": "v2_tree_l", "frame": Vector2i(144, 128), "scale": 1, "offset": Vector2(0, -46)}, {"sheet": "v2_tree_round", "frame": Vector2i(112, 128), "scale": 1, "offset": Vector2(0, -46)}],
@@ -712,6 +752,7 @@ const PICKUPS := {
 	"震波": {"sheet": "v2_pickup_shockwave", "frame": Vector2i(16, 16), "scale": 2},
 	"沙漏": {"sheet": "v2_pickup_hourglass", "frame": Vector2i(16, 16), "scale": 2},
 }
+const BET_TOTEM := {"圖騰": {"sheet": "bet_totem", "frame": Vector2i(16, 32), "scale": 2}}
 const NUTRIENT_PACK := {"sheet": "v2_icon_nutrient_pack", "frame": Vector2i(16, 16), "scale": 1}  # 介面上的養分包
 
 # 武器的小圖示 (V2 32×32): 名字 -> 檔名; 進化後的圖示是 檔名_evo。介面上的圖示表在 view/ui.gd
@@ -934,7 +975,7 @@ static func dims(img: Dictionary, scale := 0) -> Vector2:
 static func region(img: Dictionary, f := 0) -> Rect2:
 	if img.has("frame"):
 		var size := Vector2(img.frame)
-		return Rect2(Vector2(size.x * posmod(f, int(img.get("frames", 1))), 0.0), size)
+		return Rect2(Vector2(size.x * posmod(f + int(img.get("f", 0)), int(img.get("frames", 1))), 0.0), size)
 	return Rect2(Vector2(img.cell) * CELL, Vector2(CELL, CELL))
 
 
@@ -957,15 +998,17 @@ const SHADOW := Color(0.05, 0.07, 0.18, 0.45)
 
 
 static var alphas := {}  # 每張圖的剪影 (只看透明度)
+static var back := false  # 2.5D: 小草的影子也往右上倒, 和 view/stage.gd 的太陽同方向
+const SUN_BACK := Vector2(0.6, -0.36)
 static var shadows := {}  # 算好的像素影子: "圖_第幾格_翻不翻" -> [圖, 左上角離腳底多遠]
 
 
 static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0, deep := 1.0) -> void:
 	if img.is_empty() or baked(img) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
 		return
-	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), int(overhead)]
+	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), 2 if back else int(overhead)]
 	if not shadows.has(key):
-		shadows[key] = (overhead_of if overhead else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
+		shadows[key] = (overhead_of if overhead and not back else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
 	var s: Array = shadows[key]
 	var size := dims(img)
 	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
@@ -982,14 +1025,16 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 		if range(w).any(func(x: int) -> bool: return src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5):
 			foot = y
 			break
-	var out_w := w + ceili(SUN.x * foot) + 1
-	var out_h := ceili(SUN.y * foot) + 1
+	var sun := SUN_BACK if back else SUN
+	var out_w := w + ceili(sun.x * foot) + 1
+	var out_h := ceili(absf(sun.y) * foot) + 1
+	var top := out_h - 1 if sun.y < 0.0 else 0  # 影子往上倒: 腳底在圖的最下面一排
 	var hit := PackedByteArray()
 	hit.resize(out_w * out_h)
 	for y in h:
 		var up := maxi(foot - y, 0)
-		var dy := roundi(SUN.y * up)
-		var dx := roundi(SUN.x * up)
+		var dy := clampi(top + roundi(sun.y * up), 0, out_h - 1)
+		var dx := roundi(sun.x * up)
 		for x in w:
 			if src.get_pixel(int(rect.position.x) + x, int(rect.position.y) + y).a > 0.5:
 				var sx := w - 1 - x if flip else x
@@ -1005,7 +1050,7 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 				if q.x < 0 or q.y < 0 or q.x >= out_w or q.y >= out_h or hit[q.y * out_w + q.x] == 0:
 					edge = true
 			out.set_pixel(x, y, Color.WHITE)
-	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - (h - 2))]  # 粗的圖影子也一樣粗
+	return [crisp(ImageTexture.create_from_image(chunky(out) if big_px else out)), Vector2(0.0, foot - (h - 2) - top)]  # 粗的圖影子也一樣粗
 
 
 # 凱昀 12/12: 太陽也可以在正上方 -> 影子在東西正下方: 整個剪影上下壓扁成 OVERHEAD 倍, 上下顛倒往腳底下面倒,

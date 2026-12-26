@@ -5,19 +5,25 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
+const Deck := preload("res://logic/deck.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Draw := preload("res://view/draw.gd")
 const Enemies := preload("res://logic/enemies.gd")
+const Climb := preload("res://logic/climb.gd")
+const Wade := preload("res://view/wade.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
 const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
 const FACING := &"facing"  # 記在怪身上: 現在朝左 (true) 還是朝右 (只有畫面用)
 const TURN_GAP := 8.0  # 目標要偏到另一邊這麼遠才轉身: 目標剛好在正上、正下方時不會每一幀左右翻來翻去
 const SHADOW := Color(0, 0, 0, 0.25)
+const GHOST := Color(1.0, 0.35, 0.3, 0.4)
+const GHOST_ELITE := Color(1.0, 0.75, 0.3, 0.42)
 const GOLD := Color("ffd45e")
 const BOSS_RIM := Color(0.62, 0.05, 0.12)
 const ICE := Color(0.62, 0.89, 1.0, 0.6)
 const FLASH := Color(1, 1, 1, 0.5)
+const FLASH_CALM := Color(1.0, 0.85, 0.75, 0.2)  # 設定「減少閃光」: 被打到只蓋淡淡一層
 const FLASH_SHOW := 0.05  # sim 的 flash 從 0.1 秒倒數; 只有前半段畫白 (閃一下就好)
 
 # 每種怪走路的樣子: hop 跳多高 (乘上放大倍數), pace 步伐快慢, sway 左右扭多少
@@ -33,6 +39,15 @@ const MOVES := {
 	"鑽地蟲": {"hop": 0.5, "pace": 1.0, "sway": 2.0},
 	"攻城蟲": {"hop": 0.7, "pace": 0.8, "sway": 0.0},
 }
+const WINDUP := 0.6  # 出手前幾秒開始預告
+const WINDUP_KINDS := ["攻城蟲", "深淵母巢", "酸霧女王"]  # 腳下的圈從小長到滿, 長滿就出手
+# 怪的攻擊 (酸液、丟的石頭、預告圈、快爆的蟲) 都用這一套: 亮桃紅, 外面一格深色邊, 裡面有亮芯。自己的武器和塔不要用這個顏色
+const DANGER := Color("ff2f92")
+const DANGER_EDGE := Color("3a0626")
+const DANGER_CORE := Color("ffe6f3")
+const ROUTE := DANGER  # 會傷人的路線
+const ROUTE_RIM := DANGER_EDGE
+const ROUTE_FEET := Vector2(0, 16)  # 路線畫在英雄腳底的高度: 腳踩在外面就真的撞不到
 const WALK := {"hop": 1.0, "pace": 1.0, "sway": 0.0}  # 表裡沒有的怪
 
 static var now := 0.0
@@ -74,6 +89,7 @@ static func begin(time: float) -> void:
 	npc_n = 0
 	walked = walked_now
 	walked_now = {}
+	warned.clear()
 
 
 # 這個 key 走了多遠、這一幀有沒有在走: [距離, 有沒有動]。start: 第一次看到時從哪個相位開始 (每隻錯開)
@@ -99,6 +115,8 @@ static var ovals := {}
 
 
 static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> void:
+	if ghost:
+		return
 	var r := Vector2i(roundi(rx), roundi(ry))
 	if r.x < 1 or r.y < 1:
 		return
@@ -114,6 +132,46 @@ static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> vo
 		tex = Sprites.crisp(ImageTexture.create_from_image(img))
 		ovals[r] = tex
 	g.draw_texture(tex, (at - Vector2(r)).round(), color)
+
+
+# 出手前的圈: 一格 2×2 的像素橢圓, 由外往內: 深色邊、亮芯、桃紅、中間淡。r: 橫的和直的各幾格; front: 只畫前半圈 (腳的前面)
+static var rings := {}
+static var warned: Array = []  # 這一幀畫了哪些預告圈 [位置, 幾格]: 關掉 2.5D 的夜裡在夜色上面再畫一次 (view/fx.gd 的 draw_glow)
+
+
+static func ring(g: CanvasItem, at: Vector2, r: Vector2i, front := false) -> void:
+	if r.x < 2 or r.y < 2:
+		return
+	var tex: Texture2D = rings.get(r)
+	if tex == null:
+		var img := Image.create(r.x * 2, r.y * 2, false, Image.FORMAT_RGBA8)
+		var inside := func(x: int, y: int, k: int) -> bool: return r.y > k and ((x + 0.5 - r.x) / (r.x - k)) ** 2 + ((y + 0.5 - r.y) / (r.y - k)) ** 2 <= 1.0
+		for y in r.y * 2:
+			for x in r.x * 2:
+				if inside.call(x, y, 0):
+					img.set_pixel(x, y, Color(DANGER, 0.5) if inside.call(x, y, 3) else DANGER if inside.call(x, y, 2) else DANGER_CORE if inside.call(x, y, 1) else DANGER_EDGE)
+		tex = Sprites.crisp(ImageTexture.create_from_image(img))
+		rings[r] = tex
+	var cut := Vector2(0, r.y) if front else Vector2.ZERO
+	g.draw_texture_rect_region(tex, Rect2((at / 2.0).round() * 2.0 - Vector2(r) * 2.0 + cut * 2.0, (Vector2(r) * 2.0 - cut) * 2.0), Rect2(cut, Vector2(r) * 2.0 - cut))
+
+
+# 牠快出手了嗎: 0 = 還沒, 1 = 長滿、這一刻出手 (咬車的名額滿了就停在 1 等)。照 logic/enemies.gd move() 什麼時候會倒數
+static func windup(sim: Sim, e: Sim.Enemy, goal: Vector2) -> float:
+	if not e.awake and not sim.night:
+		return 0.0
+	if e.kind == "攻城蟲" and (goal != sim.beast or e.pos.distance_to(sim.beast) >= D.SIEGE_RANGE):
+		return 0.0  # 還沒走到丟得到的地方: 倒數停著
+	return clampf(1.0 - e.cd / WINDUP, 0.0, 1.0)
+
+
+static func windup_ring(g: Game, feet: Vector2, size: float, k: float) -> void:
+	var r := Vector2i((Vector2(size * 1.2, size * 0.5) * k).round())
+	ring(g, feet, r)
+	if Draw.Stage.live != null:
+		g.stage.sheen(feet, r.x * 4.0, Color(1.0, 0.7, 0.72), r.y * 4.0)  # 夜裡圈的範圍照得和白天一樣亮
+	else:
+		warned.append([feet, r])
 
 
 # 每種怪畫的時候要查的東西, 第一次遇到時查好存起來 (每隻怪每幀都查好幾張表太花時間)
@@ -157,9 +215,11 @@ static func enemies(g: Game, seen: Rect2, later := {}) -> void:
 static func feet_y(e: Sim.Enemy) -> float:
 	var l := look(e.kind)
 	var h: float = Sprites.dims(l.img).y if Sprites.on and not l.img.is_empty() else l.size * 2.0
-	return e.pos.y + h * (D.ELITE_SIZE if e.elite else 1.0) * 0.5
+	return e.pos.y + h * (D.ELITE_SIZE if e.elite else 1.0) * 0.5 + (FLY_HIGH if e.kind == "飛蝠" and Draw.Stage.live != null else 0.0)  # 飛蝠在 3D 裡站在哪, 排前後就照哪裡, 光才不會照錯東西
 
 
+const FLY_HIGH := 28.0  # 2.5D: 飛蝠的影子照再高這麼多算
+static var ghost := false  # 2.5D: 怪被猛獁擋住時只畫淡淡的影子 (加上閃光、血條、偷走的養分), 蓋在猛獁上面
 static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 	var sprites := Sprites.on and not Sprites.pick(Sprites.ENEMIES, "爬行者").is_empty()  # 順便確定圖載好了
 	var wide := seen.grow(40.0)  # 一般大小的怪 (含影子、血條) 超出這個範圍就整隻在畫面外
@@ -177,6 +237,88 @@ static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
 		sprite(g, e, l, size, born)
 	else:
 		blob(g, e, size, born)
+	if e.rush == Enemies.DIZZY:
+		dizzy(g, e.pos + Vector2(0, -size * 1.5))
+
+
+# 角獸王要衝的路線: 預告時從腳下往前長, 長滿就衝, 衝完才收掉。寬度就是真的會撞到人的寬度
+static func routes(g: Game) -> void:
+	for e in g.sim.enemies:
+		var far := route_now(e)
+		if far > 0.0:
+			route(g, e.rush_from + ROUTE_FEET, e.rush_dir, far, look(e.kind).size + Enemies.TOUCH)
+
+
+# 路線現在長到多遠 (0 = 沒有路線)
+static func route_now(e: Sim.Enemy) -> float:
+	if e.rush != Enemies.WINDUP and e.rush != Enemies.RUSH:
+		return 0.0
+	var k := 1.0 - e.rush_t / e.rush_warn if e.rush == Enemies.WINDUP else 1.0
+	return (e.rush_len + look(e.kind).size + Enemies.TOUCH) * k
+
+
+# 夜裡路線上每隔一段一盞紅光的位置
+static func route_lights(sim: Sim) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for e in sim.enemies:
+		var far := route_now(e)
+		var d := 60.0
+		while d < far:
+			out.append(e.rush_from + ROUTE_FEET + e.rush_dir * d)
+			d += 120.0
+	return out
+
+
+# 一條斜的路, 一排一排畫在 2×2 的格子上: 外面一格深色, 往內兩格亮邊, 中間淡淡一層
+static func route(g: Game, from: Vector2, dir: Vector2, length: float, half: float) -> void:
+	var color := ROUTE.lightened(0.15 * dark)  # 夜裡靠紅光照亮 (view/night.gd), 這裡只調亮一點
+	var layers: Array[PackedVector2Array] = []
+	for inset: float in [-2.0, 0.0, 4.0]:
+		var side := dir.orthogonal() * (half - inset)
+		var a := from + dir * inset
+		var b := from + dir * maxf(length - inset, inset)
+		layers.append(PackedVector2Array([a + side, b + side, b - side, a - side]))
+	var box := Rect2(layers[0][0], Vector2.ZERO)
+	for p in layers[0]:
+		box = box.expand(p)
+	var y := floorf(box.position.y / 2.0) * 2.0
+	while y < box.end.y:
+		var o := across(layers[0], y + 1.0)
+		var m := across(layers[1], y + 1.0)
+		var i := across(layers[2], y + 1.0)
+		if m.y <= m.x:
+			m = Vector2(o.y, o.y)
+		if i.y <= i.x:
+			i = Vector2(m.y, m.y)
+		for part: Array in [[o.x, m.x, ROUTE_RIM], [m.x, i.x, color], [i.x, i.y, Color(color, 0.25)], [i.y, m.y, color], [m.y, o.y, ROUTE_RIM]]:
+			if part[1] > part[0]:
+				g.draw_rect(Rect2(part[0], y, part[1] - part[0], 2.0), part[2])
+		y += 2.0
+
+
+# 這一排在四邊形裡面從哪到哪 (對齊 2 單位的格子); 沒碰到就是空的
+static func across(quad: PackedVector2Array, y: float) -> Vector2:
+	var x0 := INF
+	var x1 := -INF
+	for n in 4:
+		var a := quad[n]
+		var b := quad[(n + 1) % 4]
+		if (a.y <= y) != (b.y <= y):
+			var x := lerpf(a.x, b.x, (y - a.y) / (b.y - a.y))
+			x0 = minf(x0, x)
+			x1 = maxf(x1, x)
+	return Vector2(roundf(x0 / 2.0), roundf(x1 / 2.0)) * 2.0 if x1 > x0 else Vector2.ZERO
+
+
+# 撞暈: 頭上三顆小星星慢慢繞
+static func dizzy(g: Game, at: Vector2) -> void:
+	for i in 3:
+		var a := now * 4.0 + TAU * i / 3.0
+		var p := ((at + Vector2(cos(a) * 26.0, sin(a) * 8.0)) / 2.0).round() * 2.0
+		for r: Rect2 in [Rect2(-6, -2, 12, 4), Rect2(-2, -6, 4, 12)]:
+			g.draw_rect(Rect2(p + r.position, r.size).grow(2.0), ROUTE_RIM)
+		for r: Rect2 in [Rect2(-6, -2, 12, 4), Rect2(-2, -6, 4, 12)]:
+			g.draw_rect(Rect2(p + r.position, r.size), GOLD)
 
 
 # 鑽地蟲在地下時的土堆; 一邊走一邊抖
@@ -190,12 +332,17 @@ static func mound(g: Game, p: Vector2, size: float, alpha: float) -> void:
 # 牠現在往哪裡去, 圖就朝哪邊。和 logic/enemies.gd move() 同一套規則 (那邊改了這裡要跟著改):
 # 夜晚「會追的種類」英雄夠近才追 (飛蝠看得比較遠), 白天醒著的怪不分種類打比較近的那個; 倒下的人不追; 偷到養分的竊食蟲往反方向逃
 static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
+	if e.climb >= Climb.STAIRS:  # 在樓梯上、車上: 朝車上離牠最近的人
+		var foe := Climb.prey(Climb.riders(sim), e.pos + Deck.FEET - sim.beast)
+		return sim.beast if foe.is_empty() else sim.beast + foe[1] - Deck.FEET
 	var who := sim.chaser(e) if sim.party() > 1 else 0  # 多人: 牠追的是哪一位, 就朝那一位
 	var chased: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
 	var p := e.pos
 	if e.kind == "竊食蟲" and e.loot > 0:
 		return p + (p - chased)
-	if (sim.down if who == 0 else sim.mates[who - 1].down) > 0.0:
+	if e.rush > 0:  # 預告、衝、撞暈時一直朝著衝的方向
+		return p + e.rush_dir * 100.0
+	if (sim.down if who == 0 else sim.mates[who - 1].down) > 0.0 or Deck.out_of_reach(sim, chased, e.kind):
 		return sim.beast
 	var far := p.distance_to(chased)
 	if sim.night:
@@ -231,12 +378,13 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var w := pw
 	var h := px
 	var show := 1.0
-	var still := e.freeze > 0.0
+	var still := e.freeze > 0.0 or e.dizzy > 0.0
 	var step: float = walked_by(e.get_instance_id(), p, born * 97.0)[0] * 0.22 * l.pace
 	var lift := absf(sin(step)) * l.hop * scale  # 離地多高
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
 		h = px * (1.0 + 0.04 * sin(now * 2.5 + born * 9.0))
+	var wind := windup(sim, e, goal) if kind in WINDUP_KINDS else 0.0
 	match kind:
 		"爬行者":  # 最常見的放最前面
 			feet.x += sin(step * 2.3) * l.sway
@@ -277,17 +425,18 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 				h = px * (1.0 - 0.06 * maxf(0.0, cos(step * 2.0)))  # 落地時壓一下
 		"竊食蟲":
 			feet.x += sin(step * (2.0 if e.loot > 0 else 1.0)) * l.sway
-		"爆囊蟲":  # 鼓鼓的囊一脹一縮; 血越少脹得越快、越綠 (快爆了)
+		"爆囊蟲":  # 鼓鼓的囊一脹一縮; 血越少脹得越快, 腳下越紅 (快爆了)
 			var hurt := 1.0 - e.hp / e.max_hp
 			if not still:
 				var pump := sin(now * (3.0 + 9.0 * hurt) + born * 5.0) * (0.05 + 0.07 * hurt)
 				w = pw * (1.0 + pump)
 				h = px * (1.0 + pump)
-			oval(g, feet, size * (1.4 + 0.5 * hurt), size * 0.6, Color(0.6, 0.95, 0.3, 0.1 + 0.2 * hurt))
+			oval(g, feet, size * (1.4 + 0.5 * hurt), size * 0.6, Color(DANGER, 0.12 + 0.28 * hurt))
 		"攻城蟲":
 			if e.cd > D.SIEGE_EVERY - 0.2 and not still:  # 剛丟出石頭: 往後一縮
 				w = pw * 1.12
 				h = px * 0.88
+			feet.x += ceilf(wind * 2.0) * (2.0 if flip else -2.0)  # 快丟了: 整隻往後退 2 格像素
 		_:
 			if boss and not still:
 				var breath := sin(now * 2.2) * 0.03  # 頭目: 慢慢地呼吸
@@ -295,8 +444,16 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 				h = px * (1.0 + breath)
 				lift *= 0.6
 				oval(g, feet, size * 2.1, size * 0.8, Color(0.8, 0.05, 0.1, 0.3 + 0.12 * sin(now * 3.0)))  # 腳下一圈暗紅
+	if wind > 0.0:
+		windup_ring(g, p + Vector2(0, px * 0.5), size, wind)
 	if still:
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
+	var high := 0.0  # 樓梯、甲板離地多高 (2.5D 的影子)
+	if e.climb >= Climb.STAIRS:
+		var up := Deck.rise(sim, p + Deck.FEET - sim.beast)
+		high = Draw.Stage.Actor.DECK * up
+		if e.climb == Climb.FALL:  # 被踢下去: 先彈起來一點再掉下去
+			lift = 18.0 * sin(PI * clampf(up * 2.0, 0.0, 1.0))
 	var age := now - born
 	var tint := Color.WHITE
 	var beat: float = img.get("frames", 4) / 4.0  # 12/15 八格版: 一輪走路走一樣遠、拍翅一樣快, 格數多一倍就換得快一倍
@@ -312,29 +469,63 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 			show = t * (2.0 - t)
 			lift = 0.0
 			oval(g, feet, size * (0.8 + t), size * (0.3 + 0.3 * t), Color(0.42, 0.32, 0.2, 0.5 * (1.0 - t)))
-	oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
+	var under := 0.0 if ghost or kind == "飛蝠" else Wade.sink(g, e.get_instance_id(), feet, minf(Wade.HERO, px * 0.32), now, frame_dt)
+	if under > 0.0:  # 踩在水裡: 只畫水面以上
+		lift = 0.0
+		show = minf(show, 1.0 - under / h)
+	if ghost:
+		pass
+	elif Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
+		var fly := kind == "飛蝠"  # 飛蝠: 圖不動 (打得到的位置就在圖上), 只有影子照飛得更高算, 離身體遠一點才看得出在飛
+		if not fly and under <= 0.0:
+			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
+		g.stage.cast_img(img, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, h * show), flip, f, lift + high + (FLY_HIGH if fly else 0.0), false, false, false, 0.0, show)
+	elif under <= 0.0:
+		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
-	if e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
+	if ghost:
+		pass
+	elif e.elite:  # 精英: 腳下一圈金光, 沿著外形描金邊
 		oval(g, p + Vector2(0, px * 0.44), size * 1.5, size * 0.55, Color(1.0, 0.83, 0.37, 0.25))
 		rim(g, img, feet, w, h, flip, GOLD, 4.0, show, f)
 	elif boss:  # 頭目: 暗紅的邊
 		rim(g, img, feet, w, h, flip, BOSS_RIM, 4.0, show, f)
-	stamp(g, img, feet, w, h, flip, tint, false, show, f)
-	if e.flash > FLASH_SHOW:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
+	if ghost:
+		tint = GHOST_ELITE if e.elite else GHOST
+		tint.a *= 1.0 + 0.7 * dark  # 夜色會蓋在上面: 濃一點才看得到
+	stamp(g, img, feet, w, h, flip, tint, ghost, show, f)
+	var calm: bool = g.settings.calm
+	if e.flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
 		stamp(g, img, feet, w, h, flip, FLASH, true, show, f)
-	elif e.slow > 0.0 or still:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
+	elif e.slow > 0.0 or e.freeze > 0.0:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
 		stamp(g, img, feet, w, h, flip, ICE, true, show, f)
 	elif kind == "自爆蟲":
-		var near := p.distance_to(goal)
-		if near < 170.0 and fmod(now * (4.0 + (170.0 - near) * 0.07), 1.0) < 0.5:  # 快爆了: 越近閃越快
-			stamp(g, img, feet, w, h, flip, Color(1.0, 0.9, 0.5, 0.75), true, show, f)
+		stamp(g, img, feet, w, h, flip, Color(DANGER.lightened(0.25), 0.75 * fuse(sim, p, goal, l.size)), true, show, f)  # 快爆了: 越近越亮, 不閃
+	elif calm and e.flash > 0.0:  # 減少閃光: 排在最後, 才不會和冰、自爆蟲的亮光換來換去
+		stamp(g, img, feet, w, h, flip, FLASH_CALM, true, show, f)
+	if under > 0.0:
+		Wade.line(g, feet, size * 1.6)
+	if e.dizzy > 0.0 and not ghost:  # 暈了: 頭上三顆小星星慢慢繞
+		for i in 3:
+			var turn := now * 5.0 + TAU * i / 3.0
+			var at := (feet + Vector2(cos(turn) * 14.0, -h - 4.0 + sin(turn) * 4.0)).snapped(Vector2(2, 2))
+			g.draw_rect(Rect2(at - Vector2(2, 0), Vector2(6, 2)), GOLD)
+			g.draw_rect(Rect2(at - Vector2(0, 2), Vector2(2, 6)), GOLD)
+			if Draw.Stage.live != null and dark > 0.0:  # 夜裡也看得清楚
+				g.stage.shine(Rect2(at - Vector2(2, 2), Vector2(6, 6)))
 	if kind == "竊食蟲" and e.loot > 0:  # 偷到養分: 背上一顆發亮的養分, 追上去打死就掉回來
 		var bag := feet + Vector2(0, -h - 8.0 + sin(now * 10.0) * 2.0)
-		g.draw_circle(bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
-		g.draw_circle(bag, 6.0, Color("5dffa0"))
-		g.draw_circle(bag + Vector2(-2, -2), 2.0, Color.WHITE)
+		g.fx.dot(g, bag, 11.0, Color(0.55, 1.0, 0.6, 0.3))
+		g.fx.dot(g, bag, 6.0, Color("5dffa0"))
+		g.fx.px(g, bag + Vector2(-2, -2), 4.0, Color.WHITE)
 	if e.hp < e.max_hp and e.elite:  # 只有精英有血條 (原本重甲也有: 後期一群重甲, 滿畫面都是血條)
 		Draw.bar(g, p + Vector2(0, -px / 2.0 - 12), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
+
+
+# 自爆蟲多快要爆了: 0 = 還遠, 1 = 到了會爆的距離。打車時量到車身邊緣 (和 logic/enemies.gd move() 同一個距離)
+static func fuse(sim: Sim, p: Vector2, goal: Vector2, size: float) -> float:
+	var near := p.distance_to(Enemies.bite_aim(sim, p, size) if goal == sim.beast else goal)
+	return clampf(inverse_lerp(170.0, size + 30.0, near), 0.0, 1.0)
 
 
 # 沿著外形描一圈邊: 把剪影往八個方向各移 thick 畫一次, 圖再畫在上面
@@ -358,10 +549,12 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	if e.slow > 0.0 or e.freeze > 0.0:
 		color = color.lerp(Color("9fe3ff"), 0.6)  # 被寒霜減速
 	if e.flash > FLASH_SHOW:
-		color = color.lerp(Color.WHITE, 0.6)
+		color = color.lerp(Color.WHITE, 0.2 if g.settings.calm else 0.6)
 	var age := now - born
 	color.a = clampf(age / RISE, 0.0, 1.0)  # 剛出現: 淡入
 	oval(g, p + Vector2(0, size), size, size * 0.35, Color(0, 0, 0, 0.25 * color.a))
+	if kind in WINDUP_KINDS:
+		windup_ring(g, p + Vector2(0, size), size, windup(g.sim, e, heading(g.sim, e, look(kind).chase)))
 	if e.freeze <= 0.0:
 		p.y -= (10.0 + sin(now * 5.0 + born * 7.0) * 4.0) if kind == "飛蝠" else absf(sin(p.x * 0.2 + p.y * 0.13)) * 3.0
 	if kind == D.BOSS or kind == D.BOSS_MINION:  # 頭上的角
@@ -383,6 +576,10 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 		Draw.bar(g, e.pos + Vector2(0, -size - 10), size * 2, e.hp / e.max_hp, Color("ff6a6a"))
 
 
+const JUMP_ARC := 22.0  # 跳下車時往上彈多高
+const HERO_RIM := Color("1a1420")  # 英雄外面一格深色的邊: 衣服是棕色的, 站在草叢、泥土路上會看不到自己在哪
+
+
 # 英雄的身體和影子 (血條和武器由 view/draw.gd 接著畫)。走路時一步一跳、左右晃; 站著時慢慢呼吸; 面向移動的方向; 被打到染紅
 static func hero(g: Game) -> void:
 	var sim := g.sim
@@ -396,29 +593,73 @@ static func hero(g: Game) -> void:
 	hero_step[who] += moved * 0.052
 	hero_walk[who] = move_toward(hero_walk[who], 1.0 if moved > 0.01 else 0.0, frame_dt * 8.0)
 	var walk: float = hero_walk[who]
-	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk
-	oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
+	var fall := 1.0 - sim.air / D.JUMP_TIME  # 跳下車 (D-063 提議中): 0 起跳 ～ 1 落地
+	if sim.air > 0.0:
+		walk = 1.0
+		hero_step[who] = PI * 0.25  # 空中停在跨步那一格
+	var hop: float = absf(sin(hero_step[who])) * 4.0 * walk if sim.air <= 0.0 else JUMP_ARC * 4.0 * fall * (1.0 - fall)
+	var under := 0.0 if sim.air > 0.0 else Wade.sink(g, who, p + Vector2(0, 16), Wade.HERO, now, frame_dt, true)
+	if sim.air > 0.0:  # 影子先畫在要落地的地方
+		oval(g, sim.beast + sim.air_to, 6.0 + 6.0 * fall, 2.0 + 2.5 * fall, Color(0, 0, 0, 0.16))
+	elif under > 0.0:  # 踩在水裡: 沒有影子, 也不跳
+		hop = 0.0
+	elif Draw.Stage.live != null:
+		oval(g, p + Vector2(0, 16), 12.0 - hop * 0.6, 4.5 - hop * 0.2, Color(0, 0, 0, 0.16))
+	else:
+		oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
 	if sim.party() > 1:
 		feet_mark(g, p + Vector2(0, 16), who)
 	var hurt := sim.hero_hit > 0.15
-	if sim.guard > 0.0 and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
+	var calm: bool = g.settings.calm
+	if sim.guard > 0.0 and not calm and fmod(now, 0.2) < 0.1:  # 剛復活不會受傷: 一閃一閃
 		return
+	var body := Color("ff5a5a") if hurt else Color.WHITE
+	if sim.guard > 0.0 and calm:  # 減少閃光: 固定半透明
+		body.a = 0.5
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
+	var work := working(sim) if walk < 0.5 else []
+	var swing := Sprites.pick(Sprites.HERO_GATHER, sim.hero_kind) if not work.is_empty() else {}
 	if not img.is_empty():
+		if not swing.is_empty():
+			img = swing
 		var size := Sprites.dims(img)
 		var breath := sin(now * 2.6 + who) * 0.03 * (1.0 - walk)
+		var show := 1.0 - under / size.y
 		var steps: int = img.get("frames", 6) - 2  # 走路有幾格: 頭尾是站和倒地 (12/15 八格版 10 格: 走 1-8 格)
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
+		var left: bool = g.face_left
+		if not swing.is_empty():  # 站著敲東西: 揮斧頭 (前 6 格) 或十字鎬 (後 6 格); 邊走邊敲照舊走路
+			f = posmod(floori(now * 10.0), 6) + (0 if work[1] == "樹" else 6)
+			left = work[0].x < p.x
+		if Draw.Stage.live != null:
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), left, f, hop + Draw.Stage.Actor.deck(sim), true, false, false, 0.0, show)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
-		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), g.face_left, Color("ff5a5a") if hurt else Color.WHITE, false, 1.0, f)
+		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, HERO_RIM, 2.0, show, f)
+		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, body, false, show, f)
 		g.draw_set_transform(Vector2.ZERO)
+		if not swing.is_empty() and f % 6 >= 2:  # 第 2 格敲到: 碎屑從工具那頭噴出來
+			Sprites.put(g, Sprites.pick(Sprites.CHIPS, "樹" if work[1] == "樹" else "石"), p + Vector2(-26.0 if left else 26.0, 4), left, Color.WHITE, false, 0, f % 6 - 2)
+		if under > 0.0:
+			Wade.line(g, p + Vector2(0, 16), 24.0)
 		if dark > LANTERN_DARK:
-			lantern(g, p + Vector2(-12.0 if g.face_left else 12.0, 6.0 - hop), hero_step[who] * walk, (dark - LANTERN_DARK) / (1.0 - LANTERN_DARK))
+			lantern(g, p + Vector2(-12.0 if g.face_left else 12.0, 6.0 - hop + under * 0.5), hero_step[who] * walk, (dark - LANTERN_DARK) / (1.0 - LANTERN_DARK))
 	else:
 		var color: Color = Color("ff5a5a") if hurt else Draw.HERO_COLORS[sim.hero_kind]  # 佔位: 之後換英雄美術
+		color.a = body.a
 		g.draw_circle(p + Vector2(0, -hop), 15, color)
 		g.draw_circle(p + Vector2(-6 if g.face_left else 6, -4 - hop), 4, Color.WHITE)
+
+
+# 英雄正在敲什麼: [位置, "樹"／"石"／""(晶簇)], 沒有就是空的。範圍和 logic/gather.gd 一樣
+static func working(sim: Sim) -> Array:
+	for c in sim.crystals:
+		if sim.hero.distance_to(c.pos) < 46:
+			return [c.pos, c.get("kind", "")]
+	for k: Vector2i in sim.woods:
+		if sim.hero.distance_to(sim.woods[k]) < 46 and sim.cut.get(k, 1.0) > 0.0:
+			return [sim.woods[k], "樹"]
+	return []
 
 
 # 凱昀 12/15: 晚上英雄手上提一盞油燈 (光圈由 view/night.gd 的英雄燈光畫)。走路時跟著步伐輕輕晃
@@ -431,6 +672,9 @@ static func lantern(g: Game, hand: Vector2, step: float, on: float) -> void:
 	var at := (hand + Vector2(roundf(sin(step) * 1.0) * 2.0, 0.0)).snapped(Vector2(2, 2))
 	var a := clampf(on * 2.0, 0.0, 1.0)
 	var img := Sprites.pick(LANTERN_IMG, "油燈")
+	if Draw.Stage.live != null:
+		g.stage.flame(at + Vector2(0, -1), 26.0, Draw.FLAME)
+		g.stage.shine(Rect2(at + Vector2(-2, -5), Vector2(4, 6)))
 	if not img.is_empty():
 		Sprites.put(g, img, at + Vector2(0, -2), false, Color(1, 1, 1, a), false, 0, floori(now * 6.0))
 		return
@@ -451,10 +695,7 @@ static func feet_mark(g: Game, at: Vector2, who: int) -> void:
 	var color := Color(Draw.PLAYER_COLORS[who], 0.85)
 	var shape: Array = FEET_SHAPES[who]
 	if shape.is_empty():
-		g.draw_set_transform(at, 0.0, Vector2(1.0, FEET_SIZE.y / FEET_SIZE.x))
-		g.draw_arc(Vector2.ZERO, FEET_SIZE.x, 0.0, TAU, 24, color, 2.0)
-		g.draw_set_transform(Vector2.ZERO)
+		g.fx.ring(g, at, FEET_SIZE.x, color, 2.0, FEET_SIZE.y / FEET_SIZE.x)
 		return
-	var points := PackedVector2Array(shape.map(func(v: Vector2) -> Vector2: return at + v * FEET_SIZE))
-	points.append(points[0])
-	g.draw_polyline(points, color, 2.0)
+	for i in shape.size():
+		g.fx.stroke(g, at + shape[i] * FEET_SIZE, at + shape[(i + 1) % shape.size()] * FEET_SIZE, color, 2.0)

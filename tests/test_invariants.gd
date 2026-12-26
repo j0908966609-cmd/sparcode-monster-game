@@ -115,7 +115,7 @@ func broken(s: Sim, before: Array, kills_before: int, level_before: int, day_bef
 		var m: Dictionary = s.mates[i]
 		if not m.hero.is_finite() or not is_finite(m.hero_hp) or m.hero_hp > m.hero_max or m.hero_hp < -HP_FLOOR:
 			return "%dP 的位置或血量壞了 (%s)" % [i + 2, m.hero_hp]
-		if m.weapons.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS or m.carried < 0:
+		if m.weapons.size() - m.fused.size() > s.weapon_slots or m.passives.size() > D.PASSIVE_SLOTS or m.carried < 0:
 			return "%dP 的武器或被動超過格數, 或身上養分是負的" % (i + 2)
 		for w in m.weapons:
 			if m.weapons[w] < 1 or m.weapons[w] > D.WEAPON_MAX_LV:
@@ -131,7 +131,7 @@ func broken(s: Sim, before: Array, kills_before: int, level_before: int, day_bef
 	for n in s.owed:
 		if n < 0:
 			return "有人欠的升級次數是負的 %s" % [s.owed]
-	if s.weapons.size() > s.weapon_slots:  # 買了「操練」會多一格, 不能寫死 D.WEAPON_SLOTS
+	if s.weapons.size() - s.fused.size() > s.weapon_slots:  # 合體的兩把合佔一格; 買了「操練」會多一格, 不能寫死 D.WEAPON_SLOTS
 		return "武器 %d 把, 超過 %d 格" % [s.weapons.size(), s.weapon_slots]
 	for w in s.weapons:
 		if s.weapons[w] < 1 or s.weapons[w] > D.WEAPON_MAX_LV:

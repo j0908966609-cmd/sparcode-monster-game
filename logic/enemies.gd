@@ -4,9 +4,15 @@ extends RefCounted
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Hero := preload("res://logic/hero.gd")
+const Deck := preload("res://logic/deck.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Pickups := preload("res://logic/pickups.gd")
 const Trig := preload("res://logic/trig.gd")
+const Towers := preload("res://logic/towers.gd")
+const Climb := preload("res://logic/climb.gd")
+
+const TOUCH := 14.0  # 怪的身體離英雄多近算碰到
+enum {WINDUP = 1, RUSH, DIZZY}  # 角獸王的衝撞 (Enemy.rush): 停下預告、衝、撞暈
 
 
 static func is_boss(kind: String) -> bool:
@@ -60,7 +66,8 @@ static func spawn_elite(s: Sim) -> void:
 	else:
 		if s.day < 2 or s.rest > 0.0 or s.clock > D.DAY_LEN - D.ELITE_DAY_AFTER:
 			return
-		add_elite(s, kind, unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100))))
+		for i in s.here().get("elites", 1):
+			add_elite(s, kind, unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-100, 100))))
 	s.elite_done = true
 
 
@@ -83,7 +90,7 @@ static func spawn(s: Sim, delta: float) -> void:
 		s.spawn_cd -= delta
 		if s.spawn_cd > 0.0:
 			return
-		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4)
+		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4) * s.here().get("packs", 1.0)
 		# 白天的怪一小群一小群, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
 		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - 900)
 		var at := unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH)))
@@ -168,16 +175,21 @@ static func night_events(s: Sim) -> void:
 	if passed >= D.NIGHT_LEN / 3.0 and not s.events_done.has("包圍"):
 		s.events_done.append("包圍")
 		var count: int = D.RING_BASE + D.RING_GROWTH * s.day
+		count += roundi(count * D.BET_RING * s.bet)
 		var turn := s.rng.randf() * TAU
 		for i in count:  # 一圈爬行者同時從四面八方出現
 			add(s, "爬行者", unseen(s, s.beast + Trig.from_angle(turn + TAU * i / count) * D.RING_REACH))
+		for i in s.bet:  # D-056 提議中: 加碼幾級就多幾隻精英, 平均分在包圍圈上
+			add_elite(s, "重甲", unseen(s, s.beast + Trig.from_angle(turn + TAU * i / s.bet) * D.RING_REACH))
 		announce(s, "包圍！")
 	if s.day >= D.CHARGE_FROM_DAY and passed >= D.NIGHT_LEN * 2.0 / 3.0 and not s.events_done.has("衝鋒隊"):
 		s.events_done.append("衝鋒隊")
 		var count: int = D.CHARGE_BASE + D.CHARGE_GROWTH * s.day
 		var side := Trig.from_angle(s.rng.randf() * TAU)
+		var before := s.enemies.size()
 		for i in count:  # 一排衝鋒者從同一側衝過來
 			add(s, "衝鋒者", unseen(s, s.beast + side * D.RING_REACH + side.orthogonal() * (i - (count - 1) / 2.0) * 36.0))
+		s.squad = s.enemies.slice(before)
 		announce(s, "衝鋒隊！")
 
 
@@ -191,6 +203,7 @@ static func announce(s: Sim, text: String, sound := "alert") -> void:  # sound: 
 static func move(s: Sim, delta: float, bitten := 0) -> int:
 	var biting := bitten  # 這一幀已經有幾隻在咬巨獸
 	var bite := bite_body(s)  # 這一步車身不會變: 先問一次, 不用每隻怪都重新做一份清單
+	var up := Deck.out_of_reach(s, s.hero, "")  # 英雄站在戰車上
 	var muddy := not s.mud.is_empty()  # 沒有泥沼的地圖不用每隻怪都去問一次「這裡會不會陷住」
 	for e: Sim.Enemy in s.enemies.duplicate():  # 自爆蟲會在迴圈中消失
 		var kind := e.kind  # 下面要比十次種類: 先拿出來放著, 比每次都回去跟怪要快
@@ -198,10 +211,22 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 		e.flash = maxf(0.0, e.flash - delta)
 		e.slow = maxf(0.0, e.slow - delta)
 		if e.kb != Vector2.ZERO:
-			e.pos += e.kb * delta
+			if e.climb != 0:
+				Climb.shove(s, e, e.kb * delta)
+			else:
+				e.pos += e.kb * delta
 			e.kb = e.kb.move_toward(Vector2.ZERO, 1400 * delta)
 		if e.freeze > 0.0:  # 被沙漏停住: 什麼都不能做
 			e.freeze -= delta
+			continue
+		if e.rush > 0:  # 預告、衝、撞暈: 不走路也不咬人咬車
+			e.cd -= delta
+			rush(s, e, delta)
+			continue
+		if e.climb != 0:  # 正在爬樓梯、在車上: 走路和咬人在 logic/climb.gd
+			continue
+		if e.dizzy > 0.0:  # 剛被踢下樓梯
+			e.dizzy -= delta
 			continue
 		if not s.night and not e.awake:
 			if e.pos.distance_to(s.hero) < D.DAY_AGGRO or e.pos.distance_to(s.beast) < D.DAY_AGGRO:
@@ -215,6 +240,8 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 			chase = info.chase and s.down <= 0.0 and e.pos.distance_to(s.hero) < (D.FLYER_CHASE if kind == "飛蝠" else D.CHASE_RANGE)
 		else:
 			chase = s.down <= 0.0 and e.pos.distance_to(s.hero) < e.pos.distance_to(s.beast)  # 白天醒來的怪打比較近的那個 (倒下的人不追)
+		if chase and up and Deck.out_of_reach(s, s.hero, kind):
+			chase = false
 		if kind == "竊食蟲" and e.loot > 0:  # 偷到了: 往英雄的反方向逃
 			e.pos += s.hero.direction_to(e.pos) * info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * Terrain.slow_at(s, e.pos) * delta  # 逃跑時照樣會被減速、陷在泥沼裡
 			continue
@@ -243,6 +270,14 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 			e.cd -= delta
 			if e.cd <= 0.0:
 				boss_skill(s, e)
+		if kind == D.BOSS:
+			e.cd -= delta
+			if e.cd <= 0.0 or e.rush_left > 0:
+				var near := (dist if chase else e.pos.distance_to(aim)) < D.RUSH_LEN
+				var straight := chase or aim == body_point(s, e.pos, info.size, bite)  # 正在繞過馬車時先不衝
+				if near and straight and start_rush(s, e, aim):
+					continue
+				e.rush_left = 0
 		if kind == "自爆蟲" and (dist if chase else e.pos.distance_to(aim)) < info.size + 30:
 			blast(s, e)
 			continue
@@ -252,7 +287,8 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 				biting += 1
 				e.cd = D.SIEGE_EVERY
 				s.shots.append([e.pos, s.beast, "攻城蟲"])
-				s.beast_hp -= D.SIEGE_DAMAGE * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
+				Towers.spark(s, e.pos, D.FIRE_ROCK)
+				bite_beast(s, D.SIEGE_DAMAGE)
 			continue  # 站在遠處丟, 不靠近
 		var speed: float = info.speed * (e.slow_mul if e.slow > 0.0 else 1.0) * (1.0 if kind == "飛蝠" or not muddy else Terrain.slow_at(s, e.pos))  # 飛蝠用飛的, 不怕泥沼
 		if kind == "鑽地蟲" and burrowed(s, e):  # 先看是不是鑽地蟲再問: 其他的怪不用白白多呼叫一次
@@ -270,7 +306,7 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 		if kind != "飛蝠":
 			e.pos = off_cart(s, e.pos, info.size)  # 不咬馬車, 但也不踩過去
 		var hit: float = info.hit * (D.ELITE_HIT if e.elite else 1.0)
-		if target == s.hero and hit > 0.0 and dist < info.size + 14:  # 攻城蟲不咬人 (hit 0): 貼著英雄不扣血, 也不要一直播受傷的聲音、震畫面
+		if target == s.hero and hit > 0.0 and dist < info.size + TOUCH:  # 攻城蟲不咬人 (hit 0): 貼著英雄不扣血, 也不要一直播受傷的聲音、震畫面
 			Hero.hurt(s, hit * delta)
 			if e.kind == "竊食蟲" and s.carried > 0:
 				e.loot = mini(s.carried, D.THIEF_TAKE)
@@ -279,8 +315,13 @@ static func move(s: Sim, delta: float, bitten := 0) -> int:
 				s.sounds.append("steal")
 		elif target == s.beast and e.pos.distance_to(body_point(s, e.pos, info.size, bite_body(s))) < D.BEAST_BITE_GAP and biting < D.BEAST_BITERS:  # 戰車身邊擠不下那麼多張嘴; 繞馬車的路上還咬不到
 			biting += 1
-			s.beast_hp -= hit * delta * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
+			bite_beast(s, hit * delta)
 	return biting
+
+
+# 戰車被咬、被砸: 前幾晚比較輕, 白天更輕, 再扣掉護甲
+static func bite_beast(s: Sim, amount: float) -> void:
+	s.beast_hp -= amount * (minf(1.0, D.NIGHT_BITE_START + D.NIGHT_BITE_STEP * (s.day - 1)) if s.night else D.DAY_BEAST_HIT) * (1.0 - s.beast_armor)
 
 
 # 車身的每一塊 (相對巨獸位置): 這一級的戰車和車頭的馬車
@@ -355,6 +396,83 @@ static func boss_skill(s: Sim, e: Sim.Enemy) -> void:
 	s.sounds.append("ring")
 
 
+# 角獸王開始預告: 方向和長度在這裡就決定好, 之後不再瞄準。路上馬上就會碰到車就不衝 (回傳 false)
+static func start_rush(s: Sim, e: Sim.Enemy, at: Vector2) -> bool:
+	var dir := e.pos.direction_to(at)
+	var far := 0.0
+	while far < D.RUSH_LEN and not rams(s, e.pos + dir * far, D.ENEMIES[e.kind].size):
+		far += 10.0
+	if dir == Vector2.ZERO or far < D.RUSH_MIN:
+		return false
+	var half := e.hp <= e.max_hp / 2.0
+	if e.rush_left > 0:  # 連衝的第二次
+		e.rush_left -= 1
+	else:
+		e.cd = D.RUSH_EVERY
+		e.rush_left = 1 if half else 0
+	e.rush = WINDUP
+	e.rush_warn = D.RUSH_WARN_HALF if half else D.RUSH_WARN
+	e.rush_t = e.rush_warn
+	e.rush_from = e.pos
+	e.rush_dir = dir
+	e.rush_len = far
+	e.rush_gone = 0.0
+	e.rush_hit.clear()
+	s.sounds.append("vent_warn")
+	return true
+
+
+static func rush(s: Sim, e: Sim.Enemy, delta: float) -> void:
+	if e.rush != RUSH:
+		e.rush_t -= delta
+		if e.rush_t <= 0.0:
+			e.rush = RUSH if e.rush == WINDUP else 0
+		return
+	var size: float = D.ENEMIES[e.kind].size
+	e.rush_gone = minf(e.rush_len, e.rush_gone + D.RUSH_SPEED * delta)  # 照距離算, 不受減速和泥沼影響: 一定衝到畫好的地方
+	e.pos = e.rush_from + e.rush_dir * e.rush_gone
+	trample(s, e, size)
+	for i in s.mates.size():  # 多人: 路上的每個人都會被撞到, 不只牠瞄準的那位 (和 blast 一樣換進來算)
+		s.swap(i + 1)
+		trample(s, e, size)
+		s.swap(i + 1)
+	if rams(s, e.pos, size):
+		if rams(s, e.pos, size, bite_body(s)):  # 撞到馬車也會停、會暈, 但馬車不扣血 (和自爆蟲一樣)
+			s.beast_hp -= D.RUSH_WAGON * (1.0 - s.beast_armor)
+		e.pos = off_cart(s, body_point(s, e.pos, size), size)
+		e.rush = DIZZY
+		e.rush_t = D.RUSH_DIZZY
+		e.rush_left = 0
+		s.bursts.append([e.pos, 70.0, Color(0.6, 0.52, 0.42), 0.4, "震地錘"])
+		s.sounds.append("blast")
+		s.quake = maxf(s.quake, 8.0)
+	elif e.rush_gone >= e.rush_len:
+		e.rush = 0
+
+
+# 衝過去時撞到現在換進來的這位玩家: 一次衝撞每人只撞一下
+static func trample(s: Sim, e: Sim.Enemy, size: float) -> void:
+	if s.down <= 0.0 and not Deck.out_of_reach(s, s.hero, e.kind) and not e.rush_hit.has(s.actor) and e.pos.distance_to(s.hero) < size + TOUCH:
+		e.rush_hit.append(s.actor)
+		Hero.hurt(s, D.ENEMIES[e.kind].hit)
+
+
+# 半徑 size 的身體在 p 會不會撞進車身。少算半格: 本來就貼著車邊的不算撞到
+static func rams(s: Sim, p: Vector2, size: float, parts: Array[Rect2] = []) -> bool:
+	for part in parts if not parts.is_empty() else body(s):
+		if part.grow(size - 0.5).has_point(p - s.beast):
+			return true
+	return false
+
+
+# 沙漏: 頭目不會停住, 但這段時間不衝; 正在預告或衝的馬上停下 (撞暈的繼續暈)
+static func hold_rush(e: Sim.Enemy, secs: float) -> void:
+	if e.rush != DIZZY:
+		e.rush = 0
+	e.rush_left = 0
+	e.cd = maxf(e.cd, secs)
+
+
 # 鑽地蟲離巨獸還遠時在地下: 跑得快、不會被減速和擊退
 static func burrowed(s: Sim, e: Sim.Enemy) -> bool:
 	return e.kind == "鑽地蟲" and dig_gap(s, e.pos) > D.BURROW_OUT
@@ -381,8 +499,16 @@ static func apply_slow(e: Sim.Enemy, secs: float, mul: float) -> void:
 	if e.slow <= 0.0 or mul < e.slow_mul:
 		e.slow = secs
 		e.slow_mul = mul
+		e.iced = false  # 冰霜塔打到的由 logic/towers.gd 另外記
 	elif is_equal_approx(mul, e.slow_mul):
 		e.slow = maxf(e.slow, secs)
+
+
+# 打到這隻要播哪個聲音: 精英和頭目低沉、有硬殼的喀喀響、其他的軟軟一聲
+static func hit_sound(e: Sim.Enemy) -> String:
+	if e.elite or is_boss(e.kind):
+		return "hit_big"
+	return "hit_shell" if e.kind in ["重甲", "鐵殼蟲", "攻城蟲"] else "hit"
 
 
 # from: 攻擊從哪裡來, 怪會往反方向退; 不給就不退
@@ -400,7 +526,7 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 	e.hp -= amount
 	e.flash = 0.1
 	if s.hits.size() < 80:
-		s.hits.append([e.pos, amount])
+		s.hits.append([e.pos, amount, hit_sound(e)])
 	s.sounds.append("hit")
 	if from != null and from != e.pos and not is_boss(e.kind) and not e.elite and not burrowed(s, e):  # 頭目、精英、在地下的鑽地蟲不會被擊退
 		e.kb = (e.pos - from).normalized() * minf(120.0 + amount * 10.0, 420.0)
@@ -425,12 +551,12 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 			s.boss_killed = true
 			s.bursts.append([e.pos, 160.0, Color(1.0, 0.6, 0.2), 0.25, "頭目"])
 			s.quake = 12.0
-		if e.elite or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
+		if (e.elite and not e.bound) or is_boss(e.kind):  # 精英和頭目死掉留下寶箱
 			s.chests.append(e.pos)
-		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0):
+		for i in D.ENEMIES[e.kind].xp + (D.ELITE_XP if e.elite else 0) + (0 if s.night else s.here().get("xp", 0)):
 			s.gems.append(e.pos + Vector2(s.rng.randf_range(-10, 10), s.rng.randf_range(-10, 10)))
 		s.pops.append(e.pos)
-		s.deaths.append([e.pos, e.kind, e.elite])
+		s.deaths.append([e.pos, e.kind, e.elite, e.kb])
 		s.sounds.append("boss_die" if is_boss(e.kind) else "elite_die" if e.elite else "kill")
 		Pickups.drop(s, e.pos, D.PICKUP_FROM_KILL)
 		if e.pos.distance_to(s.hero) < 320:
@@ -506,3 +632,4 @@ static func blast(s: Sim, e: Sim.Enemy) -> void:
 		s.swap(i + 1)
 	if e.pos.distance_to(body_point(s, e.pos, 0.0, bite_body(s))) < D.BLAST_REACH or bite_body(s)[0].has_point(e.pos - s.beast):  # 炸到戰車 (馬車不算)
 		s.beast_hp -= D.BLAST_BEAST * (1.0 - s.beast_armor)
+		Towers.spark(s, e.pos, D.FIRE_BLAST)

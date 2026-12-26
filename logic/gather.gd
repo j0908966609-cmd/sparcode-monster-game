@@ -10,21 +10,19 @@ const Terrain := preload("res://logic/terrain.gd")
 
 static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
 	var x := from_x
-	var dense := 1.0 + D.PARTY_CRYSTALS * s.mates.size()  # 多人時長得比較密 (D-039 提議中)
+	var here := s.here()
+	var dense: float = (1.0 + D.PARTY_CRYSTALS * s.mates.size()) * here.get("crystals", 1.0)  # 多人時長得比較密 (D-039 提議中)
+	var beside: Array = here.get("beside", D.BESIDE)
 	while x < to_x:
 		x += s.rng.randf_range(90, 180) / dense
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
 		var y := s.beast.y + side * s.rng.randf_range(160, 520)  # 離路越遠越多
 		s.crystals.append({"pos": Vector2(x, y), "hp": D.CRYSTAL_HP})
 		s.grown += 1  # D-025 提議中: 照長過幾個晶簇決定旁邊要不要多一棵樹或一塊石頭 (不多抽亂數)
-		var n := s.grown
-		var tree := Vector2(x + 50, y + side * 70)
-		var rock := Vector2(x - 50, y + side * 70)
-		if n % D.TREE_EVERY == 0:
-			if not Terrain.wet(s, tree):  # 凱昀 12/15: 樹、石頭不長在河、湖上
-				s.crystals.append({"pos": tree, "hp": D.CRYSTAL_HP, "kind": "樹"})
-		elif n % D.ROCK_EVERY == 1 and not Terrain.wet(s, rock):
-			s.crystals.append({"pos": rock, "hp": D.CRYSTAL_HP, "kind": "石"})
+		var kind: String = beside[s.grown % beside.size()]
+		var at := Vector2(x + (50 if kind == "樹" else -50), y + side * 70)
+		if kind != "" and not Terrain.wet(s, at):  # 凱昀 12/15: 樹、石頭不長在河、湖上
+			s.crystals.append({"pos": at, "hp": D.CRYSTAL_HP, "kind": kind})
 
 
 # 前方持續長出養分晶簇。要長在所有人的畫面外: 英雄跑到戰車前面、多人時鏡頭拉遠, 都不能在看得到的地方冒出來
@@ -41,6 +39,8 @@ static func grow_ahead(s: Sim) -> void:
 
 # 靠近晶簇就會敲 (邊走邊敲, 不用站定); 敲碎掉養分
 static func gather(s: Sim, delta: float) -> void:
+	var here := s.here()
+	var tree_wood: int = D.TREE_WOOD + here.get("wood", 0)
 	for c in s.crystals.duplicate():
 		if s.hero.distance_to(c.pos) < 46:
 			c.hp -= 30.0 * delta
@@ -49,10 +49,10 @@ static func gather(s: Sim, delta: float) -> void:
 				var kind: String = c.get("kind", "")
 				s.sounds.append("chop" if kind == "樹" else "rock" if kind == "石" else "crack")  # 砍樹、敲石頭、敲碎晶簇各有自己的聲音
 				if c.get("kind", "") == "樹":  # D-025 提議中: 樹和石頭只給木頭、石頭 (這局結束帶回王城)
-					load_cargo(s, D.TREE_WOOD, 0)
+					load_cargo(s, tree_wood, 0)
 					continue
 				if c.get("kind", "") == "石":
-					load_cargo(s, 0, D.ROCK_STONE)
+					load_cargo(s, 0, D.ROCK_STONE + here.get("stone", 0))
 					continue
 				for i in D.CRYSTAL_XP:
 					s.gems.append(c.pos + Vector2(s.rng.randf_range(-12, 12), s.rng.randf_range(-12, 12)))
@@ -67,7 +67,7 @@ static func gather(s: Sim, delta: float) -> void:
 			s.cut[k] = s.cut.get(k, D.CRYSTAL_HP) - 30.0 * delta
 			if s.cut[k] <= 0.0:
 				s.sounds.append("chop")
-				load_cargo(s, D.TREE_WOOD, 0)
+				load_cargo(s, tree_wood, 0)
 	# 被甩在後面太遠的晶簇清掉
 	s.crystals = s.crystals.filter(func(c: Dictionary) -> bool: return c.pos.x > s.beast.x - 1500)
 
