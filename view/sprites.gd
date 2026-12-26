@@ -940,6 +940,8 @@ static func setup() -> void:
 		if pre and id.begins_with("g_"):
 			unbaked[id] = true
 		var tex: Texture2D = load(COARSE_DIR % id) if pre else load(SHEETS[id])
+		if OS.get_cmdline_user_args().has("trees=3d") and ResourceLoader.exists("res://assets/trees3d/%s.png" % id):  # 試玩版比較用: 樹和石頭換成 3D 模型拍的圖
+			tex = load("res://assets/trees3d/%s.png" % id)
 		if tex == null:
 			continue
 		if coarse(id) and not ResourceLoader.exists(COARSE_DIR % id):
