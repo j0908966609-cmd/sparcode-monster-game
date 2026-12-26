@@ -74,6 +74,52 @@ func beast_models() -> void:
 		check(info.meshes.size() >= 16, "%s 有走路和休息的動作 (%d 格)" % [id, info.meshes.size()])
 		check(tex.get_size() == Vector2(info.size.x * info.meshes.size(), info.size.y), "%s 的圖和形狀格數一樣 (%s, %s × %d)" % [id, tex.get_size(), info.size, info.meshes.size()])
 	check(Actor.animal == "mammoth", "沒有特別指定時還是猛獁拉車")
+	wagon_models(Actor)
+
+
+# 戰車越破換越破的模型, 每一種車廂件都有自己的模型; 位置不碰塔位、樓梯, 彼此也不疊在一起
+func wagon_models(Actor: GDScript) -> void:
+	var many := {"wheel": 6, "wheelx": 48, "gear_magnet": 2, "gear_frost": 1, "gear_herbs": 1, "gear_lookout": 1, "gear_spikes": 5, "gear_iron": 5}
+	for lv in 5:
+		many["wagon%d" % (lv + 1)] = Actor.WEAR.size() + 1
+	for id: String in many:
+		var info: Dictionary = Actor.MODELS.get_meta(id)
+		var tex: Texture2D = Actor.TEX[id][0]
+		check(info.meshes.size() == many[id] and tex.get_width() <= 8192 and tex.get_size() == Vector2(info.size.x * many[id], info.size.y) and Actor.TEX[id][1].get_size() == tex.get_size(), "%s 有 %d 格, 圖和形狀一樣大" % [id, many[id]])
+	var hp := [1.0, 0.76, 0.75, 0.5, 0.52, 0.54, 0.25, 0.1, 0.27, 0.29, 0.79, 1.0]
+	var stage := 0
+	var seen := []
+	for h: float in hp:
+		stage = Actor.wear(stage, h)
+		seen.append(stage)
+	check(seen == [0, 0, 1, 2, 2, 1, 3, 3, 3, 2, 0, 0], "戰車血量 75%%、50%%、25%% 各換一次模型, 多修好 3%% 才換回來 %s" % [seen])
+	for part: String in D.PARTS:
+		check(Actor.GEAR.has(part), "車廂件有自己的模型: " + part)
+	for lv in 5:
+		var car := Image.create(260, 240, false, Image.FORMAT_L8)  # 每一格被哪一件佔了
+		var clean := true
+		for i in D.WAGON_SLOTS[lv].size():
+			var slot: Vector2 = (D.WAGON_SLOTS[lv][i] - Vector2(20, 10 + Actor.GROUND)) / Actor.PX
+			car.fill_rect(Rect2i(Vector2i(slot) + Vector2i(125, 150), Vector2i(20, 9)), Color.WHITE)  # 石座朝上的那一面
+		car.fill_rect(Rect2i(int(D.WAGON_STAIRS[lv] / Actor.PX) - 8 + 125, 150 - 6, 16, 60), Color.WHITE)
+		for part: String in D.PARTS:
+			var info: Dictionary = Actor.MODELS.get_meta(Actor.GEAR[part])
+			var pic: Image = Actor.TEX[Actor.GEAR[part]][0].get_image()
+			var at: Vector3 = Actor.gear_at(part, lv)
+			var from: Vector2 = info.at + Vector2(at.x, at.z - at.y) + Vector2(125, 150)
+			var hits := 0
+			for y in int(info.size.y):
+				for x in int(info.size.x):
+					if part == "瞭望台" and info.at.y + y > -78:  # 下半截在車的後面, 本來就看不到
+						continue
+					if pic.get_pixel(x + int(info.size.x) * Actor.gear_frame(part, lv, false), y).a > 0.7:
+						var spot := Vector2i(from) + Vector2i(x, y)
+						hits += int(car.get_pixelv(spot).r > 0.5)
+						car.set_pixelv(spot, Color.WHITE)
+			clean = clean and hits <= 120  # 一件有上千格, 只有邊邊可以碰到
+			if hits > 0:
+				print("  戰車 Lv%d %s 疊到 %d 格" % [lv + 1, part, hits])
+		check(clean, "戰車 Lv%d 的車廂件不擋塔位、樓梯, 也不互相蓋住" % (lv + 1))
 
 
 # 猛獁最後一吼 (D-054 提議中): 戰車血量第一次低於 25% 時清掉戰車周圍的怪, 一局一次
