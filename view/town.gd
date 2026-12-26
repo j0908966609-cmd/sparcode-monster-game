@@ -886,7 +886,7 @@ func _sides(left: float, right: float) -> void:
 func _wall_on(texture: Texture2D, skip: int, at: Vector2, tint: Color) -> void:
 	if texture == null:
 		return
-	var piece := Vector2(33, texture.get_height())
+	var piece := Vector2(31, texture.get_height())  # 第 32 格起是城門擋住的牆邊, 接出去會變成一條直線
 	var flip := true
 	var x := at.x
 	while x > view_native().position.x:
