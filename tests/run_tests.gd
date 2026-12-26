@@ -3336,6 +3336,27 @@ func check_town_life() -> void:
 					var cell := Vector2i(x + f % 4 * 90, y + f / 4 * 60)
 					steady = steady and wheel.get_pixelv(cell).a == 1.0
 				turned += int(wheel.get_pixel(x, y) != wheel.get_pixel(x + 90, y))
+	var fall: Image = pic.call("hub_wheel_water")
+	var wet := {}
+	for y in 60:
+		for x in 90:
+			if fall.get_pixel(x, y).a > 0.0:
+				wet[Vector2i(530 + x, 186 + y)] = true
+	for y in 224:
+		for x in 208:
+			if water.get_pixel(x, y).a > 0.0 and y < 50:
+				wet[Vector2i(420 + x, 176 + y)] = true
+	var flood := [Vector2i(557, 237)]  # 從輪子底下的溪往回找, 找得到上游
+	var been := {flood[0]: true}
+	while not flood.is_empty():
+		var at: Vector2i = flood.pop_back()
+		for dy in range(-1, 2):
+			for dx in range(-2, 3):  # 槽上架著一格寬的橫木
+				var next := at + Vector2i(dx, dy)
+				if wet.has(next) and not been.has(next):
+					been[next] = true
+					flood.append(next)
+	check(been.keys().any(func(p: Vector2i) -> bool: return p.x > 612 and p.y < 186), "水車: 水從上游的溪、引水槽、輪子一路接到底下的溪")
 	check(steady and turned > 60, "水車: 每一格的外框一樣大, 輻條真的有轉 (%d 個像素換了)" % turned)
 	for day: String in L.DAYS:
 		var plan: Array = L.whole_day(day)

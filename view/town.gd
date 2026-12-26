@@ -788,6 +788,8 @@ func _ambience(entry: Dictionary) -> void:
 		_flag(0)
 	elif id == "伐木場" and level(id) == int(entry.levels) - 1:  # 滿級才有水車
 		_strip("hub_wheel", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))
+		if Calendar.season(clock()) == 3:
+			_strip("hub_wheel_water", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186), false, WINTER_WATER)
 	for pot: Array in Life.CHIMNEYS.get(id, []):
 		var lv: int = 1 if id == "收容所" else level(id)
 		if lv >= pot[2] and lv <= pot[3]:
