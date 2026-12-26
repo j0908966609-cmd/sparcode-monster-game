@@ -131,6 +131,7 @@ static func world(g: Game) -> void:
 	for b in sim.bolts:
 		if small.has_point(b.pos):
 			g.fx.acid(g, b.pos)
+	Items.notes()
 	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
 		g.sim.swap(who)
 		if g.sim.down <= 0.0 and not Camp.seated():
