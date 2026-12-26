@@ -4,7 +4,7 @@
 #   plains_river_{0,1,2}.png  RIVER_W × RIVER_H, 從上流到下; 頭、尾、正中間 (橋搭在那裡) 河心都在 x = RIVER_W / 2, 上下接得起來
 #   plains_lake_{0..4}.png    大小照 data.gd 的 LAKE_SIZES
 #   *_glint.png               疊在水上的亮點, FRAMES 格左右排。只有瀑布每格不一樣 (會流); 水面的反光每格都一樣 (水面的光不要動)
-import os, sys
+import os
 import numpy as np
 from PIL import Image
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter

@@ -26,7 +26,6 @@ const WILDS := {"灰燼荒原": "ash", "黑潮沼澤": "swamp"}
 # 每 RIVER_EVERY 一條彎來彎去的河 (3 種輪流, 有的左右翻), 路過河的地方有橋 (放大 SCALE 倍); 路邊零星大大小小的湖
 const RIVER_EVERY := D.RIVER_EVERY  # 河、湖的位置在 data.gd (logic/terrain.gd 也要知道: 可以砍的樹不長在水上)
 const RIVERS := 3
-const LAKES := 5  # plains_lake_0 (最小) ～ 4 (最大)
 const LAKE_GAP := D.LAKE_GAP
 static var river_tex: Array[Texture2D] = []
 static var river_img: Array[Image] = []  # 拿來查哪裡是水 (透明度)
@@ -141,7 +140,7 @@ static func ready(map: String) -> bool:
 			var lakes := []
 			for i in RIVERS:
 				rivers.append(image_at("res://assets/field/plains_river_%d.png" % i))
-			for i in LAKES:
+			for i in D.LAKE_SIZES.size():
 				lakes.append(image_at("res://assets/field/plains_lake_%d.png" % i))
 			if not (rivers + lakes).has(null):  # 少一張就不畫水 (無頭模式拿不到圖)
 				river_img.assign(rivers.map(Sprites.chunky))  # 水也和場景一樣粗 (路和橋本來就放大 2 倍畫)
@@ -150,7 +149,7 @@ static func ready(map: String) -> bool:
 				lake_tex.assign(lake_img.map(slim))
 				bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
 				river_glint.assign(range(RIVERS).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_river_%d_glint.png" % i)))
-				lake_glint.assign(range(LAKES).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_lake_%d_glint.png" % i)))
+				lake_glint.assign(range(D.LAKE_SIZES.size()).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_lake_%d_glint.png" % i)))
 		return true
 	grass_px = SIZE * SCALE
 	vent_tex = null
