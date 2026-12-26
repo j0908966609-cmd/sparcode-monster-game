@@ -41,6 +41,7 @@ class Model:
         c = np.asarray(c, np.float32)
         s.col[m] = c if c.ndim == 1 else c[m]
 
+    pal = PAL
     def shoot(s, smooth, edge):
         """從鏡頭看過去的一張圖: 顏色、法線、每個像素的深度 (y + z) 和是哪一種面。smooth: 圓滾滾的 (法線用算的); edge: 前後差這麼多就描線"""
         X, Y, Z = s.occ.shape
@@ -83,7 +84,7 @@ class Model:
         rim = (deep < 0) & (far >= 0)
         if True:  # 只留素材圖裡有的顏色
             q = (deep >= 0) & (rgb[..., 3] > .9)
-            rgb[q, :3] = PAL[((rgb[q][:, None, :3] - PAL) ** 2 * [.9, 1.4, .7]).sum(-1).argmin(1)]
+            rgb[q, :3] = s.pal[((rgb[q][:, None, :3] - s.pal) ** 2 * [.9, 1.4, .7]).sum(-1).argmin(1)]
         rgb[rim] = [*LINE, 150 / 255]
         if True:  # 外框跟著旁邊的顏色走 (深咖啡), 不要一整圈黑的
             for a, b in zip(*np.nonzero(rim)):
@@ -150,14 +151,14 @@ def sheet(far, x0, z0, Y, step=3):
 
 def shot(a):  # 一個模型的一格: (哪一個, 第幾格)
     name, k = a
-    if name == 'mammoth': m, smooth, edge = mammoth(k), True, 9
+    if name in BEASTS: import beasts; m, smooth, edge = (mammoth if name == 'mammoth' else getattr(beasts, name))(k), True, 9
     elif name == 'wheel': m, smooth, edge = wheel(k), False, 99
     else: m, smooth, edge = wagon(int(name[-1]) - 1), False, 14
     return m.shoot(smooth, edge) + (m.occ.shape[1], m.x0, m.z0)
 
 def save(name, shots, out):
     """shots: 幾格動作 (同樣大小); 全部裁成同一個範圍"""
-    smooth = name == 'mammoth'
+    smooth = name in BEASTS
     any_ = np.any([s[5] >= 0 for s in shots], 0)
     a = np.nonzero(any_.any(1))[0]; b = np.nonzero(any_.any(0))[0]
     a0, a1, b0, b1 = a[0], a[-1] + 1, b[0], b[-1] + 1
@@ -189,6 +190,24 @@ def wood(al, ac, w, base, seed=0, joint=46, seam=0):
     c = np.where(((t > .55) & (np.abs(kx) < 2) & (np.abs(kr) < 1.2))[..., None], hx('48352e'), c)
     gap = (np.mod(al, joint) < 1) | ((np.mod(ac, w) < 1) & (h(np.floor(al / 5), i, seed + 3.) > .16))
     return np.where(gap[..., None], c * seam if seam else hx('48352e'), c)
+
+def deck(m, down, tie=(13, 43, 15), foot=32, side=23):
+    """背上的平台 (不要房子): 放木頭、石頭, 坐救回來的人。每隻巨獸都一樣高、一樣大, 人站的位置才對得上。直接用方塊的座標, 木板的縫才會整齊
+    tie: 繩子綁在身上哪裡; foot: 梯子最下面多高; side: 梯子離中線多遠 (胖的要往外)"""
+    x, y, z = m.x, m.y + down, m.z; az = np.abs(z)
+    X0, X1, Y0, Z1 = 14, 84, 70, 22
+    m.occ[(x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0 - 4)] = False
+    m.put((x >= X0) & (x <= X1) & (y >= Y0 - 4) & (y < Y0) & (az <= Z1), wood(x, az, 6, ('6b4a35', '7a5540', '5b4030')))
+    m.put((x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0) & (y < Y0 + 2) & (az <= Z1 + 2), wood(x, z, 6, LOOK[2][0], 2))
+    for px in (X0, X0 + 22, X0 + 45, X1 - 2):
+        for sz in (1, -1): m.put((x >= px - 1) & (x <= px + 2) & (y >= Y0) & (y < Y0 + 12) & (z * sz >= Z1 - 1) & (z * sz <= Z1 + 2), hx('906f47'))
+    m.put((x >= X0) & (x <= X1) & (y >= Y0 + 7) & (y < Y0 + 9) & (np.abs(az - Z1 - .5) < 1.1), wood(x, y, 9, ('87653f', '906f47', '75503a'), 5))
+    for px in (X0, X1): m.put((np.abs(x - px) < 1.1) & (y >= Y0 + 7) & (y < Y0 + 9) & (az <= Z1), hx('87653f'))
+    lad = (z >= side) & (z <= side + 1) & (y >= foot) & (y < Y0)  # 梯子
+    m.put(lad & ((np.abs(x - 49.5) < 1) | (np.abs(x - 62.5) < 1)), hx('906f47')); m.put(lad & (x > 50) & (x < 62) & (np.mod(y, 7) < 2), hx('87653f'))
+    for sg in (1, -1):  # 拉車的繩子: 一頭在車的拉桿 (不跟著身體動), 一頭在身上
+        a, b = np.array([-6, 22, sg * 2]), np.array([tie[0], tie[1] - down, sg * tie[2]]); d = b - a; q = np.stack([m.x - a[0], m.y - a[1], m.z - a[2]], -1); t = np.clip(q @ d / (d @ d), 0, 1)
+        m.put(np.linalg.norm(q - t[..., None] * d, axis=-1) < 1.5, np.where((np.mod(m.x + m.y, 4) < 1)[..., None], hx('8a6a48'), hx('c9a878')))
 
 SIZE = .74  # 比樣本小一點: 太大會擋住打架的地方
 def mammoth(pose):
@@ -275,21 +294,7 @@ def mammoth(pose):
     band=np.abs(x-133-(y-62)*.22)<3.6
     m.put(band&(blur(m.occ,2)>.16)&(y>46)&(x<150),np.where((np.abs(x-133-(y-62)*.22)>2.4)[...,None],hx('48352e'),hx('75503a')))
     for sg in (1,-1): m.put(ell((134,64,sg*30),(5,5,3.5))<0,hx('c9a25a'))
-    # 背上的平台 (不要房子): 放木頭、石頭, 坐救回來的人。直接用方塊的座標, 木板的縫才會整齊
-    x, y, z = m.x, m.y + down, m.z; az = np.abs(z)
-    X0, X1, Y0, Z1 = 14, 84, 70, 22
-    m.occ[(x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0 - 4)] = False
-    m.put((x >= X0) & (x <= X1) & (y >= Y0 - 4) & (y < Y0) & (az <= Z1), wood(x, az, 6, ('6b4a35', '7a5540', '5b4030')))
-    m.put((x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0) & (y < Y0 + 2) & (az <= Z1 + 2), wood(x, z, 6, LOOK[2][0], 2))
-    for px in (X0, X0 + 22, X0 + 45, X1 - 2):
-        for sz in (1, -1): m.put((x >= px - 1) & (x <= px + 2) & (y >= Y0) & (y < Y0 + 12) & (z * sz >= Z1 - 1) & (z * sz <= Z1 + 2), hx('906f47'))
-    m.put((x >= X0) & (x <= X1) & (y >= Y0 + 7) & (y < Y0 + 9) & (np.abs(az - Z1 - .5) < 1.1), wood(x, y, 9, ('87653f', '906f47', '75503a'), 5))
-    for px in (X0, X1): m.put((np.abs(x - px) < 1.1) & (y >= Y0 + 7) & (y < Y0 + 9) & (az <= Z1), hx('87653f'))
-    lad = (z >= 23) & (z <= 24) & (y >= 32) & (y < Y0)  # 梯子
-    m.put(lad & ((np.abs(x - 49.5) < 1) | (np.abs(x - 62.5) < 1)), hx('906f47')); m.put(lad & (x > 50) & (x < 62) & (np.mod(y, 7) < 2), hx('87653f'))
-    for sg in (1, -1):  # 拉車的繩子: 一頭在車的拉桿 (不跟著身體動), 一頭在身上
-        a, b = np.array([-6, 22, sg * 2]), np.array([13, 43 - down, sg * 15]); d = b - a; q = np.stack([m.x - a[0], m.y - a[1], m.z - a[2]], -1); t = np.clip(q @ d / (d @ d), 0, 1)
-        m.put(np.linalg.norm(q - t[..., None] * d, axis=-1) < 1.5, np.where((np.mod(m.x + m.y, 4) < 1)[..., None], hx('8a6a48'), hx('c9a878')))
+    deck(m, down)
     return m
 
 # 戰車: 每一級的車尾、車頭 (方塊), 照 data.gd 的 WAGON_BODY; 原點 = 巨獸位置
@@ -410,10 +415,11 @@ def flat(out):  # 沒開 2.5D 時用的平面圖 (assets/beast/wagon_lv1～5.png
 def solid(im):
     a = np.array(im); a[..., 3] = np.where(a[..., 3] > 0, 255, 0); return Image.fromarray(a)
 
-FRAMES = {'mammoth': 16, 'wheel': 6}
+BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
+FRAMES = {**BEASTS, 'wheel': 6}
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    names = sys.argv[2:] or ['mammoth', 'wheel'] + ['wagon%d' % k for k in range(1, 6)]
+    names = sys.argv[2:] or [*BEASTS, 'wheel'] + ['wagon%d' % k for k in range(1, 6)]
     todo = [(n, k) for n in names for k in range(FRAMES.get(n, 1))]
     with Pool(6) as pool: done = dict(zip(todo, pool.map(shot, todo, 1)))
     for n in names: save(n, [done[n, k] for k in range(FRAMES.get(n, 1))], out)

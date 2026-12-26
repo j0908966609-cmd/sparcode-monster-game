@@ -64,6 +64,17 @@ func bot_move(s: Sim) -> Vector2:
 	return s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 
 
+# 拉車的巨獸模型: 每一隻都有走路的格子加最後 4 格 (站、蹲、趴、吸氣), 圖的寬度剛好放得下全部格子
+func beast_models() -> void:
+	const Actor := preload("res://view/actor.gd")
+	for id: String in ["mammoth", "toad", "elk", "strider"]:
+		var info: Dictionary = Actor.MODELS.get_meta(id)
+		var tex: Texture2D = Actor.TEX[id][0]
+		check(info.meshes.size() >= 16, "%s 有走路和休息的動作 (%d 格)" % [id, info.meshes.size()])
+		check(tex.get_size() == Vector2(info.size.x * info.meshes.size(), info.size.y), "%s 的圖和形狀格數一樣 (%s, %s × %d)" % [id, tex.get_size(), info.size, info.meshes.size()])
+	check(Actor.animal == "mammoth", "沒有特別指定時還是猛獁拉車")
+
+
 # 猛獁最後一吼 (D-054 提議中): 戰車血量第一次低於 25% 時清掉戰車周圍的怪, 一局一次
 func roar_tests() -> void:
 	var s := fresh()
@@ -129,6 +140,7 @@ func check_scripts(dir: String) -> void:
 
 func _initialize() -> void:
 	check_scripts("res://")
+	beast_models()
 
 	# 白天巨獸前進, 夜晚停下
 	var s := fresh()

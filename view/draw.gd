@@ -755,8 +755,8 @@ static func pressed(g: Game) -> void:
 	var shade := Color(0.05, 0.04, 0.08, 0.3)
 	for x: float in Stage.Actor.wheels_at(lv):
 		Units.oval(g, b + Vector2(x, Stage.Actor.wheel_foot(lv) - 2.0), 46.0, 9.0, shade)
-	for x: float in Stage.Actor.HOOVES:
-		Units.oval(g, b + Vector2(x, Stage.Actor.GROUND + Stage.Actor.FEET + 4.0), 44.0, 10.0, shade)
+	for foot: Array in Stage.live.actor.hooves():
+		Units.oval(g, b + Vector2(foot[0], Stage.Actor.GROUND + Stage.Actor.FEET + 4.0 - foot[2]), foot[1], 10.0, shade)
 
 
 # 路的下緣零星的草, 剛好長在輪子和巨獸的腳前面
