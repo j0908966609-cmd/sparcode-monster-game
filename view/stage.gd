@@ -685,7 +685,7 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		if sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss"):
 			b.lit.material_override.set_shader_parameter("gem", 1.3)
 			b.lit.material_override.set_shader_parameter("shy", SHY)
-			b.lit.material_override.set_shader_parameter("sacs", sheet in ["v2_enemy_bomber", "v2_boss_broodmother"])
+			b.lit.material_override.set_shader_parameter("sacs", sheet in ["v2_enemy_bomber", "v2_boss_broodmother", "v2_boss_broodmother_birth"])
 		b.lit.material_override.set_shader_parameter("list", light_list)
 		b.lit.layers = LIT
 		b.lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

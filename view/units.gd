@@ -206,6 +206,7 @@ static func look(kind: String) -> Look:
 
 # later: 這幾隻先不畫 (站在樹後面或前面, 要和樹一起照腳底排前後, view/draw.gd 等一下一隻一隻畫)
 static func enemies(g: Game, seen: Rect2, later := {}) -> void:
+	corpses(g)
 	for e in g.sim.enemies:
 		if not later.has(e):
 			enemy(g, e, seen)
@@ -359,6 +360,52 @@ static func facing(e: Object, dx: float) -> bool:
 	return left
 
 
+# 頭目現在做哪個動作 (Sprites.BOSS_ACTS 的名字): 衝撞, 或這個階段的招式
+static func act_name(e: Sim.Enemy) -> String:
+	return "rush" if e.rush > 0 else "skill%d" % e.stage
+
+
+# 頭目出招畫到第幾格; -1 = 沒在出招 (或沒有圖), 照常走路
+static func acting(e: Sim.Enemy, wind: float, up: bool) -> int:
+	if Sprites.pick(Sprites.BOSS_ACTS.get(e.kind, {}), act_name(e)).is_empty():
+		return -1
+	if e.rush == Enemies.WINDUP:
+		return 0 if e.rush_t > e.rush_warn * 0.5 else 1
+	if e.rush > 0:
+		return 2 if e.rush == Enemies.RUSH else 3
+	if wind > 0.0:
+		return 0 if wind < 0.5 else 1
+	var since: float = (D.BROOD_EVERY if e.kind == "深淵母巢" or e.stage == 1 else D.RING_EVERY) - e.cd  # 出手以後過了幾秒
+	return 2 if up and since < 0.35 else 3 if up and since < 0.6 else -1
+
+
+const FALL_STEP := 0.24  # 倒下一格幾秒
+const FALL_LIE := 3.5  # 倒好以後躺幾秒再淡掉
+static var boss_flip := false
+static var fallen: Array = []  # 倒下的頭目: [腳底, 種類, 朝左嗎, 什麼時候]
+
+
+static func fell(pos: Vector2, kind: String) -> void:
+	if not Sprites.pick(Sprites.BOSS_ACTS.get(kind, {}), "fall").is_empty():
+		fallen.append([pos + Vector2(0, Sprites.dims(Sprites.ENEMIES[kind]).y * 0.5), kind, boss_flip, now])
+
+
+static func corpses(g: Game) -> void:
+	for i in range(fallen.size() - 1, -1, -1):
+		var c: Array = fallen[i]
+		var img: Dictionary = Sprites.BOSS_ACTS[c[1]].fall
+		var t: float = now - c[3]
+		var full: float = img.frames * FALL_STEP
+		if t < 0.0 or t > full + FALL_LIE + 1.0:
+			fallen.remove_at(i)
+			continue
+		var f := mini(floori(t / FALL_STEP), img.frames - 1)
+		var size := Sprites.dims(img)
+		var feet: Vector2 = c[0] + Vector2(0, img.get("drop", 0))
+		oval(g, c[0], size.x * 0.4, size.x * 0.12, Color(SHADOW, 0.2))
+		stamp(g, img, feet, size.x, size.y, c[2], Color(1, 1, 1, clampf(full + FALL_LIE + 1.0 - t, 0.0, 1.0)), false, 1.0, f)
+
+
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
 static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> void:
 	var sim := g.sim
@@ -366,15 +413,22 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var kind := e.kind
 	var img := l.img
 	var boss := l.boss
+	var goal := heading(sim, e, l.chase)
+	var wind := windup(sim, e, goal) if kind in WINDUP_KINDS or kind == D.LAST_BOSS and e.stage > 0 else 0.0
+	var tall := Sprites.dims(img).y  # 腳底照走路圖算: 換成出招的圖時人不會往上跳
+	var act := acting(e, wind, e.awake or sim.night) if boss else -1
+	if act >= 0:
+		img = Sprites.pick(Sprites.BOSS_ACTS[kind], act_name(e))
 	var base := Sprites.dims(img)
 	if e.elite:  # 精英大一圈 (舊的格子圖照整數倍放大, 才不會有粗細不一的像素)
 		base = base * D.ELITE_SIZE if img.has("frame") else Vector2.ONE * Sprites.CELL * roundi(img.scale * D.ELITE_SIZE)
 	var px: float = base.y  # 高
 	var pw: float = base.x  # 寬
 	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
-	var goal := heading(sim, e, l.chase)
 	var flip := facing(e, goal.x - p.x)
-	var feet := p + Vector2(0, px * 0.5)
+	if boss:
+		boss_flip = flip
+	var feet := p + Vector2(0, (tall if boss else px) * 0.5)
 	var w := pw
 	var h := px
 	var show := 1.0
@@ -384,7 +438,6 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
 		h = px * (1.0 + 0.04 * sin(now * 2.5 + born * 9.0))
-	var wind := windup(sim, e, goal) if kind in WINDUP_KINDS or kind == D.LAST_BOSS and e.stage > 0 else 0.0
 	match kind:
 		"爬行者":  # 最常見的放最前面
 			feet.x += sin(step * 2.3) * l.sway
@@ -445,7 +498,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 				lift *= 0.6
 				oval(g, feet, size * 2.1, size * 0.8, Color(0.8, 0.05, 0.1, 0.3 + 0.12 * sin(now * 3.0)))  # 腳下一圈暗紅
 	if wind > 0.0:
-		windup_ring(g, p + Vector2(0, px * 0.5), size, wind)
+		windup_ring(g, feet, size, wind)
 	if still:
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
 	var high := 0.0  # 樓梯、甲板離地多高 (2.5D 的影子)
@@ -458,6 +511,9 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 	var tint := Color.WHITE
 	var beat: float = img.get("frames", 4) / 4.0  # 12/15 八格版: 一輪走路走一樣遠、拍翅一樣快, 格數多一倍就換得快一倍
 	var f := 0 if still else floori(step * 0.65 * beat)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
+	if act >= 0:
+		f = act
+		lift = 0.0
 	if kind == "飛蝠" and not still:
 		f = floori((now * 8.0 + born * 5.0) * beat)  # 一直拍翅膀
 	if age < RISE and kind != "鑽地蟲":  # 剛出現: 飛蝠從上面淡入, 其他的從地面冒出來, 腳邊揚起一圈土

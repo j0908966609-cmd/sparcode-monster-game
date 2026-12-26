@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjmw2rffctv56"
-path="res://.godot/imported/v2_boss_hollowking.png-5834fe2d7c8e19a3a8c425e08090d33e.ctex"
+uid="uid://dwdvr6s2lmwqn"
+path="res://.godot/imported/boss_acidqueen_fall.png-b8819f10f2ab6589b1f88c8ca0db05c8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/coarse/v2_boss_hollowking.png"
-dest_files=["res://.godot/imported/v2_boss_hollowking.png-5834fe2d7c8e19a3a8c425e08090d33e.ctex"]
+source_file="res://assets/v2/boss_acidqueen_fall.png"
+dest_files=["res://.godot/imported/boss_acidqueen_fall.png-b8819f10f2ab6589b1f88c8ca0db05c8.ctex"]
 
 [params]
 

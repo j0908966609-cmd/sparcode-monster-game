@@ -38,6 +38,7 @@ var deny_until := 0
 var deny_text := ""
 var title := Label.new()
 var lore := Label.new()
+const CROWN := preload("res://assets/story/crown_progress.png")
 var crown := Control.new()  # D-070 提議中: 拼到幾塊的王冠
 var crown_note := Label.new()
 var bar := Panel.new()
@@ -156,8 +157,8 @@ func _layout() -> void:
 	title.position = Vector2(24, 14)
 	lore.position = Vector2(maxf(124.0, title.position.x + title.size.x + 16.0), 31)  # 英文的標題比較長, 說明往後排
 	lore.size = Vector2(maxf(100.0, s.x - lore.position.x - 26.0), 40)
-	crown.position = Vector2(26, 66)
-	crown_note.position = Vector2(84, 70)
+	crown.position = Vector2(22, 50)
+	crown_note.position = Vector2(104, 82)
 	var bh := 50.0
 	bar.position = Vector2(0, s.y - bh)
 	bar.size = Vector2(s.x, bh)
@@ -329,36 +330,9 @@ func refresh() -> void:
 	scene.queue_redraw()
 
 
-# 三塊碎片拼成的王冠: 拿到的是金的, 還沒拿到的只有暗的形狀。一格 = 3 個像素。暫用, 等 Codex 的 crown_progress
-const CROWN := [
-	"a.......b.......c",
-	"aa.....bbb.....cc",
-	"aaa...bbbbb...ccc",
-	"aaaa.bbbbbbb.cccc",
-	"aaaaabbbbbbbccccc",
-	"aaaaabbbbbbbccccc",
-	"aaooabbboobbcoocc",
-	"aaaaabbbbbbbccccc",
-]
-const GEMS := [Color("7d5a3c"), Color("d18a4d"), Color("7e793c")]  # 角、卵囊、酸
-
-
+# 墊子上的王冠: 拿回幾塊就拼起幾塊 (沙子軒 #420 的圖)
 func paint_crown() -> void:
-	var have := Meta.shards(g.progress)
-	for y in CROWN.size():
-		var row: String = CROWN[y]
-		for x in row.length():
-			if row[x] == ".":
-				continue
-			crown.draw_rect(Rect2(x * 3 - 1, y * 3 - 1, 5, 5), Color("14101c"), true)
-	for y in CROWN.size():
-		var row: String = CROWN[y]
-		for x in row.length():
-			if row[x] == ".":
-				continue
-			var which := 0 if x < 5 else 1 if x < 12 else 2
-			var on: bool = have.has(D.BOSSES[which])
-			crown.draw_rect(Rect2(x * 3, y * 3, 3, 3), Color("3a3846") if not on else GEMS[which] if row[x] == "o" else Color("e4bb69") if y < 4 else Color("af8b46") if y < 7 else Color("785d39"))
+	crown.draw_texture_rect_region(CROWN, Rect2(0, 0, 72, 76), Rect2(72 * Meta.shards(g.progress).size(), 0, 72, 76))
 
 
 func _progress_stamp() -> String:

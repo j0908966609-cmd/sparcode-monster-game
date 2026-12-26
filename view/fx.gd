@@ -508,6 +508,8 @@ func die(pos: Vector2, kind: String, elite: bool, crowd: bool, kb := Vector2.ZER
 		emit(SHARD, pos + Vector2.from_angle(a) * size * 0.4, Vector2.from_angle(a) * randf_range(60, 190) * push + Vector2(0, -70), randf_range(0.3, 0.5) * push, randf_range(5, 8) * push, tint)
 	for i in (8 if boss else (3 if elite else (0 if crowd else 1))):
 		emit(SMOKE, pos + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * size * 0.6 * push, Vector2(randf_range(-15, 15), randf_range(-45, -20)), randf_range(0.35, 0.6) * push, size * 0.9, Color(color.darkened(0.2).lerp(Color(0.85, 0.85, 0.9), 0.4), 0.4))
+	if boss:
+		Units.fell(pos, kind)
 	if elite and not boss:
 		add_ring(pos, size * 3.5, GOLD, 0.4, "", 0.0)
 
