@@ -89,6 +89,8 @@ class Mind:
 	var at := Vector2.ZERO  # 最後一次畫在哪
 	var gone := 0.0  # 走過多遠
 	var tick := -9  # 最後一次是第幾幀畫的
+	var goal := Vector2.INF  # 往哪裡去
+	var turn := 0  # 輪到第幾幀才重想
 
 static var tick := 0
 
@@ -97,6 +99,7 @@ static func mind(e: Object) -> Mind:
 	if e.has_meta(MIND):
 		return e.get_meta(MIND)
 	var m := Mind.new()
+	m.turn = e.get_instance_id() & 3
 	e.set_meta(MIND, m)
 	return m
 
@@ -138,6 +141,9 @@ static func stamp(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, f
 	var tex: Texture2D = Sprites.whites.get(img.sheet, Sprites.textures[img.sheet]) if white else Sprites.textures[img.sheet]
 	var src := Sprites.region(img, f)
 	src.size.y *= show
+	if Sprites.spots.has(tex):
+		src.position += Sprites.spots[tex]
+		tex = Sprites.atlas
 	var corner := Vector2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show))
 	g.draw_texture_rect_region(tex, Rect2(corner, Vector2(-w if flip != img.get("faces_left", false) else w, h * show)), src, color)
 
@@ -152,18 +158,36 @@ static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> vo
 	var r := Vector2i(roundi(rx), roundi(ry))
 	if r.x < 1 or r.y < 1:
 		return
+	if Sprites.spots.has(r):  # 怪腳下的影子: 在大圖上
+		g.draw_texture_rect_region(Sprites.atlas, Rect2((at - Vector2(r)).round(), r * 2), Rect2(Sprites.spots[r], r * 2), color)
+		return
 	var tex: Texture2D = ovals.get(r)
 	if tex == null:
 		if ovals.size() > 1500:  # 一直變大小的 (爆開的光圈) 會一直多出新的, 太多就清掉重算
 			ovals.clear()
-		var img := Image.create(r.x * 2, r.y * 2, false, Image.FORMAT_RGBA8)
-		for y in r.y * 2:
-			for x in r.x * 2:
-				if ((x + 0.5 - r.x) / r.x) ** 2 + ((y + 0.5 - r.y) / r.y) ** 2 <= 1.0:
-					img.set_pixel(x, y, Color.WHITE)
-		tex = Sprites.crisp(ImageTexture.create_from_image(img))
+		tex = Sprites.crisp(ImageTexture.create_from_image(oval_img(r)))
 		ovals[r] = tex
 	g.draw_texture(tex, (at - Vector2(r)).round(), color)
+
+
+static func oval_img(r: Vector2i) -> Image:
+	var img := Image.create(r.x * 2, r.y * 2, false, Image.FORMAT_RGBA8)
+	for y in r.y * 2:
+		for x in r.x * 2:
+			if ((x + 0.5 - r.x) / r.x) ** 2 + ((y + 0.5 - r.y) / r.y) ** 2 <= 1.0:
+				img.set_pixel(x, y, Color.WHITE)
+	return img
+
+
+# 每種怪腳下的影子 (sprite 裡 2.5D 那一圈): 大小 -> 圖, 和怪的圖一起放進大圖
+static func shadows() -> Dictionary:
+	var out := {}
+	for kind: String in D.ENEMIES:
+		for size: float in [D.ENEMIES[kind].size, D.ENEMIES[kind].size * D.ELITE_SIZE]:
+			var r := Vector2i(roundi(size * 0.8), roundi(size * 0.28))
+			if r.x > 0 and r.y > 0:
+				out[r] = oval_img(r)
+	return out
 
 
 # 出手前的圈: 一格 2×2 的像素橢圓, 由外往內: 深色邊、亮芯、桃紅、中間淡。r: 橫的和直的各幾格; front: 只畫前半圈 (腳的前面)
@@ -216,8 +240,18 @@ class Look:
 	var boss: bool
 	var chase: bool
 	var left: bool  # 圖本來就朝左
-	var blank := -1  # 圖下面空幾排 (-1 = 還沒查)
+	var aims: bool  # 每一幀都要知道牠往哪裡去 (出手前的圈、快爆的亮光)
+	var winds: bool
+	var fly: bool
+	# 有圖以後才知道的 (dress)
 	var tex: Texture2D
+	var blank := 0  # 圖下面空幾排
+	var base: Vector2  # 畫出來多大
+	var big: Vector2  # 精英多大
+	var shots: Array[Rect2] = []  # 每一格動畫在圖上哪裡
+	var beats: float  # 12/15 八格版: 一輪走路走一樣遠、拍翅一樣快, 格數多一倍就換得快一倍
+	var paper: Texture2D  # 畫在畫面上用的圖 (大圖)
+	var spot := Vector2.ZERO  # 在大圖的哪裡
 
 static var looks := {}
 
@@ -236,8 +270,24 @@ static func look(kind: String) -> Look:
 		l.boss = info.get("boss", false)
 		l.chase = info.chase
 		l.left = l.img.get("faces_left", false)
+		l.winds = kind in WINDUP_KINDS
+		l.aims = l.winds or kind == "自爆蟲"
+		l.fly = kind == "飛蝠"
 		looks[kind] = l
 	return l
+
+
+static func dress(l: Look) -> void:
+	var img := l.img
+	l.tex = Sprites.textures[img.sheet]
+	l.blank = Draw.Stage.blank(img)
+	l.base = Sprites.dims(img)
+	l.big = l.base * D.ELITE_SIZE if img.has("frame") else Vector2.ONE * Sprites.CELL * roundi(img.scale * D.ELITE_SIZE)  # 舊的格子圖照整數倍放大, 才不會有粗細不一的像素
+	for i in int(img.get("frames", 1)) if img.has("frame") else 1:
+		l.shots.append(Sprites.region(img, i))
+	l.beats = img.get("frames", 4) / 4.0
+	l.paper = Sprites.atlas if Sprites.spots.has(l.tex) else l.tex
+	l.spot = Sprites.spots.get(l.tex, Vector2.ZERO)
 
 
 # later: 這幾隻先不畫 (站在樹後面或前面, 要和樹一起照腳底排前後, view/draw.gd 等一下一隻一隻畫)
@@ -385,7 +435,10 @@ static func heading(sim: Sim, e: Sim.Enemy, chaser: bool) -> Vector2:
 
 # 怪朝左嗎: 目標在左邊夠遠就朝左、右邊夠遠就朝右, 差不多正上正下時維持原本的方向
 static func facing(e: Object, dx: float) -> bool:
-	var m := mind(e)
+	return face(mind(e), dx)
+
+
+static func face(m: Mind, dx: float) -> bool:
 	if not m.turned:
 		m.turned = true
 		m.left = dx < 0.0
@@ -402,14 +455,16 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	var kind := e.kind
 	var img := l.img
 	var boss := l.boss
-	var base := Sprites.dims(img)
-	if e.elite:  # 精英大一圈 (舊的格子圖照整數倍放大, 才不會有粗細不一的像素)
-		base = base * D.ELITE_SIZE if img.has("frame") else Vector2.ONE * Sprites.CELL * roundi(img.scale * D.ELITE_SIZE)
+	if l.tex == null:
+		dress(l)
+	var base := l.big if e.elite else l.base
 	var px: float = base.y  # 高
 	var pw: float = base.x  # 寬
 	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
-	var goal := heading(sim, e, l.chase)
-	var flip := facing(e, goal.x - p.x)
+	if l.aims or e.rush > 0 or m.tick != tick - 1 or (tick + m.turn) & 3 == 0:  # 其他的輪流想, 四幀一次
+		m.goal = heading(sim, e, l.chase)
+	var goal := m.goal
+	var flip := face(m, goal.x - p.x)
 	var feet := p + Vector2(0, px * 0.5)
 	var w := pw
 	var h := px
@@ -420,7 +475,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
 		h = px * (1.0 + 0.04 * sin(now * 2.5 + born * 9.0))
-	var wind := windup(sim, e, goal) if kind in WINDUP_KINDS else 0.0
+	var wind := windup(sim, e, goal) if l.winds else 0.0
 	match kind:
 		"爬行者":  # 最常見的放最前面
 			feet.x += sin(step * 2.3) * l.sway
@@ -492,7 +547,8 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 			lift = 18.0 * sin(PI * clampf(up * 2.0, 0.0, 1.0))
 	var age := now - born
 	var tint := Color.WHITE
-	var beat: float = img.get("frames", 4) / 4.0  # 12/15 八格版: 一輪走路走一樣遠、拍翅一樣快, 格數多一倍就換得快一倍
+	var beat := l.beats
+	var fly := l.fly
 	var f := 0 if still else floori(step * 0.65 * beat)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
 	if kind == "飛蝠" and not still:
 		f = floori((now * 8.0 + born * 5.0) * beat)  # 一直拍翅膀
@@ -505,20 +561,20 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 			show = t * (2.0 - t)
 			lift = 0.0
 			oval(g, feet, size * (0.8 + t), size * (0.3 + 0.3 * t), Color(0.42, 0.32, 0.2, 0.5 * (1.0 - t)))
-	var under := 0.0 if ghost or kind == "飛蝠" else Wade.sink(g, e.get_instance_id(), feet, minf(Wade.HERO, px * 0.32), now, frame_dt)
+	var under := 0.0
+	if not ghost and not fly and (Wade.deep(feet) > 0.0 or not Wade.sunk.is_empty()):
+		under = Wade.sink(g, e.get_instance_id(), feet, minf(Wade.HERO, px * 0.32), now, frame_dt)
 	if under > 0.0:  # 踩在水裡: 只畫水面以上
 		lift = 0.0
 		show = minf(show, 1.0 - under / h)
+	var shot := l.shots[posmod(f, l.shots.size())]
 	if ghost:
 		pass
 	elif Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
-		var fly := kind == "飛蝠"  # 飛蝠: 圖不動 (打得到的位置就在圖上), 只有影子照飛得更高算, 離身體遠一點才看得出在飛
+		# 飛蝠: 圖不動 (打得到的位置就在圖上), 只有影子照飛得更高算, 離身體遠一點才看得出在飛
 		if not fly and under <= 0.0:
 			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
-		if l.blank < 0:
-			l.blank = Draw.Stage.blank(img)
-			l.tex = Sprites.textures[img.sheet]
-		var src := Sprites.region(img, f)  # 和 cast_img 一樣, 只是空幾排、哪張圖先記好了
+		var src := shot  # 和 cast_img 一樣, 只是空幾排、哪張圖先記好了
 		var cut := l.blank if show >= 1.0 else 0
 		var tall := h * show
 		if cut > 0:
@@ -538,7 +594,10 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	if ghost:
 		tint = GHOST_ELITE if e.elite else GHOST
 		tint.a *= 1.0 + 0.7 * dark  # 夜色會蓋在上面: 濃一點才看得到
-	stamp(g, img, feet, w, h, flip, tint, ghost, show, f)
+	if ghost:
+		stamp(g, img, feet, w, h, flip, tint, true, show, f)
+	else:  # 和 stamp 一樣, 只是要查的都先記好了
+		g.draw_texture_rect_region(l.paper, Rect2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show), -w if flip != l.left else w, h * show), Rect2(shot.position + l.spot, Vector2(shot.size.x, shot.size.y * show)), tint)
 	var calm: bool = g.settings.calm
 	if e.flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
 		stamp(g, img, feet, w, h, flip, FLASH, true, show, f)

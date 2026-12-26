@@ -884,8 +884,39 @@ static func baked(img: Dictionary) -> bool:
 	return img.get("baked", false) and not unbaked.has(img.sheet)
 
 
+# 所有的圖合成一大張 (開遊戲時做一次): 顯示卡每換一張圖就要多跑一趟, 幾十種怪、樹、人用同一張, 滿場時省很多時間。
+# 拿不到圖 (無頭模式) 或放不下的就照原本一張一張
+const ATLAS := 2048
+static var atlas: CanvasTexture
+static var spots := {}  # 圖 (textures、whites 裡的, 或 Units.oval 的大小) -> 在大圖的哪裡
+
+
+static func pack(pieces: Dictionary) -> void:  # 圖 -> Image
+	var keys := pieces.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return pieces[a].get_height() > pieces[b].get_height())
+	var sheet := Image.create(ATLAS, ATLAS, false, Image.FORMAT_RGBA8)
+	var at := Vector2i.ZERO
+	var row := 0
+	for key: Variant in keys:
+		var img: Image = pieces[key]
+		var size := img.get_size()
+		if at.x + size.x + 1 > ATLAS:
+			at = Vector2i(0, at.y + row)
+			row = 0
+		if size.x >= ATLAS or at.y + size.y + 1 > ATLAS:
+			continue
+		var all := Rect2i(Vector2i.ZERO, size)
+		for off: Vector2i in [Vector2i.ONE, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ZERO]:  # 右邊和下面多留一排一樣的: 剛好讀到邊上時和單張的圖一樣, 不會讀到隔壁
+			sheet.blit_rect(img, all, at + off)
+		spots[key] = Vector2(at)
+		at.x += size.x + 1
+		row = maxi(row, size.y + 1)
+	atlas = crisp(ImageTexture.create_from_image(sheet))
+
+
 static func setup() -> void:
 	loaded = true
+	var pieces := {}
 	for id in SHEETS:
 		if not ResourceLoader.exists(SHEETS[id]):
 			continue
@@ -917,11 +948,17 @@ static func setup() -> void:
 		if image == null or image.is_empty():
 			continue
 		image.convert(Image.FORMAT_RGBA8)
+		pieces[textures[id]] = image.duplicate()
 		for y in image.get_height():
 			for x in image.get_width():
 				image.set_pixel(x, y, Color(1, 1, 1, image.get_pixel(x, y).a))
 		whites[id] = crisp(ImageTexture.create_from_image(image))
 		alphas[id] = image  # 算像素影子用 (cast)
+		if id.begins_with("v2_enemy") or id.begins_with("v2_boss"):
+			pieces[whites[id]] = image
+	if not pieces.is_empty():
+		pieces.merge(load("res://view/units.gd").shadows())
+		pack(pieces)
 
 
 # 戰車等級 lv (1～5) 的圖和放在哪、放大幾倍: [圖, 左上角, 倍數]; Lv 圖不見就用舊的戰車圖, 都沒有 (或素材圖關掉) 回傳空陣列

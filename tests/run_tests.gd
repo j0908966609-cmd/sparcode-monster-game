@@ -2328,6 +2328,19 @@ func check_sprites() -> void:
 	var turner := RefCounted.new()
 	var turns := [Units.facing(turner, -30.0), Units.facing(turner, 3.0), Units.facing(turner, -2.0), Units.facing(turner, Units.TURN_GAP + 1.0), Units.facing(turner, -1.0)]
 	check(turns == [true, true, true, false, false], "怪的目標在正上正下時不會左右翻來翻去, 偏到另一邊夠遠才轉身 (%s)" % [turns])
+	# 所有的圖合成一大張: 每張各有自己的位置、不重疊, 太大的不放
+	var Atlas = load("res://view/sprites.gd")
+	var kept := [Atlas.atlas, Atlas.spots]
+	Atlas.spots = {}
+	var pieces := {"太寬": Image.create(Atlas.ATLAS, 4, false, Image.FORMAT_RGBA8)}
+	for i in 40:
+		pieces[i] = Image.create(100 + i * 9, 20 + i % 7 * 10, false, Image.FORMAT_RGBA8)
+	Atlas.pack(pieces)
+	var boxes: Array = Atlas.spots.keys().map(func(k: int) -> Rect2: return Rect2(Atlas.spots[k], pieces[k].get_size() + Vector2i.ONE))
+	var fits := func(i: int) -> bool: return Rect2(0, 0, Atlas.ATLAS, Atlas.ATLAS).encloses(boxes[i]) and not range(i).any(func(j: int) -> bool: return boxes[i].intersects(boxes[j]))
+	check(boxes.size() == 40 and range(40).all(fits), "合成的大圖: 40 張各有位置、不重疊、不超出去, 太寬的不放 (放了 %d 張)" % boxes.size())
+	Atlas.atlas = kept[0]
+	Atlas.spots = kept[1]
 	var strider = Units.Mind.new()
 	var gone := []
 	for step: Array in [[1, 0.0], [1, 9.0], [2, 5.0], [3, 500.0], [5, 505.0]]:  # [第幾幀, 走到哪]: 同一幀問兩次、走 5、被傳送、有一幀沒畫到
