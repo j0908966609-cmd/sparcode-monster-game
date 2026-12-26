@@ -32,6 +32,7 @@ const RAIN_DROPS := 80
 const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKERS_MAX := 9
+const RUINS := {"market": Vector2(260, 230), "cottage3": Vector2(368, 170), "cottage2": Vector2(340, 157), "cottage1": Vector2(380, 151), "cottage0": Vector2(312, 145)}  # 還沒修好時換掉底圖的哪一塊 (左上角)
 const TOWNSFOLK := ["國民", "遊民", "士兵"]
 const NATIVE_SIZE := Vector2(640, 400)
 const ASSET_DIR := "res://assets/town_hub/"
@@ -267,6 +268,8 @@ func sprite_name(id: String) -> String:
 	var entry := entry_for(id)
 	if entry.is_empty():
 		return ""
+	if not Meta.repaired(g.progress, id):
+		return str(entry.prefix).replace("hub_", "hub_ruin_") + ("_shut" if shut(id) else "")
 	if id == "收容所" and shut(id):
 		return str(entry.prefix) + "_shut"
 	return str(entry.prefix) + str(level(id)) if D.TOWN_BUILDS.has(id) else str(entry.prefix)
@@ -691,8 +694,11 @@ func _light() -> void:
 	_paint.set_shader_parameter("season_turn", seasons[2])
 	var lamps := PackedVector4Array([Vector4(292, 356, 46, 1.0 if forge() else 0.3), Vector4(98, 296, 34, 0.75), Vector4(516, 132, 30, 0.6)])  # 爐子、城門、城堡門口
 	if lit():
-		lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95), Vector4(282, 262, 26, 0.6)])  # 酒館的窗、門口、攤子
-		if not shut("收容所"):
+		if Meta.repaired(g.progress, "酒館"):
+			lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95)])  # 窗、門口
+		if Meta.repaired(g.progress, "market"):
+			lamps.append(Vector4(282, 262, 26, 0.6))  # 攤子
+		if not shut("收容所") and Meta.repaired(g.progress, "收容所"):
 			lamps.append_array([Vector4(220, 216, 24, 0.7), Vector4(300, 200, 24, 0.7)])
 		for i in COTTAGE_WINDOWS.size():
 			if _lived_in(i):
@@ -709,11 +715,11 @@ func lit() -> bool:  # 窗裡有沒有點燈: 傍晚點, 睡覺前熄
 
 func forge() -> bool:  # 鐵匠在打鐵
 	var h := Calendar.hour(clock())
-	return h >= 6.5 and h < 18.5
+	return h >= 6.5 and h < 18.5 and Meta.repaired(g.progress, "鐵匠鋪")
 
 
 func _lived_in(i: int) -> bool:
-	return int(g.progress.get("citizens", 0)) >= (i + 1) * 2
+	return Meta.repaired(g.progress, "cottage%d" % i)
 
 
 func paint() -> void:
@@ -729,13 +735,15 @@ func paint() -> void:
 		if _winter() < 1.0:
 			_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, Color(1, 1, 1, 1.0 - _winter()))
 		_snow("land", whole)
+		_ruins(whole)
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
 				for pane: Rect2 in COTTAGE_WINDOWS[i] if lit() else []:
 					scene.draw_rect(Rect2(native_to_screen(pane.position), pane.size * hub_scale()), Color(0.95, 0.66, 0.28, LIT + 0.9))
-		for i in range(1, FLAGS.size()):
-			_flag(i)
+		for i in range(1, FLAGS.size()):  # 城堡的旗子一面一面掛回去
+			if int(g.progress.get("citizens", 0)) >= i * 3 - 1:
+				_flag(i)
 		folk = _folk()
 	var highlight := hovered_id if hovered_id != "" else selected_id
 	_walkers(folk, 0)
@@ -763,6 +771,22 @@ func paint() -> void:
 		_strip(bird[1], bird[2], cell, (bird[0] - cell / 2.0).round(), bird[3])
 	if art():
 		_drift()
+
+
+# 底圖上還沒修好的攤子和村屋 (assets/town_hub/make_ruins.py), 最後才修的先畫; 沒人整理的雜草、人多了之後的花和掛旗
+func _ruins(whole: Rect2) -> void:
+	for id: String in RUINS:
+		if Meta.repaired(g.progress, id):
+			continue
+		var texture := _texture("hub_ruin_" + id)
+		if texture != null:
+			var dest := Rect2(native_to_screen(RUINS[id]), texture.get_size() * hub_scale())
+			scene.draw_texture_rect(texture, dest, false)
+			_snow("ruin_" + id, dest)
+	var extras := {"hub_weeds": not Meta.repaired(g.progress, "flowers"), "hub_flowers": Meta.repaired(g.progress, "flowers"), "hub_bunting": Meta.repaired(g.progress, "bunting")}
+	for name: String in extras:
+		if extras[name] and _texture(name) != null and (name == "hub_bunting" or _winter() < 0.5):  # 冬天花草埋在雪裡
+			scene.draw_texture_rect(_texture(name), whole, false, Color(1, 1, 1, PLAIN + 1.0))
 
 
 func _winter() -> float:  # 有多冬天 (換季那天慢慢變)
@@ -870,7 +894,7 @@ func _fallback_building(entry: Dictionary, dest: Rect2, chosen: bool) -> void:
 
 func _ambience(entry: Dictionary) -> void:
 	var id := str(entry.id)
-	for k in WINDOWS.get(id, []).size():
+	for k in WINDOWS.get(id, []).size() if Meta.repaired(g.progress, id) else 0:
 		var pane: Rect2 = WINDOWS[id][k]
 		if not lit():  # 圖上的窗畫成亮的, 白天和睡覺後蓋暗
 			scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(0.11, 0.12, 0.17, PLAIN + 0.78))
@@ -884,7 +908,7 @@ func _ambience(entry: Dictionary) -> void:
 	elif id == "伐木場" and level(id) == int(entry.levels) - 1:  # 滿級才有水車
 		_strip("hub_wheel", 0 if _winter() >= 0.5 else int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))  # 冬天結冰停住
 		_snow("wheel", Rect2(native_to_screen(Vector2(530, 186)), Vector2(90, 60) * hub_scale()))
-	for pot: Array in Life.CHIMNEYS.get(id, []):
+	for pot: Array in Life.CHIMNEYS.get(id, []) if Meta.repaired(g.progress, id) else []:  # 還沒修好的不冒煙
 		var lv: int = 1 if id == "收容所" else level(id)
 		if lv >= pot[2] and lv <= pot[3]:
 			_smoke(pot[0], pot[1], int(pot[0].x))
@@ -979,5 +1003,6 @@ func _walkers(folk: Array, slot: int) -> void:
 		_strip("hub_folk%d" % one.size, one.row * Life.FRAMES + one.frame, cell, one.pos - Vector2(cell.x / 2.0, cell.y - 3.0), one.left)
 		if one.cover != "":
 			var over := _texture(one.cover).get_size() if _texture(one.cover) != null else Vector2.ONE
-			_strip(one.cover, 0, over, Life.COVERS[one.cover])
-			_snow(one.cover.trim_prefix("hub_"), Rect2(native_to_screen(Life.COVERS[one.cover]), over * hub_scale()))
+			var cover: String = "hub_ruin_stall" if one.cover == "hub_stall" and not Meta.repaired(g.progress, "market") else one.cover
+			_strip(cover, 0, over, Life.COVERS[one.cover])
+			_snow(cover.trim_prefix("hub_"), Rect2(native_to_screen(Life.COVERS[one.cover]), over * hub_scale()))

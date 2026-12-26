@@ -421,6 +421,9 @@ const TOWN_HUB_LAYOUT := [
 	{"id": "採石場", "pos": Vector2(543, 374), "size": Vector2(180, 104), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
 ]
 
+# D-072 提議中: 王城一開始是破的, 救回幾位國民之後修好哪一棟 (只換畫面, 不影響功能)。cottage0～3 是村屋, market 是攤子和水井
+const TOWN_REPAIRS := {"鐵匠鋪": 1, "cottage0": 2, "酒館": 3, "cottage1": 4, "market": 5, "flowers": 5, "cottage2": 6, "收容所": 7, "cottage3": 8, "bunting": 10}
+
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
 const WAGON_HP := 0.1  # 每級巨獸血量 +10%
 const WAGON_ARMOR := 0.05  # 每級巨獸受到的傷害 -5%

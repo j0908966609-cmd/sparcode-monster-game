@@ -1876,6 +1876,7 @@ func _initialize() -> void:
 	check_sprites()
 	check_weather()
 	check_town_hub()
+	check_town_repairs()
 	check_calendar()
 	check_town_life()
 	check_cheat()
@@ -3379,6 +3380,9 @@ func check_town_hub() -> void:
 			files.append("res://assets/town_hub/" + entry.prefix + (str(lv) if D.TOWN_BUILDS.has(id) else "") + ".png")
 		if id == "收容所":
 			files.append("res://assets/town_hub/" + entry.prefix + "_shut.png")
+			files.append("res://assets/town_hub/hub_ruin_shelter_shut.png")
+		if D.TOWN_REPAIRS.has(id):  # 還沒修好的樣子: 大小、輪廓和修好的一樣
+			files.append("res://assets/town_hub/" + str(entry.prefix).replace("hub_", "hub_ruin_") + ".png")
 		for path: String in files:
 			snowy.append(path)
 			if not FileAccess.file_exists(path):
@@ -3424,6 +3428,17 @@ func check_town_hub() -> void:
 		check(ids.has(id), "王城一覽: 沿用選單 " + id)
 	navs.sort()
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
+
+
+# D-072 提議中: 王城一開始是破的, 救回越多國民修好越多棟
+func check_town_repairs() -> void:
+	var fixed := func(citizens: int) -> int: return D.TOWN_REPAIRS.keys().filter(func(id: String) -> bool: return Meta.repaired({"citizens": citizens}, id)).size()
+	check(fixed.call(0) == 0 and Meta.repaired({}, "酒館") == false, "王城修復: 一開始每一棟都是破的")
+	check(fixed.call(0) < fixed.call(2) and fixed.call(2) < fixed.call(5) and fixed.call(5) < fixed.call(10) and fixed.call(10) == D.TOWN_REPAIRS.size(), "王城修復: 0、2、5、10 位國民看起來都不一樣, 10 位全修好")
+	check(Meta.repaired({"citizens": 0}, "城門"), "王城修復: 不在修復名單上的建築照舊")
+	for id: String in ["cottage0", "cottage1", "cottage2", "cottage3", "market", "stall"]:
+		var pair: Array = ["res://assets/town_hub/hub_ruin_%s.png" % id, "res://assets/town_hub/hub_snow_ruin_%s.png" % id]
+		check(FileAccess.file_exists(pair[0]) and FileAccess.file_exists(pair[1]), "王城修復: 有破的圖和它的雪 " + id)
 
 
 # 王城的日期、天色、四季 (logic/calendar.gd)

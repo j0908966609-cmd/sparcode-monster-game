@@ -419,3 +419,7 @@ static func names(v: Variant, allowed: Array) -> Array:
 			if n is String and allowed.has(n) and not out.has(n):
 				out.append(n)
 	return out
+
+
+static func repaired(progress: Dictionary, id: String) -> bool:  # 王城這一棟修好了沒 (D-072 提議中)
+	return int(progress.get("citizens", 0)) >= int(D.TOWN_REPAIRS.get(id, 0))
