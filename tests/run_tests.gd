@@ -630,6 +630,31 @@ func _initialize() -> void:
 	for i in 60:
 		Gather.gather(s, 0.1)
 	check(s.cut.get(Vector2i(tree), 1.0) <= 0.0 and s.wood == wood0 + D.TREE_WOOD, "森林的樹走過去就會砍倒, 給木頭, 留樹樁")
+	# D-072 提議中: 巨獸擋人, 從梯子爬到背上
+	var ride := fresh()
+	ride.crystals.clear()
+	ride.hero = ride.beast + Vector2(Deck.LADDER + 60, 200)
+	for i in 80:
+		HeroRules.move(ride, 0.02, Vector2.UP)
+	check(not Deck.on_beast(ride.hero + Deck.FEET - ride.beast) and ride.hero.y > ride.beast.y + 90, "巨獸擋人, 不能從身體穿過去")
+	ride.hero = ride.beast + Vector2(Deck.LADDER + 20, 200)
+	for i in 200:
+		HeroRules.move(ride, 0.02, Vector2.UP)
+		if Deck.SADDLE.has_point(ride.hero + Deck.FEET - ride.beast):
+			break
+	check(Deck.SADDLE.has_point(ride.hero + Deck.FEET - ride.beast) and Deck.height(ride) > 1.5 and Deck.out_of_reach(ride, ride.hero, "爬行者"), "從梯子爬得到巨獸背上, 比甲板高, 地上的怪搆不到")
+	ride.night = true
+	ride.day = D.CLIMB_FROM_DAY
+	check(load("res://logic/climb.gd").riders(ride).is_empty(), "人在巨獸背上時, 怪不會爬戰車的樓梯來找他")
+	var spot := ride.hero - ride.beast
+	ride.beast.x += 5.0
+	ride.ride = 5.0
+	HeroRules.move(ride, 0.02, Vector2.ZERO)
+	check((ride.hero - ride.beast).distance_to(spot) < 0.01, "站在巨獸背上跟著走")
+	ride.ride = 0.0
+	for i in 200:
+		HeroRules.move(ride, 0.02, Vector2.RIGHT)
+	check(ride.air <= 0.0 and Deck.can_stand(ride, ride.hero + Deck.FEET - ride.beast) and Deck.height(ride) == 0.0, "在巨獸背上一直往外推會跳下去, 落在走得到的地方")
 	# D-064 提議中: 碰撞
 	var Collide = load("res://logic/collide.gd")
 	var col := fresh()
@@ -654,6 +679,27 @@ func _initialize() -> void:
 	col.hero = col_trunk + Vector2(200, 0)
 	HeroRules.move(col, 0.01, Vector2.ZERO)
 	check(col.hero == col_trunk + Vector2(200, 0), "晶簇不擋人")
+	col.crystals = [{"pos": col_trunk, "hp": 9.0, "kind": "石"}]  # D-072 提議中
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		col.hero = col_trunk - way * 60.0
+		for i in 9:
+			HeroRules.move(col, 0.02, way)
+		check((col.hero + Deck.FEET).distance_to(col_trunk + Collide.ROCK) >= Collide.FOOT_R + Collide.ROCK_R - 0.01 and col.hero.distance_to(col_trunk) < 46, "大石頭擋人, 從 %s 走過去擋住時還敲得到" % way)
+	col.crystals.clear()
+	col.walls = {"岩壁": Rect2(col_trunk, Vector2(200, 80))}
+	col.hero = col_trunk + Vector2(100, 120) - Deck.FEET
+	for i in 40:
+		HeroRules.move(col, 0.02, Vector2(0.3, -1).normalized())
+	col_feet = col.hero + Deck.FEET
+	check(absf(col_feet.y - (col_trunk.y + 80 + Collide.FOOT_R)) < 0.5 and col_feet.x > col_trunk.x + 110, "岩壁擋人, 斜著走會貼著牆滑過去")
+	col.walls["旁邊"] = Rect2(col_trunk + Vector2(190, 80), Vector2(60, 200))
+	for i in 200:
+		HeroRules.move(col, 0.02, Vector2(1, -1).normalized())
+	check(not Collide.walled(col, col.hero + Deck.FEET), "走進兩面牆的夾角不會被推進牆裡")
+	col.chests.assign([col_trunk + Vector2(100, 70)])
+	Collide.free_loot(col)
+	check(col.chests[0].y >= col_trunk.y + 80, "掉在岩壁裡的寶箱移到牆邊")
+	col.chests.clear()
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")
@@ -3365,6 +3411,8 @@ func check_town_hub() -> void:
 # 王城的日期、天色、四季 (logic/calendar.gd)
 func check_calendar() -> void:
 	var C := Calendar
+	check(C.sun(0.5).y < 40.0 and C.sun(0.0).y > 150.0 and C.sun(8.0 / 24.0).x > C.sun(16.0 / 24.0).x, "王城的太陽從右邊升起、中午最高、往左邊落下, 半夜看不到")
+	check(C.moon(0.0).y < 60.0 and C.moon(0.5).y > 150.0 and C.moon(20.5 / 24.0).x > C.moon(4.0 / 24.0).x, "王城的月亮晚上一樣走一道弧線, 中午看不到")
 	check(C.day(C.START) == 1 and C.season(C.START) == 0 and C.part(C.START) == "傍晚", "王城: 新存檔從春季第 1 天傍晚開始")
 	check(C.season(9.99) == 0 and C.season(10.0) == 1 and C.season(39.9) == 3 and C.season(40.0) == 0, "王城: 每 10 天換一季, 四季輪完再從春天來")
 	var back := C.returned(C.START, 5)
@@ -5109,8 +5157,8 @@ func rush_tests() -> void:
 	check(king.rush == 0 and s.beast_hp < wagon, "角獸王: 貼著戰車時照舊咬車, 不衝")
 	# 撞到馬車: 停在外面、會暈, 戰車不扣血
 	s = rush_sim()
-	s.hero = s.beast + Vector2(400, -70)
-	king = add(s, D.BOSS, s.beast + Vector2(400, -230))
+	s.hero = s.beast + Vector2(510, -70)  # 巨獸身上會擋人 (D-072 提議中): 站在牠前面
+	king = add(s, D.BOSS, s.beast + Vector2(510, -230))
 	king.cd = 0.0
 	wagon = s.beast_hp
 	until_rush(s, king, Enemies.DIZZY)

@@ -59,9 +59,7 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 			var raw: Dictionary = e[1]
 			if not raw.is_empty():
 				var spot := p + Vector2(0, 18) if Sprites.baked(raw) else p  # Gemini 的樹: 影子烤在圖上, 腳底在圖的正中間
-				var broken := Sprites.pick(Sprites.FELL, raw.sheet) if c.hp < D.CRYSTAL_HP else {}
-				if not broken.is_empty():  # 敲到一半: 掉葉子、有缺口
-					raw = broken.merged({"f": mini(2, int((1.0 - c.hp / D.CRYSTAL_HP) * 3.0))})
+				raw = chipped(raw, c.hp)
 				# 凱昀 12/23: 路邊可以砍的樹、可以敲的石頭也和人、怪照腳底排前後 (view/draw.gd depth); 血條和字等圖畫完再畫
 				spot = Sprites.snug(raw, spot)
 				Draw.tall["c%d,%d" % [roundi(p.x), roundi(p.y)]] = [e[2], spot, raw, Color.WHITE, marks.bind(g, c, p, kind)]
@@ -78,6 +76,12 @@ static func crystals(g: Game, now: float, seen: Rect2) -> void:
 		else:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(16, 0), p + Vector2(0, 14), p + Vector2(-16, 0)]), Color(0.35, 0.95, 0.55) * glow)
 		marks(g, c, p, kind)
+
+
+# 敲到一半的樹、石頭: 掉葉子、有缺口
+static func chipped(img: Dictionary, hp: float) -> Dictionary:
+	var broken := Sprites.pick(Sprites.FELL, img.get("sheet", "")) if hp < D.CRYSTAL_HP else {}
+	return img if broken.is_empty() else broken.merged({"f": mini(2, int((1.0 - hp / D.CRYSTAL_HP) * 3.0))})
 
 
 # 晶簇、樹、石頭底下的血條, 走近時寫敲了拿到什麼

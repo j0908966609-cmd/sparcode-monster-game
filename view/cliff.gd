@@ -1,7 +1,7 @@
 extends RefCounted
 # 2.5D: 石頭地兩側的岩壁, 走在路上像在山谷裡。形狀是小方塊堆的 (assets/voxel/make_cliff.py), 4 座輪流用。
 # 顏色是一張圖, 記進 Draw.tall 和人、怪、樹照腳底排前後 (人走到後面會挖半透明的圈); 立體的形狀另外放進 view/stage.gd 的 3D 世界, 負責影子、明暗、夜裡的燈光和水裡的倒影。
-# 位置只看路、河、zone() 和當時的晶簇, 決定一次就記著, 不會走一走冒出來或不見。只管畫面, 沒有碰撞
+# 位置只看路、河、zone() 和當時的晶簇, 決定一次就記著, 不會走一走冒出來或不見。腳底佔的方框記進 Draw.walls, 英雄撞到會被擋住 (logic/collide.gd)
 
 const Game := preload("res://game.gd")
 const Draw := preload("res://view/draw.gd")
@@ -152,7 +152,8 @@ static func at(g: Game, cx: int, side: int, road: float) -> Array:
 		return old
 	var out := [z, Vector2.INF, 0]
 	# 越深的石頭地越多: 剛進石頭地偶爾一座, 山谷裡幾乎連在一起
-	if z < Draw.ROCKY and h % 100 < 10.0 + clampf((-0.27 - z) * 400.0, 0.0, 85.0):
+	# 每三段空一段: 岩壁擋人 (D-072 提議中), 要留路走到後面去
+	if posmod(cx + maxi(side, 0), 3) != 0 and z < Draw.ROCKY and h % 100 < 10.0 + clampf((-0.27 - z) * 400.0, 0.0, 85.0):
 		for i in 24:  # 有晶簇、水擋著就換地方試: 往左右挪、往外退, 再換別種形狀
 			var n := posmod(cx + side + i / 8, HALF.size())  # 輪流: 旁邊那座不會長得一樣
 			if side > 0 and n == 2:  # 下面那排擋在人的前面: 不用最高最窄的
@@ -206,6 +207,8 @@ static func place(g: Game, view: Rect2) -> void:
 			var c := at(g, cx, side, road)
 			if c[1] != Vector2.INF:
 				Draw.take(box(c[1], c[2]).grow(-10.0))
+				var wide := HALF[c[2]] * 0.94
+				Draw.walls["岩壁%d,%d" % [cx, side]] = Rect2(c[1].x - wide, c[1].y - DEEP[c[2]] * 0.92, wide * 2.0, DEEP[c[2]] * 0.92)
 
 
 # 看得到的岩壁: 圖記進 Draw.tall, 形狀放進 3D 世界 (Draw.world 在板子都放好之後叫)

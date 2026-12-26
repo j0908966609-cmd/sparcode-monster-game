@@ -1,6 +1,7 @@
 # 王城的時間 (提議中): 幾點、第幾天、什麼季節。只給王城的畫面和居民用, 不影響數值。只算數字, 不碰節點。
 # 存檔記一個數字 clock = 從第 1 天半夜起過了幾天 (0.5 = 第 1 天中午)
 
+const Trig := preload("res://logic/trig.gd")
 const DAY_SECONDS := 300.0  # 待在王城時, 現實幾秒過一天
 const START := 16.6 / 24.0  # 新遊戲、出征回來都是傍晚
 const SEASON_DAYS := 10
@@ -41,6 +42,25 @@ static func light(clock: float) -> Array:
 static func dark(clock: float) -> float:
 	var now := light(clock)
 	return lerpf(float(now[0] == "night"), float(now[1] == "night"), now[2])
+
+
+# 太陽、月亮在天空的哪裡 (王城底圖的座標; y 大於 150 就在山後面)。都從右邊城堡後面升起、走過頭頂、落到左邊的山後
+const SUNRISE := 5.4
+const SUNSET := 19.0
+const ARC := [Vector2(335, 160), Vector2(232, 132)]  # 弧線的圓心、往左右和往上多遠
+
+static func sun(clock: float) -> Vector2:
+	return arc((hour(clock) - SUNRISE) / (SUNSET - SUNRISE))
+
+
+static func moon(clock: float) -> Vector2:
+	return arc(fposmod(hour(clock) - SUNSET, 24.0) / (24.0 - SUNSET + SUNRISE))
+
+
+static func arc(t: float) -> Vector2:  # t: 0 升起 ～ 1 落下; 其他時候在地底下
+	if t < 0.0 or t > 1.0:
+		return Vector2(ARC[0].x, 400.0)
+	return ARC[0] + Trig.from_angle(-t * PI) * ARC[1]
 
 
 static func part(clock: float) -> String:

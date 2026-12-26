@@ -96,7 +96,17 @@ static func way(s: Sim, goal: Vector2) -> Vector2:
 	var on := Deck.deck(s)
 	if Deck.block(s).has_point(b) and not Deck.stairs(s).has_point(b):  # 塔位在甲板邊: 站得到的最近那一點
 		b = b.clamp(on.position, on.end - Vector2(0.1, 0.1))
+	if Deck.BULK.has_point(b):
+		b = Deck.settle(s, b) if not Deck.SADDLE.has_point(b) else Vector2(b.x, Deck.BULK.end.y + 2.0)
 	var up := on.has_point(b)
+	var round_it := false  # 隔著拉車的巨獸: 從牠前面繞
+	for k in 9:
+		round_it = round_it or Deck.BULK.grow(-2.0).has_point(a.lerp(b, k / 8.0))
+	var nose := Deck.BULK.end.x + 14.0
+	if round_it and up and a.x > Deck.BULK.position.x and a.y > Deck.BULK.position.y and a.y < Deck.BULK.end.y:  # 在巨獸前面要上車: 先走到路的下緣
+		return Vector2(nose, Deck.BULK.end.y + 12.0) + s.beast - Deck.FEET
+	if round_it and not Deck.aboard(s, a) and not up:
+		return Vector2(nose, a.y if a.x < nose - 6.0 else b.y) + s.beast - Deck.FEET
 	var body := Deck.block(s)
 	if on.has_point(a) and up:
 		return goal

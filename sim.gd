@@ -10,6 +10,7 @@ const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
+const Collide := preload("res://logic/collide.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
@@ -168,6 +169,7 @@ var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
 var crystals: Array[Dictionary] = []  # {pos, hp, kind}; kind: 沒有 = 養分晶簇, "樹"、"石" (D-025 提議中)
 # 凱昀 12/15 (提議中): 森林的樹也都能砍, 砍完留樹樁。樹的位置照畫面怎麼排 (view/draw.gd 畫的時候填進 woods), 模擬只看這份
+var walls := {}  # 名字 -> 腳底佔的方框: 畫面上擋路的岩壁、廢墟、大石頭 (view/draw.gd 填, 沒有畫面時是空的; D-072 提議中)
 var woods := {}  # Vector2i(位置) -> 位置: 畫面上有的森林樹 (沒有畫面時是空的)
 var cut := {}  # Vector2i(位置) -> 剩的血; <= 0 是樹樁
 var grown := 0  # 這局長過幾個晶簇 (決定哪幾個旁邊有樹、石頭)
@@ -305,6 +307,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	zones = []
 	pickups = []
 	woods = {}
+	walls = {}
 	cut = {}
 	fill_cd = 0.0
 	events_done = []
@@ -383,6 +386,7 @@ func step(delta: float, move: Vector2) -> void:
 		swap(p)
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
+	Collide.free_loot(self)
 	Pickups.run(self, delta)
 	Npc.run(self, delta)
 	Bet.run(self, delta)
@@ -555,6 +559,7 @@ func go(i: int) -> void:
 	vent_x = beast.x - 1600.0
 	vent_clock = 0.0  # 從頭算一輪: 新的火裂縫不會一出現就在噴
 	woods.clear()
+	walls.clear()
 	cut.clear()
 	crystals.clear()
 	Gather.spawn_crystals(self, beast.x - 700.0, maxf(beast.x + 1400.0, lead_x() + Gather.GROW_PAST))  # 一次長滿看得到的範圍, 不留空白

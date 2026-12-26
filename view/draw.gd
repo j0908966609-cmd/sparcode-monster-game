@@ -9,6 +9,7 @@ const Sprites := preload("res://view/sprites.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const Npc := preload("res://logic/npc.gd")
 const Ground := preload("res://view/ground.gd")
+const Deck := preload("res://logic/deck.gd")
 const Units := preload("res://view/units.gd")
 const Wade := preload("res://view/wade.gd")
 const Alive := preload("res://view/alive.gd")
@@ -56,6 +57,7 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	tall.clear()
+	g.sim.walls.clear()
 	verges.clear()
 	Units.begin(now)
 	Units.lamp = sim.beast
@@ -283,7 +285,8 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 		Units.enemies(g, seen, later)
 	for who in sim.party():
 		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
-		order.append([at.y + HERO_FEET, 2, who])
+		var up := Stage.live != null and Deck.on_beast(at + Deck.FEET - sim.beast)
+		order.append([sim.beast.y + Stage.Actor.GROUND + Stage.Actor.FEET + 0.5 if up else at.y + HERO_FEET, 2, who])
 	if Stage.live != null:
 		order.append([sim.beast.y + Stage.Actor.GROUND + Stage.Actor.FEET, 3, null])
 	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
@@ -302,7 +305,12 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 					g.face_left = g.mate_face[who - 1]
 					sim.swap(who)
 				Units.hero_n = who  # 照前後順序畫, 不是照 1P、2P 的順序: 告訴它現在畫的是第幾位 (各自的走路步伐)
+				var low := 0.0  # 巨獸趴下時, 背上的人跟著往下
+				if Stage.live != null and Deck.on_beast(sim.hero + Deck.FEET - sim.beast):
+					low = roundf(g.stage.actor.down * minf(1.0, Deck.height(sim) * Deck.HIGH / Deck.SADDLE_HIGH))
+				sim.hero.y += low
 				hero(g, now)
+				sim.hero.y -= low
 				if sim.down <= 0.0:
 					drawn.append(sim.hero)
 				if who > 0:
@@ -473,6 +481,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 		var ruin := Sprites.pick({"破屋": Sprites.RUIN_V2}, "破屋")
 		if not ruin.is_empty():
 			at = Sprites.snug(ruin, at)
+			g.sim.walls["破屋%d" % at.x] = base(ruin, at)
 			Sprites.put(g, ruin, at)
 			if Stage.live != null:
 				g.stage.cast_img(ruin, box_of(ruin, at))
@@ -492,6 +501,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 			Sprites.put(g, who, inside)
 		if not cage.is_empty():
 			at = Sprites.snug(cage, at)
+			g.sim.walls["牢籠%d" % at.x] = base(cage, at)
 			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.6))  # 半透明: 看得到籠子裡的人
 			if Stage.live != null:
 				g.stage.cast_img(cage, box_of(cage, at))
@@ -539,6 +549,7 @@ static func odd_site(g: Game, t: Dictionary) -> void:
 		g.draw_rect(Rect2(at + Vector2(-14, -44), Vector2(28, 44)), Color("8a8478") * tint)
 	else:
 		at = Sprites.snug(img, at)
+		g.sim.walls["%s%d" % [t.kind, at.x]] = base(img, at, 40.0)  # 破石像要碰得到 (D.STATUE_REACH)
 		if Stage.live != null:
 			g.stage.cast_img(img, box_of(img, at))
 		else:
@@ -625,7 +636,7 @@ static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	stands[k] = Vector2(at.x, foot - TRUNK_UP)  # 記樹幹的位置 (不是整張圖的中間): 砍樹、撞到樹都看樹幹
 	if g.sim.cut.has(k):
 		chopping[k] = true
-	return [foot, at, img, Color.WHITE, TREE]
+	return [foot, at, img, Color.WHITE, TREE, k]
 
 
 # 凱昀 12/12: 分布要像野外, 不要每個地方都一樣雜 -> 地圖分成一區一區, 用變化很慢的雜訊決定:
@@ -684,6 +695,7 @@ static func choose(list: Array, at: Vector2, h: int) -> Dictionary:
 # (原本每一幀、每一個鏡頭都重排, 分割畫面時佔掉大半的時間, #329)。範圍對齊到 PLACE_SNAP 的格子, 鏡頭走過一格才重排一次
 const PLACE_SNAP := 256.0
 static var placed: Array = []  # 最近排好的幾份: [條件, smalls, bigs, stands]; 分割畫面兩個鏡頭各用一份
+static var walls := {}  # 這一份裡擋路的東西: 名字 -> 腳底佔的方框
 static var stands := {}  # 這一份裡還站著的森林樹: Vector2i(圖的中間) -> 樹幹
 
 
@@ -700,16 +712,18 @@ static func decor(g: Game, view: Rect2) -> void:
 			bigs = old[2]
 			stands = old[3]
 			fields = old[4]
+			walls = old[5]
 			found = true
 			break
 	if not found:
 		place(g, area)
 		placed = placed.filter(func(old: Array) -> bool: return old[0] != key)
-		placed.append([key, smalls, bigs, stands, fields])
+		placed.append([key, smalls, bigs, stands, fields, walls])
 		if placed.size() > 4:
 			placed.pop_front()
 	for k: Vector2i in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
 		s.woods[k] = stands[k]
+	s.walls.merge(walls)
 	paint_decor(g, view)
 
 
@@ -719,6 +733,7 @@ static func place(g: Game, view: Rect2) -> void:
 	smalls = []
 	bigs = []
 	stands = {}
+	walls = {}
 	fields = []
 	taken.clear()
 	style = style_of(g.sim)
@@ -770,6 +785,9 @@ static func place(g: Game, view: Rect2) -> void:
 		smalls = smalls.filter(func(t: Array) -> bool: return not upright(t))
 	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for t: Array in bigs:
+		if t[4] != TREE and (t[3] == LANDMARK_TINT or kind_of(t[2].sheet) == ROCKS):  # 樹叢、倒木可以踩過去
+			walls["%d,%d" % [roundi(t[1].x), roundi(t[1].y)]] = base(t[2], t[1])
 	for t: Array in smalls:  # 小東西很多又不會動: 怎麼畫先算好 [圖, 畫在哪, 圖上哪一塊, 顏色, 會不會被踩彎], 和 Sprites.put 一樣
 		var img: Dictionary = t[2]
 		var size := Sprites.dims(img)
@@ -843,7 +861,38 @@ static func paint_decor(g: Game, view: Rect2) -> void:
 	for t in high if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
 	for t in high:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
-		tall["%d,%d,%s" % [roundi(t[1].x), roundi(t[1].y), t[2].get("sheet", "")]] = [t[0], t[1], t[2], t[3], Callable()]  # 分割畫面時兩個鏡頭都會放到同一棵: 用位置和圖當名字, 只記一次
+		var img: Dictionary = t[2]
+		var after := Callable()
+		if t.size() > 5:  # 森林的樹和路邊的樹一樣: 砍的時候有缺口、有進度條, 走近寫「木頭」
+			var trunk := Vector2(t[1].x, t[0] - TRUNK_UP)
+			var hp: float = g.sim.cut.get(t[5], D.CRYSTAL_HP)
+			if hp < D.CRYSTAL_HP or Items.close(g, trunk):
+				after = Items.marks.bind(g, {"hp": hp}, trunk, "樹")
+				img = Items.chipped(img, hp)
+		tall["%d,%d,%s" % [roundi(t[1].x), roundi(t[1].y), t[2].get("sheet", "")]] = [t[0], t[1], img, t[3], after]  # 分割畫面時兩個鏡頭都會放到同一棵: 用位置和圖當名字, 只記一次
+
+
+# 一張圖站在地上佔多大一塊 (擋路用): 最下面 14 個像素裡有東西的寬度, 厚度照寬度估
+static var bases := {}  # [圖, 格] -> 相對位置
+
+
+static func base(img: Dictionary, at: Vector2, wide := 400.0) -> Rect2:
+	var key := [img.sheet, Sprites.region(img)]
+	if not bases.has(key):
+		var cut := Rect2i(Sprites.region(img))
+		var r := Rect2()
+		if Sprites.alphas.has(img.sheet):
+			var pic := (Sprites.alphas[img.sheet] as Image).get_region(cut)
+			var low := pic.get_used_rect().end.y
+			var used := pic.get_region(Rect2i(0, maxi(low - 14, 0), cut.size.x, mini(low, 14))).get_used_rect() if low > 0 else Rect2i()
+			var k := Sprites.dims(img) / Vector2(cut.size)
+			var w := used.size.x * k.x
+			var deep := clampf(w * 0.3, 10.0, 44.0)
+			r = Rect2((used.position.x - cut.size.x / 2.0) * k.x, (low - cut.size.y / 2.0) * k.y - deep, w, deep)
+		bases[key] = r
+	var b: Rect2 = bases[key]
+	b.position += at + img.get("offset", Vector2.ZERO)
+	return b.grow_individual(minf(0.0, (wide - b.size.x) / 2.0), 0, minf(0.0, (wide - b.size.x) / 2.0), 0)
 
 
 # 2.5D 裡要立起來的裝飾: 48 寬以上的石頭、樹叢、倒木、樹樁; 小的、花草還是平的

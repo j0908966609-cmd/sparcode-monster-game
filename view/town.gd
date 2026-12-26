@@ -44,6 +44,7 @@ const GROUNDS := {  # 沒有點到任何圖時也算點到它: 城門的拱門�
 }
 
 var g: Node
+var air := ColorRect.new()  # 天空那一塊 (view/sky.gdshader)
 var sky := Control.new()  # 天空 (在 scene 後面, 不受 town.gdshader 影響)
 var scene := Control.new()
 var date := Label.new()
@@ -100,6 +101,9 @@ func _ready() -> void:
 	sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sky.draw.connect(paint_sky)
 	add_child(sky)
+	air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	air.material = _sky_paint
+	sky.add_child(air)
 	_paint.shader = SHADER
 	scene.draw.connect(paint)
 	scene.resized.connect(_layout)
@@ -622,19 +626,25 @@ func clock() -> float:
 	return g.progress.get("clock", Calendar.START)
 
 
-# 天空: 四張同一片雲、不同顏色的圖, 慢慢換過去
+# 天空: 四張同一片雲、不同顏色的圖慢慢換過去; 太陽、月亮沿著弧線走 (logic/calendar.gd), 走到雲後面會被遮住
+var _sky_paint := ShaderMaterial.new()
+
 func paint_sky() -> void:
 	sky.draw_rect(Rect2(Vector2.ZERO, _viewport_size()), Color("17131f"))
 	if not art():
 		return
 	var now := Calendar.light(clock())
-	for k in 2:
-		if now[0] == now[1] and k == 1 or k == 1 and now[2] <= 0.0:
-			break
-		var pic := _texture("hub_backdrop" if now[k] == "dusk" else "hub_sky_" + now[k])
-		if pic != null:
-			var size := Vector2(640, 150)
-			sky.draw_texture_rect_region(pic, Rect2(hub_origin(), size * hub_scale()), Rect2(Vector2.ZERO, size), Color(1, 1, 1, 1.0 if k == 0 else now[2]))
+	if _sky_paint.shader == null:
+		_sky_paint.shader = preload("res://view/sky.gdshader")
+		for k: String in ["clouds", "sun", "moon"]:
+			_sky_paint.set_shader_parameter(k if k == "clouds" else k + "_tex", _texture("hub_" + k))
+	_sky_paint.set_shader_parameter("from_tex", _texture("hub_sky_" + now[0]))
+	_sky_paint.set_shader_parameter("to_tex", _texture("hub_sky_" + now[1]))
+	_sky_paint.set_shader_parameter("turn", now[2])
+	_sky_paint.set_shader_parameter("sun", Calendar.sun(clock()).round())
+	_sky_paint.set_shader_parameter("moon", Calendar.moon(clock()).round())
+	air.position = hub_origin()
+	air.size = Vector2(640, 150) * hub_scale()
 
 
 # 這一刻的光: 顏色、季節、哪些燈亮著
