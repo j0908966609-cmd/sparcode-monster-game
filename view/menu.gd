@@ -91,7 +91,15 @@ func _ready() -> void:
 	middle.add_child(box)
 	box.add_child(stack)
 
-	var main := page("main", "暗潮紀元")  # 城鎮裡按 Esc
+	var main := page("main", "")  # 城鎮裡按 Esc
+	main.get_child(0).queue_free()  # 標題換成刻出來的字 (assets/icon/make_icon.py)
+	var logo := TextureRect.new()
+	logo.texture = preload("res://assets/icon/title.png")
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.custom_minimum_size = logo.texture.get_size() * 2.0
+	main.add_child(logo)
+	main.move_child(logo, 0)
 	button(main, "回到城鎮", back)
 	button(main, "圖鑑", show_page.bind("codex"))
 	button(main, "成就", show_page.bind("achieve"))
