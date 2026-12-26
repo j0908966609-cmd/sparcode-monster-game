@@ -124,7 +124,7 @@ static func camp(g: Game) -> void:
 			var at := (sim.beast + Vector2(CAMP_X[k / 2], 230.0 + 55.0 * (k % 2))).round()
 			var room := Rect2(at + CAMP.position, CAMP.size)
 			if not Ground.in_water(at, 70.0) and Draw.tall.values().all(func(t: Array) -> bool: return Sprites.dims(t[2]).y < 50.0 or not Draw.box_of(t[2], t[1]).intersects(room)):
-				camp_at = at
+				camp_at = Sprites.snug(fire, at)
 				break
 	if camp_at == Vector2.INF or not Sprites.textures.has(fire.sheet):
 		return

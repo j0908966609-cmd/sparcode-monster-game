@@ -155,11 +155,11 @@ static var ovals := {}
 static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> void:
 	if ghost:
 		return
-	var r := Vector2i(roundi(rx), roundi(ry))
-	if r.x < 1 or r.y < 1:
+	if rx < 0.5 or ry < 0.5:
 		return
+	var r := cells(rx, ry)
 	if Sprites.spots.has(r):  # 怪腳下的影子: 在大圖上
-		g.draw_texture_rect_region(Sprites.atlas, Rect2((at - Vector2(r)).round(), r * 2), Rect2(Sprites.spots[r], r * 2), color)
+		g.draw_texture_rect_region(Sprites.atlas, Rect2((at - Vector2(r) * 2.0).round(), r * 4), Rect2(Sprites.spots[r], r * 2), color)
 		return
 	var tex: Texture2D = ovals.get(r)
 	if tex == null:
@@ -167,7 +167,12 @@ static func oval(g: Game, at: Vector2, rx: float, ry: float, color: Color) -> vo
 			ovals.clear()
 		tex = Sprites.crisp(ImageTexture.create_from_image(oval_img(r)))
 		ovals[r] = tex
-	g.draw_texture(tex, (at - Vector2(r)).round(), color)
+	g.draw_texture_rect(tex, Rect2((at - Vector2(r) * 2.0).round(), r * 4), false, color)
+
+
+# 橢圓的半徑是幾格 (一格 2×2, 和圖的像素一樣粗)
+static func cells(rx: float, ry: float) -> Vector2i:
+	return Vector2i(maxi(1, roundi(rx / 2.0)), maxi(1, roundi(ry / 2.0)))
 
 
 static func oval_img(r: Vector2i) -> Image:
@@ -184,9 +189,8 @@ static func shadows() -> Dictionary:
 	var out := {}
 	for kind: String in D.ENEMIES:
 		for size: float in [D.ENEMIES[kind].size, D.ENEMIES[kind].size * D.ELITE_SIZE]:
-			var r := Vector2i(roundi(size * 0.8), roundi(size * 0.28))
-			if r.x > 0 and r.y > 0:
-				out[r] = oval_img(r)
+			var r := cells(size * 0.8, size * 0.28)
+			out[r] = oval_img(r)
 	return out
 
 
