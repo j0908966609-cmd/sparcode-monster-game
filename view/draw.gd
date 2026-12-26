@@ -199,6 +199,10 @@ static func lamps(g: Game) -> void:
 	for spot: Vector2 in [Vector2(253, 124.0 - D.WAGON_TRIM[sim.wagon_lv]), Vector2(253, 20)].slice(0, 2 if sim.wagon_lv > 0 else 1):  # 車頭的油燈 (模型上有)
 		g.stage.lamp(sim.beast + spot, 80.0, 150.0, 0.8, Color(1.0, 0.78, 0.5))
 		g.stage.flame(sim.beast + spot + Vector2(0, -80), 26.0, FLAME)
+	if Stage.Actor.animal == "elk3d":  # 鹿身上掛的兩盞燈籠 (位置和 assets/voxel/glb.py 的 lantern 一樣)
+		for x: float in [338.0, 424.0]:
+			g.stage.lamp(sim.beast + Vector2(x, 132.0), 100.0, 165.0, 0.45, Color(1.0, 0.78, 0.5))
+			g.stage.flame(sim.beast + Vector2(x, 32.0 + g.stage.actor.down), 24.0, FLAME)
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到

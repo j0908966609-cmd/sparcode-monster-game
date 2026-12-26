@@ -14,15 +14,15 @@ HEAD = re.compile('Mask|Jaw|Ear|Inner|Shadow|Amber|Pupil|Slit|Catch|Carved|Cheek
 EYE = re.compile('Shadow|Amber|Pupil|Carved|Recessed|Slit|Swept orb|Lower orb')
 # 每種材質換成遊戲裡有的顏色: 暗、中、亮
 INK = {k: [hx(c) for c in v.split()] for k, v in {
-    'Ancient heartwood': '3a2c29 48352e 5b4530', 'Bark': '48352e 5b4530 6e523a', 'Ridge': '6e523a 87653f a87a4c', 'Joint': '2e2427 3a2c29 48352e',
+    'Ancient heartwood': '3a2c29 48352e 5b4530', 'Bark': '48352e 5b4530 6e523a', 'Joint': '2e2427 3a2c29 48352e',
     'Moss0': '3a2c29 494130 524e2f', 'Moss1': '494130 524e2f 5d5829', 'Moss2': '524e2f 5d5829 6f7230', 'Moss3': '5d5829 6f7230 7e793c', 'Moss4': '5d5829 7e793c 857e6a',
-    'Cloven hoof': '2e2427 3a2c29 48352e', 'Fossil': '906f47 c09d68 c8b88e', 'Lichen stone': '73716b 8f8c80 aaa28d', 'Honeywood': '906f47 a87a4c c09d68',
+    'Fossil': '906f47 c09d68 c8b88e', 'Lichen stone': '73716b 8f8c80 aaa28d', 
     'Obsidian': '201f2c 201f2c 2e2427', 'Umber': '2e2427 3a2c29 48352e', 'Chestnut': '5b4530 75503a 7d5a3c', 'Walnut': '3a2c29 48352e 5b4530',
     'Hammered brass': '906f47 af8b46 c09d68', 'Verdigris': '494a50 5f6062 73716b', 'Olive hide': '494130 5d5829 776449', 'Porcelain bone': 'aaa28d c8b88e e0d0a4',
-    **{f'Plank{k}': '6e523a 75503a 87653f' for k in range(4)}, 'Ivory tip': 'c8b88e e0d0a4 e0d0a4', 'Hemp': '906f47 a87a4c c09d68', 'Apricot cap': 'b4553a c86a48 d98458', 'Luminous gills': 'd9963a f0b04c f0c05c', 'Sun amber': 'f0a040 f0a040 f0b04c'}.items()}
-GLOW = ('Sun amber', 'Apricot cap', 'Luminous gills')
+    'Ivory tip': 'c8b88e e0d0a4 e0d0a4', 'Sun amber': 'f0a040 f0a040 f0b04c'}.items()}
+GLOW = ('Sun amber',)
 FORM = {  # 大小、往下放多少、腿縮多短; 腿: 站著時腳在哪 (後、前); 脖子從哪裡開始彎; 趴下時低頭幾度
-    'elk3d': dict(s=17.5, wide=17., drop=0., legs=1., duty=.65, bob=1, foot=(17, 91), lift=10, bend=(2.0, 3.3, 3.6), eye=(4.42, 4.04, .55), low=(6, 20, 18), nod=1.6, tie=(6, 48, 13), rung=36, side=25),
+    'elk3d': dict(s=17.5, wide=17., drop=0., legs=1., duty=.65, bob=1, foot=(17, 91), lift=10, bend=(2.0, 3.3, 3.6), low=(6, 20, 18), nod=1.6, tie=(6, 48, 13), rung=36, side=25),
     'strider3d': dict(s=15.8, wide=17., drop=7., legs=.9, duty=.62, bob=2, foot=(18, 86), lift=14, bend=(1.7, 3.9, 3.6), eye=(4.46, 6.16, .46), low=(5, 24, 21), nod=2.2, tie=(17, 50, 10), rung=40, side=23)}
 BONES = {  # 原模型的關節 (側面看, 大腿根、膝蓋、腳踝、腳): 近後、近前、遠後、遠前
     'elk3d': (((-2.05, 3.05), (-2.9, 1.35), (-3.85, .75), (-3.73, .27)), ((1.91, 3.05), (2.5, 1.35), (3.45, .75), (3.52, .22)), ((-2.02, 3.05), (-1.73, 1.34), (-1.67, .71), (-1.6, .27)), ((1.91, 3.05), (1.3, 1.35), (1.26, .71), (1.36, .22))),
