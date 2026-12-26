@@ -1,7 +1,8 @@
 shader_type canvas_item;
 // 王城的日夜和四季: 圖都是傍晚畫的, 這裡把同一張圖換成早晨、白天、晚上的光, 春夏秋冬的草木和雪。
 // 每個底圖像素 (cell) 算一次, 不會出現比像素更細的東西。
-// 畫的時候用透明度當記號: 0～1 一般; 1～2 自己會發光 (不變暗); 2～3 不受季節影響 (人、水、煙)
+// 畫的時候用透明度當記號: 0～1 一般; 1～2 自己會發光 (不變暗); 2～3 不受季節影響 (人、水、煙);
+// 3～4 冬天的雪和冰 (make_snow.py), 冬天的那幾塊才出現
 uniform vec2 origin;
 uniform float zoom = 2.0;
 uniform vec3 gain = vec3(1.0);
@@ -43,28 +44,18 @@ void fragment() {
 	if (mode < 0.5 || mode > 1.5) {
 		vec2 cell = floor(place);
 		float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+		int kind = soft(cell / 14.0 + 40.0) * 0.95 + rnd(cell + 7.0) * 0.05 < season_turn * 1.1 - 0.05 ? next_season : season;
+		if (mode > 2.5 && kind != 3) { c.a = 0.0; }
 		if (mode < 0.5) {
-			int kind = soft(cell / 14.0 + 40.0) * 0.8 + rnd(cell + 7.0) * 0.2 < season_turn * 1.1 - 0.05 ? next_season : season;
 			bool leaf = c.g > c.r * 0.86 && c.g > c.b * 1.22 && c.g > 0.12;
-			float patchy = soft(cell / 9.0) * 0.7 + soft(cell / 3.0) * 0.3;
 			if (kind == 0 && leaf) {
 				c.rgb = mix(c.rgb, vec3(lum * 0.92, lum * 1.24, lum * 0.52), 0.65);
 				if (lum > 0.3 && rnd(cell) > 0.965) { c.rgb = vec3(0.93, 0.72, 0.76); }
 			} else if (kind == 2 && leaf) {
 				vec3 gold = mix(vec3(1.45, 0.88, 0.32), vec3(1.62, 0.66, 0.30), step(0.5, rnd(floor(cell / 11.0))));
 				c.rgb = mix(c.rgb, lum * gold, 0.85);
-			} else if (kind == 3) {
-				bool top = texture(TEXTURE, UV - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a < 0.5 || texture(TEXTURE, UV - vec2(0.0, 2.0 * TEXTURE_PIXEL_SIZE.y)).a < 0.5;
-				bool land = TEXTURE_PIXEL_SIZE.x < 0.0016;  // 整張底圖 (640 寬), 不是一棟建築
-				bool wall = land ? cell.y < 126.0 && cell.x > 436.0 && cell.x < 588.0 : cell.x < 144.0 && cell.y < 300.0;  // 城堡、城門的石牆不積雪, 只有頂上有
-				bool grass = wall ? c.g > c.r * 0.74 && c.g > c.b * 1.5 : c.g > c.r * 0.80 && c.g > c.b * 1.16;
-				bool slate = !grass && !wall && c.b > c.r * 0.74 && lum > 0.13 && lum < 0.50;
-				bool earth = !wall && c.r > c.b * 1.3 && lum > 0.30;
-				vec3 snow = mix(vec3(0.36, 0.38, 0.46), vec3(0.90, 0.89, 0.87), clamp(lum * 2.0 - 0.08, 0.0, 1.0));
-				if (top) { c.rgb = vec3(0.89, 0.89, 0.90); }
-				else if (grass) { c.rgb = mix(c.rgb, snow, lum < 0.14 ? 0.5 : 0.88); }
-				else if (slate) { c.rgb = mix(c.rgb, mix(vec3(0.58, 0.61, 0.68), vec3(0.90, 0.90, 0.90), lum * 2.2), land ? 0.78 : patchy > 0.34 ? 0.88 : 0.12); }
-				else if (earth) { c.rgb = mix(c.rgb, snow, patchy + (rnd(cell) - 0.5) * 0.14 > 0.60 ? 0.86 : 0.08); }
+			} else if (kind == 3 && leaf) {  // 草木枯了, 雪另外疊上去
+				c.rgb = mix(c.rgb, lum * vec3(1.02, 1.0, 0.86), 0.62);
 			}
 			lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
 		}
@@ -76,8 +67,8 @@ void fragment() {
 			if (mode < 0.5 && beam.a > 0.01) {
 				float lit = (1.0 - abs(beam_side)) * float(texture(TEXTURE, UV - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a < 0.5)
 					+ max(-beam_side, 0.0) * float(texture(TEXTURE, UV - TEXTURE_PIXEL_SIZE).a < 0.5) + max(beam_side, 0.0) * float(texture(TEXTURE, UV + vec2(TEXTURE_PIXEL_SIZE.x, -TEXTURE_PIXEL_SIZE.y)).a < 0.5);
-				now = mix(now, beam.rgb * (0.45 + lum), lit * beam.a * (cell.y < 148.0 && cell.x < 300.0 ? 0.25 : season == 3 ? 0.45 : 1.0));
-			}  // 遠山的稜線淡一點; 冬天頂上已經有雪, 再加滿就像描邊
+				now = mix(now, beam.rgb * (0.45 + lum), lit * beam.a * (cell.y < 148.0 && cell.x < 300.0 ? 0.25 : 1.0));
+			}  // 遠山的稜線淡一點
 			float low = smoothstep(120.0, 170.0, cell.y) * (1.0 - smoothstep(200.0, 262.0, cell.y));
 			float puff = soft(vec2(cell.x - drift, cell.y * 3.0) / 60.0);
 			now = mix(now, haze, mist * floor(low * (0.4 + 0.6 * puff) * 6.0) / 6.0);

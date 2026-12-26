@@ -16,6 +16,7 @@ const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
 const COTTAGE_WINDOWS := [[Rect2(324, 167, 2, 5)], [Rect2(415, 172, 2, 4), Rect2(425, 172, 2, 4)], [Rect2(356, 179, 2, 5), Rect2(368, 178, 3, 5)], [Rect2(382, 192, 3, 6), Rect2(398, 193, 3, 4)]]  # 村子的窗, 順序同 Life.COTTAGES
 const LIT := 1.0  # 加在透明度上的記號 (view/town.gdshader): 自己發光, 晚上不變暗
 const PLAIN := 2.0  # 不受季節影響
+const SNOW := 3.0  # 冬天才有的雪和冰
 const GRADES := {  # 傍晚的圖乘多少、顏色淡多少、太陽月亮照在邊緣的顏色和多亮、光從左 (-1) 還是右 (1) 來、兩邊差多少、霧、雲影
 	"dawn": [Vector3(0.90, 0.90, 1.06), 0.22, Color(1.0, 0.82, 0.70, 0.55), 1.0, 0.14, 0.5, 0.0],
 	"day": [Vector3(1.07, 1.15, 1.27), 0.0, Color(1.0, 0.98, 0.90, 0.35), 0.0, 0.0, 0.0, 0.30],
@@ -28,7 +29,6 @@ const DRIFT := [  # 春天花瓣、夏天沒有、秋天落葉, 下雪: [幾片,
 	[10, 9.0, 7.0, [Color("eebcc4"), Color("f5dcdc")]], [], [16, 13.0, 11.0, [Color("c9772c"), Color("a84f28"), Color("d9a13c")]], [], [90, 17.0, 5.0, [Color("eef1f5"), Color("cfd6e2")]],
 ]
 const RAIN_DROPS := 80
-const WINTER_WATER := Color(0.42, 0.56, 0.72)  # 兩岸都是雪, 水要深才看得出是河
 const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKERS_MAX := 9
@@ -726,7 +726,9 @@ func paint() -> void:
 		_fallback_backdrop(whole)
 	var folk: Array = []
 	if art():
-		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, Color.WHITE.lerp(WINTER_WATER, _winter()))
+		if _winter() < 1.0:
+			_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, Color(1, 1, 1, 1.0 - _winter()))
+		_snow("land", whole)
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
@@ -746,6 +748,7 @@ func paint() -> void:
 		var texture := _texture(name) if art() else null
 		if texture != null:
 			scene.draw_texture_rect(texture, dest, false)
+			_snow(name.trim_prefix("hub_"), dest)
 			if id == highlight:
 				var edge := _rim(name)
 				if edge != null:
@@ -765,6 +768,13 @@ func paint() -> void:
 func _winter() -> float:  # 有多冬天 (換季那天慢慢變)
 	var s := Calendar.seasons(clock())
 	return lerpf(float(s[0] == 3), float(s[1] == 3), s[2])
+
+
+# 這張圖冬天的雪 (assets/town_hub/make_snow.py), 疊在原圖上面
+func _snow(name: String, dest: Rect2) -> void:
+	var texture := _texture("hub_snow_" + name) if _winter() > 0.0 else null
+	if texture != null:
+		scene.draw_texture_rect(texture, dest, false, Color(1, 1, 1, SNOW + 1.0))
 
 
 # 春天花瓣、秋天落葉、雪、雨
@@ -872,9 +882,8 @@ func _ambience(entry: Dictionary) -> void:
 	elif id == "城門":
 		_flag(0)
 	elif id == "伐木場" and level(id) == int(entry.levels) - 1:  # 滿級才有水車
-		_strip("hub_wheel", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))
-		if _winter() > 0.0:
-			_strip("hub_wheel_water", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186), false, Color.WHITE.lerp(WINTER_WATER, _winter()))
+		_strip("hub_wheel", 0 if _winter() >= 0.5 else int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))  # 冬天結冰停住
+		_snow("wheel", Rect2(native_to_screen(Vector2(530, 186)), Vector2(90, 60) * hub_scale()))
 	for pot: Array in Life.CHIMNEYS.get(id, []):
 		var lv: int = 1 if id == "收容所" else level(id)
 		if lv >= pot[2] and lv <= pot[3]:
@@ -969,4 +978,6 @@ func _walkers(folk: Array, slot: int) -> void:
 				scene.draw_rect(Rect2(native_to_screen(one.pos + Vector2(-row[1], row[0] - 1.0)), Vector2(row[1] * 2.0, 1.0) * hub_scale()), Color(0.05, 0.05, 0.1, 0.28))
 		_strip("hub_folk%d" % one.size, one.row * Life.FRAMES + one.frame, cell, one.pos - Vector2(cell.x / 2.0, cell.y - 3.0), one.left)
 		if one.cover != "":
-			_strip(one.cover, 0, _texture(one.cover).get_size() if _texture(one.cover) != null else Vector2.ONE, Life.COVERS[one.cover])
+			var over := _texture(one.cover).get_size() if _texture(one.cover) != null else Vector2.ONE
+			_strip(one.cover, 0, over, Life.COVERS[one.cover])
+			_snow(one.cover.trim_prefix("hub_"), Rect2(native_to_screen(Life.COVERS[one.cover]), over * hub_scale()))

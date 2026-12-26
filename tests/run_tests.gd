@@ -3360,6 +3360,7 @@ func check_town_hub() -> void:
 	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter"}
 	var ids: Array[String] = []
 	var navs: Array[int] = []
+	var snowy: Array[String] = ["res://assets/town_hub/hub_land.png"]
 	check(D.TOWN_HUB_LAYOUT.size() == D.TOWN_BUILDS.size() + expected.size(), "王城一覽: 四個選單與所有建造功能各有一個位置")
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		var id: String = entry.id
@@ -3379,6 +3380,7 @@ func check_town_hub() -> void:
 		if id == "收容所":
 			files.append("res://assets/town_hub/" + entry.prefix + "_shut.png")
 		for path: String in files:
+			snowy.append(path)
 			if not FileAccess.file_exists(path):
 				check(false, "王城一覽: 圖檔存在 " + path)
 				continue
@@ -3400,6 +3402,22 @@ func check_town_hub() -> void:
 					else:
 						fractional += 1
 			check(opaque > 0 and clear > 0 and fractional == 0, "王城一覽: 前景非空、保留透明空白、沒有半透明像素 " + path)
+	for path: String in snowy:  # 冬天的雪只疊在圖上有東西的地方, 而且蓋不到一半 (牆要留著原色)
+		var snow := path.replace("/hub_", "/hub_snow_")
+		var under := Image.load_from_file(ProjectSettings.globalize_path(path))
+		var white := Image.load_from_file(ProjectSettings.globalize_path(snow)) if FileAccess.file_exists(snow) else null
+		check(white != null and white.get_size() == under.get_size(), "王城的冬天: 有一樣大的雪 " + snow)
+		if white == null:
+			continue
+		var on := 0
+		var solid := 0
+		var stray := 0
+		for y in under.get_height():
+			for x in under.get_width():
+				solid += int(under.get_pixel(x, y).a > 0.0)
+				on += int(white.get_pixel(x, y).a > 0.0)
+				stray += int(white.get_pixel(x, y).a > 0.0 and under.get_pixel(x, y).a == 0.0)
+		check(on > 0 and stray == 0 and on < solid * 0.6, "王城的冬天: 雪只在屋頂和朝上的地方 %s (%d／%d)" % [snow, on, solid])
 	for id: String in D.TOWN_BUILDS:
 		check(ids.has(id), "王城一覽: 沿用建築 " + id)
 	for id: String in expected:
