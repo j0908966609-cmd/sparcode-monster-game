@@ -919,6 +919,22 @@ func misbuy_tests() -> void:
 	no_errors("連按確定不誤買")
 
 
+# 16:9、21:9、4:3 的螢幕: 畫面跟著變寬、變高 (不留黑邊), 王城的建築都還在畫面裡、點得到
+func screen_shape_tests() -> void:
+	var keep := root.size
+	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(1366, 768), Vector2i(1024, 768), Vector2i(1280, 800)]:
+		root.size = size
+		await frames(3)
+		var seen: Vector2 = g.get_viewport_rect().size
+		check(absf(seen.aspect() - Vector2(size).aspect()) < 0.01 and seen.x >= 1280.0 and seen.y >= 800.0, "%s: 畫面填滿整個視窗 (畫面 %s)" % [size, seen])
+		check(g.town.view_native().grow(0.1).encloses(Rect2(0, 0, 640, 400)), "%s: 整個王城都看得到 (%s)" % [size, g.town.view_native()])
+		for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+			hub_hit_point(entry.id)
+	root.size = keep
+	await frames(3)
+	no_errors("各種螢幕比例")
+
+
 # 王城一覽：點擊、巡覽、原有選單、升級價格／上限，以及關素材圖時的備援。
 func town_tests() -> void:
 	var town: Node = g.town
@@ -926,6 +942,7 @@ func town_tests() -> void:
 	g.settings.sprites = true
 	town.refresh()
 	await frames(3)
+	await screen_shape_tests()
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		var bottom: Vector2 = town.native_to_screen(entry.pos)
 		check(bottom.y < town.bar.position.y, "王城一覽: 底列不遮住建築 " + entry.id)

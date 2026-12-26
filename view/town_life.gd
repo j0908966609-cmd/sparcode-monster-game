@@ -15,7 +15,7 @@ const POSES := {  # 動作: [從第幾格開始, 幾格, 一秒換幾格 (走路
 }
 const SPEED := {"climb": 6.0, "log": 8.0, "bucket": 9.0, "barrow": 8.0}  # 原生像素／秒 (近處); 其他 11
 const DEPTH := {"酒館": 290.0, "收容所": 233.0, "城牆": 290.0}  # 人在屋頂、牆上時算站在多遠: 房子腳下的 y, 不然爬高會變小
-const FRONT := {"城牆": 268.0, "收容所": 231.0, "伐木場": 215.0, "城門": 292.0, "酒館": 285.0, "戰車工坊": 325.0, "鐵匠鋪": 340.0, "採石場": 345.0}  # 腳比這低的人站在房子前面, 其他的被房子擋住
+const FRONT := {"城堡": 132.0, "城牆": 268.0, "收容所": 231.0, "伐木場": 215.0, "城門": 292.0, "酒館": 285.0, "戰車工坊": 325.0, "鐵匠鋪": 340.0, "採石場": 345.0}  # 腳比這低的人站在房子前面, 其他的被房子擋住
 
 # 每個人的一天: 沿著點走, 走到就做事。
 #   at 走到哪; go 這一段怎麼走 (沒寫 = walk); on 這一段在誰的屋頂或牆上; do 到了做什麼、sec 幾秒、face 面向 (1 右、-1 左); in 進到屋裡看不見; cover 前面有東西擋著 (hub_stall 攤子、hub_rail 木橋的欄杆)
@@ -403,7 +403,7 @@ static func at(day: String, time: float, calm := false) -> Dictionary:
 
 
 # 天上的鳥, 照王城的時鐘飛, 所以一天就那幾隻: 都從畫面外飛進來、飛出畫面外, 天黑前走光。每隻: [位置 (圖的正中間), 圖, 第幾格, 朝左]
-static func birds(clock: float, calm := false) -> Array:
+static func birds(clock: float, calm := false, seen := Rect2(0, 0, 640, 400)) -> Array:
 	var out: Array = []
 	var hour := Calendar.DAY_SECONDS / 24.0
 	var time := Calendar.hour(clock) * hour
@@ -427,12 +427,14 @@ static func birds(clock: float, calm := false) -> Array:
 			continue
 		var t: float = time - flock[0] * hour
 		var left: bool = flock[3].x > 320.0
+		var extra := maxf(0.0, seen.end.x - 640.0 if left else -seen.position.x)  # 畫面更寬: 從更外面進來
+		var wide := extra + maxf(0.0, -seen.position.x if left else seen.end.x - 640.0)
 		for k: int in flock[1]:
 			var seed := float(k * k * 7 + k * 3)
 			var x: float = t * flock[2] - fmod(seed * 5.3, 31.0) - k * 9.0
-			if x < 0.0 or x > 680.0:
+			if x < 0.0 or x > 680.0 + wide:
 				continue
-			var y: float = flock[3].y + x * flock[4] + (fmod(seed * 3.7, 17.0) - 8.0) + 2.5 * sin(t * 0.7 + seed * 1.3)
+			var y: float = flock[3].y + (x - extra) * flock[4] + (fmod(seed * 3.7, 17.0) - 8.0) + 2.5 * sin(t * 0.7 + seed * 1.3)
 			var flaps := sin(t * 1.9 + seed) + sin(t * 1.13 + seed * 2.1) > -0.35  # 拍一陣、滑翔一陣, 每隻不一樣
-			out.append([Vector2(flock[3].x + (-x if left else x), y), flock[5], int(t * 9.0 + seed) % 6 if flaps else 6, left])
+			out.append([Vector2(flock[3].x + (extra - x if left else x - extra), y), flock[5], int(t * 9.0 + seed) % 6 if flaps else 6, left])
 	return out
