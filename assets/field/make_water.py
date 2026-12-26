@@ -1,145 +1,149 @@
-# 王國平原的河流和各種形狀、大小的湖 (凱昀 12/12: 河要有彎折但規整, 直的加 45 度斜的轉折; 湖有大有小、不同形狀)
-# 用 art_drafts 裡做示範地圖的兩支程式: river_2026-12-11/natural.py (沿曲線彎拉直的河道)、
-# lake_2026-12-11/make_lake.py (任何形狀的湖, 套拉直的湖岸)。在 3 倍大上算, 再 3×3 合 1、用共用調色盤。
-# 用法: python assets/field/make_water.py   (在專案資料夾執行; 要先有 art_drafts 那兩組的 tiles/)
-#   plains_river_{0,1,2}.png  RIVER_W × RIVER_H, 河從上流到下; 中間那一列 (y = RIVER_H/2) 河心正好在 x = RIVER_W/2, 而且是直的 (橋搭在那裡)
-#   plains_lake_{0..7}.png    各種大小形狀的湖, 草的地方透明 (邊緣淡進草地)
-#   *_glint.png               那張水的反光動畫: FRAMES 格左右排, 每格和水一樣大, 沒反光的地方透明
+# 王國平原的河和湖 (view/ground.gd 用; 水面往下凹、倒影、燈的反光是 view/stage.gd 的 WATER 加上去的)
+# 凱昀 12/26: 河不要只有一條線 -> 彎來彎去、有寬有窄、中間有小島; 有一階一階的落差 (小瀑布); 草、蘆葦、石頭貼著水邊長。湖少一點、大一點
+# 用法 (在專案資料夾): python assets/field/make_water.py。一格 = 畫面 2 個像素, 在格子上畫好再放大 2 倍, 所以和其他東西一樣粗
+#   plains_river_{0,1,2}.png  RIVER_W × RIVER_H, 從上流到下; 頭、尾、正中間 (橋搭在那裡) 河心都在 x = RIVER_W / 2, 上下接得起來
+#   plains_lake_{0..4}.png    大小照 data.gd 的 LAKE_SIZES
+#   *_glint.png               疊在水上的亮點, FRAMES 格左右排。只有瀑布每格不一樣 (會流); 水面的反光每格都一樣 (水面的光不要動)
 import os, sys
 import numpy as np
 from PIL import Image
+from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
-ART = HERE + '../../art_drafts/'
-sys.path[:0] = [ART + 'river_2026-12-11', ART + 'lake_2026-12-11']
-os.chdir(ART + 'lake_2026-12-11')  # make_lake 用相對路徑存 tiles
-from natural import river_layer
-from make_lake import lake_layer
-F = 3
-RIVER_W, RIVER_H = 420, 2400  # 鏡頭上下看得到的範圍 (路上下各約 450) 外面還多很多
-WIDE = 1.6  # 河比示範地圖寬這麼多倍 (在小 WIDE 倍的畫布上算, 再放大回來)
-PAL = Image.open(ART + 'grass_2026-12-11/palette.png')
+W, H, FRAMES = 300, 1200, 4  # 格子 (畫面的一半)
+LAKES = [(150, 96), (180, 116), (210, 126), (250, 150), (280, 166)]
+hx = lambda s: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in s.split()], float)
+DEEP = hx('86a896 5f9088 487f84 366a7a 2b5870 234863 1c3b56')  # 水: 淺 -> 深
+SOIL = hx('48352e 5b4530 6e523a 87653f')
+LEAF = hx('3b4524 4f5a26 66702a 7f8636 9a9c48')
+STONE = hx('3a3b45 5f6062 7d7c74 9c998a')
+FOAM = hx('8fb8b8 bcd8d2 e2efe8')
+REED = hx('48352e 75503a')
 
-def shrink(L, size=None):
-    """3 倍大的 RGBA 浮點 -> 原大小 RGBA 圖 (顏色只用調色盤的, 透明度保留邊緣的淡出)"""
-    a = np.clip(L[..., 3:], 0, 1)
-    pre = Image.fromarray(np.clip(np.dstack([L[..., :3] * a, a * 255]), 0, 255).astype(np.uint8), 'RGBA')
-    w, h = size or (L.shape[1] // F, L.shape[0] // F)
-    small = np.asarray(pre.resize((w, h), Image.BOX)).astype(float)
-    al = small[..., 3:] / 255
-    rgb = np.where(al > 0, small[..., :3] / np.maximum(al, 1e-6), 0)
-    q = np.asarray(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).quantize(palette=PAL, dither=Image.Dither.NONE).convert('RGB'))
-    alpha = np.where(al[..., 0] > 0.92, 255, np.round(al[..., 0] * 4) / 4 * 255)  # 邊緣只留 4 階淡出, 不要一堆半透明
-    return Image.fromarray(np.dstack([q, alpha]).astype(np.uint8), 'RGBA')
+def noise(rng, shape, s, wrap=True):  # -1～1 的一塊一塊, 上下接得起來
+    a = gaussian_filter(rng.standard_normal(shape), s, mode=('wrap', 'nearest') if wrap else 'nearest'); return a / np.abs(a).max()
 
-def terraces(rng, y0, y1, cx):
-    """y0 到 y1 這段 (兩頭都在 cx): 直直的一段一段, 中間用 45 度斜的接起來 (像梯形), 回傳折線的轉角"""
-    xs = [cx] + [cx + rng.choice([-1, 1]) * rng.uniform(50, RIVER_W / 2 - 120) for _ in range(rng.integers(1, 3))] + [cx]
-    slant = sum(abs(b - a) for a, b in zip(xs, xs[1:]))
-    runs = rng.dirichlet(np.ones(len(xs))) * (y1 - y0 - slant)  # 剩下的長度分給直的那幾段
-    assert runs.min() > 0, '這段太短, 斜不下'
-    pts, y = [(cx, y0)], y0
-    for i, x in enumerate(xs):
-        y += runs[i]
-        pts.append((x, y))
-        if i + 1 < len(xs):
-            y += abs(xs[i + 1] - x)
-            pts.append((xs[i + 1], y))
-    return pts
+class Pic:
+    def __init__(s, wet, rng, wrap):
+        s.wet, s.rng, s.wrap = wet, rng, wrap; s.h, s.w = wet.shape
+        s.rgb = np.zeros((s.h, s.w, 3)); s.a = np.zeros((s.h, s.w), bool); s.fall = np.zeros((s.h, s.w), bool); s.gl = np.zeros((FRAMES, s.h, s.w, 4))
+        big = np.vstack([wet] * 3) if wrap else np.pad(wet, ((s.h, s.h), (0, 0))); s.big = big
+        s.into = edt(big)[s.h:2 * s.h]; s.off = edt(~big)[s.h:2 * s.h]; s.y, s.x = np.mgrid[0:s.h, 0:s.w]
+    def dot(s, x, y, c):
+        x, y = int(x), int(y) % s.h if s.wrap else int(y)
+        if 0 <= x < s.w and 0 <= y < s.h: s.rgb[y, x] = c; s.a[y, x] = True; s.fall[y, x] = False; s.gl[:, y, x] = 0
+    def ground(s):
+        r = s.rng; n = noise(r, s.wet.shape, 5, s.wrap); f = noise(r, s.wet.shape, 1.2, s.wrap)
+        bank = ~s.wet & (s.off < 3.2 + 3 * n + 1.6 * f); s.a |= bank  # 土岸窄窄的, 有寬有窄, 有些地方草直接長到水邊
+        k = np.clip(np.floor(1.6 + 1.6 * f + (s.off < 1.5) * -.9 + .5 * n), 0, 3).astype(int); s.rgb[bank] = SOIL[k][bank]
+        deep = noise(r, s.wet.shape, 9, s.wrap); lev = np.floor((s.into - 1.5 + 6 * deep * np.clip(s.into / 5, 0, 1) + 3.4 * n + 1.8 * f) / 2.8); lev = np.clip(lev, 0, 6).astype(int)  # 深淺一塊一塊的, 不要像等高線
+        s.rgb[s.wet] = DEEP[lev][s.wet]; s.a |= s.wet; bed = s.wet & (lev == 0) & (f > .1); s.rgb[bed] = s.rgb[bed] * .5 + SOIL[3] * .5 * [.8, 1.05, 1.]
+    def stone(s, x, y, r):  # 一顆石頭: 上亮下暗, 有外框、青苔
+        rx, ry = r, max(1.4, r * .72); e = s.rng.uniform(-.2, .2, 9); moss = s.rng.random() < .5
+        for j in range(-int(ry) - 1, int(ry) + 2):
+            for i in range(-int(rx) - 1, int(rx) + 2):
+                d = np.hypot(i / rx, j / ry) + e[int((np.arctan2(j, i) + np.pi) * 1.27) % 9] * .6
+                if d < 1.15: t = -.55 * i / rx - .9 * j / ry; c = STONE[0] if d > .92 else STONE[3 if t > .55 else 2 if t > -.1 else 1]; s.dot(x + i, y + j, LEAF[2] if moss and t > .4 and d < .9 and s.rng.random() < .6 else c)
+    def tuft(s, x, y, big):  # 一撮草: 從根往外散的葉子, 尖端亮
+        r = s.rng
+        for k in range(r.integers(4, 7) + 3 * big):
+            n = r.integers(3, 6) + 3 * big; lean = r.uniform(-.55, .55); x0 = x + r.integers(-2, 3); t0 = r.integers(1, 3)
+            for i in range(n): s.dot(x0 + lean * i * (i / n + .4), y - i, LEAF[min(t0 + (2 * i) // n, 4)] if i else LEAF[0])
+    def reed(s, x, y):
+        r = s.rng
+        for k in range(r.integers(3, 6)):
+            n = r.integers(8, 14); lean = r.uniform(-.22, .22); x0 = x + r.integers(-3, 4)
+            for i in range(n): s.dot(x0 + lean * i, y - i, LEAF[1 if i < n // 2 else 2])
+            if r.random() < .6: [s.dot(x0 + lean * n, y - n - j, REED[1 if j else 0]) for j in range(3)]
+    def ledge(s, y0, rng):
+        """一階落差: 上面的水從岩壁往下掉。y0: 哪一排"""
+        xs = np.arange(s.w); wob = gaussian_filter(rng.standard_normal(s.w), 9); wob = np.round(wob / np.abs(wob).max() * 5 + gaussian_filter(rng.standard_normal(s.w), 2) * 1.6).astype(int); top = y0 + wob
+        tall = 7 + np.round(gaussian_filter(rng.standard_normal(s.w), 6) * 4).astype(int).clip(-2, 2)
+        inside = [x for x in xs if 0 <= top[x] < s.h - 14 and s.wet[top[x], x] and s.wet[min(top[x] + tall[x], s.h - 1), x]]
+        if not inside: return
+        a, b = min(inside), max(inside); dry = gaussian_filter(rng.standard_normal(s.w), 2.2); dry = dry > np.quantile(dry[a:b + 1], .84)
+        lit = rng.random(s.w); lit = (lit + np.roll(lit, 1) * .7) / 1.7
+        for x in range(a - rng.integers(9, 16), b + rng.integers(9, 16)):  # 岩壁: 水裡和兩邊的岸上都有, 才像地面真的低了一階
+            if not 0 <= x < s.w: continue
+            out = max(a - x, x - b, 0); n = tall[x] - out // 3
+            if n < 2: continue
+            if a <= x <= b and not dry[x]:
+                for j in range(-2, 0): s.dot(x, top[x] + j, DEEP[1])
+                for j in range(n): y = top[x] + j; s.dot(x, y, DEEP[3 if j > n // 2 else 2]); s.fall[y % s.h, x] = True
+                for f in range(FRAMES):
+                    for j in range(-1, n):
+                        p = (j * 2 - f * 4 + int(lit[x] * 40)) % 16; c = FOAM[2] if j == 0 or p < 3 else FOAM[1] if p < 7 + 4 * lit[x] else FOAM[0] if p < 12 else None
+                        if c is not None: s.gl[f, (top[x] + j) % s.h, x] = (*c, 255)
+                    for j in range(n - 1, n + 4):  # 底下的白沫, 每格換位置
+                        if s.wet[(top[x] + j) % s.h, x] and rng.random() < (.95, .8, .5, .3, .15)[j - n + 1]: s.gl[f, (top[x] + j) % s.h, x] = (*FOAM[2 if rng.random() < .5 else 1], 255)
+            else:
+                for j in range(n + 1): c = STONE[3 if j == 0 else 2 if j == 1 else 1 if (x // 3 + j // 2) % 3 else 0] if a <= x <= b else SOIL[2 if j == 1 else 1 if (x // 4 + j // 2) % 3 else 0] if j else LEAF[3]; s.dot(x, top[x] + j, c)
+        for x in (a, b): s.stone(x + rng.integers(-3, 4), top[x] + rng.integers(0, 4), rng.uniform(4, 6)); s.stone(x + rng.integers(-7, 8), top[x] + tall[x] + rng.integers(0, 4), rng.uniform(2.5, 4))
+        for _ in range(3): x = rng.integers(a, b + 1); s.stone(x, top[x] + tall[x] + rng.integers(1, 7), rng.uniform(1.8, 3.4))
+        for x in [*range(a - 12, a - 2, 5), *range(b + 3, b + 13, 5)]:
+            if 0 <= x < s.w: s.tuft(x, top[x], False)
+    def shore(s, keep=None):
+        """貼著水邊長的東西: 草最多, 幾叢蘆葦, 一群一群的石頭。照從上到下的順序畫, 前面的蓋住後面的"""
+        r = s.rng; crowd = noise(r, s.wet.shape, 16, s.wrap); things = []
+        ys, xs = np.nonzero(~s.wet & (s.off < 5.5))
+        for i in r.permutation(len(ys))[:len(ys) // 6]:
+            y, x = ys[i], xs[i]; c = crowd[y, x]
+            if keep is not None and keep(x, y): continue
+            if c > -.12 and r.random() < .5 + c: things.append((y, 't', x, r.random() < .4))
+            elif c < -.12 and r.random() < .16: things.append((y, 's', x, r.uniform(1.6, 3.4) if r.random() < .75 else r.uniform(4, 6.5)))
+        ys, xs = np.nonzero(s.wet & (s.into < 5) & (s.into > 1))
+        for i in r.permutation(len(ys))[:len(ys) // 26]:
+            y, x = ys[i], xs[i]; c = crowd[y, x]
+            if keep is not None and keep(x, y) or s.fall[max(y - 14, 0):y + 3, max(x - 3, 0):x + 4].any(): continue
+            if c > .16 and r.random() < .7: things.append((y, 'r', x, 0))
+            elif c < -.12 and r.random() < .3: things.append((y, 's', x, r.uniform(1.6, 3.6)))
+        for y, k, x, v in sorted(things): {'t': s.tuft, 's': s.stone}[k](x, y, v) if k != 'r' else s.reed(x, y)
+    def pads(s, n):  # 睡蓮葉
+        ys, xs = np.nonzero(s.wet & (s.into > 5) & (s.into < 13)); r = s.rng
+        for _ in range(n):
+            i = r.integers(len(ys))
+            for _ in range(r.integers(2, 5)):
+                x, y = xs[i] + r.integers(-8, 9), ys[i] + r.integers(-4, 5)
+                for a, b in [(a, b) for a in range(-2, 3) for b in range(-1, 2) if abs(a) + abs(b) < 3 and (a, b) != (1, 0)]:
+                    if 0 <= y + b < s.h and 0 <= x + a < s.w and s.into[y + b, x + a] > 2: s.dot(x + a, y + b, LEAF[3 if b < 0 else 2])
+    def sparkle(s, slope=None):  # 停著不動的反光; 河裡是順著水流的細線
+        r = s.rng; ys, xs = np.nonzero(s.wet & (s.into > 5))
+        for i in r.permutation(len(ys))[:len(ys) // (170 if slope is None else 110)]:
+            y, x, n = ys[i], xs[i], r.integers(3, 7)
+            for j in range(n if slope is None else n * 2):
+                a, b = (x + j, y) if slope is None else (round(x + slope[y] * j), y + j)
+                if 0 <= a < s.w and 0 <= b < s.h and s.wet[b, a] and not s.gl[0, b, a, 3] and is_water(s.rgb[b, a]): s.gl[:, b, a] = (*(DEEP[1] if slope is not None else FOAM[0]), 255)
+    def save(s, name):
+        up = lambda a: Image.fromarray(a.clip(0, 255).astype(np.uint8), 'RGBA').resize((a.shape[1] * 2, a.shape[0] * 2), 0)
+        up(np.dstack([s.rgb, s.a * 255.])).save(f'{HERE}{name}.png', optimize=True); s.gl[:, ~s.a] = 0
+        up(np.concatenate(list(s.gl), 1)).save(f'{HERE}{name}_glint.png', optimize=True); print(name, s.w * 2, s.h * 2)
 
-def dense(pts, step=12):
-    """折線每 step 像素取一點: 曲線穿過很密的點, 轉角只會圓一點點, 其他都是直的"""
-    out = []
-    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-        n = max(1, int(np.hypot(bx - ax, by - ay) // step))
-        out += [(ax + (bx - ax) * t / n, ay + (by - ay) * t / n) for t in range(n)]
-    return out + [pts[-1]]
+def is_water(c): return c[1] >= c[0] - 2 and c[2] > c[0] * .82  # 和 stage.gd 的 WATER 同一個算法
 
-def river(seed):
-    """凱昀 12/12: 河規整一點, 不要太多弧形, 有一點直角、梯形: 直的河道 + 45 度斜的轉折"""
-    rng = np.random.default_rng(seed)
-    mid, cx = RIVER_H / 2, RIVER_W / 2
-    pts = terraces(rng, -150, mid - 120, cx) + terraces(rng, mid + 120, RIVER_H + 150, cx)  # 過路的地方 (mid ± 120) 直直的, 搭橋
-    L, _ = river_layer([(x / WIDE, y / WIDE) for x, y in dense(pts)], round(RIVER_W / WIDE), round(RIVER_H / WIDE), seed=seed)
-    return shrink(L, (RIVER_W, RIVER_H))
+def river(i):
+    rng = np.random.default_rng(40 + i); y = np.arange(H); mid = H // 2
+    near = np.minimum(np.minimum(y, H - y), np.abs(y - mid)); env = np.clip((near - 34) / 80, 0, 1); env = env * env * (3 - 2 * env)  # 頭、尾、橋那裡是直的
+    c = sum(rng.uniform(.6, 1) * a * np.sin(2 * np.pi * k * y / H + rng.uniform(0, 6.28)) for k, a in ((3, 44), (5, 30), (8, 9))); c = W / 2 + np.clip(c, -72, 72) * env
+    w = 27 + env * (6 + 9 * np.sin(2 * np.pi * 4 * y / H + rng.uniform(0, 6.28)) + 5 * np.sin(2 * np.pi * 9 * y / H + rng.uniform(0, 6.28)))  # 一半寬
+    isle = [int(v) for v in (mid * .5 + rng.integers(-60, 60), mid * 1.5 + rng.integers(-60, 60))]
+    for v in isle: w += 11 * np.exp(-((y - v) / 34.) ** 2)
+    c = np.clip(c, 24 + w, W - 24 - w); yy, xx = np.mgrid[0:H, 0:W]; wet = np.zeros((H, W), bool)
+    for v in range(0, H, 2):
+        r = w[v]
+        for q in (v - H, v, v + H):
+            a, b = max(int(q - r), 0), min(int(q + r) + 1, H)
+            if a < b: wet[a:b] |= (xx[a:b] - c[v]) ** 2 + (yy[a:b] - q) ** 2 < r * r
+    rough = noise(rng, (H, W), 4); d = edt(np.vstack([wet] * 3))[H:2 * H] - edt(~np.vstack([wet] * 3))[H:2 * H]; wet = d + rough * 3.4 * np.clip(near[:, None] / 40, 0, 1) > 0
+    for v in isle: k = np.hypot((xx - c[v] - rng.integers(-6, 7)) / 9.5, (yy - v) / 21) + rough * .3; wet &= k > 1
+    p = Pic(wet, rng, True); p.ground()
+    for v in (150, 174, 430, 752, 776, 1010, 1034):  # 有的地方連著兩階
+        if min(abs(v - q) for q in isle) > 34: p.ledge(v + int(rng.integers(-8, 9)), rng)
+    p.shore(lambda x, y: abs(y - mid) < 40 or min(y, H - y) < 16); p.pads(3); p.sparkle(np.gradient(c)); assert wet[mid, W // 2] and (p.a[0] == p.a[-1]).mean() > .95; p.save(f'plains_river_{i}')
 
-def lake(seed, w, h):
-    rng = np.random.default_rng(100 + seed)
-    W, H = (w + 40) * F, (h + 40) * F
-    yy, xx = np.mgrid[0:H, 0:W]
-    ang = np.arctan2(yy - H / 2, xx - W / 2)
-    rad = 1 + sum(rng.uniform(0.04, 0.16) * np.sin(k * ang + rng.uniform(0, 6.28)) for k in (2, 3, 5))
-    mask = ((xx - W / 2) / (w * F * 0.5)) ** 2 + ((yy - H / 2) / (h * F * 0.5)) ** 2 < (rad * 0.9) ** 2
-    out = shrink(lake_layer(mask))
-    return out.crop(out.getbbox())
-
-# 凱昀 12/12: 水面要通透, 不是只有一片藍。水的部分重新上色 (只用下面這幾階, 還是像素的一階一階):
-# 岸邊淺、看得到河床 (偏綠、偏土色), 越往中間越深 (深藍); 太陽在左上, 左上那側的岸把影子投在水上;
-# 水裡零星幾條亮亮的波紋反光和幾個白點
-RAMP = [(126, 162, 132), (92, 140, 134), (68, 118, 128), (52, 98, 120), (42, 82, 110), (34, 68, 100), (28, 58, 92)]
-BED = (104, 112, 82)  # 河床 (淺水透出來的顏色)
-GLINT = [(150, 198, 200), (214, 238, 236)]
-FRAMES = 4  # 反光動畫幾格
-
-def blobs(rng, shape, cell):
-    """一塊一塊的雜訊 (0～1), 上下左右都接得起來"""
-    h, w = shape
-    g = rng.random((h // cell + 1, w // cell + 1))
-    g[-1], g[:, -1] = g[0], g[:, 0]
-    return np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((w + cell, h + cell), Image.BILINEAR)).astype(float)[:h, :w] / 255
-
-def water_look(im, seed):
-    from scipy import ndimage
-    a = np.asarray(im.convert('RGBA')).astype(int)
-    H, W = a.shape[:2]
-    big = np.vstack([a, a, a])  # 上下各接一份再算, 圖的頭尾才接得起來
-    wet = (big[..., 3] == 255) & (big[..., 0] - big[..., 2] < 25)  # 不是土色的岸就是水 (原圖淺水偏綠, 也算水)
-    wet = ndimage.binary_opening(ndimage.binary_closing(wet, iterations=2), iterations=1)
-    lab, n = ndimage.label(wet)
-    wet = np.isin(lab, 1 + np.nonzero(ndimage.sum(wet, lab, range(1, n + 1)) > 300)[0])  # 岸上零星的藍色小石頭不算水
-    depth = ndimage.distance_transform_edt(wet)
-    rng = np.random.default_rng(seed)
-    bed = blobs(rng, wet.shape, 14)
-    level = np.clip(np.floor(depth / 4.0) - 1, 0, len(RAMP) - 1)
-    level = level + np.where((level >= 1) & (bed > 0.64), -1, 0)  # 有些地方透出河床 (淺一階), 深的地方也看得到底的起伏
-    shade = np.zeros_like(wet)  # 左上的岸投下來的影子
-    for k in range(1, 7):
-        shade |= ~np.roll(np.roll(wet, k, 1), k // 2, 0)
-    level = np.clip(np.where(shade & wet, np.maximum(level + 2, 4), level), 0, len(RAMP) - 1).astype(int)  # 岸影: 至少到第 4 階
-    out = big.copy()
-    col = np.array(RAMP)[level]
-    shallow = (level <= 1) & (bed > 0.5)
-    col = np.where(shallow[..., None], (col * 0.55 + np.array(BED) * 0.45).astype(int), col)
-    out[..., :3] = np.where(wet[..., None], col, big[..., :3])
-    # 波紋反光 (凱昀 12/12: 要會動): 另外畫成 FRAMES 格的動畫, 遊戲裡疊在水上輪流播; 每條反光各自錯開:
-    # 冒出一點 -> 整條亮 (有的中間有白點) -> 往右下漂一格、變短 -> 消失。只放在中等深度、沒有岸影的地方
-    base = Image.fromarray(out[H:2 * H].astype(np.uint8), 'RGBA')
-    ok = (wet & (depth > 4) & ~shade)[H:2 * H]
-    glint = np.zeros((H, W * FRAMES, 4), np.uint8)
-    def put(f, y, x, n, color):
-        for xx in range(x, min(x + n, W)):
-            if 0 <= y < H and ok[y, xx]:
-                glint[y, f * W + xx] = (*color, 255)
-    ys, xs = np.nonzero(ok)
-    for i in rng.choice(len(ys), size=min(len(ys), int(len(ys) * 0.005)), replace=False):
-        y, x, n, p = ys[i], xs[i], rng.integers(2, 6), rng.integers(FRAMES)
-        put(p, y, x + n // 2, 1, GLINT[0])
-        put((p + 1) % FRAMES, y, x, n, GLINT[0])
-        if rng.random() < 0.2:
-            put((p + 1) % FRAMES, y, x + n // 2, 1, GLINT[1])
-        put((p + 2) % FRAMES, y + 1, x + 1, n - 1, GLINT[0])
-    return base, Image.fromarray(glint, 'RGBA')
+def lake(i, size):
+    w, h = size; rng = np.random.default_rng(140 + i); y, x = np.mgrid[0:h, 0:w]; dx, dy = (x - w / 2) / (w / 2 - 13), (y - h / 2 - 3) / (h / 2 - 14); a = np.arctan2(dy, dx)
+    rad = .84 + sum(rng.uniform(.03, .10) * np.sin(k * a + rng.uniform(0, 6.28)) for k in (2, 3, 5, 7)); wet = np.hypot(dx, dy) + noise(rng, (h, w), 5, False) * .10 < np.minimum(rad, .99)
+    p = Pic(wet, rng, False); p.ground(); p.shore(); p.pads(3 + i); p.sparkle(); p.save(f'plains_lake_{i}')
 
 if __name__ == '__main__':
-    for i in range(3):
-        im, gl = water_look(river(i + 1), i)
-        assert im.size == (RIVER_W, RIVER_H) and gl.size == (RIVER_W * FRAMES, RIVER_H)
-        assert im.getpixel((RIVER_W // 2, RIVER_H // 2))[3] == 255  # 橋那裡是水
-        im.save(HERE + f'plains_river_{i}.png')
-        gl.save(HERE + f'plains_river_{i}_glint.png')
-    sizes = [(70, 54), (96, 70), (130, 84), (170, 110), (220, 130), (280, 150), (340, 190), (420, 220)]
-    for i, (w, h) in enumerate(sizes):
-        im, gl = water_look(lake(i, w, h), 10 + i)
-        im.save(HERE + f'plains_lake_{i}.png')
-        gl.save(HERE + f'plains_lake_{i}_glint.png')
-        print('lake', i, im.size)
-    print('ok')
+    for i in range(3): river(i)
+    for i, size in enumerate(LAKES): lake(i, size)
