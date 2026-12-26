@@ -173,8 +173,12 @@ static func build(map: String) -> bool:
 		var plains := map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH)
 		var wild: String = WILDS.get(map, "")
 		if wild != "":
-			grass = Sprites.crisp(load("res://assets/field/%s_ground.png" % wild))
-			path = Sprites.crisp(load("res://assets/field/%s_path.png" % wild))
+			grass = Season.ground(wild + "_ground")
+			if grass == null:
+				grass = Sprites.crisp(load("res://assets/field/%s_ground.png" % wild))
+			path = Season.ground(wild + "_path")
+			if path == null:
+				path = Sprites.crisp(load("res://assets/field/%s_path.png" % wild))
 		elif not plains:  # 王國平原的草地和路下面直接換成畫好的圖, 不用先拼一張再丟掉 (拼草地一次約 0.1 秒, 開局會頓一下)
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
 			path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))

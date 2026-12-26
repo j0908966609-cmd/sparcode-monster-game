@@ -29,6 +29,10 @@ const FALLEN := {  # 打倒過的頭目
 }
 
 
+static func saved(progress: Dictionary) -> int:  # 救回幾個人: 一般國民加上有名字的 (獵戶、藥師、老兵…)
+	return int(progress.get("citizens", 0)) + progress.get("rescued", []).size()
+
+
 static func king(progress: Dictionary, last: Dictionary) -> Array:
 	var out: Array = []
 	for one: Array in RETURNED if not last.is_empty() else []:
@@ -36,7 +40,7 @@ static func king(progress: Dictionary, last: Dictionary) -> Array:
 			out.append(one[1])
 			break
 	for one: Array in PEOPLE:
-		if int(progress.get("citizens", 0)) >= one[0]:
+		if saved(progress) >= one[0]:
 			out.append(one[1])
 			break
 	var got := Meta.shards(progress)
@@ -55,8 +59,8 @@ static func king(progress: Dictionary, last: Dictionary) -> Array:
 static func steps(progress: Dictionary) -> Array:
 	var got := Meta.shards(progress)
 	var out: Array = [
-		["救回第一位國民", int(progress.get("citizens", 0)) > 0],
-		["撐過 %d 個晚上，過關一次" % D.NIGHTS_TO_WIN, Meta.has_route(progress)],
+		["救回第一位國民", saved(progress) > 0],
+		["撐過 %d 個晚上，過關一次" % D.NIGHTS_TO_WIN, int(progress.get("wins", 0)) > 0],
 	]
 	for b: String in D.BOSSES:
 		out.append(["打倒%s，拿回王冠碎片" % b, got.has(b)])

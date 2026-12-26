@@ -133,6 +133,29 @@ def ground(a, season):
     return a
 
 
+def swamp(a, season):  # 黑潮沼澤: 青綠的苔地跟著換季, 水窪冬天結冰
+    a = a.copy()
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    lum = light(a)
+    pool = tidy(nd.uniform_filter((b > g * 1.02).astype(float), 5, mode='wrap') > 0.55, 60)
+    moss = (g > r * 1.12) & ~pool
+    if season == 0:
+        a[moss, :3] = np.stack([lum * 0.86, lum * 1.2, lum * 0.66], -1)[moss] * 0.55 + a[moss, :3] * 0.45
+    elif season == 2:
+        a[moss, :3] = np.stack([lum * 1.3, lum * 0.95, lum * 0.52], -1)[moss] * 0.62 + a[moss, :3] * 0.38
+    elif season == 3:
+        a[:, :, :3] = a[:, :, :3] * 0.5 + lum[..., None] * np.array([0.56, 0.52, 0.46])
+        deep = wave(a.shape[:2], 16, 11)
+        rough = nd.gaussian_filter((~moss & ~pool).astype(float), 5, mode='wrap')
+        cover = tidy((deep * 0.5 - rough > 0.06) & ~pool, 160)
+        a[cover, :3] = (178, 185, 193)
+        a[cover & (wave(a.shape[:2], 14, 12) < 0.45), :3] = (170, 178, 188)
+        a[cover & ~np.roll(cover, -1, 0), :3] = SNOW[0]
+        a[pool, :3] = np.array([112, 134, 150]) + (lum[pool][:, None] - 50) * 0.35
+        a[pool & np.roll(~pool, 2, 0), :3] = SNOW[1]
+    return a
+
+
 def path(a):  # 冬天的路: 兩邊積雪, 車痕露出來
     a = a.copy()
     solid = a[..., 3] > 0
@@ -177,8 +200,10 @@ if __name__ == '__main__':
             y += p.height
         sheet.save(HERE + 'leaves_%d.png' % season)
         big(ground(small(ROOT + 'field/plains_grass.png'), season)).save(HERE + 'grass_%d.png' % season)
+        Image.fromarray(np.clip(swamp(np.asarray(Image.open(ROOT + 'field/swamp_ground.png').convert('RGBA')).astype(float), season), 0, 255).astype(np.uint8), 'RGBA').save(HERE + 'swamp_ground_%d.png' % season)
         for kind, count in (('river', 3), ('lake', 5)):  # 存一半大, 畫的時候放大
             for i in range(count):
                 Image.fromarray(np.clip(bank(small(ROOT + 'field/plains_%s_%d.png' % (kind, i)), season), 0, 255).astype(np.uint8), 'RGBA').save(HERE + '%s_%d_%d.png' % (kind, i, season))
-    im = Image.open(ROOT + 'field/plains_path.png').convert('RGBA')
-    Image.fromarray(np.clip(path(np.asarray(im).astype(float)), 0, 255).astype(np.uint8), 'RGBA').save(HERE + 'path_3.png')
+    for source, name in (('plains_path', 'path_3'), ('swamp_path', 'swamp_path_3')):
+        im = Image.open(ROOT + 'field/%s.png' % source).convert('RGBA')
+        Image.fromarray(np.clip(path(np.asarray(im).astype(float)), 0, 255).astype(np.uint8), 'RGBA').save(HERE + name + '.png')

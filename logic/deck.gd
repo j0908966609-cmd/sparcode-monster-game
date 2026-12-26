@@ -20,7 +20,7 @@ const HIGH := 78.0  # 甲板離地多高 (世界單位)
 const CLEAR := 28.0  # 落地的地方離樹、石頭、晶簇至少這麼遠
 # 拉車的巨獸也擋人, 從旁邊的梯子爬到背上的平台 (D-072 提議中)。平台、梯子的位置照 assets/voxel/make_voxel.py 的 deck(); 梯子只有前面有, 往其他邊推欄杆可以跳下去
 const BULK := Rect2(246, -98, 230, 222)
-const SADDLE := Rect2(302, -96, 124, 66)
+const SADDLE := Rect2(302, -88, 124, 58)  # 離 BULK 每一邊都要超過 STEP, 不然一步就跨出去掉到地上
 const LADDER := 378.0  # 梯子在哪
 const LADDER_FOOT := 126.0
 const SADDLE_HIGH := 144.0  # 平台離地多高

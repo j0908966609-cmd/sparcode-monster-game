@@ -240,7 +240,7 @@ func start_run() -> void:
 	Cam.at = Vector2(INF, INF)  # 鏡頭位置和遠近都直接切到新的一局 (上一局 3、4 人拉遠的話, 不要再慢慢拉回來)
 	clear_fx()
 	Weather.leave(Calendar.clean(progress.get("clock")))
-	load("res://view/ground.gd").dress(Calendar.season(Weather.left))
+	load("res://view/ground.gd").dress(Calendar.worn(Weather.left))
 	seats = {}  # 手把座位照這一局的人數重排 (pad_seats)
 	started = true
 	main_menu.visible = false

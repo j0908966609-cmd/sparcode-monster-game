@@ -61,12 +61,17 @@ static func clock_of(day: int, night: bool, clock: float) -> float:
 
 # 這時候該有的天氣: [雲, 雨, 雪, 霧]
 static func sky_at(map: String, day: int, night: bool, clock: float) -> Array:
-	return Calendar.sky(clock_of(day, night, clock)) if map in WET else [0.0, 0.0, 0.0, 0.0]
+	if map not in WET:
+		return [0.0, 0.0, 0.0, 0.0]
+	var at := clock_of(day, night, clock)
+	while (day > 1 or night) and Calendar.season(at) != Calendar.worn(left):  # 野外的草木整局不換季: 打到下一季時天氣也留在這一季, 不會紅葉地上下雪
+		at -= Calendar.SEASON_DAYS
+	return Calendar.sky(at)
 
 
 # 每幀一次: 往該有的天氣慢慢靠過去 (剛出城直接是那個天氣)
 static func turn(s: Sim, now: float) -> void:
-	var want := sky_at(s.map, s.day, s.night, s.clock)
+	var want := sky_at(s.was.map if s.trip > 0.0 and s.beast.x < s.seam else s.map, s.day, s.night, s.clock)
 	var by := 9.0 if last < 0.0 else maxf(0.0, now - last) / TURN
 	last = now
 	rain = move_toward(rain, want[1], by)

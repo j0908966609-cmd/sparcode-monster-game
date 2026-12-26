@@ -38,6 +38,12 @@ static func seasons(clock: float) -> Array:
 	return [now, (now + 1) % SEASONS.size(), smoothstep(0.1, 1.0, fposmod(clock, 1.0)) if last else 0.0]
 
 
+# 出城時野外穿哪一季: 換季那天草木換了一半以上就算下一季, 和王城看到的一樣
+static func worn(clock: float) -> int:
+	var s := seasons(clock)
+	return s[1] if s[2] >= 0.5 else s[0]
+
+
 # 現在是什麼天氣: 晴、多雲、雨、雪、霧。照日期算, 同一個 clock 永遠一樣; 戰場也用這個 (出征時傳 progress.clock)
 static func weather(clock: float) -> String:
 	return _half_day(floori(clock * 2.0))

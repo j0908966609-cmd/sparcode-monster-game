@@ -662,9 +662,9 @@ func trip_keys() -> void:
 	s.loot.clear()
 	var three: Array[String] = ["力量", "腳程", "磁力"]
 	s.picks = three
+	await frames(2)
 	g.picked_at[0] = -9999
 	g.offer_at[0] = -9999
-	await frames(2)
 	await key(KEY_SPACE)
 	check(s.trip > 0.0 and not s.picks.is_empty() and not s.hurry, "換地圖: 升級等著選時, 別的鍵不算加快")
 	await key(KEY_1)
@@ -887,7 +887,7 @@ func gate_explain_tests() -> void:
 		check(hit != null, "城門: 找得到「%s」的按鈕" % c[1])
 		if hit == null:
 			continue
-		check(not hit.text.contains(c[1]) and hit.icon == g.UI.lock(), "城門: 鎖住的「%s」只畫鎖和條件 (寫的是「%s」)" % [c[1], hit.text])
+		check(hit.text.contains(c[1]) == (c[2] == "英雄") and hit.icon == g.UI.lock(), "城門: 鎖住的「%s」畫鎖和條件, 英雄要寫名字 (寫的是「%s」)" % [c[1], hit.text.c_escape()])
 		hit.grab_focus()
 		await frames(1)
 		var shown: String = menu.notes[c[2]].text

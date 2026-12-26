@@ -40,9 +40,11 @@ void fragment() {
 	const vec2 full = vec2(640.0, 150.0);
 	vec2 back = mod(cell, full * 2.0);
 	vec2 uv = (min(back, full * 2.0 - 1.0 - back) + 0.5) / full;
-	vec3 c = mix(texture(from_tex, uv).rgb, texture(to_tex, uv).rgb, turn);
+	float away = floor(clamp((-cell.x - 6.0 - 10.0 * rnd(vec2(3.0, floor(cell.y / 3.0)))) / 36.0, 0.0, 1.0) * 6.0) / 6.0;  // 左邊接出去的雲: 只有接縫旁邊翻面, 再過去換成天空右半邊的雲, 不會對折
+	vec2 far = vec2(fract((cell.x + 0.5) / full.x), uv.y);
+	vec3 c = mix(mix(texture(from_tex, uv).rgb, texture(to_tex, uv).rgb, turn), mix(texture(from_tex, far).rgb, texture(to_tex, far).rgb, turn), away);
 	vec3 open = c;
-	float cover = texture(clouds, uv).r;
+	float cover = mix(texture(clouds, uv).r, texture(clouds, far).r, away);
 	float low = smoothstep(70.0, 130.0, sun.y);  // 太陽越低越橘
 	vec3 warm = mix(vec3(1.0, 0.97, 0.86), vec3(1.0, 0.62, 0.28), low);
 	// 陰天的雲: 一團一團慢慢長出來, 四階深淺

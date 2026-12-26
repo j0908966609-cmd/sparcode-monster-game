@@ -935,7 +935,8 @@ func _initialize() -> void:
 	var lying := add(s, D.BOSS, s.beast + Vector2(-500, 300), 1.0)
 	s.hurt(lying, 99.0)
 	check(s.bodies.size() == 1 and s.bodies[0].size.x > 60.0, "頭目倒下: 屍體留在地上")
-	s.gems = []  # 掉的經驗會讓英雄升級, 遊戲停下來就量不到
+	s.gems = []  # 掉的經驗會讓英雄升級、寶箱會打開, 遊戲停下來就量不到
+	s.chests = []
 	s.weapons = {}
 	s.hero = Vector2(s.bodies[0].get_center().x, s.bodies[0].position.y - 60.0)
 	for i in 20:
@@ -1950,6 +1951,7 @@ func _initialize() -> void:
 	check_sprites()
 	check_weather()
 	check_trip()
+	check_saddle()
 	check_town_hub()
 	check_town_repairs()
 	check_story()
@@ -2374,6 +2376,17 @@ func check_weather() -> void:
 	for d in range(2, D.NIGHTS_TO_WIN + 1):
 		times.append_array([W.clock_of(d, false, D.DAY_LEN), W.clock_of(d, false, 0.0), W.clock_of(d, true, D.NIGHT_LEN), W.clock_of(d, true, 0.0)])
 	check(range(1, times.size()).all(func(i: int) -> bool: return times[i] >= times[i - 1] - 0.001) and times[0] > W.left and floorf(W.clock_of(4, false, 50.0)) == floorf(Calendar.returned(W.left, 4)), "野外的時間一直往前走, 日期和回城時一樣 %s" % [times])
+	for left in [26.69, 29.3, 29.69, 36.69, 39.69]:  # 一局打到下一季: 天氣留在草木穿的那一季
+		W.leave(left)
+		var worn: int = Calendar.worn(left)
+		var odd := []
+		for d in range(2, 25):
+			for t in [0.0, D.DAY_LEN / 2.0, D.DAY_LEN]:
+				var sky: Array = W.sky_at("王國平原", d, false, t)
+				if worn == 3 and sky[1] > 0.0 or worn != 3 and sky[2] > 0.0:
+					odd.append(d)
+		check(odd.is_empty(), "野外的天氣和草木同一季 (第 %s 天出城, 不對的日子 %s)" % [left, odd])
+	check(Calendar.worn(29.1) == 2 and Calendar.worn(29.9) == 3 and Calendar.worn(39.9) == 0, "換季那天: 王城換了一半以上, 野外就算下一季")
 	W.leave(Calendar.START)
 
 
@@ -3527,7 +3540,7 @@ func check_story() -> void:
 	var fresh_save := {"citizens": 0, "wins": 0}
 	var whole: Dictionary = slain.call(D.BOSSES)
 	var after: Dictionary = slain.call(D.BOSSES + [D.LAST_BOSS])
-	check(done.call(fresh_save) == 0 and done.call(slain.call([])) == 2 and done.call(slain.call(["角獸王"])) == 3 and done.call(whole) == 5 and done.call(after) == 6, "王座廳: 主線一步一步打勾")
+	check(done.call(fresh_save) == 0 and done.call(slain.call([])) == 2 and done.call(slain.call(["角獸王"])) == 3 and Story.steps({"wins": 0, "codex": {"slain": {"角獸王": 1}}})[1][1] == false and done.call(whole) == 5 and done.call(after) == 6, "王座廳: 主線一步一步打勾")
 	check(Story.steps(slain.call([]))[-1][0] == "？？？" and "空王" in Story.steps(whole)[-1][0], "王座廳: 碎片集滿之前不說最後打誰")
 	var nexts := [fresh_save, slain.call([]), slain.call(["角獸王"]), whole, after].map(func(p: Dictionary) -> String: return Story.next(p))
 	check(nexts.all(func(line: String) -> bool: return nexts.count(line) == 1) and D.BOSSES[1] in nexts[2], "王座廳: 每一步的下一步都不一樣 %s" % [nexts])
@@ -3536,11 +3549,13 @@ func check_story() -> void:
 		heard[Story.king(fresh_save, last)[0]] = true
 	check(heard.size() == 9, "王座廳: 國王照上一局的勝敗說不同的話 (%d 種)" % heard.size())
 	check(range(0, 12).map(func(n: int) -> String: return Story.king({"citizens": n}, {})[0]).reduce(func(all: Dictionary, line: String) -> Dictionary: all[line] = 1; return all, {}).size() == 4, "王座廳: 國王照救回幾人說不同的話")
+	check(Story.steps({"citizens": 0, "rescued": ["獵戶"]})[0][1] and Story.king({"citizens": 0, "rescued": ["獵戶"]}, {})[0] != Story.king(fresh_save, {})[0], "王座廳: 只打倒頭目不算過關, 救回有名字的人也算救到人")
+	check(Story.king(fresh_save, {"won": false, "days": 20})[0] != Story.king(fresh_save, {"won": false, "days": 4})[0], "王座廳: 無盡模式走很遠才輸, 不說只差幾個夜晚")
 	check(D.BOSSES.all(func(b: String) -> bool: return Story.FALLEN.has(b) and Story.king(slain.call([b]), {})[-1] == Story.FALLEN[b]), "王座廳: 打倒每一隻頭目都有一句")
 	check(not "先王" in str([Story.RETURNED, Story.PEOPLE, Story.FALLEN, nexts]), "王座廳: 國王不提先王 (他是誰還沒決定)")
 	# 鏡頭: 底圖沒有比畫面寬就不動; 比較寬時最多走到底圖的邊
 	check(Town.pan_range(0.0, 640.0, 640.0) == Vector2.ZERO and Town.pan_range(0.0, 640.0, 948.0) == Vector2.ZERO, "王城鏡頭: 底圖不夠寬時不動")
-	check(Town.pan_range(-161.0, 962.0, 640.0) == Vector2(-161, 161) and Town.pan_range(-161.0, 962.0, 712.0) == Vector2(-125, 125), "王城鏡頭: 底圖比畫面寬時左右走到底圖的邊")
+	check(Town.pan_range(-161.0, 801.0, 640.0) == Vector2(-161, 0) and Town.pan_range(-161.0, 801.0, 712.0) == Vector2(-89, 0), "王城鏡頭: 底圖比畫面寬時左右走到底圖的邊")
 
 
 # 王城的日期、天色、四季 (logic/calendar.gd)
@@ -5621,6 +5636,31 @@ func ride_on(s: Sim) -> void:
 			return
 		s.step(0.05, Vector2.ZERO)
 	check(false, "去下一站的路上走不完")
+
+
+# 從巨獸背上的每一邊都是推一下才跳下去, 不會一步掉到地上, 也不會下不去
+func check_saddle() -> void:
+	for speed in [150.0, 210.0, 300.0]:
+		var fell := 0
+		var stuck := 0
+		for dir in [Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+			for x in range(306, 424, 13):
+				var s := fresh()
+				s.crystals = []
+				s.woods = {}
+				s.hero = s.beast + Vector2(x, -58) - Deck.FEET
+				var jumped := false
+				for i in 180:
+					var was := Deck.on_beast(s.hero + Deck.FEET - s.beast)
+					s.hero = Deck.walk(s, dir * speed / 60.0)
+					if was and not Deck.on_beast(s.hero + Deck.FEET - s.beast):
+						fell += 1
+					Deck.lean(s, dir, 1.0 / 60.0)
+					if s.air > 0.0:
+						jumped = true
+						break
+				stuck += int(not jumped)
+		check(fell == 0 and stuck == 0, "巨獸背上: 往外推會跳下去 (速度 %d, 直接掉下去 %d 次, 下不去 %d 次)" % [speed, fell, stuck])
 
 
 # 路上的細節 (D-073 提議中): 從哪裡都自己爬得上巨獸, 不瞬移; 按鍵走比較快; 重開清乾淨

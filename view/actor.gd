@@ -199,6 +199,7 @@ var cam := Camera3D.new()
 var body: Part
 var beast: Part
 var wheels: Array[Part] = []
+const TAIL_FOOT := {"磁鐵貨箱": -18.0, "寒霧箱": 21.0}  # 箱子最前面在哪 (方塊, assets/voxel/gear.py)
 var gear := {}  # 車廂件的名字 -> Part
 var corner := Vector2.ZERO  # 小畫面左上角在世界的哪裡
 var bob := 0.0  # 車身現在往上顛多少 (世界單位; 塔、人跟著動)
@@ -352,6 +353,22 @@ static func wheels_at(lv: int) -> Array:
 # 猛獁在世界上佔的方框
 func beast_box() -> Rect2:
 	return Rect2(corner.x + SPLIT - AREA.position.x, corner.y, AREA.end.x - SPLIT, AREA.size.y)
+
+
+# 掛在車尾的箱子 (磁鐵、寒霧): [腳底的 y, 在畫面上的框]。人走到箱子後面要被擋住 (Draw.depth); 只算車身外面那一段
+func tail_boxes(sim: Object) -> Array:
+	var list := []
+	for part: String in TAIL_FOOT:
+		if sim.parts.has(part):
+			var info: Dictionary = MODELS.get_meta(GEAR[part])
+			var at := gear_at(part, sim.wagon_lv)
+			var spot: Vector2 = corner - AREA.position + Vector2(0, GROUND) + (info.at + Vector2(at.x, at.z - at.y)) * PX
+			var r := Rect2(spot, info.size * PX)
+			r.end.x = minf(r.end.x, corner.x - AREA.position.x + D.WAGON_BODY[sim.wagon_lv].position.x)
+			r.position = corner + ((r.position - corner) / PX).round() * PX
+			r.size = (r.size / PX).round() * PX
+			list.append([corner.y - AREA.position.y + GROUND + (at.z + TAIL_FOOT[part]) * PX, r])
+	return list
 
 
 # 現在這位英雄離地多高 (站在甲板、樓梯上, 或正在跳下車)

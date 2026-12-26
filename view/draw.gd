@@ -21,6 +21,7 @@ const Items := preload("res://view/items.gd")
 const Weather := preload("res://view/weather.gd")
 const Stage := preload("res://view/stage.gd")
 const Cliff := preload("res://view/cliff.gd")
+const Season := preload("res://view/season.gd")
 const Enemies := preload("res://logic/enemies.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
 const ENEMY_COLORS := {"空王": Color("6e6a86"), "竊食蟲": Color("8a8a96"), "爆囊蟲": Color("6ab04a"), "鐵殼蟲": Color("4a6a4a"), "爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
@@ -278,6 +279,9 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 		mark.call(r)
 	if Stage.live != null:  # 猛獁也是高東西: 走在牠前面的怪不能被牠蓋住
 		mark.call(g.stage.actor.beast_box())
+		for box: Array in g.stage.actor.tail_boxes(sim):
+			order.append([box[0], 4, box[1]])
+			mark.call(box[1])
 	var later := {}
 	for e in [] if Camp.seated() else sim.enemies:  # 扎營時怪不在旁邊
 		if cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
@@ -318,6 +322,9 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				if who > 0:
 					sim.swap(who)
 					g.face_left = face
+			4:  # 車尾的箱子
+				var act: Stage.Actor = g.stage.actor
+				punch(g, act.sheet, Rect2((o[2].position - act.corner) / 2.0, o[2].size / 2.0), o[2], Color.WHITE, holes_for(o[2], drawn))
 			3:  # 拉車的猛獁
 				var actor: Stage.Actor = g.stage.actor
 				var r := actor.beast_box()
@@ -1146,7 +1153,7 @@ static func farms(g: Game, view: Rect2) -> void:
 				var spot_at := Vector2(r.position.x + 40.0 + (size.x - 80.0) * float(k % 89) / 89.0, r.position.y - 4.0) if i == 0 else Vector2(r.end.x + 34.0, r.position.y + 60.0 + k % 70)
 				add(bigs, named(Sprites.FARM_THINGS[k % Sprites.FARM_THINGS.size()]), spot_at.round(), LANDMARK_TINT)
 			for row in int(size.y / Sprites.FARM_ROW):  # 枯稻一株一株立在田埂上, 有的整段都沒了
-				for col in int(size.x / 26.0):
+				for col in int(size.x / 26.0) if Season.now != 3 else 0:  # 冬天收割完了, 只剩田溝
 					var c := absi(hash(Vector2i(h + row * 41, col)))
 					if c % 100 > 62 or absi(hash(Vector2i(h + row / 2, col / 4))) % 100 > 62:
 						continue

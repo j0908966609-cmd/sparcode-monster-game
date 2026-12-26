@@ -13,6 +13,7 @@ const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
 	"酒館": [Rect2(160, 245, 9, 8), Rect2(152, 265, 7, 7), Rect2(171, 264, 9, 9)],
 	"收容所": [Rect2(216, 208, 7, 9), Rect2(298, 193, 6, 8)],
 }
+const SHOP_WINDOWS := [[], [Rect2(51, 64, 5, 6)], [Rect2(63, 65, 4, 4)], [], [Rect2(64, 17, 8, 6), Rect2(39, 47, 7, 7), Rect2(79, 54, 7, 7), Rect2(87, 54, 6, 7)]]  # 戰車工坊每一級的窗 (從那張圖的左上角算)
 const COTTAGE_WINDOWS := [[Rect2(324, 167, 2, 5)], [Rect2(415, 172, 2, 4), Rect2(425, 172, 2, 4)], [Rect2(356, 179, 2, 5), Rect2(368, 178, 3, 5)], [Rect2(382, 192, 3, 6), Rect2(398, 193, 3, 4)]]  # 村子的窗, 順序同 Life.COTTAGES
 const LIT := 1.0  # 加在透明度上的記號 (view/town.gdshader): 自己發光, 晚上不變暗
 const PLAIN := 2.0  # 不受季節影響
@@ -34,8 +35,10 @@ const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(56
 const WALKERS_MAX := 9
 const RUINS := {"market": Vector2(260, 230), "cottage3": Vector2(368, 170), "cottage2": Vector2(340, 157), "cottage1": Vector2(380, 151), "cottage0": Vector2(312, 145)}  # 還沒修好時換掉底圖的哪一塊 (左上角)
 const TOWNSFOLK := ["國民", "遊民", "士兵"]
-const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比例都整塊看得到; 多出來的寬度左右補 (_sides), 多出來的高度是天空
+const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比例都整塊看得到; 多出來的寬度全部在左邊 (凱昀 12/27: 採石場貼著螢幕最右邊, 左邊留給巨獸休息), 多出來的高度是天空
 const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200 格的底圖時寫 -200, 建築的座標不用動
+const REST_AT := Vector2(-94, 314)  # 巨獸休息的泥地 (左上角)
+const BEAST_AT := Vector2(-17, 363)  # 休息的巨獸腳底中間
 const PAN_SPEED := 90.0  # 鏡頭左右移動, 一秒幾格
 const PAN_EDGE := 0.06  # 滑鼠離邊多近 (畫面寬的幾成) 開始移
 const PAN_MARGIN := 24.0
@@ -241,13 +244,13 @@ func hub_scale() -> float:
 
 func hub_origin() -> Vector2:
 	var spare := _viewport_size() - NATIVE_SIZE * hub_scale()
-	return Vector2(floorf(spare.x * 0.5 - _pan * hub_scale()), spare.y)
+	return Vector2(floorf(spare.x - _pan * hub_scale()), spare.y)
 
 
-# 鏡頭離正中間可以往左、往右走幾格。底圖 (從 left 開始, 寬 width) 沒有比畫面 (寬 seen) 寬: 不能動
+# 鏡頭離平常的位置 (右邊對齊) 可以往左、往右走幾格。底圖 (從 left 開始, 寬 width) 沒有比畫面 (寬 seen) 寬: 不能動
 static func pan_range(left: float, width: float, seen: float) -> Vector2:
-	var middle := (NATIVE_SIZE.x - seen) * 0.5
-	return Vector2(minf(0.0, left - middle), maxf(0.0, left + width - seen - middle)) if width > seen else Vector2.ZERO
+	var home := NATIVE_SIZE.x - seen
+	return Vector2(minf(0.0, left - home), maxf(0.0, left + width - seen - home)) if width > seen else Vector2.ZERO
 
 
 # 滑鼠靠近左右邊、推著右搖桿就慢慢移; 鍵盤、手把選到畫面外的建築就跟過去
@@ -668,6 +671,8 @@ func _process(delta: float) -> void:
 	if floori(clock() * 24.0) != before:  # 王城每過一小時存一次, 直接關掉遊戲也記得日期
 		g.save_progress()
 	date.text = "%s季　第 %d 天　%s" % [Calendar.SEASONS[Calendar.season(clock())], Calendar.day(clock()), Calendar.part(clock())]
+	sky.queue_redraw()  # 選單開著時後面的天色也要照走, 不然關掉時會一次跳過去
+	scene.queue_redraw()
 	if _menu_visible():
 		info.visible = false
 		upgrade_panel.visible = false
@@ -689,8 +694,6 @@ func _process(delta: float) -> void:
 	if _last_art != art() or _last_progress != _progress_stamp():
 		_last_art = art()
 		refresh()
-	sky.queue_redraw()
-	scene.queue_redraw()
 
 
 func clock() -> float:
@@ -748,8 +751,12 @@ func _light() -> void:
 	var beam := (a[2] as Color).lerp(b[2], now[2])
 	beam.a *= 1.0 - 0.85 * cloud
 	_paint.set_shader_parameter("beam", beam)
-	_paint.set_shader_parameter("beam_side", lerpf(a[3], b[3], now[2]))
-	_paint.set_shader_parameter("slant", (1.0 - 0.8 * cloud) * lerpf(a[4] * a[3], b[4] * b[3], now[2]))
+	var side := func(part: String, grade: Array) -> float:  # 晚上的光從月亮那一邊來
+		return clampf((Calendar.moon(clock()).x - NATIVE_SIZE.x / 2.0) / 120.0, -1.0, 1.0) if part == "night" else float(grade[3])
+	var side_a: float = side.call(now[0], a)
+	var side_b: float = side.call(now[1], b)
+	_paint.set_shader_parameter("beam_side", lerpf(side_a, side_b, now[2]))
+	_paint.set_shader_parameter("slant", (1.0 - 0.8 * cloud) * lerpf(a[4] * side_a, b[4] * side_b, now[2]))
 	_paint.set_shader_parameter("mist", lerpf(a[5], b[5], now[2]))
 	_paint.set_shader_parameter("fog", air_now[3])
 	_paint.set_shader_parameter("haze", _tint(HAZE))
@@ -760,25 +767,24 @@ func _light() -> void:
 	_paint.set_shader_parameter("season", seasons[0])
 	_paint.set_shader_parameter("next_season", seasons[1])
 	_paint.set_shader_parameter("season_turn", seasons[2])
-	var lamps := PackedVector4Array([Vector4(292, 356, 46, 1.0 if forge() else 0.3), Vector4(98, 296, 34, 0.75), Vector4(516, 132, 30, 0.6)])  # 爐子、城門、城堡門口
-	if lit():
-		if Meta.repaired(g.progress, "酒館"):
-			lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95)])  # 窗、門口
-		if Meta.repaired(g.progress, "market"):
-			lamps.append(Vector4(282, 262, 26, 0.6))  # 攤子
-		if not shut("收容所") and Meta.repaired(g.progress, "收容所"):
-			lamps.append_array([Vector4(220, 216, 24, 0.7), Vector4(300, 200, 24, 0.7)])
-		for i in COTTAGE_WINDOWS.size():
-			if _lived_in(i):
-				lamps.append(Vector4(COTTAGE_WINDOWS[i][0].position.x + 2.0, COTTAGE_WINDOWS[i][0].position.y + 8.0, 22, 0.7))
+	var lamps := PackedVector4Array([Vector4(292, 356, 46, 1.0 if forge() else 0.3 if Meta.repaired(g.progress, "鐵匠鋪") else 0.0), Vector4(98, 296, 34, 0.75), Vector4(516, 132, 30, 0.6)])  # 爐子、城門、城堡門口
+	if lit("酒館") and Meta.repaired(g.progress, "酒館"):
+		lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95)])  # 窗、門口
+	if lit("market") and Meta.repaired(g.progress, "market"):
+		lamps.append(Vector4(282, 262, 26, 0.6))  # 攤子
+	if lit("收容所") and not shut("收容所") and Meta.repaired(g.progress, "收容所"):
+		lamps.append_array([Vector4(220, 216, 24, 0.7), Vector4(300, 200, 24, 0.7)])
+	for i in COTTAGE_WINDOWS.size():
+		if lit(i) and _lived_in(i):
+			lamps.append(Vector4(COTTAGE_WINDOWS[i][0].position.x + 2.0, COTTAGE_WINDOWS[i][0].position.y + 8.0, 22, 0.7))
 	_paint.set_shader_parameter("lamp_count", lamps.size())
 	lamps.resize(16)
 	_paint.set_shader_parameter("lamps", lamps)
 
 
-func lit() -> bool:  # 窗裡有沒有點燈: 傍晚點, 睡覺前熄
-	var h := Calendar.hour(clock())
-	return h >= 16.0 and h < 23.2 or h >= 5.0 and h < 7.0
+func lit(who: Variant) -> bool:  # who 家的窗裡有沒有點燈: 傍晚點, 睡覺前熄。每一家差一點, 不會整座城同一秒亮或滅
+	var h := Calendar.hour(clock()) - float(absi(hash(who)) % 100) / 80.0
+	return h >= 15.8 and h < 21.9 or h >= 4.6 and h < 6.4
 
 
 func forge() -> bool:  # 鐵匠在打鐵
@@ -806,10 +812,11 @@ func paint() -> void:
 		_ruins()
 		if backdrop != null:
 			_sides(LAND_X, LAND_X + backdrop.get_width())
+			_beast()
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
-				for pane: Rect2 in COTTAGE_WINDOWS[i] if lit() else []:
+				for pane: Rect2 in COTTAGE_WINDOWS[i] if lit(i) else []:
 					scene.draw_rect(Rect2(native_to_screen(pane.position), pane.size * hub_scale()), Color(0.95, 0.66, 0.28, LIT + 0.9))
 		for i in range(1, FLAGS.size()):  # 城堡的旗子一面一面掛回去
 			if int(g.progress.get("citizens", 0)) >= i * 3 - 1:
@@ -880,6 +887,19 @@ func _sides(left: float, right: float) -> void:
 				scene.draw_texture_rect_region(snow, dest, part, Color(1, 1, 1, SNOW + 1.0))
 			flip = not flip
 			edge += step * side
+
+
+# 拉車的巨獸在城門左邊的泥地躺著休息 (凱昀 12/27), 慢慢吸氣。圖由 assets/town_hub/make_rest.py 產生
+func _beast() -> void:
+	var ground := _texture("hub_rest")
+	var art_now := _texture("hub_beast")
+	if ground == null or art_now == null:
+		return
+	var at := Rect2(native_to_screen(REST_AT), ground.get_size() * hub_scale())
+	scene.draw_texture_rect(ground, at, false)
+	_snow("rest", at)
+	var size := art_now.get_size() * Vector2(0.5, 1.0)
+	_strip("hub_beast", int(sin(_beat() * 1.2) > 0.4), size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
 
 
 # 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格
@@ -1021,14 +1041,17 @@ func _fallback_building(entry: Dictionary, dest: Rect2, chosen: bool) -> void:
 
 func _ambience(entry: Dictionary) -> void:
 	var id := str(entry.id)
-	for k in WINDOWS.get(id, []).size() if Meta.repaired(g.progress, id) else 0:
-		var pane: Rect2 = WINDOWS[id][k]
-		if not lit():  # 圖上的窗畫成亮的, 白天和睡覺後蓋暗
+	var panes: Array = WINDOWS.get(id, [])
+	if id == "戰車工坊":
+		panes = SHOP_WINDOWS[level(id)].map(func(r: Rect2) -> Rect2: return Rect2(r.position + building_rect(id).position, r.size))
+	for k in panes.size() if Meta.repaired(g.progress, id) else 0:
+		var pane: Rect2 = panes[k]
+		if not lit(id):  # 圖上的窗畫成亮的, 白天和睡覺後蓋暗
 			scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(0.11, 0.12, 0.17, PLAIN + 0.78))
 			continue
 		var glow := 0.10 + 0.08 * sin(_beat() * 1.7 + float(k) * 2.1 + float(int(entry.nav)))
 		scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(1.0, 0.72, 0.30, LIT + glow))
-	if id == "鐵匠鋪":
+	if id == "鐵匠鋪" and Meta.repaired(g.progress, id):
 		_hearth()
 	elif id == "城門":
 		_flag(0)
