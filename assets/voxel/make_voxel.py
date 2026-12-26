@@ -40,6 +40,7 @@ class Model:
         s.occ |= m
         c = np.asarray(c, np.float32)
         s.col[m] = c if c.ndim == 1 else c[m]
+        if s.nor is not None: s.nor[m] = 0  # 蓋掉原本的東西, 朝向也要跟著換
 
     pal = PAL
     nor = None
