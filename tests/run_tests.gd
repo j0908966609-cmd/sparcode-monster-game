@@ -1944,6 +1944,7 @@ func _initialize() -> void:
 	check_weather()
 	check_town_hub()
 	check_town_repairs()
+	check_story()
 	check_calendar()
 	check_town_life()
 	check_cheat()
@@ -3425,11 +3426,11 @@ func check_cheat() -> void:
 
 
 func check_town_hub() -> void:
-	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter"}
+	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter", "城堡": "throne"}
 	var ids: Array[String] = []
 	var navs: Array[int] = []
-	var snowy: Array[String] = ["res://assets/town_hub/hub_land.png"]
-	check(D.TOWN_HUB_LAYOUT.size() == D.TOWN_BUILDS.size() + expected.size(), "王城一覽: 四個選單與所有建造功能各有一個位置")
+	var snowy: Array[String] = ["res://assets/town_hub/hub_land.png", "res://assets/town_hub/hub_side_l.png", "res://assets/town_hub/hub_side_r.png"]
+	check(D.TOWN_HUB_LAYOUT.size() == D.TOWN_BUILDS.size() + expected.size(), "王城一覽: 五個選單與所有建造功能各有一個位置")
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		var id: String = entry.id
 		check(not ids.has(id) and not navs.has(entry.nav), "王城一覽: id、巡覽次序不重複 " + id)
@@ -3451,7 +3452,8 @@ func check_town_hub() -> void:
 		if D.TOWN_REPAIRS.has(id):  # 還沒修好的樣子: 大小、輪廓和修好的一樣
 			files.append("res://assets/town_hub/" + str(entry.prefix).replace("hub_", "hub_ruin_") + ".png")
 		for path: String in files:
-			snowy.append(path)
+			if id != "城堡":  # 城堡的雪在底圖那一張裡
+				snowy.append(path)
 			if not FileAccess.file_exists(path):
 				check(false, "王城一覽: 圖檔存在 " + path)
 				continue
@@ -3497,7 +3499,7 @@ func check_town_hub() -> void:
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
 
 
-# D-072 提議中: 王城一開始是破的, 救回越多國民修好越多棟
+# D-076 提議中: 王城一開始是破的, 救回越多國民修好越多棟
 func check_town_repairs() -> void:
 	var fixed := func(citizens: int) -> int: return D.TOWN_REPAIRS.keys().filter(func(id: String) -> bool: return Meta.repaired({"citizens": citizens}, id)).size()
 	check(fixed.call(0) == 0 and Meta.repaired({}, "酒館") == false, "王城修復: 一開始每一棟都是破的")
@@ -3506,6 +3508,31 @@ func check_town_repairs() -> void:
 	for id: String in ["cottage0", "cottage1", "cottage2", "cottage3", "market", "stall"]:
 		var pair: Array = ["res://assets/town_hub/hub_ruin_%s.png" % id, "res://assets/town_hub/hub_snow_ruin_%s.png" % id]
 		check(FileAccess.file_exists(pair[0]) and FileAccess.file_exists(pair[1]), "王城修復: 有破的圖和它的雪 " + id)
+
+
+# D-077 提議中: 王座廳的主線和國王的話照進度變, 只看資料
+func check_story() -> void:
+	var Story := preload("res://logic/story.gd")
+	var Town := preload("res://view/town.gd")
+	var done := func(p: Dictionary) -> int: return Story.steps(p).filter(func(one: Array) -> bool: return one[1]).size()
+	var slain := func(names: Array) -> Dictionary: return {"citizens": 6, "wins": 1, "runs": 0, "codex": {"slain": names.reduce(func(all: Dictionary, n: String) -> Dictionary: all[n] = 1; return all, {})}}
+	var fresh_save := {"citizens": 0, "wins": 0}
+	var whole: Dictionary = slain.call(D.BOSSES)
+	var after: Dictionary = slain.call(D.BOSSES + [D.LAST_BOSS])
+	check(done.call(fresh_save) == 0 and done.call(slain.call([])) == 2 and done.call(slain.call(["角獸王"])) == 3 and done.call(whole) == 5 and done.call(after) == 6, "王座廳: 主線一步一步打勾")
+	check(Story.steps(slain.call([]))[-1][0] == "？？？" and "空王" in Story.steps(whole)[-1][0], "王座廳: 碎片集滿之前不說最後打誰")
+	var nexts := [fresh_save, slain.call([]), slain.call(["角獸王"]), whole, after].map(func(p: Dictionary) -> String: return Story.next(p))
+	check(nexts.all(func(line: String) -> bool: return nexts.count(line) == 1) and D.BOSSES[1] in nexts[2], "王座廳: 每一步的下一步都不一樣 %s" % [nexts])
+	var heard := {}
+	for last: Dictionary in [{}, {"won": true, "days": 5}, {"won": false, "days": 1}, {"won": false, "days": 2}, {"won": false, "days": 4}, {"won": false, "days": 4, "boss": true}, {"won": true, "days": 5, "story": "shard"}, {"won": true, "days": 5, "story": "whole"}, {"won": true, "days": 5, "story": "ended"}]:
+		heard[Story.king(fresh_save, last)[0]] = true
+	check(heard.size() == 9, "王座廳: 國王照上一局的勝敗說不同的話 (%d 種)" % heard.size())
+	check(range(0, 12).map(func(n: int) -> String: return Story.king({"citizens": n}, {})[0]).reduce(func(all: Dictionary, line: String) -> Dictionary: all[line] = 1; return all, {}).size() == 4, "王座廳: 國王照救回幾人說不同的話")
+	check(D.BOSSES.all(func(b: String) -> bool: return Story.FALLEN.has(b) and Story.king(slain.call([b]), {})[-1] == Story.FALLEN[b]), "王座廳: 打倒每一隻頭目都有一句")
+	check(not "先王" in str([Story.RETURNED, Story.PEOPLE, Story.FALLEN, nexts]), "王座廳: 國王不提先王 (他是誰還沒決定)")
+	# 鏡頭: 底圖沒有比畫面寬就不動; 比較寬時最多走到底圖的邊
+	check(Town.pan_range(0.0, 640.0, 640.0) == Vector2.ZERO and Town.pan_range(0.0, 640.0, 948.0) == Vector2.ZERO, "王城鏡頭: 底圖不夠寬時不動")
+	check(Town.pan_range(-161.0, 962.0, 640.0) == Vector2(-161, 161) and Town.pan_range(-161.0, 962.0, 712.0) == Vector2(-125, 125), "王城鏡頭: 底圖比畫面寬時左右走到底圖的邊")
 
 
 # 王城的日期、天色、四季 (logic/calendar.gd)

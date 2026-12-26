@@ -421,5 +421,5 @@ static func names(v: Variant, allowed: Array) -> Array:
 	return out
 
 
-static func repaired(progress: Dictionary, id: String) -> bool:  # 王城這一棟修好了沒 (D-072 提議中)
+static func repaired(progress: Dictionary, id: String) -> bool:  # 王城這一棟修好了沒 (D-076 提議中)
 	return int(progress.get("citizens", 0)) >= int(D.TOWN_REPAIRS.get(id, 0))

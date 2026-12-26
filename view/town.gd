@@ -34,13 +34,18 @@ const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(56
 const WALKERS_MAX := 9
 const RUINS := {"market": Vector2(260, 230), "cottage3": Vector2(368, 170), "cottage2": Vector2(340, 157), "cottage1": Vector2(380, 151), "cottage0": Vector2(312, 145)}  # 還沒修好時換掉底圖的哪一塊 (左上角)
 const TOWNSFOLK := ["國民", "遊民", "士兵"]
-const NATIVE_SIZE := Vector2(640, 400)
+const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比例都整塊看得到; 多出來的寬度左右補 (_sides), 多出來的高度是天空
+const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200 格的底圖時寫 -200, 建築的座標不用動
+const PAN_SPEED := 90.0  # 鏡頭左右移動, 一秒幾格
+const PAN_EDGE := 0.06  # 滑鼠離邊多近 (畫面寬的幾成) 開始移
+const PAN_MARGIN := 24.0
+const SIDE_OVER := 16.0  # 兩邊的延伸圖 (make_side.py) 蓋在底圖上幾格
 const ASSET_DIR := "res://assets/town_hub/"
 const ACCEPT_KEYS := [KEY_W, KEY_UP, KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
 const BUILD_COLORS := {
 	"城門": Color("89715b"), "鐵匠鋪": Color("686271"), "酒館": Color("94694c"),
 	"收容所": Color("6f7956"), "戰車工坊": Color("8b6448"), "城牆": Color("73717b"),
-	"採石場": Color("8b8278"), "伐木場": Color("647350"),
+	"城堡": Color("6a6870"), "採石場": Color("8b8278"), "伐木場": Color("647350"),
 }
 
 const GROUNDS := {  # 沒有點到任何圖時也算點到它: 城門的拱門中間、還沒蓋東西的空地 (原生座標)
@@ -82,6 +87,10 @@ var _rims: Dictionary = {}
 var _nav: Array = []
 var _draw_order: Array = []
 var _time := 0.0
+var _pan := 0.0  # 鏡頭往右移了幾格 (底圖比畫面寬才會動)
+var _mouse_x := -1.0  # 滑鼠在畫面哪裡; -1 = 現在不是用滑鼠
+var _look: Dictionary = {}  # 每支手把的右搖桿
+var _follow := false
 var _stick_directions: Dictionary = {}
 var _stick_repeat: Dictionary = {}
 var _last_art := true
@@ -231,7 +240,51 @@ func hub_scale() -> float:
 
 
 func hub_origin() -> Vector2:
-	return ((_viewport_size() - NATIVE_SIZE * hub_scale()) * 0.5).floor()
+	var spare := _viewport_size() - NATIVE_SIZE * hub_scale()
+	return Vector2(floorf(spare.x * 0.5 - _pan * hub_scale()), spare.y)
+
+
+# 鏡頭離正中間可以往左、往右走幾格。底圖 (從 left 開始, 寬 width) 沒有比畫面 (寬 seen) 寬: 不能動
+static func pan_range(left: float, width: float, seen: float) -> Vector2:
+	var middle := (NATIVE_SIZE.x - seen) * 0.5
+	return Vector2(minf(0.0, left - middle), maxf(0.0, left + width - seen - middle)) if width > seen else Vector2.ZERO
+
+
+# 滑鼠靠近左右邊、推著右搖桿就慢慢移; 鍵盤、手把選到畫面外的建築就跟過去
+func _move_view(delta: float) -> void:
+	var land := _texture("hub_land") if art() else null
+	var room := pan_range(LAND_X, land.get_width() if land != null else NATIVE_SIZE.x, view_native().size.x)
+	var push := 0.0
+	for device: int in _look:
+		push += _look[device]
+	if _mouse_x >= 0.0:
+		var edge := _viewport_size().x * PAN_EDGE
+		push += clampf((_mouse_x - _viewport_size().x + edge) / edge, 0.0, 1.0) - clampf((edge - _mouse_x) / edge, 0.0, 1.0)
+	var to := _pan + clampf(push, -1.0, 1.0) * PAN_SPEED * delta
+	if push != 0.0:
+		_follow = false
+	elif _follow and selected_id != "":
+		var at := building_rect(selected_id).grow(PAN_MARGIN)
+		var seen := view_native()
+		var off := maxf(0.0, at.end.x - seen.end.x) + minf(0.0, at.position.x - seen.position.x)
+		to = move_toward(_pan, _pan + off, PAN_SPEED * 2.0 * delta)
+	to = clampf(to, room.x, room.y)
+	if to != _pan:
+		_pan = to
+		if _mouse_x >= 0.0:
+			hovered_id = hit_test(scene.get_local_mouse_position())
+		_update_selection_label()
+
+
+# 看得到的範圍加上移動鏡頭能看到的 (天氣、鳥要整片都有, 不跟著鏡頭跑)
+func reach() -> Rect2:
+	var seen := view_native()
+	var land := _texture("hub_land") if art() else null
+	return seen if land == null else seen.merge(Rect2(LAND_X, seen.position.y, land.get_width(), seen.size.y))
+
+
+func view_native() -> Rect2:  # 畫面看得到的範圍 (原生座標): 寬螢幕的左右會超出 0～640, 4:3 的上面會小於 0
+	return Rect2(screen_to_native(Vector2.ZERO), _viewport_size() / hub_scale())
 
 
 func native_to_screen(point: Vector2) -> Vector2:
@@ -400,6 +453,8 @@ func navigate(direction: int) -> void:
 		if _nav[i].id == selected_id:
 			index = i
 	select(str(_nav[posmod(index + direction, _nav.size())].id))
+	_follow = true
+	_mouse_x = -1.0
 
 
 func near() -> String:
@@ -529,6 +584,7 @@ func handle_input(event: InputEvent) -> bool:
 		return false
 	if event is InputEventMouseMotion:
 		var over_ui := _over_gui(event.position)
+		_mouse_x = -1.0 if over_ui else event.position.x
 		hovered_id = "" if over_ui else hit_test(event.position)
 		_update_selection_label()
 		scene.queue_redraw()
@@ -544,6 +600,10 @@ func handle_input(event: InputEvent) -> bool:
 			close_panel()
 		else:
 			activate_id(id)
+		return true
+	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_RIGHT_X:
+		_look[event.device] = event.axis_value if absf(event.axis_value) > 0.3 else 0.0
+		_mouse_x = -1.0
 		return true
 	if event is InputEventJoypadMotion:
 		if event.axis != JOY_AXIS_LEFT_X:
@@ -599,6 +659,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		_stick_directions.clear()
+		_look.clear()
+		_mouse_x = -1.0
 		return
 	_time += delta
 	var before := floori(clock() * 24.0)
@@ -612,8 +674,11 @@ func _process(delta: float) -> void:
 		selection_label.visible = false
 		notice.visible = false
 		_stick_directions.clear()
+		_look.clear()
+		_mouse_x = -1.0
 		return
 	info.visible = true
+	_move_view(delta)
 	var now := Time.get_ticks_msec()
 	for device: int in _stick_directions:
 		var dir := int(_stick_directions[device])
@@ -661,8 +726,11 @@ func paint_sky() -> void:
 	_sky_paint.set_shader_parameter("haze", _tint(HAZE))
 	_sky_paint.set_shader_parameter("grey", _tint(OVERCAST))
 	_sky_paint.set_shader_parameter("drift", _beat() * 1.2)
-	air.position = hub_origin()
-	air.size = Vector2(640, 150) * hub_scale()
+	var seen := view_native()
+	seen.end.y = 150.0
+	_sky_paint.set_shader_parameter("seen", Vector4(seen.position.x, seen.position.y, seen.size.x, seen.size.y))
+	air.position = Vector2.ZERO
+	air.size = seen.size * hub_scale()
 
 
 # 這一刻的光: 顏色、季節、哪些燈亮著
@@ -724,18 +792,20 @@ func _lived_in(i: int) -> bool:
 
 func paint() -> void:
 	_light()
-	var whole := Rect2(hub_origin(), NATIVE_SIZE * hub_scale())
 	var backdrop := _texture("hub_land") if art() else null
 	if backdrop != null:
-		scene.draw_texture_rect(backdrop, whole, false)
+		scene.draw_texture_rect(backdrop, Rect2(native_to_screen(Vector2(LAND_X, 0)), backdrop.get_size() * hub_scale()), false)
 	else:
-		_fallback_backdrop(whole)
+		_fallback_backdrop()
 	var folk: Array = []
 	if art():
 		if _winter() < 1.0:
 			_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, Color(1, 1, 1, 1.0 - _winter()))
-		_snow("land", whole)
-		_ruins(whole)
+		if backdrop != null:
+			_snow("land", Rect2(native_to_screen(Vector2(LAND_X, 0)), backdrop.get_size() * hub_scale()))
+		_ruins()
+		if backdrop != null:
+			_sides(LAND_X, LAND_X + backdrop.get_width())
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
@@ -755,26 +825,81 @@ func paint() -> void:
 		var name := sprite_name(id)
 		var texture := _texture(name) if art() else null
 		if texture != null:
-			scene.draw_texture_rect(texture, dest, false)
+			if id != "城堡":  # 底圖上本來就有, 那張圖只拿來判斷滑鼠點到沒有、畫選取框
+				scene.draw_texture_rect(texture, dest, false)
 			_snow(name.trim_prefix("hub_"), dest)
+			if id == "城牆":
+				_wall_on(texture, 0, native.position, Color.WHITE)
+				_wall_on(_texture("hub_snow_" + name.trim_prefix("hub_")) if _winter() > 0.0 else null, 0, native.position, Color(1, 1, 1, SNOW + 1.0))
 			if id == highlight:
 				var edge := _rim(name)
 				if edge != null:
-					scene.draw_texture_rect(edge, dest.grow(hub_scale()), false, Color(1, 1, 1, LIT + 1.0))
+					if id == "城牆":  # 牆往左接出去, 左邊那條直的框不要畫
+						scene.draw_texture_rect_region(edge, Rect2(dest.position - Vector2(0, hub_scale()), (native.size + Vector2(1, 2)) * hub_scale()), Rect2(Vector2(1, 0), native.size + Vector2(1, 2)), Color(1, 1, 1, LIT + 1.0))
+						_wall_on(edge, 1, native.position - Vector2(0, 1), Color(1, 1, 1, LIT + 1.0))
+					else:
+						scene.draw_texture_rect(edge, dest.grow(hub_scale()), false, Color(1, 1, 1, LIT + 1.0))
 		else:
 			_fallback_building(entry, dest, id == highlight)
 		if art() and not shut(id):
 			_ambience(entry)
 		_walkers(folk, k + 1)
-	for bird: Array in Life.birds(clock(), _calm()) if art() else []:
+	for bird: Array in Life.birds(clock(), _calm(), reach()) if art() else []:
 		var cell: Vector2 = Life.BIRD_CELLS[bird[1]]
 		_strip(bird[1], bird[2], cell, (bird[0] - cell / 2.0).round(), bird[3])
 	if art():
 		_drift()
 
 
+# 寬螢幕: 底圖左右接延伸的圖, 還不夠寬就左右翻面一直接下去
+func _sides(left: float, right: float) -> void:
+	var seen := view_native()
+	for side: int in [-1, 1]:
+		var texture := _texture("hub_side_l" if side < 0 else "hub_side_r")
+		if texture == null:
+			continue
+		var snow := _texture("hub_snow_side_l" if side < 0 else "hub_snow_side_r") if _winter() > 0.0 else null
+		var size := texture.get_size()
+		var step := size.x - SIDE_OVER
+		var at := left - step if side < 0 else right - SIDE_OVER
+		var need := seen.position.x if side < 0 else seen.end.x
+		var first := Rect2(native_to_screen(Vector2(at, 0)), size * hub_scale())
+		scene.draw_texture_rect(texture, first, false)
+		if snow != null:
+			scene.draw_texture_rect(snow, first, false, Color(1, 1, 1, SNOW + 1.0))
+		var edge := left - step if side < 0 else right + step
+		var flip := true
+		while (edge > need) if side < 0 else (edge < need):
+			var x := edge - step if side < 0 else edge
+			var dest := Rect2(native_to_screen(Vector2(x, 0)), Vector2(step, size.y) * hub_scale())
+			if flip:
+				dest.size.x = -dest.size.x
+			var part := Rect2(0.0 if side < 0 else SIDE_OVER, 0, step, size.y)
+			scene.draw_texture_rect_region(texture, dest, part)
+			if snow != null:
+				scene.draw_texture_rect_region(snow, dest, part, Color(1, 1, 1, SNOW + 1.0))
+			flip = not flip
+			edge += step * side
+
+
+# 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格
+func _wall_on(texture: Texture2D, skip: int, at: Vector2, tint: Color) -> void:
+	if texture == null:
+		return
+	var piece := Vector2(33, texture.get_height())
+	var flip := true
+	var x := at.x
+	while x > view_native().position.x:
+		x -= piece.x
+		var dest := Rect2(native_to_screen(Vector2(x, at.y)), piece * hub_scale())
+		if flip:
+			dest.size.x = -dest.size.x
+		scene.draw_texture_rect_region(texture, dest, Rect2(Vector2(skip, 0), piece), tint)
+		flip = not flip
+
+
 # 底圖上還沒修好的攤子和村屋 (assets/town_hub/make_ruins.py), 最後才修的先畫; 沒人整理的雜草、人多了之後的花和掛旗
-func _ruins(whole: Rect2) -> void:
+func _ruins() -> void:
 	for id: String in RUINS:
 		if Meta.repaired(g.progress, id):
 			continue
@@ -786,7 +911,7 @@ func _ruins(whole: Rect2) -> void:
 	var extras := {"hub_weeds": not Meta.repaired(g.progress, "flowers"), "hub_flowers": Meta.repaired(g.progress, "flowers"), "hub_bunting": Meta.repaired(g.progress, "bunting")}
 	for name: String in extras:
 		if extras[name] and _texture(name) != null and (name == "hub_bunting" or _winter() < 0.5):  # 冬天花草埋在雪裡
-			scene.draw_texture_rect(_texture(name), whole, false, Color(1, 1, 1, PLAIN + 1.0))
+			scene.draw_texture_rect(_texture(name), Rect2(hub_origin(), NATIVE_SIZE * hub_scale()), false, Color(1, 1, 1, PLAIN + 1.0))
 
 
 func _winter() -> float:  # 有多冬天 (換季那天慢慢變)
@@ -814,20 +939,22 @@ func _drift() -> void:
 
 # 飄的東西, 只飄其中的 part (0～1)。每片自己的快慢和路線 (減少閃光時不動)
 func _flakes(kind: Array, part: float) -> void:
-	for i in roundi(kind[0] * part) if not kind.is_empty() else 0:
+	var over := reach()
+	for i in ceili(kind[0] * part * over.size.x / 640.0) if not kind.is_empty() else 0:
 		var seed := fposmod(float(i) * 0.61803, 1.0)
 		var t := _beat() * (0.7 + 0.6 * fposmod(seed * 7.3, 1.0)) + seed * 400.0
-		var p := Vector2(fposmod(seed * 9173.0 + t * kind[2] + 6.0 * sin(t * 0.8 + seed * 30.0), 640.0), fposmod(seed * 5381.0 + t * kind[1], 372.0))
+		var p := over.position + Vector2(fposmod(seed * 9173.0 + t * kind[2] + 6.0 * sin(t * 0.8 + seed * 30.0), over.size.x), fposmod(seed * 5381.0 + t * kind[1], over.size.y - 28.0))
 		scene.draw_rect(Rect2(native_to_screen(p.floor()), Vector2(2.0 if i % 4 == 0 else 1.0, 1.0) * hub_scale()), Color(kind[3][i % kind[3].size()], PLAIN + 0.9))
 
 
 # 雨: 每一滴有自己的落點, 斜斜掉下來, 落地濺一下 (像素大小和底圖一樣)
 func _rain(part: float) -> void:
-	for i in roundi(RAIN_DROPS * part):
+	var over := reach()
+	for i in ceili(RAIN_DROPS * part * over.size.x / 640.0):
 		var turn := _time * 1.3 + fposmod(i * 0.61803, 1.0)
 		var u := fposmod(turn, 1.0)
 		var seed := fposmod((i * 7 + floori(turn) * 13) * 0.75488, 1.0)
-		var land := Vector2(seed * 700.0 - 20.0, 150.0 + fposmod(seed * 97.0 + i * 0.569, 1.0) * 222.0).floor()
+		var land := Vector2(over.position.x - 20.0 + seed * (over.size.x + 60.0), 150.0 + fposmod(seed * 97.0 + i * 0.569, 1.0) * 222.0).floor()
 		if u < 0.62:
 			var up := (Vector2(34, -230) * (1.0 - u / 0.62)).floor()
 			for k in 2:
@@ -864,12 +991,12 @@ func _smoke(mouth: Vector2, big: bool, i: int) -> void:
 	_strip("hub_smoke_big" if big else "hub_smoke_small", int(_beat() * 8.0 + i * 17) % Life.SMOKE_FRAMES, cell, mouth - Vector2(6, cell.y))
 
 
-func _fallback_backdrop(rect: Rect2) -> void:
-	scene.draw_rect(rect, Color("352b40"))
-	scene.draw_rect(Rect2(native_to_screen(Vector2(0, 155)), Vector2(640, 245) * hub_scale()), Color("53553e"))
+func _fallback_backdrop() -> void:
+	var seen := view_native()
+	scene.draw_rect(Rect2(Vector2.ZERO, _viewport_size()), Color("352b40"))
+	scene.draw_rect(Rect2(native_to_screen(Vector2(seen.position.x, 155)), Vector2(seen.size.x, 245) * hub_scale()), Color("53553e"))
 	var road := PackedVector2Array([native_to_screen(Vector2(120, 400)), native_to_screen(Vector2(640, 400)), native_to_screen(Vector2(489, 132)), native_to_screen(Vector2(470, 132))])
 	scene.draw_colored_polygon(road, Color("77614a"))
-	# 遠方城堡只是造景，永遠不加入 hit_test/nav。
 	var castle := Rect2(native_to_screen(Vector2(460, 44)), Vector2(100, 93) * hub_scale())
 	scene.draw_rect(castle, Color("252532"))
 	for x in [456, 485, 518, 551]:

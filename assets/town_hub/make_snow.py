@@ -57,6 +57,12 @@ BARE = [  # 只有上面列的地方有雪: 城堡、村屋的牆、水井、攤
     [(440, 40), (596, 40), (596, 131), (440, 131)], [(312, 163), (320, 152), (349, 160), (349, 172), (340, 181), (314, 183)], [(341, 175), (371, 161), (381, 174), (380, 184), (345, 190)], [(372, 190), (391, 175), (396, 189), (421, 188), (421, 205), (376, 205)],
     [(382, 163), (408, 163), (406, 172), (385, 172)], [(408, 171), (417, 160), (422, 169), (437, 169), (435, 183), (413, 183)], [(313, 241), (341, 241), (341, 269), (316, 269)], [(350, 238), (390, 238), (389, 258), (352, 258)], [(263, 242), (302, 242), (302, 263), (263, 263)],
 ]
+SIDES = {  # 左右延伸圖 (make_side.py) 上的樹、石頭、水: 換了圖要重描
+    'side_l': ([[(0, 153), (18, 157), (35, 161), (60, 163), (72, 153), (85, 153), (100, 162), (125, 162), (145, 158), (160, 162), (176, 162), (176, 293), (160, 316), (140, 328), (118, 318), (60, 308), (0, 308)], [(159, 330), (144, 337), (132, 358), (119, 372), (99, 378), (91, 400), (159, 400)], [(20, 330), (35, 337), (47, 358), (60, 372), (80, 378), (88, 400), (20, 400)], [(19, 330), (4, 337), (0, 345), (0, 400), (19, 400)]],
+        [[(50, 344), (62, 333), (92, 329), (128, 343), (126, 348), (54, 348)], [(18, 368), (24, 357), (46, 357), (54, 368)], [(60, 370), (68, 362), (112, 360), (125, 370), (112, 374)]], []),
+    'side_r': ([[(0, 0), (176, 0), (176, 226), (150, 230), (138, 220), (112, 222), (92, 226), (80, 220), (60, 224), (30, 238), (0, 240)]],
+        [[(0, 246), (30, 240), (60, 236), (96, 246), (176, 250), (176, 366), (120, 376), (60, 366), (0, 372)]], [[(70, 180), (72, 222), (96, 226), (120, 236), (176, 234), (176, 256), (90, 252), (62, 228), (40, 215), (40, 180)], [(60, 382), (176, 380), (176, 400), (60, 400)]]),
+}
 SPOTS = {'shelter_shut': 'shelter'}  # 形狀一樣的圖
 
 def flat(value, on, levels, size=5):
@@ -88,23 +94,26 @@ def snow(name, im):
     yy, xx = np.mgrid[0:h, 0:w]
     tone = np.full((h, w), -1)  # -1 沒有雪, 0～3 用哪個顏色
     key = SPOTS.get(name, name)
-    land = name.startswith('land')
+    land = name == 'land' or name in SIDES
+    trees, rocks, wet = SIDES.get(name, (TREES, ROCKS, None))
 
     def poly(points):
         page = Image.new('1', (w, h))
         ImageDraw.Draw(page).polygon(points, fill=1)
         return np.asarray(page) & solid
     def polys(shapes):
+        if not shapes:
+            return np.zeros((h, w), bool)
         return np.any([poly(points) for points in shapes], 0)
     roof = np.zeros((h, w), bool)
     for points in ROOFS.get(key, []):
         roof |= poly(points)
     if land:
-        canopy, rock = polys(TREES) & ~roof, polys(ROCKS)
-        dry = polys(BARE) & ~canopy
+        canopy, rock = polys(trees) & ~roof, polys(rocks)
+        dry = polys(BARE if wet is None else []) & ~canopy
         rock &= ~canopy
-        far = solid & (yy < 200 - xx * 0.08) & (xx < 305) & ~canopy
-        water = creek(im)
+        far = solid & (yy < 200 - xx * 0.08) & (xx < (305 if name != 'side_r' else 0)) & ~canopy
+        water = creek(im) if wet is None else polys(wet) & tidy(nd.uniform_filter(((b > r * 0.93) & (b > 50)).astype(float), 7) > 0.3, 60)
         ground = solid & ~canopy & ~far & ~roof & ~dry & ~(rock & (g < r * 0.98))
         road = tidy(nd.uniform_filter(((r > b * 1.32) & (r > g * 1.12) & (lum > 66)).astype(float), 5) > 0.5, 80) & ground
         # 草地: 全部蓋上, 大片的起伏分兩階; 路: 沿著車痕露出來
@@ -162,9 +171,12 @@ def snow(name, im):
     out = np.zeros((h, w, 4), np.uint8)
     out[tone >= 0, :3] = SNOW[tone[tone >= 0]]
     out[tone >= 0, 3] = 255
-    if land:
+    if land and water.any():
         frozen = ice(water)
         out[water] = frozen[water]
+    if name == 'side_l':  # 遠山是底圖左右翻面接出去的, 雪也翻同一塊, 接縫才對得上
+        out[:150, :160] = np.asarray(Image.open(HERE + 'hub_snow_land.png').convert('RGBA'))[:150, 159::-1]
+        out[150:][far[150:]] = 0
     if name == 'lumberyard_lv3':  # 輪子下面畫死的水花和水槽裡的水
         splash = tidy(solid & (b > r * 1.02) & (lum > 90) & (xx > 130), 4)
         out[splash] = ice(splash)[splash]
@@ -228,7 +240,7 @@ def wheel():
     return Image.fromarray(out)
 
 if __name__ == '__main__':
-    names = ['land', 'gate', 'tavern', 'smith', 'shelter', 'shelter_shut', 'stall'] + ['wall_lv%d' % i for i in range(4)] + ['lumberyard_lv%d' % i for i in range(4)] + ['quarry_lv%d' % i for i in range(4)] + ['workshop_lv%d' % i for i in range(5)]
+    names = ['land', 'side_l', 'side_r', 'gate', 'tavern', 'smith', 'shelter', 'shelter_shut', 'stall'] + ['wall_lv%d' % i for i in range(4)] + ['lumberyard_lv%d' % i for i in range(4)] + ['quarry_lv%d' % i for i in range(4)] + ['workshop_lv%d' % i for i in range(5)]
     for name in names:
         im = Image.open(HERE + 'hub_%s.png' % name)
         snow(name, im).save(HERE + 'hub_snow_%s.png' % name)
