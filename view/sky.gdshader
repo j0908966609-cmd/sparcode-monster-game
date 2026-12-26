@@ -5,6 +5,7 @@ uniform sampler2D to_tex : filter_nearest;
 uniform sampler2D clouds : filter_nearest;
 uniform sampler2D sun_tex : filter_nearest;
 uniform sampler2D moon_tex : filter_nearest;
+uniform vec4 seen = vec4(0.0, 0.0, 640.0, 150.0);  // 畫面看得到底圖座標的哪一塊 (左上角、寬高); 超出圖的部分左右、上下翻面接下去
 uniform float turn = 0.0;  // 換了多少
 uniform vec2 sun = vec2(0.0, 400.0);
 uniform vec2 moon = vec2(0.0, 400.0);
@@ -21,8 +22,10 @@ float ring(float far, float reach) {  // 一圈一圈的光暈, 往外變淡
 }
 
 void fragment() {
-	vec2 cell = floor(UV * vec2(640.0, 150.0));
-	vec2 uv = (cell + 0.5) / vec2(640.0, 150.0);
+	vec2 cell = floor(seen.xy + UV * seen.zw);
+	const vec2 full = vec2(640.0, 150.0);
+	vec2 back = mod(cell, full * 2.0);
+	vec2 uv = (min(back, full * 2.0 - 1.0 - back) + 0.5) / full;
 	vec3 c = mix(texture(from_tex, uv).rgb, texture(to_tex, uv).rgb, turn);
 	vec3 open = c;
 	float cover = texture(clouds, uv).r;

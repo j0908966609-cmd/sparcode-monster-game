@@ -50,7 +50,7 @@ void fragment() {
 				c.rgb = mix(c.rgb, lum * gold, 0.85);
 			} else if (season == 3) {
 				bool top = texture(TEXTURE, UV - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a < 0.5 || texture(TEXTURE, UV - vec2(0.0, 2.0 * TEXTURE_PIXEL_SIZE.y)).a < 0.5;
-				bool land = TEXTURE_PIXEL_SIZE.x < 0.0016;  // 整張底圖 (640 寬), 不是一棟建築
+				bool land = TEXTURE_PIXEL_SIZE.y > 0.0024 && TEXTURE_PIXEL_SIZE.y < 0.0026;  // 底圖和兩邊的延伸 (400 高), 不是一棟建築
 				bool wall = land ? cell.y < 126.0 && cell.x > 436.0 && cell.x < 588.0 : cell.x < 144.0 && cell.y < 300.0;  // 城堡、城門的石牆不積雪, 只有頂上有
 				bool grass = wall ? c.g > c.r * 0.74 && c.g > c.b * 1.5 : c.g > c.r * 0.80 && c.g > c.b * 1.16;
 				bool slate = !grass && !wall && c.b > c.r * 0.74 && lum > 0.13 && lum < 0.50;

@@ -30,7 +30,9 @@ const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKERS_MAX := 9
 const TOWNSFOLK := ["國民", "遊民", "士兵"]
-const NATIVE_SIZE := Vector2(640, 400)
+const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比例都整塊看得到; 多出來的寬度左右補 (_sides), 多出來的高度是天空
+const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200 格的底圖時寫 -200, 建築的座標不用動
+const SIDE_OVER := 16.0  # 兩邊的延伸圖 (make_side.py) 蓋在底圖上幾格
 const ASSET_DIR := "res://assets/town_hub/"
 const ACCEPT_KEYS := [KEY_W, KEY_UP, KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]
 const BUILD_COLORS := {
@@ -227,7 +229,12 @@ func hub_scale() -> float:
 
 
 func hub_origin() -> Vector2:
-	return ((_viewport_size() - NATIVE_SIZE * hub_scale()) * 0.5).floor()
+	var spare := _viewport_size() - NATIVE_SIZE * hub_scale()
+	return Vector2(floorf(spare.x * 0.5), spare.y)
+
+
+func view_native() -> Rect2:  # 畫面看得到的範圍 (原生座標): 寬螢幕的左右會超出 0～640, 4:3 的上面會小於 0
+	return Rect2(screen_to_native(Vector2.ZERO), _viewport_size() / hub_scale())
 
 
 func native_to_screen(point: Vector2) -> Vector2:
@@ -643,8 +650,11 @@ func paint_sky() -> void:
 	_sky_paint.set_shader_parameter("turn", now[2])
 	_sky_paint.set_shader_parameter("sun", Calendar.sun(clock()).round())
 	_sky_paint.set_shader_parameter("moon", Calendar.moon(clock()).round())
-	air.position = hub_origin()
-	air.size = Vector2(640, 150) * hub_scale()
+	var seen := view_native()
+	seen.end.y = 150.0
+	_sky_paint.set_shader_parameter("seen", Vector4(seen.position.x, seen.position.y, seen.size.x, seen.size.y))
+	air.position = Vector2.ZERO
+	air.size = seen.size * hub_scale()
 
 
 # 這一刻的光: 顏色、季節、哪些燈亮著
@@ -694,12 +704,12 @@ func _lived_in(i: int) -> bool:
 
 func paint() -> void:
 	_light()
-	var whole := Rect2(hub_origin(), NATIVE_SIZE * hub_scale())
 	var backdrop := _texture("hub_land") if art() else null
 	if backdrop != null:
-		scene.draw_texture_rect(backdrop, whole, false)
+		scene.draw_texture_rect(backdrop, Rect2(native_to_screen(Vector2(LAND_X, 0)), backdrop.get_size() * hub_scale()), false)
+		_sides(LAND_X, LAND_X + backdrop.get_width())
 	else:
-		_fallback_backdrop(whole)
+		_fallback_backdrop()
 	var folk: Array = []
 	if art():
 		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, WINTER_WATER if Calendar.season(clock()) == 3 else Color.WHITE)
@@ -722,10 +732,16 @@ func paint() -> void:
 		var texture := _texture(name) if art() else null
 		if texture != null:
 			scene.draw_texture_rect(texture, dest, false)
+			if id == "城牆":
+				_wall_on(texture, 0, native.position, Color.WHITE)
 			if id == highlight:
 				var edge := _rim(name)
 				if edge != null:
-					scene.draw_texture_rect(edge, dest.grow(hub_scale()), false, Color(1, 1, 1, LIT + 1.0))
+					if id == "城牆":  # 牆往左接出去, 左邊那條直的框不要畫
+						scene.draw_texture_rect_region(edge, Rect2(dest.position - Vector2(0, hub_scale()), (native.size + Vector2(1, 2)) * hub_scale()), Rect2(Vector2(1, 0), native.size + Vector2(1, 2)), Color(1, 1, 1, LIT + 1.0))
+						_wall_on(edge, 1, native.position - Vector2(0, 1), Color(1, 1, 1, LIT + 1.0))
+					else:
+						scene.draw_texture_rect(edge, dest.grow(hub_scale()), false, Color(1, 1, 1, LIT + 1.0))
 		else:
 			_fallback_building(entry, dest, id == highlight)
 		if art() and not shut(id):
@@ -738,13 +754,52 @@ func paint() -> void:
 		_drift()
 
 
+# 寬螢幕: 底圖左右接延伸的圖, 還不夠寬就左右翻面一直接下去
+func _sides(left: float, right: float) -> void:
+	var seen := view_native()
+	for side: int in [-1, 1]:
+		var texture := _texture("hub_side_l" if side < 0 else "hub_side_r")
+		if texture == null:
+			continue
+		var size := texture.get_size()
+		var step := size.x - SIDE_OVER
+		var at := left - step if side < 0 else right - SIDE_OVER
+		var need := seen.position.x if side < 0 else seen.end.x
+		scene.draw_texture_rect(texture, Rect2(native_to_screen(Vector2(at, 0)), size * hub_scale()), false)
+		var edge := left - step if side < 0 else right + step
+		var flip := true
+		while (edge > need) if side < 0 else (edge < need):
+			var x := edge - step if side < 0 else edge
+			var dest := Rect2(native_to_screen(Vector2(x, 0)), Vector2(step, size.y) * hub_scale())
+			if flip:
+				dest.size.x = -dest.size.x
+			scene.draw_texture_rect_region(texture, dest, Rect2(0.0 if side < 0 else SIDE_OVER, 0, step, size.y))
+			flip = not flip
+			edge += step * side
+
+
+# 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格
+func _wall_on(texture: Texture2D, skip: int, at: Vector2, tint: Color) -> void:
+	var piece := Vector2(33, texture.get_height())
+	var flip := true
+	var x := at.x
+	while x > view_native().position.x:
+		x -= piece.x
+		var dest := Rect2(native_to_screen(Vector2(x, at.y)), piece * hub_scale())
+		if flip:
+			dest.size.x = -dest.size.x
+		scene.draw_texture_rect_region(texture, dest, Rect2(Vector2(skip, 0), piece), tint)
+		flip = not flip
+
+
 # 飄的東西: 春天花瓣、秋天落葉、冬天雪。每片自己的快慢和路線 (減少閃光時不動)
 func _drift() -> void:
 	var kind: Array = DRIFT[Calendar.season(clock())]
-	for i: int in kind[0]:
+	var seen := view_native()
+	for i: int in ceili(kind[0] * seen.size.x / 640.0):
 		var seed := fposmod(float(i) * 0.61803, 1.0)
 		var t := _beat() * (0.7 + 0.6 * fposmod(seed * 7.3, 1.0)) + seed * 400.0
-		var p := Vector2(fposmod(seed * 9173.0 + t * kind[2] + 6.0 * sin(t * 0.8 + seed * 30.0), 640.0), fposmod(seed * 5381.0 + t * kind[1], 372.0))
+		var p := seen.position + Vector2(fposmod(seed * 9173.0 + t * kind[2] + 6.0 * sin(t * 0.8 + seed * 30.0), seen.size.x), fposmod(seed * 5381.0 + t * kind[1], seen.size.y - 28.0))
 		scene.draw_rect(Rect2(native_to_screen(p.floor()), Vector2(2.0 if i % 4 == 0 else 1.0, 1.0) * hub_scale()), Color(kind[3][i % kind[3].size()], PLAIN + 0.9))
 
 
@@ -775,9 +830,10 @@ func _smoke(mouth: Vector2, big: bool, i: int) -> void:
 	_strip("hub_smoke_big" if big else "hub_smoke_small", int(_beat() * 8.0 + i * 17) % Life.SMOKE_FRAMES, cell, mouth - Vector2(6, cell.y))
 
 
-func _fallback_backdrop(rect: Rect2) -> void:
-	scene.draw_rect(rect, Color("352b40"))
-	scene.draw_rect(Rect2(native_to_screen(Vector2(0, 155)), Vector2(640, 245) * hub_scale()), Color("53553e"))
+func _fallback_backdrop() -> void:
+	var seen := view_native()
+	scene.draw_rect(Rect2(Vector2.ZERO, _viewport_size()), Color("352b40"))
+	scene.draw_rect(Rect2(native_to_screen(Vector2(seen.position.x, 155)), Vector2(seen.size.x, 245) * hub_scale()), Color("53553e"))
 	var road := PackedVector2Array([native_to_screen(Vector2(120, 400)), native_to_screen(Vector2(640, 400)), native_to_screen(Vector2(489, 132)), native_to_screen(Vector2(470, 132))])
 	scene.draw_colored_polygon(road, Color("77614a"))
 	# 遠方城堡只是造景，永遠不加入 hit_test/nav。
