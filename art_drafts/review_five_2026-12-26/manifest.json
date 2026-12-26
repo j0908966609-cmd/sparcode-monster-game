@@ -1,0 +1,1489 @@
+[
+  {
+    "key": "ui_banner_dawn",
+    "group": "ui2",
+    "title": "天亮的橫幅",
+    "w": 192,
+    "h": 32,
+    "n": 1,
+    "file": "art_drafts/codex_ui2_2026-12-23/source/ui_banner_dawn.png",
+    "active": true,
+    "cuts": [
+      0,
+      2172
+    ],
+    "sha256": "44feeeb53a6d24dbde314d5399548888f22d54daa28afefb4195addd77283f50",
+    "bounds": [
+      [
+        14,
+        214,
+        2158,
+        510
+      ]
+    ],
+    "pixel": "art_drafts/codex_ui2_2026-12-23/pixel/ui_banner_dawn.png"
+  },
+  {
+    "key": "ui_banner_boss",
+    "group": "ui2",
+    "title": "頭目出現的橫幅",
+    "w": 192,
+    "h": 32,
+    "n": 1,
+    "file": "art_drafts/codex_ui2_2026-12-23/source/ui_banner_boss.png",
+    "active": true,
+    "cuts": [
+      0,
+      2172
+    ],
+    "sha256": "ad8381321ff78c50d263fb9bbacfe40936473d65a20a9cb3c05df7ed5ac9948d",
+    "bounds": [
+      [
+        22,
+        223,
+        2150,
+        504
+      ]
+    ],
+    "pixel": "art_drafts/codex_ui2_2026-12-23/pixel/ui_banner_boss.png"
+  },
+  {
+    "key": "ui_strip",
+    "group": "ui2",
+    "title": "矮的長條框（九宮格：四個角不動，中間和邊拉長）",
+    "w": 48,
+    "h": 20,
+    "n": 1,
+    "file": "art_drafts/codex_ui2_2026-12-23/source/ui_strip.png",
+    "active": true,
+    "cuts": [
+      0,
+      1983
+    ],
+    "sha256": "48d013965c5ebee212de7a4cb39993366517323a3a482d1a534b04ab67c101e3",
+    "bounds": [
+      [
+        14,
+        88,
+        1969,
+        704
+      ]
+    ],
+    "pixel": "art_drafts/codex_ui2_2026-12-23/pixel/ui_strip.png"
+  },
+  {
+    "key": "ui_title",
+    "group": "ui2",
+    "title": "遊戲名稱的底板",
+    "w": 160,
+    "h": 40,
+    "n": 1,
+    "file": "art_drafts/codex_ui2_2026-12-23/source/ui_title.png",
+    "active": true,
+    "cuts": [
+      0,
+      2172
+    ],
+    "sha256": "eef05ef720a7104da3a0213992130d5ca20d51f50b23aa8bca875e111a85ce22",
+    "bounds": [
+      [
+        15,
+        51,
+        2157,
+        668
+      ]
+    ],
+    "pixel": "art_drafts/codex_ui2_2026-12-23/pixel/ui_title.png"
+  },
+  {
+    "key": "bird_field",
+    "group": "mechanics",
+    "title": "路旁的鳥（6 格）",
+    "w": 192,
+    "h": 32,
+    "n": 6,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/bird_field.png",
+    "active": true,
+    "cuts": [
+      0,
+      361,
+      701,
+      1058,
+      1452,
+      1774,
+      2172
+    ],
+    "sha256": "9da0414b15676d699b2ceae6a4c2e146f2246d2a3cf9404601aa9140f425b43a",
+    "bounds": [
+      [
+        53,
+        271,
+        296,
+        478
+      ],
+      [
+        427,
+        308,
+        634,
+        479
+      ],
+      [
+        769,
+        156,
+        1019,
+        460
+      ],
+      [
+        1098,
+        270,
+        1420,
+        455
+      ],
+      [
+        1484,
+        274,
+        1730,
+        516
+      ],
+      [
+        1819,
+        271,
+        2140,
+        455
+      ]
+    ]
+  },
+  {
+    "key": "hero_hunter_climb",
+    "group": "mechanics",
+    "title": "獵人爬樓梯（4 格）",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/hero_hunter_climb.png",
+    "active": true,
+    "cuts": [
+      0,
+      538,
+      1093,
+      1622,
+      2172
+    ],
+    "sha256": "1887cb566cb6e3a76564e0e4fee50bb56207d04caf34c0ca160e86c50fbb3a4e",
+    "bounds": [
+      [
+        133,
+        144,
+        410,
+        606
+      ],
+      [
+        667,
+        166,
+        965,
+        588
+      ],
+      [
+        1222,
+        143,
+        1493,
+        605
+      ],
+      [
+        1751,
+        167,
+        2048,
+        588
+      ]
+    ]
+  },
+  {
+    "key": "hero_warrior_climb",
+    "group": "mechanics",
+    "title": "鬥士爬樓梯（4 格）",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/hero_warrior_climb.png",
+    "active": true,
+    "cuts": [
+      0,
+      544,
+      1094,
+      1625,
+      2172
+    ],
+    "sha256": "7cb6b46554d4ef192363eccbdec511b5d4357dc6c5cfdbf0a3f0ea280ecb14ef",
+    "bounds": [
+      [
+        101,
+        64,
+        458,
+        664
+      ],
+      [
+        631,
+        124,
+        996,
+        664
+      ],
+      [
+        1193,
+        75,
+        1533,
+        664
+      ],
+      [
+        1717,
+        124,
+        2082,
+        664
+      ]
+    ]
+  },
+  {
+    "key": "hero_warlock_climb",
+    "group": "mechanics",
+    "title": "術士爬樓梯（4 格）",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/hero_warlock_climb.png",
+    "active": true,
+    "cuts": [
+      0,
+      530,
+      1100,
+      1629,
+      2172
+    ],
+    "sha256": "c8e75bbc5ae5aa7946a6b20dbb006111f544d80c2d49a54d9c8812f960088acd",
+    "bounds": [
+      [
+        113,
+        135,
+        396,
+        595
+      ],
+      [
+        664,
+        135,
+        949,
+        579
+      ],
+      [
+        1251,
+        149,
+        1513,
+        595
+      ],
+      [
+        1745,
+        135,
+        2044,
+        567
+      ]
+    ]
+  },
+  {
+    "key": "hero_engineer_climb",
+    "group": "mechanics",
+    "title": "工兵爬樓梯（4 格）",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/hero_engineer_climb.png",
+    "active": true,
+    "cuts": [
+      0,
+      537,
+      1075,
+      1627,
+      2172
+    ],
+    "sha256": "3cdf6f3329192fc0b5d2f66d70bcdff0aca975394641ba6da4926429f339571a",
+    "bounds": [
+      [
+        91,
+        107,
+        429,
+        637
+      ],
+      [
+        645,
+        107,
+        964,
+        626
+      ],
+      [
+        1186,
+        107,
+        1522,
+        637
+      ],
+      [
+        1732,
+        107,
+        2051,
+        619
+      ]
+    ]
+  },
+  {
+    "key": "shrine_blessing",
+    "group": "mechanics",
+    "title": "路邊神龕（2 格）",
+    "w": 64,
+    "h": 48,
+    "n": 2,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/shrine_blessing.png",
+    "active": true,
+    "cuts": [
+      0,
+      719,
+      1448
+    ],
+    "sha256": "cc1acce74d2f2aa9e3ee27dba64340e88905907d6f236b6ece6d81f0ad674f9d",
+    "bounds": [
+      [
+        47,
+        116,
+        668,
+        1011
+      ],
+      [
+        771,
+        116,
+        1392,
+        1011
+      ]
+    ]
+  },
+  {
+    "key": "statue_sleeping",
+    "group": "mechanics",
+    "title": "會醒來的破石像（2 格）",
+    "w": 64,
+    "h": 48,
+    "n": 2,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/statue_sleeping.png",
+    "active": true,
+    "cuts": [
+      0,
+      727,
+      1448
+    ],
+    "sha256": "beb05fbf198f7fffbc3f195d46b26ce79e7ad2a154769c6ab2110938db14c5e4",
+    "bounds": [
+      [
+        53,
+        88,
+        677,
+        1051
+      ],
+      [
+        777,
+        89,
+        1401,
+        1051
+      ]
+    ]
+  },
+  {
+    "key": "bet_totem",
+    "group": "mechanics",
+    "title": "加碼圖騰（3 格）",
+    "w": 96,
+    "h": 64,
+    "n": 3,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/bet_totem.png",
+    "active": true,
+    "cuts": [
+      0,
+      506,
+      1018,
+      1536
+    ],
+    "sha256": "9f0db5001e64e0b71393c231acdcd9eb676cb507983e941a48094063830b1455",
+    "bounds": [
+      [
+        73,
+        10,
+        426,
+        1014
+      ],
+      [
+        586,
+        10,
+        938,
+        1014
+      ],
+      [
+        1098,
+        10,
+        1450,
+        1014
+      ]
+    ]
+  },
+  {
+    "key": "npc_trapper_sit",
+    "group": "mechanics",
+    "title": "獵戶坐著烤火",
+    "w": 32,
+    "h": 48,
+    "n": 1,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/npc_trapper_sit.png",
+    "active": true,
+    "cuts": [
+      0,
+      1024
+    ],
+    "sha256": "91985ed2db3441390749a1420af7057e234e349887e1769b346df8a586e6d93d",
+    "bounds": [
+      [
+        25,
+        218,
+        1000,
+        1498
+      ]
+    ]
+  },
+  {
+    "key": "npc_villager_sit",
+    "group": "mechanics",
+    "title": "國民坐著烤火",
+    "w": 32,
+    "h": 48,
+    "n": 1,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/npc_villager_sit.png",
+    "active": true,
+    "cuts": [
+      0,
+      1024
+    ],
+    "sha256": "918dd2d5f9ec7e506fee10abbe67e044b7f0153412ed25160eb9697111543cb8",
+    "bounds": [
+      [
+        51,
+        156,
+        960,
+        1488
+      ]
+    ]
+  },
+  {
+    "key": "npc_wanderer_sit",
+    "group": "mechanics",
+    "title": "遊民坐著烤火",
+    "w": 32,
+    "h": 48,
+    "n": 1,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/npc_wanderer_sit.png",
+    "active": true,
+    "cuts": [
+      0,
+      1024
+    ],
+    "sha256": "40ce16729b1568b60a73b8458a6e3b4a9f0336418bc8a32177b04bda9209da21",
+    "bounds": [
+      [
+        22,
+        165,
+        965,
+        1460
+      ]
+    ]
+  },
+  {
+    "key": "npc_soldier_sit",
+    "group": "mechanics",
+    "title": "士兵坐著烤火",
+    "w": 32,
+    "h": 48,
+    "n": 1,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/npc_soldier_sit.png",
+    "active": true,
+    "cuts": [
+      0,
+      1024
+    ],
+    "sha256": "7409d5bf152e7bdb2eb2ac76c74bbd8d9761b2766339e7ce574af7b07d433d0c",
+    "bounds": [
+      [
+        50,
+        119,
+        976,
+        1509
+      ]
+    ]
+  },
+  {
+    "key": "npc_veteran_sit",
+    "group": "mechanics",
+    "title": "老兵坐著烤火",
+    "w": 32,
+    "h": 48,
+    "n": 1,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/npc_veteran_sit.png",
+    "active": true,
+    "cuts": [
+      0,
+      1024
+    ],
+    "sha256": "a74f2aad59353c97fbed4295e1278c408f4a71d72bb1749e5f871c1b121df3f8",
+    "bounds": [
+      [
+        24,
+        234,
+        1001,
+        1512
+      ]
+    ]
+  },
+  {
+    "key": "npc_herbalist_sit",
+    "group": "mechanics",
+    "title": "藥師坐著烤火",
+    "w": 32,
+    "h": 48,
+    "n": 1,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/npc_herbalist_sit.png",
+    "active": true,
+    "cuts": [
+      0,
+      1024
+    ],
+    "sha256": "94fac57a6569e4fe3f5633c93d09d047a5282b9f257edd61d985ef03697ba32c",
+    "bounds": [
+      [
+        30,
+        121,
+        996,
+        1489
+      ]
+    ]
+  },
+  {
+    "key": "boss_hornking_charge",
+    "group": "mechanics",
+    "title": "角獸王衝撞（4 格）",
+    "w": 384,
+    "h": 96,
+    "n": 4,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/boss_hornking_charge.png",
+    "active": true,
+    "cuts": [
+      0,
+      517,
+      1052,
+      1682,
+      2172
+    ],
+    "sha256": "1d297cf19f357e01db59f5003b087976396c04c74ca1382d63abe3b814a51f69",
+    "bounds": [
+      [
+        35,
+        193,
+        471,
+        574
+      ],
+      [
+        564,
+        209,
+        1018,
+        574
+      ],
+      [
+        1086,
+        222,
+        1646,
+        557
+      ],
+      [
+        1718,
+        124,
+        2120,
+        574
+      ]
+    ]
+  },
+  {
+    "key": "enemy_crawler_climb",
+    "group": "mechanics",
+    "title": "爬行者往上爬（4 格）",
+    "w": 128,
+    "h": 32,
+    "n": 4,
+    "file": "art_drafts/codex_mechanics_2026-12-25/source/enemy_crawler_climb.png",
+    "active": false
+  },
+  {
+    "key": "npc_villager",
+    "group": "grim_people",
+    "title": "國民",
+    "w": 256,
+    "h": 48,
+    "n": 8,
+    "file": "art_drafts/grim_people_2026-12-26/source/npc_villager.png",
+    "active": true,
+    "cuts": [
+      0,
+      277,
+      550,
+      811,
+      1085,
+      1363,
+      1636,
+      1897,
+      2172
+    ],
+    "sha256": "226ffc8b5ff33d045d32323bcceba9c2db7493ceecf8f0123bb26116eb572b6f",
+    "bounds": [
+      [
+        24,
+        130,
+        253,
+        611
+      ],
+      [
+        302,
+        148,
+        519,
+        616
+      ],
+      [
+        582,
+        131,
+        772,
+        616
+      ],
+      [
+        851,
+        114,
+        1061,
+        594
+      ],
+      [
+        1110,
+        131,
+        1338,
+        611
+      ],
+      [
+        1389,
+        148,
+        1605,
+        616
+      ],
+      [
+        1667,
+        131,
+        1858,
+        612
+      ],
+      [
+        1937,
+        114,
+        2146,
+        593
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/npc_villager.png"
+  },
+  {
+    "key": "npc_wanderer",
+    "group": "grim_people",
+    "title": "遊民",
+    "w": 256,
+    "h": 48,
+    "n": 8,
+    "file": "art_drafts/grim_people_2026-12-26/source/npc_wanderer.png",
+    "active": false
+  },
+  {
+    "key": "npc_soldier",
+    "group": "grim_people",
+    "title": "士兵",
+    "w": 256,
+    "h": 48,
+    "n": 8,
+    "file": "art_drafts/grim_people_2026-12-26/source/npc_soldier.png",
+    "active": false
+  },
+  {
+    "key": "npc_trapper",
+    "group": "grim_people",
+    "title": "獵戶",
+    "w": 256,
+    "h": 48,
+    "n": 8,
+    "file": "art_drafts/grim_people_2026-12-26/source/npc_trapper.png",
+    "active": false
+  },
+  {
+    "key": "npc_herbalist",
+    "group": "grim_people",
+    "title": "藥師",
+    "w": 256,
+    "h": 48,
+    "n": 8,
+    "file": "art_drafts/grim_people_2026-12-26/source/npc_herbalist.png",
+    "active": false
+  },
+  {
+    "key": "npc_veteran",
+    "group": "grim_people",
+    "title": "老兵",
+    "w": 256,
+    "h": 48,
+    "n": 8,
+    "file": "art_drafts/grim_people_2026-12-26/source/npc_veteran.png",
+    "active": false
+  },
+  {
+    "key": "worker_farmer",
+    "group": "grim_people",
+    "title": "農夫",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/grim_people_2026-12-26/source/worker_farmer.png",
+    "active": false
+  },
+  {
+    "key": "worker_miner",
+    "group": "grim_people",
+    "title": "礦工",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/grim_people_2026-12-26/source/worker_miner.png",
+    "active": false
+  },
+  {
+    "key": "worker_craftsman",
+    "group": "grim_people",
+    "title": "工匠",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/grim_people_2026-12-26/source/worker_craftsman.png",
+    "active": false
+  },
+  {
+    "key": "worker_lumberjack",
+    "group": "grim_people",
+    "title": "伐木工",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/grim_people_2026-12-26/source/worker_lumberjack.png",
+    "active": false
+  },
+  {
+    "key": "worker_quarryman",
+    "group": "grim_people",
+    "title": "採石工",
+    "w": 128,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/grim_people_2026-12-26/source/worker_quarryman.png",
+    "active": false
+  },
+  {
+    "key": "hero_hunter",
+    "group": "grim_people",
+    "title": "獵人",
+    "w": 320,
+    "h": 48,
+    "n": 10,
+    "file": "art_drafts/grim_people_2026-12-26/source/hero_hunter.png",
+    "active": true,
+    "cuts": [
+      0,
+      210,
+      425,
+      648,
+      852,
+      1063,
+      1283,
+      1504,
+      1706,
+      1916,
+      2172
+    ],
+    "sha256": "7c39b0f8d5d09ba5787e59415b0089a0da2e7a3cadce760404722b308b87145f",
+    "bounds": [
+      [
+        16,
+        187,
+        191,
+        542
+      ],
+      [
+        230,
+        185,
+        411,
+        542
+      ],
+      [
+        439,
+        199,
+        629,
+        541
+      ],
+      [
+        668,
+        186,
+        828,
+        541
+      ],
+      [
+        877,
+        181,
+        1040,
+        528
+      ],
+      [
+        1087,
+        190,
+        1270,
+        541
+      ],
+      [
+        1297,
+        199,
+        1476,
+        541
+      ],
+      [
+        1532,
+        192,
+        1682,
+        539
+      ],
+      [
+        1730,
+        181,
+        1909,
+        524
+      ],
+      [
+        1923,
+        394,
+        2164,
+        547
+      ]
+    ],
+    "pixel": "art_drafts/grim_people_2026-12-26/pixel/hero_hunter.png"
+  },
+  {
+    "key": "hero_warlock",
+    "group": "grim_people",
+    "title": "術士",
+    "w": 320,
+    "h": 48,
+    "n": 10,
+    "file": "art_drafts/grim_people_2026-12-26/source/hero_warlock.png",
+    "active": false
+  },
+  {
+    "key": "hero_engineer",
+    "group": "grim_people",
+    "title": "工兵",
+    "w": 320,
+    "h": 48,
+    "n": 10,
+    "file": "art_drafts/grim_people_2026-12-26/source/hero_engineer.png",
+    "active": false
+  },
+  {
+    "key": "hero_hunter_gather",
+    "group": "grim_people",
+    "title": "獵人採集（砍樹 6 格＋挖石 6 格）",
+    "w": 768,
+    "h": 64,
+    "n": 12,
+    "file": "art_drafts/grim_people_2026-12-26/source/hero_hunter_gather.png",
+    "active": false
+  },
+  {
+    "key": "hero_warlock_gather",
+    "group": "grim_people",
+    "title": "術士採集（砍樹 6 格＋挖石 6 格）",
+    "w": 768,
+    "h": 64,
+    "n": 12,
+    "file": "art_drafts/grim_people_2026-12-26/source/hero_warlock_gather.png",
+    "active": false
+  },
+  {
+    "key": "hero_engineer_gather",
+    "group": "grim_people",
+    "title": "工兵採集（砍樹 6 格＋挖石 6 格）",
+    "w": 768,
+    "h": 64,
+    "n": 12,
+    "file": "art_drafts/grim_people_2026-12-26/source/hero_engineer_gather.png",
+    "active": false
+  },
+  {
+    "key": "ruin_hut",
+    "group": "match_town",
+    "title": "破屋",
+    "w": 112,
+    "h": 96,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/ruin_hut.png",
+    "active": false
+  },
+  {
+    "key": "ruin_barn",
+    "group": "match_town",
+    "title": "破穀倉",
+    "w": 128,
+    "h": 112,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/ruin_barn.png",
+    "active": false
+  },
+  {
+    "key": "ruin_forge",
+    "group": "match_town",
+    "title": "破鐵匠鋪",
+    "w": 128,
+    "h": 112,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/ruin_forge.png",
+    "active": false
+  },
+  {
+    "key": "ruin_twostory",
+    "group": "match_town",
+    "title": "破兩層樓",
+    "w": 112,
+    "h": 144,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/ruin_twostory.png",
+    "active": true,
+    "cuts": [
+      0,
+      1106
+    ],
+    "sha256": "649dbd26ffa5d5cdbee1da9ac2cf137e00ac2ab943fd106535f7e9d043ddb259",
+    "bounds": [
+      [
+        4,
+        10,
+        1103,
+        1417
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/ruin_twostory.png"
+  },
+  {
+    "key": "ruin_windmill",
+    "group": "match_town",
+    "title": "破風車",
+    "w": 112,
+    "h": 144,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/ruin_windmill.png",
+    "active": false
+  },
+  {
+    "key": "ruin_manor",
+    "group": "match_town",
+    "title": "破大宅",
+    "w": 144,
+    "h": 128,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/ruin_manor.png",
+    "active": false
+  },
+  {
+    "key": "ruin_chapel",
+    "group": "match_town",
+    "title": "破教堂",
+    "w": 128,
+    "h": 144,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/ruin_chapel.png",
+    "active": false
+  },
+  {
+    "key": "house_small",
+    "group": "match_town",
+    "title": "完整小屋",
+    "w": 112,
+    "h": 96,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/house_small.png",
+    "active": true,
+    "cuts": [
+      0,
+      1355
+    ],
+    "sha256": "15fc6f9ca8b1c67cf478f0b0d4910e6cccef342b502c6ae78498f84968c5a48a",
+    "bounds": [
+      [
+        10,
+        11,
+        1339,
+        1151
+      ]
+    ],
+    "pixel": "art_drafts/match_town_2026-12-26/pixel/house_small.png"
+  },
+  {
+    "key": "house_stone",
+    "group": "match_town",
+    "title": "完整石屋",
+    "w": 128,
+    "h": 112,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/house_stone.png",
+    "active": false
+  },
+  {
+    "key": "well",
+    "group": "match_town",
+    "title": "水井",
+    "w": 64,
+    "h": 80,
+    "n": 1,
+    "file": "art_drafts/match_town_2026-12-26/source/well.png",
+    "active": false
+  },
+  {
+    "key": "boss_hollowking",
+    "group": "story",
+    "title": "空王走路",
+    "w": 1024,
+    "h": 128,
+    "n": 8,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking.png",
+    "active": true,
+    "cuts": [
+      0,
+      257,
+      530,
+      800,
+      1073,
+      1339,
+      1615,
+      1884,
+      2172
+    ],
+    "sha256": "17a2efa2bdd4eb48270409d40496f99e00900a499336d214538a50263e2eab96",
+    "bounds": [
+      [
+        2,
+        198,
+        243,
+        509
+      ],
+      [
+        271,
+        216,
+        515,
+        509
+      ],
+      [
+        545,
+        197,
+        781,
+        509
+      ],
+      [
+        820,
+        177,
+        1058,
+        509
+      ],
+      [
+        1088,
+        197,
+        1321,
+        509
+      ],
+      [
+        1358,
+        216,
+        1599,
+        509
+      ],
+      [
+        1632,
+        197,
+        1865,
+        509
+      ],
+      [
+        1903,
+        176,
+        2145,
+        509
+      ]
+    ]
+  },
+  {
+    "key": "boss_hollowking_charge",
+    "group": "story",
+    "title": "空王第一段：拖劍衝撞",
+    "w": 512,
+    "h": 128,
+    "n": 4,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_charge.png",
+    "active": false
+  },
+  {
+    "key": "boss_hollowking_summon",
+    "group": "story",
+    "title": "空王第二段：召喚",
+    "w": 512,
+    "h": 128,
+    "n": 4,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_summon.png",
+    "active": false
+  },
+  {
+    "key": "boss_hollowking_acid",
+    "group": "story",
+    "title": "空王第三段：放出一圈酸液",
+    "w": 512,
+    "h": 128,
+    "n": 4,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_acid.png",
+    "active": false
+  },
+  {
+    "key": "boss_hollowking_fall",
+    "group": "story",
+    "title": "空王倒下，變回先王",
+    "w": 768,
+    "h": 128,
+    "n": 6,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_fall.png",
+    "active": false
+  },
+  {
+    "key": "boss_hollowking_stages",
+    "group": "story",
+    "title": "空王三段的頭和王冠",
+    "w": 192,
+    "h": 64,
+    "n": 3,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_hollowking_stages.png",
+    "active": false
+  },
+  {
+    "key": "boss_hornking_fall",
+    "group": "story",
+    "title": "角獸王倒下",
+    "w": 480,
+    "h": 96,
+    "n": 5,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_hornking_fall.png",
+    "active": true,
+    "cuts": [
+      0,
+      416,
+      825,
+      1271,
+      1718,
+      2172
+    ],
+    "sha256": "74f565ede1ad071821dd33abc3d2a99dcd2ea84a6cc32790506e7aacd9ab6090",
+    "bounds": [
+      [
+        40,
+        156,
+        378,
+        526
+      ],
+      [
+        455,
+        207,
+        808,
+        535
+      ],
+      [
+        843,
+        291,
+        1254,
+        535
+      ],
+      [
+        1288,
+        293,
+        1702,
+        535
+      ],
+      [
+        1735,
+        326,
+        2152,
+        560
+      ]
+    ]
+  },
+  {
+    "key": "boss_broodmother_birth",
+    "group": "story",
+    "title": "深淵母巢生小怪",
+    "w": 512,
+    "h": 128,
+    "n": 4,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_broodmother_birth.png",
+    "active": true,
+    "cuts": [
+      0,
+      537,
+      1083,
+      1627,
+      2172
+    ],
+    "sha256": "4e23ce5a9c7991b4e4e8a5d92608894958489199fe5b5bc134ccb7936b5aa05b",
+    "bounds": [
+      [
+        83,
+        173,
+        455,
+        567
+      ],
+      [
+        619,
+        146,
+        1007,
+        573
+      ],
+      [
+        1159,
+        146,
+        1546,
+        573
+      ],
+      [
+        1708,
+        157,
+        2087,
+        571
+      ]
+    ]
+  },
+  {
+    "key": "boss_broodmother_fall",
+    "group": "story",
+    "title": "深淵母巢倒下",
+    "w": 640,
+    "h": 128,
+    "n": 5,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_broodmother_fall.png",
+    "active": true,
+    "cuts": [
+      0,
+      417,
+      846,
+      1296,
+      1731,
+      2172
+    ],
+    "sha256": "1d353cb69d2830bd4073bac37c3e8ad86df3fded7bd7ef28c59e5cae67a0f062",
+    "bounds": [
+      [
+        19,
+        151,
+        386,
+        547
+      ],
+      [
+        449,
+        160,
+        812,
+        547
+      ],
+      [
+        880,
+        197,
+        1273,
+        547
+      ],
+      [
+        1320,
+        208,
+        1703,
+        546
+      ],
+      [
+        1759,
+        264,
+        2139,
+        605
+      ]
+    ]
+  },
+  {
+    "key": "boss_acidqueen_ring",
+    "group": "story",
+    "title": "酸霧女王放酸液圈",
+    "w": 384,
+    "h": 96,
+    "n": 4,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_acidqueen_ring.png",
+    "active": true,
+    "cuts": [
+      0,
+      541,
+      1073,
+      1629,
+      2172
+    ],
+    "sha256": "a40c4d49e5889cd2f1f390c660a99197ea392a89f58e847184a93de3fa690103",
+    "bounds": [
+      [
+        113,
+        225,
+        434,
+        593
+      ],
+      [
+        649,
+        222,
+        977,
+        593
+      ],
+      [
+        1170,
+        131,
+        1520,
+        593
+      ],
+      [
+        1739,
+        225,
+        2060,
+        593
+      ]
+    ]
+  },
+  {
+    "key": "boss_acidqueen_fall",
+    "group": "story",
+    "title": "酸霧女王倒下",
+    "w": 480,
+    "h": 96,
+    "n": 5,
+    "file": "art_drafts/story_bosses_2026-12-26/source/boss_acidqueen_fall.png",
+    "active": true,
+    "cuts": [
+      0,
+      429,
+      859,
+      1278,
+      1692,
+      2172
+    ],
+    "sha256": "cf8e20a20260f4b77b07cd3a2757ff7cc8f584d58e1fabd1b9ee4b76bbb33a2d",
+    "bounds": [
+      [
+        52,
+        162,
+        370,
+        554
+      ],
+      [
+        488,
+        209,
+        810,
+        547
+      ],
+      [
+        908,
+        296,
+        1225,
+        540
+      ],
+      [
+        1331,
+        296,
+        1638,
+        535
+      ],
+      [
+        1746,
+        296,
+        2109,
+        541
+      ]
+    ]
+  },
+  {
+    "key": "crown_shards",
+    "group": "story",
+    "title": "三塊王冠碎片",
+    "w": 96,
+    "h": 32,
+    "n": 3,
+    "file": "art_drafts/story_bosses_2026-12-26/source/crown_shards.png",
+    "active": true,
+    "cuts": [
+      0,
+      689,
+      1474,
+      2172
+    ],
+    "sha256": "499dd043ad670286cdb0a2fc54bfb915ff006ba1f2ec002231696c1a14599a8e",
+    "bounds": [
+      [
+        71,
+        60,
+        624,
+        711
+      ],
+      [
+        754,
+        23,
+        1416,
+        698
+      ],
+      [
+        1533,
+        60,
+        2103,
+        711
+      ]
+    ]
+  },
+  {
+    "key": "crown_progress",
+    "group": "story",
+    "title": "王座廳的王冠：0～3 塊",
+    "w": 256,
+    "h": 48,
+    "n": 4,
+    "file": "art_drafts/story_bosses_2026-12-26/source/crown_progress.png",
+    "active": false
+  },
+  {
+    "key": "ending_throne",
+    "group": "story",
+    "title": "結局一：舊王座",
+    "w": 640,
+    "h": 400,
+    "n": 1,
+    "file": "art_drafts/story_bosses_2026-12-26/source/ending_throne.png",
+    "active": false
+  },
+  {
+    "key": "ending_dawn",
+    "group": "story",
+    "title": "結局二：第一個沒有怪的早晨",
+    "w": 640,
+    "h": 400,
+    "n": 1,
+    "file": "art_drafts/story_bosses_2026-12-26/source/ending_dawn.png",
+    "active": false
+  }
+]
