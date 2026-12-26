@@ -176,6 +176,7 @@ func setup(g: Game) -> void:
 
 
 func clear(sim: Sim) -> void:
+	Units.fallen.clear()  # 上一局倒下的頭目不留到下一局
 	flying.clear()
 	bolts.clear()
 	rings.clear()
