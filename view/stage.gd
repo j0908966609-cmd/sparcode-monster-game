@@ -107,7 +107,7 @@ void fragment() { ALBEDO = vec3(1.0); face = vec3(0.0, 1.0, 0.0); wrap = 0.62; b
 # 平的圖當成有厚度的東西照: 靠近輪廓的地方往外彎 (近的看小彎, 遠的看大彎, 整棵樹冠像一顆球), 圖上亮的地方凸、暗的地方凹 (一叢一叢的葉子、石頭的稜角)
 const RELIEF := """
 uniform sampler2D tex : source_color, filter_nearest;
-varying flat vec4 cut;
+varying flat vec4 cut;  // 圖的哪一塊。取樣點常常剛好在兩格像素的交界: 固定往右下偏一點點, 才不會這一格取左邊、下一格取右邊
 varying flat float self;
 varying flat float lean;
 // 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
@@ -140,7 +140,7 @@ vec3 gem_at(vec2 uv) {
 	return on && t.a > 0.5 ? c : vec3(0.0);
 }
 void vertex() {
-	cut = INSTANCE_CUSTOM;
+	cut = INSTANCE_CUSTOM + vec4(0.03 / vec2(textureSize(tex, 0)), 0.0, 0.0);
 	self = 1.0 - COLOR.a;
 	lean = COLOR.r;
 	at = VERTEX;
@@ -179,7 +179,7 @@ varying vec3 face;
 uniform float soft = 0.0;  // 英雄的陰影淡一點: 走進樹影裡也找得到自己
 """ + RELIEF + """
 void vertex() {
-	cut = INSTANCE_CUSTOM;
+	cut = INSTANCE_CUSTOM + vec4(0.03 / vec2(textureSize(tex, 0)), 0.0, 0.0);
 	self = 1.0 - COLOR.a;
 	lean = COLOR.r;
 	VERTEX += vec3(0.0, 0.11, 0.11);
@@ -221,7 +221,7 @@ varying flat vec4 cut;
 varying flat float lean;
 // 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
 vec2 sway(vec2 uv) { return uv - vec2(floor(lean * (1.0 - uv.y) + 0.5) / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
-void vertex() { cut = INSTANCE_CUSTOM; lean = COLOR.r * windy; }
+void vertex() { cut = INSTANCE_CUSTOM + vec4(0.03 / vec2(textureSize(tex, 0)), 0.0, 0.0); lean = COLOR.r * windy; }
 void fragment() {
 	vec2 uv = sway(UV);
 	vec4 c = texture(tex, cut.xy + uv * cut.zw);
@@ -457,6 +457,13 @@ class Batch:
 	var fresh := true
 
 
+# 一張圖放在哪一批、在那一批的圖上從哪裡開始
+class Seat:
+	var batch: Batch
+	var at := Vector2.ZERO
+	var size: Vector2  # 那一批的圖多大
+
+
 var frame := Rect2()  # 板子的範圍框 (3D 的 x、z)
 var world := World3D.new()
 var under := World3D.new()  # 水裡的世界: 同樣的板子和戰車, 沒有光, 只給倒影看
@@ -478,7 +485,8 @@ var glow_floor := ShaderMaterial.new()
 var glow_board := Shader.new()
 var day_board := Shader.new()
 var plain: ImageTexture  # 一塊白的 (血條)
-var batches := {}  # 圖 -> Batch
+var batches := {}  # [圖, 規則] -> Batch
+var seats := {}  # 圖 -> Seat
 var quad := QuadMesh.new()
 var board := Shader.new()
 var awake := true
@@ -655,6 +663,52 @@ static func blank(img: Dictionary) -> int:
 # back: 樹冠的後半 (和正面那片垂直, 從中間往後伸), 只投影子: 樹是圓的, 光從旁邊照過來時影子才不會變成一條線
 func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false, bright := false, back := false, lean := 0.0) -> void:
 	var key: Variant = [tex, person, bright, back] if person or bright or back else tex  # 英雄、會發光的東西各自一批: 投影子的規則不一樣
+	var seat: Seat = seats.get(key)
+	if seat == null:
+		seat = sit(tex, person, bright, back)
+		seats[key] = seat
+	var b := seat.batch
+	var o := b.n * 20
+	if b.data.size() < o + 20:
+		b.data.resize(o + 320)
+		for i in range(o, o + 320, 20):  # 每片板子都一樣的幾格只填一次 (其他沒寫到的是 0)
+			b.data[i + 2] = 1.0 if back else 0.0
+			b.data[i + 10] = 0.0 if back else 1.0
+			b.data[i + 13] = 1.0
+			b.data[i + 14] = 1.0
+			b.data[i + 15] = 0.0 if bright else 1.0
+	var d := b.data
+	var size := seat.size
+	var from := src.position + seat.at
+	var w := rect.size.x
+	d[o] = w / U
+	d[o + 3] = (rect.position.x + w / 2.0) / U
+	d[o + 5] = rect.size.y * K / U
+	d[o + 7] = up * K / U
+	d[o + 11] = (rect.end.y + up) * K / U
+	d[o + 12] = lean
+	if back:
+		d[o] = 0.0
+		d[o + 8] = -w / 2.0 / U
+		d[o + 11] -= w / 4.0 / U
+	d[o + 16] = (from.x + src.size.x if flip else from.x) / size.x
+	d[o + 17] = from.y / size.y
+	d[o + 18] = (-src.size.x if flip else src.size.x) / size.x
+	d[o + 19] = src.size.y / size.y
+	b.n += 1
+
+
+# 這張圖坐哪一批: 在大圖 (Sprites.atlas) 上、規則又一樣的坐同一批, 一次畫完
+func sit(tex: Texture2D, person: bool, bright: bool, back: bool) -> Seat:
+	var sheet := str(Sprites.textures.find_key(tex))
+	var foe := sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss")
+	var sacs := sheet in ["v2_enemy_bomber", "v2_boss_broodmother"]
+	var seat := Seat.new()
+	if Sprites.spots.has(tex):
+		seat.at = Sprites.spots[tex]
+		tex = Sprites.atlas
+	seat.size = tex.get_size()
+	var key := [tex, person, bright, back, foe, sacs]
 	var b: Batch = batches.get(key)
 	if b == null:
 		b = Batch.new()
@@ -681,11 +735,10 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 			b.lit.material_override.set_shader_parameter("top", 1.0)
 		if person:
 			b.lit.material_override.set_shader_parameter("lift", 0.22)
-		var sheet := str(Sprites.textures.find_key(tex))
-		if sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss"):
+		if foe:
 			b.lit.material_override.set_shader_parameter("gem", 1.3)
 			b.lit.material_override.set_shader_parameter("shy", SHY)
-			b.lit.material_override.set_shader_parameter("sacs", sheet in ["v2_enemy_bomber", "v2_boss_broodmother"])
+			b.lit.material_override.set_shader_parameter("sacs", sacs)
 		b.lit.material_override.set_shader_parameter("list", light_list)
 		b.lit.layers = LIT
 		b.lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -709,40 +762,8 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		sun.get_parent().add_child(b.node)
 		below.add_child(b.twin)
 		batches[key] = b
-	if b.data.size() < (b.n + 1) * 20:
-		b.data.resize((b.n + 16) * 20)
-	var o := b.n * 20
-	var d := b.data
-	var size := tex.get_size()
-	var w := rect.size.x
-	d[o] = w / U
-	d[o + 1] = 0.0
-	d[o + 2] = 0.0
-	d[o + 3] = (rect.position.x + w / 2.0) / U
-	d[o + 4] = 0.0
-	d[o + 5] = rect.size.y * K / U
-	d[o + 6] = 0.0
-	d[o + 7] = up * K / U
-	d[o + 8] = 0.0
-	d[o + 9] = 0.0
-	d[o + 10] = 1.0
-	d[o + 11] = (rect.end.y + up) * K / U
-	d[o + 12] = lean
-	d[o + 13] = 1.0
-	d[o + 14] = 1.0
-	d[o + 15] = 0.0 if bright else 1.0
-	if back:
-		d[o] = 0.0
-		d[o + 3] = (rect.position.x + w / 2.0) / U
-		d[o + 8] = -w / 2.0 / U
-		d[o + 10] = 0.0
-		d[o + 2] = 1.0
-		d[o + 11] -= w / 4.0 / U
-	d[o + 16] = (src.end.x if flip else src.position.x) / size.x
-	d[o + 17] = src.position.y / size.y
-	d[o + 18] = (-src.size.x if flip else src.size.x) / size.x
-	d[o + 19] = src.size.y / size.y
-	b.n += 1
+	seat.batch = b
+	return seat
 
 
 # 夜裡的一盞燈。at: 腳底在哪; up: 火離地多高; far: 照多遠 (世界單位); solid: 會不會投影子 (最多 LAMPS 盞); deck: 在車上, 照不到地面; flame_up: 水裡的反光照這個高度
