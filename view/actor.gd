@@ -247,6 +247,19 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 				n.visible = false
 
 
+const HOOVES: Array[float] = [325.0, 440.0]  # 猛獁靠近鏡頭那兩隻腳大約在哪 (相對巨獸位置)
+
+
+# 輪子在畫面上碰到地的那一排 (相對巨獸位置)
+static func wheel_foot(lv: int) -> float:
+	return 156.0 - D.WAGON_TRIM[lv]
+
+
+# 每個輪子的中心在哪 (相對巨獸位置)
+static func wheels_at(lv: int) -> Array:
+	return (MODELS.get_meta("wheels")[lv] as Array).map(func(x: float) -> float: return x * PX)
+
+
 # 猛獁在世界上佔的方框
 func beast_box() -> Rect2:
 	return Rect2(corner.x + SPLIT - AREA.position.x, corner.y, AREA.end.x - SPLIT, AREA.size.y)
