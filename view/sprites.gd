@@ -56,6 +56,7 @@ const SHEETS := {
 	"v2_npc_wanderer": "res://assets/v2/npc_wanderer.png",
 	"v2_npc_soldier": "res://assets/v2/npc_soldier.png",
 	"v2_npc_villager": "res://assets/v2/npc_villager.png",
+	"v2_npc_sit": "res://assets/v2/npc_sit.png",  # 坐著的六種人 (assets/v2/make_sit.py)
 	"v2_enemy_crawler": "res://assets/v2/enemy_crawler.png",
 	"v2_enemy_armored": "res://assets/v2/enemy_armored.png",
 	"v2_enemy_charger": "res://assets/v2/enemy_charger.png",
@@ -923,6 +924,7 @@ static func baked(img: Dictionary) -> bool:
 # 拿不到圖 (無頭模式) 或放不下的就照原本一張一張
 const ATLAS := 2048
 static var atlas: CanvasTexture
+static var page: Image  # atlas 的像素
 static var spots := {}  # 圖 (textures、whites 裡的, 或 Units.oval 的大小) -> 在大圖的哪裡
 
 
@@ -946,7 +948,21 @@ static func pack(pieces: Dictionary) -> void:  # 圖 -> Image
 		spots[key] = Vector2(at)
 		at.x += size.x + 1
 		row = maxi(row, size.y + 1)
+	page = sheet
 	atlas = crisp(ImageTexture.create_from_image(sheet))
+
+
+# 換季 (view/season.gd): 大圖裡 tex 那一塊換成 img; 都換完再 seal 一次
+static func repack(tex: Texture2D, img: Image) -> void:
+	if spots.has(tex) and page != null:
+		var size := img.get_size()
+		for off: Vector2i in [Vector2i.ONE, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ZERO]:
+			page.blit_rect(img, Rect2i(Vector2i.ZERO, size), Vector2i(spots[tex]) + off)
+
+
+static func seal() -> void:
+	if page != null:
+		(atlas.diffuse_texture as ImageTexture).update(page)
 
 
 static func setup() -> void:
@@ -1018,6 +1034,14 @@ static func horse() -> Dictionary:
 
 
 # 查對照表: 有圖回傳那一筆, 沒有 (或開關關掉、圖檔不見) 回傳空字典
+# 坐在車上、營火旁的人。沒有坐姿圖的當國民
+const SITTING := ["獵戶", "國民", "遊民", "士兵", "老兵", "藥師"]
+
+
+static func seated(who: String) -> Dictionary:
+	return pick({"d": {"sheet": "v2_npc_sit", "frame": Vector2i(32, 48), "frames": 6, "f": maxi(SITTING.find(who), 0) if who in SITTING else 1, "scale": 1}}, "d")
+
+
 static func pick(table: Dictionary, name: String) -> Dictionary:
 	if not on:
 		return nothing

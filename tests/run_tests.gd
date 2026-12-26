@@ -2306,20 +2306,20 @@ func check_weather() -> void:
 	check(one.size() == 4 and one.has(Vector2i(-1, -1)) and one.has(Vector2i(0, 0)), "看得到的範圍跨四塊格子就畫四塊")
 	var two: Array = W.tiles([Rect2(10, 10, 100, 100), Rect2(50, 50, 100, 100)] as Array[Rect2])
 	check(two == [Vector2i(0, 0)], "兩個畫面重疊的格子只畫一次")
-	var dice := fresh()  # 雨: 畫面自己抽哪一天
-	var before: int = dice.rng.state
-	var days := {}
-	for i in 200:
-		W.roll()
-		days[W.rain_day] = true
-	check(dice.rng.state == before and days.has(0) and days.keys().all(func(d: int) -> bool: return d == 0 or d >= 2 and d <= D.NIGHTS_TO_WIN), "有的局不下雨, 有的在第 2 天以後挑一天, 不動模擬的亂數 %s" % [days.keys()])
-	W.rain_day = 3
-	var noon := D.DAY_LEN / 2.0
-	var wet := range(0, D.NIGHTS_TO_WIN + 1).filter(func(d: int) -> bool: return W.rain_at("王國平原", d, false, noon) > 0.0)
-	check(wet == [3] and W.rain_at("黑潮沼澤", 3, false, noon) == 1.0, "一局只有那一個白天下雨 %s" % [wet])
-	check(W.rain_at("灰燼荒原", 3, false, noon) == 0.0 and W.rain_at("王國平原", 3, true, noon) == 0.0, "荒原和晚上不下雨")
-	check(W.rain_at("王國平原", 3, false, D.DAY_LEN) == 0.0 and W.rain_at("王國平原", 3, false, load("res://view/night.gd").DUSK) == 0.0, "天亮時和太陽下山時沒有雨")
-	W.rain_day = 0
+	var Calendar = load("res://logic/calendar.gd")  # 天氣和王城一樣 (D-075 提議中)
+	var kinds := {}
+	for d in 120:
+		var clock := d + 0.69
+		W.leave(clock)
+		kinds[Calendar.weather(clock)] = true
+		check(W.sky_at("王國平原", 1, false, 50.0) == Calendar.sky(clock), "剛出城的天氣和王城一樣 (第 %d 天)" % d)
+		check(W.sky_at("灰燼荒原", 1, false, 50.0) == [0.0, 0.0, 0.0, 0.0], "灰燼荒原不下雨雪")
+	check(kinds.size() == 5, "四季走一輪, 五種天氣都遇得到 %s" % [kinds.keys()])
+	var times := []
+	for d in range(2, D.NIGHTS_TO_WIN + 1):
+		times.append_array([W.clock_of(d, false, D.DAY_LEN), W.clock_of(d, false, 0.0), W.clock_of(d, true, D.NIGHT_LEN), W.clock_of(d, true, 0.0)])
+	check(range(1, times.size()).all(func(i: int) -> bool: return times[i] >= times[i - 1] - 0.001) and times[0] > W.left and floorf(W.clock_of(4, false, 50.0)) == floorf(Calendar.returned(W.left, 4)), "野外的時間一直往前走, 日期和回城時一樣 %s" % [times])
+	W.leave(Calendar.START)
 
 
 func check_sprites() -> void:

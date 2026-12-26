@@ -839,7 +839,7 @@ func gate_explain_tests() -> void:
 	var menu: Node = g.main_menu
 	var rest := [menu.notes["英雄"].text, menu.notes["難度"].text, menu.notes["地圖"].text]
 	check(rest[0] == D.HEROES["獵人"].note, "城門: 平常英雄那排底下寫現在選的獵人")
-	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次後開放", D.MAPS["黑潮沼澤"].note], 2]]:
+	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次，或打倒一隻頭目後開放", D.MAPS["黑潮沼澤"].note], 2]]:
 		var hit: Button = null
 		for b: Button in (c[0] as Node).find_children("*", "Button", true, false):
 			if b.text.begins_with(c[1]):

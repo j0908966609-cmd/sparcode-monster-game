@@ -8,6 +8,7 @@ const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Stage := preload("res://view/stage.gd")
+const Season := preload("res://view/season.gd")
 const Draw := preload("res://view/draw.gd")
 
 const CELL := 16
@@ -105,6 +106,16 @@ static var wets := {}  # [地圖, 路] -> [wet_seen, wet_gen]
 static var wet_new := 0
 
 
+# 出城: 換成第 n 季 (view/season.gd), 拼好的圖重拼
+static func dress(n: int) -> void:
+	if n != Season.now:
+		Season.wear(n)
+		made = ""
+		grass = null
+		sets.clear()
+		edge_for = ""
+
+
 # 換成 sim 現在這張地圖、這條路、這一站的
 static func use(sim: Draw.Sim) -> bool:
 	var map := sim.map
@@ -179,8 +190,12 @@ static func build(map: String) -> bool:
 		grass_px = SIZE if wild == "" else SIZE * SCALE
 		if plains:
 			var g_img := image_at(PLAINS_GRASS)
-			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
-			path = Sprites.crisp(load(PLAINS_PATH))
+			grass = Season.ground("grass")
+			if grass == null:
+				grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
+			path = Season.ground("path")
+			if path == null:
+				path = Sprites.crisp(load(PLAINS_PATH))
 			var rivers := []
 			var lakes := []
 			for i in RIVERS:
@@ -192,6 +207,12 @@ static func build(map: String) -> bool:
 				lake_img.assign(lakes.map(Sprites.chunky))
 				river_tex.assign(river_img.map(slim))
 				lake_tex.assign(lake_img.map(slim))
+				for i in river_tex.size():  # 查水照原圖, 只換看到的
+					var worn := Season.ground("river_%d" % i)
+					river_tex[i] = worn if worn != null else river_tex[i]
+				for i in lake_tex.size():
+					var worn := Season.ground("lake_%d" % i)
+					lake_tex[i] = worn if worn != null else lake_tex[i]
 				bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
 				river_glint.assign(range(RIVERS).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_river_%d_glint.png" % i)))
 				lake_glint.assign(range(D.LAKE_SIZES.size()).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_lake_%d_glint.png" % i)))

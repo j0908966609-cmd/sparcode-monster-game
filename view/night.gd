@@ -397,7 +397,8 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	if Camp.seated():  # 選路前扎營: 天色退回快天亮的時候, 火光才看得見
 		light = [Camp.DARK, 0.0, 0.0]
 	dark_now = light[0]
-	Weather.rain = Weather.rain_at(sim.map, sim.day, sim.night, sim.clock) if g.started else 0.0
+	if g.started:
+		Weather.turn(sim, now)
 	var sun: float = (1.0 - light[0]) if g.started and Sprites.on else 0.0
 	shade.visible = light[0] > 0.0 or light[1] > 0.0 or light[2] > 0.0 or sun > 0.0
 	if mat == null or not shade.visible:
@@ -505,12 +506,12 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	tints.resize(SPLIT_LIGHTS)
 	flat.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("sun", sun)
-	mat.set_shader_parameter("rain", Weather.rain)
+	mat.set_shader_parameter("rain", Weather.grey)
 	var corner2: Vector2 = g.split.cam.position + g.split.cam.offset - shade.size / 2.0 / zoom  # 2P 畫面左上角在世界的哪裡 (分割時才用)
 	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
 	if glow_mat != null:
 		sunlight.visible = sun > 0.0
-		glow_mat.set_shader_parameter("sun", sun * (1.0 - Weather.rain) * (air_of(sim)[1] if lit else 1.0))
+		glow_mat.set_shader_parameter("sun", sun * (1.0 - Weather.grey) * (air_of(sim)[1] if lit else 1.0))
 		glow_mat.set_shader_parameter("hue", tone[2])
 		glow_mat.set_shader_parameter("zoom", zoom)
 		glow_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
@@ -537,7 +538,7 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	mat.set_shader_parameter("moon_tint", MOONS[clampi(sim.day, 1, MOONS.size()) - 1])
 	if lit:
 		mat.set_shader_parameter("air", air_of(sim)[0])
-		mat.set_shader_parameter("mist", mist_at(now - dawn_at))
+		mat.set_shader_parameter("mist", maxf(mist_at(now - dawn_at), Weather.fog))
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
 	mat.set_shader_parameter("view_size", shade.size)

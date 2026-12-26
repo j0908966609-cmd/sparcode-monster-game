@@ -44,7 +44,7 @@ static func cart(g: Game, b: Vector2, now: float, walking: bool) -> void:
 	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.scale_of("cart")), false)
 	for i in range(Alive.off(g), mini(sim.riders.size(), Sprites.CART_SEATS.size())):
 		var who: String = sim.riders[i]
-		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
+		var img := Sprites.seated(who)
 		var bob := Vector2(0, -1.0 if walking and sin(now * 9.0 + i) > 0.0 else 0.0)
 		Sprites.put(g, img, b + Sprites.CART_SEATS[i] + bob, false)
 
@@ -180,11 +180,9 @@ static func pack(g: Game, now: float) -> void:
 	for i in range(Alive.off(g), mini(sim.riders.size(), PACK_SEATS.size())):
 		var who: String = sim.riders[i]
 		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
-		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
+		var img := Sprites.seated(who)
 		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod
 		g.stage.cast_img(img, Draw.box_of(img, at), false, 0, up)
-		for side: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:  # 深色外框: 人和木地板顏色太像
-			Sprites.put(g, img, at + side, false, Color("2a1f24"), true)
 		Sprites.put(g, img, at, false)
 
 

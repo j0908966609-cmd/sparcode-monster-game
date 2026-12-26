@@ -142,12 +142,13 @@ static func world(g: Game) -> void:
 	Beast.fire_marks(g, now)
 	fx(g)
 	Weather.drops(g, now, eyes, false, g.settings.calm)
+	Weather.flakes(g, now, eyes, g.settings.calm)
 	Weather.both(g, sim, now, eyes, Night.dark_now)  # 灰燼、火星、沼澤的霧和螢光; 2 人分割時兩個畫面各自看到的範圍
 	g.camera = real
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
 			lamps(g)
-		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.rain, Night.Skies.moon(sim))
+		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.grey, Night.Skies.moon(sim))
 		Night.place(g)
 	Stage.live = null
 

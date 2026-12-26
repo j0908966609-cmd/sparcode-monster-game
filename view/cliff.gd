@@ -8,6 +8,7 @@ const Draw := preload("res://view/draw.gd")
 const Stage := preload("res://view/stage.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Ground := preload("res://view/ground.gd")
+const Season := preload("res://view/season.gd")
 const Units := preload("res://view/units.gd")
 const Items := preload("res://view/items.gd")
 const Enemies := preload("res://logic/enemies.gd")
@@ -114,15 +115,19 @@ static func shape(n: int) -> ArrayMesh:
 
 
 # 草跟著地圖的顏色 (荒原是枯的), 石頭不染
+static var worn := Season.SUMMER  # 岩壁上的草是哪一季
+
+
 static func dye(tint: Color) -> void:
 	grass = tint
+	worn = Season.now
 	var img := ART.get_image()
-	if tint != Color.WHITE:
+	if tint != Color.WHITE or worn != Season.SUMMER:
 		for x in img.get_width():
 			for y in img.get_height():
 				var c := img.get_pixel(x, y)
 				if c.g > c.r and c.g > c.b * 1.5:
-					img.set_pixel(x, y, c * tint)
+					img.set_pixel(x, y, (c if worn == Season.SUMMER else Season.grass(c)) * tint)
 	Sprites.textures["cliff"] = Sprites.crisp(ImageTexture.create_from_image(img))
 
 
@@ -252,7 +257,7 @@ static func show(g: Game) -> void:
 						list.append(c)
 	var keep := Draw.enter(g.sim, not g.sim.was.is_empty() and g.camera.position.x < g.sim.seam + Ground.BLEND / 2.0)
 	Ground.use(g.sim)
-	if grass != Ground.plants(g.sim.map):
+	if grass != Ground.plants(g.sim.map) or worn != Season.now:
 		dye(Ground.plants(g.sim.map))
 	Draw.leave(g.sim, keep)
 	for c: Array in list:
