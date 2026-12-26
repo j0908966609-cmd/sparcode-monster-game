@@ -1897,6 +1897,7 @@ func _initialize() -> void:
 	check_sprites()
 	check_weather()
 	check_town_hub()
+	check_town_repairs()
 	check_calendar()
 	check_town_life()
 	check_cheat()
@@ -3381,6 +3382,7 @@ func check_town_hub() -> void:
 	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter"}
 	var ids: Array[String] = []
 	var navs: Array[int] = []
+	var snowy: Array[String] = ["res://assets/town_hub/hub_land.png"]
 	check(D.TOWN_HUB_LAYOUT.size() == D.TOWN_BUILDS.size() + expected.size(), "王城一覽: 四個選單與所有建造功能各有一個位置")
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		var id: String = entry.id
@@ -3399,7 +3401,11 @@ func check_town_hub() -> void:
 			files.append("res://assets/town_hub/" + entry.prefix + (str(lv) if D.TOWN_BUILDS.has(id) else "") + ".png")
 		if id == "收容所":
 			files.append("res://assets/town_hub/" + entry.prefix + "_shut.png")
+			files.append("res://assets/town_hub/hub_ruin_shelter_shut.png")
+		if D.TOWN_REPAIRS.has(id):  # 還沒修好的樣子: 大小、輪廓和修好的一樣
+			files.append("res://assets/town_hub/" + str(entry.prefix).replace("hub_", "hub_ruin_") + ".png")
 		for path: String in files:
+			snowy.append(path)
 			if not FileAccess.file_exists(path):
 				check(false, "王城一覽: 圖檔存在 " + path)
 				continue
@@ -3421,12 +3427,39 @@ func check_town_hub() -> void:
 					else:
 						fractional += 1
 			check(opaque > 0 and clear > 0 and fractional == 0, "王城一覽: 前景非空、保留透明空白、沒有半透明像素 " + path)
+	for path: String in snowy:  # 冬天的雪只疊在圖上有東西的地方, 而且蓋不到一半 (牆要留著原色)
+		var snow := path.replace("/hub_", "/hub_snow_")
+		var under := Image.load_from_file(ProjectSettings.globalize_path(path))
+		var white := Image.load_from_file(ProjectSettings.globalize_path(snow)) if FileAccess.file_exists(snow) else null
+		check(white != null and white.get_size() == under.get_size(), "王城的冬天: 有一樣大的雪 " + snow)
+		if white == null:
+			continue
+		var on := 0
+		var solid := 0
+		var stray := 0
+		for y in under.get_height():
+			for x in under.get_width():
+				solid += int(under.get_pixel(x, y).a > 0.0)
+				on += int(white.get_pixel(x, y).a > 0.0)
+				stray += int(white.get_pixel(x, y).a > 0.0 and under.get_pixel(x, y).a == 0.0)
+		check(on > 0 and stray == 0 and on < solid * 0.6, "王城的冬天: 雪只在屋頂和朝上的地方 %s (%d／%d)" % [snow, on, solid])
 	for id: String in D.TOWN_BUILDS:
 		check(ids.has(id), "王城一覽: 沿用建築 " + id)
 	for id: String in expected:
 		check(ids.has(id), "王城一覽: 沿用選單 " + id)
 	navs.sort()
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
+
+
+# D-072 提議中: 王城一開始是破的, 救回越多國民修好越多棟
+func check_town_repairs() -> void:
+	var fixed := func(citizens: int) -> int: return D.TOWN_REPAIRS.keys().filter(func(id: String) -> bool: return Meta.repaired({"citizens": citizens}, id)).size()
+	check(fixed.call(0) == 0 and Meta.repaired({}, "酒館") == false, "王城修復: 一開始每一棟都是破的")
+	check(fixed.call(0) < fixed.call(2) and fixed.call(2) < fixed.call(5) and fixed.call(5) < fixed.call(10) and fixed.call(10) == D.TOWN_REPAIRS.size(), "王城修復: 0、2、5、10 位國民看起來都不一樣, 10 位全修好")
+	check(Meta.repaired({"citizens": 0}, "城門"), "王城修復: 不在修復名單上的建築照舊")
+	for id: String in ["cottage0", "cottage1", "cottage2", "cottage3", "market", "stall"]:
+		var pair: Array = ["res://assets/town_hub/hub_ruin_%s.png" % id, "res://assets/town_hub/hub_snow_ruin_%s.png" % id]
+		check(FileAccess.file_exists(pair[0]) and FileAccess.file_exists(pair[1]), "王城修復: 有破的圖和它的雪 " + id)
 
 
 # 王城的日期、天色、四季 (logic/calendar.gd)
@@ -3446,6 +3479,21 @@ func check_calendar() -> void:
 	for junk: Variant in [null, "x", -1.0, NAN, INF, 1e9, []]:
 		check(C.clean(junk) == C.START, "王城: 存檔裡壞掉的日期從第 1 天開始 (%s)" % [junk])
 	check(C.clean(12) == 12.0 and C.clean(12.25) == 12.25, "王城: 好的日期照舊")
+	var seen := {}
+	var jump := 0.0
+	for k in 80 * 48:  # 兩年, 每半小時看一次
+		var at := k / 48.0
+		seen[[C.season(at), C.weather(at)]] = true
+		var a: Array = C.sky(at)
+		var b: Array = C.sky(at + 1.0 / 480.0)
+		for i in 4:
+			jump = maxf(jump, absf(a[i] - b[i]))
+	var kinds := func(s: int) -> Array: return seen.keys().filter(func(one: Array) -> bool: return one[0] == s).map(func(one: Array) -> String: return one[1])
+	check(range(3).all(func(s: int) -> bool: return kinds.call(s).has("雨") and not kinds.call(s).has("雪")) and kinds.call(3).has("雪") and not kinds.call(3).has("雨"), "王城: 冬天才下雪, 其他季節下雨")
+	check(range(4).all(func(s: int) -> bool: return kinds.call(s).has("晴") and kinds.call(s).has("多雲")) and kinds.call(0).has("霧") and seen.keys().all(func(one: Array) -> bool: return C.WEATHERS.has(one[1])), "王城: 每一季都有晴天和多雲, 天氣只有寫好的那幾種")
+	check(C.weather(C.START) == "晴" and C.weather(23.7) == C.weather(23.7), "王城: 第一次進來是晴天; 同一個時間問幾次都一樣")
+	check(jump < 0.03, "王城: 天氣慢慢換, 十二秒內最多變一點點 (%.3f)" % jump)
+	check(C.seasons(8.5)[2] == 0.0 and C.seasons(9.999)[2] > 0.99 and C.seasons(9.5) == [0, 1, C.seasons(9.5)[2]] and C.seasons(10.0)[0] == 1 and C.seasons(39.9)[1] == 0, "王城: 每季最後一天慢慢變成下一季, 半夜接得起來")
 
 
 # 王城的居民、水、水車: 路線一點一點對著真的圖查 (不是只對自己寫的範圍)
@@ -3500,6 +3548,23 @@ func check_town_life() -> void:
 	check(been.keys().any(func(p: Vector2i) -> bool: return p.x > 612 and p.y < 186), "水車: 水從上游的溪、引水槽、輪子一路接到底下的溪")
 	check(range(549, 558).any(func(x: int) -> bool: return been.has(Vector2i(x, 203))) and not range(560, 575).any(func(x: int) -> bool: return been.has(Vector2i(x, 215))), "水車: 水澆在輪子頂上, 從左邊帶下去")
 	check(steady and turned > 60, "水車: 每一格的外框一樣大, 輻條真的有轉 (%d 個像素換了)" % turned)
+	var popped := ""
+	var most := 0
+	var sky := 0
+	for day in 6:
+		var old := []
+		for k in int(Calendar.DAY_SECONDS * 10.0):  # 鳥: 只能在畫面外出現、消失
+			var now: Array = L.birds(day + k / (Calendar.DAY_SECONDS * 10.0))
+			most = maxi(most, now.size())
+			sky += int(not now.is_empty())
+			for pair: Array in [[old, now], [now, old]]:
+				for bird: Array in pair[0]:
+					var half: Vector2 = L.BIRD_CELLS[bird[1]] / 2.0
+					if Rect2(-half, Vector2(640, 400) + half * 2.0).has_point(bird[0]) and not pair[1].any(func(other: Array) -> bool: return other[0].distance_to(bird[0]) < 12.0):
+						popped += "第 %d 天 %.1f 點 %s；" % [day, k / Calendar.DAY_SECONDS * 2.4, bird[0]]
+			old = now
+	check(popped == "" and most <= 6 and sky > 0, "王城的鳥: 從畫面外飛進來、飛出去才不見, 同時最多 %d 隻 %s" % [most, popped.left(200)])
+	check(L.birds(2.0).is_empty() and L.birds(2.9).is_empty(), "王城的鳥: 晚上沒有鳥")
 	for day: String in L.DAYS:
 		var plan: Array = L.whole_day(day)
 		var slept := 0
@@ -3536,7 +3601,7 @@ func check_town_life() -> void:
 						held = held and (one.climbing or house.get_pixelv(in_pic).a > 0.0)
 				if not held:
 					bad += "屋頂上踩空 %s；" % one.pos
-		check(plan[1][-2][0] < Calendar.DAY_SECONDS - 40.0 and slept > 400, "王城居民「%s」會回家睡覺 (%.0f 秒)" % [day, slept * 0.1])
+		check(plan[1][-2][0] < Calendar.DAY_SECONDS * 0.87 and slept > Calendar.DAY_SECONDS * 1.3, "王城居民「%s」會回家睡覺 (%.0f 秒)" % [day, slept * 0.1])
 		var hour := 4.0 if day != "守城門" else 12.0  # 守城門的值夜班, 白天睡
 		check(L.at(day, hour * Calendar.DAY_SECONDS / 24.0).hidden or day in ["推石車", "敲石頭"], "王城居民「%s」%d 點在睡覺" % [day, hour])
 		check(bad == "", "王城居民「%s」的路線: %s" % [day, bad.left(200)])
@@ -3548,7 +3613,7 @@ func check_town_life() -> void:
 	check(once.call(bare) and once.call(full), "王城居民: 九個人各做各的 %s %s" % [bare, full])
 	check(bare.all(func(day: String) -> bool: return not day in ["鋸木頭", "劈柴", "搬木頭", "敲石頭", "推石車"]), "王城居民: 還沒蓋的地方沒有人去工作 %s" % [bare])
 	check(full.slice(0, 3) == ["鋸木頭", "敲石頭", "推石車"], "王城居民: 工人做自己的工作 %s" % [full])
-	check(L.at("去城堡", 120.0, true) == L.at("去城堡", 140.0, true) and L.birds(3.0, true) == L.birds(40.0, true), "王城: 減少閃光時人和鳥都不動")
+	check(L.at("去城堡", 200.0, true) == L.at("去城堡", 230.0, true) and L.birds(3.4, true) == L.birds(3.8, true), "王城: 減少閃光時人和鳥都不動")
 
 
 # 特效的像素圓和環: 每一格只畫一次 (半透明疊兩次會變深), 最外圈離真正的範圍不超過一格; 爆炸、毒池的圖大小和檔名一致

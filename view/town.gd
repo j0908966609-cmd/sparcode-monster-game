@@ -16,19 +16,23 @@ const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
 const COTTAGE_WINDOWS := [[Rect2(324, 167, 2, 5)], [Rect2(415, 172, 2, 4), Rect2(425, 172, 2, 4)], [Rect2(356, 179, 2, 5), Rect2(368, 178, 3, 5)], [Rect2(382, 192, 3, 6), Rect2(398, 193, 3, 4)]]  # 村子的窗, 順序同 Life.COTTAGES
 const LIT := 1.0  # 加在透明度上的記號 (view/town.gdshader): 自己發光, 晚上不變暗
 const PLAIN := 2.0  # 不受季節影響
+const SNOW := 3.0  # 冬天才有的雪和冰
 const GRADES := {  # 傍晚的圖乘多少、顏色淡多少、太陽月亮照在邊緣的顏色和多亮、光從左 (-1) 還是右 (1) 來、兩邊差多少、霧、雲影
 	"dawn": [Vector3(0.90, 0.90, 1.06), 0.22, Color(1.0, 0.82, 0.70, 0.55), 1.0, 0.14, 0.5, 0.0],
 	"day": [Vector3(1.07, 1.15, 1.27), 0.0, Color(1.0, 0.98, 0.90, 0.35), 0.0, 0.0, 0.0, 0.30],
 	"dusk": [Vector3.ONE, 0.0, Color(1.0, 0.72, 0.40, 0.45), -1.0, 0.10, 0.0, 0.0],
 	"night": [Vector3(0.34, 0.43, 0.72), 0.45, Color(0.62, 0.74, 1.0, 0.60), 1.0, 0.10, 0.0, 0.0],
 }
-const DRIFT := [  # 春夏秋冬飄的東西: [幾片, 往下多快, 往旁邊多快, 顏色]
-	[10, 9.0, 7.0, [Color("eebcc4"), Color("f5dcdc")]], [0, 1.0, 0.0, [Color.WHITE]], [16, 13.0, 11.0, [Color("c9772c"), Color("a84f28"), Color("d9a13c")]], [70, 15.0, 4.0, [Color("eef1f5"), Color("cfd6e2")]],
+const HAZE := {"dawn": Color(0.78, 0.73, 0.76), "day": Color(0.72, 0.76, 0.79), "dusk": Color(0.66, 0.54, 0.50), "night": Color(0.16, 0.20, 0.31)}  # 霧的顏色
+const OVERCAST := {"dawn": Color(0.54, 0.50, 0.56), "day": Color(0.55, 0.60, 0.65), "dusk": Color(0.46, 0.38, 0.40), "night": Color(0.09, 0.11, 0.18)}  # 陰天的雲的顏色
+const DRIFT := [  # 春天花瓣、夏天沒有、秋天落葉, 下雪: [幾片, 往下多快, 往旁邊多快, 顏色]
+	[10, 9.0, 7.0, [Color("eebcc4"), Color("f5dcdc")]], [], [16, 13.0, 11.0, [Color("c9772c"), Color("a84f28"), Color("d9a13c")]], [], [90, 17.0, 5.0, [Color("eef1f5"), Color("cfd6e2")]],
 ]
-const WINTER_WATER := Color(0.42, 0.56, 0.72)  # 兩岸都是雪, 水要深才看得出是河
+const RAIN_DROPS := 80
 const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
 const WALKERS_MAX := 9
+const RUINS := {"market": Vector2(260, 230), "cottage3": Vector2(368, 170), "cottage2": Vector2(340, 157), "cottage1": Vector2(380, 151), "cottage0": Vector2(312, 145)}  # 還沒修好時換掉底圖的哪一塊 (左上角)
 const TOWNSFOLK := ["國民", "遊民", "士兵"]
 const NATIVE_SIZE := Vector2(640, 400)
 const ASSET_DIR := "res://assets/town_hub/"
@@ -264,6 +268,8 @@ func sprite_name(id: String) -> String:
 	var entry := entry_for(id)
 	if entry.is_empty():
 		return ""
+	if not Meta.repaired(g.progress, id):
+		return str(entry.prefix).replace("hub_", "hub_ruin_") + ("_shut" if shut(id) else "")
 	if id == "收容所" and shut(id):
 		return str(entry.prefix) + "_shut"
 	return str(entry.prefix) + str(level(id)) if D.TOWN_BUILDS.has(id) else str(entry.prefix)
@@ -626,6 +632,12 @@ func clock() -> float:
 	return g.progress.get("clock", Calendar.START)
 
 
+# 現在的天色換到一半: 兩種天色的顏色照比例混
+func _tint(table: Dictionary) -> Color:
+	var now := Calendar.light(clock())
+	return (table[now[0]] as Color).lerp(table[now[1]], now[2])
+
+
 # 天空: 四張同一片雲、不同顏色的圖慢慢換過去; 太陽、月亮沿著弧線走 (logic/calendar.gd), 走到雲後面會被遮住
 var _sky_paint := ShaderMaterial.new()
 
@@ -643,6 +655,12 @@ func paint_sky() -> void:
 	_sky_paint.set_shader_parameter("turn", now[2])
 	_sky_paint.set_shader_parameter("sun", Calendar.sun(clock()).round())
 	_sky_paint.set_shader_parameter("moon", Calendar.moon(clock()).round())
+	var air_now := Calendar.sky(clock())
+	_sky_paint.set_shader_parameter("cloud", air_now[0])
+	_sky_paint.set_shader_parameter("fog", air_now[3])
+	_sky_paint.set_shader_parameter("haze", _tint(HAZE))
+	_sky_paint.set_shader_parameter("grey", _tint(OVERCAST))
+	_sky_paint.set_shader_parameter("drift", _beat() * 1.2)
 	air.position = hub_origin()
 	air.size = Vector2(640, 150) * hub_scale()
 
@@ -655,20 +673,32 @@ func _light() -> void:
 	var b: Array = GRADES[now[1]]
 	_paint.set_shader_parameter("origin", hub_origin())
 	_paint.set_shader_parameter("zoom", hub_scale())
-	_paint.set_shader_parameter("gain", (a[0] as Vector3).lerp(b[0], now[2]))
-	_paint.set_shader_parameter("fade", lerpf(a[1], b[1], now[2]))
-	_paint.set_shader_parameter("beam", (a[2] as Color).lerp(b[2], now[2]))
-	_paint.set_shader_parameter("beam_side", Vector2(roundf(lerpf(a[3], b[3], now[2])), -1.0))
-	_paint.set_shader_parameter("slant", lerpf(a[4] * absf(a[3]), b[4] * absf(b[3]), now[2]) if a[3] == b[3] or a[3] * b[3] == 0.0 else absf(1.0 - 2.0 * now[2]) * (a[4] if now[2] < 0.5 else b[4]))
+	var air_now := Calendar.sky(clock())
+	var cloud: float = air_now[0]  # 陰天: 整片變暗變灰, 沒有斜斜的陽光和雲影
+	_paint.set_shader_parameter("gain", (a[0] as Vector3).lerp(b[0], now[2]) * Vector3.ONE.lerp(Vector3(0.74, 0.79, 0.84), cloud))
+	_paint.set_shader_parameter("fade", minf(0.75, lerpf(a[1], b[1], now[2]) + 0.32 * cloud))
+	var beam := (a[2] as Color).lerp(b[2], now[2])
+	beam.a *= 1.0 - 0.85 * cloud
+	_paint.set_shader_parameter("beam", beam)
+	_paint.set_shader_parameter("beam_side", lerpf(a[3], b[3], now[2]))
+	_paint.set_shader_parameter("slant", (1.0 - 0.8 * cloud) * lerpf(a[4] * a[3], b[4] * b[3], now[2]))
 	_paint.set_shader_parameter("mist", lerpf(a[5], b[5], now[2]))
-	_paint.set_shader_parameter("shade", lerpf(a[6], b[6], now[2]))
+	_paint.set_shader_parameter("fog", air_now[3])
+	_paint.set_shader_parameter("haze", _tint(HAZE))
+	_paint.set_shader_parameter("shade", lerpf(a[6], b[6], now[2]) * (1.0 - cloud))
 	_paint.set_shader_parameter("drift", _beat() * 1.5)
 	_paint.set_shader_parameter("dark", Calendar.dark(clock()))
-	_paint.set_shader_parameter("season", Calendar.season(clock()))
+	var seasons := Calendar.seasons(clock())
+	_paint.set_shader_parameter("season", seasons[0])
+	_paint.set_shader_parameter("next_season", seasons[1])
+	_paint.set_shader_parameter("season_turn", seasons[2])
 	var lamps := PackedVector4Array([Vector4(292, 356, 46, 1.0 if forge() else 0.3), Vector4(98, 296, 34, 0.75), Vector4(516, 132, 30, 0.6)])  # 爐子、城門、城堡門口
 	if lit():
-		lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95), Vector4(282, 262, 26, 0.6)])  # 酒館的窗、門口、攤子
-		if not shut("收容所"):
+		if Meta.repaired(g.progress, "酒館"):
+			lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95)])  # 窗、門口
+		if Meta.repaired(g.progress, "market"):
+			lamps.append(Vector4(282, 262, 26, 0.6))  # 攤子
+		if not shut("收容所") and Meta.repaired(g.progress, "收容所"):
 			lamps.append_array([Vector4(220, 216, 24, 0.7), Vector4(300, 200, 24, 0.7)])
 		for i in COTTAGE_WINDOWS.size():
 			if _lived_in(i):
@@ -685,11 +715,11 @@ func lit() -> bool:  # 窗裡有沒有點燈: 傍晚點, 睡覺前熄
 
 func forge() -> bool:  # 鐵匠在打鐵
 	var h := Calendar.hour(clock())
-	return h >= 6.5 and h < 18.5
+	return h >= 6.5 and h < 18.5 and Meta.repaired(g.progress, "鐵匠鋪")
 
 
 func _lived_in(i: int) -> bool:
-	return int(g.progress.get("citizens", 0)) >= (i + 1) * 2
+	return Meta.repaired(g.progress, "cottage%d" % i)
 
 
 func paint() -> void:
@@ -702,14 +732,18 @@ func paint() -> void:
 		_fallback_backdrop(whole)
 	var folk: Array = []
 	if art():
-		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, WINTER_WATER if Calendar.season(clock()) == 3 else Color.WHITE)
+		if _winter() < 1.0:
+			_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, Color(1, 1, 1, 1.0 - _winter()))
+		_snow("land", whole)
+		_ruins(whole)
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
 				for pane: Rect2 in COTTAGE_WINDOWS[i] if lit() else []:
 					scene.draw_rect(Rect2(native_to_screen(pane.position), pane.size * hub_scale()), Color(0.95, 0.66, 0.28, LIT + 0.9))
-		for i in range(1, FLAGS.size()):
-			_flag(i)
+		for i in range(1, FLAGS.size()):  # 城堡的旗子一面一面掛回去
+			if int(g.progress.get("citizens", 0)) >= i * 3 - 1:
+				_flag(i)
 		folk = _folk()
 	var highlight := hovered_id if hovered_id != "" else selected_id
 	_walkers(folk, 0)
@@ -722,6 +756,7 @@ func paint() -> void:
 		var texture := _texture(name) if art() else null
 		if texture != null:
 			scene.draw_texture_rect(texture, dest, false)
+			_snow(name.trim_prefix("hub_"), dest)
 			if id == highlight:
 				var edge := _rim(name)
 				if edge != null:
@@ -731,21 +766,75 @@ func paint() -> void:
 		if art() and not shut(id):
 			_ambience(entry)
 		_walkers(folk, k + 1)
-	for bird: Array in Life.birds(_time, _calm()) if art() and Calendar.dark(clock()) < 0.5 else []:
-		var cell := Vector2(7, 7) if bird[1] == "hub_bird_perch" else Vector2(7, 6) if bird[1] == "hub_bird_small" else Vector2(13, 10)
+	for bird: Array in Life.birds(clock(), _calm()) if art() else []:
+		var cell: Vector2 = Life.BIRD_CELLS[bird[1]]
 		_strip(bird[1], bird[2], cell, (bird[0] - cell / 2.0).round(), bird[3])
 	if art():
 		_drift()
 
 
-# 飄的東西: 春天花瓣、秋天落葉、冬天雪。每片自己的快慢和路線 (減少閃光時不動)
+# 底圖上還沒修好的攤子和村屋 (assets/town_hub/make_ruins.py), 最後才修的先畫; 沒人整理的雜草、人多了之後的花和掛旗
+func _ruins(whole: Rect2) -> void:
+	for id: String in RUINS:
+		if Meta.repaired(g.progress, id):
+			continue
+		var texture := _texture("hub_ruin_" + id)
+		if texture != null:
+			var dest := Rect2(native_to_screen(RUINS[id]), texture.get_size() * hub_scale())
+			scene.draw_texture_rect(texture, dest, false)
+			_snow("ruin_" + id, dest)
+	var extras := {"hub_weeds": not Meta.repaired(g.progress, "flowers"), "hub_flowers": Meta.repaired(g.progress, "flowers"), "hub_bunting": Meta.repaired(g.progress, "bunting")}
+	for name: String in extras:
+		if extras[name] and _texture(name) != null and (name == "hub_bunting" or _winter() < 0.5):  # 冬天花草埋在雪裡
+			scene.draw_texture_rect(_texture(name), whole, false, Color(1, 1, 1, PLAIN + 1.0))
+
+
+func _winter() -> float:  # 有多冬天 (換季那天慢慢變)
+	var s := Calendar.seasons(clock())
+	return lerpf(float(s[0] == 3), float(s[1] == 3), s[2])
+
+
+# 這張圖冬天的雪 (assets/town_hub/make_snow.py), 疊在原圖上面
+func _snow(name: String, dest: Rect2) -> void:
+	var texture := _texture("hub_snow_" + name) if _winter() > 0.0 else null
+	if texture != null:
+		scene.draw_texture_rect(texture, dest, false, Color(1, 1, 1, SNOW + 1.0))
+
+
+# 春天花瓣、秋天落葉、雪、雨
 func _drift() -> void:
-	var kind: Array = DRIFT[Calendar.season(clock())]
-	for i: int in kind[0]:
+	var s := Calendar.seasons(clock())
+	var air_now := Calendar.sky(clock())
+	_flakes(DRIFT[s[0]], (1.0 - s[2]) * (1.0 - air_now[1]))
+	_flakes(DRIFT[s[1]], s[2] * (1.0 - air_now[1]))
+	_flakes(DRIFT[4], air_now[2])
+	if air_now[1] > 0.0 and not _calm():
+		_rain(air_now[1])
+
+
+# 飄的東西, 只飄其中的 part (0～1)。每片自己的快慢和路線 (減少閃光時不動)
+func _flakes(kind: Array, part: float) -> void:
+	for i in roundi(kind[0] * part) if not kind.is_empty() else 0:
 		var seed := fposmod(float(i) * 0.61803, 1.0)
 		var t := _beat() * (0.7 + 0.6 * fposmod(seed * 7.3, 1.0)) + seed * 400.0
 		var p := Vector2(fposmod(seed * 9173.0 + t * kind[2] + 6.0 * sin(t * 0.8 + seed * 30.0), 640.0), fposmod(seed * 5381.0 + t * kind[1], 372.0))
 		scene.draw_rect(Rect2(native_to_screen(p.floor()), Vector2(2.0 if i % 4 == 0 else 1.0, 1.0) * hub_scale()), Color(kind[3][i % kind[3].size()], PLAIN + 0.9))
+
+
+# 雨: 每一滴有自己的落點, 斜斜掉下來, 落地濺一下 (像素大小和底圖一樣)
+func _rain(part: float) -> void:
+	for i in roundi(RAIN_DROPS * part):
+		var turn := _time * 1.3 + fposmod(i * 0.61803, 1.0)
+		var u := fposmod(turn, 1.0)
+		var seed := fposmod((i * 7 + floori(turn) * 13) * 0.75488, 1.0)
+		var land := Vector2(seed * 700.0 - 20.0, 150.0 + fposmod(seed * 97.0 + i * 0.569, 1.0) * 222.0).floor()
+		if u < 0.62:
+			var up := (Vector2(34, -230) * (1.0 - u / 0.62)).floor()
+			for k in 2:
+				scene.draw_rect(Rect2(native_to_screen(land + up + Vector2(k, -k * 4.0 - 4.0)), Vector2(1, 4) * hub_scale()), Color(0.72, 0.80, 0.90, PLAIN + 0.55 - k * 0.18))
+		elif u < 0.72:
+			for x: float in [-1.0, 1.0]:
+				scene.draw_rect(Rect2(native_to_screen(land + Vector2(x, -1.0)), Vector2.ONE * hub_scale()), Color(0.72, 0.80, 0.90, PLAIN + 0.40))
 
 
 func _calm() -> bool:
@@ -805,7 +894,7 @@ func _fallback_building(entry: Dictionary, dest: Rect2, chosen: bool) -> void:
 
 func _ambience(entry: Dictionary) -> void:
 	var id := str(entry.id)
-	for k in WINDOWS.get(id, []).size():
+	for k in WINDOWS.get(id, []).size() if Meta.repaired(g.progress, id) else 0:
 		var pane: Rect2 = WINDOWS[id][k]
 		if not lit():  # 圖上的窗畫成亮的, 白天和睡覺後蓋暗
 			scene.draw_rect(Rect2(native_to_screen(pane.position).round(), pane.size * hub_scale()), Color(0.11, 0.12, 0.17, PLAIN + 0.78))
@@ -817,10 +906,9 @@ func _ambience(entry: Dictionary) -> void:
 	elif id == "城門":
 		_flag(0)
 	elif id == "伐木場" and level(id) == int(entry.levels) - 1:  # 滿級才有水車
-		_strip("hub_wheel", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))
-		if Calendar.season(clock()) == 3:
-			_strip("hub_wheel_water", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186), false, WINTER_WATER)
-	for pot: Array in Life.CHIMNEYS.get(id, []):
+		_strip("hub_wheel", 0 if _winter() >= 0.5 else int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))  # 冬天結冰停住
+		_snow("wheel", Rect2(native_to_screen(Vector2(530, 186)), Vector2(90, 60) * hub_scale()))
+	for pot: Array in Life.CHIMNEYS.get(id, []) if Meta.repaired(g.progress, id) else []:  # 還沒修好的不冒煙
 		var lv: int = 1 if id == "收容所" else level(id)
 		if lv >= pot[2] and lv <= pot[3]:
 			_smoke(pot[0], pot[1], int(pot[0].x))
@@ -914,4 +1002,7 @@ func _walkers(folk: Array, slot: int) -> void:
 				scene.draw_rect(Rect2(native_to_screen(one.pos + Vector2(-row[1], row[0] - 1.0)), Vector2(row[1] * 2.0, 1.0) * hub_scale()), Color(0.05, 0.05, 0.1, 0.28))
 		_strip("hub_folk%d" % one.size, one.row * Life.FRAMES + one.frame, cell, one.pos - Vector2(cell.x / 2.0, cell.y - 3.0), one.left)
 		if one.cover != "":
-			_strip(one.cover, 0, _texture(one.cover).get_size() if _texture(one.cover) != null else Vector2.ONE, Life.COVERS[one.cover])
+			var over := _texture(one.cover).get_size() if _texture(one.cover) != null else Vector2.ONE
+			var cover: String = "hub_ruin_stall" if one.cover == "hub_stall" and not Meta.repaired(g.progress, "market") else one.cover
+			_strip(cover, 0, over, Life.COVERS[one.cover])
+			_snow(cover.trim_prefix("hub_"), Rect2(native_to_screen(Life.COVERS[one.cover]), over * hub_scale()))

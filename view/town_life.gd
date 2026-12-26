@@ -4,14 +4,14 @@ extends RefCounted
 # 座標是底圖的原生像素 (640×400), 對著 assets/town_hub 的圖一點一點量的: 換底圖要重量。圖由 assets/town_hub/make_life.py 產生。
 
 const Calendar := preload("res://logic/calendar.gd")
-const SIZES := [15, 13, 11, 9, 7]  # 五種身高各有一張圖 (hub_folk0～4): 遠的人換小張的, 不縮放, 像素才一樣大
+const SIZES := [17, 15, 13, 10, 8]  # 五種身高各有一張圖 (hub_folk0～4): 遠的人換小張的, 不縮放, 像素才一樣大
 const SIZE_FROM := [265.0, 222.0, 196.0, 172.0, 0.0]  # 站在 y 多低的地方用哪一張
 const ROLES := {"國民": 0, "遊民": 2, "士兵": 3, "獵戶": 4, "藥師": 5, "老兵": 6, "農夫": 7, "礦工": 8, "工匠": 9, "伐木工": 10, "採石工": 11}  # 圖上第幾排 (第 1 排是換了衣服的國民)
-const FRAMES := 78  # 圖上一排幾格
+const FRAMES := 66  # 圖上一排幾格
 const POSES := {  # 動作: [從第幾格開始, 幾格, 一秒換幾格 (走路類是照走的距離換, 這裡寫 0)]
-	"walk": [0, 6, 0.0], "log": [6, 6, 0.0], "bucket": [12, 6, 0.0], "basket": [18, 6, 0.0], "barrow": [24, 6, 0.0], "march": [30, 6, 0.0],
-	"stand": [36, 2, 0.5], "guard": [38, 2, 0.4], "talk": [40, 4, 1.6], "drink": [44, 4, 1.1], "hammer": [48, 4, 5.0], "swing": [52, 4, 4.0],
-	"saw": [56, 4, 5.0], "rope": [60, 4, 3.0], "climb": [64, 4, 0.0], "mend": [68, 4, 5.0], "sit": [72, 2, 0.4], "sweep": [74, 4, 4.0],
+	"walk": [0, 4, 0.0], "log": [4, 4, 0.0], "bucket": [8, 4, 0.0], "basket": [12, 4, 0.0], "barrow": [16, 4, 0.0], "march": [20, 4, 0.0],
+	"stand": [24, 2, 0.5], "guard": [26, 2, 0.4], "talk": [28, 4, 1.6], "drink": [32, 4, 1.1], "hammer": [36, 4, 5.0], "swing": [40, 4, 4.0],
+	"saw": [44, 4, 5.0], "rope": [48, 4, 3.0], "climb": [52, 4, 0.0], "mend": [56, 4, 5.0], "sit": [60, 2, 0.4], "sweep": [62, 4, 4.0],
 }
 const SPEED := {"climb": 6.0, "log": 8.0, "bucket": 9.0, "barrow": 8.0}  # 原生像素／秒 (近處); 其他 11
 const DEPTH := {"酒館": 290.0, "收容所": 233.0, "城牆": 290.0}  # 人在屋頂、牆上時算站在多遠: 房子腳下的 y, 不然爬高會變小
@@ -219,7 +219,11 @@ const CHIMNEYS := {  # 哪棟的哪根煙囪 (底圖座標): [位置, 大煙小�
 	"戰車工坊": [[Vector2(361, 285), false, 2, 2], [Vector2(423, 236), true, 4, 4]],
 }
 const COTTAGES := [Vector2(343, 146), Vector2(424, 158), Vector2(352, 159), Vector2(392, 173)]  # 村子的煙囪: 每救回兩個國民多一戶生火
-const PERCHES := [Vector2(238, 291), Vector2(330, 234), Vector2(106, 208), Vector2(287, 170)]  # 鳥停的地方: 鐵匠鋪屋脊、水井頂、城門垛口、大屋屋脊
+const PERCHES := [[Vector2(238, 291), [[7.2, 10.6], [13.0, 17.9]]], [Vector2(330, 234), [[8.8, 15.2]]]]  # 鳥停的地方 (鐵匠鋪屋脊、水井頂)、一天停幾點到幾點
+const FLOCKS := [  # 飛過天空的: [幾點, 幾隻, 一秒飛多遠, 從畫面外哪裡進來, 往前一格高低差多少, 圖]
+	[8.2, 4, 15.0, Vector2(-18, 112), -0.09, "hub_bird_small"], [12.0, 2, 22.0, Vector2(660, 26), 0.07, "hub_bird_big"], [16.8, 3, 17.0, Vector2(660, 66), 0.05, "hub_bird_small"],
+]
+const BIRD_CELLS := {"hub_bird_perch": Vector2(7, 7), "hub_bird_small": Vector2(7, 6), "hub_bird_big": Vector2(13, 10)}
 
 static var _legs := {}  # 工作 -> [一輪幾秒, 每一段]
 static var _whole := {}  # 工作 -> [起床是幾秒, 一整天的每一段]
@@ -387,7 +391,7 @@ static func at(day: String, time: float, calm := false) -> Dictionary:
 			var depth := float(DEPTH.get(leg[4], pos.y))
 			var pose: Array = POSES[leg[3]]
 			var size := size_of(depth)
-			var beat: float = part * leg[8] * 6.0 / (0.95 * SIZES[size]) if leg[8] >= 0.0 else (clock - start) * pose[2]
+			var beat: float = part * leg[8] * 4.0 / (0.62 * SIZES[size]) if leg[8] >= 0.0 else (clock - start) * pose[2]
 			if leg[3] == "climb":
 				beat = part * leg[8] / 2.0
 			elif leg[3] in ["hammer", "swing", "mend"] and fmod(clock - start, 5.0) > 3.9:
@@ -398,34 +402,37 @@ static func at(day: String, time: float, calm := false) -> Dictionary:
 	return {}
 
 
-# 天上的鳥。每隻: [位置, 圖 (hub_bird_big／small／perch), 第幾格, 朝左]
-static func birds(time: float, calm := false) -> Array:
+# 天上的鳥, 照王城的時鐘飛, 所以一天就那幾隻: 都從畫面外飛進來、飛出畫面外, 天黑前走光。每隻: [位置 (圖的正中間), 圖, 第幾格, 朝左]
+static func birds(clock: float, calm := false) -> Array:
 	var out: Array = []
+	var hour := Calendar.DAY_SECONDS / 24.0
+	var time := Calendar.hour(clock) * hour
 	for i in PERCHES.size():
-		var spot: Vector2 = PERCHES[i]
-		var t := fposmod(time + i * 17.3 + 9.0, 47.0 + i * 6.0)
-		if calm or t < 24.0:  # 停著: 偶爾低頭啄、回頭看
-			var look: int = 0 if calm else [0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0, 0, 0][int(t * 1.7 + i * 5) % 13]
-			out.append([spot + Vector2(0, -3), "hub_bird_perch", look, i % 2 == 1])
-		elif t < 30.0:  # 飛走: 先跳起來再越飛越快
-			var away := t - 24.0
-			var side := 1.0 if i % 2 == 0 else -1.0
-			out.append([spot + Vector2(side * (away * 14.0 + away * away * 5.0), -6.0 - away * 16.0 - away * away * 6.0), "hub_bird_small", int(away * 12.0) % 6, side < 0.0])
-		elif t > (47.0 + i * 6.0) - 9.0:  # 從天上飛回來: 滑翔下來, 最後拍幾下
-			var left := (47.0 + i * 6.0) - t
-			var side := 1.0 if i % 2 == 0 else -1.0
-			out.append([spot + Vector2(-side * (left * 14.0 + left * left * 1.5), -5.0 - left * left * 3.7), "hub_bird_small", int(left * 11.0) % 6 if left < 1.3 or fmod(left, 3.1) > 2.0 else 6, side < 0.0])
-	if calm:
-		return out
-	# 飛過天空的: [一群幾隻, 幾秒一輪, 飛多快, 從哪進來, 往上偏多少, 大小, 往左]
-	for flock: Array in [[7, 83.0, 13.0, Vector2(-30, 118), -0.10, "hub_bird_small", false], [4, 53.0, 21.0, Vector2(670, 14), 0.12, "hub_bird_big", true], [5, 97.0, 11.0, Vector2(676, 62), 0.05, "hub_bird_small", true]]:
-		var t := fposmod(time + flock[3].x * 0.05 + 40.0, flock[1])
-		for k: int in flock[0]:
+		var spot: Vector2 = PERCHES[i][0]
+		var side := 1.0 if i % 2 == 0 else -1.0
+		if calm:
+			out.append([spot + Vector2(0, -3), "hub_bird_perch", 0, i % 2 == 1])
+		for stay: Array in PERCHES[i][1] if not calm else []:
+			var away: float = time - stay[1] * hour
+			var left: float = stay[0] * hour - time
+			if away < 0.0 and left < 0.0:  # 停著: 偶爾低頭啄、回頭看
+				out.append([spot + Vector2(0, -3), "hub_bird_perch", [0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0, 0, 0][int(time * 1.7 + i * 5) % 13], i % 2 == 1])
+			elif away >= 0.0 and away < 9.0:  # 飛走: 先跳起來再越飛越快
+				out.append([spot + Vector2(side * (away * 14.0 + away * away * 5.0), -6.0 - away * 16.0 - away * away * 6.0), "hub_bird_small", int(away * 12.0) % 6, side < 0.0])
+			elif left >= 0.0 and left < 9.5:  # 從天上飛回來: 滑翔下來, 最後拍幾下
+				out.append([spot + Vector2(-side * (left * 14.0 + left * left * 1.5), -5.0 - left * left * 3.7), "hub_bird_small", int(left * 11.0) % 6 if left < 1.3 or fmod(left, 3.1) > 2.0 else 6, side < 0.0])
+	for i in FLOCKS.size() if not calm else 0:
+		var flock: Array = FLOCKS[i]
+		if (Calendar.day(clock) + i) % 3 == 0 or Calendar.weather(floorf(clock) + flock[0] / 24.0) in ["雨", "雪"]:  # 不是每天都來; 下雨下雪不飛
+			continue
+		var t: float = time - flock[0] * hour
+		var left: bool = flock[3].x > 320.0
+		for k: int in flock[1]:
 			var seed := float(k * k * 7 + k * 3)
-			var x: float = t * flock[2] - fmod(seed * 5.3, 31.0) - k * 9.0 + 3.0 * sin(t * 0.5 + seed)
-			if x < 0.0 or x > 710.0:
+			var x: float = t * flock[2] - fmod(seed * 5.3, 31.0) - k * 9.0
+			if x < 0.0 or x > 680.0:
 				continue
 			var y: float = flock[3].y + x * flock[4] + (fmod(seed * 3.7, 17.0) - 8.0) + 2.5 * sin(t * 0.7 + seed * 1.3)
 			var flaps := sin(t * 1.9 + seed) + sin(t * 1.13 + seed * 2.1) > -0.35  # 拍一陣、滑翔一陣, 每隻不一樣
-			out.append([Vector2(flock[3].x + (-x if flock[6] else x), y), flock[5], int(t * 9.0 + seed) % 6 if flaps else 6, flock[6]])
+			out.append([Vector2(flock[3].x + (-x if left else x), y), flock[5], int(t * 9.0 + seed) % 6 if flaps else 6, left])
 	return out
