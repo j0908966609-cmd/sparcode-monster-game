@@ -402,8 +402,8 @@ func light_checks() -> void:
 		await frames(3)
 		var sheets: Dictionary = load("res://view/sprites.gd").textures
 		var shy := func(sheet: String) -> bool:
-			return g.stage.batches[sheets[sheet]].lit.material_override.get_shader_parameter("shy") == g.stage.SHY
-		var others: Array = sheets.keys().filter(func(id: String) -> bool: return g.stage.batches.has(sheets[id]) and not id.begins_with("v2_enemy") and not id.begins_with("v2_boss"))
+			return g.stage.seats[sheets[sheet]].batch.lit.material_override.get_shader_parameter("shy") == g.stage.SHY
+		var others: Array = sheets.keys().filter(func(id: String) -> bool: return g.stage.seats.has(sheets[id]) and not id.begins_with("v2_enemy") and not id.begins_with("v2_boss"))
 		check(shy.call(load("res://view/sprites.gd").ENEMIES["爬行者"].sheet) and not others.is_empty() and not others.any(shy), "2.5D 的夜晚: 火光外只剩剪影的只有怪 (別的 %d 種照舊)" % others.size())
 		s.enemies.erase(bug)
 	if g.stage != null and g.stage.awake:  # 2.5D 開著 (有畫面時才會): 燈在 view/stage.gd
