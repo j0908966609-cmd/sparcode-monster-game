@@ -946,7 +946,7 @@ func town_tests() -> void:
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		var bottom: Vector2 = town.native_to_screen(entry.pos)
 		check(bottom.y < town.bar.position.y, "王城一覽: 底列不遮住建築 " + entry.id)
-	var menus := {"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith", "收容所": "shelter"}
+	var menus := {"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith", "收容所": "shelter", "城堡": "throne"}
 	for id: String in menus:
 		await hub_click(hub_hit_point(id))
 		var shut: bool = id == "收容所"
@@ -965,6 +965,50 @@ func town_tests() -> void:
 	await key(KEY_ESCAPE)
 	g.progress.rescued = []
 	town.refresh()
+
+	# 鏡頭: 現在的底圖不夠寬, 推右搖桿不動; 換成比較寬的底圖就慢慢移, 選畫面外的建築會跟過去
+	var look := InputEventJoypadMotion.new()
+	look.axis = JOY_AXIS_RIGHT_X
+	look.axis_value = 1.0
+	town.handle_input(look)
+	town._move_view(1.0)
+	check(town._pan == 0.0, "王城鏡頭: 底圖不夠寬時推右搖桿不動")
+	var land: Texture2D = town._textures["hub_land"]
+	town._textures["hub_land"] = ImageTexture.create_from_image(Image.create(960, 400, false, Image.FORMAT_RGBA8))
+	town._move_view(1.0)
+	var one: float = town._pan
+	for i in 10:
+		town._move_view(1.0)
+	check(one > 20.0 and one < 200.0 and absf(town.view_native().end.x - 960.0) < 1.5, "王城鏡頭: 底圖比較寬時慢慢移, 停在底圖的邊 (一秒 %d 格, 看到 %s)" % [one, town.view_native()])
+	look.axis_value = 0.0
+	town.handle_input(look)
+	await hub_select_with_keys("城門")
+	for i in 10:
+		town._move_view(1.0)
+	check(town.view_native().grow(1.0).encloses(town.building_rect("城門")), "王城鏡頭: 用方向鍵選到畫面外的建築, 鏡頭跟過去")
+	town._textures["hub_land"] = land
+	town._move_view(1.0)
+	check(town._pan == 0.0, "王城鏡頭: 換回原本的底圖回到正中間")
+
+	# 王座廳: 鍵盤、手把都進得去, 沒解鎖的故事不能按, 打倒頭目之後可以重看
+	await hub_select_with_keys("城堡")
+	await key(KEY_ENTER)
+	var hall: Control = g.main_menu.throne
+	var stories := func(open: bool) -> int: return g.main_menu.pages.throne.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.disabled != open).size()
+	check(page() == "throne" and hall.visible and hall.said.text != "", "王座廳: 鍵盤選城堡、Enter 進去, 國王有說話")
+	check(stories.call(true) == 2 and stories.call(false) == 5, "王座廳: 一開始只能重看開場 (其他五個還沒解鎖)")
+	await key(KEY_ESCAPE)
+	check(page() == "town" and not hall.is_visible_in_tree(), "王座廳: Esc 回王城")
+	var slain: Dictionary = g.progress.codex.slain
+	g.progress.codex.slain = {"角獸王": 1}
+	await hub_pad(JOY_BUTTON_A)
+	check(page() == "throne" and stories.call(true) == 3, "王座廳: 手把 A 進得去, 打倒角獸王後多一段可以重看")
+	for b: Button in g.main_menu.pages.throne.find_children("*", "Button", true, false):
+		if b.text == "角獸王":
+			b.pressed.emit()
+	check(hall.who.text == "角獸王" and hall.said.text == g.main_menu.Codex.LORE["角獸王"], "王座廳: 重看頭目的記載")
+	g.progress.codex.slain = slain
+	await key(KEY_ESCAPE)
 
 	# 城門的拱門中間、還沒蓋東西的空地也點得到
 	for spot: Array in [["城門", Vector2(88, 268)], ["伐木場", Vector2(520, 222)], ["採石場", Vector2(520, 345)]]:

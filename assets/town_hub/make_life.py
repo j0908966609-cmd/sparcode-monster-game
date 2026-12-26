@@ -641,6 +641,20 @@ def covers():
         sheet([out], 1, name)
         print('  左上角 (%d, %d)' % (xs.min(), ys.min()))
 
+def castle():
+    """城堡的輪廓, 從底圖裁下來 (不含樹和路): 只拿來判斷滑鼠點到沒有、畫選取框"""
+    base = rgba('hub_land')
+    red, green = base[..., 0], base[..., 1]
+    page = Image.new('1', (640, 400))
+    ImageDraw.Draw(page).polygon([(436, 40), (596, 40), (596, 118), (560, 122), (540, 131), (488, 131), (470, 120), (444, 118), (436, 100)], fill=1)
+    on = np.asarray(page) & (base[..., 3] > 0) & (green <= red * 1.02)
+    on = ndimage.binary_opening(on, np.ones((2, 2)))
+    label, _ = ndimage.label(on)
+    on = ndimage.binary_fill_holes(label == np.bincount(label[label > 0]).argmax())
+    ys, xs = np.where(on)
+    sheet([np.dstack([base[..., :3], on * 255])[ys.min():ys.max() + 1, xs.min():xs.max() + 1]], 1, 'hub_castle')
+    print('  左上角 (%d, %d)' % (xs.min(), ys.min()))
+
 def ladder():
     """靠在屋簷上的木梯: 兩根直的、四格一階"""
     out = np.zeros((38, 9, 4), int)
@@ -662,3 +676,4 @@ if __name__ == '__main__':
     folk()
     covers()
     ladder()
+    castle()

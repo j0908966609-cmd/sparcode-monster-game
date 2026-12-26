@@ -14,6 +14,8 @@ const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Talk := preload("res://logic/talk.gd")
+const Story := preload("res://logic/story.gd")
+const Throne := preload("res://view/throne.gd")
 
 const SUB_PAGES := ["help", "settings", "controls", "codex", "records", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
@@ -22,6 +24,7 @@ var pages := {}
 var current := "main"
 var stack := VBoxContainer.new()
 var middle := CenterContainer.new()
+var throne := Throne.new()  # 王座廳的背景和國王的話, 只有 throne 那一頁看得到
 var veil := ColorRect.new()  # 選單後面壓暗的一層; 結算時贏偏金、輸偏紅
 var box_style: StyleBox = UI.flat(Color(UI.BG, 0.95), UI.BRONZE, 24.0)  # 選單外框; 結算時跟著換顏色
 var bones := Label.new()
@@ -76,6 +79,7 @@ func _init(game: Node) -> void:
 
 
 func _ready() -> void:
+	add_child(throne)
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.color = Color(0.03, 0.02, 0.06, 0.55)
@@ -149,6 +153,7 @@ func _ready() -> void:
 	page("codex", "圖鑑")  # 內容在 fill_codex() 每次重建
 	page("smith", "鐵匠鋪")  # 內容在 fill_smith() 每次重建
 	page("shelter", "收容所")  # D-018 提議中, 內容在 fill_shelter() 每次重建
+	page("throne", "王座廳")  # D-077 提議中, 內容在 fill_throne() 每次重建
 
 	var gate := page("gate", "城門")
 	gate_head = text("", UI.SMALL)
@@ -309,7 +314,7 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
-	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
+	elif current in ["main", "gate", "shop", "smith", "shelter", "throne"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
 	elif current in SUB_PAGES:
@@ -450,6 +455,11 @@ func show_page(id: String) -> void:
 	if id == "route" and g.Camp.seated():  # 左邊看得到營火, 路線圖靠右
 		middle.offset_left = g.get_viewport_rect().size.x * 0.42
 		veil.color.a = 0.0
+	throne.visible = id == "throne"
+	if id == "throne":
+		middle.offset_left = g.get_viewport_rect().size.x * 0.44
+		veil.color.a = 0.0
+		fill_throne()
 	if id == "shop":
 		refresh()
 	if id == "pause":
@@ -1320,6 +1330,48 @@ func fill_shelter() -> void:
 			b.disabled = (Meta.idle(g.progress) <= 0 or g.progress.jobs.get(job, 0) >= D.JOB_MAX) if change > 0 else g.progress.jobs.get(job, 0) <= 0
 		p.add_child(row)
 	button(p, "返回", back)
+
+
+# 城堡 (D-077 提議中): 主線走到哪、下一步, 重看打開過的故事。只有字和圖, 沒有獎勵
+func fill_throne() -> void:
+	var p := clear("throne")
+	var lines := Story.king(g.progress, g.last_run)
+	throne.say("國王", lines)
+	var got := Meta.shards(g.progress)
+	var head := text("國民 %d 位　王冠碎片 %d／%d" % [g.progress.citizens, got.size(), D.BOSSES.size()], UI.TEXT)
+	head.add_theme_color_override("font_color", UI.BRIGHT)
+	p.add_child(head)
+	for step: Array in Story.steps(g.progress):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var mark := TextureRect.new()
+		mark.texture = UI.CHECK_ON if step[1] else UI.CHECK_OFF
+		mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		row.add_child(mark)
+		var line := text(step[0], UI.TEXT)
+		line.add_theme_color_override("font_color", UI.DIM if step[1] or step[0] == "？？？" else UI.INK)
+		row.add_child(line)
+		p.add_child(row)
+	var goal := text("下一步：" + Story.next(g.progress), UI.TEXT)
+	goal.add_theme_color_override("font_color", UI.GOLD)
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal.custom_minimum_size.x = 440
+	p.add_child(goal)
+	var past := text("再聽一次", UI.SMALL)
+	past.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(past)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	p.add_child(grid)
+	small(grid, "開場", func() -> void: g.add_child(g.Opening.new()), 215)
+	var ended := Meta.ended(g.progress)
+	small(grid, "結局" if ended else "？？？", func() -> void: g.add_child(g.Ending.new(g.progress.rescued, g.progress.citizens)), 215).disabled = not ended
+	for b: String in D.BOSSES + [D.LAST_BOSS]:
+		var known: bool = got.has(b) or b == D.LAST_BOSS and ended
+		small(grid, b if known else "？？？", func() -> void: throne.say(b, [Codex.LORE[b]]), 215).disabled = not known
+	button(p, "返回", back).set_meta("first", true)
 
 
 # 城門的一排選項按鈕: 選中的那顆維持按下去的樣子 (金框)

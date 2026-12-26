@@ -411,6 +411,7 @@ const TOWN_BUILDS := {
 # 王城一覽（D-045）：640×400 原生像素座標，pos 為建築底部中心。
 # nav 是巡覽順序；levels 包含 Lv0，收容所的兩張是開放／未開放狀態。
 const TOWN_HUB_LAYOUT := [
+	{"id": "城堡", "pos": Vector2(519, 132), "size": Vector2(156, 90), "prefix": "hub_castle", "levels": 1, "page": "throne", "nav": 8},
 	{"id": "城牆", "pos": Vector2(105, 286), "size": Vector2(210, 111), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
 	{"id": "收容所", "pos": Vector2(251, 231), "size": Vector2(120, 75), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
 	{"id": "伐木場", "pos": Vector2(518, 249), "size": Vector2(208, 73), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
@@ -421,7 +422,7 @@ const TOWN_HUB_LAYOUT := [
 	{"id": "採石場", "pos": Vector2(543, 374), "size": Vector2(180, 104), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
 ]
 
-# D-072 提議中: 王城一開始是破的, 救回幾位國民之後修好哪一棟 (只換畫面, 不影響功能)。cottage0～3 是村屋, market 是攤子和水井
+# D-076 提議中: 王城一開始是破的, 救回幾位國民之後修好哪一棟 (只換畫面, 不影響功能)。cottage0～3 是村屋, market 是攤子和水井
 const TOWN_REPAIRS := {"鐵匠鋪": 1, "cottage0": 2, "酒館": 3, "cottage1": 4, "market": 5, "flowers": 5, "cottage2": 6, "收容所": 7, "cottage3": 8, "bunting": 10}
 
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
