@@ -17,7 +17,7 @@ const BLEND := 1024.0  # 兩張地圖交雜的那一段多寬 (地面圖一塊�
 const PAST := 500.0  # 彎完再走多遠才停
 const FAST := 620.0  # 最快每秒走多遠
 const HURRY := 2.5
-const CLIMB_MOST := 5.0  # 爬最多等幾秒, 還沒上去的直接坐好
+const CLIMB_MOST := 7.0  # 爬最多等幾秒, 還沒上去的直接坐好
 
 
 # 選了 fork 裡的第 i 條路: 前面看不到的地方換成新的一站
@@ -118,6 +118,26 @@ static func run(s: Sim, delta: float) -> void:
 	Terrain.grow(s)
 
 
+# 從 a (腳底, 相對巨獸) 走到巨獸梯子的下一個轉彎點: 車上的先下樓梯, 車後面的從旁邊繞到前面, 再沿著路走到梯子
+static func round_to_ladder(s: Sim, a: Vector2) -> Vector2:
+	if absf(a.x - Deck.LADDER) < 6.0 and a.y >= Deck.LADDER_FOOT - 1.0:
+		return a + Vector2(0, -20)
+	var front := maxf(Deck.foot(s), Deck.LADDER_FOOT) + 10.0
+	if a.y >= front - 1.0:
+		return Vector2(Deck.LADDER, front)
+	if Deck.aboard(s, a):
+		var lane: float = D.WAGON_STAIRS[s.wagon_lv]
+		return Vector2(lane, front) if absf(a.x - lane) < Deck.HALF - 2.0 else Vector2(lane, a.y)
+	var y := a.y
+	while y < front and Deck.can_stand(s, Vector2(a.x, y)):
+		y += Deck.STEP
+	if y >= front:
+		return Vector2(a.x, front)
+	var left := Deck.block(s).position.x - 16.0
+	var right := Deck.BULK.end.x + 16.0
+	return Vector2(left if a.x - left < right - a.x else right, a.y)
+
+
 # 這位爬上巨獸坐好了沒 (倒下的人由大家抬上去)
 static func climb(s: Sim, p: int, delta: float) -> bool:
 	var goal := s.beast + seat(p) - Deck.FEET
@@ -130,9 +150,7 @@ static func climb(s: Sim, p: int, delta: float) -> bool:
 	var a := s.hero + Deck.FEET - s.beast
 	var to := goal
 	if not Deck.on_beast(a):
-		to = Deck.way(s, s.beast + Vector2(Deck.LADDER, Deck.LADDER_FOOT + 2.0) - Deck.FEET)
-		if absf(a.x - Deck.LADDER) < 6.0 and a.y >= Deck.LADDER_FOOT - 1.0:
-			to = s.hero + Vector2(0, -20)
+		to = s.beast + round_to_ladder(s, a) - Deck.FEET
 	elif not Deck.SADDLE.has_point(a):
 		to = s.hero + Vector2(0, -20)
 	s.hero = Deck.walk(s, s.hero.direction_to(to) * minf(s.hero.distance_to(to), D.HERO_SPEED * 1.5 * delta))

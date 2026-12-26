@@ -91,6 +91,7 @@ var alert := ""  # 事件提示 (給畫面顯示)
 var alert_t := 0.0  # 提示還要顯示幾秒
 var squad: Array[Enemy] = []  # 最近一次衝鋒隊的那幾隻 (只給畫面指方向; 平常每波也有衝鋒者, 不能只看種類)
 
+var sight := Vector2.ZERO  # 螢幕比 16:10 寬或高時, 鏡頭往左右、上下看得到多遠: 怪也不生在這裡面 (D-078 提議中; game.gd 設定)
 var beast := Vector2.ZERO
 var beast_hp := 0.0
 var beast_max := 0.0
@@ -461,7 +462,7 @@ func tick_clock(delta: float) -> void:
 
 # 現在是哪一種休整: "dusk" 入夜前的備戰、"dawn" 天亮後的整頓、"" 沒有
 func resting() -> String:
-	if rest <= 0.0 or night:
+	if rest <= 0.0 or night or trip > 0.0:
 		return ""
 	return "dusk" if clock <= 0.0 else "dawn"
 
@@ -504,6 +505,7 @@ func dawn() -> void:
 			bolts = []
 			zones = []
 			picks = []  # 沒選的升級不擋住這幾秒
+			squad = []
 			return
 		late = false
 	Towers.calm(self)

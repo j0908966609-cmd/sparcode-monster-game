@@ -828,6 +828,10 @@ func _initialize() -> void:
 	s = fresh()
 	var off_screen := s.beast + Vector2(0, -900)
 	check(load("res://logic/enemies.gd").unseen(s, off_screen) == off_screen, "本來就在畫面外的位置不會被動到")
+	s.sight = Vector2(1006, 450)  # 21:9 的螢幕 (D-078 提議中)
+	var wide: Vector2 = load("res://logic/enemies.gd").unseen(s, s.beast + Vector2(700, 0))
+	check(absf(wide.x - s.hero.lerp(s.beast, D.CAM_LEAN).x) >= 1006.0, "寬螢幕: 怪推到那個螢幕看不到的地方")
+	s.sight = Vector2.ZERO
 	s = fresh()
 	s.night = true
 	s.weapons = {}
@@ -931,10 +935,13 @@ func _initialize() -> void:
 	var lying := add(s, D.BOSS, s.beast + Vector2(-500, 300), 1.0)
 	s.hurt(lying, 99.0)
 	check(s.bodies.size() == 1 and s.bodies[0].size.x > 60.0, "頭目倒下: 屍體留在地上")
+	s.gems = []  # 掉的經驗會讓英雄升級, 遊戲停下來就量不到
+	s.weapons = {}
 	s.hero = Vector2(s.bodies[0].get_center().x, s.bodies[0].position.y - 60.0)
 	for i in 20:
 		s.step(0.05, Vector2.DOWN)
 	check(s.hero.y + 16.0 <= s.bodies[0].position.y, "頭目倒下: 走不過屍體")
+	check(not s.paused() and s.hero.y + 16.0 > s.bodies[0].position.y - 12.0, "頭目倒下: 真的走到屍體旁邊才被擋住")
 	s.reset(1)
 	check(s.bodies.is_empty() and s.outro == 0.0, "重開一局: 屍體和過關的倒數清掉")
 
@@ -1942,6 +1949,7 @@ func _initialize() -> void:
 	check_night_tension()
 	check_sprites()
 	check_weather()
+	check_trip()
 	check_town_hub()
 	check_town_repairs()
 	check_story()
@@ -5613,6 +5621,51 @@ func ride_on(s: Sim) -> void:
 			return
 		s.step(0.05, Vector2.ZERO)
 	check(false, "去下一站的路上走不完")
+
+
+# 路上的細節 (D-073 提議中): 從哪裡都自己爬得上巨獸, 不瞬移; 按鍵走比較快; 重開清乾淨
+func check_trip() -> void:
+	var Trip := load("res://logic/trip.gd")
+	for lv in [0, 2, D.WAGON_SLOTS.size() - 1]:
+		var stuck := []
+		for x in range(-520, 640, 90):
+			for y in range(-330, 420, 75):
+				var s := fresh()
+				s.wagon_lv = lv
+				s.hero = s.beast + Vector2(x, y)
+				s.hero = Deck.settle(s, s.hero + Deck.FEET - s.beast) + s.beast - Deck.FEET
+				var from := s.hero
+				var up := false
+				var leap := 0.0
+				s.trip = 0.001
+				while not up and s.trip < Trip.CLIMB_MOST:
+					var was := s.hero
+					s.trip += 1.0 / 30.0
+					up = Trip.climb(s, 0, 1.0 / 30.0)
+					leap = maxf(leap, was.distance_to(s.hero))
+				if leap > 30.0 or not up:
+					stuck.append((from - s.beast).round())
+		check(stuck.is_empty(), "換地圖: 戰車 %d 級, 從哪裡都走得上巨獸 (卡住的: %s)" % [lv + 1, stuck.slice(0, 6)])
+	var steps := []
+	for fast in [false, true]:
+		var s := fresh()
+		s.begin_route([D.MAP])
+		s.dusk()
+		s.dawn()
+		s.go(0)
+		s.gems = []
+		s.picks = []
+		check(Terrain.dry == s.bend and s.resting() == "", "換地圖: 彎路上沒有湖, 路上不算整頓")
+		s.hurry = fast
+		var n := 0
+		while s.trip > 0.0 and n < 2000:
+			s.step(1.0 / 30.0, Vector2.ZERO)
+			n += 1
+		steps.append(n)
+		s.trip = 1.0
+		s.reset(1)
+		check(s.trip == 0.0 and Terrain.dry == Vector2.INF, "換地圖: 重開一局都清掉")
+	check(steps[1] < steps[0] * 0.7, "換地圖: 按鍵走得比較快 (%s)" % [steps])
 
 
 # 只放一處神龕或破石像, 前方不再長別的; 英雄站遠一點

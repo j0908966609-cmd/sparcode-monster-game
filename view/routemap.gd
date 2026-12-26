@@ -68,11 +68,12 @@ static func lay(route: Array, boss: String, wide: int, plates: Array, rng: Rando
 		else:
 			y += 14.0
 		var sway: float = 0.0 if n.layer in [0, D.ROUTE_LAYERS] else minf(gap * 0.2, 18.0)
-		var at := Vector2(x + rng.randf_range(-sway, sway) * loose, y + rng.randf_range(-1.0, 1.0) * float(LOOSE[mini(n.layer, 4)]) * loose).round()
 		var pic: Vector2 = STAMPS[stamp_of(n, boss)].size
+		var half := maxf(pic.x, plates[i]) / 2.0
+		var at := Vector2(x + rng.randf_range(-sway, sway) * loose, y + rng.randf_range(-1.0, 1.0) * float(LOOSE[mini(n.layer, 4)]) * loose).round()
+		at.x = minf(at.x, floorf(wide - 14.0 - half))  # 英文的名牌比較長, 不要壓到右邊的花邊
 		out.at.append(at)
 		out.pic.append(Rect2(at - Vector2(pic.x / 2.0, pic.y), pic).grow(4.0))
-		var half := maxf(pic.x, plates[i]) / 2.0
 		out.box.append(Rect2(at.x - half, at.y - pic.y, half * 2.0, pic.y + 13.0))
 	var keep: Vector2 = STAMPS.castle.size
 	out.castle = Rect2(Vector2(17.0, 22.0), keep)

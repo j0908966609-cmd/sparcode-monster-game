@@ -671,7 +671,9 @@ static func offers(g: Game) -> void:
 		var waited: float = (now - g.offer_at[who]) / 1000.0 if g.offer_at[who] > 0 else 0.0
 		var nag := waited > NAG
 		var blink := 0.5 + 0.5 * sin(now / 1000.0 * 7.0)
-		var title := ("升級，選一個" if sim.party() == 1 else "%dP 升級，選一個" % (who + 1)) + ("（還有 %d 次）" % more if more > 0 else "")
+		var title: String = g.tr("升級，選一個") if sim.party() == 1 else g.tr("%dP 升級，選一個") % (who + 1)
+		if more > 0:
+			title += g.tr("（還有 %d 次）") % more
 		var color: Color = Draw.PLAYER_COLORS[who]
 		var w := maxf(250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項說明長時 (「2P 升級，選一個（還有 2 次）」), 框跟著變寬
 		var tall := 46.0 * rows.size()

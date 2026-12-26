@@ -42,6 +42,7 @@ var pad_help: Label  # 操作和按鍵頁: 手把那列的蓋塔鈕 (設定裡�
 var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進來, 當時選取框在哪顆按鈕]: 返回時回到那一頁的那一顆
 var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_note: Label  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
+var quit: Button
 var pause_build := VBoxContainer.new()  # 暫停頁: 身上的武器、被動, 每把武器還差什麼才能進化
 var pause_buttons := GridContainer.new()  # 暫停頁的按鈕: 平常一排直的; 3、4 人時配置佔掉很多高度, 改成兩欄才不會超出畫面
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
@@ -182,6 +183,7 @@ func _ready() -> void:
 		group.add_child(line)
 		var note := text("", UI.SMALL)
 		note.add_theme_color_override("font_color", UI.DIM)
+		note.custom_minimum_size.y = 2.0 * UI.font().get_height(UI.SMALL)  # 說明一行變兩行時, 視窗不要跟著跳
 		group.add_child(indent(note, 60))
 		notes[part[0]] = note
 	gate_note = text("", UI.SMALL)
@@ -212,7 +214,7 @@ func _ready() -> void:
 	button(pause_buttons, "設定", show_page.bind("settings"))
 	button(pause_buttons, "說明", show_page.bind("help"))
 	button(pause_buttons, "圖鑑", show_page.bind("codex"))
-	button(pause_buttons, "放棄這局，回城鎮", g.quit_run)
+	quit = button(pause_buttons, "放棄這局，回城鎮", g.quit_run)
 
 	var settings := page("settings", "設定")
 	for pair: Array in [["音效", "sfx"], ["音樂", "music"], ["畫面震動、打擊停頓", "shake"]]:  # 震動拉到 0 也不會打擊停頓
@@ -472,6 +474,7 @@ func show_page(id: String) -> void:
 	if id == "shop":
 		refresh()
 	if id == "pause":
+		quit.text = "看結算" if g.sim.state == "won" else "放棄這局，回城鎮"
 		pause_note.text = "擊殺 %d　　木頭 %d　　石頭 %d　　難度 %s" % [g.sim.kills, g.sim.wood, g.sim.stone, g.sim.difficulty]
 		fill_build()
 		pause_buttons.columns = 2 if g.sim.party() >= 3 else 1  # 4 人時直排會到 823 高, 最下面的「放棄這局」被切掉
@@ -1305,6 +1308,8 @@ func rest_notes() -> void:
 func explain(b: Button, row: String, about: String) -> void:
 	b.focus_entered.connect(func() -> void: notes[row].text = about)
 	b.focus_exited.connect(rest_notes)
+	b.mouse_entered.connect(func() -> void: notes[row].text = about)  # 滑鼠點下去就買了, 移上去就要看得到是誰
+	b.mouse_exited.connect(rest_notes)
 
 
 # 城門最下面: 幾個人玩; 多人才列每個人的鍵 (只列這次有的人)
@@ -1483,7 +1488,7 @@ func fill_heroes() -> void:
 		var b := option(hero_row, h, g.progress.hero == h, 208, func() -> void:
 			g.choose_hero(h)
 			fill_gate_note()
-			fill_heroes(), "" if has else "%d 獸骨" % D.HEROES[h].cost, portrait(h))
+			fill_heroes(), "" if has else "%s\n%d 獸骨" % [TranslationServer.translate(h), D.HEROES[h].cost], portrait(h))
 		b.custom_minimum_size.y = 72
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
@@ -1529,7 +1534,7 @@ func fill_difficulty() -> void:
 		var b := option(diff_row, d, g.progress.difficulty == d, 160, func() -> void:
 			g.choose_difficulty(d)
 			fill_gate_note()
-			fill_difficulty(), "" if open else "過關後開放" if after == "任一" else "%s過關後" % after)
+			fill_difficulty(), "" if open else "過關後開放" if after == "任一" else "%s過關後開放" % after)
 		b.disabled = not open
 		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)
 		explain(b, "難度", D.DIFFICULTIES[d].note if open else "%s：%s\n%s" % [d, D.DIFFICULTIES[d].note, b.tooltip_text])

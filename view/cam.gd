@@ -3,6 +3,7 @@ extends RefCounted
 # 震動是來回晃幾下再停, 幅度有上限, 不是每幀亂跳 (那樣看久了會頭暈)。只管畫面, 不影響玩法
 
 const Game := preload("res://game.gd")
+const D := preload("res://data.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Camp := preload("res://view/camp.gd")
 
@@ -25,7 +26,7 @@ static func goal(g: Game) -> Array:
 			var gap: Vector2 = ((boss as Vector2) - sim.hero).abs() + Vector2(360, 300)
 			var screen := g.get_viewport_rect().size
 			return [sim.hero.lerp(boss, 0.5), clampf(minf(screen.x / gap.x, screen.y / gap.y), 0.55, 1.0)]
-		return [sim.hero.lerp(sim.beast, 0.25), 1.0]
+		return [sim.hero.lerp(sim.beast, D.CAM_LEAN), 1.0]
 	# D-019 提議中: 鏡頭放在所有人中間, 拉遠到大家都裝得下 (最遠 0.5 倍); 倒下的人改看巨獸
 	var box := Rect2(sim.beast if sim.down > 0.0 else sim.hero, Vector2.ZERO)
 	for m in sim.mates:

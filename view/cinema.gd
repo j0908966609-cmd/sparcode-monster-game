@@ -9,7 +9,6 @@ const UI := preload("res://view/ui.gd")
 const DUSK_LEN := 3.0  # 字卡顯示幾秒
 const DAWN_LEN := 2.4
 const BOSS_LEN := 3.6
-const ARRIVE_BLACK := 0.8  # 到了新的一站, 從全黑慢慢亮起來幾秒
 const FADE_IN := 0.35
 const FADE_OUT := 0.7
 const BARS := 54.0  # 上下黑邊多高
@@ -87,8 +86,6 @@ static func look_at(g: Node, now: float):
 
 
 static func draw(c: Control, now: float) -> void:
-	if kind == "arrive":
-		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0, 0, 0, clampf(1.0 - (now - since) / ARRIVE_BLACK, 0.0, 1.0)))
 	var k := strength(now)
 	if k <= 0.0:
 		return

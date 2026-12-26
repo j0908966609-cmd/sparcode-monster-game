@@ -124,6 +124,7 @@ const DAY_BEAST_HIT := 0.06  # 白天的怪咬巨獸的傷害倍率 (巨獸醒�
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
 const SPAWN_CLEAR := Vector2(660, 420)  # 怪不生在玩家身邊這麼近 (左右, 上下): 比半個畫面 (640, 400) 大一點; 再大的話英雄站在巨獸旁時夜晚的怪 (離巨獸 650 起) 也會被往外推, 來得變慢
+const CAM_LEAN := 0.25  # 鏡頭從英雄往巨獸偏幾成 (view/cam.gd)
 const SPAWN_PUSH := 80.0  # 落在畫面裡的話, 每次往外推多遠
 const SPAWN_PUSH_TRIES := 16
 const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠

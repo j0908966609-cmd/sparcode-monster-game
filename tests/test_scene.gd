@@ -650,6 +650,40 @@ func parts_checks() -> void:
 	no_errors("車廂件三選一")
 
 
+# 換地圖的路上升級 (出發時收走地上的經驗): 選升級的鍵不能被「按任意鍵走快一點」吃掉, 不然單人會卡死; 過關後的幾秒離開直接看結算
+func trip_keys() -> void:
+	await leave_town("獵人", "普通", D.MAP, 1)
+	var s: Sim = g.sim
+	s.begin_route([D.MAP])
+	s.dusk()
+	s.dawn()
+	s.go(0)
+	s.shelf.clear()
+	s.loot.clear()
+	var three: Array[String] = ["力量", "腳程", "磁力"]
+	s.picks = three
+	g.picked_at[0] = -9999
+	g.offer_at[0] = -9999
+	await frames(2)
+	await key(KEY_SPACE)
+	check(s.trip > 0.0 and not s.picks.is_empty() and not s.hurry, "換地圖: 升級等著選時, 別的鍵不算加快")
+	await key(KEY_1)
+	check(s.picks.is_empty() and s.passives.get("力量", 0) == 1, "換地圖: 路上可以選升級")
+	await key(KEY_SPACE)
+	check(s.hurry, "換地圖: 選完再按任意鍵走快一點")
+	s.trip = 0.0
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.dawn()
+	g.story_end = false
+	await frames(2)
+	check(s.state == "won" and s.outro > 0.0, "過關: 還在走最後幾秒")
+	g.pause_run()
+	g.quit_run()
+	await back_to_town("過關後的幾秒離開")
+	no_errors("換地圖的路上")
+
+
 func back_to_town(label: String) -> void:
 	while g.sim.outro > 0.0:  # 過關後的幾秒 (D-074 提議中) 走完才有結算
 		g.sim.step(DT, Vector2.ZERO)
@@ -1441,6 +1475,7 @@ func run() -> void:
 
 	# ---- 7. 流程的小洞: 升級選項等著選時不能蓋塔、夜裡結束後下一局沒有天亮字卡、結算頁按 F2 不換人數 ----
 	await flow_tests()
+	await trip_keys()
 	no_errors("流程")
 
 	DirAccess.remove_absolute(SAVE)

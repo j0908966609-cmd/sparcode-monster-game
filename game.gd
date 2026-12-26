@@ -123,7 +123,15 @@ var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
 
+# 螢幕比 1280×800 寬或高時, 怪也不能生在多出來的地方: 半個畫面再多留一群怪散開的半徑, 多人的鏡頭會拉遠, 留更多 (D-078 提議中)
+func fit_sight() -> void:
+	var half := get_viewport_rect().size / 2.0
+	sim.sight = half + Vector2.ONE * (D.DAY_PACK_SPREAD + (90.0 if players > 1 else 10.0)) if half.x > 641.0 or half.y > 401.0 else Vector2.ZERO
+
+
 func _ready() -> void:
+	get_viewport().size_changed.connect(fit_sight)
+	fit_sight()
 	if OS.get_cmdline_user_args().has("cheat"):
 		cheat = true
 		save_path = CHEAT_SAVE
@@ -202,6 +210,8 @@ func enter_town() -> void:
 
 func start_run() -> void:
 	Camp.stage = ""
+	story_end = false
+	fit_sight()
 	var routed := route_on and Meta.has_route(progress)
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
@@ -599,6 +609,10 @@ func reroll() -> void:  # 升級三選一的選項重抽
 
 
 func quit_run() -> void:  # 放棄這局, 不給獸骨 (看過的武器和怪還是記進圖鑑)
+	if started and sim.state == "won" and sim.outro > 0.0:  # 已經過關了, 還在走最後幾秒: 直接看結算 (第一次打倒空王的結局也在那裡播)
+		sim.outro = 0.0
+		main_menu.visible = false
+		return
 	if started and sim.state == "play":
 		Meta.note_codex(progress, sim)
 		save_progress()
@@ -861,7 +875,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if Camp.stage != "":  # 扎營、收營的幾秒: 按任何鍵跳過
 		Camp.skip()
 		return
-	if started and sim.trip > 0.0 and code != KEY_ESCAPE:  # 去下一站的路上: 按任何鍵走更快
+	var choosing: bool = not sim.picks.is_empty() if sim.party() == 1 else MATE_PICK_KEYS.has(code) and not sim.offer(MATE_PICK_KEYS[code][0]).is_empty()
+	if started and sim.trip > 0.0 and code != KEY_ESCAPE and not choosing:  # 去下一站的路上: 按任何鍵走更快 (出發時收走地上的經驗常常會升級, 那些鍵要留給選升級)
 		sim.hurry = true
 		return
 	if town.visible:
@@ -952,6 +967,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			choose_for(who, i)
 			return
 	var act := Pad.action(pad.button_index, where, Pad.towers(pad_keys))
+	if where == "play" and sim.trip > 0.0 and act != "pause":
+		sim.hurry = true
+		return
 	if act == "focus":
 		pad_focus()
 	elif act == "pause":
