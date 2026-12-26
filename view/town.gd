@@ -22,9 +22,12 @@ const GRADES := {  # 傍晚的圖乘多少、顏色淡多少、太陽月亮照�
 	"dusk": [Vector3.ONE, 0.0, Color(1.0, 0.72, 0.40, 0.45), -1.0, 0.10, 0.0, 0.0],
 	"night": [Vector3(0.34, 0.43, 0.72), 0.45, Color(0.62, 0.74, 1.0, 0.60), 1.0, 0.10, 0.0, 0.0],
 }
-const DRIFT := [  # 春夏秋冬飄的東西: [幾片, 往下多快, 往旁邊多快, 顏色]
-	[10, 9.0, 7.0, [Color("eebcc4"), Color("f5dcdc")]], [0, 1.0, 0.0, [Color.WHITE]], [16, 13.0, 11.0, [Color("c9772c"), Color("a84f28"), Color("d9a13c")]], [70, 15.0, 4.0, [Color("eef1f5"), Color("cfd6e2")]],
+const HAZE := {"dawn": Color(0.78, 0.73, 0.76), "day": Color(0.72, 0.76, 0.79), "dusk": Color(0.66, 0.54, 0.50), "night": Color(0.16, 0.20, 0.31)}  # 霧的顏色
+const OVERCAST := {"dawn": Color(0.54, 0.50, 0.56), "day": Color(0.55, 0.60, 0.65), "dusk": Color(0.46, 0.38, 0.40), "night": Color(0.09, 0.11, 0.18)}  # 陰天的雲的顏色
+const DRIFT := [  # 春天花瓣、夏天沒有、秋天落葉, 下雪: [幾片, 往下多快, 往旁邊多快, 顏色]
+	[10, 9.0, 7.0, [Color("eebcc4"), Color("f5dcdc")]], [], [16, 13.0, 11.0, [Color("c9772c"), Color("a84f28"), Color("d9a13c")]], [], [90, 17.0, 5.0, [Color("eef1f5"), Color("cfd6e2")]],
 ]
+const RAIN_DROPS := 80
 const WINTER_WATER := Color(0.42, 0.56, 0.72)  # 兩岸都是雪, 水要深才看得出是河
 const HEARTH := Vector2(271, 344)  # 鐵匠鋪爐膛裡火的左下角
 const FLAGS := [Vector2(43, 160), Vector2(474, 70), Vector2(527, 42), Vector2(564, 68)]  # 城門、城堡的旗子 (assets/town_hub/hub_flag0～3 的左上角)
@@ -626,6 +629,12 @@ func clock() -> float:
 	return g.progress.get("clock", Calendar.START)
 
 
+# 現在的天色換到一半: 兩種天色的顏色照比例混
+func _tint(table: Dictionary) -> Color:
+	var now := Calendar.light(clock())
+	return (table[now[0]] as Color).lerp(table[now[1]], now[2])
+
+
 # 天空: 四張同一片雲、不同顏色的圖慢慢換過去; 太陽、月亮沿著弧線走 (logic/calendar.gd), 走到雲後面會被遮住
 var _sky_paint := ShaderMaterial.new()
 
@@ -643,6 +652,12 @@ func paint_sky() -> void:
 	_sky_paint.set_shader_parameter("turn", now[2])
 	_sky_paint.set_shader_parameter("sun", Calendar.sun(clock()).round())
 	_sky_paint.set_shader_parameter("moon", Calendar.moon(clock()).round())
+	var air_now := Calendar.sky(clock())
+	_sky_paint.set_shader_parameter("cloud", air_now[0])
+	_sky_paint.set_shader_parameter("fog", air_now[3])
+	_sky_paint.set_shader_parameter("haze", _tint(HAZE))
+	_sky_paint.set_shader_parameter("grey", _tint(OVERCAST))
+	_sky_paint.set_shader_parameter("drift", _beat() * 1.2)
 	air.position = hub_origin()
 	air.size = Vector2(640, 150) * hub_scale()
 
@@ -655,16 +670,25 @@ func _light() -> void:
 	var b: Array = GRADES[now[1]]
 	_paint.set_shader_parameter("origin", hub_origin())
 	_paint.set_shader_parameter("zoom", hub_scale())
-	_paint.set_shader_parameter("gain", (a[0] as Vector3).lerp(b[0], now[2]))
-	_paint.set_shader_parameter("fade", lerpf(a[1], b[1], now[2]))
-	_paint.set_shader_parameter("beam", (a[2] as Color).lerp(b[2], now[2]))
-	_paint.set_shader_parameter("beam_side", Vector2(roundf(lerpf(a[3], b[3], now[2])), -1.0))
-	_paint.set_shader_parameter("slant", lerpf(a[4] * absf(a[3]), b[4] * absf(b[3]), now[2]) if a[3] == b[3] or a[3] * b[3] == 0.0 else absf(1.0 - 2.0 * now[2]) * (a[4] if now[2] < 0.5 else b[4]))
+	var air_now := Calendar.sky(clock())
+	var cloud: float = air_now[0]  # 陰天: 整片變暗變灰, 沒有斜斜的陽光和雲影
+	_paint.set_shader_parameter("gain", (a[0] as Vector3).lerp(b[0], now[2]) * Vector3.ONE.lerp(Vector3(0.74, 0.79, 0.84), cloud))
+	_paint.set_shader_parameter("fade", minf(0.75, lerpf(a[1], b[1], now[2]) + 0.32 * cloud))
+	var beam := (a[2] as Color).lerp(b[2], now[2])
+	beam.a *= 1.0 - 0.85 * cloud
+	_paint.set_shader_parameter("beam", beam)
+	_paint.set_shader_parameter("beam_side", lerpf(a[3], b[3], now[2]))
+	_paint.set_shader_parameter("slant", (1.0 - 0.8 * cloud) * lerpf(a[4] * a[3], b[4] * b[3], now[2]))
 	_paint.set_shader_parameter("mist", lerpf(a[5], b[5], now[2]))
-	_paint.set_shader_parameter("shade", lerpf(a[6], b[6], now[2]))
+	_paint.set_shader_parameter("fog", air_now[3])
+	_paint.set_shader_parameter("haze", _tint(HAZE))
+	_paint.set_shader_parameter("shade", lerpf(a[6], b[6], now[2]) * (1.0 - cloud))
 	_paint.set_shader_parameter("drift", _beat() * 1.5)
 	_paint.set_shader_parameter("dark", Calendar.dark(clock()))
-	_paint.set_shader_parameter("season", Calendar.season(clock()))
+	var seasons := Calendar.seasons(clock())
+	_paint.set_shader_parameter("season", seasons[0])
+	_paint.set_shader_parameter("next_season", seasons[1])
+	_paint.set_shader_parameter("season_turn", seasons[2])
 	var lamps := PackedVector4Array([Vector4(292, 356, 46, 1.0 if forge() else 0.3), Vector4(98, 296, 34, 0.75), Vector4(516, 132, 30, 0.6)])  # 爐子、城門、城堡門口
 	if lit():
 		lamps.append_array([Vector4(164, 270, 40, 0.9), Vector4(214, 290, 36, 0.95), Vector4(282, 262, 26, 0.6)])  # 酒館的窗、門口、攤子
@@ -702,7 +726,7 @@ func paint() -> void:
 		_fallback_backdrop(whole)
 	var folk: Array = []
 	if art():
-		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, WINTER_WATER if Calendar.season(clock()) == 3 else Color.WHITE)
+		_strip("hub_water", int(_beat() * 9.0) % 24, Vector2(208, 224), Vector2(420, 176), false, Color.WHITE.lerp(WINTER_WATER, _winter()))
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
@@ -731,21 +755,52 @@ func paint() -> void:
 		if art() and not shut(id):
 			_ambience(entry)
 		_walkers(folk, k + 1)
-	for bird: Array in Life.birds(_time, _calm()) if art() and Calendar.dark(clock()) < 0.5 else []:
-		var cell := Vector2(7, 7) if bird[1] == "hub_bird_perch" else Vector2(7, 6) if bird[1] == "hub_bird_small" else Vector2(13, 10)
+	for bird: Array in Life.birds(clock(), _calm()) if art() else []:
+		var cell: Vector2 = Life.BIRD_CELLS[bird[1]]
 		_strip(bird[1], bird[2], cell, (bird[0] - cell / 2.0).round(), bird[3])
 	if art():
 		_drift()
 
 
-# 飄的東西: 春天花瓣、秋天落葉、冬天雪。每片自己的快慢和路線 (減少閃光時不動)
+func _winter() -> float:  # 有多冬天 (換季那天慢慢變)
+	var s := Calendar.seasons(clock())
+	return lerpf(float(s[0] == 3), float(s[1] == 3), s[2])
+
+
+# 春天花瓣、秋天落葉、雪、雨
 func _drift() -> void:
-	var kind: Array = DRIFT[Calendar.season(clock())]
-	for i: int in kind[0]:
+	var s := Calendar.seasons(clock())
+	var air_now := Calendar.sky(clock())
+	_flakes(DRIFT[s[0]], (1.0 - s[2]) * (1.0 - air_now[1]))
+	_flakes(DRIFT[s[1]], s[2] * (1.0 - air_now[1]))
+	_flakes(DRIFT[4], air_now[2])
+	if air_now[1] > 0.0 and not _calm():
+		_rain(air_now[1])
+
+
+# 飄的東西, 只飄其中的 part (0～1)。每片自己的快慢和路線 (減少閃光時不動)
+func _flakes(kind: Array, part: float) -> void:
+	for i in roundi(kind[0] * part) if not kind.is_empty() else 0:
 		var seed := fposmod(float(i) * 0.61803, 1.0)
 		var t := _beat() * (0.7 + 0.6 * fposmod(seed * 7.3, 1.0)) + seed * 400.0
 		var p := Vector2(fposmod(seed * 9173.0 + t * kind[2] + 6.0 * sin(t * 0.8 + seed * 30.0), 640.0), fposmod(seed * 5381.0 + t * kind[1], 372.0))
 		scene.draw_rect(Rect2(native_to_screen(p.floor()), Vector2(2.0 if i % 4 == 0 else 1.0, 1.0) * hub_scale()), Color(kind[3][i % kind[3].size()], PLAIN + 0.9))
+
+
+# 雨: 每一滴有自己的落點, 斜斜掉下來, 落地濺一下 (像素大小和底圖一樣)
+func _rain(part: float) -> void:
+	for i in roundi(RAIN_DROPS * part):
+		var turn := _time * 1.3 + fposmod(i * 0.61803, 1.0)
+		var u := fposmod(turn, 1.0)
+		var seed := fposmod((i * 7 + floori(turn) * 13) * 0.75488, 1.0)
+		var land := Vector2(seed * 700.0 - 20.0, 150.0 + fposmod(seed * 97.0 + i * 0.569, 1.0) * 222.0).floor()
+		if u < 0.62:
+			var up := (Vector2(34, -230) * (1.0 - u / 0.62)).floor()
+			for k in 2:
+				scene.draw_rect(Rect2(native_to_screen(land + up + Vector2(k, -k * 4.0 - 4.0)), Vector2(1, 4) * hub_scale()), Color(0.72, 0.80, 0.90, PLAIN + 0.55 - k * 0.18))
+		elif u < 0.72:
+			for x: float in [-1.0, 1.0]:
+				scene.draw_rect(Rect2(native_to_screen(land + Vector2(x, -1.0)), Vector2.ONE * hub_scale()), Color(0.72, 0.80, 0.90, PLAIN + 0.40))
 
 
 func _calm() -> bool:
@@ -818,8 +873,8 @@ func _ambience(entry: Dictionary) -> void:
 		_flag(0)
 	elif id == "伐木場" and level(id) == int(entry.levels) - 1:  # 滿級才有水車
 		_strip("hub_wheel", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186))
-		if Calendar.season(clock()) == 3:
-			_strip("hub_wheel_water", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186), false, WINTER_WATER)
+		if _winter() > 0.0:
+			_strip("hub_wheel_water", int(_beat() * 8.0) % 8, Vector2(90, 60), Vector2(530, 186), false, Color.WHITE.lerp(WINTER_WATER, _winter()))
 	for pot: Array in Life.CHIMNEYS.get(id, []):
 		var lv: int = 1 if id == "收容所" else level(id)
 		if lv >= pot[2] and lv <= pot[3]:
