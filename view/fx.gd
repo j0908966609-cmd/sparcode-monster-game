@@ -815,7 +815,10 @@ func age(delta: float, g: Game) -> void:
 	nums.resize(keep)
 	dust(sim, Sprites.back)
 	Floor.tick(self, delta)
-	if Sprites.on:
+	if Draw.Camp.seated():  # 扎營時冷卻停住, 集到一半的光球和蓄力姿勢不要卡著
+		charges.clear()
+		Cast.clear()
+	elif Sprites.on:
 		Charge.tick(self, sim, delta)
 		Cast.tick(sim, delta)
 	if bit_alive > 0:

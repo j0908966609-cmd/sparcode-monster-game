@@ -1529,27 +1529,6 @@ func option(row: HBoxContainer, id: String, chosen: bool, width: int, action: Ca
 	return b
 
 
-static var faces := {}  # 英雄 -> 頭像
-
-
-# 英雄的頭像: 戰場上那張圖的上半身放大 2 倍, 後面墊深色
-static func portrait(h: String) -> Texture2D:
-	if not Sprites.on or not Sprites.textures.has(Sprites.HEROES[h].sheet):
-		return null
-	if not faces.has(h):
-		var all: Image = Sprites.textures[Sprites.HEROES[h].sheet].get_image()
-		all.convert(Image.FORMAT_RGBA8)
-		var body := all.get_region(Rect2i(Vector2i.ZERO, Sprites.HEROES[h].frame))
-		var used := body.get_used_rect()
-		var from := Vector2i(used.get_center().x - 13, maxi(0, used.position.y - 2))
-		var out := Image.create(26, 26, false, Image.FORMAT_RGBA8)
-		out.fill(Color("2b2433"))
-		out.blend_rect(body, Rect2i(from, Vector2i(26, 26)), Vector2i.ZERO)
-		out.resize(52, 52, Image.INTERPOLATE_NEAREST)
-		faces[h] = ImageTexture.create_from_image(out)
-	return faces[h]
-
-
 # 清掉一排按鈕; 回傳選取框原本是不是在這一排 (是的話重建後要放回選中的那顆, 手把才不會跳走)
 func empty(row: HBoxContainer) -> bool:
 	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null

@@ -286,7 +286,7 @@ func _move_view(delta: float) -> void:
 	var push := 0.0
 	for device: int in _look:
 		push += _look[device]
-	if _mouse_x >= 0.0:
+	if _mouse_x >= 0.0 and panel_id == "":  # 在屋子裡鏡頭不要跟著滑鼠跑
 		var edge := _viewport_size().x * PAN_EDGE
 		push += clampf((_mouse_x - _viewport_size().x + edge) / edge, 0.0, 1.0) - clampf((edge - _mouse_x) / edge, 0.0, 1.0)
 	var to := _pan + clampf(push, -1.0, 1.0) * PAN_SPEED * delta
