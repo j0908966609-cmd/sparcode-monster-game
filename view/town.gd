@@ -37,7 +37,7 @@ const RUINS := {"market": Vector2(260, 230), "cottage3": Vector2(368, 170), "cot
 const TOWNSFOLK := ["國民", "遊民", "士兵"]
 const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比例都整塊看得到; 多出來的寬度全部在左邊 (凱昀 12/27: 採石場貼著螢幕最右邊, 左邊留給巨獸休息), 多出來的高度是天空
 const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200 格的底圖時寫 -200, 建築的座標不用動
-const REST_AT := Vector2(-101, 320)  # 巨獸休息的泥地 (左上角)
+const REST_AT := Vector2(-94, 320)  # 巨獸休息的泥地 (左上角)
 const BEAST_AT := Vector2(6, 370)  # 休息的巨獸腳底中間
 const PAN_SPEED := 90.0  # 鏡頭左右移動, 一秒幾格
 const PAN_EDGE := 0.06  # 滑鼠離邊多近 (畫面寬的幾成) 開始移
@@ -813,7 +813,6 @@ func paint() -> void:
 		_ruins()
 		if backdrop != null:
 			_sides(LAND_X, LAND_X + backdrop.get_width())
-			_beast()
 		for i in Life.COTTAGES.size():
 			if _lived_in(i):
 				_smoke(Life.COTTAGES[i], false, i)
@@ -852,6 +851,8 @@ func paint() -> void:
 		if art() and not shut(id):
 			_ambience(entry)
 		_walkers(folk, k + 1)
+	if backdrop != null:
+		_beast()  # 躺在城門前面: 背上的骨刺不能被城門蓋掉
 	for bird: Array in Life.birds(clock(), _calm(), reach()) if art() else []:
 		var cell: Vector2 = Life.BIRD_CELLS[bird[1]]
 		_strip(bird[1], bird[2], cell, (bird[0] - cell / 2.0).round(), bird[3])
