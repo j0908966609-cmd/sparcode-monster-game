@@ -20,7 +20,9 @@ const GLOW := preload(DIR + "glow.png")
 const PAPER := preload(DIR + "paper.png")
 const SEALS := preload(DIR + "seals.png")
 const BOSS := preload(DIR + "boss.png")
+const BOSS_HALO := preload(DIR + "boss_halo.png")
 const RING := preload(DIR + "ring.png")
+const HALO := preload(DIR + "halo.png")
 const WIND := preload("res://view/wind.gdshader")
 const HEROES := {"獵人": preload(DIR + "hunter.png"), "鬥士": preload(DIR + "warrior.png"), "術士": preload(DIR + "warlock.png"), "工兵": preload(DIR + "engineer.png")}
 const HIP := {"獵人": 46, "鬥士": 46, "術士": 40, "工兵": 46}  # 屁股在圖上的第幾格 (從左邊數), 要對到木頭上
@@ -30,7 +32,8 @@ const SHIFT := -24.0  # 地面的圖往左挪, 營火才在地圖紙左邊那塊
 const HEARTH := Vector2(160, 366)  # 火焰的底
 const SEAT := [Vector2(66, 346), Vector2(254, 346)]  # 左、右那位的屁股在哪裡、腳底多低
 const BEAST_AT := Vector2(-6, 44)
-const LAMPS := [Vector2(151, 147), Vector2(215, 136)]  # 燈籠在戰車圖上的位置
+const LAMPS := [Vector2(151, 147), Vector2(215, 137)]  # 燈籠在戰車圖上的位置 (擺到正中間時)
+const SWING := [-2, -1, 0, 1, 2, 1, 0, -1]  # 戰車每一格燈籠往右擺幾格 (和 make_camp_scene.py 的 breathe 一樣)
 const PAPER_AT := Vector2(306, 20)
 const ROLL := 34.0  # 上下兩根捲軸各多高
 const UNROLL := 0.55  # 地圖攤開、捲起來各幾秒
@@ -40,6 +43,7 @@ const KINDS := ["採集地", "森林", "山谷", "獵場", "遺跡"]  # seals.pn
 const TINTS := {"王國平原": Color("6f9a3a"), "黑潮沼澤": Color("7a58b0"), "灰燼荒原": Color("cf5426")}  # 圓章外圈: 哪張地圖
 const INK := Color("3a2213")
 const FADED := Color("8a6843")
+const SHEET := Color("f3cc97")  # 紙的顏色
 const RED := Color("a3241c")
 
 var g
@@ -49,6 +53,7 @@ var ways := {}  # plan 的每條路切成一點一點
 var drawn_for := []  # plan 是照哪一張路線圖排的
 var light := Control.new()
 var over := Control.new()
+var ink := Control.new()  # 地圖上的路和字: 跟著紙一起被下面那根捲軸蓋住
 
 
 func _init(game) -> void:
@@ -61,6 +66,12 @@ func _init(game) -> void:
 	windy(TREES, 236.0 / 400.0, 2.4)
 	windy(GRASS, 0.0, 1.0)
 	layer_of(func(c: Control) -> void: people(c))
+	var dusk := Control.new()
+	dusk.draw.connect(func() -> void: cold(dusk))
+	var mul := CanvasItemMaterial.new()
+	mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	dusk.material = mul
+	add_layer(dusk)
 	light.draw.connect(func() -> void: glow(light))
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -68,6 +79,10 @@ func _init(game) -> void:
 	add_layer(light)
 	over.draw.connect(func() -> void: front(over))
 	add_layer(over)
+	ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ink.clip_contents = true
+	ink.draw.connect(func() -> void: chart(ink))
+	add_child(ink)
 
 
 func add_layer(c: Control) -> void:
@@ -146,10 +161,20 @@ func sky(c: Control) -> void:
 	c.draw_texture(GROUND, Vector2(SHIFT, 0))
 
 
+# 火熄了: 地面、木頭、人都暗下來偏藍 (地面的圖本身畫了火光的顏色)
+func cold(c: Control) -> void:
+	if out() >= 0.0:
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color.WHITE.lerp(Color(0.4, 0.48, 0.72), clampf(out() / 0.35, 0.0, 1.0)))
+
+
+func breath() -> int:
+	return int(Camp.clock() / 0.42) % SWING.size()
+
+
 func people(c: Control) -> void:
 	var t := Camp.clock()
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * UNIT)
-	cell(c, BEAST, 4, [0, 1, 2, 2, 1, 0, 3, 3][int(t / 0.42) % 8], BEAST_AT)
+	cell(c, BEAST, 8, breath(), BEAST_AT)
 	for who in mini(g.sim.party(), 2):
 		if (g.sim.down if who == 0 else g.sim.mates[who - 1].down) > 0.0:
 			continue
@@ -163,7 +188,6 @@ func people(c: Control) -> void:
 		var size := Vector2(FIRE.get_width() / 8.0, FIRE.get_height())
 		cell(c, FIRE, 8, int(t * 10.0) % 8, HEARTH - Vector2(size.x / 2.0, size.y).floor())
 		embers(c, t)
-	smoke(c, t)
 
 
 static func cell(c: Control, tex: Texture2D, count: int, f: int, at: Vector2, flip := false) -> void:
@@ -185,15 +209,16 @@ static func embers(c: Control, t: float) -> void:
 # 煙: 平常淡淡幾縷; 火熄了冒一大團
 func smoke(c: Control, t: float) -> void:
 	var dead := out()
-	for i in 12 if dead >= 0.0 else 6:
-		var age := (dead - i * 0.09) / 1.3 if dead >= 0.0 else fmod(t / 4.2 + i / 6.0, 1.0)
+	for i in 20 if dead >= 0.0 else 8:
+		var age := (dead - i * 0.05) / 1.3 if dead >= 0.0 else fmod(t / 4.2 + i / 8.0, 1.0)
 		if age <= 0.0 or age >= 1.0:
 			continue
 		var at := HEARTH + Vector2(sin(i * 2.4 + age * 5.0) * (3.0 + age * 12.0), (-10.0 if dead >= 0.0 else -92.0) - age * 80.0)
-		var half := 2.0 + floorf(age * 5.0)
-		var a := (0.75 if dead >= 0.0 else 0.13) * (1.0 - age)
-		c.draw_rect(Rect2((at - Vector2(half, half - 1.0)).round(), Vector2(half * 2.0, half * 2.0 - 2.0)), Color(0.66, 0.63, 0.68, a))
-		c.draw_rect(Rect2((at - Vector2(half - 1.0, half)).round(), Vector2(half * 2.0 - 2.0, half * 2.0)), Color(0.66, 0.63, 0.68, a))
+		var half := 3.0 + floorf(age * 6.0)
+		var a := (0.42 if dead >= 0.0 else 0.17) * (1.0 - age)
+		for row in range(-int(half), int(half) + 1):  # 一團圓的, 一排一排畫
+			var w := floorf(sqrt((half + 0.5) * (half + 0.5) - row * row))
+			c.draw_rect(Rect2((at + Vector2(-w, row)).round(), Vector2(w * 2.0 + 1.0, 1)), Color(0.66, 0.63, 0.68, a))
 
 
 func glow(c: Control) -> void:
@@ -205,28 +230,30 @@ func glow(c: Control) -> void:
 			c.draw_texture_rect(GLOW, Rect2(HEARTH + Vector2(0, -24) - part[0] / 2.0, part[0]), false, Color(1.0, 0.48, 0.16, part[1] * w))
 	for i in LAMPS.size():
 		var a := 0.3 if g.settings.calm else 0.28 + 0.05 * sin(t * 3.1 + i * 2.0)
-		c.draw_texture_rect(GLOW, Rect2(BEAST_AT + LAMPS[i] - Vector2(30, 27), Vector2(60, 54)), false, Color(1.0, 0.62, 0.22, a))
+		c.draw_texture_rect(GLOW, Rect2(BEAST_AT + LAMPS[i] + Vector2(SWING[breath()], 0) - Vector2(30, 27), Vector2(60, 54)), false, Color(1.0, 0.62, 0.22, a))
 
 
 # ---- 地圖 ----
 
 func front(c: Control) -> void:
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * UNIT)
+	smoke(c, Camp.clock())  # 在熄火變暗的那層上面, 才看得到
 	for i in 7:  # 螢火蟲: 草地上慢慢飄, 亮一下暗一下
 		var t := Camp.clock() * 0.35 + i * 7.3
 		var at := Vector2(20.0 + i * 41.0 + sin(t * 1.3) * 16.0, 268.0 + sin(t * 1.9 + i) * 26.0)
 		var a := 0.6 if g.settings.calm else maxf(0.0, sin(t * 3.1 + i * 2.0))
 		c.draw_rect(Rect2(at.round(), Vector2.ONE), Color(0.86, 1.0, 0.5, a))
 	var open := spread()
+	ink.visible = open > 0.0
 	if open <= 0.0:
 		return
 	var size := PAPER.get_size()
 	var y := roundf(lerpf(ROLL, size.y - ROLL, open))  # 下面那根捲軸現在在哪裡
+	ink.position = PAPER_AT * UNIT
+	ink.size = Vector2(size.x, y) * UNIT
 	c.draw_rect(Rect2(PAPER_AT + Vector2(10, 6), Vector2(size.x - 14.0, y + ROLL - 4.0)), Color(0, 0, 0, 0.35))
 	c.draw_texture_rect_region(PAPER, Rect2(PAPER_AT, Vector2(size.x, y)), Rect2(0, 0, size.x, y))
 	c.draw_texture_rect_region(PAPER, Rect2(PAPER_AT + Vector2(0, y), Vector2(size.x, ROLL)), Rect2(0, size.y - ROLL, size.x, ROLL))
-	if open >= 0.999:
-		chart(c, clampf((Camp.clock() - opened - UNROLL) / 0.3, 0.0, 1.0))
 
 
 # 站的中心在畫面上的哪裡
@@ -245,7 +272,7 @@ func layout() -> void:
 		ways[k] = RouteMap.walk(plan.roads[k], 1.0)
 
 
-func chart(c: Control, ink: float) -> void:
+func chart(c: Control) -> void:
 	layout()
 	var sim: Sim = g.sim
 	var r: Array = sim.route
@@ -256,7 +283,7 @@ func chart(c: Control, ink: float) -> void:
 		if ahead.has(i):
 			for n: int in r[i].next:
 				ahead[n] = true
-	c.draw_set_transform(PAPER_AT * UNIT, 0.0, Vector2.ONE * UNIT)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * UNIT)
 	for k: Array in ways:
 		var done: bool = sim.trail.has(k[0]) and sim.trail.has(k[1])
 		var live: bool = k[0] == sim.node and sim.fork.has(k[1])
@@ -267,72 +294,114 @@ func chart(c: Control, ink: float) -> void:
 		for j in line.size():
 			if done or posmod(j - slide, 8) < 5:
 				var wide := 2.0
-				c.draw_rect(Rect2((line[j] - Vector2.ONE * wide / 2.0).round(), Vector2.ONE * wide), Color(color, color.a * ink))
+				c.draw_rect(Rect2((line[j] - Vector2.ONE * wide / 2.0).round(), Vector2.ONE * wide), color)
 	for i in r.size():
 		var n: Dictionary = r[i]
 		var p: Vector2 = plan.at[i]
 		var here: bool = i == sim.node
 		var open: bool = sim.fork.has(i)
-		var a := ink * (1.0 if here or open or ahead.has(i) or sim.trail.has(i) else 0.4)
+		var a := 1.0 if here or open or ahead.has(i) or sim.trail.has(i) else 0.4
 		if open and i != focus and not g.settings.calm:  # 可以選的站輕輕上下跳, 一眼看得到
 			p.y -= roundf(maxf(0.0, sin(t * 4.0 - sim.fork.find(i) * 1.1)) * 2.0)
 		if n.kind == D.ROUTE_BOSS:
 			if i == focus:
-				c.draw_texture_rect(BOSS, Rect2(p - BOSS.get_size() / 2.0 - Vector2(2, 2), BOSS.get_size() + Vector2(4, 4)), false, Color(1.0, 0.75, 0.3, a))
+				c.draw_texture(BOSS_HALO, (p - BOSS_HALO.get_size() / 2.0).round())
 			c.draw_texture(BOSS, (p - BOSS.get_size() / 2.0).round(), Color(1, 1, 1, a))
 			continue
 		if i == focus:
-			c.draw_texture_rect(RING, Rect2((p - Vector2(28, 28)).round(), Vector2(56, 56)), false, Color(RED, a))
+			c.draw_texture(HALO, (p - Vector2(27, 27)).round())
 		var tint: Color = TINTS.get(n.map, FADED)
-		c.draw_texture(RING, (p - Vector2(26, 26)).round(), Color(tint if open or here else tint.lerp(Color("d8b98a"), 0.45), a))
-		c.draw_texture_rect_region(SEALS, Rect2((p - Vector2(21, 21)).round(), Vector2(42, 42)), Rect2(KINDS.find(n.kind) * 42.0, 0, 42, 42), Color(1, 1, 1, a))
-		if here:
-			pin(c, p + Vector2(0, -20.0 - (0.0 if g.settings.calm else roundf(absf(sin(t * 2.6)) * 4.0))), ink)
-	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	words(c, ink, focus)
+		if a < 1.0:  # 走不到的: 底下先墊紙色, 不要透出山和樹
+			c.draw_circle(p, 20.0, SHEET)
+		c.draw_texture(RING, (p - Vector2(22, 22)).round(), Color(tint if open or here else tint.lerp(Color("d8b98a"), 0.45), a))
+		c.draw_texture_rect_region(SEALS, Rect2((p - Vector2(18, 18)).round(), Vector2(36, 36)), Rect2(KINDS.find(n.kind) * 36.0, 0, 36, 36), Color(1, 1, 1, a))
+	words(c, focus)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * UNIT)
+	pin(c, plan.at[sim.node] + Vector2(0, -17.0 - (0.0 if g.settings.calm else roundf(absf(sin(t * 2.6)) * 4.0))))
 
 
 # 「現在在這裡」的紅圖釘 (尖端在 p)
-static func pin(c: Control, p: Vector2, a: float) -> void:
+static func pin(c: Control, p: Vector2) -> void:
 	p = p.round()
 	for part: Array in [[Rect2(-1, -5, 3, 6), INK], [Rect2(-5, -15, 11, 9), INK], [Rect2(-4, -16, 9, 11), INK], [Rect2(0, -5, 1, 5), Color("d9c8a8")], [Rect2(-4, -14, 9, 7), RED], [Rect2(-3, -15, 7, 9), RED], [Rect2(-2, -14, 3, 2), Color("e88a70")]]:
-		c.draw_rect(Rect2(p + part[0].position, part[0].size), Color(part[1], a))
+		c.draw_rect(Rect2(p + part[0].position, part[0].size), part[1])
 
 
-func words(c: Control, ink: float, focus: int) -> void:
+# 可以選的站 (sim.fork 的第幾個) 的名字紙條放哪裡 (畫面座標): 下、上、右、左挑一個最不擋到圖釘、別的站、別的紙條和路的
+func tags() -> Array:
+	layout()
 	var sim: Sim = g.sim
-	var left := (PAPER_AT.x + 26.0) * UNIT
-	var wide := (PAPER.get_width() - 52.0) * UNIT
-	var top := PAPER_AT.y * UNIT
-	UI.label(c, Vector2(left, top + 106.0), "第 %d 天・選下一站" % sim.day, UI.TEXT, Color(INK, ink), HORIZONTAL_ALIGNMENT_CENTER, wide)
-	for i in sim.fork.size():  # 可以選的站: 底下一張小紙條寫數字鍵和名字
+	var out := []
+	for i in sim.fork.size():
 		var s: int = sim.fork[i]
-		var name := TranslationServer.translate(name_of(sim.route[s]))
-		var tag := "%d %s" % [i + 1, name]
-		var w := UI.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 14.0
-		var p := at(s) + Vector2(0, 66 if sim.route[s].kind == D.ROUTE_BOSS else 46)
-		var box := Rect2((p - Vector2(w / 2.0, 4)).round(), Vector2(roundf(w), 24))
-		c.draw_rect(box.grow(2), Color(RED if s == focus else INK, ink))
-		c.draw_rect(box, Color(Color("fff0cf") if s == focus else Color("f3d9a6"), ink))
-		c.draw_string(UI.font(), box.position + Vector2(7, 18), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL, Color(RED if s == focus else INK, ink))
-	var y := top + 576.0
+		var w := roundf(wide(tag(i)) + 14.0)
+		var reach := 62.0 if sim.route[s].kind == D.ROUTE_BOSS else 46.0
+		var p := at(s)
+		var best := Rect2()
+		var least := INF
+		for off: Vector2 in [Vector2(-w / 2.0, reach), Vector2(-w / 2.0, -reach - 24.0), Vector2(reach + 2.0, -12), Vector2(-reach - 2.0 - w, -12)]:
+			var box := Rect2((p + off).round(), Vector2(w, 24))
+			var room := box.grow(4.0)
+			var bad := 0.0 if Rect2(PAPER_AT * UNIT, PAPER.get_size() * UNIT).grow_individual(-34, -112, -34, -80).encloses(box) else 500.0
+			bad += room.intersection(Rect2(at(sim.node) + Vector2(-16, -76), Vector2(32, 44))).get_area()
+			for k in sim.route.size():
+				if k != s:
+					bad += 2.0 * room.intersection(Rect2(at(k) - Vector2(42, 42), Vector2(84, 84))).get_area()
+			for other: Rect2 in out:
+				bad += 4.0 * room.intersection(other).get_area()
+			for k: Array in ways:
+				if k[0] == sim.node or k[1] == s:
+					for q: Vector2 in ways[k]:
+						bad += 6.0 if room.has_point((PAPER_AT + q) * UNIT) else 0.0
+			if bad < least:
+				least = bad
+				best = box
+		out.append(best)
+	return out
+
+
+func tag(i: int) -> String:
+	return "%d %s" % [i + 1, TranslationServer.translate(name_of(g.sim.route[g.sim.fork[i]]))]
+
+
+static func wide(s: String) -> float:
+	return UI.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x
+
+
+func words(c: Control, focus: int) -> void:
+	var sim: Sim = g.sim
+	c.draw_set_transform(-PAPER_AT * UNIT, 0.0, Vector2.ONE)
+	var left := (PAPER_AT.x + 26.0) * UNIT
+	var span := (PAPER.get_width() - 52.0) * UNIT
+	var top := PAPER_AT.y * UNIT
+	UI.label(c, Vector2(left, top + 106.0), "第 %d 天・選下一站" % sim.day, UI.TEXT, INK, HORIZONTAL_ALIGNMENT_CENTER, span)
+	var boxes := tags()
+	for i in boxes.size():
+		var on: bool = sim.fork[i] == focus
+		c.draw_rect(boxes[i].grow(2), RED if on else INK)
+		c.draw_rect(boxes[i], Color("fff0cf") if on else Color("f3d9a6"))
+		c.draw_string(UI.font(), boxes[i].position + Vector2(7, 18), tag(i), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL, RED if on else INK)
 	if focus < 0:
-		UI.label(c, Vector2(left, y + 18.0), "按數字鍵，或點地圖上的站", UI.SMALL, Color(INK, ink), HORIZONTAL_ALIGNMENT_CENTER, wide)
+		UI.label(c, Vector2(left, top + 602.0), "按數字鍵，或點地圖上的站", UI.SMALL, INK, HORIZONTAL_ALIGNMENT_CENTER, span)
 	else:
 		var n: Dictionary = sim.route[focus]
 		var lines: Array = ["打倒牠就過關"] if n.kind == D.ROUTE_BOSS else [D.ROUTE_KINDS[n.kind].note]
 		if n.map != D.MAP:  # 王國平原的說明是「原本的地圖」, 選路時沒有用
 			lines.append(D.MAPS[n.map].note)
-		for line: String in lines:
-			c.draw_multiline_string(UI.font(), Vector2(left, y), TranslationServer.translate(line), HORIZONTAL_ALIGNMENT_CENTER, wide, UI.SMALL, 2, Color(INK, ink))
-			y += 40.0 if UI.font().get_string_size(TranslationServer.translate(line), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x > wide else 22.0
-	var maps := TINTS.keys().filter(func(m: String) -> bool: return sim.route.any(func(n: Dictionary) -> bool: return n.map == m))
+		var y := top + 612.0  # 從最下面一行往上排
+		for k in range(lines.size() - 1, -1, -1):
+			var line := TranslationServer.translate(lines[k])
+			y -= 20.0 if wide(line) > span else 0.0
+			c.draw_multiline_string(UI.font(), Vector2(left, y), line, HORIZONTAL_ALIGNMENT_CENTER, span, UI.SMALL, 2, INK)
+			y -= 20.0
 	var x := left + 4.0
-	for m: String in maps:  # 外圈的顏色是哪張地圖
-		c.draw_rect(Rect2(x, top + 628.0, 12, 12), Color(INK, ink))
-		c.draw_rect(Rect2(x + 2, top + 630.0, 8, 8), Color(TINTS[m], ink))
-		UI.label(c, Vector2(x + 18.0, top + 640.0), m, UI.SMALL, Color(INK, ink))
-		x += UI.font().get_string_size(TranslationServer.translate(m), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 40.0
+	for m: String in TINTS:  # 外圈的顏色是哪張地圖
+		if not sim.route.any(func(n: Dictionary) -> bool: return n.map == m):
+			continue
+		c.draw_rect(Rect2(x, top + 628.0, 12, 12), INK)
+		c.draw_rect(Rect2(x + 2, top + 630.0, 8, 8), TINTS[m])
+		UI.label(c, Vector2(x + 18.0, top + 640.0), m, UI.SMALL, INK)
+		x += wide(TranslationServer.translate(m)) + 40.0
 
 
 func name_of(n: Dictionary) -> String:

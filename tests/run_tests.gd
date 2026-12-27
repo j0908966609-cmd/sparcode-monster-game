@@ -5970,7 +5970,6 @@ func route_kind_tests() -> void:
 	check(fresh().here().is_empty(), "沒走路線: 沒有種類, 都照平常")
 
 
-# 遠征路線 (D-050 提議中): 每張路線圖都走得通, 同一個種子每次一樣
 # D-083 提議中: 紙地圖的排法 (view/route_map.gd)
 func route_map_tests() -> void:
 	var Map := preload("res://view/route_map.gd")
@@ -5996,6 +5995,7 @@ func route_map_tests() -> void:
 	check(Map.plan(r).at == Map.plan(r).at, "紙地圖: 同一張路線圖每次排出來一樣")
 
 
+# 遠征路線 (D-050 提議中): 每張路線圖都走得通, 同一個種子每次一樣
 func route_tests() -> void:
 	var all_maps := D.MAPS.keys()
 	var ok_shape := true
@@ -6035,7 +6035,13 @@ func route_tests() -> void:
 						ok_cross = ok_cross and r[a].slot <= r[b].slot
 		ok_reach = ok_reach and into.size() == r.size() - 1  # 起點以外每個節點都有路進來
 		ok_shape = ok_shape and r[boss].layer == D.ROUTE_LAYERS
-		ok_uneven = ok_uneven and ways.size() > 1
+		var same := true  # 左右翻過來是不是一樣
+		for layer in D.ROUTE_LAYERS - 1:
+			var row := r.filter(func(n: Dictionary) -> bool: return n.layer == layer).map(func(n: Dictionary) -> int: return n.next.size())
+			var flip := row.duplicate()
+			flip.reverse()
+			same = same and row == flip
+		ok_uneven = ok_uneven and ways.size() > 1 and not same
 		shapes[str(r.map(func(n: Dictionary) -> Array: return n.next))] = true
 	check(ok_shape, "路線圖: 起點是王國平原的採集地, 最後是頭目, 每一步都往下一層, 只用開放的地圖")
 	check(ok_reach, "路線圖: 每個節點都走得到, 也都走得到頭目")

@@ -833,9 +833,17 @@ func show_parts() -> void:
 	show_page("parts")
 
 
-# 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是頭目), 下面一條路一顆按鈕, 寫著那一站有什麼
+# 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 在紙地圖上點下一站
 const ROUTE_NOTE := "每晚守完選下一站：森林木頭多，山谷石頭多，獵場經驗多，遺跡有人等著救。最後一晚打頭目"
 var route_focus := -1  # 選取框在哪個節點的按鈕上 (view/camp_scene.gd 把那一條路畫亮)
+
+
+# 地圖上的一站: 只有圓章和它的名字紙條點得到, 不會蓋到旁邊的站
+class Stop extends Button:
+	var tag := Rect2()
+
+	func _has_point(p: Vector2) -> bool:
+		return p.distance_to(size / 2.0) <= size.x / 2.0 or tag.has_point(p)
 
 
 # 選路: 畫面是 view/camp_scene.gd 畫的, 這一頁只有蓋在各站上面的透明按鈕
@@ -845,14 +853,15 @@ func show_route() -> void:
 		p.remove_child(c)
 		c.queue_free()
 	var sim: Sim = g.sim
-	var half := Vector2(50, 50)
+	var half := Vector2(46, 46)
+	var tags: Array = g.camp_scene.tags()
 	for i in sim.fork.size():
-		var b := Button.new()
-		b.set_meta("route", i)
+		var b := Stop.new()
 		for look in ["normal", "hover", "pressed", "focus", "disabled"]:
 			b.add_theme_stylebox_override(look, StyleBoxEmpty.new())
 		b.position = g.camp_scene.at(sim.fork[i]) - half
-		b.size = half * 2.0 + Vector2(0, 24)  # 底下的名字也點得到
+		b.size = half * 2.0
+		b.tag = Rect2(tags[i].position - b.position, tags[i].size)
 		b.pressed.connect(func() -> void: g.take_route(i))
 		b.focus_entered.connect(func() -> void: route_focus = sim.fork[i])
 		b.mouse_entered.connect(b.grab_focus)

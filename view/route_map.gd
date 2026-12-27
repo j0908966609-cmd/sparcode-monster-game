@@ -3,14 +3,14 @@ extends RefCounted
 # 座標是紙上的格子 (一格畫在畫面上是 2 個單位)。從左下走到右上; 站和路都故意排得不整齊, 同一張路線圖每次排出來一樣
 
 const D := preload("res://data.gd")
-const FIELD := Rect2(54, 86, 214, 152)  # 站的中心可以放的範圍
-const START := Vector2(56, 236)
+const FIELD := Rect2(54, 84, 214, 160)  # 站的中心可以放的範圍
+const START := Vector2(56, 240)
 const BOSS := Vector2(262, 96)
 const WIDE: Array[float] = [0.0, 58.0, 86.0, 70.0]  # 每一層往兩邊散多開 (一半)
-const ROOM := 46.0  # 兩站的中心至少離多遠
+const ROOM := 50.0  # 兩站的中心至少離多遠
 const LINKED := 62.0  # 有路相連的兩站至少離多遠 (中間要看得到路)
-const LANE := 27.0  # 路離別的站至少多遠
-const BADGE := 19.0  # 圓章的半徑
+const LANE := 26.0  # 路離別的站至少多遠
+const BADGE := 21.0  # 圓章的半徑
 const DOTS := 16  # 一條路切成幾段來檢查
 
 
@@ -26,10 +26,10 @@ static func plan(route: Array) -> Dictionary:
 		if made.bad < least:
 			least = made.bad
 			best = made
-		if least <= 0.0:
+		if least <= i * 0.3:  # 越試越不挑 (擠一點可以, 交叉一次算 40 不行), 不然偶爾會卡一下
 			break
 	for k: Array in best.roads:
-		best.roads[k] = trim(best.roads[k], best.at[k[0]], best.at[k[1]], 31.0 if k[1] == route.size() - 1 else BADGE + 3.0)
+		best.roads[k] = trim(best.roads[k], best.at[k[0]], best.at[k[1]], 31.0 if k[1] == route.size() - 1 else BADGE + 2.0)
 	return best
 
 
@@ -131,7 +131,7 @@ static func box(line: PackedVector2Array) -> Rect2:
 static func trim(line: PackedVector2Array, a: Vector2, b: Vector2, end: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for p in walk(line, 2.0):
-		if p.distance_to(a) > BADGE + 3.0 and p.distance_to(b) > end:
+		if p.distance_to(a) > BADGE + 2.0 and p.distance_to(b) > end:
 			out.append(p)
 	return out
 

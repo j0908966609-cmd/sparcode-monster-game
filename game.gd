@@ -196,6 +196,8 @@ func _ready() -> void:
 
 
 func enter_town() -> void:
+	Camp.stage = ""  # 扎營到一半暫停、放棄這局: 不清掉的話城鎮的按鍵會被當成「跳過扎營」
+	Camp.sat = false
 	started = false
 	main_menu.visible = false
 	town.open()
@@ -867,7 +869,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif main_menu.current == "route":  # 一定要選一條才能繼續, Esc 不關
 			if code >= KEY_1 and code < KEY_1 + sim.fork.size():
 				take_route(code - KEY_1)
-			elif code in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D, KEY_ENTER, KEY_KP_ENTER]:
+			elif code in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_A, KEY_D, KEY_W, KEY_S, KEY_ENTER, KEY_KP_ENTER]:
 				pad_focus()
 		elif code == KEY_ESCAPE:
 			main_menu.back()

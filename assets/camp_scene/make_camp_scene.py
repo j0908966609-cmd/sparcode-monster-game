@@ -51,6 +51,24 @@ def settle(done, limit=70):
     return out
 
 
+def breathe(img):
+    """戰車的呼吸: Codex 那四格的毛每格都重畫, 播起來會閃, 所以只用第一格, 肚子以上整排往上抬 0～3 格; 燈籠照鏈子左右擺"""
+    ys, xs = np.nonzero(img[:, :, 3])
+    top, left = ys.min(), xs.min()
+    out = []
+    for lift, swing in ((0, -2), (1, -1), (2, 0), (3, 1), (3, 2), (2, 1), (1, 0), (0, -1)):
+        f = img.copy()
+        for x0, x1, y0, y1 in ((139, 164, 112, 158), (203, 228, 104, 147)):  # 兩盞燈: 越下面擺越多
+            for y in range(y0, y1):
+                move = round(swing * (y - y0) / (y1 - y0))
+                row = img[top + y, left + x0:left + x1].copy()
+                f[top + y, left + x0:left + x1] = row[np.clip(np.arange(x1 - x0) - move, 0, x1 - x0 - 1)]
+        rows = np.arange(img.shape[0])
+        up = np.round(lift * np.clip((top + 165 - rows) / 65, 0, 1)).astype(int)
+        out.append(f[np.clip(rows + up, 0, img.shape[0] - 1)])
+    return out
+
+
 def strip(name, done):
     alpha = np.any([f[:, :, 3] > 0 for f in done], 0)
     ys, xs = np.nonzero(alpha.any(1))[0], np.nonzero(alpha.any(0))[0]
@@ -108,7 +126,7 @@ def main():
     paper = Image.open(SRC / "paper.png")
     paper = paper.crop(paper.getchannel("A").point(lambda v: 255 * (v > 127)).getbbox())
     save(Image.fromarray(shrink(paper, (round(paper.width * PAPER / paper.height), PAPER))), "paper")
-    strip("beast", settle(frames("beast", 2, 2, 0.435)))
+    strip("beast", breathe(frames("beast", 2, 2, 0.435)[0]))
     strip("fire", frames("fire", 4, 2, 0.235))
     for h in ("warrior", "hunter", "warlock", "engineer"):
         strip(h, settle(frames(h, 2, 2, 0.26)))
@@ -116,19 +134,25 @@ def main():
     seals = {"start": (972, 766), "forest": (1112, 386), "valley": (1461, 647), "hunt": (1529, 431), "ruins": (1309, 532)}
     out = []
     for at in seals.values():  # 圓章: 圓形剪下來, 裡面留著紙
-        s = np.asarray(Image.fromarray(shrink(full.crop((at[0] - 57, at[1] - 57, at[0] + 57, at[1] + 57)), (42, 42)))).copy()
-        y, x = np.mgrid[:42, :42]
-        s[np.hypot(x - 20.5, y - 20.5) > 20.8] = 0
+        s = np.asarray(Image.fromarray(shrink(full.crop((at[0] - 57, at[1] - 57, at[0] + 57, at[1] + 57)), (36, 36)))).copy()
+        y, x = np.mgrid[:36, :36]
+        s[np.hypot(x - 17.5, y - 17.5) > 17.8] = 0
         out.append(s)
     skull = shrink(full.crop((1420, 130, 1556, 286)), (52, 60))
     red = (skull[:, :, 0].astype(int) - skull[:, :, 1] > 45) & (skull[:, :, 0] < 150)
     skull[~red] = 0
     save(Image.fromarray(np.concatenate(out, 1)), "seals")
-    y, x = np.mgrid[:52, :52]
-    far = np.hypot(x - 25.5, y - 25.5)
-    ring = np.zeros((52, 52, 4), "uint8")  # 圓章外圈, 遊戲裡染成地圖的顏色
-    ring[(far > 20.5) & (far < 24.6)] = 255
+    y, x = np.mgrid[:44, :44]
+    far = np.hypot(x - 21.5, y - 21.5)
+    ring = np.zeros((44, 44, 4), "uint8")  # 圓章外圈, 遊戲裡染成地圖的顏色
+    ring[(far > 17.5) & (far < 21.3)] = 255
     save(Image.fromarray(ring), "ring")
+    y, x = np.mgrid[:54, :54]
+    far = np.hypot(x - 26.5, y - 26.5)
+    halo = np.zeros((54, 54, 4), "uint8")  # 選到的站: 隔一圈紙白, 外面紅框
+    for color, wide in (((58, 34, 19), 26.4), ((196, 40, 28), 25.4), ((255, 240, 207), 22.9)):
+        halo[far < wide] = (*color, 255)
+    save(Image.fromarray(halo), "halo")
     y, x = np.mgrid[:240, :240]
     far = np.hypot(x - 119.5, (y - 119.5) * 1.35) / 120
     glow = np.zeros((240, 240, 4), "uint8")  # 火光: 一圈一圈的, 不是漸層
@@ -136,6 +160,18 @@ def main():
     glow[:, :, 3] = np.floor(np.clip(1 - far, 0, 1) * 8 + ((x + y) % 2) * 0.4) / 8 * 255 * (far < 1)
     save(Image.fromarray(glow), "glow")
     save(Image.fromarray(skull), "boss")
+    solid = np.pad(skull[:, :, 3] > 0, 4)
+    for eye in range(solid.shape[0]):  # 眼眶、鼻孔也算在裡面: 外框只描最外圈
+        on = np.nonzero(solid[eye])[0]
+        if len(on):
+            solid[eye, on[0]:on[-1] + 1] = True
+    halo = np.zeros((*solid.shape, 4), "uint8")
+    for color, size in (((58, 34, 19), 3), ((255, 207, 74), 2)):
+        wide = solid.copy()
+        for _ in range(size):
+            wide = wide | np.roll(wide, 1, 0) | np.roll(wide, -1, 0) | np.roll(wide, 1, 1) | np.roll(wide, -1, 1)
+        halo[wide] = (*color, 255)
+    save(Image.fromarray(halo), "boss_halo")
 
 
 main()
