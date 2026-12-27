@@ -1,0 +1,25 @@
+{
+  "name": "ui_slot_gold",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-3a7cdf99-a443-41fc-8f22-3e08be9f52c5.png",
+  "prompt": "Recolor the exact same reference inventory socket into selected/evolution state. Keep exact same square opaque silhouette, centered canvas, dark plum-black center and same tiny rivet positions. Change the thin rim to a warm polished gold-bronze rim, not vivid yellow, and add one tiny sharp pale-gold corner glint inside the top right six-by-six-pixel corner zone when turned into a 24x24 sprite. Do not add any pixels outside the original shape or move any edge. Pure magenta outside, no text.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "source/ui_slot.png",
+      "sha256": "a9f458e0709e7d172f3d378f83f20ea3db56d3fc4e04f86400831a076f0abc4e"
+    }
+  ],
+  "source_sha256": "7a097bd6a5697998a77b14effc4bdc8a0b77517f0d4920f2ea5b220ba1210b9b",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    24,
+    24
+  ],
+  "use": "可以進化的武器格、選到的格子",
+  "previous_attempt": "attempts/first/ui_slot_gold.json"
+}

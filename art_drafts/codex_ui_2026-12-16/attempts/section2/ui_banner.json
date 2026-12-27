@@ -1,0 +1,24 @@
+{
+  "name": "ui_banner",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-997f59ec-7bb7-4a8e-99bf-f36b4d815b31.png",
+  "prompt": "Flat front-facing game interface element, no perspective, perfectly straight horizontal and vertical edges, symmetrical left and right. A long horizontal cloth banner ribbon in deep dark purple with a frayed bronze trim along the top and bottom and folded swallow-tail ends at the left and right, the middle completely plain so text can be written on it. Material theme shared by every interface image: dark aged oak wood and blackened iron, bronze corner rivets, a thin warm bronze inner line, a dark plum-black inner area (#1a1420) that is completely plain and flat. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 192×32 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nTransform the attached accepted UI art into the specified companion element. Use the source only for material, palette, light, shape language. Replace the metal square with one long HORIZONTAL night-event cloth ribbon. Opaque visible bounding box exactly 6:1, pure magenta fills generous padding above and below. Plain single deep-plum front face, thin matte bronze trim, on each end a small simple symmetrical folded swallowtail (the entire front face stays straight). Keep 65% of width as uncluttered quiet flat solid plum area to receive text in game. Crisp strong contours, restrained dusk gold. No lettering, stars, icons, effects, furniture, background or shadows. This is a native game sprite, not a UI mockup. Solid pure flat RGB magenta #FF00FF on all unpainted areas; no words, no scene, no checkerboard.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "source/ui_panel.png",
+      "sha256": "466692b57a8796b6dcbe8f543dfb4357686b52256c2103aa15af4a9b36d4050c"
+    }
+  ],
+  "source_sha256": "e7abd2eb918359417457600799177e5969c4ecdd548177886d01143f4258378d",
+  "source_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    192,
+    32
+  ],
+  "use": "「第 1 晚」「包圍！」這類大字的底"
+}

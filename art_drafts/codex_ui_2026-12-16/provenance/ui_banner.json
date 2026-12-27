@@ -1,0 +1,20 @@
+{
+  "name": "ui_banner",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-4c99bbec-4de2-4335-bf2d-036148494b50.png",
+  "prompt": "A single original 2D dark-fantasy game UI sprite, an empty DEEP PURPLE CLOTH RIBBON for a night alert. No rigid panel elements. The opaque silhouette is VERY wide and thin, exactly 6:1, fully contained with big pure magenta top and bottom margin on a landscape canvas. The very large flat unpatterned central face is desaturated plum violet, lighter than black with three flat purple folds restricted to the sides. Left and right ends fold back behind the central strip and end in dark purple swallowtail notches. Thin dusty bronze stitched bands follow the cloth's top and bottom edges, not rigid bars. Overall strong clean cloth silhouette with soft angular folds and crisp dark-brown outline. No rivets, metal corner plates, boards, pillars, plates, studs, buckles, letters, symbols, glow, shadows or other elements. Keep at least 72% of the middle width as unobstructed completely blank flat plum (#38263e) for game text. High-resolution master for reduction to 192×32, clean bold pixel-game shape language and dusk colors lit upper left. All outside background, including swallowtail cutouts, is solid pure #FF00FF magenta.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [],
+  "source_sha256": "16989f92e50e86c0cb683c5c299cb4e6909308610fa3b02dc6ae50661f72ca90",
+  "source_size": [
+    2172,
+    724
+  ],
+  "target_size": [
+    192,
+    32
+  ],
+  "use": "「第 1 晚」「包圍！」這類大字的底",
+  "previous_attempt": "attempts/section2/ui_banner.json"
+}

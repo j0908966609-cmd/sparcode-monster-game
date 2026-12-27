@@ -1,0 +1,19 @@
+{
+  "name": "icon_gem",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-d434481f-14c6-4687-8054-d177a43eb65b.png",
+  "prompt": "A single small game interface icon: a small blue faceted crystal shard, centered, bold simple silhouette with a dark brown outline, front view. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 16×16 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nA saturated blue faceted shard angled slightly clockwise, bold three large planar facets and a crisp dark rim. Distinct from green seed, no small disconnected sparkles. Production pixel UI icon. Draw one compact isolated object large in the square canvas with 9% clearance. Dark bold clean 2D contour, three flat shades max, every essential stroke at least 1/8 of overall shape width at working scale. It will be reduced to 16×16 using a box filter and a muted earth-tone palette. Solid pure flat RGB magenta #FF00FF on all unpainted areas; no words, no scene, no checkerboard.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [],
+  "source_sha256": "4c67ef8e9a899e27caeb9eb28d9243ab8791ad265af1cfc08e8fa1c78563dd4c",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    16,
+    16
+  ],
+  "use": "經驗條旁邊、升級"
+}
