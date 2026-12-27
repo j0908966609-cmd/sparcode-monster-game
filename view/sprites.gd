@@ -353,7 +353,7 @@ const SHEETS := {
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
 # Lv1～Lv5 戰車圖左上角離巨獸位置多遠: make_voxel.py 印的「平面圖左上角」乘 2, 再往下 Actor.GROUND。車頭都對到同一處, 小車往後短
-const WAGON_LV_AT: Array[Vector2] = [Vector2(78, -100), Vector2(14, -102), Vector2(-46, -104), Vector2(-114, -106), Vector2(-206, -108)]
+const WAGON_LV_AT: Array[Vector2] = [Vector2(76, -104), Vector2(12, -106), Vector2(-48, -108), Vector2(-116, -110), Vector2(-208, -112)]
 const WAGON_LV_SCALE := 2.0
 
 const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48

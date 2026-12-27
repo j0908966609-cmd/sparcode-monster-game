@@ -200,7 +200,7 @@ var cam := Camera3D.new()
 var body: Part
 var beast: Part
 var wheels: Array[Part] = []
-const TAIL_FOOT := {"磁鐵貨箱": -18.0, "寒霧箱": 21.0}  # 箱子最前面在哪 (方塊, assets/voxel/gear.py)
+const TAIL_FOOT := {"磁鐵貨箱": -18.0, "寒霧箱": 21.0}  # 箱子最前面在哪 (方塊, assets/voxel/blend/things.py)
 var gear := {}  # 車廂件的名字 -> Part
 var corner := Vector2.ZERO  # 小畫面左上角在世界的哪裡
 var bob := 0.0  # 車身現在往上顛多少 (世界單位; 塔、人跟著動)

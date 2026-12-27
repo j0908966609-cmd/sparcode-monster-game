@@ -4,7 +4,8 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
-from make_voxel import HERE, PAL, hx, deck_steps
+import pix
+from make_voxel import HERE, PAL, PHOTOS, hx, deck_steps
 from beasts import Beast, knee
 from glb import skin
 K = .112  # 圖 (縮成 2000 寬) 一個像素是幾個方塊
@@ -75,4 +76,4 @@ def stag(pose):
         s = 1.2 * np.sin(m.ph * 2 + late) if m.walk else 0; ly = max(ly + nod * .4, 13 + m.down); lx += s; m.tube((lx - s, ly + 14, lz - 3), (lx, ly + 5, lz), .9, .9, hx('8f8c80'))
         box = lambda a, b, r: (np.abs(m.x - lx) <= r) & (np.abs(m.z - lz) <= r) & (G[..., None] + m.down >= ly + a) & (G[..., None] + m.down <= ly + b)
         m.put(box(-6, 4, 3.6), hx('48352e')); m.shine(box(-4, 2, 3.6) & ((np.abs(m.x - lx) < 2.4) | (np.abs(m.z - lz) < 2.4)), hx('f7b45a')); m.shine(box(-3, 0, 3.7) & (np.abs(m.x - lx) < 1.4), hx('ffe9a8')); m.put(box(4, 5, 4.6) | box(6, 7, 2.6) | box(-7, -6, 4.4), hx('5f6062'))
-    deck_steps(m, m.down, (9, 58, 12)); return m
+    deck_steps(m, m.down, (9, 58, 12)); d = pix.load(f'{PHOTOS}/platform_0.npz'); m.over = pix.pixels(d), [int(v) for v in d['frame']], m.down; return m
