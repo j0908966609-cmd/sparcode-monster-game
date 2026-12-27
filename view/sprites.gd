@@ -33,6 +33,18 @@ const SHEETS := {
 	"v2_hero_warrior_gather": "res://assets/v2/hero_warrior_gather.png",
 	"v2_hero_warlock_gather": "res://assets/v2/hero_warlock_gather.png",
 	"v2_hero_engineer_gather": "res://assets/v2/hero_engineer_gather.png",
+	"v2_hero_hunter_throw": "res://assets/v2/hero_hunter_throw.png",
+	"v2_hero_warrior_throw": "res://assets/v2/hero_warrior_throw.png",
+	"v2_hero_warlock_throw": "res://assets/v2/hero_warlock_throw.png",
+	"v2_hero_engineer_throw": "res://assets/v2/hero_engineer_throw.png",
+	"v2_hero_hunter_spell": "res://assets/v2/hero_hunter_spell.png",
+	"v2_hero_warrior_spell": "res://assets/v2/hero_warrior_spell.png",
+	"v2_hero_warlock_spell": "res://assets/v2/hero_warlock_spell.png",
+	"v2_hero_engineer_spell": "res://assets/v2/hero_engineer_spell.png",
+	"v2_hero_hunter_slam": "res://assets/v2/hero_hunter_slam.png",
+	"v2_hero_warrior_slam": "res://assets/v2/hero_warrior_slam.png",
+	"v2_hero_warlock_slam": "res://assets/v2/hero_warlock_slam.png",
+	"v2_hero_engineer_slam": "res://assets/v2/hero_engineer_slam.png",
 	"v2_fx_wood_chips": "res://assets/v2/fx_wood_chips.png",
 	"v2_fx_stone_chips": "res://assets/v2/fx_stone_chips.png",
 	"v2_tree_pine_fall": "res://assets/v2/tree_pine_fall.png",
@@ -362,6 +374,27 @@ const HERO_GATHER := {
 	"鬥士": {"sheet": "v2_hero_warrior_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
 	"術士": {"sheet": "v2_hero_warlock_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
 	"工兵": {"sheet": "v2_hero_engineer_gather", "frame": Vector2i(64, 64), "frames": 12, "scale": 1},
+}
+# 放招的動作 (Codex 生成, assets/v2/make_cast.py): 4 個動作 × 9 種腳 (站、走 1～8), 見 view/cast.gd
+const HERO_CAST := {
+	"throw": {
+		"獵人": {"sheet": "v2_hero_hunter_throw", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"鬥士": {"sheet": "v2_hero_warrior_throw", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"術士": {"sheet": "v2_hero_warlock_throw", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"工兵": {"sheet": "v2_hero_engineer_throw", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+	},
+	"spell": {
+		"獵人": {"sheet": "v2_hero_hunter_spell", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"鬥士": {"sheet": "v2_hero_warrior_spell", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"術士": {"sheet": "v2_hero_warlock_spell", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"工兵": {"sheet": "v2_hero_engineer_spell", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+	},
+	"slam": {
+		"獵人": {"sheet": "v2_hero_hunter_slam", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"鬥士": {"sheet": "v2_hero_warrior_slam", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"術士": {"sheet": "v2_hero_warlock_slam", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+		"工兵": {"sheet": "v2_hero_engineer_slam", "frame": Vector2i(80, 64), "frames": 36, "scale": 1},
+	},
 }
 const CHIPS := {
 	"樹": {"sheet": "v2_fx_wood_chips", "frame": Vector2i(16, 16), "frames": 6, "scale": 2},
