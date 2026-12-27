@@ -434,7 +434,7 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 				emit(SHARD, pos, Vector2.from_angle(a) * randf_range(90, 170), randf_range(0.25, 0.4), 6.0, Units.DANGER if i % 2 == 0 else Units.DANGER_CORE)
 		"猛獁":  # 猛獁最後一吼 (D-054 提議中): 嘴前噴一口氣, 戰車四周的土往外掀
 			for i in 8:
-				emit(SMOKE, pos + Sprites.HORSE_AT + Vector2(30, randf_range(-14, 2)), Vector2(randf_range(90, 260), randf_range(-60, 40)), randf_range(0.4, 0.7), 14.0, DUST)
+				emit(SMOKE, pos + mouth() + Vector2(30, randf_range(-14, 2)), Vector2(randf_range(90, 260), randf_range(-60, 40)), randf_range(0.4, 0.7), 14.0, DUST)
 			for i in 40:
 				var out := Vector2.from_angle(TAU * i / 40.0 + randf_range(-0.08, 0.08))
 				emit(SMOKE, pos + out * r * randf_range(0.35, 0.75), out * randf_range(160, 320), randf_range(0.5, 0.9), randf_range(12, 20), DUST)
@@ -945,6 +945,11 @@ static func beam(g: CanvasItem, at: Vector2, wide: float, tall: float, color: Co
 
 static func rnd(x: float) -> float:
 	return fposmod(sin(x * 12.9898) * 43758.5453, 1.0)
+
+
+# 拉車巨獸的嘴在哪 (相對巨獸位置): 大吼從這裡出來
+static func mouth() -> Vector2:
+	return Draw.Stage.Actor.MOUTH.get(Draw.Stage.Actor.animal, Sprites.HORSE_AT) if Draw.Stage.live != null else Sprites.HORSE_AT
 
 
 static func ease_out(t: float) -> float:
@@ -1507,7 +1512,7 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 			for i in 3:
 				var out := ease_out(clampf(t * 1.5 - i * 0.2, 0.0, 1.0))
 				if out > 0.0:
-					ring(g, (at + Sprites.HORSE_AT).lerp(at, out * out), b.r * out, Color(b.color, 0.9 * (1.0 - out)), 6.0 - i * 2.0)
+					ring(g, (at + mouth()).lerp(at, out * out), b.r * out, Color(b.color, 0.9 * (1.0 - out)), 6.0 - i * 2.0)
 		"旋風":  # 三四道轉著往中間收的弧, 中間一團淡綠的風; 龍捲多一道往上的漏斗
 			var spin := now * (14.0 if b.big else 11.0) + b.seed
 			var r := b.r * (1.0 - 0.35 * grow)

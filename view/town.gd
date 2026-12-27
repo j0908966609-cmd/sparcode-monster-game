@@ -38,7 +38,7 @@ const TOWNSFOLK := ["國民", "遊民", "士兵"]
 const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比例都整塊看得到; 多出來的寬度全部在左邊 (凱昀 12/27: 採石場貼著螢幕最右邊, 左邊留給巨獸休息), 多出來的高度是天空
 const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200 格的底圖時寫 -200, 建築的座標不用動
 const REST_AT := Vector2(-94, 314)  # 巨獸休息的泥地 (左上角)
-const BEAST_AT := Vector2(-17, 363)  # 休息的巨獸腳底中間
+const BEAST_AT := Vector2(-14, 363)  # 休息的巨獸腳底中間
 const PAN_SPEED := 90.0  # 鏡頭左右移動, 一秒幾格
 const PAN_EDGE := 0.06  # 滑鼠離邊多近 (畫面寬的幾成) 開始移
 const PAN_MARGIN := 24.0
@@ -900,7 +900,7 @@ func _beast() -> void:
 	scene.draw_texture_rect(ground, at, false, Color(1, 1, 1, PLAIN + 1.0))  # 平的地面: 邊緣不要被月光描一條亮線
 	_snow("rest", at)
 	var size := art_now.get_size() * Vector2(0.25, 1.0)
-	_strip("hub_beast", [0, 0, 1, 2, 2, 3][int(_beat() * 1.2) % 6], size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
+	_strip("hub_beast", [0, 0, 3, 1, 1, 3][int(_beat() * 1.2) % 6], size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
 
 
 # 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格
