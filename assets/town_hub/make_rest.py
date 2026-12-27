@@ -9,11 +9,13 @@ from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
 BOX = (468, 319, 624, 373)  # hub_land.png 上採石場的空泥地
 STEP = 644  # 原圖一格多寬
-SMALL = 0.18
+SMALL = 0.24  # 臀部到肩膀的骨板約 91 格, 和遊戲裡拉車那隻 (assets/voxel/cutout.py) 一樣長
+WIDE = 212  # 泥地多寬: 比 BOX 寬, 左右翻面接出去
 
 
 def patch(name, seed=4):
     a = np.asarray(Image.open(HERE + name).convert("RGBA").crop(BOX)).copy()
+    a = np.hstack([a, a[:, ::-1]])[:, :WIDE]
     h, w = a.shape[:2]
     y, x = np.mgrid[:h, :w]
     noise = nd.gaussian_filter(np.random.default_rng(seed).random((h, w)), 3)
