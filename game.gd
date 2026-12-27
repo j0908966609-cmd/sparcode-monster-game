@@ -728,6 +728,8 @@ func _process(delta: float) -> void:
 		vent_was = vent
 		link_was = link
 	var track := "town"
+	if not started and town.visible and music.streams.has(town.room.song()):
+		track = town.room.song()  # 在屋子裡: 每間有自己的音樂
 	if started:
 		track = "day" if not sim.night else "boss" if sim.boss() != null else "night"
 	elif main_menu.visible and main_menu.current == "result":
