@@ -44,7 +44,7 @@ static func start(tag: String, big: bool, last: int) -> Charge:
 	c.way = (last + 1 + randi() % (WAYS - 1)) % WAYS  # 不會連兩次一樣
 	c.turn = -1.0 if randf() < 0.5 else 1.0
 	c.v = randi() % 3 + (3 if big else 0)
-	c.n = randi_range(22, 32) if big else randi_range(10, 15)
+	c.n = randi_range(14, 20) if big else randi_range(6, 9)
 	c.far = randf_range(95.0, 135.0) if big else randf_range(55.0, 80.0)
 	return c
 

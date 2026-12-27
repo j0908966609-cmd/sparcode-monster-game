@@ -1,4 +1,4 @@
-# 用小零件拼出來的特效 (零件: assets/fx/pixelfx/, pixelfx 的畫法烤的; 一點 = 畫面 1, 比角色和地面細一倍)。
+# 用小零件拼出來的特效 (零件: assets/fx/pixelfx/, pixelfx 的畫法烤的; 一點 = 畫面 2, 和角色、地面一樣粗)。
 # 每次放招都重新抽: 哪裡火大、哪裡火小、哪幾種長相、早一點還是晚一點冒出來, 所以同一招沒有兩次一樣, 每個方位也不一樣。
 # 只有畫面: 半徑和傷害照 logic/, 最外圈一定落在真正打得到的範圍上。素材圖關掉時不用這裡, 照 view/fx.gd 用程式畫。
 const Atlas := preload("res://view/fx_atlas.gd")
@@ -10,7 +10,25 @@ const Charge := preload("res://view/fx_charge.gd")
 const SPREAD := 0.28  # 火圈推到最外面要幾秒
 const GLOW := ["flame", "flame_blue", "lick", "lick_blue", "blast", "blast_blue", "blast_pink", "zap", "zap_gold", "hit", "hit_ice", "beam", "star", "flame_violet", "lick_violet",
 	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_shard", "ice_lean", "u_skull", "u_hands", "u_cloud", "ice", "crescent", "pop_fire", "pop_violet", "pop_blue", "pop_ice", "pop_venom", "pop_blood", "pop_earth", "pop_wind", "pop_gold", "pop_storm"]  # 夜裡會發光的
-const MAX_LOOSE := 140  # 不跟著圈的零件 (打中的火花、煙) 最多幾個
+# 看得到自己的角色優先 (兩位成員試玩 12/28): 越大、越實的零件越透明; 場上越多招越淡; 蓋在英雄身上的再淡一截
+const FADE := {"ice": 0.45, "ice_lean": 0.45, "u_crystal": 0.45, "u_shard": 0.45, "blast_blue": 0.75, "blast": 0.8, "u_pillar": 0.6, "u_void": 0.7, "u_nuke": 0.65, "u_earth": 0.8, "u_wings": 0.6, "u_cloud": 0.5, "wind": 0.7, "wind_big": 0.6,
+	"u_plasma": 0.6, "u_geyser": 0.6, "u_spring": 0.7, "u_flake": 0.6, "u_blood": 0.7, "u_moon": 0.6, "u_crit": 0.7, "u_crit_ice": 0.7, "u_skull": 0.75, "u_hands": 0.8, "crescent": 0.7, "puff": 0.7, "beam": 0.65}
+const FADE_REST := 0.9
+const KEEP := ["blob"]  # 怪吐的酸液要看得清楚, 不變淡
+const BODY := Rect2(-22, -44, 44, 64)  # 英雄身體占多大 (相對位置)
+const OVER_BODY := 0.3
+static var thin := 1.0  # 這一幀多淡 (view/fx.gd 的 zones 每幀算)
+static var bodies: Array[Rect2] = []  # 每位英雄的身體在哪
+static func fade(id: String) -> float:
+	return 1.0 if id in KEEP else FADE.get(id, FADE_REST)
+
+
+# 場上這麼多圈的時候要多淡: 5 圈以內照常, 越多越淡
+static func thin_of(rings: int) -> float:
+	return lerpf(1.0, 0.75, clampf((rings - 5) / 15.0, 0.0, 1.0))
+
+
+const MAX_LOOSE := 90  # 不跟著圈的零件 (打中的火花、煙) 最多幾個
 const EARTH := Color("c9ad84")
 const FROST := Color("cdefff")
 const HOLY := Color("fff0a8")
@@ -61,6 +79,8 @@ static func lit(id: String) -> bool:
 static var dim := Color.WHITE  # 夜裡再畫一次不會發光的東西 (石頭、冰屑、手): 整張調暗
 static var cut := Rect2()  # 夜裡再畫一次時, 被戰車或巨獸擋住的那一塊 (世界座標) 不畫
 static func put(g: CanvasItem, id: String, v: int, frame: int, at: Vector2, tint := Color.WHITE, flip := false) -> void:
+	if Atlas.PIECES[id][0] != 2:  # 地上的裂縫在腳下, 不用淡
+		tint.a *= fade(id) * thin
 	stamp(g, Atlas.PIECES[id], Atlas.FRAMES[id], v, frame, at, tint, flip)
 
 
@@ -69,8 +89,13 @@ static func stamp(g: CanvasItem, a: Array, all: Array, v: int, frame: int, at: V
 	var k: int = (posmod(v, a[1]) * a[2] + clampi(frame, 0, a[2] - 1)) * 6
 	var part := Vector2(all[k + 2], all[k + 3])
 	var off := Vector2(-all[k + 4] - part.x if flip else all[k + 4], all[k + 5])
-	var dot := 2.0 if a[0] == 3 else 1.0  # 一點多大
-	var box := Rect2(at.floor() + off * dot, part * dot)
+	var dot := 2.0  # 一點多大: 和角色、地面同一種格子
+	var box := Rect2((at / dot).floor() * dot + off * dot, part * dot)
+	if a[0] != 2:
+		for r in bodies:
+			if box.intersects(r):
+				tint.a *= OVER_BODY
+				break
 	if cut.has_area() and box.intersects(cut):
 		for r: Rect2 in outside(box, cut):
 			var from := (r.position - box.position) / dot
@@ -112,6 +137,7 @@ static func play(g: CanvasItem, p: Prop, base: Vector2, age: float, alpha := 1.0
 	var a := age - p.delay
 	if a < 0.0:
 		return
+	alpha *= thin
 	var n := p.count
 	var f := int(a * p.fps)
 	if f >= n * p.loops:
@@ -162,7 +188,7 @@ static func prop(id: String, at: Vector2, delay := 0.0, size := -1, tint := Colo
 	p.id = id
 	p.at = at
 	p.delay = maxf(0.0, delay)
-	p.tint = tint
+	p.tint = Color(tint, tint.a * fade(id))
 	p.flip = randf() < 0.5
 	p.info = Atlas.PIECES[id]
 	p.spots = Atlas.FRAMES[id]
@@ -314,6 +340,8 @@ static func fill(b: Object) -> float:
 	match b.tag:
 		"火環":
 			blaze(out, "flame", r, heat, 1.3)
+			for i in 6:  # 每個方向最外面至少一叢, 才看得出打到哪
+				out.append(prop("flame", Vector2.from_angle(TAU * (i + randf_range(0.3, 0.7)) / 6.0) * r * randf_range(0.9, 0.97), SPREAD * 0.8, 3))
 			for i in roundi(r / 4.0):  # 跟著火圈推出去的火, 大小不一
 				var p := prop("flame", Vector2.from_angle(randf() * TAU), 0.0, randi() % 4)
 				p.run = r * randf_range(0.86, 0.98)
@@ -489,7 +517,7 @@ static func vary(b: Object, out: Array) -> void:
 					out.append(p)
 
 
-const CROWD := 14  # 場上超過這麼多圈: 疊在一起看不清小東西, 只留招牌和一部分小零件, 才不會頓
+const CROWD := 6  # 場上超過這麼多圈: 疊在一起看不清小東西, 只留招牌和一部分小零件, 才不會頓
 static func finish(b: Object, out: Array) -> float:
 	vary(b, out)
 	if b.tag == "砲塔" and b.dir != 0.0 or b.tag == "隕石":  # 飛過來的方向: 石塊和塵土多半往前噴
@@ -497,8 +525,12 @@ static func finish(b: Object, out: Array) -> float:
 		for p: Prop in out:
 			if p.vel != Vector2.ZERO:
 				p.vel += push * randf_range(20, 90)
-	if b.busy > CROWD:
-		var keep := 0.6 if b.busy < CROWD * 2 else 0.4
+	if not b.big and Ult.JOLT.has(b.tag):  # 小招比大招淡一截, 一眼分得出來
+		for p: Prop in out:
+			p.tint.a *= 0.75
+	if b.busy > CROWD and Ult.JOLT.has(b.tag):
+		var keep := 0.5 if b.busy < CROWD * 2 else 0.3
+		out = out.filter(func(p: Prop) -> bool: return not p.id in ["puff", "stone"])  # 煙和碎石先不要, 疊起來只會變成一片霧
 		out = out.filter(func(p: Prop) -> bool: return out.size() < 9 or p.run > 0.0 or p.at.length() > b.r * 0.72 or randf() < keep or (p.id.begins_with("u_") and not p.id in ["u_crystal", "u_shard"]))
 	out.sort_custom(func(x: Prop, y: Prop) -> bool: return x.at.y < y.at.y)  # 下面的蓋住上面的
 	b.props = out

@@ -533,7 +533,7 @@ func _initialize() -> void:
 	for i in 5:
 		add(s, "爬行者", s.hero + Vector2(60 + i * 20, 0), 1.0)
 	s.attack(0.01)
-	check(s.enemies.is_empty() and s.weapon_cd["飛刀"] < 0.5, "千刃一次射 5 把、射得更快")
+	check(s.enemies.is_empty() and s.weapon_cd["飛刀"] == D.ULT["飛刀"][0], "千刃一次射 5 把")
 	s = fresh()
 	s.weapons = {"落雷": D.WEAPON_MAX_LV}
 	s.evolved = {"落雷": true}
@@ -547,7 +547,24 @@ func _initialize() -> void:
 	s.weapons = {"火環": D.WEAPON_MAX_LV}
 	s.evolved = {"火環": true}
 	s.attack(0.01)
-	check(s.weapon_cd["火環"] < 3.0, "烈焰環爆得更快")
+	check(s.weapon_cd["火環"] == D.ULT["火環"][0], "烈焰環照大招的冷卻")
+	# 大招和小招 (D-082 提議中): 進化後放得比小招慢、每一下比小招痛, 一樣的時間打出的傷害差不多
+	for w: String in D.EVOLVE_WITH:
+		if w == "旋斧":  # 一直繞著人轉, 沒有「放一次」
+			continue
+		var rest := []
+		var sting := []
+		for big in [false, true]:
+			s = fresh()
+			s.weapons = {w: D.WEAPON_MAX_LV}
+			if big:
+				s.evolved = {w: true}
+			s.hero = s.beast + Vector2(60, 0)
+			add(s, "重甲", s.hero + Vector2(50, 0), 9999.0)
+			s.attack(0.01)
+			rest.append(s.weapon_cd[w])
+			sting.append(preload("res://logic/weapons.gd").power_of(s, w))
+		check(rest[1] > rest[0] and sting[1] >= sting[0] * 2.0, "%s 的大招放得比較慢 (%.1f → %.1f 秒)、每下至少兩倍痛" % [w, rest[0], rest[1]])
 	s = fresh()
 	s.weapons = {"旋斧": D.WEAPON_MAX_LV - 1}
 	var axe_before := s.axe_reach()
@@ -4584,7 +4601,7 @@ func mutation_guard_tests() -> void:
 	add(s, "重甲", s.hero + Vector2(60, 0), 999.0)
 	add(s, "重甲", s.hero + Vector2(-60, 0), 999.0)
 	s.attack(0.01)
-	check(s.hero_hp == 54.0, "血月鐮一整圈都砍到, 每隻回 2 點血 (現在 %.0f)" % s.hero_hp)
+	check(s.hero_hp == 58.0, "血月鐮一整圈都砍到, 每隻回 4 點血 (現在 %.0f)" % s.hero_hp)
 	s = fresh()
 	s.weapons = {"血鐮": 1}
 	s.hero_hp = 0.0
@@ -4614,8 +4631,8 @@ func mutation_guard_tests() -> void:
 	s.weapon_cd["震地錘"] = 0.0
 	pawn.freeze = 0.0
 	s.attack(0.01)
-	check(is_equal_approx(s.weapon_cd["震地錘"], 1.8), "地裂敲得更快 (1.8 秒一次, 現在 %.1f)" % s.weapon_cd["震地錘"])
-	check(is_equal_approx(pawn.freeze, 0.9), "地裂讓怪停兩倍久 (0.9 秒, 現在 %.2f)" % pawn.freeze)
+	check(is_equal_approx(s.weapon_cd["震地錘"], 3.8), "地裂 3.8 秒敲一次 (現在 %.1f)" % s.weapon_cd["震地錘"])
+	check(is_equal_approx(pawn.freeze, 1.35), "地裂讓怪停三倍久 (1.35 秒, 現在 %.2f)" % pawn.freeze)
 	s = fresh()
 	s.weapons = {"旋風": 1}
 	var gale_a := add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
@@ -5031,7 +5048,7 @@ func mutation_guard_tests() -> void:
 	s.evolved["聖光"] = true
 	s.weapon_cd["聖光"] = 0.0
 	s.attack(0.01)
-	check(s.beast_hp == 104.5 + 9.0 and s.hero_hp == 59.0, "天使庇護補血加倍 (1 級 9 點), 也補在範圍內的英雄")
+	check(s.beast_hp == 104.5 + 18.0 and s.hero_hp == 68.0, "天使庇護補血四倍 (1 級 18 點), 也補在範圍內的英雄")
 	# 長矛只刺前面; 寒霜減速幾秒、進化後幾乎動不了; 瘴氣沼、流星雨的範圍
 	s = fresh()
 	s.weapons = {"長矛": 1}
@@ -5049,14 +5066,14 @@ func mutation_guard_tests() -> void:
 	s.evolved["寒霜"] = true
 	s.weapon_cd["寒霜"] = 0.0
 	s.attack(0.01)
-	check(is_equal_approx(chilly.slow, 4.0) and is_equal_approx(chilly.slow_mul, 0.15), "冰封: 怪的速度剩 15%, 持續 4 秒")
+	check(is_equal_approx(chilly.slow, 7.0) and is_equal_approx(chilly.slow_mul, 0.15), "冰封: 怪的速度剩 15%, 持續 7 秒")
 	s = fresh()
 	s.weapons = {"毒池": 1}
 	s.evolved["毒池"] = true
 	s.hero = s.beast + Vector2(0, 900)
 	add(s, "重甲", s.hero + Vector2(200, 0), 999.0)
 	s.attack(0.01)
-	check(s.zones.size() == 1 and is_equal_approx(s.zones[0].r, 68.0 * 1.6) and is_equal_approx(s.zones[0].t, 5.0) and is_equal_approx(s.weapon_cd["毒池"], 2.0), "瘴氣沼: 毒池大 1.6 倍、留 5 秒、2 秒放一次")
+	check(s.zones.size() == 1 and is_equal_approx(s.zones[0].r, 68.0 * 1.6) and is_equal_approx(s.zones[0].t, 9.0) and is_equal_approx(s.weapon_cd["毒池"], 6.0), "瘴氣沼: 毒池大 1.6 倍、留 9 秒、6 秒放一次")
 	s = fresh()
 	s.weapons = {"隕石": 1}
 	s.evolved["隕石"] = true
@@ -5573,6 +5590,12 @@ func check_effects() -> void:
 	check(looks.size() == 2 and sizes.size() >= 3, "同一招兩次長得不一樣, 一圈裡的火有大有小 (%d 種大小)" % sizes.size())
 	for i in 400:
 		fx.spill("hit", Vector2.ZERO)
+	check(Art.thin_of(3) == 1.0 and Art.thin_of(12) < 1.0 and Art.thin_of(99) >= 0.6, "招越多, 特效越淡, 但不會看不見")
+	fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, "寒霜", 0.0)
+	var pale: float = fx.rings[-1].props.map(func(p: Object) -> float: return p.tint.a if p.id == "ice" else 0.0).max()
+	fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, "寒霜+", 0.0)
+	var bold: float = fx.rings[-1].props.map(func(p: Object) -> float: return p.tint.a if p.id == "ice" else 0.0).max()
+	check(pale > 0.0 and pale < bold and bold < 0.6, "冰錐是半透明的, 小招比大招更淡 (%.2f／%.2f)" % [pale, bold])
 	check(fx.loose.size() == Art.MAX_LOOSE, "打中的火花有上限 (%d)" % fx.loose.size())
 	Art.Sprites.on = false
 	fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, "火環", 0.0)

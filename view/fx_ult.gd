@@ -106,7 +106,7 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.rush(out, "leaf", r, 22.0)
 			Art.rush(out, "puff", r, 20.0, Color(Art.EARTH, 0.6))
 			for id: String in ["wind_big", "u_cloud"]:
-				var p := Art.prop(id, foot + Vector2(0, -224 + 14 if id == "u_cloud" else 0), 0.0, -1, Color(1, 1, 1, 0.9))  # 雲盤蓋在漏斗頂上
+				var p := Art.prop(id, foot + Vector2(0, -179 + 11 if id == "u_cloud" else 0), 0.0, -1, Color(1, 1, 1, 0.9))  # 雲盤蓋在漏斗頂上
 				p.loops = 1.35 if id == "wind_big" else 1.2
 				out.append(p)
 			Art.scatter(out, "zap", 7, r * 0.8, 0.1, 0.8)
@@ -184,7 +184,7 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 				if s <= 0.0 or s >= 1.0:
 					continue
 				var start: float = snappedf(b.dir, TAU / 12.0) + k * TAU / 3.0
-				fx.blade(g, at, r * [1.0, 0.72, 0.98][k], start, start + TAU * fx.ease_out(minf(1.0, s * 1.6)), 3.6, [0.38, 0.3, 0.24][k], minf(1.0, (1.0 - s) * 1.8))
+				fx.slash(g, at, r * [1.0, 0.72, 0.98][k], start, start + TAU * fx.ease_out(minf(1.0, s * 1.6)), 3.6, [0.38, 0.3, 0.24][k], minf(1.0, (1.0 - s) * 1.8))
 		"震地錘":
 			fx.haze(g, at, r * wave, Color(0.2, 0.08, 0.04, 0.0 if g is Control else 0.3 * stay), int(b.seed * 9.0))
 		"旋風":
