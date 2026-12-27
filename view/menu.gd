@@ -447,6 +447,23 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 	return b
 
 
+# 商店卡片的右邊: 價格按鈕, 獸骨不夠時下面寫還差多少 (夠了、買過了就不寫)
+func priced(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
+	var side := Kit.vbox(2)
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(side)
+	buy_button(side, label, id, done, cost, action)
+	var lack: int = 0 if done else maxi(cost - int(g.progress.bones), 0)
+	if lack > 0:
+		var short := Kit.hbox(6)
+		short.alignment = BoxContainer.ALIGNMENT_CENTER
+		short.tooltip_text = "還差 %d 獸骨" % lack
+		short.mouse_filter = Control.MOUSE_FILTER_STOP
+		short.add_child(Kit.text("還差", UI.SMALL, Kit.RED))
+		short.add_child(Kit.amount("獸骨", lack, UI.SMALL, Kit.RED, 1))
+		side.add_child(short)
+
+
 # 走進屋子時 (view/room.gd): 室內打開了, 選單才浮出來; 後面只壓暗一點, 看得到屋子
 func fade(seen: float) -> void:
 	stack.get_parent().modulate.a = seen
@@ -528,7 +545,7 @@ func refresh() -> void:
 		var cost := Meta.cost(g.progress, id)
 		var body := goods(list, 470, id, id, D.META[id].note, maxed)
 		body[0].add_child(Kit.pips(lv, D.META[id].max))
-		buy_button(body[1], "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
+		priced(body[1], "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
 			g.buy(id)
 			refresh()
 			focus_row(p, id))
@@ -1369,7 +1386,7 @@ func fill_smith() -> void:
 		var owned: bool = g.progress.unlocked.has(w)
 		var cost := Meta.unlock_cost(g.progress, w)
 		var body := goods(list, 540, w, w, D.WEAPONS[w], owned)
-		buy_button(body[1], "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
+		priced(body[1], "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
 			g.unlock(w)
 			fill_smith()
 			focus_row(p, w))

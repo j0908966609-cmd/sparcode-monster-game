@@ -961,6 +961,19 @@ func misbuy_tests() -> void:
 	await key(KEY_DOWN)
 	check(g.get_viewport().gui_get_focus_owner() != held, "鐵匠鋪: 焦點在不能按的按鈕上, 照樣可以往下移")
 	await key(KEY_ESCAPE)
+	# 買不起的寫還差多少; 買得起、買過的不寫
+	var lacks := func(where: Node) -> Array: return where.find_children("*", "HBoxContainer", true, false).map(func(l: Control) -> String: return l.tooltip_text).filter(func(t: String) -> bool: return t.begins_with("還差"))
+	var first: String = D.UNLOCKS.keys()[0]
+	g.progress = Meta.clean({"bones": 0, "unlocked": [first]})
+	g.progress.bones = Meta.unlock_cost(g.progress, D.UNLOCKS.keys()[1]) - 7
+	await open_page("smith")
+	var told: Array = lacks.call(g.main_menu.pages.smith)
+	check(told.has("還差 7 獸骨") and told.size() == D.UNLOCKS.keys().filter(func(w: String) -> bool: return w != first and Meta.unlock_cost(g.progress, w) > g.progress.bones).size(), "鐵匠鋪: 買不起的每一排都寫還差多少獸骨, 已解鎖的不寫 %s" % [told])
+	g.progress = Meta.clean({"bones": 0, "lv": {"重抽": D.META["重抽"].max}})
+	g.progress.bones = Meta.cost(g.progress, "利爪") - 2
+	await open_page("shop")
+	told = lacks.call(g.main_menu.pages.shop)
+	check(told.has("還差 2 獸骨") and told.size() == D.META.keys().filter(func(id: String) -> bool: return id != "重抽" and Meta.cost(g.progress, id) > g.progress.bones).size(), "酒館: 買不起的每一排都寫還差多少獸骨, 滿級的不寫 %s" % [told])
 	# 酒館: 買到滿級之後再按
 	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
 	await open_page("shop")

@@ -608,6 +608,8 @@ const WORDS := {
 	"左搖桿": "Left stick",
 	"已滿級": "Max level",
 	"%d 獸骨": "%d bones",
+	"還差": "Need",
+	"還差 %d 獸骨": "%d more bones",
 	"拿到 %d／%d": "Got %d/%d",
 	"戰績": "Records",
 	"%s・%s（%s）・%d 人": "%s · %s (%s) · %d P",
