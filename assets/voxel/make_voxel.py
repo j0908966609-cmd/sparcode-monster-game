@@ -424,7 +424,7 @@ def flat(out):  # 沒開 2.5D 時用的平面圖 (assets/beast/wagon_lv1～5.png
 def solid(im):
     a = np.array(im); a[..., 3] = np.where(a[..., 3] > 0, 255, 0); return Image.fromarray(a)
 
-BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24, 'elk3d': 20, 'strider3d': 24}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
+BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24, 'elk3d': 20, 'strider3d': 24, 'stag': 20}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
 GEAR = {'gear_magnet': 2, 'gear_frost': 1, 'gear_herbs': 1, 'gear_lookout': 1, 'gear_spikes': 5, 'gear_iron': 5}  # 車廂件 (gear.py): 尖刺、鐵皮一級戰車一格; 磁鐵第 2 格 = 吸到東西時
 FRAMES = {**BEASTS, **GEAR, 'wheel': 6, 'wheelx': 48, **{'wagon%d' % k: 4 for k in range(1, 6)}}
 if __name__ == '__main__':

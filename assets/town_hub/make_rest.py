@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """城門左邊給巨獸休息的地方 (凱昀 12/27): hub_rest.png = 一塊踩過的泥地 (剪自 hub_land.png 右下的空地), hub_snow_rest.png = 上面冬天的雪,
-hub_beast.png = 趴著的猛獁兩格 (平常、吸氣), 由 assets/voxel/mammoth.png 打光後縮小。圖換了就重跑: python assets/town_hub/make_rest.py"""
+hub_beast.png = 睡著的骨面巨鹿四格 (吸氣、吐氣), 凱昀用 Gemini 生的圖 (art_drafts/gemini_beast_2026-12-27/stag_rest.jpg) 去掉洋紅底後縮小。圖換了就重跑: python assets/town_hub/make_rest.py"""
 import os
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
-VOXEL = HERE + "../voxel/"
 BOX = (468, 319, 624, 373)  # hub_land.png 上採石場的空泥地
-CELL, FRAMES, LIE = (173, 134), 16, (14, 15)  # models.res 裡猛獁一格多大、幾格、趴著的是哪兩格
-SMALL = 0.62
+STEP = 644  # 原圖一格多寬
+SMALL = 0.18
 
 
 def patch(name, seed=4):
@@ -24,21 +23,18 @@ def patch(name, seed=4):
 
 
 def beast(k):
-    box = (CELL[0] * k, 0, CELL[0] * (k + 1), CELL[1])
-    a = np.asarray(Image.open(VOXEL + "mammoth.png").convert("RGBA").crop(box)).astype(float)
-    n = np.asarray(Image.open(VOXEL + "mammoth_n.png").convert("RGB").crop(box)).astype(float) / 127.5 - 1
-    lit = np.clip(n @ (np.array([-0.55, 0.62, 0.56])), 0, 1)
-    a[..., :3] *= (0.42 + 0.85 * lit)[..., None] * np.array([1.06, 0.98, 0.84])  # 底圖是傍晚的顏色
-    solid = a[..., 3] > 127
-    size = (round(CELL[0] * SMALL), round(CELL[1] * SMALL))
-    pre = np.dstack([a[..., :3] * solid[..., None], solid * 255.0])
-    small = np.asarray(Image.fromarray(np.clip(pre, 0, 255).astype(np.uint8)).resize(size, Image.BOX)).astype(float)
-    on = small[..., 3] > 120
-    rgb = small[..., :3] / np.maximum(small[..., 3:], 1) * 255
-    rgb = np.round(rgb / 10) * 10
-    rim = on & ~nd.binary_erosion(on)
-    rgb[rim] *= 0.45
-    return np.dstack([np.clip(rgb, 0, 255), on * 255]).astype(np.uint8)
+    im = np.asarray(Image.open(HERE + "../../art_drafts/gemini_beast_2026-12-27/stag_rest.jpg").convert("RGB")).astype(float)[340:845, STEP * k + 8:STEP * (k + 1)]
+    on = ~((np.minimum(im[..., 0], im[..., 2]) - im[..., 1] > 40))  # 洋紅底和邊緣沾到的洋紅
+    lab, n = nd.label(on)
+    on = nd.binary_erosion(lab == 1 + np.argmax(nd.sum(on, lab, range(1, n + 1))))
+    size = (round(im.shape[1] * SMALL), round(im.shape[0] * SMALL))
+    shrink = lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize(size, Image.BOX))
+    cover = shrink(on * 1.0)
+    rgb = np.dstack([shrink(im[..., c] * on) for c in range(3)]) / np.maximum(cover, 0.01)[..., None]
+    keep = cover > 0.45
+    rgb = np.round(np.clip((rgb - 70) * 1.12 + 66, 0, 255) * np.array([1.0, 0.97, 0.88]) / 9) * 9  # 底圖是傍晚的顏色
+    rgb[keep & ~nd.binary_erosion(keep)] *= 0.5
+    return np.dstack([np.clip(rgb, 0, 255), keep * 255]).astype(np.uint8)
 
 
 if __name__ == "__main__":
@@ -46,4 +42,4 @@ if __name__ == "__main__":
     snow = np.asarray(patch("hub_snow_land.png")).copy()
     snow[np.asarray(patch("hub_land.png"))[..., 3] == 0] = 0
     Image.fromarray(snow).save(HERE + "hub_snow_rest.png")
-    Image.fromarray(np.hstack([beast(k) for k in LIE])).save(HERE + "hub_beast.png")
+    Image.fromarray(np.hstack([beast(k) for k in range(4)])).save(HERE + "hub_beast.png")

@@ -14,8 +14,9 @@ class Beast(Model):
         s.down = {1: 7, 2: 14, 3: 13}.get(k, 0) + (int(np.sin(s.ph * 2) > .3) * bob if s.walk else 0)
         s.asleep = k >= 2; s.k = k
         s.ground = s.y; s.y = s.y + np.float32(s.down)  # 身體的座標: 整個往下沉
+    bow = 0  # 頭低多少 (y 往下): 低很多時要算的範圍也要跟著往下
     def box(s, a, b, r, ground=False):  # 只算這一塊, 快很多
-        d = 0 if ground else s.down
+        d = 0 if ground else s.down + s.bow; r = r + (0 if ground else s.bow)
         lo = np.minimum(a, b) - r - 2 - np.array([s.x0, d, s.z0]); hi = np.maximum(a, b) + r + 3 - np.array([s.x0, d, s.z0])
         return tuple(slice(int(max(p, 0)), int(max(q, 0))) for p, q in zip(lo, hi))
     def paint(s, q, m, c):
@@ -213,3 +214,94 @@ def strider(pose):
     m.put(m.occ & (np.abs(x - hx_ - 24) < 1.4) & (np.abs(y - hy + 6) < 1.2) & (z > 0), hx('48352e'))
     band = np.abs(x - 96 - (y - 56) * .35) < 3; m.put(band & (blur(m.occ, 1) > .3) & (y > 38) & (y < 78), np.where((np.abs(x - 96 - (y - 56) * .35) > 2)[..., None], hx('48352e'), hx('a87a4c')))
     m.blob((98, 60, 15), (3, 3, 3), hx('af8b46')); deck(m, m.down, (6, 53, 10), 40); return m
+
+# ───────── 骨面巨鹿 (凱昀 12/27 用 Gemini 生的設計圖: 灰褐長毛、骨頭面具、一片一片的骨板、胸前兩盞燈籠) ─────────
+def coat(x, y, z, t=0):  # 腿上的毛: 一束一束往下
+    u = np.floor((x + z * .7) / 3); return pick(h(u, np.floor((y + 9 * h(u, 3.)) / 8), 4.) + .25 * np.sin(y * .5 + u), (.16, .52, 1.02), ('3a2c29', '48352e', '5b4530', '655442'))
+def plate(m, px, py, rx, ry, seed, lean=.2, thick=2, far=9):
+    """貼在最外面的一片骨板 (毛、大腿外面都蓋得上去): 邊緣缺角, 下緣描深, 上面有裂縫。py 照身體的座標"""
+    y = m.y[:, :, 40]; x = m.x[:, :, 40]; front = m.occ[:, :, 32:]; out = np.where(front.any(2), front.shape[2] - 1 - front[:, :, ::-1].argmax(2), -9)  # 每個 (x, y) 最靠近鏡頭的方塊
+    dx, dy = x - px + lean * (y - py), y - py; a = np.arctan2(dy / ry, dx / rx)
+    d = np.sqrt((dx / rx) ** 2 + (dy / ry) ** 2) * (1 + .12 * np.sin(a * 5 + seed) + .07 * np.sin(a * 8 + seed * 2)); k = (d < 1) & (out > 3)
+    mid = np.median(out[k]) if k.any() else 0; k &= np.abs(out - mid) < far
+    c = pick(dy / ry * .45 + .32 * h(np.floor((x + y) / 4), np.floor(y / 3), seed), (-.16, .40), ('857e6a', 'aaa28d', 'c8b88e'))
+    crack = (np.abs(dy - dx * .8 - 1.2 * np.sin(dx * .7 + seed)) < .6) & (np.abs(dx) < rx * .7) | (np.abs(dx + dy * .5 + 1.2 * np.sin(dy * .8 + seed)) < .55) & (dy > ry * .1) & (rx > 7)
+    c[crack] = hx('655442'); c[(d > .80) & (dy < 0)] = hx('73716b')
+    A, B = np.nonzero((d < 1.12 + 1.1 / min(rx, ry)) & (out > 3) & (np.abs(out - mid) < far)); m.col[A, B, 32 + out[A, B]] = hx('2e2427')  # 骨板下面的影子
+    for q in range(1, thick + 1):
+        e = k & (d < 1.06 - .08 * q); A, B = np.nonzero(e); C = np.minimum(32 + out[e] + q, 63); m.occ[A, B, C] = True; m.col[A, B, C] = c[e]; m.glow[A, B, C] = False
+def stag(pose):
+    m = Beast('stag', pose, .65, 1); x, y, z = m.x, m.y, m.z; az = np.abs(z)
+    for hipx, footx, lz, late, back in ((24, 19, -13, .5, 1), (90, 93, -13, .75, 0), (21, 15, 15, 0., 1), (89, 93, 16, .25, 0)):
+        fx, up = m.step(late, 10); f = np.array([footx + fx, 4 + up, lz * 1.1]); hip = np.array([hipx, 48. - m.down, lz * .8]); far = lz < 0
+        dim = .74 if far else 1.; col = lambda X, Y, Z, t: coat(X, Y, Z) * dim
+        k = knee(hip, f + [0, 8, 0], 22, 25 if back else 23, 1 if back else -1); k[2] = lz * 1.04; an = f + [-2 - up * .5, 13, 0]
+        m.tube(hip, k, 15.5 if back else 14, 9.6, col, True); m.tube(k, an, 8.8, 6.6, col, True); m.tube(an, f + [0, 4, 0], 6.8, 7.6, col, True)
+        for a in range(5): e = a * 1.26; p = f + [6.2 * np.cos(e), 7, 5.6 * np.sin(e)]; m.tube(p, p + [np.cos(e) * 1.6, -5.5, np.sin(e) * 1.4], 2.6, 1., col, True)  # 蹄子上面垂下來的毛
+        for sg in (-1, 1): m.tube(f + [1, -.6, sg * 3], f + [8, -1.8, sg * 3.6], 4.4, 3., lambda X, Y, Z, t: pick(t, (.3, .7), ('48352e', '655442', '857e6a')), True)  # 兩瓣的蹄
+        b, lite = (hx('655442'), hx('73716b')) if far else (hx('aaa28d'), hx('c8b88e')); out = np.array([1.5, 0, 6.2 if not far else 5]); up_, lo = k + (an - k) * .5 + out, an + (f - an) * .35 + out + [1, 0, .6]
+        m.tube(up_, lo, 2.6, 2.4, b, True)  # 綁在小腿上的長骨頭
+        for sg in (-1, 1): m.blob(up_ + [sg * 2, 1, 0], 2.7, lite, True); m.blob(lo + [sg * 2, -1, 0], 2.7, lite, True)
+        if not back: m.blob(k + [1, 0, 8.6 if not far else 6], (4., 5.4, 2.6), b, True)  # 膝蓋上的骨板
+    nod = 1.8 * np.sin(m.ph * 2 + .8) if m.walk else {1: -4, 2: -18, 3: -16.5}.get(m.k, 0); w = np.clip((x - 88) / 24, 0, 1); m.bow = max(int(-nod), 0)
+    body = smin(m.ell((38, 50, 0), (37, 18.5, 22)), m.ell((82, 51, 0), (28, 22, 23)), 12); y0 = y; m.y = y = y - nod * w
+    neck = np.full(x.shape, 99., np.float32)
+    for a, b, ra, rb in (((90, 54), (106, 70), 20, 16.5), ((106, 70), (120, 85), 16.5, 11)):
+        d = np.array(b, float) - a; t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d @ d), 0, 1); neck = np.minimum(neck, np.sqrt((x - a[0] - t * d[0]) ** 2 + (y - a[1] - t * d[1]) ** 2 + z * z) - ra - (rb - ra) * t)
+    f = smin(body, neck, 8)
+    # 長毛: 一束一束往下尖
+    th = np.arctan2(y - 50, az + .01) * 25; W, H = 6., 13.; vv = th + .12 * x + np.where(x > 96, (x - 96) * .9, 0); j = np.floor(vv / H); u = x + .3 * th + h(j, 1.) * 7; i = np.floor(u / W); fu = u / W - i; fv = vv / H - j + .35 * (h(i, j) - .5)
+    inside = np.abs(fu - .5) < .5 * np.clip(fv * 1.6 + .05, 0, 1); f = f - np.where(inside, 2.6 * np.clip(1.1 - fv, 0, 1), 0)
+    tuft = 9 * np.abs(np.mod(x / 7 + h(np.floor(x / 7), 2.) * .3, 1) - .5) * 2 + 6 * h(np.floor(x / 3.5), 5.)
+    skirt = (np.abs(az - 20 + .003 * (x - 58) ** 2) < 2.8) & (y > 35 - tuft) & (y < 50) & (x > 6) & (x < 100)
+    mane = (az < 13 - .1 * np.abs(x - 106)) & (x > 94) & (x < 126) & (y < 74) & (y > 40 + np.maximum(x - 98, 0) * 1.05 - tuft * .8)  # 胸前的長鬃毛
+    c = pick(fu, (.42,), ('655442', '5b4530')); c[fv > .70] = hx('48352e'); lite = h(i, j, 8.) < .16; c[lite & (fv < .5)] = hx('776449'); c[~inside] = hx('3a2c29'); c[(y0 < 38) & (h(i, j, 2.) < .5)] = hx('48352e'); m.put((f < 0) | skirt | mane, c)
+    m.tube((6, 58, 0), (0, 47, 2), 6, 5, coat); m.tube((0, 47, 2), (-3, 34, 3), 5, 1.5, coat)  # 尾巴
+    # 皮鞍: 從平台下面蓋到肚子旁邊; 胸帶和肚帶
+    red = lambda X, Y, Z: pick(h(np.floor(X / 4), np.floor(Y / 3), np.floor(Z / 4)), (.3, .86), ('5b4530', '75503a', '7a4038'))
+    edge = 55 - 5 * np.cos((x - 49) / 35 * np.pi); pad = (body < 2.6) & (body > -3) & (x > 13) & (x < 88) & (y0 > edge); cc = red(x, y0, z); cc[y0 < edge + 2] = hx('48352e'); m.put(pad, cc)
+    skin_ = blur(m.occ, 1)
+    for v, lo, hi in ((x - 80 + (y0 - 45) * .12, 24, 60), (x - 93 + (y - 58) * .55, 30, 86)):
+        band = (np.abs(v) < 3.2) & (skin_ > .3) & (y > lo) & (y < hi); m.put(band, np.where((np.abs(v) > 2.1)[..., None], hx('3a2c29'), hx('7a4038')))
+    for p in ((80, 44, 23), (95, 52, 22), (88, 66, 17)): m.blob(p, (2.6, 2.6, 2.4), hx('8f8c80'))
+    # 骨板: 屁股、腰、肩膀
+    for p in ((19, 34, 7, 6, 1.), (15, 46, 10.5, 9, 2.), (37, 45, 4.8, 4.8, 3.), (71, 43, 6, 6.5, 4.), (95, 31, 6, 5, 6.), (94, 43, 10, 8.5, 7.)):
+        if m.k < 1 or p[1] > 36: plate(m, *p)  # 蹲下、趴下時大腿收起來, 下面那幾片會碎掉
+    # 脖子後面一片疊一片的骨板
+    for a, (px, py) in enumerate(((109, 90), (104, 83.5), (98.5, 77), (93, 70))): plate(m, px, py, 5.6 + a * .5, 3.4 + a * .3, 3. + a, -.55, 2, 16)
+    # 頭: 毛茸茸的臉, 上面罩著一整塊帶尖角的骨頭
+    m.tube((119, 86, 0), (128, 84, 0), 10.6, 9, coat); m.tube((127, 82, 0), (141, 75, 0), 7.6, 5, coat); m.tube((129, 75.5, 0), (140, 72, 0), 4.6, 3, hx('48352e'))
+    for a in range(4): m.tube((118 + a * 3.4, 80 - a, 6), (115 + a * 3.4, 71 - a, 7), 2.6, .8, hx('5b4530' if a % 2 else '655442'))  # 臉頰的毛
+    for sg in (-1, 1): m.tube((115, 88, sg * 8), (105, 88, sg * 16), 3.8, 1.2, hx('5b4530'))
+    top = 99 - .10 * (x - 112) - .20 * np.maximum(x - 124, 0); under = np.where(x < 121, 90 - (x - 112) * .1, np.where(x < 130, 89.2, np.where(x < 139, 89.2 - (x - 130) * 1.2, 78.4 + (x - 139) * .7)))
+    wide = np.where(x < 122, 10.4, np.maximum(10.4 - (x - 122) * .35, 1.6))
+    mask = (x >= 113 + .5 * np.maximum(93 - y, 0)) & (x <= 153 - np.maximum(92 - y, 0) * .85) & (y <= top - az * .5) & (y >= under) & (az <= wide) & (y > 74)
+    cc = pick((y - 80) / 18 + .22 * h(np.floor(x / 5), np.floor(y / 3), np.floor(z / 4)), (.34, .80), ('aaa28d', 'c8b88e', 'e0d0a4'))
+    crack = (np.abs(z - 4 - 1.6 * np.sin(x * .4)) < .6) & (x > 125) & (x < 141) | (np.abs(x - 131 - 1.5 * np.sin(z * .6 + y * .3)) < .6) & (z > 4)
+    cc[crack] = hx('776449'); cc[(y < under + 1.4) & (z > 0)] = hx('857e6a'); m.put(mask, cc)
+    m.tube((134, 72, 0), (137, 60, 0), 3.8, .9, lambda X, Y, Z, t: pick(t, (.3, .75), ('e0d0a4', 'c8b88e', 'aaa28d')))  # 下巴的骨刺
+    m.put(m.occ & (np.abs(x - 142) < 1.6) & (np.abs(y - 75) < 1.3) & (z > 0) & ~mask, hx('201f2c'))
+    face = m.occ & (z > 3) & (y > 78) & (y < 92); u, v = x - 126.5, (y - 86.4) - (z - 9) * .75 + (x - 126.5) * .34  # 斜斜的眼睛, 壓在面具下面
+    m.put(face & (np.abs(u) < 5.2) & (np.abs(v) < 3.3 - np.abs(u) * .34), hx('201f2c'))
+    if not m.asleep: m.shine(face & (np.abs(u) < 3.4) & (np.abs(v) < 2. - np.abs(u) * .38), hx('d9702a')); m.shine(face & (np.abs(u - .5) < 1.2) & (np.abs(v - .1) < 1.1), hx('ffd890'))
+    # 角: 往後往上掃, 左右錯開。整枝一起動, 低頭時才不會歪掉
+    m.y = y0 - nod
+    def branch(P, r0, r1):
+        n = len(P) - 1
+        for a, (p, q) in enumerate(zip(P, P[1:])): m.tube(p, q, r0 + (r1 - r0) * a / n, r0 + (r1 - r0) * (a + 1) / n, horn)
+    for sg in (-1, 1):
+        k_ = .72 if sg < 0 else 1.; horn = lambda X, Y, Z, t: k_ * pick(np.sin((X + Y) * .7 + Z) + .5 * h(np.floor(X / 2), np.floor(Y / 3)), (-.5, .75), ('857e6a', 'c8b88e', 'e0d0a4'))
+        m.blob((116.5, 95, sg * 6), (5.4, 3.6, 5), hx('3a2c29'))  # 角根部的毛
+        if sg > 0:
+            branch([(117, 95, 6), (110, 101, 7), (102, 105, 8), (95, 111, 8), (91, 119, 7), (90, 130, 6)], 3.4, 1.)
+            branch([(102, 105, 8), (96, 101, 11), (90, 101, 12)], 2.1, .8); branch([(105, 104, 8), (106, 113, 8), (103, 122, 8)], 2.4, .8); branch([(114, 98, 7), (117, 106, 9), (116, 113, 9)], 2.1, .8)
+        else:
+            branch([(118, 95, -6), (119, 102, -7), (115, 107, -8), (109, 112, -8), (105, 119, -8), (104, 127, -7)], 3.2, 1.)
+            branch([(116, 106, -8), (119, 113, -8), (117, 122, -8)], 2.2, .8); branch([(119, 101, -7), (126, 106, -9), (128, 114, -9)], 2.1, .8)
+    # 胸前兩盞燈籠
+    s_ = 1.2 * np.sin(m.ph * 2) if m.walk else 0.
+    for lx, ly, lz in ((103, 41, 17), (112, 45, 9)):
+        ly = max(ly + nod * .4, 15 + m.down); lx += s_; m.tube((lx - s_, ly + 17, lz - 3), (lx, ly + 5, lz), .9, .9, hx('8f8c80'))
+        bx = lambda a, b, r: (np.abs(x - lx) <= r) & (np.abs(z - lz) <= r) & (y0 >= ly + a) & (y0 <= ly + b)
+        m.put(bx(-6, 4, 3.6), hx('48352e')); m.shine(bx(-4, 2, 3.6) & ((np.abs(x - lx) < 2.4) | (np.abs(z - lz) < 2.4)), hx('f7b45a')); m.shine(bx(-3, 0, 3.7) & (np.abs(x - lx) < 1.4), hx('ffe9a8')); m.put(bx(4, 5, 4.6) | bx(6, 7, 2.6) | bx(-7, -6, 4.4), hx('5f6062'))
+    deck(m, m.down, (6, 50, 13), 36); return m

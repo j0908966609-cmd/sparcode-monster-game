@@ -12,6 +12,7 @@ const TEX := {
 	"strider": [preload("res://assets/voxel/strider.png"), preload("res://assets/voxel/strider_n.png")],
 	"elk3d": [preload("res://assets/voxel/elk3d.png"), preload("res://assets/voxel/elk3d_n.png")],
 	"strider3d": [preload("res://assets/voxel/strider3d.png"), preload("res://assets/voxel/strider3d_n.png")],
+	"stag": [preload("res://assets/voxel/stag.png"), preload("res://assets/voxel/stag_n.png")],
 	"wheel": [preload("res://assets/voxel/wheel.png"), preload("res://assets/voxel/wheel_n.png")],
 	"wagon1": [preload("res://assets/voxel/wagon1.png"), preload("res://assets/voxel/wagon1_n.png")],
 	"wagon2": [preload("res://assets/voxel/wagon2.png"), preload("res://assets/voxel/wagon2_n.png")],
@@ -191,7 +192,7 @@ class Part:
 			n.visible = true
 
 
-static var animal := "mammoth"  # 哪一隻拉車: mammoth、toad、elk、strider, 還有沙子軒的 3D 模型轉的 elk3d、strider3d。先看樣子用的, 啟動時加 -- beast=toad 換; 兩位選好以前遊戲裡都是猛獁
+static var animal := "stag"  # 哪一隻拉車: stag 骨面巨鹿 (D-079 提議中)、mammoth 猛獁、toad、elk、strider, 還有沙子軒的 3D 模型轉的 elk3d、strider3d。啟動時加 -- beast=mammoth 可以換
 
 var view := SubViewport.new()
 var sheet := preload("res://view/sprites.gd").crisp(view.get_texture())  # 貼到畫面上用的: 一格一格, 邊不要糊
@@ -321,7 +322,9 @@ static func gear_frame(part: String, lv: int, pull: bool) -> int:
 const HOOVES: Array[float] = [325.0, 440.0]  # 猛獁靠近鏡頭那兩隻腳大約在哪 (相對巨獸位置)
 # 其他幾隻的腿分得開, 腳下的暗影要跟著腳走: [後腳、前腳站著時在哪 (方塊), 踩在地上佔走一輪的幾成, 暗影多寬, 腳底比猛獁高多少]。和 assets/voxel/beasts.py、glb.py 同一套算法
 const PAWS := {"toad": [12.0, 112.0, 0.7, 44.0, 0.0], "elk": [16.0, 95.0, 0.65, 28.0, 14.0], "strider": [16.0, 92.0, 0.62, 26.0, 12.0],
-	"elk3d": [17.0, 91.0, 0.65, 30.0, 12.0], "strider3d": [18.0, 86.0, 0.62, 28.0, 12.0]}
+	"elk3d": [17.0, 91.0, 0.65, 30.0, 12.0], "strider3d": [18.0, 86.0, 0.62, 28.0, 12.0], "stag": [15.0, 93.0, 0.65, 36.0, 10.0]}
+# 身上掛的燈籠 (和模型上的位置一樣): [x, 站著時火在哪 (相對巨獸位置), 地上的光多亮]
+const LANTERNS := {"elk3d": [[338.0, 32.0, 0.45], [424.0, 32.0, 0.45]], "stag": [[472.0, 28.0, 0.55], [490.0, 4.0, 0.0]]}
 
 
 # 靠近鏡頭那兩隻腳現在踩在哪: [x (相對巨獸位置), 暗影多寬, 往上多少]

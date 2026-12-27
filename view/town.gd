@@ -899,8 +899,8 @@ func _beast() -> void:
 	var at := Rect2(native_to_screen(REST_AT), ground.get_size() * hub_scale())
 	scene.draw_texture_rect(ground, at, false, Color(1, 1, 1, PLAIN + 1.0))  # 平的地面: 邊緣不要被月光描一條亮線
 	_snow("rest", at)
-	var size := art_now.get_size() * Vector2(0.5, 1.0)
-	_strip("hub_beast", int(sin(_beat() * 1.2) > 0.4), size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
+	var size := art_now.get_size() * Vector2(0.25, 1.0)
+	_strip("hub_beast", [0, 0, 1, 2, 2, 3][int(_beat() * 1.2) % 6], size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
 
 
 # 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格
