@@ -161,17 +161,57 @@ static func portrait(img: Dictionary, px: Vector2, known := true) -> Control:
 		UI.frame(c, Rect2(Vector2.ZERO, c.size), EDGE, 2.0))
 
 
+# 獸骨、木頭、石頭的小圖 (放大 k 倍, 裁掉透明邊): 介面上寫數量時用圖, 不寫字
+const SIGNS := {"獸骨": preload("res://assets/v2/icon_bone.png"), "木頭": preload("res://assets/v2/icon_wood.png"), "石頭": preload("res://assets/v2/icon_stone.png")}
+static var signs := {}
+
+
+static func mark(id: String, k := 2) -> Texture2D:
+	var name := "%s%d" % [id, k]
+	if not signs.has(name):
+		var img: Image = SIGNS[id].get_image()
+		if img.is_compressed():
+			img.decompress()
+		img = img.get_region(img.get_used_rect())
+		img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
+		signs[name] = ImageTexture.create_from_image(img)
+	return signs[name]
+
+
+static func mark_rect(id: String, k := 2) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.texture = mark(id, k)
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_PASS
+	pic.tooltip_text = id  # 滑鼠移上去才寫是什麼
+	return pic
+
+
+# 圖示加數字。回傳的橫排: [圖, 數字]
+static func amount(id: String, n: int, size := UI.TEXT, color := UI.INK, k := 2, plus := "") -> HBoxContainer:
+	var row := hbox(6)
+	row.add_child(mark_rect(id, k))
+	row.add_child(text(plus + str(n), size, color))
+	return row
+
+
+# 直接畫在卡片上的圖示加數字, 以 at 為中心 (ending: at 是最右邊)。回傳多寬
+static func draw_amount(c: Control, id: String, n: int, at: Vector2, color: Color, ending := false) -> float:
+	var pic := mark(id)
+	var font := c.get_theme_default_font()
+	var wide := font.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x
+	var whole := pic.get_width() + 6.0 + wide
+	var left := roundf(at.x - whole * (1.0 if ending else 0.5))
+	c.draw_texture(pic, Vector2(left, roundf(at.y - pic.get_height() / 2.0)))
+	UI.label(c, Vector2(left + pic.get_width() + 6.0, at.y + UI.TEXT * 0.36), str(n), UI.TEXT, color)
+	return whole
+
+
 # 手上有多少獸骨: 放在頁面右上角的一塊牌子
 static func purse(bones: int) -> Control:
 	var c := PanelContainer.new()
 	c.add_theme_stylebox_override("panel", box(UI.WELL, UI.BRONZE, 6.0))
-	var row := hbox(8)
-	c.add_child(row)
-	row.add_child(paint(Vector2(32, 28), func(at: Control) -> void:
-		var img := UI.sprite_of("獸骨")
-		if not img.is_empty():
-			Sprites.put(at, img, at.size / 2.0, false, Color.WHITE, false, 2)))
-	row.add_child(text("獸骨 %d" % bones, UI.TEXT, UI.BRIGHT))
+	c.add_child(amount("獸骨", bones, UI.TEXT, UI.BRIGHT))
 	return c
 
 
@@ -196,7 +236,10 @@ static func stat(value: String, caption: String, width: float, color := UI.INK, 
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.add_child(col)
 	col.add_child(text(value, UI.HEAD, color, HORIZONTAL_ALIGNMENT_CENTER))
-	col.add_child(text(caption, UI.SMALL, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	if SIGNS.has(caption):
+		col.add_child(mark_rect(caption))
+	else:
+		col.add_child(text(caption, UI.SMALL, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	if mark != "":
 		col.add_child(text(mark, UI.SMALL, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 	return c
