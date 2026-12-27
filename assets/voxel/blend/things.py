@@ -304,6 +304,20 @@ def cliff(n):
     for i in range(12): a = left - 30 + (right - left + 60) * h(i, seed, 4.); a = min(max(a, (W - width) // 2 + 4), (W + width) // 2 - 6); r = 1.6 + 2 * h(i, seed, 5.); k.box(a, a + r * 2, 0, r * 1.5, Z - 3 - 3 * h(i, 8.), Z - 1, pick(STONE, i, seed), i, bev=1.2, wob=.6, iso=True)  # 山腳的碎石
     return k, dict(X=W, H=110, x0=0, top=-62, mossy=2.)
 
+def lantern(f):
+    """掛在巨獸胸前的燈籠, 原點 = 鉤子。f: 0～4 往後擺到往前擺 (2 = 垂直)"""
+    k = Kit(); o = dict(wob=0, moss=0, rough=.1)
+    k.box(-1.2, 1.2, -1.2, 1.2, -7, 1, IRON, along=2, **o)  # 從皮帶伸出來的鐵鉤
+    n = len(k.v)
+    for i in range(4): r = (1.5, .7)[i % 2]; k.box(-r, r, -2.4 - i * 2, -.4 - i * 2, -(2.2 - r), 2.2 - r, (STUD, IRON)[i % 2], along=1, bev=.2, **o)  # 鐵鍊
+    k.box(-1.6, 1.6, -11, -8.4, -1.6, 1.6, IRON, **o)  # 煙囪
+    k.tube([(0, -10.4, 0), (0, -12.6, 0)], [2.2, 4.8], IRON * 1.45, 1, 6, .1, moss=0); k.tube([(0, -12.4, 0), (0, -13.4, 0)], [5.2, 5.2], GOLD, 5, 6, .1, moss=-1)  # 六角的鐵頂, 黃銅邊
+    k.tube([(0, -13, 0), (0, -22.4, 0)], [3.5, 3.5], hx('f0a245'), 2, 6, 0, glow=1., moss=0); k.box(-1.5, 1.5, -21.2, -15.6, 3, 3.5, hx('ffdf94'), wob=0, rough=0, glow=1., moss=0); k.box(-.6, .6, -20.4, -17, 3.4, 3.8, hx('fff6cf'), wob=0, rough=0, glow=1., moss=0)  # 玻璃和火
+    for i in range(6): a = i * math.pi / 3; k.box(4 * math.cos(a) - .55, 4 * math.cos(a) + .55, -22.6, -13, 4 * math.sin(a) - .55, 4 * math.sin(a) + .55, IRON, along=1, bev=.1, **o)
+    k.tube([(0, -22.2, 0), (0, -23.2, 0), (0, -24.2, 0), (0, -25, 0)], [4.8, 4.8, 2.6, .8], IRON * 1.5, 3, 6, .1, moss=0)
+    a = math.radians((f - 2) * 5); k.v[n:] = [(x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a), z) for x, y, z in k.v[n:]]
+    return k, dict(X=22, H=40, x0=-11, top=-8)
+
 def torch(f):  # 插在地上、車角的火把桿子 (火焰在 make_torch.py)
     k = Kit(); k.beam((3.5, 0, 0), (3.5, 10, 0), 2.2, 2.2, BEAM[0], 1., wob=0, moss=0, rough=.3); k.box(1.6, 5.4, 8.4, 10, -2, 2, IRON, wob=0, moss=0); k.tube([(3.5, 9.6, 0), (3.5, 12.4, 0)], [2, 3.2], IRON, 1, 8, .1, moss=0); k.box(2.2, 4.8, 5, 6, -1.4, 1.4, IRON, wob=0, moss=0)
     return k, dict(X=8, H=24, x0=0, top=-23)

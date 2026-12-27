@@ -4,8 +4,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
-import pix
-from make_voxel import HERE, PAL, PHOTOS, hx, deck_steps
+from make_voxel import HERE, PAL, hx, deck_steps
 from beasts import Beast, knee
 from glb import skin
 K = .112  # 圖 (縮成 2000 寬) 一個像素是幾個方塊
@@ -24,6 +23,9 @@ LEGS = {  # 外形, 關節 (大腿根、膝蓋、腳踝、腳)
     'far_mid': ([(1020, 740), (1130, 740), (1125, 830), (1102, 870), (1096, 900), (1080, 960), (1096, 990), (1132, 1030), (1125, 1046), (1080, 1057), (1010, 1052), (998, 1010), (978, 970), (1005, 930), (1015, 870), (1008, 830), (1030, 800)], [(1080, 720), (1070, 830), (1045, 930), (1055, 1025)])}
 # 六隻腳: 哪一塊圖, 往前挪幾個方塊, 走路時腳的中心再往前幾個, 左右在哪, 走到一輪的哪裡
 FEET = [('far_hind', 2, 0, -2, .5), ('far_mid', 0, 0, -2, .17), ('far_mid', 21, 0, -2, .83), ('hind', 0, 3, 13, 0.), ('mid', 0, 0, 13, .67), ('fore', 0, -5, 13, .33)]
+
+STRAP = [(90, 80), (99, 68), (108, 55), (116, 50)]  # 胸前的皮帶 (設計圖上有), 燈籠掛在上面
+LANTERNS = [(107, 56, 20, 0.), (122, 43, -9, 1.4)]  # 左右各一盞: 靠鏡頭這側、另一側 (從脖子前面露出來)。鉤子在哪, 擺動差多少; view/actor.gd 的 LANTERNS 是火的位置
 
 @lru_cache
 def art():
@@ -67,13 +69,16 @@ def stag(pose):
     for f in FEET[:3]: leg(*f)
     y = G + m.down; w = np.clip((X - 92) / 22, 0, 1); y = y - nod * w * w * (3 - 2 * w)
     neck = np.clip((X - 88) / 20, 0, 1); put(m, 'body', X, y, 0, 17 - 7 * neck - 6.2 * np.clip((X - 122) / 14, 0, 1), 9 + 3 * neck)
+    P = np.array(STRAP, float); d = np.full(X.shape, 99.); along = np.zeros(X.shape); L = 0.
+    for p, q in zip(P, P[1:]):
+        v = q - p; n = np.hypot(*v); t = np.clip(((X - p[0]) * v[0] + (y - p[1]) * v[1]) / n ** 2, 0, 1); e = np.hypot(X - p[0] - v[0] * t, y - p[1] - v[1] * t); along = np.where(e < d, L + t * n, along); d = np.minimum(d, e); L += n
+    on = m.occ & (m.z > 0) & (d < 2.6)[..., None]; c = np.where((d > 1.7)[..., None], hx('3a2c29'), hx('6e523a')); c = np.where(((d < .8) & (np.mod(along, 7) < 1.6))[..., None], hx('aaa28d'), c); m.col[on] = np.broadcast_to(c[:, :, None], m.col.shape)[on]
     put(m, 'far_horn', X, y, -5, 1.4, 2, .85); put(m, 'near_horn', X, y, 5, 1.4, 2, 1.15)
     for f in FEET[3:]: leg(*f)
     ex, ey = B(1573, 298); eye = m.occ & (m.z > 0) & (np.abs(X - ex) < 2.6)[..., None] & (np.abs(y - ey) < 1.6)[..., None]
     if m.asleep: m.put(eye, hx('40362f')); m.put(eye & (np.abs(y - ey) < .6)[..., None], hx('201f2c'))
     else: m.shine(eye & ((X - ex) ** 2 / 4.4 + (y - ey) ** 2 / 1.9 < 1)[..., None], hx('d9763a')); m.shine(eye & ((np.abs(X - ex) < 1) & (np.abs(y - ey) < .8))[..., None], hx('ffe2a0'))
-    for lx, ly, lz, late in ((106, 45, 19, 0), (115, 50, 12, 1.4)):  # 胸前兩盞燈籠: 鐵框, 四面透光
-        s = 1.2 * np.sin(m.ph * 2 + late) if m.walk else 0; ly = max(ly + nod * .4, 13 + m.down); lx += s; m.tube((lx - s, ly + 14, lz - 3), (lx, ly + 5, lz), .9, .9, hx('8f8c80'))
-        box = lambda a, b, r: (np.abs(m.x - lx) <= r) & (np.abs(m.z - lz) <= r) & (G[..., None] + m.down >= ly + a) & (G[..., None] + m.down <= ly + b)
-        m.put(box(-6, 4, 3.6), hx('48352e')); m.shine(box(-4, 2, 3.6) & ((np.abs(m.x - lx) < 2.4) | (np.abs(m.z - lz) < 2.4)), hx('f7b45a')); m.shine(box(-3, 0, 3.7) & (np.abs(m.x - lx) < 1.4), hx('ffe9a8')); m.put(box(4, 5, 4.6) | box(6, 7, 2.6) | box(-7, -6, 4.4), hx('5f6062'))
-    deck_steps(m, m.down, (9, 58, 12)); d = pix.load(f'{PHOTOS}/platform_0.npz'); m.over = pix.pixels(d), [int(v) for v in d['frame']], m.down; return m
+    hang = []
+    for lx, ly, lz, late in LANTERNS:
+        swing = round(2 + 2 * np.sin(m.ph * 2 + late)) if m.walk else 2; hang.append((f'lantern_{swing}', (lx, round(ly + nod * .4) - m.down, lz), True))
+    deck_steps(m, m.down, (9, 58, 12)); m.over = [('platform_0', (0, -m.down, 0), False), *hang]; return m
