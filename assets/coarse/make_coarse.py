@@ -3,7 +3,7 @@
 # 用法 (在專案資料夾): python assets/coarse/make_coarse.py      要 Pillow、numpy
 # 哪些圖要粗: view/sprites.gd 的 SHEETS 裡 v2_ 開頭、不是 KEEP_FINE 的 (現在是空的: 全部都粗); KEEP_FINE 的只換外框顏色。
 # Gemini 的 g_ 圖 (木桶、陶罐、草叢…): 先拿掉烤在圖上的半透明軟影子 (遊戲改畫和其他東西一樣的像素影子), 再一樣粗化。
-import re, os
+import json, re, os
 import numpy as np
 from PIL import Image
 ROOT = os.path.dirname(os.path.abspath(__file__)) + '/../../'
@@ -72,6 +72,49 @@ def from_source(name, packs=PACKS):
     half = np.asarray(cc.convert(f, w // 2, h // 2, n, False, cc.palette_img()))
     return rim(half.repeat(2, 0).repeat(2, 1))
 
+# 12/26 沙子軒 #420 的五批圖: 格子大小不平均, 照他們的清單 (manifest.json 的 bounds) 切。整張共用一個比例, 人物走路才不會忽大忽小
+FIVE = ROOT + 'art_drafts/review_five_2026-12-26/manifest.json'
+
+def five():
+    """{圖名: 清單那一項}; 只收有「像素圖」成品的人物和建築 (採集的成品本來就是 2×2 一格, 直接用)"""
+    if not os.path.exists(FIVE):
+        return {}
+    with open(FIVE, encoding='utf-8') as f:
+        return {e['key']: e for e in json.load(f) if e['group'] in ('grim_people', 'match_town') and not e['key'].endswith('_gather')}
+
+def from_five(e):
+    import sys
+    sys.path.insert(0, ROOT + 'art_drafts')
+    import codex_convert as cc
+    from scipy import ndimage
+    a = np.asarray(Image.open(ROOT + e['file']).convert('RGB')).astype(int)
+    lab, _ = ndimage.label(ndimage.binary_opening(~cc.magenta(a), iterations=1))
+    boxes = ndimage.find_objects(lab)
+    w, h = e['w'] // e['n'] // 2, e['h'] // 2
+    tall = max(y1 - y0 for x0, y0, x1, y1 in e['bounds'])
+    out = np.zeros((h, w * e['n'], 4), np.uint8)
+    for i, (x0, y0, x1, y1) in enumerate(e['bounds']):
+        mine = [k + 1 for k, b in enumerate(boxes) if b[1].start >= x0 - 3 and b[1].stop <= x1 + 3 and b[0].start >= y0 - 3 and b[0].stop <= y1 + 3]
+        m = np.isin(lab[y0:y1, x0:x1], mine)  # 隔壁那格伸過來的手腳不要
+        s = min(w / (x1 - x0), h / tall)
+        size = max(1, round((x1 - x0) * s)), max(1, round((y1 - y0) * s))
+        k = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize(size, Image.BOX)) / 255.0
+        c = np.stack([np.asarray(Image.fromarray((a[y0:y1, x0:x1, j] * m).astype(np.float32)).resize(size, Image.BOX)) for j in range(3)], -1)
+        at = i * w + (w - size[0]) // 2
+        out[h - size[1]:, at:at + size[0], :3] = np.clip(c / np.maximum(k, 1e-6)[..., None], 0, 255)
+        out[h - size[1]:, at:at + size[0], 3] = (k > 0.5) * 255
+    if e['group'] == 'grim_people':  # 縮到 16 格寬以後暗布料糊成一片: 拉開明暗、顏色濃一點, 認得出誰是誰
+        on = out[..., 3] > 0
+        c = out[on][:, :3].astype(float)
+        lum = c @ [0.3, 0.59, 0.11]
+        lo, hi = np.percentile(lum, [4, 96])
+        new = 20 + 135 * np.clip((lum - lo) / (hi - lo), 0, 1.25) ** 1.15
+        c = (lum[:, None] + (c - lum[:, None]) * 1.25) * (new / np.maximum(lum, 1))[:, None]
+        out[on, :3] = np.clip(c, 0, 255)
+    pal = cc.palette_img(ROOT + 'art_drafts/match_town_2026-12-26/palette_town.json' if e['group'] == 'match_town' else None)
+    q = np.asarray(Image.fromarray(out[..., :3]).quantize(palette=pal, dither=Image.Dither.NONE).convert('RGB'))
+    return rim(np.dstack([q, out[..., 3]]).repeat(2, 0).repeat(2, 1))
+
 def keep_fine(src):
     m = re.search(r'^const KEEP_FINE := \[([^\]]*)\]', src, re.M)
     return re.findall(r'"([^"]+)"', m[1])
@@ -81,7 +124,12 @@ if __name__ == '__main__':
     fine = keep_fine(src)
     sheets = re.findall(r'^\t"((?:v2|g)_\w+)": "res://([^"]+)"', src, re.M)
     n = 0
+    new = five()
     for sid, path in sheets:
+        if sid[3:] in new and sid.startswith('v2_'):
+            Image.fromarray(from_five(new[sid[3:]]), 'RGBA').save(OUT + sid + '.png')
+            n += 1
+            continue
         if sid.startswith('v2_') and source_of(sid[3:], GAME_PACKS) and not any(sid.startswith(p) for p in fine):
             Image.fromarray(from_source(sid[3:], GAME_PACKS), 'RGBA').save(OUT + sid + '.png')
             n += 1
