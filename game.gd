@@ -14,6 +14,7 @@ const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Camp := preload("res://view/camp.gd")
+const CampScene := preload("res://view/camp_scene.gd")
 const Ending := preload("res://view/ending.gd")
 const Opening := preload("res://view/opening.gd")
 const Meta := preload("res://logic/meta.gd")
@@ -111,6 +112,7 @@ var last_map := ""  # 這局在這張地圖、這個難度的新成績 (結算�
 var loot_at := 0  # 開箱畫面要在這個時間 (毫秒) 才跳出來
 var menu_lock := 0  # 這個時間 (毫秒) 之前, 升級和開箱畫面不收按鍵
 var main_menu: CanvasLayer
+var camp_scene: Control
 var stage: Stage = null  # 2.5D 的影子和立體模型 (沒有畫面的自動測試是 null)
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
@@ -151,6 +153,8 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
+	camp_scene = CampScene.new(self)
+	layer.add_child(camp_scene)  # 扎營選路的畫面: 在 HUD 底下
 	sparks.draw.connect(func() -> void: Draw.over_night(self, Night.dark_now))
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE

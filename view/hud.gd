@@ -62,7 +62,8 @@ static func overlay(g: Game) -> void:
 	if Camp.stage != "":  # 選路前扎營: 戰鬥的資訊先收起來
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, Camp.black()))
 		if Camp.seated():
-			Cinema.draw(c, now)
+			if Camp.stage == "in":  # 攤開地圖後字卡就收掉, 不要壓在地圖上
+				Cinema.draw(c, now)
 			return
 	Cinema.draw(c, now)  # 天黑、天亮、頭目出現的字卡和上下黑邊 (view/cinema.gd), 畫在面板底下
 
