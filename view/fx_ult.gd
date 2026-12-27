@@ -76,6 +76,7 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.blow(out, "blast", r, true)
 			out.append(Art.prop("u_nuke", Vector2(0, 14), 0.0))
 			Art.scatter(out, "flame", 9, r * 0.85, 0.2, 0.5)
+			Art.fling(out, "stone", 12, r * 0.3, r * 2.4, 0.0, Color.WHITE, 520.0, 260.0)
 		"落雷":  # 雷暴: 天上劈下粗柱, 落點炸一圈紫電
 			out.append(Art.prop("u_clap", Vector2(0, 6), 0.0))
 			out.append(Art.prop("beam", Vector2(0, 8), 0.0, 0, Color("d8c0ff")))
@@ -87,6 +88,8 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.scatter(out, "flame", 16, r * 0.9, 0.12, 0.6)
 			Art.fling(out, "stone", 18, r * 0.3, r * 1.5, 0.0, Color.WHITE, 520.0, 200.0)
 			Art.fling(out, "puff", 14, r * 0.7, r * 0.5, 0.04, Color(Art.EARTH, 0.75))
+			Art.kick(out, r, 20)
+			Art.smoulder(out, r, 8)
 		"旋風":  # 龍捲: 上面壓著一朵烏雲, 裡面有閃電
 			var foot := Vector2(0, r * 0.25)
 			for id: String in ["wind_big", "u_cloud"]:
@@ -184,13 +187,13 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 	var late: float = fx.ease_out(clampf((b.age - 0.14) / 0.34, 0.0, 1.0))
 	var stay := clampf(b.age * 9.0, 0.0, 1.0) * clampf((1.0 - t) * 2.2, 0.0, 1.0)  # 地上的圖案慢慢淡掉
 	if not calm and b.age < 0.07:  # 打中的那一下整片亮
-		fx.dot(g, at, r * 0.97, Color(lit, 0.2))
+		fx.haze(g, at, r * 0.97, Color(lit, 0.2), int(b.seed * 9.0))
 	match b.tag:
 		"火環":
-			fx.dot(g, at, r * wave, Color(deep.darkened(0.5), 0.2 * stay))
+			fx.haze(g, at, r * wave, Color(deep.darkened(0.5), 0.2 * stay), int(b.seed * 9.0))
 			sigil(fx, g, b.lines, int(b.age * STEPS), at, r * 0.72 * (0.5 + 0.5 * wave), b.seed + b.age * 1.6, 7, 3, Color(deep.lightened(0.25), 0.75 * stay), Color(lit, 0.8 * stay))
 		"寒霜":
-			fx.dot(g, at, r * wave, Color(0.75, 0.92, 1.0, 0.26 * stay))
+			fx.haze(g, at, r * wave, Color(0.75, 0.92, 1.0, 0.26 * stay), int(b.seed * 9.0))
 			if not g is Control:  # 地上一片大雪花 (夜裡的發光層不用再畫一次)
 				var step := clampi(ceili(wave * 5.0), 1, 5)
 				if b.lines.get("step", -1) != step:
@@ -208,54 +211,26 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 				g.draw_mesh(b.lines.arms, null, Transform2D.IDENTITY, Color(1, 1, 1, 0.7 * stay))
 				g.draw_mesh(b.lines.twigs, null, Transform2D.IDENTITY, Color(1, 1, 1, 0.6 * stay))
 		"血鐮":
-			fx.dot(g, at, r, Color(0.4, 0.02, 0.08, 0.2 * stay))
+			fx.haze(g, at, r, Color(0.4, 0.02, 0.08, 0.2 * stay), int(b.seed * 9.0))
 			for k in 3:  # 三刀: 外圈、反方向的裡圈、最後再一刀
 				var s := clampf((floorf(b.age * 20.0) / 20.0 - k * 0.11) / 0.3, 0.0, 1.0)  # 一秒 20 格: 同一格的弧算過就能重用, 每幀都不一樣會頓
 				if s <= 0.0 or s >= 1.0:
 					continue
 				var start: float = snappedf(b.dir, TAU / 12.0) + k * TAU / 3.0
 				fx.slash(g, at, r * [1.0, 0.72, 0.98][k], start, start + TAU * fx.ease_out(minf(1.0, s * 1.6)), 3.6, [0.34, 0.28, 0.2][k], minf(1.0, (1.0 - s) * 1.8))
-		"隕石", "砲塔", "落雷":
-			if not g is Control:
-				fx.dot(g, at, r * 0.8, Color(0.06, 0.05, 0.09, 0.34 * stay))
-			lava(fx, g, b, wave, stay, 9 if b.tag != "落雷" else 5, deep, lit)
 		"震地錘":
-			if not g is Control:
-				fx.dot(g, at, r * wave, Color(0.2, 0.08, 0.04, 0.2 * stay))
-			lava(fx, g, b, wave, stay, 12, deep, lit)
+			fx.haze(g, at, r * wave, Color(0.2, 0.08, 0.04, 0.0 if g is Control else 0.3 * stay), int(b.seed * 9.0))
 		"旋風":
-			fx.dot(g, at, r, Color(0.1, 0.25, 0.24, 0.16 * stay))
+			fx.haze(g, at, r, Color(0.1, 0.25, 0.24, 0.16 * stay), int(b.seed * 9.0))
 			for i in 9:
 				var rr: float = r * (0.96 - 0.085 * i)  # 半徑和長短固定、轉一格 15 度: 算過的弧能重用
 				var a: float = snappedf(b.seed + i * 1.7 + b.age * (9.0 + 6.0 * fx.rnd(b.seed + i * 2.1)), TAU / 24.0)
 				fx.arc(g, at, rr, a, a + 1.0 + 1.9 * fx.rnd(i * 3.3), Color(lit if i % 2 else deep.lightened(0.3), 0.75 * stay), 2.0 if i % 3 else 6.0)
 		"聖光":
-			fx.dot(g, at, r * wave, Color(1.0, 0.92, 0.5, 0.12 * stay))
+			fx.haze(g, at, r * wave, Color(1.0, 0.92, 0.5, 0.12 * stay), int(b.seed * 9.0))
 			sigil(fx, g, b.lines, int(b.age * STEPS), at, r * 0.8 * (0.6 + 0.4 * wave), b.seed + b.age * 0.7, 12, 5, Color(deep, 0.7 * stay), Color(lit, 0.8 * stay))
 	fx.ring(g, at, r * (0.2 + 0.8 * wave), Color(lit, 1.0 - wave * 0.9), 10.0 - 6.0 * wave)  # 兩道衝擊波, 推到真正打得到的地方
 	if late > 0.0:
 		fx.ring(g, at, r * (0.2 + 0.8 * late), Color(deep, 0.9 * (1.0 - late)), 6.0)
 	fx.ring(g, at, r, Color(deep.lightened(0.2), 0.55 * stay), 2.0)
 	return true
-
-
-# 裂縫, 裡面在發光 (岩漿、藍火、紫電), 慢慢冷掉。裂開分幾段算, 每段只算一次
-static func lava(fx: Object, g: CanvasItem, b: Object, wave: float, stay: float, n: int, deep: Color, lit: Color) -> void:
-	var step := clampi(ceili(wave * 5.0), 1, 5)
-	if b.lines.get("step", -1) != step:
-		var dark := PackedVector2Array()
-		var hot := PackedVector2Array()
-		var core := PackedVector2Array()
-		for i in n:
-			var way := Vector2.from_angle(b.seed + TAU * (i + 0.7 * fx.rnd(b.seed + i)) / n)
-			fx.jag(b.pos + way * b.r * 0.12, b.pos + way * b.r * (0.55 + 0.42 * fx.rnd(b.seed + i * 2.9)) * step / 5.0, b.seed + i, 9.0)
-			for k in fx.path.size() - 1:
-				dark.append_array(fx.stroke_points(fx.path[k], fx.path[k + 1], 8.0))
-				hot.append_array(fx.stroke_points(fx.path[k], fx.path[k + 1], 4.0))
-				core.append_array(fx.stroke_points(fx.path[k], fx.path[k + 1], 2.0))
-		b.lines = {"step": step, "dark": net(dark, 8.0), "hot": net(hot, 4.0), "core": net(core, 2.0)}
-	if not g is Control:
-		g.draw_mesh(b.lines.dark, null, Transform2D.IDENTITY, Color(0.12, 0.07, 0.07, 0.85 * stay))
-	g.draw_mesh(b.lines.hot, null, Transform2D.IDENTITY, Color(deep, stay))
-	if b.age < b.life * 0.5:
-		g.draw_mesh(b.lines.core, null, Transform2D.IDENTITY, Color(lit, stay))

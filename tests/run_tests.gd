@@ -3401,12 +3401,18 @@ func pixel_fx_tests() -> void:
 						arc_cells[Vector2i(x, rows[i])] = true
 			check(twice == 0 and arc_cells.size() == ring_cells, "像素弧: %d 格寬的環切成 %d 步一段, 合起來不多不少 (%d／%d)" % [shape[0], span, arc_cells.size(), ring_cells])
 	var pieces: Dictionary = preload("res://view/fx_atlas.gd").PIECES
-	var sheet: Vector2 = load("res://assets/fx/pixelfx/atlas.png").get_size()
+	var spots: Dictionary = preload("res://view/fx_atlas.gd").FRAMES
+	var sheets: Array = ["atlas", "ultimate", "ground"].map(func(n: String) -> Vector2: return load("res://assets/fx/pixelfx/%s.png" % n).get_size())
 	var outside := []
 	for id: String in pieces:
 		var a: Array = pieces[id]
-		if a[0] + a[2] * a[7] > sheet.x or a[1] + a[3] * a[6] > sheet.y or a[4] > a[2] or a[5] > a[3] or a[8] <= 0.0:
+		var at: Array = spots.get(id, [])
+		var good: bool = at.size() == a[1] * a[2] * 6 and a[3] > 0.0
+		for i in range(0, at.size(), 6):
+			good = good and at[i] + at[i + 2] <= sheets[a[0]].x and at[i + 1] + at[i + 3] <= sheets[a[0]].y
+		if not good:
 			outside.append(id)
+	check(sheets.all(func(v: Vector2) -> bool: return v.x <= 4096 and v.y <= 4096), "特效的圖不超過 4096 (舊顯示卡和網頁版的上限) %s" % [sheets])
 	check(outside.is_empty() and pieces.size() > 20, "特效零件: %d 種都在圖裡 %s" % [pieces.size(), outside])
 	for size: int in F.POOLS:
 		check(F.POOLS[size].get_width() >= size, "毒池的圖 %d: 大小和半徑一致" % size)
@@ -5184,9 +5190,18 @@ func check_effects() -> void:
 	fx.jolt = 0.0
 	fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "寒霜+", 0.0)
 	check(fx.jolt == 0.0, "兩次震動之間有間隔, 招多的時候不會一直晃")
-	for id: String in Art.Atlas.FRAMES:
-		var a: Array = Art.Atlas.PIECES[id]
-		check(Art.Atlas.FRAMES[id].size() == a[6] * a[7] * 6, "大招零件 %s 每一格都有位置" % id)
+	var Floor := preload("res://view/fx_ground.gd")
+	fx.marks.clear()
+	for tag: String in Floor.KINDS.keys() + Floor.PATCHES.keys():
+		Floor.plant(fx, tag.trim_suffix("+"), tag.ends_with("+"), Vector2.ZERO, 130.0)
+	check(fx.marks.size() > 10, "會裂的招在地上留下裂縫 (%d 處)" % fx.marks.size())
+	for i in 200:
+		Floor.plant(fx, "落點", false, Vector2.ZERO, 20.0)
+	check(fx.marks.size() <= Floor.MOST, "地上的裂縫有上限 (%d)" % fx.marks.size())
+	for i in 60:
+		Floor.tick(fx, 0.1)
+	check(fx.marks.is_empty(), "裂縫幾秒後自己合起來")
+	check(Art.hop_at(200.0, 0.0) == 0.0 and Art.hop_at(200.0, 0.3) > 20.0 and Art.hop_at(200.0, Art.hop_time(200.0) + 0.01) == 0.0, "石塊飛起來、彈幾下會停在地上")
 	var looks := {}
 	var sizes := {}
 	for i in 2:
