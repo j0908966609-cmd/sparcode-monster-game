@@ -3049,6 +3049,8 @@ func check_audio() -> void:
 	for id: String in Music.FILES:
 		check(Music.ORDER.has(id), "音樂音檔 %s 是有用到的一段" % id)
 		check(songs.has(id) and songs[id].get("loop") == true and songs[id].get_length() > 30.0, "音樂音檔 %s 讀得到、會循環、夠長 (不會很快就重複)" % id)
+	for id: String in Music.ROOMS:
+		check(songs.has(id) and songs[id].get("loop") == true and songs[id].get_length() > 30.0, "屋子的音樂 %s 讀得到、會循環、夠長" % id)
 	for id: String in Music.ORDER:
 		var t: Dictionary = Music.TRACKS[id]
 		var n: int = Music.begin(id).n

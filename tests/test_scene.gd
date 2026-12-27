@@ -89,7 +89,7 @@ func page() -> String:
 # 按下畫面上看得到、文字含 label 的按鈕
 func press(node: Node, label: String) -> bool:
 	for b: Button in node.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and b.text.contains(label):
+		if b.is_visible_in_tree() and (b.text.contains(label) or b.tooltip_text.contains(label)):
 			if not b.disabled:
 				b.pressed.emit()
 			return not b.disabled
@@ -116,6 +116,35 @@ func tour_pages() -> void:
 		await frames(2)
 	g.main_menu.show_page("main")
 	g.main_menu.back()
+	await frames(1)
+
+
+# 每一頁在中文、英文、1 人和 4 人、什麼都解鎖時, 整個框都要在畫面內
+func fit_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	var players: int = g.players
+	var screen := Rect2(Vector2.ZERO, g.get_viewport_rect().size)
+	for english: bool in [false, true]:
+		g.settings.english = english
+		g.apply_settings()
+		for full: bool in [false, true]:
+			g.progress = Meta.clean({"bones": 99999, "wins": 5, "runs": 30, "threat": 3, "rescued": D.NPCS.keys(), "citizens": 9, "unlocked": D.UNLOCKS.keys(), "heroes": D.HEROES.keys()} if full else {})
+			g.players = 4 if full else 1
+			for id: String in g.main_menu.pages:
+				if id in ["levelup", "loot", "result", "parts", "route", "pause"]:
+					continue
+				g.main_menu.visible = true
+				g.main_menu.show_page(id)
+				await frames(3)
+				var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
+				check(screen.encloses(frame), "選單「%s」整個在畫面內 (%s, %s): %s" % [id, "英文" if english else "中文", "全解鎖 4 人" if full else "新存檔 1 人", frame])
+	g.settings.english = false
+	g.apply_settings()
+	g.progress = keep
+	g.players = players
+	g.main_menu.show_page("main")
+	g.main_menu.back()
+	g.save_progress()
 	await frames(1)
 
 
@@ -857,6 +886,44 @@ func gate_explain_tests() -> void:
 	no_errors("城門的選項說明")
 
 
+# 走進建築: 換成那一間的室內和音樂, 很快換完, 不擋操作; 出來就收掉
+func room_tests() -> void:
+	var town: Node = g.town
+	var room: Node = town.room
+	var keep: Dictionary = g.progress
+	var calm: bool = g.settings.calm
+	g.settings.calm = false
+	g.progress = Meta.clean({"rescued": D.NPCS.keys(), "citizens": 4})
+	town.refresh()
+	for id: String in room.PICS:
+		town.activate_id(id)
+		check(town.panel_id == id or g.main_menu.visible, "走進%s: 當下就能操作, 不用等動畫" % id)
+		var began := Time.get_ticks_msec()
+		while room.t < 1.0 and Time.get_ticks_msec() - began < 3000:
+			await frames(1)
+		check(room.t == 1.0 and room.id == id and room.pic(id) != null and room.visible and room.size == town.scene.size, "走進%s: 換成室內, 鋪滿畫面 (%s, %s)" % [id, room.id, room.size])
+		check(g.music.streams.has(room.song()), "%s有自己的音樂 %s" % [id, room.song()])
+		if town.panel_id != "":
+			town.close_panel()
+		else:
+			check(g.main_menu.stack.get_parent().modulate.a == 1.0, "走進%s: 選單完全浮出來" % id)
+			g.main_menu.back()
+		check(room.song() == "", "走出%s: 換回王城的音樂" % id)
+		while room.visible and Time.get_ticks_msec() - began < 6000:
+			await frames(1)
+		check(not room.visible, "走出%s: 室內收掉" % id)
+	check(room.ENTER <= 0.5 and room.LEAVE <= 0.5, "進出屋子的動畫都在半秒內")
+	g.settings.calm = true
+	town.activate_id("酒館")
+	await frames(2)
+	check(room.t == 1.0, "減少閃光: 直接換成室內, 不放動畫")
+	g.main_menu.back()
+	g.settings.calm = calm
+	g.progress = keep
+	town.refresh()
+	await frames(2)
+
+
 # 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
 func misbuy_tests() -> void:
 	var keep: Dictionary = g.progress.duplicate(true)
@@ -881,6 +948,7 @@ func misbuy_tests() -> void:
 	# 酒館: 買到滿級之後再按
 	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
 	await open_page("shop")
+	await key(KEY_RIGHT)  # 兩欄: 重抽在右邊那欄最下面
 	for i in D.META.size():
 		held = g.get_viewport().gui_get_focus_owner()
 		if held != null and held.get_meta("row", "") == "重抽":
@@ -1019,7 +1087,7 @@ func town_tests() -> void:
 			var stone_before: int = g.progress.stone
 			await hub_click(town.upgrade_button.get_global_rect().get_center())
 			check(g.progress.build[id] == lv + 1 and g.progress.wood == wood_before - cost[0] and g.progress.stone == stone_before - cost[1], "王城一覽: %s第%d級按原價格建造／升級" % [id, lv + 1])
-			check(town.info.text.contains("木頭 %d" % g.progress.wood), "王城一覽: 升級後資源列即時更新")
+			check(town.wallet["木頭"].text == str(g.progress.wood), "王城一覽: 升級後資源列即時更新")
 		var wood_at_top: int = g.progress.wood
 		var stone_at_top: int = g.progress.stone
 		town.deny_until = 0
@@ -1061,9 +1129,11 @@ func run() -> void:
 	await boot()
 	check(page() == "town" and g.progress.bones == 0, "第一次打開在城鎮, 沒有獸骨")
 	await tour_pages()
+	await fit_tests()
 	no_errors("空白存檔逛選單")
 	await town_tests()
 	await misbuy_tests()
+	await room_tests()
 	await back_focus_tests()
 	await gate_explain_tests()
 	await edge_state_tests()
@@ -1336,7 +1406,7 @@ func run() -> void:
 		var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
 		check(cut.is_empty() and screen.encloses(frame), "%d 人: 配置全滿時暫停頁還在畫面內, 每顆按鈕都按得到 (外框 %s, 被切到的 %s)" % [players, frame, cut])
 		var reached := {held_text(): true}
-		for code: int in [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_DOWN, KEY_RIGHT] if players >= 3 else [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
+		for code: int in [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
 			await key(code)
 			reached[held_text()] = true
 		check(reached.size() == 6 and not reached.has(""), "%d 人: 暫停頁 6 顆按鈕用方向鍵都走得到 (走到 %s)" % [players, reached.keys()])

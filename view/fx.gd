@@ -2141,7 +2141,7 @@ func draw_nums(g: CanvasItem, who := -1) -> void:
 			g.draw_set_transform(host.split.to_screen(host, n.pos, who) - n.pos * z, 0.0, Vector2(z, z))
 		var t := n.age / NUM_LIFE
 		var alpha := clampf((1.0 - t) * 2.5, 0.0, 1.0)
-		var size := UI.PIXEL  # 像素字: 字級用一個字的格數 (12) 的倍數, 數字才清楚
+		var size := UI.PIXEL  # 像素字: 字級用一個字的格數 (UI.PIXEL) 的倍數, 數字才清楚
 		var color := Color(1, 1, 1, 0.7)  # 一般的傷害: 小而淡, 不搶怪和角色
 		if n.amount >= 100.0:  # 只有大傷害醒目, 跳出來時放大一下
 			size = UI.TEXT if n.bump <= 0.0 else UI.HEAD
