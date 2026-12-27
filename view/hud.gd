@@ -18,7 +18,6 @@ const Weapons := preload("res://logic/weapons.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
 const BUILD_KEYS := ["箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 鍵盤 1～6 (game.gd) 各蓋哪種塔
-const NAG := 5.0  # 升級選項出現幾秒還沒選, 小框開始閃
 
 
 
@@ -94,7 +93,6 @@ static func overlay(g: Game) -> void:
 		sim.swap(who)
 	lines(c, g.hint.text, Time.get_ticks_msec() < g.note_until)
 	tip(g, bottom)
-	offers(g)
 
 
 # 左上: 英雄血和等級、巨獸血、武器和被動的小圖、養分。戰鬥中只留要一直看的; 擊殺、木頭石頭在暫停頁和結算
@@ -590,114 +588,31 @@ static func lines(c: Control, text: String, warn: bool) -> void:
 		UI.label(c, box.position + Vector2(12, 25 + 24 * i), rows[i], UI.SMALL, UI.INK)
 
 
-# 下方中間：新手提示 (view/tips.gd)。淡入淡出, 不擋操作
+# 新手提示 (view/tips.gd): 一行小字, 淡入淡出, 不擋操作。講某樣東西的就貼在那樣東西上面; 其他的在下方中間
 static func tip(g: Game, bottom: float) -> void:
 	var text: String = g.tips.text()
 	if text == "" or g.sim.state != "play":
 		return
 	var c := g.hud
 	var fade := clampf(minf(g.tips.left, Tips.SHOW - g.tips.left) / 0.4, 0.0, 1.0)
-	var tw := UI.wide(text, UI.TEXT)
-	var box := Rect2(c.size.x / 2 - tw / 2 - 22, bottom - 48, tw + 40, 42)
-	UI.panel(c, box, UI.BRIGHT, 0.9 * fade)
-	c.draw_rect(Rect2(box.position, Vector2(6, box.size.y)), Color(UI.BRIGHT, fade))  # 左邊一條金色: 看得出是提示, 不用再寫「提示」兩個字
-	UI.label(c, box.position + Vector2(22, 29), text, UI.TEXT, Color(UI.INK, fade))
+	var box := Rect2(Vector2.ZERO, Vector2(UI.wide(text, UI.SMALL) + 24.0, 28.0))
+	box.position = Vector2(c.size.x / 2 - box.size.x / 2, bottom - 34.0).round()
+	var what := Tips.spot(g.sim, g.tips.showing)
+	if what != Tips.NOWHERE:
+		var at: Vector2 = g.split.to_screen(g, what, 0) + Vector2(0, -56.0 * g.camera.zoom.y)
+		var near := Rect2((at - Vector2(box.size.x / 2, box.size.y + 6.0)).round(), box.size)
+		var panels: Array[Rect2] = [Rect2(0, 0, 284, 248), Rect2(c.size.x - 320, 0, 320, 14 + MATE_STEP * g.sim.mates.size()), Rect2(c.size.x - 250, c.size.y - 170, 250, 170), Rect2(c.size.x / 2 - 130, 0, 260, 100)]
+		if Rect2(Vector2.ZERO, c.size).encloses(near) and not panels.any(func(p: Rect2) -> bool: return p.intersects(near)) and near.end.y < bottom:  # 東西在畫面外、會壓到面板: 改寫在下方
+			box = near
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -6), at + Vector2(6, -6), at]), Color(UI.BG, 0.8 * fade))
+	c.draw_rect(box, Color(UI.BG, 0.8 * fade))
+	c.draw_rect(Rect2(box.position, Vector2(4, box.size.y)), Color(UI.BRIGHT, fade))  # 左邊一條金色: 看得出是提示
+	UI.label(c, box.position + Vector2(14, 20), text, UI.SMALL, Color(UI.INK, fade))
 
 
-# 多人升級 (D-019 提議中): 有選項在等的人, 角色右上方跟著一個小框, 邊打邊用自己的鍵選, 遊戲不暫停。
-# 每個選項兩行: 按鍵、名字、新的還是升到幾級; 底下一行寫選了會怎樣。放著幾秒沒選, 小框會閃、角色頭上跳一個箭頭
+# 升級三選一各自按的鍵 (view/levelup_page.gd)
 const PICK_KEYS := [["Z", "X", "C", "V"], [",", ".", "/", "右Shift"]]  # 1P、2P 用鍵盤時 (game.gd 的 MATE_PICK_KEYS)
 const PAD_PICKS := ["A", "B", "X", "Y"]  # 用手把時 (logic/pad.gd)
 const SOLO_KEYS := ["1", "2", "3", "R"]  # 單人用鍵盤 (game.gd 的 SOLO_PICK_KEYS, Z X C V 也可以)
 
 
-# 畫面上離 box 原位最近、不碰到 taken 任何一塊的位置 (每 20 像素試一格); 找不到就留在原位
-static func free_spot(box: Rect2, taken: Array[Rect2], screen: Vector2) -> Vector2:
-	var best := box.position
-	var best_d := INF
-	for x in range(4, int(screen.x - box.size.x - 3.0), 20):
-		for y in range(12, int(screen.y - box.size.y - 3.0), 20):
-			var spot := Rect2(Vector2(x, y), box.size)
-			var d := spot.position.distance_squared_to(box.position)
-			if d < best_d and not taken.any(func(o: Rect2) -> bool: return spot.intersects(o)):
-				best = spot.position
-				best_d = d
-	return best
-
-
-static var offer_boxes: Array[Rect2] = []  # 這一幀畫了哪些升級小框 (給測試看有沒有疊在一起)
-
-
-static func offers(g: Game) -> void:
-	offer_boxes.clear()
-	var sim := g.sim
-	var c := g.hud
-	var now := Time.get_ticks_msec()
-	var taken: Array[Rect2] = [Rect2(0, 0, 284, 248), Rect2(c.size.x - 320, 0, 320, 14 + MATE_STEP * sim.mates.size())]  # 已經有東西的地方: 左上面板、右上隊友、前面幾個人的小框
-	for who in sim.party():
-		var opts := sim.offer(who)
-		if opts.is_empty():
-			continue
-		var keys: Array = pick_keys(g, who)
-		var rows: Array = []  # [按鍵, 名字, 新的還是升到幾級, 選了會怎樣]
-		sim.swap(who)
-		for i in opts.size():
-			var id: String = opts[i]
-			var card: Dictionary = Cards.pick_info(sim, id, "", g.progress.get("codex", {}))
-			var tag := ""
-			if not D.SNACKS.has(id):
-				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
-				tag = ("第一次" if card.first else "新") if lv == 0 else "Lv%d" % (lv + 1)
-			var into := Cards.fuse_into(sim, id)
-			var swap_in := into != "" and sim.party() > 2  # 3、4 人: 小框再高就會疊在一起, 合體的提示直接代替說明那一行
-			rows.append([keys[i], id, tag, TranslationServer.translate(into) if swap_in else card.body, "" if swap_in else into])
-		var reroll := Levelup.can_reroll(sim)  # 重抽出來還是同一組時不顯示
-		var left: int = sim.rerolls
-		sim.swap(who)
-		var more: int = sim.owed[who] - 1
-		var waited: float = (now - g.offer_at[who]) / 1000.0 if g.offer_at[who] > 0 else 0.0
-		var nag := waited > NAG
-		var blink := 0.5 + 0.5 * sin(now / 1000.0 * 7.0)
-		var title := ("升級，選一個" if sim.party() == 1 else "%dP 升級，選一個" % (who + 1)) + ("（還有 %d 次）" % more if more > 0 else "")
-		var color: Color = Draw.PLAYER_COLORS[who]
-		var w := maxf(250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項說明長時 (「2P 升級，選一個（還有 2 次）」), 框跟著變寬
-		var tall := 46.0 * rows.size()
-		for row: Array in rows:
-			w = maxf(w, 46.0 + UI.font().get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
-			if row[4] != "":  # 合體的提示 (D-062 提議中) 多佔一行; 先翻再量, 英文比較長
-				w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
-				tall += 20.0
-		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + tall + (26 if reroll else 0)))
-		var hero: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己的鏡頭)
-		box.position = (hero + Vector2(24, -box.size.y - 30)).clamp(Vector2(4, 12), c.size - box.size - Vector2(4, 4)).round()
-		for i in 2:  # 大家站在一起時小框會疊住: 往下排開 (排兩輪, 挪開後可能又碰到另一個)
-			for other in taken:
-				if box.intersects(other):
-					box.position.y = minf(other.end.y + 4.0, c.size.y - box.size.y - 4.0)
-		if taken.any(func(o: Rect2) -> bool: return box.intersects(o)):  # 往下排到畫面底還是疊著 (4 人站在一起): 找離原位最近、不碰到別的東西的空位
-			box.position = free_spot(box, taken, c.size)
-		taken.append(box)
-		offer_boxes.append(box)
-		if nag:  # 放著沒選: 角色頭上一個上下跳的箭頭, 小框的外框變粗變亮
-			var tip := hero + Vector2(0, (-70.0 if sim.party() > 1 else -50.0) * g.camera.zoom.y - 16.0 - 6.0 * blink)  # 在血條和 1P～4P 上面 (那兩個畫在世界裡, 會跟著鏡頭縮放)
-			if not taken.any(func(o: Rect2) -> bool: return o.intersects(Rect2(tip.x - 20.0, tip.y - 24.0, 40.0, 36.0))):  # 會壓到別人的選項就不畫 (小框自己也在閃)
-				c.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 12), tip + Vector2(-9, 0), tip + Vector2(9, 0)]), UI.BRIGHT)
-				UI.outlined(c, tip + Vector2(-16, -6), "升級", UI.SMALL, UI.BRIGHT)
-		c.draw_rect(box, Color(UI.BG, 0.92))
-		UI.frame(c, box, color.lerp(UI.BRIGHT, blink) if nag else color, 4.0 if nag else 2.0)
-		UI.label(c, box.position + Vector2(8, 21), title, UI.SMALL, color)
-		var ry := box.position.y + 30
-		for row: Array in rows:
-			var kw := keycap(c, Vector2(box.position.x + 8, ry), row[0], color)
-			var tx := box.position.x + 14 + kw
-			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.LINE)
-			UI.label(c, Vector2(tx + 28, ry + 17), row[1], UI.SMALL, UI.INK)
-			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] in ["新", "第一次"] else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
-			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.DIM)
-			if row[4] != "":
-				UI.label(c, Vector2(tx, ry + 58), row[4], UI.SMALL, UI.GOLD)
-				ry += 20.0
-			ry += 46.0
-		if reroll:
-			var kw := keycap(c, Vector2(box.position.x + 8, ry), keys[3], color)
-			UI.label(c, Vector2(box.position.x + 14 + kw, ry + 17), "重抽（剩 %d 次）" % left, UI.SMALL, UI.DIM)

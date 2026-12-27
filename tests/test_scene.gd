@@ -169,13 +169,21 @@ func leave_town(hero: String, level: String, map: String, players: int) -> void:
 	check(s.hero_kind == hero and s.difficulty == level and s.map == map and s.party() == players, "照城門選的出城: %s %s %s %d 人 (實際 %s %s %s %d 人)" % [hero, level, map, players, s.hero_kind, s.difficulty, s.map, s.party()])
 
 
-# 升級和開箱畫面跳出來就照機器人的選法按掉; 多人的升級小框也選
+# 升級畫面的抽獎動畫直接跑完, 剛出現的那一下鎖也解開
+func settle() -> void:
+	g.menu_lock = 0
+	for p in g.sim.party():
+		g.offer_at[p] = 1
+		if page() == "levelup":
+			g.main_menu.draft.stop(p)
+
+
+# 升級和開箱畫面跳出來就照機器人的選法按掉; 多人每個人都選
 func answer_menus(bots: Array) -> void:
 	var s: Sim = g.sim
 	if page() == "levelup":
-		g.menu_lock = 0
-		g.choose(bots[0].choose(s))
-	elif page() == "loot":
+		settle()
+	if page() == "loot":
 		g.menu_lock = 0
 		g.take_loot()
 	elif page() == "parts":
@@ -186,7 +194,7 @@ func answer_menus(bots: Array) -> void:
 			s.swap(p)
 			var i: int = bots[p].choose(s)
 			s.swap(p)
-			g.offer_at[p] = 1
+			settle()
 			g.choose_for(p, i)
 
 
@@ -591,9 +599,9 @@ func edge_state_tests() -> void:
 	await key(KEY_1)
 	await key(KEY_1)
 	check(s.loot.is_empty() and shown.size() == 3 and s.picks == shown, "單人升級和開箱同時: 收下後馬上再按 1 不會選走升級卡 (選項 %s → %s)" % [shown, s.picks])
-	await wait_for(func() -> bool: return Time.get_ticks_msec() >= g.offer_at[0] + g.PICK_LOCK)
+	await wait_for(func() -> bool: return page() == "levelup" and Time.get_ticks_msec() >= maxi(g.menu_lock, g.offer_at[0] + g.PICK_LOCK) and not g.main_menu.draft.rolling(0))
 	await key(KEY_1)
-	check(s.picks.is_empty(), "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
+	check(s.picks.is_empty() and page() == "play", "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
 	g.pause_run()
 	g.quit_run()
 	await frames(3)
@@ -698,7 +706,12 @@ func flow_tests() -> void:
 	await frames(2)
 	await key(KEY_4)
 	check(s.paused() and s.towers.is_empty() and s.stored == 500, "單人升級選項等著選 (遊戲暫停) 時按 4 不會蓋塔 (塔 %d 座, 養分 %d)" % [s.towers.size(), s.stored])
-	g.offer_at[0] = 1  # 選項剛出現的一瞬間不收按鍵, 測試不等
+	check(page() == "levelup" and g.main_menu.draft.rolling(0), "升級跳出整頁三選一, 先跑抽獎動畫")
+	g.menu_lock = 0
+	g.offer_at[0] = 1
+	await key(KEY_1)
+	check(s.picks.size() == 3 and not g.main_menu.draft.rolling(0), "動畫還在跑就按 1: 先停下來給看, 不會選走")
+	settle()
 	await key(KEY_1)
 	check(s.picks.is_empty() and s.passives.has("力量") and s.towers.is_empty(), "選項在等時按 1 是選升級, 不是蓋塔 (選項 %s, 塔 %d 座)" % [s.picks, s.towers.size()])
 	g.picked_at[0] = Time.get_ticks_msec()
@@ -727,7 +740,7 @@ func flow_tests() -> void:
 	await frames(30)
 	check(s.paused() and g.tips.showing == "移動" and is_equal_approx(g.tips.left, 5.0), "單人選升級 (遊戲暫停) 時新手提示不倒數 (剩 %.2f 秒)" % g.tips.left)
 	check(not g.last_played.has("warn"), "單人選升級 (遊戲暫停) 時心跳聲不響, 和按暫停一樣")
-	g.offer_at[0] = 1
+	settle()
 	await key(KEY_2)
 	await frames(10)
 	check(s.picks.is_empty() and g.tips.left < 5.0, "選完繼續玩, 提示接著倒數 (剩 %.2f 秒)" % g.tips.left)
@@ -1396,15 +1409,27 @@ func run() -> void:
 		var offered := 0
 		for p in s.party():
 			offered += int(not s.offer(p).is_empty())
-		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
+		check(offered == players and s.paused() and page() == "levelup", "%d 人: 每個人都有升級選項, 大家一起停下來選 (%d 人有)" % [players, offered])
 		await frames(2)
-		var boxes: Array = load("res://view/hud.gd").offer_boxes
+		var draft: Control = g.main_menu.draft
 		var screen_box := Rect2(Vector2.ZERO, g.hud.size)
+		var boxes: Array = []
+		for p in players:
+			for c: Control in draft.cards[p]:
+				boxes.append(c.get_global_rect())
 		var overlap := 0
 		for i in boxes.size():
 			for j in range(i + 1, boxes.size()):
 				overlap += int(boxes[i].intersects(boxes[j]))
-		check(boxes.size() == players and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人站在一起同時升級: 每人的小框都在畫面裡、互相不疊 (%d 個框, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
+		check(boxes.size() == players * 3 and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人同時升級: 每人三張卡都在畫面裡、互相不疊 (%d 張, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
+		for p in players:  # 3P、4P 沒接手把: 1P 自己選好以後再按就是幫他們選, 不會一直卡住
+			for tries in 9:
+				if s.offer(p).is_empty():
+					break
+				settle()
+				g.choose_for(p if p < 2 else 0, 0)
+			check(s.offer(p).is_empty() and s.choosing() == (p < players - 1), "%d 人: %dP 選得掉%s" % [players, p + 1, ", 由 1P 代選" if p >= 2 else ""])
+		check(page() == "play" and not s.paused(), "%d 人: 全部選完就繼續玩 (在 %s)" % [players, page()])
 		await split_checks(players)
 		if players == 2:
 			await sound_checks()

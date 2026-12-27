@@ -630,6 +630,15 @@ func _initialize() -> void:
 	col.hero = col_trunk + Vector2(200, 0)
 	HeroRules.move(col, 0.01, Vector2.ZERO)
 	check(col.hero == col_trunk + Vector2(200, 0), "晶簇不擋人")
+	col.crystals = [{"pos": col_trunk, "hp": 9.0, "kind": "石"}]
+	for from: Vector2 in [Vector2(-80, 0), Vector2(80, 4), Vector2(3, -80), Vector2(-3, 80), Vector2(-60, 60)]:  # 從哪一邊走過去都被擋住, 而且站在那裡敲得到
+		col.hero = col_trunk + Collide.ROCK_AT - Deck.FEET + from
+		var through := false
+		for i in 12:
+			var to_rock: Vector2 = col_trunk + Collide.ROCK_AT - Deck.FEET - col.hero
+			HeroRules.move(col, 0.05, to_rock.normalized())
+			through = through or ((col.hero + Deck.FEET - col_trunk - Collide.ROCK_AT) / Collide.ROCK).length() < 0.99
+		check(not through and col.hero.distance_to(col_trunk) < 46, "大石頭擋人, 擋住時還敲得到 (從 %s 走過去, 離 %.0f)" % [from, col.hero.distance_to(col_trunk)])
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")
@@ -1015,6 +1024,21 @@ func _initialize() -> void:
 	s = Sim.new()
 	s.reset(1234, {"重抽": 2})
 	check(s.rerolls == D.REROLLS + 2, "酒館的重抽加次數")
+	# 身上的武器、它進化要配的被動比較容易抽到 (D-074 提議中)
+	s = fresh()
+	s.weapons = {"飛刀": 1}
+	s.passives = {}
+	var pair: String = D.EVOLVE_WITH["飛刀"]
+	check(Levelup.weight(s, "飛刀") == D.PICK_OWNED and Levelup.weight(s, pair) == D.PICK_PAIR and Levelup.weight(s, "旋斧") == 1, "升級權重: 身上的武器、配對的被動比較重")
+	var seen_n := {}
+	for i in 600:
+		Levelup.roll(s)
+		check(s.picks.size() == 3 and s.picks[0] != s.picks[1] and s.picks[1] != s.picks[2] and s.picks[0] != s.picks[2], "三個選項不重複") if i < 5 else null
+		for id in s.picks:
+			seen_n[id] = seen_n.get(id, 0) + 1
+	check(seen_n.get(pair, 0) > seen_n.get("旋斧", 0) * 2 and seen_n.get("飛刀", 0) > seen_n.get("旋斧", 0) * 1.8, "抽 600 次: 配對被動 %d、身上武器 %d、其他武器 %d" % [seen_n.get(pair, 0), seen_n.get("飛刀", 0), seen_n.get("旋斧", 0)])
+	s.passives[pair] = 1
+	check(Levelup.weight(s, pair) == 1, "配對的被動拿到以後就和其他的一樣")
 	# 重抽出來還是同一組時不扣次數: 能選的只剩 3 個以下
 	s = fresh()
 	s.weapons = {}
@@ -1765,17 +1789,17 @@ func _initialize() -> void:
 	s.xp = s.need()
 	load("res://logic/levelup.gd").gain(s, 0)
 	s.step(0.01, Vector2.ZERO)
-	check(s.offer(0).size() == 3 and s.offer(1).size() == 3 and not s.paused(), "多人升級: 每人各有一組選項, 遊戲不暫停")
+	check(s.offer(0).size() == 3 and s.offer(1).size() == 3 and s.paused(), "多人升級: 每人各有一組選項, 大家一起暫停")
 	var clock_was := s.clock
 	s.step(0.5, Vector2.ZERO)
-	check(s.clock < clock_was, "多人升級時時間照走")
+	check(s.clock == clock_was, "多人升級時時間停住")
 	var only_axe: Array[String] = ["旋斧"]
 	s.mates[0].picks = only_axe
 	s.pick(0, 1)
 	check(s.mates[0].weapons["旋斧"] == 2 and not s.weapons.has("旋斧") and s.offer(1).is_empty() and s.offer(0).size() == 3, "2P 先選也可以: 選的給 2P, 1P 的選項還在")
 	s.picks = ["旋斧"]
 	s.pick(0)
-	check(s.weapons.get("旋斧", 0) == 1 and s.offer(0).is_empty() and s.owed == [0, 0], "1P 選的給 1P, 兩人都選完就沒有欠")
+	check(s.weapons.get("旋斧", 0) == 1 and s.offer(0).is_empty() and s.owed == [0, 0] and not s.paused(), "1P 選的給 1P, 兩人都選完就沒有欠, 繼續玩")
 	for n in 2:
 		s.xp = s.need()
 		load("res://logic/levelup.gd").gain(s, 0)

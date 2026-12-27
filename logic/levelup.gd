@@ -52,19 +52,38 @@ static func pool(s: Sim) -> Array[String]:
 	return out
 
 
-# 從能選的武器和被動裡隨機挑 3 個
+# 從能選的武器和被動裡挑 3 個: 身上的武器、它進化要配的被動比較容易出現 (D-074 提議中, 原本每一個的機率都一樣)
 static func roll(s: Sim) -> void:
-	var pool := pool(s)
-	# 洗牌 (用自己的亂數, 測試才能重現)
-	for i in range(pool.size() - 1, 0, -1):
-		var j := s.rng.randi() % (i + 1)
-		var tmp := pool[i]
-		pool[i] = pool[j]
-		pool[j] = tmp
-	if pool.size() < 3:  # 武器、被動都滿了: 空位補烤肉和養分包
+	var left := pool(s)
+	var out: Array[String] = []
+	while out.size() < 3 and not left.is_empty():
+		var total := 0
+		for id in left:
+			total += weight(s, id)
+		var at := s.rng.randi() % total  # 用自己的亂數, 測試才能重現
+		for id in left:
+			at -= weight(s, id)
+			if at < 0:
+				out.append(id)
+				left.erase(id)
+				break
+	if out.size() < 3:  # 武器、被動都滿了: 空位補烤肉和養分包
 		for snack in D.SNACKS:
-			pool.append(snack)
-	s.picks = pool.slice(0, 3)
+			if out.size() < 3:
+				out.append(snack)
+	s.picks = out
+
+
+# 這一個有多容易抽到 (1 = 一般)
+static func weight(s: Sim, id: String) -> int:
+	if D.WEAPONS.has(id):
+		return D.PICK_OWNED if s.weapons.has(id) else 1
+	if s.passives.has(id):
+		return 1
+	for w: String in s.weapons:
+		if D.EVOLVE_WITH.get(w, "") == id and not s.evolved.has(w):
+			return D.PICK_PAIR
+	return 1
 
 
 # 這個被動還能不能選: 已經有且沒滿級, 或還有空欄位

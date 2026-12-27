@@ -9,31 +9,65 @@ const Works := preload("res://logic/works.gd")
 const Towers := preload("res://logic/towers.gd")
 const Bet := preload("res://logic/bet.gd")
 const Early := preload("res://logic/early.gd")
+const Deck := preload("res://logic/deck.gd")
+const Weapons := preload("res://logic/weapons.gd")
+const Codex := preload("res://view/codex.gd")
+const NOWHERE := Vector2.INF
 const SAVE := "user://meta.cfg"  # 預設和 game.gd 同一個檔, 自己用 [tips] 這一段
 
 # 提示的句子: 一句話一件事, 畫面上已經看得到的不重複講 (快天黑的大字在 view/hud.gd)。順序就是優先順序: 同時符合好幾個時先講前面的
+# 講某樣東西的, 小字直接出現在那樣東西旁邊 (spot); 其他的在畫面下方一行
 const ALL := {
 	"夜晚": "天黑了，守在戰車旁邊。戰車被攻破就輸了",
 	"黃昏": "天黑前把身上的養分帶回戰車",
 	"塔著火": "塔著火就不會打，站到旁邊 2 秒撲滅它",
+	"倒下": "倒下不算輸，等幾秒就會復活。戰車還在就能繼續",
+	"進化": "條件湊齊了，再開一個寶箱就會進化",
+	"寶箱": "走過去打開：武器變強，條件湊齊的會進化",
 	"加碼": "全員站進圖騰的圈 3 秒：今晚更難，寶箱更多",
 	"提早開打": "提早開打：全員站到巨獸前的綠圈 3 秒，換養分",
+	"道具:烤肉": "烤肉：碰到就回血",
+	"道具:磁石": "磁石：地上的經驗全部飛過來",
+	"道具:震波": "震波：炸掉附近的怪",
+	"道具:沙漏": "沙漏：附近的怪停住幾秒",
 	"移動": "WASD 移動，武器會自己打。跟著戰車走",
 	"晶簇": "走到綠色晶簇旁邊，會自己敲碎它",
 	"神龕": "站進神龕的圈裡 3 秒，全隊都會變強",
+	"破石像": "碰了會叫醒一群怪，打完有寶箱",
+	"破屋": "有人躲在裡面：在屋前待 3 秒，再帶他回馬車",
+	"牢籠": "有人被關著：在旁邊待 3 秒打開，再帶他回馬車",
+	"樹石": "靠近樹和石頭會自己採。拿來修車，剩的帶回王城",
 	"身上養分": "把養分帶回戰車旁邊，會自動存起來",
 	"蓋塔": "養分夠了：走樓梯上戰車，在方格按 1～6 蓋塔",
+	"塔:箭塔": "箭塔：射得快，一次打一隻",
+	"塔:砲塔": "砲塔：會爆炸，怪擠在一起時最好用",
+	"塔:冰霜塔": "冰霜塔：讓怪變慢，砲塔再炸更痛",
+	"塔:雷塔": "雷塔：電流會跳到旁邊的怪",
+	"塔:毒霧塔": "毒霧塔：在地上留毒，怪走過一直扣血",
+	"塔:修補塔": "修補塔：不打怪，幫戰車回血",
 	"共鳴": "待在戰車附近，塔和配對的武器都會變強",  # 金色圈只在走出範圍時才畫 (view/draw.gd): 蓋完塔人就在車上, 這時叫人「待在圈裡」畫面上沒有圈
 	"操塔": "站在塔旁邊，那座塔會打得更快",
-	"升級": "每次升級選一張卡：拿新的，或把手上的變強",
-	"多人升級": "升級了！按自己角色旁小框裡的鍵選一個",
+	"車上": "站在車上，地面的怪打不到你，會改去咬戰車",
+	"跳車": "在車邊一直往外走，就會跳下車",
 	"工事": "木頭石頭夠了：到馬車的木頭堆修車、加護欄",
 }
+# 第一次遇到這些怪時, 在牠旁邊寫牠會做什麼 (句子用圖鑑的)。爬行者、重甲看就知道, 不用講
+const FOES := ["衝鋒者", "吐酸者", "分裂者", "自爆蟲", "治療者", "飛蝠", "鑽地蟲", "攻城蟲", "竊食蟲", "爆囊蟲", "鐵殼蟲", "擄人怪", "角獸王", "深淵母巢", "酸霧女王"]
+# 升級畫面最下面的小字: 每次升級講一句, 講完就沒有了
+const CARDS := {
+	"升級": "每次升級選一張卡：拿新的，或把手上的變強",
+	"卡片配對": "武器升到滿級，身上有配對的被動，再開寶箱就會進化",
+	"卡片星號": "有 ★ 的卡，是你的武器進化要用的",
+	"卡片共鳴": "有 ◆ 的武器，蓋對應的塔會一起變強",
+	"卡片格數": "武器和被動的格子有限，先拿能配成一對的",
+	"卡片重抽": "三張都不想要就重抽，每局次數有限",
+}
 const URGENT := ["夜晚", "黃昏", "塔著火"]  # 這幾句等不得: 別的句子講到一半也直接換過去
-const SHOW := 8.0  # 一句話顯示幾秒
-const GAP := 1.5  # 兩句話之間隔幾秒
+const SHOW := 7.0  # 一句話顯示幾秒
+const GAP := 5.0  # 兩句話之間隔幾秒 (句子多, 不要一句接一句)
 const SEE := 380.0  # 晶簇離英雄多近算「看到了」
 
+var on := true  # 設定的「遊戲提示」
 var seen: Array = []  # 已經講過的
 var showing := ""  # 現在顯示的是哪一句 (ALL 的鍵)
 var left := 0.0  # 還要顯示幾秒
@@ -79,18 +113,69 @@ func new_run() -> void:
 	wait = 2.0
 
 
-# 現在該講哪一句 (還沒講過、而且條件符合的第一句); 沒有就回傳 ""。升級那兩句由選單和多人的小框自己問 (take)
+# 現在該講哪一句 (還沒講過、而且條件符合的第一句); 沒有就回傳 ""。升級畫面的由選單自己問 (card_tip)
 static func due(s: Sim, seen_ids: Array) -> String:
 	if s.state != "play":
 		return ""
 	for id in ALL:
 		if not seen_ids.has(id) and fits(s, id):
 			return id
+	for e: Sim.Enemy in s.enemies:
+		if FOES.has(e.kind) and not seen_ids.has("怪:" + e.kind) and e.pos.distance_to(s.hero) < SEE:
+			return "怪:" + e.kind
 	return ""
 
 
+# 這句在講哪裡的東西 (世界座標); 沒有特定的東西是 NOWHERE
+static func spot(s: Sim, id: String) -> Vector2:
+	var what := id.get_slice(":", 1)
+	match id.get_slice(":", 0):
+		"怪":
+			return nearest(s, s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.kind == what).map(func(e: Sim.Enemy) -> Vector2: return e.pos))
+		"道具":
+			return nearest(s, s.pickups.filter(func(p: Dictionary) -> bool: return p.kind == what).map(func(p: Dictionary) -> Vector2: return p.pos))
+		"塔":
+			for t: Sim.Tower in s.towers:
+				if t.kind == what:
+					return s.slot_pos(t.slot)
+		"寶箱":
+			return nearest(s, s.chests)
+		"晶簇":
+			return nearest(s, s.crystals.filter(func(c: Dictionary) -> bool: return not c.has("kind")).map(func(c: Dictionary) -> Vector2: return c.pos))
+		"樹石":
+			return nearest(s, s.crystals.filter(func(c: Dictionary) -> bool: return c.has("kind")).map(func(c: Dictionary) -> Vector2: return c.pos))
+		"神龕", "破石像", "破屋", "牢籠":
+			return nearest(s, s.sites.filter(func(x: Dictionary) -> bool: return x.kind == id and x.state == "closed").map(func(x: Dictionary) -> Vector2: return x.pos))
+		"塔著火":
+			var hot: Array = Towers.burning(s)
+			return s.slot_pos(hot[0].slot) if not hot.is_empty() and hot[0] is Sim.Tower else NOWHERE
+		"工事":
+			return s.beast + D.WORKBENCH
+	return NOWHERE
+
+
+static func nearest(s: Sim, list: Array) -> Vector2:
+	var best := NOWHERE
+	for p: Vector2 in list:
+		if p.distance_squared_to(s.hero) < minf(best.distance_squared_to(s.hero), SEE * SEE * 2.0):
+			best = p
+	return best
+
+
 static func fits(s: Sim, id: String) -> bool:
+	if id.contains(":"):
+		return spot(s, id) != NOWHERE
 	match id:
+		"倒下":
+			return s.down > 0.0
+		"寶箱", "樹石", "破石像", "破屋", "牢籠":
+			return spot(s, id) != NOWHERE
+		"進化":
+			return s.weapons.keys().any(func(w: String) -> bool: return Weapons.can_evolve(s, w))
+		"車上":
+			return s.night and Deck.deck(s).has_point(s.hero + Deck.FEET - s.beast)
+		"跳車":
+			return not s.night and not s.towers.is_empty() and Deck.deck(s).has_point(s.hero + Deck.FEET - s.beast)
 		"移動":
 			return not s.night and s.day == 1
 		"晶簇":
@@ -115,8 +200,6 @@ static func fits(s: Sim, id: String) -> bool:
 			return Bet.open(s)
 		"提早開打":
 			return Early.open(s) and s.day > 1  # 第一晚先講加碼, 一次教一件事
-		"多人升級":
-			return s.party() > 1 and not s.picks.is_empty()
 		"工事":
 			return Works.affordable(s)
 	return false
@@ -134,6 +217,9 @@ static func cheapest() -> int:
 
 # 每幀呼叫 (只在遊戲真的在跑的時候): 倒數現在這句, 講完隔一下再講下一句
 func step(s: Sim, delta: float) -> void:
+	if not on:
+		showing = ""
+		return
 	var id := due(s, seen)
 	if showing != "" and not (URGENT.has(id) and not URGENT.has(showing)):
 		left -= delta
@@ -153,14 +239,18 @@ func step(s: Sim, delta: float) -> void:
 		save()
 
 
-# 這句還沒講過就回傳句子並記成講過 (升級畫面用: 那時遊戲是暫停的, 句子直接寫在畫面上); 講過了回傳 ""
-func take(id: String) -> String:
-	if seen.has(id):
-		return ""
-	seen.append(id)
-	save()
-	return ALL[id]
+# 升級畫面最下面的一句 (那時遊戲是暫停的): 還沒講過的第一句, 並記成講過; 都講過或提示關掉是 ""
+func card_tip() -> String:
+	for id: String in CARDS if on else {}:
+		if not seen.has(id):
+			seen.append(id)
+			save()
+			return CARDS[id]
+	return ""
 
 
 func text() -> String:
+	if showing.begins_with("怪:"):
+		var kind := showing.trim_prefix("怪:")
+		return "%s：%s" % [kind, Codex.NOTES[kind].trim_prefix("頭目。").trim_suffix("。")]
 	return ALL.get(showing, "")

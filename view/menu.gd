@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const D := preload("res://data.gd")
 const Levelup := preload("res://logic/levelup.gd")
+const LevelupPage := preload("res://view/levelup_page.gd")
 const Parts := preload("res://logic/parts.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
@@ -62,7 +63,7 @@ const CONTROLS := [
 const CONTROL_NOTES := [
 	"蓋塔的六個鍵依序是箭塔、砲塔、冰霜塔、雷塔、毒霧塔、修補塔。要站在塔位上才蓋得了。",
 	"站在蓋好的塔上，按任何一個蓋塔鍵都是升級這座塔。",
-	"手把有升級還沒選的時候，A B X Y 是選升級，選完才能用來蓋塔。",
+	"升級時遊戲會停下來等大家選完。3P、4P 沒有手把的話，由 1P 代選。",
 	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）；3、4 人時先給 3P、4P。",
 	"Esc 或手把 Start 暫停。1P、2P 的移動和蓋塔鍵可以在「設定 → 改按鍵」改，表上寫的是預設鍵。",
 ]
@@ -220,6 +221,7 @@ func _ready() -> void:
 	toggle(right, "減少閃光", "calm")
 	right.add_child(Kit.section("遊戲"))
 	toggle(right, "English", "english", g.apply_settings)  # 語言: 開了就是英文版 (view/lang.gd)
+	toggle(right, "遊戲提示", "hints")  # 關掉就不出現 view/tips.gd 的句子
 	var pair := Kit.hbox()
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	settings.add_child(pair)
@@ -731,26 +733,21 @@ func clear(id: String) -> VBoxContainer:
 	return p
 
 
-# 升級三選一: 三張卡片排一排 (只有單人會用這頁; 多人在角色旁邊選, 見 view/hud.gd offers)
+# 升級三選一: 一個人或好幾個人都用這頁 (view/levelup_page.gd)
+var draft: LevelupPage = null
+
+
 func show_levelup() -> void:
 	var p := clear("levelup")
-	var sim = g.sim
-	var first: String = g.tips.take("升級")  # 第一次升級: 多講一句這是什麼
-	if first != "":
-		var tip := text(first, UI.TEXT)
+	(p.get_child(0) as Label).text = "升級！選一張" if g.sim.party() == 1 else "升級！每人選一張"
+	draft = LevelupPage.new(g)
+	p.add_child(draft)
+	var hint: String = g.tips.card_tip()  # 一次教一件事, 講過的不再講
+	if hint != "":
+		var tip := text(hint, UI.SMALL)
 		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tip.add_theme_color_override("font_color", UI.BRIGHT)
+		tip.add_theme_color_override("font_color", UI.DIM)
 		p.add_child(tip)
-	var deck := HBoxContainer.new()
-	deck.alignment = BoxContainer.ALIGNMENT_CENTER
-	deck.add_theme_constant_override("separation", 14)
-	for i in sim.picks.size():
-		var card := Cards.new(Cards.pick_info(sim, sim.picks[i], str(i + 1), g.progress.get("codex", {})))
-		card.pressed.connect(g.choose.bind(i))
-		deck.add_child(card)
-	p.add_child(deck)
-	var again := button(p, "R 重抽（剩 %d 次）" % sim.rerolls, g.reroll)
-	again.disabled = not Levelup.can_reroll(sim)  # 重抽出來還是同一組時不能按
 	show_page("levelup")
 
 
