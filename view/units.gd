@@ -785,7 +785,7 @@ static func hero(g: Game) -> void:
 		oval(g, p + Vector2(0, 16), 12.0 - hop * 0.6, 4.5 - hop * 0.2, Color(0, 0, 0, 0.16))
 	else:
 		oval(g, p + Vector2(0, 16) + cast(p + Vector2(0, 16), 15.0), 15.0 - hop * 0.6, 5.5 - hop * 0.2, Color(0, 0, 0, 0.3))
-	if sim.party() > 1:
+	if sim.party() > 1 and not Draw.Camp.seated():
 		feet_mark(g, p + Vector2(0, 16), who)
 	var hurt := sim.hero_hit > 0.15
 	var calm: bool = g.settings.calm
@@ -797,7 +797,7 @@ static func hero(g: Game) -> void:
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
 	var work := working(sim) if walk < 0.5 else []
 	var swing := Sprites.pick(Sprites.HERO_GATHER, sim.hero_kind) if not work.is_empty() else {}
-	var act := Cast.now(who) if sim.air <= 0.0 else []
+	var act := Cast.now(who) if sim.air <= 0.0 and not Draw.Camp.seated() else []
 	var pose := Sprites.pick(Sprites.HERO_CAST[act[0]], sim.hero_kind) if not act.is_empty() else {}
 	if not pose.is_empty():
 		swing = {}

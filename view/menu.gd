@@ -23,6 +23,7 @@ var g: Node  # game.gd
 var pages := {}
 var current := "main"
 var stack := VBoxContainer.new()
+var middle := CenterContainer.new()
 var veil := ColorRect.new()  # 選單後面壓暗的一層; 結算時贏偏金、輸偏紅
 var box_style: StyleBox = UI.flat(Color(UI.BG, 0.95), UI.BRONZE, 24.0)  # 選單外框; 結算時跟著換顏色
 var gate_head: Label  # 城門最上面: 獸骨、這次有沒有頭目、威脅等級
@@ -79,7 +80,6 @@ func _ready() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.color = Color(0.03, 0.02, 0.06, 0.55)
 	add_child(veil)
-	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	middle.theme = UI.theme()
 	add_child(middle)
@@ -481,6 +481,10 @@ func show_page(id: String) -> void:
 	box_style.border_color = UI.BRONZE
 	veil.color = Color(0.03, 0.02, 0.06, 0.62 if g.started else 0.72)
 	stack.get_parent().modulate.a = 1.0
+	middle.offset_left = 0.0
+	if id == "route" and g.Camp.seated():  # 左邊看得到營火, 路線圖靠右
+		middle.offset_left = g.get_viewport_rect().size.x * 0.42
+		veil.color.a = 0.0
 	if id == "shop":
 		refresh()
 	if id == "pause":

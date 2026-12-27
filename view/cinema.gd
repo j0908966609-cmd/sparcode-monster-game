@@ -115,6 +115,10 @@ static func draw(c: Control, now: float) -> void:
 			color = Color("ffd479")
 			var left := D.NIGHTS_TO_WIN - day
 			sub = "撐過第 %d 晚" % day if endless and left <= 0 else "撐過第 %d 晚，還剩 %d 晚" % [day, left]
+		"camp":
+			title = "紮營休息"
+			color = Color("ffd479")
+			sub = "撐過第 %d 晚，還剩 %d 晚" % [day, D.NIGHTS_TO_WIN - day]
 		"arrive":
 			title = "最後一站" if place.kind == D.ROUTE_BOSS else place.kind
 			color = Color("ffd479")

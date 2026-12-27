@@ -8,6 +8,7 @@ const Draw := preload("res://view/draw.gd")
 const Ground := preload("res://view/ground.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Units := preload("res://view/units.gd")
+const Camp := preload("res://view/camp.gd")
 const Stage := preload("res://view/stage.gd")
 
 # ---- 痕跡 ----
@@ -43,6 +44,13 @@ static var last_x := 0.0
 const CAMP_X: Array[float] = [170.0, -190.0, 60.0, -60.0, -260.0, 300.0, -330.0, -400.0, 420.0]  # 停車時營火放在戰車前面哪裡: 前一個有水或會被樹擋住就換下一個, 都不行這次就不點
 const CAMP := Rect2(-74, -60, 148, 76)  # 一圈人站的範圍
 const SEATS: Array[Vector2] = [Vector2(-42, -14), Vector2(42, -14), Vector2(-56, 14), Vector2(56, 14)]  # 圍著火站, 最多 4 人
+const CAMP_SEATS: Array[Vector2] = [Vector2(-34, -40), Vector2(34, -40), Vector2(-66, -48), Vector2(66, -48)]
+const CAMP_THINGS := [  # 選路前扎營才有的東西 [圖, 相對營火]
+	[{"sheet": "camp_tent", "frame": Vector2i(64, 39), "scale": 1, "offset": Vector2(0, -19)}, Vector2(-128, -46)],
+	[{"sheet": "v2_barrels", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)}, Vector2(120, -52)],
+	[{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1, "offset": Vector2(0, -24)}, Vector2(-84, 22)],
+	[{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1, "offset": Vector2(0, -24), "faces_left": true}, Vector2(84, 22)],
+]
 
 static var camp_at := Vector2.INF  # 現在的營火 (INF = 沒有)
 static var glow := 0.0  # 出現到幾成
@@ -85,7 +93,7 @@ static func ground(g: Game, now: float) -> void:
 		var c: Color = FROST if m[2] else SCORCH
 		g.draw_texture_rect(tex, Rect2(((m[0] as Vector2) / 2.0).round() * 2.0 - tex.get_size(), tex.get_size() * 2.0), false, Color(c, c.a * left))
 	for i in off(g):  # 圍著營火的人腳下的影子
-		Units.oval(g, camp_at + SEATS[i] + Vector2(0, -1), 12.0, 4.0, Color(0, 0, 0, 0.3 * glow))
+		Units.oval(g, camp_at + (CAMP_SEATS if Camp.seated() else SEATS)[i] + Vector2(0, -1), 12.0, 4.0, Color(0, 0, 0, 0.3 * glow))
 
 
 # 不規則的一片 (半徑 r 格, 壓扁): 中間濃, 邊緣碎成幾格。不用圓的, 才不像貼上去的洞
@@ -118,7 +126,7 @@ static func camp(g: Game) -> void:
 	if glow <= 0.0:
 		camp_at = Vector2.INF
 		return
-	var fire := {"sheet": "v2_campfire_lit", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)}
+	var fire := {"sheet": "camp_fire", "frame": Vector2i(48, 48), "frames": 6, "scale": 1, "offset": Vector2(0, -24), "f": floori(now * 9.0) % 6}
 	if camp_at == Vector2.INF and up:
 		for k in CAMP_X.size() * 2:
 			var at := (sim.beast + Vector2(CAMP_X[k / 2], 230.0 + 55.0 * (k % 2))).round()
@@ -129,13 +137,25 @@ static func camp(g: Game) -> void:
 	if camp_at == Vector2.INF or not Sprites.textures.has(fire.sheet):
 		return
 	var tint := Color(1, 1, 1, glow)
-	Draw.tall["camp"] = [camp_at.y, camp_at, fire, tint, Callable()]
+	var resting := Camp.seated()
+	var spots := SEATS
+	if resting:  # D-069 提議中: 選路前扎營, 多了帳篷和坐的木頭, 坐車的人讓到火的後面
+		glow = 1.0
+		tint = Color.WHITE
+		spots = CAMP_SEATS
+		if Camp.stage == "out":
+			fire = {"sheet": "v2_campfire_out", "frame": Vector2i(48, 48), "scale": 1, "offset": Vector2(0, -24)}
+		for p: Array in CAMP_THINGS:
+			var at: Vector2 = camp_at + p[1]
+			Draw.tall["camp%s" % p[1]] = [at.y, at, p[0], tint, Callable()]
+	var puffs := Camp.smoke.bind(g) if Camp.stage == "out" else Draw.embers.bind(g, camp_at + Vector2(0, -34), now, 0) if resting else Callable()
+	Draw.tall["camp"] = [camp_at.y, camp_at, fire, tint, puffs]
 	for i in mini(sim.riders.size(), SEATS.size()):
 		var who := Sprites.pick(Sprites.PEOPLE, sim.riders[i] if Sprites.PEOPLE.has(sim.riders[i]) else "國民")
 		if who.is_empty():
 			continue
-		var at := camp_at + SEATS[i]
-		Draw.tall["camp%d" % i] = [at.y, at, who.merged({"offset": Vector2(0, -24), "faces_left": SEATS[i].x > 0.0}), tint, Callable()]
+		var at := camp_at + spots[i]
+		Draw.tall["camp%d" % i] = [at.y, at, who.merged({"offset": Vector2(0, -24), "faces_left": spots[i].x > 0.0}), tint, Callable()]
 
 
 # 幾個人下車圍著火了 (他們不再畫在車上, view/beast.gd)
