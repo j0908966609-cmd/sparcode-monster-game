@@ -324,23 +324,27 @@ const sigil = (pal, n, skip, emblem, r, v, way) => { const c = r + 3, size = c *
         for (let w = -W / 2 - 0.8; w <= W / 2 + 0.8; w += 0.5) dot(x + nx * w, y + ny * w, Math.abs(w) > W / 2 ? 1 : w * (nx + ny) < -W * 0.16 ? 4 : rough > 0.12 ? 3 : 2);
         if (Z > 1 && q > step * 0.4 && q % step < 0.5) for (let Y = -3; Y <= 3; Y++) for (let X = -3; X <= 3; X++) { const d = Math.abs(X) + Math.abs(Y); if (d <= 3) dot(x + X, y + Y, d === 3 ? 1 : d < 1 ? 5 : X + Y < 0 ? 4 : 3); } } };
     const grow = clamp((k - 0.3) / 0.6);  // 星形的每一邊從角上長出來
-    if (grow > 0) for (let i = 0; i < n; i++) { const a = spin + i / n * TAU, e = a + skip / n * TAU, x0 = Math.cos(a) * (inner - 1), y0 = Math.sin(a) * (inner - 1), x1 = Math.cos(e) * (inner - 1), y1 = Math.sin(e) * (inner - 1); carved(x0, y0, x1, y1, grow, i); if (grow > 0.9) { const s = 2.5; for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) if (Math.abs(x) + Math.abs(y) <= s) dot(x0 + x, y0 + y, Math.abs(x) + Math.abs(y) < 1.5 ? 5 : 4); } }
+    if (grow > 0 && skip > 0) for (let i = 0; i < n; i++) { const a = spin + i / n * TAU, e = a + skip / n * TAU, x0 = Math.cos(a) * (inner - 1), y0 = Math.sin(a) * (inner - 1), x1 = Math.cos(e) * (inner - 1), y1 = Math.sin(e) * (inner - 1); carved(x0, y0, x1, y1, grow, i); if (grow > 0.9) { const s = 2.5; for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) if (Math.abs(x) + Math.abs(y) <= s) dot(x0 + x, y0 + y, Math.abs(x) + Math.abs(y) < 1.5 ? 5 : 4); } }
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const X = x + 0.5 - c, Y = y + 0.5 - c, d = Math.hypot(X, Y), a = Math.atan2(Y, X), at = y * size + x, worn = C.fbm(X * 0.09 + v * 9, Y * 0.09, r, 3), lamp = (X + Y) / d < -0.5; let q = 0;
       if (d <= r && d > r - 3) q = d > r - 1 ? 1 : lamp ? 4 : 3;
       else if (d <= inner + 1.5 && d > inner - 1) q = d < inner ? 1 : 3;
       else if (d < core + 1 && d > core - 1) q = 3;
       else if (d <= core - 1) { lay[at] = 0; if (k > 0.75) q = EMBLEM[emblem](X / (core - 3), Y / (core - 3), f * 0.8); }
+      else if (skip <= 0 && d >= core + 2 && d < inner - 2) {  // 實心的光芒, 從中間往外長: 0 長短相間的刀形、-1 彎的火舌、-2 花瓣 (中間鏤空)
+        const wave = skip === -1 ? Math.sin((d - core) * 0.2 - f / 8 * TAU) * 0.13 : 0, g = ((a - start + wave + TAU * 2) / TAU * n) % n, i = Math.floor(g), s = g - i - 0.5, long = (i & 1 ? 0.58 : 0.96) * clamp(k * 1.25) * (0.95 + 0.05 * Math.sin(f / 8 * TAU + i * 2.4)), u = (d - core - 2) / ((inner - core - 4) * long);
+        if (u >= 0 && u < 1) { const half = skip === -2 ? Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.08)) ** 0.8 * 0.34 : (1 - u) ** 0.85 * (i & 1 ? 0.24 : 0.36) * (core / d) ** 0.35, e = half - Math.abs(s), px = e * TAU / n * d;
+          if (px > 0) q = px < 1.2 ? 1 : skip === -2 && px > 5 ? 0 : px > 1.2 && u < 0.3 && Math.abs(s) < half * 0.3 ? 5 : (s < 0) === (way > 0) ? 4 : worn > 0.22 ? 2 : 3; } }
       else if (d > inner + 2 && d < r - 3) { const g = ((a - start + TAU * 2) / TAU * nr) % nr, i = Math.floor(g), u = Math.floor((g - i - 0.5) * TAU / nr * (r - 4 - 2 * Z) / Z + 2.5), w = Math.floor((r - 4 - d) / Z); if (u >= 0 && u < 5 && w >= 0 && w < 4 && glyph[i][w * 5 + u] === "1") q = (i + f * way + nr * 9) % 4 < 1 ? 5 : 3; }
-      if (q && q < 5 && d > core && worn < -0.34) q = q > 2 ? 1 : 0;  // 有些地方磨掉了
+      if (q && q < 5 && d > (skip > 0 ? core : inner - 2) && worn < -0.34) q = q > 2 ? 1 : 0;  // 有些地方磨掉了
       lay[at] = Math.max(lay[at], q);
       const turn = way * (a - start); const sweep = ((turn % TAU) + TAU) % TAU / TAU; if (f < IN && d > core) { const head = k * 1.15; if (sweep > head && lay[at] && d > inner - 2) lay[at] = 0; else if (sweep > head - 0.1 && lay[at] && d > inner - 2) lay[at] = 5; } }
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const q = lay[y * size + x]; if (q) set(m, x, y, S[q], q === 1 ? 0.6 : q === 2 ? 0.8 : 1); else { const near = (y > 0 && lay[(y - 1) * size + x] > 1) || (x > 0 && lay[y * size + x - 1] > 1); if (near) set(m, x, y, S[0], 0.45); } }
     out.push(m); }
   return out; };
 const sigils = (list, meta) => { for (const [name, pal, r, kinds] of [
-  ["s_holy", ["#5a3208", "#a8661a", "#d8922a", "#ffc93a", "#ffe98a", "#fffff0"], 108, [[8, 2, "sun"], [6, 2, "flake"], [10, 3, "eye"]]],
+  ["s_holy", ["#5a3208", "#a8661a", "#d8922a", "#ffc93a", "#ffe98a", "#fffff0"], 108, [[16, 0, "sun"], [12, -1, "compass"], [12, -2, "eye"]]],
   ["s_fire", ["#1a0830", "#4a1896", "#7a2cd8", "#a452ff", "#d8b0ff", "#ffffff"], 75, [[7, 3, "flame"], [5, 2, "flame"], [9, 4, "eye"]]],
-  ["s_frost", ["#2a6cb0", "#5aa8e0", "#8cd0f8", "#b8ecff", "#e4fbff", "#ffffff"], 72, [[6, 2, "flake"], [8, 2, "flake"], [9, 3, "flake"]]],
+  ["s_frost", ["#2a6cb0", "#5aa8e0", "#8cd0f8", "#b8ecff", "#e4fbff", "#ffffff"], 72, [[12, 0, "flake"], [10, -2, "flake"], [16, 0, "flake"]]],
   ["s_pool", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 72, [[5, 2, "eye"], [6, 2, "eye"], [7, 3, "eye"]]],
   ["s_plague", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 40, [[5, 2, "eye"], [6, 2, "eye"]]],
   ["s_bolt", ["#5a3208", "#b8641a", "#e8921a", "#ffb020", "#ffe27a", "#ffffff"], 46, [[8, 3, "compass"], [8, 2, "compass"]]]]) {
