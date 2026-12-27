@@ -6,6 +6,7 @@ extends RefCounted
 
 const D := preload("res://data.gd")
 const Ground := preload("res://view/ground.gd")
+const Fx := preload("res://view/fx.gd")
 
 const ASH := 90  # 灰燼片
 const EMBERS := 30  # 火星
@@ -141,7 +142,7 @@ static func dot(g: CanvasItem, at: Vector2, size: float, color: Color) -> void:
 	if not shows(at):
 		return
 	var s := maxf(PX, roundf(size / PX) * PX)
-	g.draw_rect(Rect2((at / PX).floor() * PX - Vector2(s, s) / 2.0, Vector2(s, s)), color)
+	g.draw_rect(Rect2(((at - Vector2(s, s) / 2.0) / PX).floor() * PX, Vector2(s, s)), color)
 
 
 # 像素的光暈: 一個十字 (中間一塊、上下左右各一塊), 不是平滑的圓
@@ -149,9 +150,10 @@ static func halo(g: CanvasItem, at: Vector2, r: float, color: Color) -> void:
 	if not shows(at):
 		return
 	var s := maxf(PX, roundf(r / PX) * PX)
+	var t := maxf(PX, floorf(s / PX / 2.0) * PX)  # 十字粗細的一半, 也是整格
 	var c := (at / PX).floor() * PX
-	g.draw_rect(Rect2(c - Vector2(s, s * 0.5), Vector2(s * 2.0, s)), color)
-	g.draw_rect(Rect2(c - Vector2(s * 0.5, s), Vector2(s, s * 2.0)), color)
+	g.draw_rect(Rect2(c - Vector2(s, t), Vector2(s, t) * 2.0), color)
+	g.draw_rect(Rect2(c - Vector2(t, s), Vector2(t, s) * 2.0), color)
 
 
 # 晚上貼著草叢慢慢繞圈飛、一閃一閃的黃綠小光點; 白天沒有
@@ -234,12 +236,7 @@ static func swamp(g: CanvasItem, now: float, area: Rect2, crowd: float, night: f
 			continue
 		var breathe := 0.75 + 0.25 * sin(now * 0.4 + i * 1.3)
 		for k in 4:
-			var s := 1.0 - k * 0.2
-			var pts := PackedVector2Array()
-			for a in 18:
-				var ang := TAU * a / 18.0
-				pts.append(at + Vector2(cos(ang) * w * s, sin(ang) * w * 0.22 * s))
-			g.draw_colored_polygon(pts, Color(MIST_COLOR, 0.06 * breathe))
+			Fx.dot(g, at, w * (1.0 - k * 0.2), Color(MIST_COLOR, 0.06 * breathe), 0.22)
 	var count := int(GLOWS * crowd * (0.35 + 0.65 * night))  # 螢光白天少、晚上多
 	for i in count:
 		var at := loop_in(Vector2(rnd(i, 31), rnd(i, 32)), Vector2(6.0 * (rnd(i, 33) - 0.5), -5.0), now, area)

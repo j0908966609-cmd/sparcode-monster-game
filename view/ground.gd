@@ -543,7 +543,7 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 		var l := lake(cx, road)
 		if not l.is_empty():
 			var size := Vector2(lake_img[l[0]].get_size())
-			var corner: Vector2 = (l[1] - size / 2.0).round()
+			var corner: Vector2 = ((l[1] - size / 2.0) / SCALE).round() * SCALE
 			if stage != null:
 				stage.pour(lake_tex[l[0]], lake_glint[l[0]], (f + cx) % GLINT_FRAMES, GLINT_FRAMES, Rect2(corner, size))
 				continue
@@ -571,7 +571,7 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 				glint(g, river_glint[kind.x], rect, f % GLINT_FRAMES)
 			y += size.y
 		var bs := Vector2(bridge_tex.get_width(), bridge_tex.get_height()) * SCALE
-		bridges.append(Rect2((Vector2(x, road) - bs / 2.0).round(), bs))
+		bridges.append(Rect2(((Vector2(x, road) - bs / 2.0) / SCALE).round() * SCALE, bs))
 		x += RIVER_EVERY
 		n += 1
 	if stage != null:
@@ -669,7 +669,7 @@ static func mud(g: Game, view: Rect2) -> void:
 		if not near.has_point(m):
 			continue
 		var flip := int(absf(m.x)) % 2 == 0
-		g.draw_texture_rect(mud_tex, Rect2((m - Vector2(side, side) / 2.0).round(), Vector2(-side if flip else side, side)), false)
+		g.draw_texture_rect(mud_tex, Rect2(((m - Vector2(side, side) / 2.0) / SCALE).round() * SCALE, Vector2(-side if flip else side, side)), false)
 		for i in 2:
 			var t := fmod(now * 0.45 + m.x * 0.013 + i * 0.5, 1.0)  # 一顆泡泡從冒出來到破掉
 			var at := m + Vector2.from_angle(m.x * 0.7 + i * 2.4 + floorf(now * 0.45 + m.x * 0.013 + i * 0.5) * 2.1) * D.MUD_REACH * 0.55

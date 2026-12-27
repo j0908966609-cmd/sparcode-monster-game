@@ -172,6 +172,7 @@ class Part:
 
 
 var view := SubViewport.new()
+var sheet := preload("res://view/sprites.gd").crisp(view.get_texture())  # 貼到畫面上用的: 一格一格, 邊不要糊
 var cam := Camera3D.new()
 var body: Part
 var beast: Part
@@ -259,4 +260,4 @@ static func deck(sim: Object) -> float:
 # 貼戰車 (猛獁排前後, 由 Draw.depth 貼)
 func paint_wagon(g: CanvasItem) -> void:
 	var w := SPLIT - AREA.position.x
-	g.draw_texture_rect_region(view.get_texture(), Rect2(corner, Vector2(w, AREA.size.y)), Rect2(0, 0, w / PX, AREA.size.y / PX))
+	g.draw_texture_rect_region(sheet, Rect2(corner, Vector2(w, AREA.size.y)), Rect2(0, 0, w / PX, AREA.size.y / PX))
