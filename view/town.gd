@@ -718,7 +718,7 @@ func _process(delta: float) -> void:
 	if room.t < 1.0:  # 完全在屋子裡時, 外面看不到就不用重畫
 		scene.queue_redraw()
 	room.step(delta)
-	for part: Control in [title, lore, bar]:  # 開著選單時收起來, 不要從選單後面透出來; 在屋子裡只留底列
+	for part: Control in [title, lore, date, crown, crown_note, bar]:  # 開著選單時收起來, 不要從選單後面透出來; 在屋子裡只留底列
 		part.visible = not _menu_visible() and (part == bar or panel_id == "")
 	if _menu_visible():
 		info.visible = false
