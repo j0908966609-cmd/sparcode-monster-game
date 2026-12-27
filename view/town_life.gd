@@ -402,6 +402,21 @@ static func at(day: String, time: float, calm := false) -> Dictionary:
 	return {}
 
 
+# 休息的巨獸 (hub_beast, 圖由 make_rest.py 產生): 一直在呼吸, 每 NAP_EVERY 秒抽一次要不要做小動作。回傳第幾格 = 姿勢 * 4 + 呼吸
+const NAP_EVERY := 6.0
+const NAP_MOVES := [  # 一秒 8 格, 數字是 make_rest.py 的 POSES 第幾個
+	[],  # 繼續睡
+	[1, 2, 2, 1, 0, 1, 2, 2, 1],  # 甩兩下尾巴
+	[3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 3, 3],  # 抬頭看一眼再睡
+	[6, 7, 6, 0, 6, 7, 7, 6, 0, 0, 6, 7, 6]]  # 作夢踢腳
+static func nap(t: float, seed: int) -> int:
+	var turn := int(t / NAP_EVERY)
+	var dice := hash(Vector2i(turn, seed))
+	var step := floori((t - turn * NAP_EVERY - 1.0 - dice % 20 / 10.0) * 8.0)  # 每次晚一點點開始, 不要固定拍子
+	var move: Array = NAP_MOVES[dice / 20 % NAP_MOVES.size()]
+	return (move[step] if step >= 0 and step < move.size() else 0) * 4 + [0, 3, 1, 2, 1, 3][int(t * 1.2) % 6]
+
+
 # 天上的鳥, 照王城的時鐘飛, 所以一天就那幾隻: 都從畫面外飛進來、飛出畫面外, 天黑前走光。每隻: [位置 (圖的正中間), 圖, 第幾格, 朝左]
 static func birds(clock: float, calm := false, seen := Rect2(0, 0, 640, 400)) -> Array:
 	var out: Array = []

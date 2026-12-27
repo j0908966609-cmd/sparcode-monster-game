@@ -38,7 +38,7 @@ const TOWNSFOLK := ["國民", "遊民", "士兵"]
 const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比例都整塊看得到; 多出來的寬度全部在左邊 (凱昀 12/27: 採石場貼著螢幕最右邊, 左邊留給巨獸休息), 多出來的高度是天空
 const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200 格的底圖時寫 -200, 建築的座標不用動
 const REST_AT := Vector2(-94, 320)  # 巨獸休息的泥地 (左上角)
-const BEAST_AT := Vector2(6, 370)  # 休息的巨獸腳底中間
+const BEAST_AT := Vector2(8, 370)  # 休息的巨獸腳底中間
 const PAN_SPEED := 90.0  # 鏡頭左右移動, 一秒幾格
 const PAN_EDGE := 0.06  # 滑鼠離邊多近 (畫面寬的幾成) 開始移
 const PAN_MARGIN := 24.0
@@ -90,6 +90,7 @@ var _rims: Dictionary = {}
 var _nav: Array = []
 var _draw_order: Array = []
 var _time := 0.0
+var _nap_seed := randi() % 1000  # 休息的巨獸這次會做哪些小動作
 var _pan := 0.0  # 鏡頭往右移了幾格 (底圖比畫面寬才會動)
 var _mouse_x := -1.0  # 滑鼠在畫面哪裡; -1 = 現在不是用滑鼠
 var _look: Dictionary = {}  # 每支手把的右搖桿
@@ -891,7 +892,7 @@ func _sides(left: float, right: float) -> void:
 			edge += step * side
 
 
-# 拉車的巨獸在城門左邊的泥地躺著休息 (凱昀 12/27), 慢慢吸氣。圖由 assets/town_hub/make_rest.py 產生
+# 拉車的巨獸在城門左邊的泥地躺著休息 (凱昀 12/27), 慢慢吸氣, 偶爾動一下。圖由 assets/town_hub/make_rest.py 產生
 func _beast() -> void:
 	var ground := _texture("hub_rest")
 	var art_now := _texture("hub_beast")
@@ -900,8 +901,8 @@ func _beast() -> void:
 	var at := Rect2(native_to_screen(REST_AT), ground.get_size() * hub_scale())
 	scene.draw_texture_rect(ground, at, false, Color(1, 1, 1, PLAIN + 1.0))  # 平的地面: 邊緣不要被月光描一條亮線
 	_snow("rest", at)
-	var size := art_now.get_size() * Vector2(0.25, 1.0)
-	_strip("hub_beast", [0, 3, 1, 2, 1, 3][int(_beat() * 1.2) % 6], size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
+	var size := art_now.get_size() / Vector2(4, 8)
+	_strip("hub_beast", Life.nap(_beat(), _nap_seed), size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
 
 
 # 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格

@@ -3608,6 +3608,17 @@ func check_town_life() -> void:
 	for i in L.SIZES.size():
 		var cell := Vector2i(L.SIZES[i] * 2 + 8, L.SIZES[i] * 2 + 6)
 		check((pic.call("hub_folk%d" % i) as Image).get_size() == Vector2i(cell.x * L.FRAMES, cell.y * 12), "王城居民: 圖的格數和 town_life.gd 寫的一樣 (第 %d 種身高)" % i)
+	var naps := {}
+	var jumpy := false
+	for seed in 40:
+		var last := 0
+		for i in 480:  # 一分鐘, 一秒看 8 次
+			var pose: int = L.nap(i / 8.0, seed) / 4
+			naps[pose] = true
+			jumpy = jumpy or (pose != last and pose != 0 and last != 0 and absi(pose - last) > 1)  # 不同動作不能直接接在一起
+			last = pose
+	check(naps.size() == 8 and not jumpy and L.nap(0.0, 7) == 0, "王城休息的巨獸: 甩尾巴、抬頭、踢腳都會出現, 動作做完才換下一個; 減少閃光時不動")
+	check((pic.call("hub_beast") as Image).get_size() == Vector2i(172 * 4, 98 * 8), "王城休息的巨獸: 圖是 4 格呼吸 x 8 種姿勢")
 	var ground: Image = pic.call("hub_backdrop")
 	var water: Image = pic.call("hub_water")
 	var steady := true
