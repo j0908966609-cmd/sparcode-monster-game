@@ -40,7 +40,7 @@ static func king(progress: Dictionary, last: Dictionary) -> Array:
 			out.append(one[1])
 			break
 	for one: Array in PEOPLE:
-		if saved(progress) >= one[0]:
+		if int(progress.get("citizens", 0)) >= one[0]:  # 講的是街上修好多少, 和 D.TOWN_REPAIRS 一樣只算國民
 			out.append(one[1])
 			break
 	var got := Meta.shards(progress)

@@ -13,7 +13,7 @@ const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
 	"酒館": [Rect2(160, 245, 9, 8), Rect2(152, 265, 7, 7), Rect2(171, 264, 9, 9)],
 	"收容所": [Rect2(216, 208, 7, 9), Rect2(298, 193, 6, 8)],
 }
-const SHOP_WINDOWS := [[], [Rect2(51, 64, 5, 6)], [Rect2(63, 65, 4, 4)], [], [Rect2(64, 17, 8, 6), Rect2(39, 47, 7, 7), Rect2(79, 54, 7, 7), Rect2(87, 54, 6, 7)]]  # 戰車工坊每一級的窗 (從那張圖的左上角算)
+const SHOP_WINDOWS := [[], [Rect2(51, 64, 5, 6)], [Rect2(62, 65, 5, 5), Rect2(20, 74, 5, 5)], [], [Rect2(64, 17, 8, 6), Rect2(38, 54, 7, 6), Rect2(79, 54, 7, 7), Rect2(87, 54, 6, 7)]]  # 戰車工坊每一級的窗 (從那張圖的左上角算)
 const COTTAGE_WINDOWS := [[Rect2(324, 167, 2, 5)], [Rect2(415, 172, 2, 4), Rect2(425, 172, 2, 4)], [Rect2(356, 179, 2, 5), Rect2(368, 178, 3, 5)], [Rect2(382, 192, 3, 6), Rect2(398, 193, 3, 4)]]  # 村子的窗, 順序同 Life.COTTAGES
 const LIT := 1.0  # 加在透明度上的記號 (view/town.gdshader): 自己發光, 晚上不變暗
 const PLAIN := 2.0  # 不受季節影響
@@ -894,10 +894,10 @@ func _sides(left: float, right: float) -> void:
 func _beast() -> void:
 	var ground := _texture("hub_rest")
 	var art_now := _texture("hub_beast")
-	if ground == null or art_now == null:
+	if ground == null or art_now == null or view_native().position.x > -50.0:  # 16:10、4:3 左邊沒有多的寬度, 只會露出半顆頭
 		return
 	var at := Rect2(native_to_screen(REST_AT), ground.get_size() * hub_scale())
-	scene.draw_texture_rect(ground, at, false)
+	scene.draw_texture_rect(ground, at, false, Color(1, 1, 1, PLAIN + 1.0))  # 平的地面: 邊緣不要被月光描一條亮線
 	_snow("rest", at)
 	var size := art_now.get_size() * Vector2(0.5, 1.0)
 	_strip("hub_beast", int(sin(_beat() * 1.2) > 0.4), size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())

@@ -57,6 +57,7 @@ void fragment() {
 	c = mix(c, vec3(0.62, 0.70, 0.92), ring(length(cell - moon), 62.0) * 0.32 * (1.0 - cloud * 0.75));
 	vec4 s = ball(sun_tex, cell - sun);
 	vec4 m = ball(moon_tex, cell - moon);
+	m.a *= 1.0 - smoothstep(0.65, 0.82, cloud);  // 陰天整顆躲在雲後面, 不會只露中間一條
 	c = mix(c, s.rgb * mix(vec3(1.0), vec3(1.0, 0.86, 0.68), low), s.a);
 	c = mix(c, m.rgb, m.a);
 	float glow = ring(length(cell - sun), 70.0) * 0.35 * up;  // 太陽旁邊的雲被照亮

@@ -19,7 +19,7 @@ def patch(name, seed=4):
     y, x = np.mgrid[:h, :w]
     noise = nd.gaussian_filter(np.random.default_rng(seed).random((h, w)), 3)
     noise = (noise - noise.mean()) / noise.std()
-    a[np.hypot((x - w / 2) / (w / 2), (y - h / 2) / (h / 2)) + noise * 0.05 > 0.86, 3] = 0
+    a[np.hypot((x - w / 2) / (w / 2), (y - h / 2) / (h / 2)) + noise * 0.07 > 0.78, 3] = 0
     return Image.fromarray(a)
 
 

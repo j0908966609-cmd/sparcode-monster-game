@@ -3553,7 +3553,7 @@ func check_story() -> void:
 		heard[Story.king(fresh_save, last)[0]] = true
 	check(heard.size() == 9, "王座廳: 國王照上一局的勝敗說不同的話 (%d 種)" % heard.size())
 	check(range(0, 12).map(func(n: int) -> String: return Story.king({"citizens": n}, {})[0]).reduce(func(all: Dictionary, line: String) -> Dictionary: all[line] = 1; return all, {}).size() == 4, "王座廳: 國王照救回幾人說不同的話")
-	check(Story.steps({"citizens": 0, "rescued": ["獵戶"]})[0][1] and Story.king({"citizens": 0, "rescued": ["獵戶"]}, {})[0] != Story.king(fresh_save, {})[0], "王座廳: 只打倒頭目不算過關, 救回有名字的人也算救到人")
+	check(Story.steps({"citizens": 0, "rescued": ["獵戶"]})[0][1] and Story.king({"citizens": 2, "rescued": ["獵戶", "藥師", "老兵"]}, {})[0] == Story.king({"citizens": 2}, {})[0], "王座廳: 救回有名字的人也算救到人; 國王講街上的樣子只看國民, 和修房子一樣")
 	check(Story.king(fresh_save, {"won": false, "days": 20})[0] != Story.king(fresh_save, {"won": false, "days": 4})[0], "王座廳: 無盡模式走很遠才輸, 不說只差幾個夜晚")
 	check(D.BOSSES.all(func(b: String) -> bool: return Story.FALLEN.has(b) and Story.king(slain.call([b]), {})[-1] == Story.FALLEN[b]), "王座廳: 打倒每一隻頭目都有一句")
 	check(not "先王" in str([Story.RETURNED, Story.PEOPLE, Story.FALLEN, nexts]), "王座廳: 國王不提先王 (他是誰還沒決定)")

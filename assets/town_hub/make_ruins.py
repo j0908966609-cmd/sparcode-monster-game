@@ -117,6 +117,11 @@ def buildings():
     for name in WORK:
         a = load('hub_' + name)
         holes = wreck(a, WORK[name], a[..., 3] > 0)
+        if name == 'smith':  # 沒有人生火: 爐膛裡畫死的火光變成灰
+            r, g, b = (a[52:74, 96:126, k].astype(int) for k in range(3))
+            hot = (r - b > 45) & (r > 95)
+            ash = ((r * 3 + g * 6 + b) // 10 // 45 * 9 + 22)[hot]
+            a[52:74, 96:126, :3][hot] = np.stack([ash, ash * 0.9, ash * 0.92], 1)
         save(a, 'hub_ruin_' + name)
         white = load('hub_snow_' + name)
         white[holes] = 0
