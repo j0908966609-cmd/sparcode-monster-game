@@ -221,7 +221,7 @@ const ULT = {
   u_void: ["shadow/dark-explosion", 0.45, 2.3, 15, 17, { palette: ["#050a24", "#0c1c52", "#17389a", "#2a63dc", "#4a96ff", "#86c4ff", "#c8e8ff", "#ffffff"] }, 2],
   u_clap: ["lightning/thunderclap", 0.12, 0.95, 12, 20, { reach: 34, light: 0.5, palette: ["#1a0a33", "#3a1b78", "#6a30c0", "#8f5af0", "#b98cff", "#d8c0ff", "#f2e6ff", "#ffffff"] }, 3],
   u_clap_gold: ["lightning/thunderclap", 0.12, 0.95, 12, 20, { reach: 34, light: 0.5, palette: ["#3a1a08", "#7a3a10", "#c86a18", "#ff9a2a", "#ffc23a", "#ffe27a", "#fff6c0", "#ffffff"] }, 3],
-  u_plasma: ["explosions/plasma-explosion", 0.02, 0.6, 11, 22, { light: 0.6 }, 3],
+  u_plasma: ["explosions/plasma-explosion", 0.02, 0.44, 9, 22, { light: 0.6 }, 3],
   u_wings: ["holy/resurrection", 1.75, 4.2, 20, 19, {}, 3],
   u_earth: ["nature/earth-spike", 0.3, 2.9, 14, 16, {}, 2],
   u_skull: ["critters/flying-skull", 0, 2.4, 20, 12, { floor: false, palette: ["#0c1a0c", "#173a14", "#2f6a1c", "#4c9020", "#6cb428", "#8ee03a", "#c0ff62", "#ecffb0", "#ffffff"] }, 2],
@@ -330,10 +330,10 @@ const sigil = (pal, n, skip, emblem, r, v, way) => { const c = r + 3, size = c *
       else if (d <= inner + 1.5 && d > inner - 1) q = d < inner ? 1 : 3;
       else if (d < core + 1 && d > core - 1) q = 3;
       else if (d <= core - 1) { lay[at] = 0; if (k > 0.75) q = EMBLEM[emblem](X / (core - 3), Y / (core - 3), f * 0.8); }
-      else if (skip <= 0 && d >= core + 2 && d < inner - 2) {  // 實心的光芒, 從中間往外長: 0 長短相間的刀形、-1 彎的火舌、-2 花瓣 (中間鏤空)
+      else if (skip <= 0 && skip > -9 && d >= core + 2 && d < inner - 2) {  // 實心的光芒, 從中間往外長: 0 長短相間的刀形、-1 彎的火舌、-2 花瓣 (中間暗一階)
         const wave = skip === -1 ? Math.sin((d - core) * 0.2 - f / 8 * TAU) * 0.13 : 0, g = ((a - start + wave + TAU * 2) / TAU * n) % n, i = Math.floor(g), s = g - i - 0.5, long = (i & 1 ? 0.58 : 0.96) * clamp(k * 1.25) * (0.95 + 0.05 * Math.sin(f / 8 * TAU + i * 2.4)), u = (d - core - 2) / ((inner - core - 4) * long);
         if (u >= 0 && u < 1) { const half = skip === -2 ? Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.08)) ** 0.8 * 0.34 : (1 - u) ** 0.85 * (i & 1 ? 0.24 : 0.36) * (core / d) ** 0.35, e = half - Math.abs(s), px = e * TAU / n * d;
-          if (px > 0) q = px < 1.2 ? 1 : skip === -2 && px > 5 ? 0 : px > 1.2 && u < 0.3 && Math.abs(s) < half * 0.3 ? 5 : (s < 0) === (way > 0) ? 4 : worn > 0.22 ? 2 : 3; } }
+          if (px > 0) q = px < 1.2 ? 1 : skip === -2 && px > 4 ? (px > 8 && worn > 0 ? 3 : 2) : px > 1.2 && u < 0.3 && Math.abs(s) < half * 0.3 ? 5 : (s < 0) === (way > 0) ? 4 : worn > 0.22 ? 2 : 3; } }
       else if (d > inner + 2 && d < r - 3) { const g = ((a - start + TAU * 2) / TAU * nr) % nr, i = Math.floor(g), u = Math.floor((g - i - 0.5) * TAU / nr * (r - 4 - 2 * Z) / Z + 2.5), w = Math.floor((r - 4 - d) / Z); if (u >= 0 && u < 5 && w >= 0 && w < 4 && glyph[i][w * 5 + u] === "1") q = (i + f * way + nr * 9) % 4 < 1 ? 5 : 3; }
       if (q && q < 5 && d > (skip > 0 ? core : inner - 2) && worn < -0.34) q = q > 2 ? 1 : 0;  // 有些地方磨掉了
       lay[at] = Math.max(lay[at], q);
@@ -343,17 +343,22 @@ const sigil = (pal, n, skip, emblem, r, v, way) => { const c = r + 3, size = c *
   return out; };
 const sigils = (list, meta) => { for (const [name, pal, r, kinds] of [
   ["s_holy", ["#5a3208", "#a8661a", "#d8922a", "#ffc93a", "#ffe98a", "#fffff0"], 108, [[16, 0, "sun"], [12, -1, "compass"], [12, -2, "eye"]]],
-  ["s_fire", ["#1a0830", "#4a1896", "#7a2cd8", "#a452ff", "#d8b0ff", "#ffffff"], 75, [[7, 3, "flame"], [5, 2, "flame"], [9, 4, "eye"]]],
+  ["s_fire", ["#1a0830", "#4a1896", "#7a2cd8", "#a452ff", "#d8b0ff", "#ffffff"], 75, [[12, -1, "flame"], [14, 0, "flame"], [10, -1, "eye"]]],
   ["s_frost", ["#2a6cb0", "#5aa8e0", "#8cd0f8", "#b8ecff", "#e4fbff", "#ffffff"], 72, [[12, 0, "flake"], [10, -2, "flake"], [16, 0, "flake"]]],
-  ["s_pool", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 72, [[5, 2, "eye"], [6, 2, "eye"], [7, 3, "eye"]]],
-  ["s_plague", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 40, [[5, 2, "eye"], [6, 2, "eye"]]],
-  ["s_bolt", ["#5a3208", "#b8641a", "#e8921a", "#ffb020", "#ffe27a", "#ffffff"], 46, [[8, 3, "compass"], [8, 2, "compass"]]]]) {
+  ["s_pool", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 72, [[5, -9, "eye"], [6, -9, "eye"], [7, -9, "eye"]]],
+  ["s_plague", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 40, [[5, -9, "eye"], [6, -9, "eye"]]],
+  ["s_bolt", ["#5a3208", "#b8641a", "#e8921a", "#ffb020", "#ffe27a", "#ffffff"], 46, [[16, 0, "compass"], [8, -1, "compass"]]]]) {
   meta[name] = [kinds.length, IN + 8, 15]; kinds.forEach(([n, skip, e], v) => sigil(pal, n, skip, e, r, v, v % 2 ? -1 : 1).forEach((m, f) => trim(list, name, v, f, m.px, m.w, m.h, m.w / 2, m.h / 2))); } };
-// ---- 集滿放出去的那一下: 一團尖刺爆閃 (白的, 遊戲裡染色), 中間先滿、再從裡面破開。前 3 種小、後 3 種大 ----
-const pops = (list, meta) => { meta.pop = [6, 6, 22]; for (let w = 0; w < 6; w++) { const Q = w > 2 ? 1.7 : 1, n = Math.ceil(27 * Q) * 2 + 1, c = n / 2, R = new Rng(700 + w), k = 7 + w % 3 * 2, spike = Array.from({ length: k }, () => R.range(0.55, 1.15)), off = R.range(0, TAU);
-  for (let f = 0; f < 6; f++) { const m = blank(n, n), out = [0.62, 1, 0.94, 0.86, 0.8, 0.74][f] * 24 * Q, hole = [0, 0, 0.3, 0.6, 0.82, 0.95][f];
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x + 0.5 - c, Y = y + 0.5 - c, d = Math.hypot(X, Y), g = ((Math.atan2(Y, X) + off + TAU * 2) / TAU * k) % k, i = Math.floor(g), s = 1 - Math.abs(g - i - 0.5) * 2, edge = out * (0.34 + 0.66 * spike[i] * s * s); if (d > edge || d < out * hole * (0.4 + 0.5 * s) + C.fbm(X * 0.3, Y * 0.3, w, 2) * 5 * hole) continue; const heat = 1 - d / edge + s * 0.25 - f * 0.09 + grain(X, Y) * 0.06; set(m, x, y, hex(heat > 0.62 ? "#ffffff" : heat > 0.4 ? "#e0e0e0" : heat > 0.2 ? "#b4b4b4" : "#7c7c7c"), f > 3 && (x + y) & 1 ? 0.5 : 1); }
-    trim(list, "pop", w, f, m.px, n, n, n >> 1, n >> 1); } } };
+// ---- 集滿放出去的那一下: 白心、本色、深色破邊三層, 每種屬性外形不同 (火舌、冰刺、毒液滴、石塊、風的彎刃、星芒), 各 4 種 (小 2、大 2) ----
+const POPS = { fire: "fire", violet: "fire", blue: "fire", ice: "ice", venom: "drop", blood: "drop", earth: "rock", wind: "wind", gold: "star", storm: "star" };
+const pops = (list, meta) => { let seed = 700; for (const [name, kind] of Object.entries(POPS)) { const S = ramp(ORB[name]), id = `pop_${name}`; meta[id] = [4, 6, 22]; for (let w = 0; w < 4; w++) { const Q = w > 1 ? 1.25 : 0.85, n = Math.ceil(34 * Q) * 2 + 1, c = n / 2, R = new Rng(seed++), k = { fire: 9, ice: 8, drop: 7, rock: 7, wind: 5, star: 8 }[kind] + (w & 1) * 2, spike = Array.from({ length: k }, () => R.range(0.6, 1.1)), off = R.range(0, TAU), way = R.sign();
+  for (let f = 0; f < 6; f++) { const m = blank(n, n), out = [0.6, 1, 1.04, 1.08, 1.12, 1.16][f] * 22 * Q, hole = [0, 0, 0.32, 0.6, 0.8, 0.94][f];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x + 0.5 - c, Y = y + 0.5 - c, d = Math.hypot(X, Y), bend = kind === "wind" ? way * d * 0.055 : kind === "fire" ? Math.sin(d * 0.35 + f) * 0.16 : 0, g = ((Math.atan2(Y, X) + off + bend + TAU * 2) / TAU * k) % k, i = Math.floor(g), s = 1 - Math.abs(g - i - 0.5) * 2, L = out * spike[i], rough = C.fbm(X * 0.28 + w * 9, Y * 0.28, 11, 2); let e;
+      if (kind === "drop" || kind === "rock") { const a = (i + 0.5) / k * TAU - off, far = L * (0.5 + 0.1 * f), r = (kind === "rock" ? 4.6 : 4.2) * Q * spike[i] * (1 - f * 0.1), dx = X - Math.cos(a) * far, dy = Y - Math.sin(a) * far, ball = kind === "rock" ? r - Math.max(Math.abs(dx) * 0.9 + Math.abs(dy) * 0.45, Math.abs(dy)) : r - Math.hypot(dx, dy), body = out * (0.5 + 0.1 * s) * (1 - hole * 0.4) + rough * 6 - d; e = Math.max(ball, d < out * hole * 0.62 ? -1 : body); }
+      else { const sharp = kind === "ice" ? s ** 1.3 : kind === "star" ? s ** 2.6 : s ** 1.1; e = L * (kind === "star" ? 0.34 : 0.4) + L * (kind === "star" ? 0.66 : 0.6) * sharp + (kind === "ice" ? 0 : rough * 5) - d; if (d < out * hole * (0.35 + 0.4 * s) + rough * 6 * hole) continue; }
+      if (e < 0) continue; if (f > 3 && rough > 0.62 - f * 0.1) continue;
+      const heat = e / (out * 0.5) * 4.2 + (kind === "ice" && g - i > 0.5 ? -0.9 : 0) + (kind === "rock" ? (-X - Y) / out * 0.8 : 0) - f * 0.55 + 1.5 + rough * 0.8; set(m, x, y, S[e < 1.1 ? (f > 2 ? 0 : 1) : clamp(Math.round(heat), 1, 5)], f > 4 && (x + y) & 1 ? 0.5 : 1); }
+    trim(list, id, w, f, m.px, n, n, n >> 1, n >> 1); } } } };
 // ---- 毒池裡伸出來的手: 爛掉的綠皮、看得到骨頭, 頂開泥土伸上來、抓一抓、再沉下去。4 種: 高矮、往哪邊歪、指頭怎麼張 ----
 const hands = (list, meta) => { const S = ramp(["#0b1a0c", "#1c3a18", "#345c20", "#54862a", "#7fb23a", "#b4dc62"]), B = ramp(["#5a5a3a", "#9a9a68", "#d8dca8"]), D = ramp(["#1a1410", "#33261a", "#54402a", "#7a6040"]), w = 48, h = 64, ox = 24, oy = 54, fs = 22; meta.u_hands = [4, fs, 11];
   for (let v = 0; v < 4; v++) { const R = new Rng(4100 + v * 37), tall = [38, 30, 34, 25][v], lean = [7, -9, -4, 10][v], fat = [4.6, 4.2, 5, 4.4][v], turn = v & 1 ? -1 : 1, clod = Array.from({ length: 13 }, () => [R.range(-11, 11), R.range(-2, 4), R.range(1.4, 3.2), R.int(1, 3)]).sort((a, b) => a[1] - b[1]);
@@ -370,7 +375,8 @@ const hands = (list, meta) => { const S = ramp(["#0b1a0c", "#1c3a18", "#345c20",
       if (f > 6 && f < 17 && f % 3 !== 0) { const y = wy + 8 + (f % 3) * 5; set(m, Math.floor(ox + wx * 0.8), Math.floor(oy + y), S[5], 1); set(m, Math.floor(ox + wx * 0.8), Math.floor(oy + y) + 1, S[4], 1); }
       trim(list, "u_hands", v, f, m.px, w, h, ox, oy); } } };
 // ---- 集氣的光球: 由小變大 (前 6 格), 滿了一直翻滾 (後 6 格)。3 種: 漩渦、火苗邊、裂開的晶核 ----
-const orbs = (list, meta) => { for (const [name, pal] of Object.entries({ fire: ["#5a1408", "#b8300e", "#ff6a1a", "#ffb03a", "#fff0a0", "#ffffff"], violet: ["#1a0830", "#4a1896", "#8a35ea", "#bd7cff", "#ecd4ff", "#ffffff"], ice: ["#123a7a", "#2a6cd0", "#4aa4f4", "#86d4ff", "#d8f6ff", "#ffffff"], gold: ["#7a3a10", "#c87a1a", "#ffb02a", "#ffd45e", "#fff2b0", "#ffffff"], storm: ["#1a1a5a", "#3a38b8", "#6a7cff", "#9cc4ff", "#e4f2ff", "#ffffff"], venom: ["#12300f", "#2c6a18", "#5aac28", "#94e044", "#dcff9a", "#ffffff"], blood: ["#2a0410", "#6a0c1c", "#b8142e", "#f03a50", "#ff9a9a", "#ffffff"], earth: ["#2c1c10", "#5a3c22", "#8a6236", "#c49052", "#ffd45e", "#fff6c0"], wind: ["#1c4a44", "#2e7c6c", "#4cb498", "#8ae0c4", "#dff5ec", "#ffffff"], blue: ["#050a24", "#17389a", "#2a63dc", "#5aa4ff", "#c8e8ff", "#ffffff"] })) {
+const ORB = { fire: ["#5a1408", "#b8300e", "#ff6a1a", "#ffb03a", "#fff0a0", "#ffffff"], violet: ["#1a0830", "#4a1896", "#8a35ea", "#bd7cff", "#ecd4ff", "#ffffff"], ice: ["#123a7a", "#2a6cd0", "#4aa4f4", "#86d4ff", "#d8f6ff", "#ffffff"], gold: ["#7a3a10", "#c87a1a", "#ffb02a", "#ffd45e", "#fff2b0", "#ffffff"], storm: ["#1a1a5a", "#3a38b8", "#6a7cff", "#9cc4ff", "#e4f2ff", "#ffffff"], venom: ["#12300f", "#2c6a18", "#5aac28", "#94e044", "#dcff9a", "#ffffff"], blood: ["#2a0410", "#6a0c1c", "#b8142e", "#f03a50", "#ff9a9a", "#ffffff"], earth: ["#2c1c10", "#5a3c22", "#8a6236", "#c49052", "#ffd45e", "#fff6c0"], wind: ["#1c4a44", "#2e7c6c", "#4cb498", "#8ae0c4", "#dff5ec", "#ffffff"], blue: ["#050a24", "#17389a", "#2a63dc", "#5aa4ff", "#c8e8ff", "#ffffff"] };
+const orbs = (list, meta) => { for (const [name, pal] of Object.entries(ORB)) {
   const S = ramp(pal), id = `orb_${name}`; meta[id] = [6, 12, 16];  // 後 3 種是最終形態用的大顆
   for (let w = 0; w < 6; w++) for (let f = 0; f < 12; f++) { const v = w % 3, Q = w > 2 ? 1.6 : 1, n = Q > 1 ? 43 : 27, c = n / 2, m = blank(n, n), big = f < 6 ? 0.25 + 0.75 * ((f + 1) / 6) ** 0.8 : 1 + 0.06 * Math.sin(f * 2.1), r = 7.5 * Q * big, T = f / 6 * TAU;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x + 0.5 - c, Y = y + 0.5 - c, d = Math.hypot(X, Y), a = Math.atan2(Y, X); let e, k;

@@ -9,7 +9,7 @@ const Charge := preload("res://view/fx_charge.gd")
 
 const SPREAD := 0.28  # 火圈推到最外面要幾秒
 const GLOW := ["flame", "flame_blue", "lick", "lick_blue", "blast", "blast_blue", "blast_pink", "zap", "zap_gold", "hit", "hit_ice", "beam", "star", "flame_violet", "lick_violet",
-	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull", "u_hands", "u_cloud", "ice", "crescent", "pop"]  # 夜裡會發光的
+	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull", "u_hands", "u_cloud", "ice", "crescent", "pop_fire", "pop_violet", "pop_blue", "pop_ice", "pop_venom", "pop_blood", "pop_earth", "pop_wind", "pop_gold", "pop_storm"]  # 夜裡會發光的
 const MAX_LOOSE := 140  # 不跟著圈的零件 (打中的火花、煙) 最多幾個
 const EARTH := Color("c9ad84")
 const FROST := Color("cdefff")
@@ -146,7 +146,7 @@ static func prop(id: String, at: Vector2, delay := 0.0, size := -1, tint := Colo
 	p.count = p.info[2]
 	p.fps = p.info[3]
 	p.glow = lit(id)
-	p.soft = id in ["wind", "wind_big", "u_cloud", "u_blood", "u_moon"]
+	p.soft = id in ["wind", "wind_big", "u_cloud", "u_blood", "u_moon", "u_plasma"]
 	var kinds: int = p.info[1]
 	p.v = randi() % kinds if size < 0 or kinds < 4 else size + 4 * (randi() % (kinds / 4))
 	if id.begins_with("u_") and kinds > 1:  # 大招的招牌: 不會連兩次同一種

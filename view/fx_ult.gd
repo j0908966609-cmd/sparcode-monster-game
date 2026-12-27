@@ -123,7 +123,7 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.scatter(out, "star", 26, r, 0.05, 0.9, -1, Art.HOLY)
 			Art.scatter(out, "plus", 9, r * 0.6, 0.1, 0.6, -1, Art.GREEN)
 		"修補塔":  # 聖泉塔: 塔上噴出一道發光的泉水
-			out.append(Art.prop("u_spring", Vector2(0, 4), 0.0, -1, Color(1, 1, 1, 0.8)))
+			out.append(Art.prop("u_spring", Vector2(0, 4), 0.0, -1, Color(1, 1, 1, 0.6)))
 			for i in 10:
 				out.append(Art.prop("plus", Vector2(randf_range(-46, 46), randf_range(-50, 4)), 0.1 + randf() * 0.5, -1, Art.HOLY if i % 3 == 0 else Art.GREEN))
 			Art.scatter(out, "star", 10, 50.0, 0.0, 0.5, -1, Art.HOLY)
@@ -170,7 +170,7 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 	var wave: float = fx.ease_out(clampf(b.age / 0.3, 0.0, 1.0))
 	var stay := clampf(b.age * 9.0, 0.0, 1.0) * clampf((1.0 - t) * 2.2, 0.0, 1.0)  # 地上的圖案慢慢淡掉
 	if not calm and b.age < 0.07:  # 打中的那一下整片亮
-		fx.haze(g, at, r * 0.97, Color(lit, 0.2), int(b.seed * 9.0))
+		fx.haze(g, at, r * 0.97, Color(lit, 0.2 * (1.0 - 0.65 * fx.Draw.Night.dark_now)), int(b.seed * 9.0))
 	match b.tag:
 		"火環":
 			fx.haze(g, at, r * wave, Color(deep.darkened(0.5), 0.2 * stay), int(b.seed * 9.0))

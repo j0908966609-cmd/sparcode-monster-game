@@ -175,7 +175,8 @@ static func burst(fx: Object, g: CanvasItem, c: Charge) -> void:
 	if u >= 1.0:
 		return
 	var out: float = 1.0 - (1.0 - u) * (1.0 - u)
-	Art.put(g, "pop", c.v, int(u * Atlas.PIECES["pop"][2]), c.at, tone(c).lightened(0.35))
+	var pop: String = c.look[0].replace("orb_", "pop_")  # 每種屬性炸開的樣子不同
+	Art.put(g, pop, c.v % 2 + (2 if c.big else 0), int(u * Atlas.PIECES[pop][2]), c.at, Color.WHITE, c.turn < 0.0)
 	if c.big:
 		Art.put(g, "star", 0, int(u * Atlas.PIECES["star"][2]), c.at)
 	for i in c.n / 2 + 2:

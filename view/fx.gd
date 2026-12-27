@@ -791,6 +791,10 @@ func land(s: Shot) -> void:
 				spill("u_crit_ice" if s.tag == "飛刀" else "u_crit", s.to + Vector2(0, 46), -1, Color.WHITE, Vector2.ZERO, randf() * 0.07)
 			else:
 				spill("hit_ice" if s.big else "hit", s.to, 0 if s.big or s.full else 1 + randi() % 2)
+				if s.big:  # 沒爆大的那幾把: 濺起冰屑
+					spill("ice", s.to + Vector2(0, 8), 3 + randi() % 4)
+					for i in 4:
+						emit(GLINT, s.to, Vector2.from_angle(randf() * TAU) * randf_range(50, 130), 0.3, 6.0, Color.WHITE if i % 2 == 0 else ICE)
 		"冰霜塔":
 			spill("hit_ice", s.to, 0)
 			if s.big:  # 永凍塔: 腳下刺出一叢比怪還高的水晶
@@ -806,8 +810,8 @@ func land(s: Shot) -> void:
 			for i in 5:
 				emit(SHARD, s.to, Vector2.from_angle(randf() * TAU) * randf_range(50, 120) + Vector2(0, -80), 0.35, 5.0, VENOM)
 			if s.big:  # 瘟疫塔: 毒彈炸得更開
-				for i in 6:
-					spill("acid", s.to + Vector2.from_angle(randf() * TAU) * randf_range(10, 70), randi() % 2, Color.WHITE, Vector2.ZERO, randf() * 0.12)
+				for i in 9:  # 往上噴的毒液滴
+					spill("bubble", s.to + Vector2.from_angle(randf() * TAU) * randf_range(6, 40), -1, Color.WHITE, Vector2(randf_range(-70, 70), -randf_range(40, 130)), randf() * 0.12)
 		"攻城蟲":
 			spill("hit", s.to + Vector2(0, -20), 0)
 			for i in 4:
@@ -1180,6 +1184,7 @@ func draw_glow(who: int) -> void:
 		Draw.Weather.draw(glow, host.sim.map, now, Draw.Weather.views_of([host.split.cam if who == 1 else host.camera], glow.size), dark, dark)
 
 
+const AXE_BIG := Vector2(72, 72)  # 風暴斧畫多大 (判定範圍不變)
 # 旋斧: 繞著英雄轉的斧頭, 後面拖一段弧; 進化 (風暴斧) 變大、雙刃、拖橘色的火
 func axes(g: CanvasItem, sim: Sim, now: float, lit := false) -> void:  # lit: 夜裡發光的那一層, 只畫風暴斧
 	for who in sim.party():
@@ -1200,22 +1205,24 @@ func axes(g: CanvasItem, sim: Sim, now: float, lit := false) -> void:  # lit: �
 						if not host.settings.calm:  # 斧頭之間連著閃電, 一圈都是雷
 							var next := a - TAU / n
 							for k in 4:
+								if Art.rnd(floorf(now * 9.0) + k * 2.3 + i * 5.1) < 0.45:  # 斷斷續續, 不是一圈電線
+									continue
 								jag(sim.hero + Vector2.from_angle(lerpf(next, a, k / 4.0)) * reach, sim.hero + Vector2.from_angle(lerpf(next, a, (k + 1) / 4.0)) * reach, floorf(now * 20.0) + k * 5.1 + i, 9.0)
 								strokes(g, Color(0.2, 0.6, 1.0, 0.5), 10.0)
 								strokes(g, Color(0.9, 1.0, 1.0, 0.95), 4.0)
-						arc(g, sim.hero, reach - 16.0, a - 1.1, a - 0.1, Color(0.6, 0.9, 1.0, 0.3), 4.0, 1.0, 2.0)  # 帶起來的風
+						arc(g, sim.hero, reach - 16.0, a - 0.5, a - 0.15, Color(0.6, 0.9, 1.0, 0.3), 4.0, 1.0, 2.0)  # 帶起來的風
 						arc(g, sim.hero, reach + 18.0, a - 0.6, a, Color(1.0, 0.85, 0.5, 0.4), 4.0, 1.0, 2.0)
 						for k in range(6, 0, -1):  # 斧頭後面一條大火
 							var lag := a - k * 0.09
 							Art.put(g, "flame", int(Art.rnd(floorf(now * 14.0) + k + i * 3.0) * 12.0) / 4 * 4 + k / 3, 2 + k, sim.hero + Vector2.from_angle(lag) * reach + Vector2(0, 8))
-						for k in range(8, 0, -1):
-							var back := a - k * 0.11
+						for k in range(6, 0, -1):
+							var back := a - k * 0.13
 							var flick := floorf(now * 18.0) + k * 3.0 + i
-							Art.put(g, "lick", int(Art.rnd(flick) * 8.0), k * 3 / 8, sim.hero + Vector2.from_angle(back) * (reach + (Art.rnd(flick + 0.4) - 0.5) * 14.0))
+							Art.put(g, "flame", int(Art.rnd(flick) * 3.0) * 4 + 3, 3 + k, sim.hero + Vector2.from_angle(back) * (reach + (Art.rnd(flick + 0.4) - 0.5) * 14.0))
 				if mix.a > 0.0:  # 合體: 斧頭外側多拖一道另一把的顏色
 					arc(g, sim.hero, reach + 12.0, a - 0.8, a, Color(mix, 0.7), 4.0)
 				var spin := now * 14.0 + i
-				if art(g, "axe", big, at, Vector2.ZERO, spin):  # 有圖就畫圖 (自己轉), 後面的弧照畫
+				if art(g, "axe", big, at, AXE_BIG if big and Sprites.on else Vector2.ZERO, spin):  # 有圖就畫圖 (自己轉), 後面的弧照畫
 					continue
 				var along := Vector2.from_angle(spin)
 				stroke(g, at - along * 9.0 * scale, at + along * 9.0 * scale, WOOD, 2.5 * scale)
