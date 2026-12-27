@@ -1,5 +1,5 @@
 extends RefCounted
-# 野外的季節 (D-075 提議中): 出城時照王城的日期換樹、草叢、草地和水邊的圖。只有畫面。夏天就是原圖, 別季的圖由 assets/season/make_season.py 產生
+# 野外的季節 (D-081 提議中): 出城時照王城的日期換樹、草叢、草地和水邊的圖。只有畫面。夏天就是原圖, 別季的圖由 assets/season/make_season.py 產生
 
 const Calendar := preload("res://logic/calendar.gd")
 const Sprites := preload("res://view/sprites.gd")

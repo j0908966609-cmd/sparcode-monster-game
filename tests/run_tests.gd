@@ -2375,7 +2375,7 @@ func check_weather() -> void:
 	check(one.size() == 4 and one.has(Vector2i(-1, -1)) and one.has(Vector2i(0, 0)), "看得到的範圍跨四塊格子就畫四塊")
 	var two: Array = W.tiles([Rect2(10, 10, 100, 100), Rect2(50, 50, 100, 100)] as Array[Rect2])
 	check(two == [Vector2i(0, 0)], "兩個畫面重疊的格子只畫一次")
-	var Calendar = load("res://logic/calendar.gd")  # 天氣和王城一樣 (D-075 提議中)
+	var Calendar = load("res://logic/calendar.gd")  # 天氣和王城一樣 (D-081 提議中)
 	var kinds := {}
 	for d in 120:
 		var clock := d + 0.69
