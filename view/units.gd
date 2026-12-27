@@ -11,6 +11,7 @@ const Draw := preload("res://view/draw.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Climb := preload("res://logic/climb.gd")
 const Wade := preload("res://view/wade.gd")
+const Cast := preload("res://view/cast.gd")
 
 const RISE := 0.45  # 怪從地面冒出來要幾秒
 const BORN := &"born"  # 記在怪身上: 畫面第一次看到牠的時間 (只有畫面用, sim 不讀)
@@ -495,13 +496,14 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, born: float) -> 
 		tint.a *= 1.0 + 0.7 * dark  # 夜色會蓋在上面: 濃一點才看得到
 	stamp(g, img, feet, w, h, flip, tint, ghost, show, f)
 	var calm: bool = g.settings.calm
-	if e.flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
+	var flash: float = g.fx.flash_of(e)
+	if flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
 		stamp(g, img, feet, w, h, flip, FLASH, true, show, f)
 	elif e.slow > 0.0 or e.freeze > 0.0:  # 被寒霜減速、被沙漏定住: 蓋一層半透明的淺藍
 		stamp(g, img, feet, w, h, flip, ICE, true, show, f)
 	elif kind == "自爆蟲":
 		stamp(g, img, feet, w, h, flip, Color(DANGER.lightened(0.25), 0.75 * fuse(sim, p, goal, l.size)), true, show, f)  # 快爆了: 越近越亮, 不閃
-	elif calm and e.flash > 0.0:  # 減少閃光: 排在最後, 才不會和冰、自爆蟲的亮光換來換去
+	elif calm and flash > 0.0:  # 減少閃光: 排在最後, 才不會和冰、自爆蟲的亮光換來換去
 		stamp(g, img, feet, w, h, flip, FLASH_CALM, true, show, f)
 	if under > 0.0:
 		Wade.line(g, feet, size * 1.6)
@@ -619,6 +621,10 @@ static func hero(g: Game) -> void:
 	var img := Sprites.pick(Sprites.HEROES, sim.hero_kind)
 	var work := working(sim) if walk < 0.5 else []
 	var swing := Sprites.pick(Sprites.HERO_GATHER, sim.hero_kind) if not work.is_empty() else {}
+	var act := Cast.now(who) if sim.air <= 0.0 and not Draw.Camp.seated() else []
+	var pose := Sprites.pick(Sprites.HERO_CAST[act[0]], sim.hero_kind) if not act.is_empty() else {}
+	if not pose.is_empty():
+		swing = {}
 	if not img.is_empty():
 		if not swing.is_empty():
 			img = swing
@@ -629,6 +635,13 @@ static func hero(g: Game) -> void:
 		var f := 1 + posmod(floori(hero_step[who] / PI * steps / 2.0), steps) if walk > 0.5 else 0  # 站: 第 0 格
 		var lean := 0.0 if img.has("frame") else sin(hero_step[who]) * 0.08 * walk  # 新圖自己有走路動作, 不用再搖
 		var left: bool = g.face_left
+		if not pose.is_empty():  # 放招: 上半身換成放招的動作, 腳照走
+			img = pose
+			size = Sprites.dims(img)
+			show = 1.0 - under / size.y
+			f = act[1] * Cast.LEGS + f
+			if walk < 0.5 and Cast.acts[who].aim != 0.0:  # 站著: 面向最近的怪
+				left = Cast.acts[who].aim < 0.0
 		if not swing.is_empty():  # 站著敲東西: 揮斧頭 (前 6 格) 或十字鎬 (後 6 格); 邊走邊敲照舊走路
 			f = posmod(floori(now * 10.0), 6) + (0 if work[1] == "樹" else 6)
 			left = work[0].x < p.x

@@ -51,7 +51,7 @@ static func follow(g: Game, delta: float) -> void:
 		g.camera.zoom = Vector2(zoom, zoom)
 		g.camera.offset = Vector2.ZERO
 		return
-	if g.split.follow(g, delta, offset(g.sim.quake * g.settings.shake / 100.0, shake)):  # 2 人: 靠近共用一個畫面、走遠先拉遠、再遠切成兩半 (view/split.gd)
+	if g.split.follow(g, delta, offset(maxf(g.sim.quake, g.fx.jolt) * g.settings.shake / 100.0, shake)):  # 2 人: 靠近共用一個畫面、走遠先拉遠、再遠切成兩半 (view/split.gd)
 		at = g.camera.position
 		zoom = g.camera.zoom.x
 		return
@@ -65,4 +65,4 @@ static func follow(g: Game, delta: float) -> void:
 		zoom = lerpf(zoom, want[1], 1.0 - exp(-ZOOM_PACE * delta))
 	g.camera.position = at.round()
 	g.camera.zoom = Vector2(zoom, zoom)
-	g.camera.offset = offset(g.sim.quake * g.settings.shake / 100.0, shake)
+	g.camera.offset = offset(maxf(g.sim.quake, g.fx.jolt) * g.settings.shake / 100.0, shake)
