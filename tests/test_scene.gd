@@ -119,6 +119,35 @@ func tour_pages() -> void:
 	await frames(1)
 
 
+# 每一頁在中文、英文、1 人和 4 人、什麼都解鎖時, 整個框都要在畫面內
+func fit_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	var players: int = g.players
+	var screen := Rect2(Vector2.ZERO, g.get_viewport_rect().size)
+	for english: bool in [false, true]:
+		g.settings.english = english
+		g.apply_settings()
+		for full: bool in [false, true]:
+			g.progress = Meta.clean({"bones": 99999, "wins": 5, "runs": 30, "threat": 3, "rescued": D.NPCS.keys(), "citizens": 9, "unlocked": D.UNLOCKS.keys(), "heroes": D.HEROES.keys()} if full else {})
+			g.players = 4 if full else 1
+			for id: String in g.main_menu.pages:
+				if id in ["levelup", "loot", "result", "parts", "route", "pause"]:
+					continue
+				g.main_menu.visible = true
+				g.main_menu.show_page(id)
+				await frames(3)
+				var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
+				check(screen.encloses(frame), "選單「%s」整個在畫面內 (%s, %s): %s" % [id, "英文" if english else "中文", "全解鎖 4 人" if full else "新存檔 1 人", frame])
+	g.settings.english = false
+	g.apply_settings()
+	g.progress = keep
+	g.players = players
+	g.main_menu.show_page("main")
+	g.main_menu.back()
+	g.save_progress()
+	await frames(1)
+
+
 # 開城鎮裡的一頁 (城門、酒館…)。直接叫選單, 不經過城鎮的建築按鈕, 城鎮畫面怎麼改都不影響這個測試
 func open_page(id: String) -> void:
 	g.main_menu.visible = true
@@ -896,6 +925,7 @@ func misbuy_tests() -> void:
 	# 酒館: 買到滿級之後再按
 	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
 	await open_page("shop")
+	await key(KEY_RIGHT)  # 兩欄: 重抽在右邊那欄最下面
 	for i in D.META.size():
 		held = g.get_viewport().gui_get_focus_owner()
 		if held != null and held.get_meta("row", "") == "重抽":
@@ -1076,6 +1106,7 @@ func run() -> void:
 	await boot()
 	check(page() == "town" and g.progress.bones == 0, "第一次打開在城鎮, 沒有獸骨")
 	await tour_pages()
+	await fit_tests()
 	no_errors("空白存檔逛選單")
 	await town_tests()
 	await misbuy_tests()
@@ -1351,7 +1382,7 @@ func run() -> void:
 		var frame: Rect2 = g.main_menu.stack.get_parent().get_global_rect()
 		check(cut.is_empty() and screen.encloses(frame), "%d 人: 配置全滿時暫停頁還在畫面內, 每顆按鈕都按得到 (外框 %s, 被切到的 %s)" % [players, frame, cut])
 		var reached := {held_text(): true}
-		for code: int in [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_DOWN, KEY_RIGHT] if players >= 3 else [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
+		for code: int in [KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
 			await key(code)
 			reached[held_text()] = true
 		check(reached.size() == 6 and not reached.has(""), "%d 人: 暫停頁 6 顆按鈕用方向鍵都走得到 (走到 %s)" % [players, reached.keys()])

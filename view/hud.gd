@@ -162,10 +162,10 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	c.draw_rect(Rect2(at.x + 3, ny, PANEL.x - 6, 1), UI.LINE)
 	orb(c, Vector2(x + 7, ny + 17))
 	UI.label(c, Vector2(x + 20, ny + 23), "身上", UI.SMALL, UI.DIM)
-	UI.label(c, Vector2(x + 58, ny + 24), str(sim.carried), UI.TEXT, UI.FOOD if sim.carried > 0 else UI.DIM)
-	UI.label(c, Vector2(x + 108, ny + 23), "→", UI.SMALL, UI.DIM)
+	UI.label(c, Vector2(x + 64, ny + 24), str(sim.carried), UI.TEXT, UI.FOOD if sim.carried > 0 else UI.DIM)
+	UI.label(c, Vector2(x + 112, ny + 23), "→", UI.SMALL, UI.DIM)
 	UI.label(c, Vector2(x + 138, ny + 23), "車上", UI.SMALL, UI.DIM)
-	UI.label(c, Vector2(x + 176, ny + 24), str(sim.stored), UI.TEXT, UI.BRIGHT)
+	UI.label(c, Vector2(x + 182, ny + 24), str(sim.stored), UI.TEXT, UI.BRIGHT)
 
 
 # 一排武器或被動的小格子 (空的欄位也畫出來, 看得出還能帶幾個)。回傳有沒有哪一格正在共鳴
