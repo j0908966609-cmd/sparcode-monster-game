@@ -3402,7 +3402,7 @@ func pixel_fx_tests() -> void:
 			check(twice == 0 and arc_cells.size() == ring_cells, "像素弧: %d 格寬的環切成 %d 步一段, 合起來不多不少 (%d／%d)" % [shape[0], span, arc_cells.size(), ring_cells])
 	var pieces: Dictionary = preload("res://view/fx_atlas.gd").PIECES
 	var spots: Dictionary = preload("res://view/fx_atlas.gd").FRAMES
-	var sheets: Array = ["atlas", "ultimate", "ground"].map(func(n: String) -> Vector2: return load("res://assets/fx/pixelfx/%s.png" % n).get_size())
+	var sheets: Array = ["atlas", "ultimate", "ground", "coarse"].map(func(n: String) -> Vector2: return load("res://assets/fx/pixelfx/%s.png" % n).get_size())
 	var outside := []
 	for id: String in pieces:
 		var a: Array = pieces[id]

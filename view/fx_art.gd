@@ -3,12 +3,13 @@
 # 只有畫面: 半徑和傷害照 logic/, 最外圈一定落在真正打得到的範圍上。素材圖關掉時不用這裡, 照 view/fx.gd 用程式畫。
 const Atlas := preload("res://view/fx_atlas.gd")
 const Sprites := preload("res://view/sprites.gd")
-const TEX := [preload("res://assets/fx/pixelfx/atlas.png"), preload("res://assets/fx/pixelfx/ultimate.png"), preload("res://assets/fx/pixelfx/ground.png")]  # 小零件、最終形態的大招、地上的裂縫
+const TEX := [preload("res://assets/fx/pixelfx/atlas.png"), preload("res://assets/fx/pixelfx/ultimate.png"), preload("res://assets/fx/pixelfx/ground.png"), preload("res://assets/fx/pixelfx/coarse.png")]  # 小零件、最終形態的大招、地上的裂縫、一點 = 2 的 (翅膀、手、水柱、魔法陣、光球)
 const Ult := preload("res://view/fx_ult.gd")
+const Charge := preload("res://view/fx_charge.gd")
 
 const SPREAD := 0.28  # 火圈推到最外面要幾秒
 const GLOW := ["flame", "flame_blue", "lick", "lick_blue", "blast", "blast_blue", "blast_pink", "zap", "zap_gold", "hit", "hit_ice", "beam", "star", "flame_violet", "lick_violet",
-	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull"]  # 夜裡會發光的
+	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull", "u_hands", "u_cloud", "ice", "crescent"]  # 夜裡會發光的
 const MAX_LOOSE := 140  # 不跟著圈的零件 (打中的火花、煙) 最多幾個
 const EARTH := Color("c9ad84")
 const FROST := Color("cdefff")
@@ -28,6 +29,13 @@ class Prop:
 	var run := 0.0  # > 0: 跟著火圈往外跑, 跑到這麼遠就熄
 	var loops := 1.0  # 動畫播幾遍
 	var hop := 0.0  # > 0: 往上彈的速度, 落地再彈兩下、滾一下停住, 腳下有影子
+	# 查好的表 (一幀要畫上千個, 每次都查會頓)
+	var info: Array = []
+	var spots: Array = []
+	var count := 1
+	var fps := 1.0
+	var glow := false
+	var soft := false
 
 
 static var pics: Array[Texture2D] = []
@@ -50,12 +58,15 @@ static func lit(id: String) -> bool:
 
 # 畫一個零件的第 frame 格, 原點放在 at。每一格的圖裁過, 大小不一樣
 static func put(g: CanvasItem, id: String, v: int, frame: int, at: Vector2, tint := Color.WHITE, flip := false) -> void:
-	var a: Array = Atlas.PIECES[id]
-	var all: Array = Atlas.FRAMES[id]
+	stamp(g, Atlas.PIECES[id], Atlas.FRAMES[id], v, frame, at, tint, flip)
+
+
+static func stamp(g: CanvasItem, a: Array, all: Array, v: int, frame: int, at: Vector2, tint: Color, flip: bool) -> void:
 	var k: int = (posmod(v, a[1]) * a[2] + clampi(frame, 0, a[2] - 1)) * 6
 	var part := Vector2(all[k + 2], all[k + 3])
 	var off := Vector2(-all[k + 4] - part.x if flip else all[k + 4], all[k + 5])
-	g.draw_texture_rect_region(pic(a[0]), Rect2(at.floor() + off, part * Vector2(-1 if flip else 1, 1)), Rect2(Vector2(all[k], all[k + 1]), part), tint)
+	var dot := 2.0 if a[0] == 3 else 1.0  # 一點多大
+	g.draw_texture_rect_region(pic(a[0]), Rect2(at.floor() + off * dot, part * dot * Vector2(-1 if flip else 1, 1)), Rect2(Vector2(all[k], all[k + 1]), part), tint)
 
 
 const PULL := 620.0  # 石塊往下掉多快
@@ -78,8 +89,8 @@ static func play(g: CanvasItem, p: Prop, base: Vector2, age: float, alpha := 1.0
 	var a := age - p.delay
 	if a < 0.0:
 		return
-	var n: int = Atlas.PIECES[p.id][2]
-	var f := int(a * Atlas.PIECES[p.id][3])
+	var n := p.count
+	var f := int(a * p.fps)
 	if f >= n * p.loops:
 		return
 	if p.hop > 0.0:
@@ -88,9 +99,9 @@ static func play(g: CanvasItem, p: Prop, base: Vector2, age: float, alpha := 1.0
 		var up := hop_at(p.hop, a)
 		alpha *= clampf((life(p.id) * p.loops - a) * 4.0, 0.0, 1.0)
 		if not g is Control:  # 影子: 越高越淡越小
-			var wide := roundf(lerpf(7.0, 3.0, clampf(up / 60.0, 0.0, 1.0)))
-			g.draw_rect(Rect2((foot + Vector2(-wide / 2.0, 1)).floor(), Vector2(wide, 2)), Color(0, 0, 0, 0.34 * alpha * lerpf(1.0, 0.35, clampf(up / 60.0, 0.0, 1.0))))
-		put(g, p.id, p.v, int(roll * Atlas.PIECES[p.id][3]) % n, foot - Vector2(0, up + 2.0), Color(p.tint, p.tint.a * alpha), p.flip)
+			var high := clampf(up / 60.0, 0.0, 1.0)
+			put(g, "shade", 0, int(high * 4.0), foot + Vector2(0, 2), Color(0, 0, 0, 0.36 * alpha * lerpf(1.0, 0.35, high)))
+		stamp(g, p.info, p.spots, p.v, int(roll * p.fps) % n, foot - Vector2(0, up + 2.0), Color(p.tint, p.tint.a * alpha), p.flip)
 		return
 	var at := base + p.at + p.vel * a + Vector2(0, 0.5 * p.fall * a * a)
 	if p.run > 0.0:
@@ -102,14 +113,17 @@ static func play(g: CanvasItem, p: Prop, base: Vector2, age: float, alpha := 1.0
 			f = maxi(f, 3)
 		elif p.id == "beam" or p.id.begins_with("u_"):
 			alpha *= 0.5
-	if p.id.begins_with("wind"):  # 龍捲風: 慢慢出現、慢慢散掉
-		alpha *= clampf(a * 8.0, 0.0, 1.0) * clampf((life(p.id) - a) * 5.0, 0.0, 1.0)
-	put(g, p.id, p.v, f % n, at, Color(p.tint, p.tint.a * alpha), p.flip)
+	if p.soft:  # 龍捲風、烏雲、月亮: 慢慢出現 (月亮往上升)、慢慢散掉
+		var up := clampf(a * 6.0, 0.0, 1.0)
+		alpha *= up * clampf((n * p.loops / p.fps - a) * 4.0, 0.0, 1.0)
+		if p.id == "u_blood" or p.id == "u_moon":
+			at.y += 26.0 * (1.0 - up) * (1.0 - up)
+	stamp(g, p.info, p.spots, p.v, f % n, at, Color(p.tint, p.tint.a * alpha), p.flip)
 
 
 static func draw(g: CanvasItem, props: Array, base: Vector2, age: float, only_lit: bool, alpha := 1.0, calm := false) -> void:  # calm: 減少閃光, 爆炸不先白一下、光柱淡一點
 	for p: Prop in props:
-		if not only_lit or lit(p.id):
+		if (p.glow or not only_lit) and age >= p.delay and (age - p.delay) * p.fps < p.count * p.loops + 1.0:
 			play(g, p, base, age, alpha, calm)
 
 
@@ -119,6 +133,7 @@ static func front(r: float, age: float) -> float:
 
 # ---- 組合 ----
 
+static var last_v := {}  # 招牌零件 -> 上次用第幾種
 static func prop(id: String, at: Vector2, delay := 0.0, size := -1, tint := Color.WHITE) -> Prop:  # size: 0 最大 ～ 3 最小, -1 隨便
 	var p := Prop.new()
 	p.id = id
@@ -126,8 +141,18 @@ static func prop(id: String, at: Vector2, delay := 0.0, size := -1, tint := Colo
 	p.delay = maxf(0.0, delay)
 	p.tint = tint
 	p.flip = randf() < 0.5
-	var kinds: int = Atlas.PIECES[id][1]
+	p.info = Atlas.PIECES[id]
+	p.spots = Atlas.FRAMES[id]
+	p.count = p.info[2]
+	p.fps = p.info[3]
+	p.glow = lit(id)
+	p.soft = id in ["wind", "wind_big", "u_cloud", "u_blood", "u_moon"]
+	var kinds: int = p.info[1]
 	p.v = randi() % kinds if size < 0 or kinds < 4 else size + 4 * (randi() % (kinds / 4))
+	if id.begins_with("u_") and kinds > 1:  # 大招的招牌: 不會連兩次同一種
+		if p.v == last_v.get(id, -1):
+			p.v = (p.v + 1) % kinds
+		last_v[id] = p.v
 	return p
 
 
@@ -339,7 +364,63 @@ static func fill(b: Object) -> float:
 	return finish(b, out)
 
 
+# 每次放都換一種節奏 (同時、順著轉一圈、從一側掃過去、外面先、裡面先), 再隨機加一種餘波, 所以同一招連放幾次也不一樣
+static func vary(b: Object, out: Array) -> void:
+	if not Charge.SPELLS.has(b.tag) and not b.tag in ["砲塔", "震地錘"]:
+		return
+	var beat := randi() % 5
+	var from := randf() * TAU
+	var turn := -1.0 if randf() < 0.5 else 1.0
+	var late := randf_range(0.1, 0.2)
+	for p: Prop in out:
+		if p.run > 0.0 or p.hop > 0.0 or p.vel != Vector2.ZERO:
+			continue
+		if p.id.begins_with("u_") and p.id != "u_crystal":  # 招牌: 站的位置每次差一點
+			p.at += Vector2(randf_range(-9, 9), randf_range(-6, 6))
+			continue
+		var far := clampf(p.at.length() / maxf(1.0, b.r), 0.0, 1.0)
+		match beat:
+			1:
+				p.delay += late * fposmod((p.at.angle() - from) * turn, TAU) / TAU
+			2:
+				p.delay += late * (0.5 + 0.5 * far * cos(p.at.angle() - from))
+			3:
+				p.delay += late * (1.0 - far)
+			4:
+				p.delay += late * far
+	var look: Array = Charge.SPELLS.get(b.tag + "+" if b.big and Charge.SPELLS.has(b.tag + "+") else b.tag, ["", "flame", Color.WHITE])
+	var n: int = 14 if b.big else 6
+	match randi() % 4:
+		0:  # 往外噴的光點, 疏密不一
+			for i in n:
+				var way := Vector2.from_angle(from + TAU * (i + randf() * 0.8) / n)
+				var p := prop(look[1], way * b.r * 0.25, randf() * 0.08, -1, look[2])
+				p.vel = way * b.r * randf_range(1.0, 2.0)
+				out.append(p)
+		1:  # 繞著圈跑的光點
+			for i in n:
+				var way := Vector2.from_angle(randf() * TAU)
+				var p := prop(look[1], way * b.r * randf_range(0.5, 0.9), randf() * 0.25, -1, look[2])
+				p.vel = way.orthogonal() * turn * randf_range(70, 170)
+				out.append(p)
+		2:  # 慢慢往上飄
+			for i in n:
+				var p := prop(look[1], Vector2.from_angle(randf() * TAU) * b.r * sqrt(randf()) * 0.9, randf_range(0.15, 0.55), -1, look[2])
+				p.vel = Vector2(randf_range(-12, 12), randf_range(-70, -30))
+				out.append(p)
+		3:  # 慢半拍再閃幾下
+			for i in (4 if b.big else 2):
+				var spot: Vector2 = Vector2.from_angle(randf() * TAU) * b.r * randf_range(0.3, 0.8)
+				var after := randf_range(0.3, 0.6)
+				out.append(prop("star", spot, after, 0, look[2]))
+				for k in 3:
+					var p := prop(look[1], spot, after, -1, look[2])
+					p.vel = Vector2.from_angle(randf() * TAU) * randf_range(40, 90)
+					out.append(p)
+
+
 static func finish(b: Object, out: Array) -> float:
+	vary(b, out)
 	out.sort_custom(func(x: Prop, y: Prop) -> bool: return x.at.y < y.at.y)  # 下面的蓋住上面的
 	b.props = out
 	var end := 0.0
@@ -378,6 +459,8 @@ static func haunt(g: CanvasItem, at: Vector2, r: float, now: float, alpha: float
 # 拖尾: 從 at 往回排, 越後面越舊; 每個的長相和左右偏多少都不同, 而且一直換
 static func tail(g: CanvasItem, id: String, at: Vector2, dir: Vector2, long: float, n: int, seed: float, now: float, tint := Color.WHITE, wide := 6.0) -> void:
 	var frames: int = Atlas.PIECES[id][2]
+	if id.begins_with("lick"):  # 後半段是一顆顆的火星, 放大看像紅球
+		frames = 4
 	var flick := floorf(now * 18.0)
 	for i in range(n - 1, -1, -1):
 		var u := (i + rnd(seed + i + flick)) / n

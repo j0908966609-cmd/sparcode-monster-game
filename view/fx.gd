@@ -14,6 +14,7 @@ const Alive := preload("res://view/alive.gd")
 const Units := preload("res://view/units.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Weapons := preload("res://logic/weapons.gd")
+const Charge := preload("res://view/fx_charge.gd")  # 法術放出來之前的集氣
 const Floor := preload("res://view/fx_ground.gd")  # 地上的裂縫
 const Art := preload("res://view/fx_art.gd")  # 素材圖開著時, 招式用小零件隨機拼 (pixelfx 的畫法)
 
@@ -79,7 +80,7 @@ class Ring:
 	var life := 0.25
 	var dir := 0.0
 	var seed := 0.0
-	var lines := {}  # 地上的裂縫、魔法陣: 算好的線, 同一格動畫重複用 (view/fx_ult.gd)
+	var kind := 0  # 魔法陣用第幾個圖案
 	var props: Array = []  # 這一次隨機抽到的零件 (view/fx_art.gd); 空的 = 用程式畫
 
 
@@ -97,6 +98,9 @@ var bolts: Array[Shot] = []
 var rings: Array[Ring] = []
 var jolt := 0.0  # 大招打下去的震動 (和 sim.quake 取大的那個, view/cam.gd); 只有畫面, 不進模擬
 var jolt_cd := 0.0
+var clock := 0.0
+var charges := {}  # 正在集氣的招 (view/fx_charge.gd)
+var last_way := {}  # 每一招上次怎麼集氣的
 var marks: Array = []  # 地上的裂縫 (view/fx_ground.gd)
 var loose: Array = []  # 不跟著圈的零件: [Art.Prop, 位置, 幾秒了]
 var nums: Array[Num] = []
@@ -186,6 +190,7 @@ func clear(sim: Sim) -> void:
 	rings.clear()
 	loose.clear()
 	marks.clear()
+	charges.clear()
 	jolt = 0.0
 	nums.clear()
 	num_at.clear()
@@ -365,7 +370,7 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 		"迴旋鏢":
 			s.life = 0.6
 			if s.big:  # 雙月刃: 飛到最遠的地方亮起一輪滿月
-				spill("u_moon", to, -1, Color(1, 1, 1, 0.9), Vector2.ZERO, 0.14)
+				spill("u_moon", to, -1, Color(1, 1, 1, 0.62), Vector2.ZERO, 0.14)
 		"隕石":
 			s.life = 0.14
 		"砲塔":
@@ -384,7 +389,7 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 		"連鎖閃電", "雷塔":
 			s.life = 0.26 if s.big else 0.16
 			bolts.append(s)
-			if s.big and randf() < (0.3 if s.tag == "連鎖閃電" else 0.55):  # 電到的地方炸開一顆電球
+			if s.big and (sure(s.tag) or randf() < (0.25 if s.tag == "連鎖閃電" else 0.5)):  # 電到的地方炸開一顆電球
 				spill("u_plasma" if s.tag == "連鎖閃電" else "u_clap_gold", to + Vector2(0, 0 if s.tag == "連鎖閃電" else 8))
 			return
 		_:
@@ -410,6 +415,8 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 	b.life = life
 	b.dir = dir
 	b.seed = randf() * TAU
+	b.kind = last_way.get(tag, 0) + 1 + randi() % 2  # 每種魔法陣有 3 個圖案, 不會連兩次一樣
+	last_way[tag] = b.kind % 3
 	b.full = not b.big and maxed(b.tag, pos)
 	if b.big and not b.tag in ["隕石", "砲塔"]:  # 這兩種等落地才震 (boom)
 		hit_hard(b.tag)
@@ -509,6 +516,15 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 	rings.append(b)
 	if b.age >= 0.0:
 		Floor.plant(self, b.tag, b.big, pos, r)
+
+
+# 大招的招牌每一輪至少出現一次 (只靠機率的話有時整輪都沒有)
+var showed := {}  # 哪一招 -> 上次出現招牌的時間
+func sure(tag: String) -> bool:
+	if clock - showed.get(tag, -9.0) < 0.3:
+		return false
+	showed[tag] = clock
+	return true
 
 
 # 放一個零件在地圖上 (打中的火花、煙、冰屑)
@@ -637,6 +653,7 @@ func age(delta: float, g: Game) -> void:
 	var sim := g.sim
 	jolt = maxf(0.0, jolt - 30.0 * delta)
 	jolt_cd -= delta
+	clock += delta
 	gem_cd -= delta
 	orb_cd -= delta
 	bite_cd -= delta
@@ -697,6 +714,8 @@ func age(delta: float, g: Game) -> void:
 	nums.resize(keep)
 	dust(sim, Sprites.back)
 	Floor.tick(self, delta)
+	if Sprites.on:
+		Charge.tick(self, sim, delta)
 	if bit_alive > 0:
 		var alive := 0
 		for i in MAX_BITS:
@@ -766,14 +785,15 @@ func land(s: Shot) -> void:
 			if s.big and s.tag == "長矛":
 				spill("u_geyser", s.to)
 				Floor.plant(self, "長矛", true, s.to, 30.0)
-			elif s.big and (s.tag != "飛刀" or randf() < 0.45):  # 千刃一秒射十幾把, 不用每把都爆
-				spill("u_crit_ice" if s.tag == "飛刀" else "u_crit", s.to + Vector2(0, 26))
+			elif s.big and (s.tag != "飛刀" or sure("飛刀") or randf() < 0.4):  # 千刃一秒射十幾把, 不用每把都爆
+				spill("u_crit_ice" if s.tag == "飛刀" else "u_crit", s.to + Vector2(0, 46), -1, Color.WHITE, Vector2.ZERO, randf() * 0.07)
 			else:
 				spill("hit_ice" if s.big else "hit", s.to, 0 if s.big or s.full else 1 + randi() % 2)
 		"冰霜塔":
 			spill("hit_ice", s.to, 0)
 			if s.big:  # 永凍塔: 腳下刺出一叢比怪還高的水晶
 				spill("u_crystal", s.to + Vector2(0, 14))
+				Floor.plant(self, "冰霜塔", true, s.to, 34.0)
 			for i in (4 if s.big else 2):
 				spill("ice", s.to + Vector2.from_angle(randf() * TAU) * randf_range(6, 22), 2 + randi() % 2, Color.WHITE, Vector2.ZERO, randf() * 0.08)
 			spill("puff", s.to, 1, Color(Art.FROST, 0.7))
@@ -840,13 +860,13 @@ static func keep(key: Variant, rows: PackedInt32Array) -> ArrayMesh:
 	return shapes[key]
 
 
-static func cells(r: float) -> int:  # 半徑 r 的圓直徑幾格 (大的兩格兩格變, 不用存那麼多)
-	var n := maxi(1, roundi(2.0 * r / PX))
-	return n if n < 40 else n / 2 * 2 if n < 200 else n / 4 * 4
+static func cells(r: float, px := PX) -> int:  # 半徑 r 的圓直徑幾格 (大的兩格兩格變, 不用存那麼多)
+	var n := maxi(1, roundi(2.0 * r / px))
+	return n if n < 24 else n / 2 * 2 if n < 60 else n / 4 * 4
 
 
-static func place(at: Vector2, n: int, m: int) -> Transform2D:
-	return Transform2D(0.0, (at / PX - Vector2(n, m) / 2.0).floor() * PX)
+static func place(at: Vector2, n: int, m: int, px := PX) -> Transform2D:
+	return Transform2D(0.0, Vector2(px, px), 0.0, (at / px - Vector2(n, m) / 2.0).floor() * px)
 
 
 # 實心圓; flat: 壓扁成橢圓 (0.5 = 高度一半)
@@ -882,17 +902,17 @@ static func ring_rows(n: int, m: int, t: int) -> PackedInt32Array:
 	return rows
 
 
-# 一整圈; wide: 多粗
-static func ring(g: CanvasItem, at: Vector2, r: float, color: Color, wide: float, flat := 1.0) -> void:
+# 一整圈; wide: 多粗; px: 一格多大 (大招的圈用 2, 跟角色一樣粗的格子)
+static func ring(g: CanvasItem, at: Vector2, r: float, color: Color, wide: float, flat := 1.0, px := PX) -> void:
 	if color.a <= 0.01 or r <= 0.2:
 		return
-	var n := cells(r + wide / 2.0)
+	var n := cells(r + wide / 2.0, px)
 	var m := maxi(1, roundi(n * flat))
-	var key := Vector3i(n, m, maxi(1, roundi(wide / PX)))
+	var key := Vector3i(n, m, maxi(1, roundi(wide / px)))
 	var mesh: ArrayMesh = shapes.get(key)
 	if mesh == null:
 		mesh = keep(key, ring_rows(n, m, key.z))
-	g.draw_mesh(mesh, null, place(at, n, m), color)
+	g.draw_mesh(mesh, null, place(at, n, m, px), color)
 
 
 # 弧上每一列的格子: 圓環裡角度落在第 from 步起 span 步的那些。只看弧佔的那一小塊 (整圈的格子很多, 每幀一格一格算會頓)
@@ -927,21 +947,21 @@ static func arc_rows(n: int, m: int, t: int, from: int, span: int, flat: float) 
 
 
 # 一段弧: 從角度 from 到 to
-static func arc(g: CanvasItem, at: Vector2, r: float, from: float, to: float, color: Color, wide: float, flat := 1.0) -> void:
+static func arc(g: CanvasItem, at: Vector2, r: float, from: float, to: float, color: Color, wide: float, flat := 1.0, px := PX) -> void:
 	if to - from >= TAU - 0.01:
-		ring(g, at, r, color, wide, flat)
+		ring(g, at, r, color, wide, flat, px)
 		return
-	var n := cells(r + wide / 2.0)
+	var n := cells(r + wide / 2.0, px)
 	var span := roundi((to - from) / TAU * STEPS)
 	if color.a <= 0.01 or span < 1:
 		return
 	var m := maxi(1, roundi(n * flat))
-	var t := maxi(1, roundi(wide / PX))
+	var t := maxi(1, roundi(wide / px))
 	var key := Vector4i(n, m * 256 + t, posmod(roundi(from / TAU * STEPS), STEPS), span)
 	var mesh: ArrayMesh = shapes.get(key)
 	if mesh == null:
 		mesh = keep(key, arc_rows(n, m, t, key.z, span, flat))
-	g.draw_mesh(mesh, null, place(at, n, m), color)
+	g.draw_mesh(mesh, null, place(at, n, m, px), color)
 
 
 # 一條線 (含起點那格, 不含終點那格, 接著畫下一段才不會疊到)
@@ -1040,7 +1060,7 @@ static func px(g: CanvasItem, at: Vector2, size: float, color: Color) -> void:
 static func beam(g: CanvasItem, at: Vector2, wide: float, tall: float, color: Color, core: Color) -> void:
 	var foot := (at / PX).floor() * PX
 	var part := roundf(tall / 8.0 / PX) * PX
-	for w: Array in [[wide, color], [wide / 3.0, core]]:
+	for w: Array in [[wide, Color(color, color.a * 0.4)], [wide * 0.72, Color(color, color.a * 0.5)], [wide * 0.45, Color(color, color.a * 0.6)], [wide / 4.0, core]]:  # 從外到裡一層層亮, 邊緣才不會是一塊長方形
 		var half := roundf(w[0] / 2.0 / PX) * PX
 		if half <= 0.0 or w[1].a <= 0.01:
 			continue
@@ -1059,6 +1079,9 @@ static func ease_out(t: float) -> float:
 # 毒池: 畫在怪的腳下 (view/draw.gd 在畫怪之前呼叫)。深綠的一灘、邊緣一圈亮綠、裡面冒泡
 func zones(g: Game, now: float) -> void:
 	Floor.draw(self, g)
+	if Sprites.on:
+		for b in rings:
+			Art.Ult.mark(g, b)
 	for z in g.sim.zones:
 		var at: Vector2 = z.pos
 		var r: float = z.r
@@ -1085,7 +1108,7 @@ func zones(g: Game, now: float) -> void:
 			Art.pool(g, at, r, now, fade * (0.9 if r < 80.0 else 0.7))
 			var plague: bool = r >= 90.0 and "毒霧塔" in str(z.get("src", ""))
 			if plague or "毒池+" in str(z.get("look", "")):
-				Art.Ult.sigil(self, g, {}, 0, at, r * 0.9, now * 0.5, 5, 2, Color(0.55, 0.95, 0.25, 0.4 * fade), Color(0.85, 1.0, 0.6, 0.4 * fade))
+				Art.Ult.sigil(g, "s_plague" if r < 120.0 else "s_pool", int(rnd(at.x) * 9.0), at, 5.0 - z.t, 0.5 * fade)
 				Art.haunt(g, at, r, now, fade, "u_skull" if plague else "u_hands", 1 if plague else 3)
 			continue
 		for i in 2 + int(r / 45.0):
@@ -1104,6 +1127,7 @@ func draw(g: Game, now: float) -> void:
 			draw_ring(g, b, now)
 	for l: Array in loose:
 		Art.play(g, l[0], l[1], l[2])
+	Charge.draw(self, g)
 	axes(g, g.sim, now)
 	for s in flying:
 		draw_fly(g, s)
@@ -1129,11 +1153,14 @@ func draw_glow(who: int) -> void:
 	var view := Rect2(cam.position + cam.offset - glow.size / 2.0 / cam.zoom, glow.size / cam.zoom)
 	Floor.draw(self, glow, true)
 	for b in rings:
+		if Sprites.on:
+			Art.Ult.mark(glow, b, 0.45)
 		if b.age >= 0.0 and view.grow(b.r + 80.0).has_point(b.pos) and b.tag in LIT and (b.age < b.life * 0.6 or not b.tag in ["隕石", "砲塔", "自爆蟲", "頭目"]):  # 爆炸的後半是煙, 不會發光
 			draw_ring(glow, b, now)
 	for s in flying:
 		if (s.tag in ["隕石", "冰霜塔", "攻城蟲"] or s.big) and view.grow(80.0).has_point(s.from.lerp(s.to, s.age / s.life)):
 			draw_fly(glow, s)
+	Charge.draw(self, glow)
 	axes(glow, host.sim, now, true)
 	for s in bolts:
 		if view.grow(80.0).intersects(Rect2(s.from, s.to - s.from).abs()):
@@ -1182,7 +1209,7 @@ func axes(g: CanvasItem, sim: Sim, now: float, lit := false) -> void:  # lit: �
 						for k in range(8, 0, -1):
 							var back := a - k * 0.11
 							var flick := floorf(now * 18.0) + k * 3.0 + i
-							Art.put(g, "lick", int(Art.rnd(flick) * 8.0), k * 6 / 8, sim.hero + Vector2.from_angle(back) * (reach + (Art.rnd(flick + 0.4) - 0.5) * 14.0))
+							Art.put(g, "lick", int(Art.rnd(flick) * 8.0), k * 3 / 8, sim.hero + Vector2.from_angle(back) * (reach + (Art.rnd(flick + 0.4) - 0.5) * 14.0))
 				if mix.a > 0.0:  # 合體: 斧頭外側多拖一道另一把的顏色
 					arc(g, sim.hero, reach + 12.0, a - 0.8, a, Color(mix, 0.7), 4.0)
 				var spin := now * 14.0 + i
@@ -1331,19 +1358,19 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 			var k := 2.0 if s.big else 1.6
 			stroke(g, at - dir * (44.0 if s.big else 26.0), at - dir * 6.0, Color(ICE if s.big else GOLD, 0.45), 3.0 * k)
 			if s.big:  # 千刃: 每一把旁邊跟著一排冰藍色的刀影
-				stroke(g, at - dir * 90.0, at - dir * 6.0, Color(1, 1, 1, 0.7), 2.0)
+				stroke(g, at - dir * 90.0, at - dir * 6.0, Color(1, 1, 1, 0.7), 1.0)
 				if Sprites.on:
 					for i in 4:
 						var off := dir.orthogonal() * (12.0 + 12.0 * (i / 2)) * (1.0 if i % 2 else -1.0) - dir * (18.0 + 20.0 * (i / 2) + 10.0 * rnd(s.seed + i))
-						stroke(g, at + off - dir * 34.0, at + off - dir * 8.0, Color(0.3, 0.65, 1.0, 0.5), 4.0)
-						spike(g, at + off - dir * 8.0, angle, 20.0, 5.0, Color(0.75, 0.93, 1.0, 0.8))
+						stroke(g, at + off - dir * 40.0, at + off - dir * 8.0, Color(0.6, 0.85, 1.0, 0.55), 1.0)
+						art(g, "knife", false, at + off, Vector2(28, 28), angle - 0.45, Color(0.55, 0.82, 1.0, 0.7))
 			if not art(g, "knife", s.big, at, Vector2(32, 32) if not s.big else Vector2.ZERO, angle - (0.45 if not s.big else 0.0)):  # V2 的刀尖朝右下 (約 26 度); 千刃的扇形朝右
 				stroke(g, at - dir * 10.0 * k, at - dir * 3.0 * k, WOOD, 4.0 * k)
 				spike(g, at - dir * 4.0 * k, angle, 15.0 * k, 4.0 * k, STEEL)
 		"箭塔":
 			if s.big:
 				stroke(g, at - dir * 56.0, at - dir * 20.0, Color(GOLD, 0.5), 4.0)
-			if not art(g, "v2_shot_arrow", false, at - dir * 8.0, Vector2(32, 32), angle):  # 沙子軒 #246 的箭 (朝右, 放大 2 倍), 跟著方向轉
+			if not art(g, "v2_shot_arrow", false, at - dir * 8.0, Vector2(46, 46) if s.big else Vector2(32, 32), angle):  # 沙子軒 #246 的箭 (朝右, 放大 2 倍), 跟著方向轉
 				stroke(g, at - dir * 24.0, at + dir * 2.0, WOOD, 3.0)
 				stroke(g, at - dir * 27.0, at - dir * 19.0, Color("e8e2d0"), 7.0)
 				spike(g, at, angle, 12.0, 6.0, GOLD if s.big else STEEL)
@@ -1395,9 +1422,11 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 				var spin := gt * 30.0 + s.seed
 				var alpha := 1.0 if ghost == 0 else 0.35 / ghost
 				if s.big and Sprites.on:  # 雙月刃: 比人還大的彎月, 後面拖一圈刀光
-					for k in 3:
-						arc(g, where, 40.0 - k * 7.0, spin + k * 0.22, spin + PI * 1.15 - k * 0.22, Color([Color("5a56a8"), Color("b4b0f4"), Color.WHITE][k], alpha), 14.0 - k * 5.0)
-					arc(g, where, 52.0, spin - 1.6, spin + 0.4, Color(0.83, 0.82, 1.0, 0.5 * alpha), 4.0)
+					Art.put(g, "crescent", 0, posmod(roundi(spin / TAU * 24.0), 24), where, Color(1, 1, 1, alpha))
+					arc(g, where, 56.0, spin - 1.9, spin + 0.2, Color(0.83, 0.82, 1.0, 0.45 * alpha), 2.0)
+					arc(g, where, 50.0, spin - 1.3, spin + 0.2, Color(0.71, 0.69, 0.96, 0.4 * alpha), 5.0)
+					if ghost == 0:
+						Art.put(g, "star", int(s.seed) * 4, int(s.age * 18.0) % 9, where + Vector2.from_angle(spin + 0.9) * 48.0)
 					continue
 				if art(g, "boomerang", s.big, where, Vector2(36, 36), spin, Color(1, 1, 1, alpha)):
 					continue
@@ -1414,11 +1443,15 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 			at = s.from.lerp(s.to, t * t)
 			var hot := Color("9fd0ff") if s.big else FIRE
 			var size := 13.0 if s.big else 10.0
-			stroke(g, at - dir * 90.0, at, Color(hot, 0.35), size * 1.6)
-			stroke(g, at - dir * 60.0, at, Color(EMBER if not s.big else Color.WHITE, 0.7), size * 0.6)
+			if not Sprites.on:
+				stroke(g, at - dir * 90.0, at, Color(hot, 0.35), size * 1.6)
+				stroke(g, at - dir * 60.0, at, Color(EMBER if not s.big else Color.WHITE, 0.7), size * 0.6)
 			if s.big and Sprites.on:  # 進化後是藍色的火: 石頭外面包著一團
-				stroke(g, at - dir * 230.0, at, Color(0.17, 0.39, 0.86, 0.4), 44.0)
-				stroke(g, at - dir * 170.0, at, Color(0.78, 0.91, 1.0, 0.75), 16.0)
+				var now := Time.get_ticks_msec() / 1000.0
+				Art.tail(g, "puff", at, dir, 260.0, 14, s.seed, now, Color(0.3, 0.5, 0.95, 0.5), 46.0)
+				Art.tail(g, "flame_blue", at + Vector2(0, 14), dir, 210.0, 18, s.seed, now, Color.WHITE, 34.0)
+				Art.tail(g, "lick_blue", at, dir, 250.0, 16, s.seed + 3.0, now, Color.WHITE, 52.0)
+				Art.tail(g, "star", at, dir, 280.0, 8, s.seed + 5.0, now, Color("c8e8ff"), 60.0)
 				for i in 3:
 					Art.put(g, "blast_blue", int(s.seed) * 4, 2 + int(s.age * 30.0 + i) % 3, at - dir * 22.0 * i)
 				Art.put(g, "stone", int(s.seed) * 4, int(s.age * 24.0) % 8, at)
@@ -1543,6 +1576,29 @@ func jag(from: Vector2, to: Vector2, seed: float, amp: float) -> void:
 		path[i] = p
 
 
+# 同一道刀光, 用烤好的紋路 (刀刃、一絲絲的血、破碎的尾巴) 沿著弧貼上去
+static func blade(g: CanvasItem, at: Vector2, r: float, from: float, to: float, long: float, thick: float, alpha: float) -> void:
+	const PARTS := 26
+	var sweep := minf(long, to - from)
+	if sweep <= 0.02 or alpha <= 0.01:
+		return
+	var tex := Art.pic(0)
+	var all: Array = Art.Atlas.FRAMES["slash"]
+	var size := tex.get_size()
+	var spots := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	for i in PARTS + 1:
+		var way := Vector2.from_angle(to - sweep * i / PARTS)
+		spots.append_array([at + way * r, at + way * r * (1.0 - thick)])
+		var u: float = (all[0] + 0.5 + (all[2] - 1.0) * i / PARTS) / size.x
+		uvs.append_array([Vector2(u, (all[1] + 0.5) / size.y), Vector2(u, (all[1] + all[3] - 0.5) / size.y)])
+		if i > 0:
+			var k := i * 2
+			index.append_array([k - 2, k - 1, k, k - 1, k + 1, k])
+	RenderingServer.canvas_item_add_triangle_array(g.get_canvas_item(), index, spots, PackedColorArray([Color(1, 1, 1, alpha)]), uvs, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
+
+
 # 一道彎月形的刀光: 刀頭在 to, 往回拖 long 那麼長 (不超過 from); 中段最厚 (半徑的 thick 倍), 頭尾收尖, 越後面越暗
 static func slash(g: CanvasItem, at: Vector2, r: float, from: float, to: float, long: float, thick: float, alpha: float) -> void:
 	const SHAPE := [0.35, 0.75, 1.0, 0.95, 0.8, 0.6, 0.4, 0.2]  # 刀頭到刀尾
@@ -1590,7 +1646,7 @@ func ground(g: CanvasItem, b: Ring, t: float, grow: float, fade: float) -> void:
 				var start := b.dir - (0.0 if b.big else sweep / 2.0)
 				var tip := start + sweep * ease_out(minf(1.0, s * 1.7))
 				var dim := minf(1.0, (1.0 - s) * 1.6)
-				slash(g, at, b.r, start, tip, 2.6 if b.big else 1.7, 0.2 if b.big else 0.3, dim)
+				blade(g, at, b.r, start, tip, 2.6 if b.big else 1.7, 0.32, dim)
 				for i in 5:  # 刀光旁邊幾道長短不一的細線
 					var a := start + (tip - start) * rnd(b.seed + i)
 					arc(g, at, b.r * (0.62 + 0.33 * rnd(b.seed + i * 2.3)), maxf(start, a - 0.2 - 0.5 * rnd(b.seed + i * 3.7)), a, Color(Color("ff6a72"), 0.7 * dim), PX)

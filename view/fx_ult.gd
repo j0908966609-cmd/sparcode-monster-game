@@ -60,6 +60,10 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.scatter(out, "star", 20, r, 0.1, 0.8, -1, Art.FROST)
 		"血鐮":  # 血月鐮: 頭上升起一顆血月
 			out.append(Art.prop("u_blood", Vector2(0, -r * 0.95), 0.0))
+			for i in 9:  # 月亮裂開, 血往下滴
+				var p := Art.prop("blood", Vector2(randf_range(-26, 26), -r * 0.95 + randf_range(0, 22)), randf_range(0.25, 0.6), 1 + randi() % 3)
+				p.fall = 520.0
+				out.append(p)
 			for i in 26:
 				var a := randf() * TAU
 				var p := Art.prop("blood", Vector2.from_angle(a) * r * randf_range(0.55, 1.0), randf() * 0.2, randi() % 3)
@@ -68,7 +72,7 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.scatter(out, "star", 14, r, 0.0, 0.3, -1, Color("ff8a90"))
 		"隕石":  # 流星雨: 砸出一個藍色的黑洞, 縮進去再炸開
 			Art.blow(out, "blast_blue", r, true)
-			out.append(Art.prop("u_void", Vector2(0, 26), 0.02))
+			out.append(Art.prop("u_void", Vector2(0, 24), 0.02))
 			Art.scatter(out, "flame_blue", 12, r * 0.85, 0.15, 0.6)
 			Art.fling(out, "stone", 8, r * 0.3, r * 2.2, 0.0, Color("9fc4ff"), 520.0, 190.0)
 		"砲塔":  # 震地砲: 蘑菇雲, 地上刺出一圈石頭
@@ -93,8 +97,8 @@ static func fill(b: Object, out: Array) -> bool:
 		"旋風":  # 龍捲: 上面壓著一朵烏雲, 裡面有閃電
 			var foot := Vector2(0, r * 0.25)
 			for id: String in ["wind_big", "u_cloud"]:
-				var p := Art.prop(id, foot, 0.0, -1, Color(1, 1, 1, 0.9))
-				p.loops = 1.35 if id == "wind_big" else 1.15
+				var p := Art.prop(id, foot + Vector2(0, -224 + 14 if id == "u_cloud" else 0), 0.0, -1, Color(1, 1, 1, 0.9))  # 雲盤蓋在漏斗頂上
+				p.loops = 1.35 if id == "wind_big" else 1.2
 				out.append(p)
 			Art.scatter(out, "zap", 7, r * 0.8, 0.1, 0.8)
 			Art.fling(out, "puff", 12, r * 0.95, -r * 0.8, 0.0, Color(Art.EARTH, 0.6))
@@ -103,7 +107,7 @@ static func fill(b: Object, out: Array) -> bool:
 				p.vel = -p.at * randf_range(0.8, 1.5) + p.at.orthogonal() * randf_range(1.0, 2.0)
 				out.append(p)
 		"聖光":  # 天使庇護: 戰車後面張開一對金翅膀
-			out.append(Art.prop("u_wings", Vector2(0, 40), 0.0))
+			out.append(Art.prop("u_wings", Vector2(0, 34), 0.0, -1, Color(1, 1, 1, 0.88)))
 			for i in 22:
 				out.append(Art.prop("beam", Vector2.from_angle(randf() * TAU) * r * randf_range(0.6, 0.97), randf() * 0.6, -1, Color(Color.WHITE if i % 3 == 0 else Art.HOLY, 0.9)))
 			Art.scatter(out, "star", 26, r, 0.05, 0.9, -1, Art.HOLY)
@@ -125,56 +129,26 @@ static func fill(b: Object, out: Array) -> bool:
 	return true
 
 
-# 地上轉的魔法陣: 兩圈、一顆 n 角星 (每個角連到隔 skip 個的角)、圈上的刻度。step: 第幾格 (一秒 STEPS 格), 同一格的線存在 lines 裡重複用
-const STEPS := 15.0
-static func sigil(fx: Object, g: CanvasItem, lines: Dictionary, step: int, at: Vector2, r: float, spin: float, n: int, skip: int, color: Color, core: Color) -> void:
-	if color.a <= 0.02 or r < 12.0:
+# 地上的魔法陣 (烤好的像素圖): 前 8 格從一個方向刻出來, 之後一直轉、符文輪流亮。v: 第幾種 (星形幾個角、中間的圖案都不同)
+const CARVE := 8
+static func sigil(g: CanvasItem, id: String, v: int, at: Vector2, age: float, alpha: float) -> void:
+	if alpha <= 0.02:
 		return
-	fx.ring(g, at, r, color, 4.0)
-	fx.ring(g, at, r * 0.84, Color(core, core.a * 0.8), 2.0)
-	if lines.get("step", -1) != step:
-		var star := PackedVector2Array()
-		var marks := PackedVector2Array()
-		for i in n:
-			var a := spin + TAU * i / n
-			star.append_array(fx.stroke_points(at + Vector2.from_angle(a) * r * 0.83, at + Vector2.from_angle(a + TAU * skip / n) * r * 0.83, 2.0))
-		for i in n * 2:  # 兩圈中間的刻度, 往另一邊轉
-			var way := Vector2.from_angle(-spin * 1.4 + PI * i / n)
-			marks.append_array(fx.stroke_points(at + way * r * 0.87, at + way * r * (0.97 if i % 2 else 0.93), 4.0))
-		lines.step = step
-		lines.star = net(star, 2.0)
-		lines.marks = net(marks, 4.0)
-	g.draw_mesh(lines.star, null, Transform2D.IDENTITY, color)
-	g.draw_mesh(lines.marks, null, Transform2D.IDENTITY, core)
+	var f := int(maxf(0.0, age) * Art.Atlas.PIECES[id][3])
+	Art.put(g, id, v, f if f < CARVE else CARVE + (f - CARVE) % 8, at, Color(1, 1, 1, alpha))
 
 
-# 一段段直的、橫的線 -> 網格 (每段一個長方形)。用 draw_multiline 每一幀都要重送幾千個點, 招多的時候會頓
-static func net(points: PackedVector2Array, thick: float) -> ArrayMesh:
-	var spots := PackedVector2Array()
-	var index := PackedInt32Array()
-	for i in range(0, points.size() - 1, 2):
-		var a := points[i]
-		var b := points[i + 1]
-		var side := (b - a).orthogonal().normalized() * thick / 2.0
-		var k := spots.size()
-		spots.append_array([a + side, b + side, b - side, a - side])
-		index.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
-	var mesh := ArrayMesh.new()
-	if spots.is_empty():
-		return mesh
-	var parts := []
-	parts.resize(Mesh.ARRAY_MAX)
-	parts[Mesh.ARRAY_VERTEX] = spots
-	parts[Mesh.ARRAY_INDEX] = index
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
-	return mesh
+# 哪一招的地上有魔法陣: [哪一種, 刻得多快, 多濃]。畫在怪、人、戰車的腳下 (fx.gd 的 zones)
+const MARKS := {"火環": ["s_fire", 1.0, 0.9], "寒霜": ["s_frost", 1.4, 0.85], "聖光": ["s_holy", 1.0, 0.9], "羅盤": ["s_bolt", 1.6, 1.0]}
+static func mark(g: CanvasItem, b: Object, alpha := 1.0) -> void:
+	if b.big and b.age >= 0.0 and MARKS.has(b.tag):
+		var m: Array = MARKS[b.tag]
+		sigil(g, m[0], b.kind, b.pos, b.age * m[1], m[2] * alpha * clampf((1.0 - b.age / b.life) * 2.2, 0.0, 1.0))
 
 
 # 零件底下的那一層。有畫回傳 true (平常那層就不畫)
 static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 	if b.tag == "羅盤":  # 八方弩: 腳下亮一個金色的八角羅盤
-		var fade := 1.0 - clampf(b.age / b.life, 0.0, 1.0)
-		sigil(fx, g, b.lines, int(b.age * STEPS), b.pos, b.r * fx.ease_out(clampf(b.age / 0.15, 0.0, 1.0)), 0.0, 8, 3, Color("ffb020", 0.85 * fade), Color("fff6c0", 0.9 * fade))
 		return true
 	if not HUE.has(b.tag) or not JOLT.has(b.tag):
 		return false
@@ -191,25 +165,8 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 	match b.tag:
 		"火環":
 			fx.haze(g, at, r * wave, Color(deep.darkened(0.5), 0.2 * stay), int(b.seed * 9.0))
-			sigil(fx, g, b.lines, int(b.age * STEPS), at, r * 0.72 * (0.5 + 0.5 * wave), b.seed + b.age * 1.6, 7, 3, Color(deep.lightened(0.25), 0.75 * stay), Color(lit, 0.8 * stay))
 		"寒霜":
 			fx.haze(g, at, r * wave, Color(0.75, 0.92, 1.0, 0.26 * stay), int(b.seed * 9.0))
-			if not g is Control:  # 地上一片大雪花 (夜裡的發光層不用再畫一次)
-				var step := clampi(ceili(wave * 5.0), 1, 5)
-				if b.lines.get("step", -1) != step:
-					var arms := PackedVector2Array()
-					var twigs := PackedVector2Array()
-					var far := r * step / 5.0
-					for i in 6:
-						var a: float = b.seed + TAU * i / 6.0
-						var way := Vector2.from_angle(a)
-						arms.append_array(fx.stroke_points(at + way * r * 0.1, at + way * far * 0.82, 4.0))
-						for q: float in [0.36, 0.58]:
-							for side: float in [-0.9, 0.9]:
-								twigs.append_array(fx.stroke_points(at + way * far * q, at + way * far * q + Vector2.from_angle(a + side) * far * 0.2, 2.0))
-					b.lines = {"step": step, "arms": net(arms, 4.0), "twigs": net(twigs, 2.0)}
-				g.draw_mesh(b.lines.arms, null, Transform2D.IDENTITY, Color(1, 1, 1, 0.7 * stay))
-				g.draw_mesh(b.lines.twigs, null, Transform2D.IDENTITY, Color(1, 1, 1, 0.6 * stay))
 		"血鐮":
 			fx.haze(g, at, r, Color(0.4, 0.02, 0.08, 0.2 * stay), int(b.seed * 9.0))
 			for k in 3:  # 三刀: 外圈、反方向的裡圈、最後再一刀
@@ -217,7 +174,7 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 				if s <= 0.0 or s >= 1.0:
 					continue
 				var start: float = snappedf(b.dir, TAU / 12.0) + k * TAU / 3.0
-				fx.slash(g, at, r * [1.0, 0.72, 0.98][k], start, start + TAU * fx.ease_out(minf(1.0, s * 1.6)), 3.6, [0.34, 0.28, 0.2][k], minf(1.0, (1.0 - s) * 1.8))
+				fx.blade(g, at, r * [1.0, 0.72, 0.98][k], start, start + TAU * fx.ease_out(minf(1.0, s * 1.6)), 3.6, [0.38, 0.3, 0.24][k], minf(1.0, (1.0 - s) * 1.8))
 		"震地錘":
 			fx.haze(g, at, r * wave, Color(0.2, 0.08, 0.04, 0.0 if g is Control else 0.3 * stay), int(b.seed * 9.0))
 		"旋風":
@@ -225,12 +182,11 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 			for i in 9:
 				var rr: float = r * (0.96 - 0.085 * i)  # 半徑和長短固定、轉一格 15 度: 算過的弧能重用
 				var a: float = snappedf(b.seed + i * 1.7 + b.age * (9.0 + 6.0 * fx.rnd(b.seed + i * 2.1)), TAU / 24.0)
-				fx.arc(g, at, rr, a, a + 1.0 + 1.9 * fx.rnd(i * 3.3), Color(lit if i % 2 else deep.lightened(0.3), 0.75 * stay), 2.0 if i % 3 else 6.0)
+				fx.arc(g, at, rr, a, a + 1.0 + 1.9 * fx.rnd(i * 3.3), Color(lit if i % 2 else deep.lightened(0.3), 0.75 * stay), 2.0 if i % 3 else 6.0, 1.0, 2.0)
 		"聖光":
 			fx.haze(g, at, r * wave, Color(1.0, 0.92, 0.5, 0.12 * stay), int(b.seed * 9.0))
-			sigil(fx, g, b.lines, int(b.age * STEPS), at, r * 0.8 * (0.6 + 0.4 * wave), b.seed + b.age * 0.7, 12, 5, Color(deep, 0.7 * stay), Color(lit, 0.8 * stay))
-	fx.ring(g, at, r * (0.2 + 0.8 * wave), Color(lit, 1.0 - wave * 0.9), 10.0 - 6.0 * wave)  # 兩道衝擊波, 推到真正打得到的地方
+	fx.ring(g, at, r * (0.2 + 0.8 * wave), Color(lit, 1.0 - wave * 0.9), 10.0 - 6.0 * wave, 1.0, 2.0)  # 兩道衝擊波, 推到真正打得到的地方
 	if late > 0.0:
-		fx.ring(g, at, r * (0.2 + 0.8 * late), Color(deep, 0.9 * (1.0 - late)), 6.0)
-	fx.ring(g, at, r, Color(deep.lightened(0.2), 0.55 * stay), 2.0)
+		fx.ring(g, at, r * (0.2 + 0.8 * late), Color(deep, 0.9 * (1.0 - late)), 6.0, 1.0, 2.0)
+	fx.ring(g, at, r, Color(deep.lightened(0.2), 0.5 * clampf(1.6 - b.age * 2.4, 0.0, 1.0)), 2.0, 1.0, 2.0)  # 打得到多遠: 看清楚就淡掉
 	return true
