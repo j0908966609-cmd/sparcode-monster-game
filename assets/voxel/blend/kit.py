@@ -12,8 +12,8 @@ BEAM = [hx(c) for c in '8c6541 9e7249 946c4a'.split()]            # 粗樑、柱
 PALE, DARK, INK = hx('b98f60'), hx('4a3522'), hx('1e1914')
 IRON, STUD = hx('524a46'), hx('9a8e88')
 STONE = [hx(c) for c in '7e6f66 8d7d72 72655f 98887b'.split()]
-SLATE = [hx(c) for c in '57525f 645f6c 4d4854 706a76'.split()]
-RED, GOLD, ROPE = hx('8a3226'), hx('c08a3a'), hx('b98f60')
+SLATE = [hx(c) for c in '575054 625b60 4b4548 6e666a'.split()]
+RED, GOLD, ROPE = hx('8a3226'), hx('af8b46'), hx('b98f60')
 
 class Kit:
     def __init__(s): s.v, s.f, s.pt, s.fa = [], [], [], []
