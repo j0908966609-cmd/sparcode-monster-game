@@ -39,6 +39,9 @@ const NATIVE_SIZE := Vector2(640, 400)  # 有建築的那一塊, 任何螢幕比
 const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200 格的底圖時寫 -200, 建築的座標不用動
 const REST_AT := Vector2(-94, 320)  # 巨獸休息的泥地 (左上角)
 const BEAST_AT := Vector2(8, 370)  # 休息的巨獸腳底中間
+const BEAST_POSES := 23  # hub_beast.png 直的有幾排
+const BEAST_EYES := {9: Vector2(140, 57), 10: Vector2(133, 56), 11: Vector2(132, 52), 12: Vector2(126, 53), 18: Vector2(142, 71),
+	19: Vector2(137, 44), 20: Vector2(136, 39), 21: Vector2(136, 86), 22: Vector2(137, 99)}  # 睜眼的姿勢: 眼睛在那一格的哪裡 (make_rest.py 印出來的)
 const PAN_SPEED := 90.0  # 鏡頭左右移動, 一秒幾格
 const PAN_EDGE := 0.06  # 滑鼠離邊多近 (畫面寬的幾成) 開始移
 const PAN_MARGIN := 24.0
@@ -901,12 +904,12 @@ func _beast() -> void:
 	var at := Rect2(native_to_screen(REST_AT), ground.get_size() * hub_scale())
 	scene.draw_texture_rect(ground, at, false, Color(1, 1, 1, PLAIN + 1.0))  # 平的地面: 邊緣不要被月光描一條亮線
 	_snow("rest", at)
-	var size := art_now.get_size() / Vector2(4, 8)
+	var size := art_now.get_size() / Vector2(4, BEAST_POSES)
 	var corner := (BEAST_AT - Vector2(size.x / 2.0, size.y)).round()
 	var frame := Life.nap(_beat(), _nap_seed)
 	_strip("hub_beast", frame, size, corner)
-	if frame / 4 in [4, 5]:  # 抬頭睜開的眼睛: 晚上也看得到一點光
-		scene.draw_rect(Rect2(native_to_screen(corner + Vector2(124, 65 if frame / 4 == 4 else 64)), Vector2(3, 2) * hub_scale()), Color(1.0, 0.62, 0.28, LIT + 0.7))
+	if BEAST_EYES.has(frame / 4):  # 睜開的眼睛: 晚上也看得到一點光
+		scene.draw_rect(Rect2(native_to_screen(corner + BEAST_EYES[frame / 4]), Vector2(2, 2) * hub_scale()), Color(1.0, 0.62, 0.28, LIT + 0.7))
 
 
 # 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格

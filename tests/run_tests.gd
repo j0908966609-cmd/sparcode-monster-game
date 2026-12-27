@@ -3604,21 +3604,29 @@ func check_calendar() -> void:
 # 王城的居民、水、水車: 路線一點一點對著真的圖查 (不是只對自己寫的範圍)
 func check_town_life() -> void:
 	var L = load("res://view/town_life.gd")
+	var T = load("res://view/town.gd")
 	var pic := func(name: String) -> Image: return Image.load_from_file(ProjectSettings.globalize_path("res://assets/town_hub/%s.png" % name))
 	for i in L.SIZES.size():
 		var cell := Vector2i(L.SIZES[i] * 2 + 8, L.SIZES[i] * 2 + 6)
 		check((pic.call("hub_folk%d" % i) as Image).get_size() == Vector2i(cell.x * L.FRAMES, cell.y * 12), "王城居民: 圖的格數和 town_life.gd 寫的一樣 (第 %d 種身高)" % i)
 	var naps := {}
-	var jumpy := false
+	var cut := false
 	for seed in 40:
 		var last := 0
-		for i in 480:  # 一分鐘, 一秒看 8 次
+		for i in 960:  # 兩分鐘, 一秒看 8 次
 			var pose: int = L.nap(i / 8.0, seed) / 4
 			naps[pose] = true
-			jumpy = jumpy or (pose != last and pose != 0 and last != 0 and absi(pose - last) > 1)  # 不同動作不能直接接在一起
+			cut = cut or (pose == 0 and last not in [0, 1, 3, 5]) or (last == 0 and pose not in [0, 1, 3, 5])  # 睡姿只接最小的動作: 不會做到一半突然躺平
 			last = pose
-	check(naps.size() == 8 and not jumpy and L.nap(0.0, 7) == 0, "王城休息的巨獸: 甩尾巴、抬頭、踢腳都會出現, 動作做完才換下一個; 減少閃光時不動")
-	check((pic.call("hub_beast") as Image).get_size() == Vector2i(172 * 4, 98 * 8), "王城休息的巨獸: 圖是 4 格呼吸 x 8 種姿勢")
+	check(naps.size() == T.BEAST_POSES and not cut and L.nap(0.0, 7) == 0, "王城休息的巨獸: 甩尾巴、踢腳、抬頭、打呵欠、伸懶腰都會出現, 動作做完才回去睡; 減少閃光時不動")
+	var resting: Image = pic.call("hub_beast")
+	check(resting.get_size() == Vector2i(172 * 4, 154 * T.BEAST_POSES), "王城休息的巨獸: 圖是 4 格呼吸 x 每一種姿勢")
+	var stray := []
+	for pose: int in T.BEAST_EYES:
+		var eye := resting.get_pixelv(Vector2i(T.BEAST_EYES[pose]) + Vector2i(0, pose * 154))
+		if eye.r < 0.5 or eye.r - eye.b < 0.3:
+			stray.append(pose)
+	check(stray.is_empty() and T.BEAST_EYES.size() >= 9, "王城休息的巨獸: 夜裡眼睛的光畫在睜開的眼睛上 %s" % [stray])
 	var ground: Image = pic.call("hub_backdrop")
 	var water: Image = pic.call("hub_water")
 	var steady := true
