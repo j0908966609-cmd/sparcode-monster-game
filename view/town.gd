@@ -902,7 +902,11 @@ func _beast() -> void:
 	scene.draw_texture_rect(ground, at, false, Color(1, 1, 1, PLAIN + 1.0))  # 平的地面: 邊緣不要被月光描一條亮線
 	_snow("rest", at)
 	var size := art_now.get_size() / Vector2(4, 8)
-	_strip("hub_beast", Life.nap(_beat(), _nap_seed), size, (BEAST_AT - Vector2(size.x / 2.0, size.y)).round())
+	var corner := (BEAST_AT - Vector2(size.x / 2.0, size.y)).round()
+	var frame := Life.nap(_beat(), _nap_seed)
+	_strip("hub_beast", frame, size, corner)
+	if frame / 4 in [4, 5]:  # 抬頭睜開的眼睛: 晚上也看得到一點光
+		scene.draw_rect(Rect2(native_to_screen(corner + Vector2(124, 64 if frame / 4 == 4 else 63)), Vector2(3, 2) * hub_scale()), Color(1.0, 0.62, 0.28, LIT + 0.7))
 
 
 # 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格

@@ -405,7 +405,7 @@ static func at(day: String, time: float, calm := false) -> Dictionary:
 # 休息的巨獸 (hub_beast, 圖由 make_rest.py 產生): 一直在呼吸, 每 NAP_EVERY 秒抽一次要不要做小動作。回傳第幾格 = 姿勢 * 4 + 呼吸
 const NAP_EVERY := 6.0
 const NAP_MOVES := [  # 一秒 8 格, 數字是 make_rest.py 的 POSES 第幾個
-	[],  # 繼續睡
+	[], [],  # 繼續睡
 	[1, 2, 2, 1, 0, 1, 2, 2, 1],  # 甩兩下尾巴
 	[3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 3, 3],  # 抬頭看一眼再睡
 	[6, 7, 6, 0, 6, 7, 7, 6, 0, 0, 6, 7, 6]]  # 作夢踢腳

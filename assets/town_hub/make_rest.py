@@ -18,8 +18,9 @@ PARTS = {
     "tail": ([(-30, 130), (62, 158), (58, 215), (45, 300), (-30, 300)], (72, 165), 12),
     "head": ([(370, 255), (440, 215), (450, 140), (500, 110), (535, 80), (560, 150), (640, 90), (640, 210), (540, 250), (500, 305), (470, 345), (440, 400), (395, 350)], (560, 300), 16),
     "hoof": ([(300, 300), (350, 300), (400, 350), (395, 395), (330, 380), (290, 340)], (285, 305), 10)}
-PLATE = [(330, 115), (400, 115), (442, 160), (442, 218), (412, 246), (360, 252), (330, 200)]  # 肩膀的骨板: 硬的, 轉頭時不能跟著拉長
-POSES = [("", 0), ("tail", 9), ("tail", 20), ("head", 4), ("head", 9), ("head", 13), ("hoof", -10), ("hoof", -22)]  # 轉幾度 (順時針)
+HARD = [[(330, 115), (400, 115), (442, 160), (442, 218), (412, 246), (360, 252), (330, 200)],  # 肩膀的骨板、背上最後幾根骨刺: 硬的, 轉頭時不能跟著拉長
+    [(425, 25), (475, 45), (525, 78), (565, 125), (572, 185), (548, 190), (540, 118), (500, 112), (455, 100), (420, 80)]]
+POSES = [("", 0), ("tail", 7), ("tail", 14), ("head", 4), ("head", 8), ("head", 10.5), ("hoof", -10), ("hoof", -22)]  # 轉幾度 (順時針)
 
 
 def patch(name, seed=4):
@@ -39,7 +40,8 @@ def bend(im, name, turn):
     m = Image.new("L", im.shape[1::-1])
     ImageDraw.Draw(m).polygon([(x + PAD, y) for x, y in shape], fill=255)
     hard = Image.new("L", m.size)
-    ImageDraw.Draw(hard).polygon([(x + PAD, y) for x, y in PLATE], fill=255)
+    for one in HARD:
+        ImageDraw.Draw(hard).polygon([(x + PAD, y) for x, y in one], fill=255)
     far = np.clip(nd.distance_transform_edt(np.asarray(hard) == 0) / 30.0, 0, 1)
     a = np.radians(turn) * np.clip(nd.gaussian_filter(np.asarray(m) / 255.0, soft) * 1.25, 0, 1) * far
     y, x = np.mgrid[: im.shape[0], : im.shape[1]]
