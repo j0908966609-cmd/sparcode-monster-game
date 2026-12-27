@@ -3623,9 +3623,13 @@ func check_town_life() -> void:
 	check(resting.get_size() == Vector2i(172 * 4, 154 * T.BEAST_POSES), "王城休息的巨獸: 圖是 4 格呼吸 x 每一種姿勢")
 	var stray := []
 	for pose: int in T.BEAST_EYES:
-		var eye := resting.get_pixelv(Vector2i(T.BEAST_EYES[pose]) + Vector2i(0, pose * 154))
-		if eye.r < 0.5 or eye.r - eye.b < 0.3:
-			stray.append(pose)
+		for breath in 4:
+			var orange := 0
+			for i in 4:
+				var eye := resting.get_pixelv(Vector2i(T.BEAST_EYES[pose]) + Vector2i(breath * 172 + i % 2, pose * 154 + i / 2))
+				orange += 10 if eye.r > 0.3 and eye.r > eye.g * 1.5 else int(eye.r > 0.8)  # 橘的, 或中間最亮的一點; 骨板全是淺黃, 不算
+			if orange < 12:
+				stray.append([pose, breath, orange])
 	check(stray.is_empty() and T.BEAST_EYES.size() >= 9, "王城休息的巨獸: 夜裡眼睛的光畫在睜開的眼睛上 %s" % [stray])
 	var ground: Image = pic.call("hub_backdrop")
 	var water: Image = pic.call("hub_water")

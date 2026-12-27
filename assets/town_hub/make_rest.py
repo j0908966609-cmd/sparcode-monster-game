@@ -10,7 +10,7 @@ from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
 BOX = (468, 319, 624, 373)  # hub_land.png 上採石場的空泥地
 SMALL = 0.24  # 臀部到肩膀的骨板約 91 格, 和遊戲裡拉車那隻 (assets/voxel/cutout.py) 一樣長
-WIDE = 190  # 泥地多寬: 比 BOX 寬, 左右翻面接出去, 接縫藏在後腿後面
+WIDE = 190  # 泥地多寬: 比 BOX 寬, 左右翻面接出去
 
 PAD = 36  # 左右多留的邊: 甩尾巴、伸懶腰
 TOP = 232  # 上面多留的高度: 抬頭、站起來
@@ -33,12 +33,15 @@ POSES = [(SLEEP, "", 0), (SLEEP, "tail", 7), (SLEEP, "tail", 14), (SLEEP, "hoof"
     (LOOK[1], "", 0), (LOOK[1], "neck", -9), (LOOK[2], "neck", 9), (LOOK[2], "", 0), (LOOK[3], "", 0), (LOOK[4], "", 0), (LOOK[5], "", 0),
     (YAWN[1], "", 0), (YAWN[2], "", 0), (YAWN[3], "", 0), (YAWN[4], "", 0),
     (STRETCH[1], "", 0), (STRETCH[2], "", 0), (STRETCH[3], "", 0), (STRETCH[4], "", 0), (STRETCH[5], "", 0)]
+# 伸懶腰趴低那格 GPT 少畫了中間兩隻腳: 從站著那格剪過來, 墊在身體後面
+MIDDLE = [[(209, 188), (299, 188), (282, 268), (311, 378), (306, 394), (226, 394), (214, 288)], [(280, 198), (342, 198), (349, 268), (363, 368), (304, 368), (282, 288)]]
 BREATH = [0, 4, 6, 2]  # 吸氣時背鼓起來多少
 
 
 def patch(name, seed=4):
     a = np.asarray(Image.open(HERE + name).convert("RGBA").crop(BOX)).copy()
-    a = np.hstack([a, a[:, ::-1]])[:, 100:100 + WIDE]
+    a = a[:, :120]  # 再右邊有石頭和草, 翻面會看出左右對稱
+    a = np.hstack([a, a[:, ::-1]])[:, 50:50 + WIDE]
     h, w = a.shape[:2]
     y, x = np.mgrid[:h, :w]
     noise = nd.gaussian_filter(np.random.default_rng(seed).random((h, w)), 3)
@@ -80,6 +83,10 @@ def picture(name, i, zoom, hip, feet):
     if name == "stretch":  # 胸口下面 GPT 多畫的紅毛改回毛色
         red = (np.arange(size[1])[:, None] > TOP + 90) & (np.arange(size[0]) > PAD + 330) & (np.arange(size[0]) < PAD + 515) & (im[..., 0] < 170) & (im[..., 0] > im[..., 1] * 1.32 + 3) & (im[..., 1] + 25 > im[..., 2])
         im[red] = im[red].mean(-1)[:, None] * np.array([1.14, 0.98, 0.88])
+    if (name, i) == ("stretch", 4):
+        stand = picture(*STRETCH[3])
+        spare = (mask(size, MIDDLE) > 0) & (np.minimum(im[..., 0], im[..., 2]) - im[..., 1] > 40)
+        im[spare] = stand[spare]
     return im
 
 

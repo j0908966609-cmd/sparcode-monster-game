@@ -40,8 +40,8 @@ const LAND_X := 0.0  # 底圖 (hub_land) 的左緣在哪: 換成往左畫寬 200
 const REST_AT := Vector2(-94, 320)  # 巨獸休息的泥地 (左上角)
 const BEAST_AT := Vector2(8, 370)  # 休息的巨獸腳底中間
 const BEAST_POSES := 23  # hub_beast.png 直的有幾排
-const BEAST_EYES := {9: Vector2(140, 57), 10: Vector2(133, 56), 11: Vector2(132, 52), 12: Vector2(126, 53), 18: Vector2(142, 71),
-	19: Vector2(137, 44), 20: Vector2(136, 39), 21: Vector2(136, 86), 22: Vector2(137, 99)}  # 睜眼的姿勢: 眼睛在那一格的哪裡 (make_rest.py 印出來的)
+const BEAST_EYES := {9: Vector2(140, 57), 10: Vector2(133, 56), 11: Vector2(132, 52), 12: Vector2(126, 53), 18: Vector2(141, 71),
+	19: Vector2(137, 44), 20: Vector2(136, 39), 21: Vector2(136, 86), 22: Vector2(136, 98)}  # 睜眼的姿勢: 眼睛在那一格的哪裡 (make_rest.py 印出來的)
 const PAN_SPEED := 90.0  # 鏡頭左右移動, 一秒幾格
 const PAN_EDGE := 0.06  # 滑鼠離邊多近 (畫面寬的幾成) 開始移
 const PAN_MARGIN := 24.0
