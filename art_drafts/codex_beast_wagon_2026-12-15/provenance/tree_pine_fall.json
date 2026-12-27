@@ -1,0 +1,132 @@
+{
+  "id": "tree_pine_fall",
+  "actual_prompt": "Edit the original game pine (the FIRST reference) into one practical 8-pose compact cut-tree animation. The SECOND image shows the 8 desired actions and existing color style, but its sideways swing extends too far. Output a FIXED 4-column × 2-row contact sheet; prefer overall aspect 8:7, actual eight equal TALL cells each with width:height 4:7. Solid pure magenta #ff00ff everywhere behind sprites. No lines, captions, grids, shadows. Every tall cell is a complete separate drawing. Within EACH cell the base of the stump is exactly 36% across and 96% down. Pose 1 upright matches FIRST reference at about 87% of cell height and 62% of width, no changes to the shape or green hues. Pose 2 needles shake. Pose 3 axe notch and fresh chips. Pose 4 tree begins falling toward the upper-right in depth. Pose 5 further, sharply foreshortened. Pose 6 almost down, more foreshortened. Pose 7 lands with dusty compact foreshortened pine crown beyond stump in upper right, only the optical length shrinks as the crown points away into the screen. Pose 8 just a low cut stump at identical anchor with a few chips. All poses remain inside their tall narrow slots with clear magenta between cells. The horizontal drift of the tip is small; DO NOT make a long horizontally laid tree silhouette. Same ultra-clean chunky dark outlines and large hard-edged color clusters as SECOND ref, consistent bark and needles matching FIRST. Keep all 8 unique poses, dimensions intended for 64x112 per frame.",
+  "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+  "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+  "grid": [
+    4,
+    2
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-8f669b7f-abbf-463e-a439-5cbb6cfb865e.png",
+  "source_size": [
+    1341,
+    1173
+  ],
+  "source_sha256": "82e922097c728c42a289ac43750a1ac84aa5be93c6205022a7a434995665666d",
+  "target": [
+    512,
+    112,
+    8
+  ],
+  "references": [
+    {
+      "path": "assets/v2/tree_pine.png",
+      "sha256": "e406ec6689e613b98e68ec7dc46c98732fd8c9107bf65ca8947965c290d2adeb"
+    },
+    {
+      "path": "art_drafts/codex_beast_wagon_2026-12-15/references/tree_pine_fall_first_pass.png",
+      "sha256": "9e7ea6a7c4f6c4c364aea0adaef563949dac899067012135a9427999d037a1e0"
+    }
+  ],
+  "pose_scale": 0.186,
+  "pose_offsets": [
+    [
+      2,
+      24
+    ],
+    [
+      1,
+      24
+    ],
+    [
+      3,
+      24
+    ],
+    [
+      12,
+      28
+    ],
+    [
+      19,
+      43
+    ],
+    [
+      18,
+      66
+    ],
+    [
+      15,
+      80
+    ],
+    [
+      18,
+      97
+    ]
+  ],
+  "reference_generation": {
+    "id": "tree_pine_fall",
+    "actual_prompt": "A single tall pine tree, the same tree as the reference image. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 frames in a 4-column, 2-row grid: 1 standing still, 2 shaking with a few needles falling, 3 a deep axe cut visible in the trunk with wood chips flying, 4 the trunk cracking and the tree starting to tilt to the right, 5 tilted further, 6 almost lying down, 7 lying on the ground with dust, 8 only a short cut stump left with a few chips. The trunk base stays at the same spot in every column. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×112 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nTransform the exact pine reference into a 4 columns × 2 rows sprite sheet (8 drawings), row-major order. Row one: upright, shaking, notched with chips, tilting right about 25 degrees. Row two: pointed branches tipping right about 50 degrees, about 70 degrees, fallen to the right along the ground, and one natural small cut stump only. Physically redraw the foliage, trunk and angle, not duplicated or rotated static copies. Keep the cut base at lower middle-left for all frames. Reserve space to the right inside each cell; tree fits the cell at all angles, no neighboring collision even when fully fallen. Match moss-green boughs and slate shadows of the input screenshot. Exactly eight equal cells, separated on pure #FF00FF, no labels or grid lines, full foliage silhouette within each cell.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+    "grid": [
+      4,
+      2
+    ],
+    "tool": "OpenAI image_gen (built-in)",
+    "generation_file": "exec-5f2da6eb-eeb2-489d-b77b-b4e026bffb36.png",
+    "source_size": [
+      1774,
+      887
+    ],
+    "source_sha256": "9e7ea6a7c4f6c4c364aea0adaef563949dac899067012135a9427999d037a1e0",
+    "target": [
+      512,
+      112,
+      8
+    ],
+    "references": [
+      {
+        "path": "assets/v2/tree_pine.png",
+        "sha256": "e406ec6689e613b98e68ec7dc46c98732fd8c9107bf65ca8947965c290d2adeb"
+      }
+    ],
+    "pose_scale": 0.125,
+    "pose_offsets": [
+      [
+        2,
+        59
+      ],
+      [
+        2,
+        59
+      ],
+      [
+        2,
+        59
+      ],
+      [
+        7,
+        61
+      ],
+      [
+        13,
+        69
+      ],
+      [
+        13,
+        82
+      ],
+      [
+        8,
+        91
+      ],
+      [
+        13,
+        102
+      ]
+    ],
+    "placement_note": "Lock the trunk base at (18, 110). Use one pose scale so the falling crown fits the 64 px cell and the remnant remains planted."
+  },
+  "placement_note": "Lock the root at (26, 110); the falling crown recedes in perspective so the upright tree retains more height."
+}

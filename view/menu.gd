@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const D := preload("res://data.gd")
 const Levelup := preload("res://logic/levelup.gd")
+const LevelupPage := preload("res://view/levelup_page.gd")
 const Parts := preload("res://logic/parts.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
@@ -22,6 +23,7 @@ var g: Node  # game.gd
 var pages := {}
 var current := "main"
 var stack := VBoxContainer.new()
+var middle := CenterContainer.new()
 var veil := ColorRect.new()  # 選單後面壓暗的一層; 結算時贏偏金、輸偏紅
 var box_style: StyleBox = UI.flat(Color(UI.BG, 0.95), UI.BRONZE, 24.0)  # 選單外框; 結算時跟著換顏色
 var gate_head: Label  # 城門最上面: 獸骨、這次有沒有頭目、威脅等級
@@ -62,7 +64,7 @@ const CONTROLS := [
 const CONTROL_NOTES := [
 	"蓋塔的六個鍵依序是箭塔、砲塔、冰霜塔、雷塔、毒霧塔、修補塔。要站在塔位上才蓋得了。",
 	"站在蓋好的塔上，按任何一個蓋塔鍵都是升級這座塔。",
-	"手把有升級還沒選的時候，A B X Y 是選升級，選完才能用來蓋塔。",
+	"升級時遊戲會停下來等大家選完。",
 	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）。",
 	"Esc 或手把 Start 暫停。1P、2P 的移動和蓋塔鍵可以在「設定 → 改按鍵」改，表上寫的是預設鍵。",
 ]
@@ -78,7 +80,6 @@ func _ready() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.color = Color(0.03, 0.02, 0.06, 0.55)
 	add_child(veil)
-	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	middle.theme = UI.theme()
 	add_child(middle)
@@ -220,10 +221,12 @@ func _ready() -> void:
 	toggle(right, "減少閃光", "calm")
 	right.add_child(Kit.section("遊戲"))
 	toggle(right, "English", "english", g.apply_settings)  # 語言: 開了就是英文版 (view/lang.gd)
+	toggle(right, "遊戲提示", "hints")  # 關掉就不出現 view/tips.gd 的句子
 	var pair := Kit.hbox()
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	settings.add_child(pair)
 	button(pair, "改按鍵", show_page.bind("keys"))
+	button(pair, "再看一次開場", func() -> void: g.add_child(g.Opening.new()))
 	var again := button(pair, "重置新手提示", func() -> void: pass)
 	again.pressed.connect(func() -> void:
 		g.tips.reset()
@@ -445,6 +448,23 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 	return b
 
 
+# 商店卡片的右邊: 價格按鈕, 獸骨不夠時下面寫還差多少 (夠了、買過了就不寫)
+func priced(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
+	var side := Kit.vbox(2)
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(side)
+	buy_button(side, label, id, done, cost, action)
+	var lack: int = 0 if done else maxi(cost - int(g.progress.bones), 0)
+	if lack > 0:
+		var short := Kit.hbox(6)
+		short.alignment = BoxContainer.ALIGNMENT_CENTER
+		short.tooltip_text = "還差 %d 獸骨" % lack
+		short.mouse_filter = Control.MOUSE_FILTER_STOP
+		short.add_child(Kit.text("還差", UI.SMALL, Kit.RED))
+		short.add_child(Kit.amount("獸骨", lack, UI.SMALL, Kit.RED, 1))
+		side.add_child(short)
+
+
 # 走進屋子時 (view/room.gd): 室內打開了, 選單才浮出來; 後面只壓暗一點, 看得到屋子
 func fade(seen: float) -> void:
 	stack.get_parent().modulate.a = seen
@@ -461,6 +481,10 @@ func show_page(id: String) -> void:
 	box_style.border_color = UI.BRONZE
 	veil.color = Color(0.03, 0.02, 0.06, 0.62 if g.started else 0.72)
 	stack.get_parent().modulate.a = 1.0
+	middle.offset_left = 0.0
+	if id == "route" and g.Camp.seated():  # 左邊看得到營火, 路線圖靠右
+		middle.offset_left = g.get_viewport_rect().size.x * 0.42
+		veil.color.a = 0.0
 	if id == "shop":
 		refresh()
 	if id == "pause":
@@ -526,7 +550,7 @@ func refresh() -> void:
 		var cost := Meta.cost(g.progress, id)
 		var body := goods(list, 470, id, id, D.META[id].note, maxed)
 		body[0].add_child(Kit.pips(lv, D.META[id].max))
-		buy_button(body[1], "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
+		priced(body[1], "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
 			g.buy(id)
 			refresh()
 			focus_row(p, id))
@@ -731,26 +755,21 @@ func clear(id: String) -> VBoxContainer:
 	return p
 
 
-# 升級三選一: 三張卡片排一排 (只有單人會用這頁; 多人在角色旁邊選, 見 view/hud.gd offers)
+# 升級三選一: 一個人或好幾個人都用這頁 (view/levelup_page.gd)
+var draft: LevelupPage = null
+
+
 func show_levelup() -> void:
 	var p := clear("levelup")
-	var sim = g.sim
-	var first: String = g.tips.take("升級")  # 第一次升級: 多講一句這是什麼
-	if first != "":
-		var tip := text(first, UI.TEXT)
+	(p.get_child(0) as Label).text = "升級！選一張" if g.sim.party() == 1 else "升級！每人選一張"
+	draft = LevelupPage.new(g)
+	p.add_child(draft)
+	var hint: String = g.tips.card_tip()  # 一次教一件事, 講過的不再講
+	if hint != "":
+		var tip := text(hint, UI.SMALL)
 		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tip.add_theme_color_override("font_color", UI.BRIGHT)
+		tip.add_theme_color_override("font_color", UI.DIM)
 		p.add_child(tip)
-	var deck := HBoxContainer.new()
-	deck.alignment = BoxContainer.ALIGNMENT_CENTER
-	deck.add_theme_constant_override("separation", 14)
-	for i in sim.picks.size():
-		var card := Cards.new(Cards.pick_info(sim, sim.picks[i], str(i + 1), g.progress.get("codex", {})))
-		card.pressed.connect(g.choose.bind(i))
-		deck.add_child(card)
-	p.add_child(deck)
-	var again := button(p, "R 重抽（剩 %d 次）" % sim.rerolls, g.reroll)
-	again.disabled = not Levelup.can_reroll(sim)  # 重抽出來還是同一組時不能按
 	show_page("levelup")
 
 
@@ -896,7 +915,7 @@ func draw_route(c: Control) -> void:
 		var img: Dictionary = Sprites.pick(Sprites.ENEMIES, sim.boss_kind) if n.kind == D.ROUTE_BOSS else Sprites.pick(Sprites.ROUTE, n.kind)
 		if not img.is_empty():
 			Sprites.put(c, img, p + Vector2(0, 4.0 - Sprites.foot(img, Vector2.ZERO)).round(), false, Color(shade, shade, shade))
-		var name: String = "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
+		var name: String = "舊王座" if n.kind == D.ROUTE_BOSS and sim.boss_kind == D.LAST_BOSS else "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
 		UI.outlined(c, p + Vector2(-50, 24), name, UI.SMALL, UI.INK if here else UI.BRIGHT if i == route_focus else UI.GOLD if open else UI.DIM.darkened(1.0 - shade), HORIZONTAL_ALIGNMENT_CENTER, 100)
 	var y := 24.0  # 右上角: 顏色是哪張地圖
 	for m: String in ROUTE_COLORS:
@@ -990,6 +1009,8 @@ func show_result() -> void:
 
 	# 這局還帶回什麼: 一行一件事
 	var more := PackedStringArray()
+	if g.last_shard > 0:
+		more.append("拿回一塊王冠碎片（%d／%d）" % [g.last_shard, D.BOSSES.size()])
 	if g.last_map != "":  # 這張地圖、這個難度的新成績
 		more.append(g.last_map)
 	if not g.last_achieved.is_empty():
@@ -1323,7 +1344,7 @@ func fill_gate_note() -> void:
 	gate_purse.add_child(Kit.purse(g.progress.bones))
 	var boss: bool = g.route_on or Meta.boss_next(g.progress)  # 走遠征路線: 每次最後都有頭目
 	if boss:
-		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress, 1 if g.route_on else D.BOSS_EVERY)
+		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % (Meta.route_boss(g.progress) if g.route_on else Meta.boss_kind(g.progress))
 	else:
 		head += "這次之後再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)  # 數字是「這次不算」: 剩 1 = 下一次出城有頭目
 	if g.progress.threat > 0:
@@ -1372,7 +1393,7 @@ func fill_smith() -> void:
 		var owned: bool = g.progress.unlocked.has(w)
 		var cost := Meta.unlock_cost(g.progress, w)
 		var body := goods(list, 540, w, w, D.WEAPONS[w], owned)
-		buy_button(body[1], "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
+		priced(body[1], "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
 			g.unlock(w)
 			fill_smith()
 			focus_row(p, w))

@@ -200,6 +200,7 @@ func setup(g: Game) -> void:
 
 
 func clear(sim: Sim) -> void:
+	Units.fallen.clear()  # 上一局倒下的頭目不留到下一局
 	flying.clear()
 	bolts.clear()
 	rings.clear()
@@ -332,7 +333,7 @@ func take(g: Game) -> void:
 			body.elite = d[2]
 			body.hp = 1.0
 			body.max_hp = 1.0
-			body.set_meta(Units.BORN, 0.0)
+			Units.mind(body).born = 0.0
 			doomed.append([LOB, body])
 			continue
 		die(d[0], d[1], d[2], crowd, d[3])
@@ -681,7 +682,7 @@ func add_num(pos: Vector2, amount: float) -> void:
 # 怪死掉: 幾片照牠顏色的碎片加一團煙; 精英和頭目更多更大。crowd: 這一幀死很多隻, 每隻少放一點
 func die(pos: Vector2, kind: String, elite: bool, crowd: bool, kb := Vector2.ZERO) -> void:  # kb: 死前被打飛的速度, 七成碎片往那邊噴
 	var color: Color = Draw.ENEMY_COLORS.get(kind, Color("6a3c8e"))
-	var boss := kind == "角獸王" or kind == "深淵母巢" or kind == "酸霧女王"
+	var boss: bool = D.ENEMIES.get(kind, {}).get("boss", false)
 	var size: float = D.ENEMIES[kind].size if D.ENEMIES.has(kind) else 12.0
 	var many := 20 if boss else (8 if elite else (1 if crowd else 3))
 	var push := 2.0 if boss else (1.5 if elite else 1.0)
@@ -693,7 +694,9 @@ func die(pos: Vector2, kind: String, elite: bool, crowd: bool, kb := Vector2.ZER
 		emit(SHARD, pos + Vector2.from_angle(a) * size * 0.4, Vector2.from_angle(a) * randf_range(60, 190) * push + Vector2(0, -70), randf_range(0.3, 0.5) * push, randf_range(5, 8) * push, tint)
 	for i in (8 if boss else (3 if elite else (0 if crowd else 1))):
 		emit(SMOKE, pos + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * size * 0.6 * push, Vector2(randf_range(-15, 15), randf_range(-45, -20)), randf_range(0.35, 0.6) * push, size * 0.9, Color(color.darkened(0.2).lerp(Color(0.85, 0.85, 0.9), 0.4), 0.4))
-	if not boss:
+	if boss:
+		Units.fell(pos, kind)
+	else:
 		var tint := Color(color.lerp(Color(0.86, 0.84, 0.9), 0.45), 0.8)
 		for i in (4 if elite else (1 if crowd else 2)):
 			spill("puff", pos + Vector2(randf_range(-0.6, 0.6), randf_range(-0.5, 0.3)) * size, (randi() % 2 if elite else 1 + randi() % 3), tint, Vector2(randf_range(-20, 20), randf_range(-26, -6)) + kb * 0.1, randf() * 0.06)

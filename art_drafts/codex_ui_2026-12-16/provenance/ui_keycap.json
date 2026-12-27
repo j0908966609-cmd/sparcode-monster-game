@@ -1,0 +1,19 @@
+{
+  "name": "ui_keycap",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-4810595c-6341-4b81-b222-45a03cc8e0d5.png",
+  "prompt": "Flat front-facing game interface element, no perspective, perfectly straight horizontal and vertical edges, symmetrical left and right. A single blank square keyboard key cap seen from the front: light warm grey stone with a darker lower edge so it looks pressable, the top face plain with no letter. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 16×16 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nSingle 1:1 square-geometry keycap, stone viewed directly from the front without perspective. One 2D flat cream-warm gray stone raised square key with subtly stepped square corners, dark brown outline, face wide clear blank flat muted warm grey, a dark lower bevel. One single shape. Upper-left light, no type or etched symbol. Keep bold contrast at 16×16. Production pixel UI icon. Draw one compact isolated object large in the square canvas with 9% clearance. Dark bold clean 2D contour, three flat shades max, every essential stroke at least 1/8 of overall shape width at working scale. It will be reduced to 16×16 using a box filter and a muted earth-tone palette. Solid pure flat RGB magenta #FF00FF on all unpainted areas; no words, no scene, no checkerboard.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [],
+  "source_sha256": "9671be528e2f27b4f742224095eb957fdc65911a1d650bf259ac1dcdf86dcdcd",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    16,
+    16
+  ],
+  "use": "升級小框、蓋塔提示裡的 1、2、3、R 這類按鍵（字由程式寫上）"
+}

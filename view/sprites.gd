@@ -20,9 +20,14 @@ const SHEETS := {
 	"creatures": "res://assets/tiny_creatures/tilemap_packed.png",
 	"beast": "res://assets/beast/beast.png",  # 巨獸: 自己畫的 (assets/beast/make_beast.py); 格子的用法在 view/beast.gd
 	"cart": "res://assets/beast/cart.png",  # D-029 提議中: 戰車前面的馬車
+	"farm_0": "res://assets/field/farm_0.png",  # 出城那段路旁的廢棄農田 (assets/field/make_farm.py)
+	"farm_1": "res://assets/field/farm_1.png",
+	"farm_2": "res://assets/field/farm_2.png",
+	"farm_grass_tall": "res://assets/field/farm_grass_tall.png",
+	"farm_grass_s": "res://assets/field/farm_grass_s.png",
 	"field": "res://assets/field/field.png",  # 野外的石頭、車上堆的木頭和石塊: 自己畫的 (assets/field/make_field.py)
 	"wagon": "res://assets/beast/wagon.png",  # D-027 提議中: 取代巨獸的戰車, 用 Tiny Town／Tiny Dungeon 圖塊拼的 (assets/beast/make_wagon.gd); 下面 Lv 圖不見時才用
-	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): PixelLab 生成, 304×128 (來源見 docs/素材來源.md)
+	"wagon1": "res://assets/beast/wagon_lv1.png",  # 戰車 Lv1～Lv5 (D-032 提議中): 和 2.5D 同一個模型 (assets/voxel/make_voxel.py)
 	"wagon2": "res://assets/beast/wagon_lv2.png",
 	"wagon3": "res://assets/beast/wagon_lv3.png",
 	"wagon4": "res://assets/beast/wagon_lv4.png",
@@ -81,6 +86,17 @@ const SHEETS := {
 	"v2_boss_hornking": "res://assets/v2/boss_hornking.png",
 	"v2_boss_broodmother": "res://assets/v2/boss_broodmother.png",
 	"v2_boss_acidqueen": "res://assets/v2/boss_acidqueen.png",
+	"v2_boss_hollowking": "res://assets/v2/boss_hollowking.png",
+	"v2_boss_hollowking_charge": "res://assets/v2/boss_hollowking_charge.png",
+	"v2_boss_hollowking_summon": "res://assets/v2/boss_hollowking_summon.png",
+	"v2_boss_hollowking_acid": "res://assets/v2/boss_hollowking_acid.png",
+	"v2_boss_hollowking_fall": "res://assets/v2/boss_hollowking_fall.png",
+	"v2_boss_hornking_charge": "res://assets/v2/boss_hornking_charge.png",
+	"v2_boss_hornking_fall": "res://assets/v2/boss_hornking_fall.png",
+	"v2_boss_broodmother_birth": "res://assets/v2/boss_broodmother_birth.png",
+	"v2_boss_broodmother_fall": "res://assets/v2/boss_broodmother_fall.png",
+	"v2_boss_acidqueen_ring": "res://assets/v2/boss_acidqueen_ring.png",
+	"v2_boss_acidqueen_fall": "res://assets/v2/boss_acidqueen_fall.png",
 	"v2_hand_lantern": "res://assets/v2/hand_lantern.png",  # 12/15 晚上英雄手提的油燈, 4 格火焰
 	"v2_tower_arrow": "res://assets/v2/tower_arrow.png",
 	"v2_tower_arrow_evo": "res://assets/v2/tower_arrow_evo.png",
@@ -205,6 +221,8 @@ const SHEETS := {
 	"v2_well": "res://assets/v2/well.png",
 	"v2_berry_basket": "res://assets/v2/berry_basket.png",
 	"v2_brazier": "res://assets/v2/brazier.png",
+	"camp_fire": "res://assets/camp/campfire.png",
+	"camp_tent": "res://assets/camp/tent.png",
 	"v2_campfire_lit": "res://assets/v2/campfire_lit.png",
 	"v2_candles": "res://assets/v2/candles.png",
 	"v2_gold_node": "res://assets/v2/gold_node.png",
@@ -345,10 +363,9 @@ const SHEETS := {
 }
 const WAGON_AT := Vector2(-216, -86)  # 舊戰車圖左上角離巨獸位置多遠 (放大 3 倍後): 甲板中心 (圖上 72, 24) 對齊 data.gd 的 SLOTS 中心 (0, -14)
 const WAGON_SCALE := 3  # 舊戰車圖和馬車圖放大幾倍
-# Lv1～Lv5 戰車圖左上角離巨獸位置多遠 (放大 1.5 倍後)。五張圖一樣高 (128)、寬 168～304, 車尾和底部對齊在圖的左下;
-# 車頭的拉桿都對到同一處接馬車 (CART_AT), 所以小車往後短。塔位和車身跟著每一級 (data.gd 的 WAGON_SLOTS、WAGON_BODY)
-const WAGON_LV_AT: Array[Vector2] = [Vector2(14, -76), Vector2(-34, -76), Vector2(-82, -76), Vector2(-130, -76), Vector2(-192, -76)]
-const WAGON_LV_SCALE := 1.5  # Lv5 放大後和舊戰車一樣寬 (456); 每一級都用同一個倍數, 大小差別才看得出來
+# Lv1～Lv5 戰車圖左上角離巨獸位置多遠: make_voxel.py 印的「平面圖左上角」乘 2, 再往下 Actor.GROUND。車頭都對到同一處, 小車往後短
+const WAGON_LV_AT: Array[Vector2] = [Vector2(78, -100), Vector2(14, -102), Vector2(-46, -104), Vector2(-114, -106), Vector2(-206, -108)]
+const WAGON_LV_SCALE := 2.0
 
 const HEROES := {  # V2: 6 格 (站、走 4 格、倒地), 每格 32×48
 	"獵人": {"sheet": "v2_hero_hunter", "frame": Vector2i(32, 48), "frames": 10, "scale": 1},
@@ -408,12 +425,22 @@ const ENEMIES := {  # V2: 4 格走路動畫, 原尺寸 (32、48、64; 頭目 96�
 	"飛蝠": {"sheet": "v2_enemy_bat", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"鑽地蟲": {"sheet": "v2_enemy_burrower", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
 	"攻城蟲": {"sheet": "v2_enemy_siege", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+	"空王": {"sheet": "v2_boss_hollowking", "frame": Vector2i(92, 122), "frames": 8, "scale": 1},
 	"深淵母巢": {"sheet": "v2_boss_broodmother", "frame": Vector2i(128, 128), "frames": 8, "scale": 1},
 	"酸霧女王": {"sheet": "v2_boss_acidqueen", "frame": Vector2i(96, 96), "frames": 8, "scale": 1},
 	"擄人怪": {"sheet": "v2_enemy_kidnapper", "frame": Vector2i(64, 64), "frames": 8, "scale": 1},
 	"竊食蟲": {"sheet": "v2_enemy_thief", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"爆囊蟲": {"sheet": "v2_enemy_pod", "frame": Vector2i(32, 32), "frames": 8, "scale": 1},
 	"鐵殼蟲": {"sheet": "v2_enemy_shell", "frame": Vector2i(48, 48), "frames": 8, "scale": 1},
+}
+
+# 頭目的動作 (沙子軒 #420 的圖, assets/coarse/make_story.py 轉的)。rush: 預告兩格、衝、撞暈; skill 加階段: 蓄力兩格、出手、收招;
+# fall: 倒下。drop: 圖的下緣比腳底低幾點 (掉在前面的王冠)
+const BOSS_ACTS := {
+	"角獸王": {"rush": {"sheet": "v2_boss_hornking_charge", "frame": Vector2i(132, 104), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_hornking_fall", "frame": Vector2i(116, 108), "frames": 5, "scale": 1, "drop": 6}},
+	"深淵母巢": {"skill0": {"sheet": "v2_boss_broodmother_birth", "frame": Vector2i(132, 142), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_broodmother_fall", "frame": Vector2i(132, 150), "frames": 5, "scale": 1, "drop": 18}},
+	"酸霧女王": {"skill0": {"sheet": "v2_boss_acidqueen_ring", "frame": Vector2i(96, 124), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_acidqueen_fall", "frame": Vector2i(96, 100), "frames": 5, "scale": 1, "drop": 2}},
+	"空王": {"rush": {"sheet": "v2_boss_hollowking_charge", "frame": Vector2i(180, 120), "frames": 4, "scale": 1}, "skill1": {"sheet": "v2_boss_hollowking_summon", "frame": Vector2i(156, 116), "frames": 4, "scale": 1}, "skill2": {"sheet": "v2_boss_hollowking_acid", "frame": Vector2i(156, 126), "frames": 4, "scale": 1}, "fall": {"sheet": "v2_boss_hollowking_fall", "frame": Vector2i(100, 114), "frames": 6, "scale": 1, "drop": 2}},
 }
 
 # 射出去的東西: 武器或塔射擊時, 這張圖沿著射出去的線飛過去 (名字 = 誰射的)。沒列的只畫線
@@ -471,6 +498,7 @@ const DECOR := [
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
 ]
 # V2 野外裝飾: 每張地圖一組, 照位置挑 (view/draw.gd 的 decor); 沒列的地圖用上面的 DECOR
+# 大石頭不放在這裡: 裝飾沒有實體, 會走過去 (D-064)。看得到的大石頭都是 logic/gather.gd 長出來、可以敲的
 const DECOR_BY_MAP := {
 	"王國平原": [
 		{"sheet": "v2_bush_round", "frame": Vector2i(64, 56), "scale": 1},
@@ -492,7 +520,6 @@ const DECOR_BY_MAP := {
 		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
-		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
 		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
 		{"sheet": "v2_grass_flower", "frame": Vector2i(32, 32), "scale": 1},
@@ -501,13 +528,11 @@ const DECOR_BY_MAP := {
 		{"sheet": "v2_grass_s", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_grass_weeds", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_bush_berry", "frame": Vector2i(64, 56), "scale": 1},
-		{"sheet": "v2_rock_big", "frame": Vector2i(64, 56), "scale": 1},
 	],
 	"黑潮沼澤": [
 		{"sheet": "v2_reeds", "frame": Vector2i(32, 48), "scale": 1},
 		{"sheet": "v2_lilypad", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_grass_tall", "frame": Vector2i(48, 48), "scale": 1},
-		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
 		{"sheet": "v2_corrupt_bush", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_corrupt_totem", "frame": Vector2i(16, 32), "scale": 1},
 		{"sheet": "v2_mushrooms", "frame": Vector2i(32, 32), "scale": 1},
@@ -522,12 +547,10 @@ const DECOR_BY_MAP := {
 		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
-		{"sheet": "v2_corrupt_rock", "frame": Vector2i(48, 32), "scale": 1},
 		{"sheet": "v2_corrupt_crystal", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
 		{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
-		{"sheet": "v2_rock_big", "frame": Vector2i(64, 56), "scale": 1},
 		{"sheet": "v2_grass_s", "frame": Vector2i(32, 32), "scale": 1},
 	],
 }
@@ -605,7 +628,15 @@ const LANDMARK_ROAD := 330.0  # 離路至少這麼遠 (不和戰車、塔位搶)
 # 而且另外一層放得很開 (BUILDING_GAP), 房子才不會擠在一起; 樹另外長成一片一片的森林 (view/draw.gd 的 forests)
 const MIX_MAP := "王國平原"
 const BUILDING_GAP := 1500.0  # 沿著路每這麼長最多一棟
-const BUILDING_CHANCE := 55
+# D-068 提議中 (凱昀 12/26): 剛出城的路旁有廢棄農田和農舍, 越往外越少, FARM_END 以後就沒有房子了; 走到「遺跡」那一站才有城池的廢墟
+const FARM_END := 4300.0  # 離王城這麼遠以後沒有農田 (一個白天大約走 3800)
+const FARM_GAP := 620.0  # 沿著路每這麼長, 路的上下各最多一塊田
+const FARM_ROW := 34.0  # 田埂隔多遠 (make_farm.py 的 GAP 乘 2)
+const FARM_CROPS := [{"sheet": "farm_grass_tall", "frame": Vector2i(48, 48), "scale": 1}, {"sheet": "farm_grass_s", "frame": Vector2i(32, 32), "scale": 1}]  # 枯稻
+const FARM_HOUSES := ["v2_house_small", "v2_house_stone", "v2_ruin_barn", "v2_ruin_windmill"]
+const FARM_THINGS := ["v2_scarecrow", "v2_haystack", "v2_fence_broken", "v2_cart_broken", "v2_well", "v2_woodpile"]
+const CITY_HOUSES := ["v2_ruin_gatehouse", "v2_ruin_manor", "v2_ruin_chapel", "v2_ruin_twostory"]
+const CITY_WALLS := ["v2_ruin_wall_arch", "v2_ruin_wall_window", "v2_ruin_wall_barrels", "v2_pillar_broken", "v2_statue_broken"]
 const FOREST_GAP := 1000.0  # 沿著路每這麼長, 路的上下各最多一片森林
 const FOREST_CHANCE := 75
 const MIX_DECOR_CHANCE := 70  # 王國平原的路邊裝飾比別張地圖密 (凱昀 12/12: 畫面豐富一點)
@@ -838,7 +869,7 @@ static var unbaked := {}
 # 凱昀 12/23: 畫面上每一格像素要一樣粗 (PIXEL; V2、Gemini、地面都是 2)。戰車 Lv1～Lv5 (PixelLab) 一格只有 1.5,
 # 馬車和馬 (素材包放大 3 倍) 一格 3 -> 載入時換成一格 2 的圖, 畫面上的大小不變 (原圖不動, 無頭模式拿不到圖就照原圖畫)
 const PIXEL := 2.0
-const REGRID := {"cart": 3.0, "wagon1": 1.5, "wagon2": 1.5, "wagon3": 1.5, "wagon4": 1.5, "wagon5": 1.5}  # 圖 -> 原本畫的倍數
+const REGRID := {"cart": 3.0}  # 圖 -> 原本畫的倍數
 static var regridded := {}  # 換好的圖 -> 現在畫的倍數 (PIXEL)
 
 
@@ -917,8 +948,39 @@ static func baked(img: Dictionary) -> bool:
 	return img.get("baked", false) and not unbaked.has(img.sheet)
 
 
+# 所有的圖合成一大張 (開遊戲時做一次): 顯示卡每換一張圖就要多跑一趟, 幾十種怪、樹、人用同一張, 滿場時省很多時間。
+# 拿不到圖 (無頭模式) 或放不下的就照原本一張一張
+const ATLAS := 2048
+static var atlas: CanvasTexture
+static var spots := {}  # 圖 (textures、whites 裡的, 或 Units.oval 的大小) -> 在大圖的哪裡
+
+
+static func pack(pieces: Dictionary) -> void:  # 圖 -> Image
+	var keys := pieces.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return pieces[a].get_height() > pieces[b].get_height())
+	var sheet := Image.create(ATLAS, ATLAS, false, Image.FORMAT_RGBA8)
+	var at := Vector2i.ZERO
+	var row := 0
+	for key: Variant in keys:
+		var img: Image = pieces[key]
+		var size := img.get_size()
+		if at.x + size.x + 1 > ATLAS:
+			at = Vector2i(0, at.y + row)
+			row = 0
+		if size.x >= ATLAS or at.y + size.y + 1 > ATLAS:
+			continue
+		var all := Rect2i(Vector2i.ZERO, size)
+		for off: Vector2i in [Vector2i.ONE, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ZERO]:  # 右邊和下面多留一排一樣的: 剛好讀到邊上時和單張的圖一樣, 不會讀到隔壁
+			sheet.blit_rect(img, all, at + off)
+		spots[key] = Vector2(at)
+		at.x += size.x + 1
+		row = maxi(row, size.y + 1)
+	atlas = crisp(ImageTexture.create_from_image(sheet))
+
+
 static func setup() -> void:
 	loaded = true
+	var pieces := {}
 	for id in SHEETS:
 		if not ResourceLoader.exists(SHEETS[id]):
 			continue
@@ -950,18 +1012,24 @@ static func setup() -> void:
 		if image == null or image.is_empty():
 			continue
 		image.convert(Image.FORMAT_RGBA8)
+		pieces[textures[id]] = image.duplicate()
 		for y in image.get_height():
 			for x in image.get_width():
 				image.set_pixel(x, y, Color(1, 1, 1, image.get_pixel(x, y).a))
 		whites[id] = crisp(ImageTexture.create_from_image(image))
 		alphas[id] = image  # 算像素影子用 (cast)
+		if id.begins_with("v2_enemy") or id.begins_with("v2_boss"):
+			pieces[whites[id]] = image
+	if not pieces.is_empty():
+		pieces.merge(load("res://view/units.gd").shadows())
+		pack(pieces)
 
 
 # 戰車等級 lv (1～5) 的圖和放在哪、放大幾倍: [圖, 左上角, 倍數]; Lv 圖不見就用舊的戰車圖, 都沒有 (或素材圖關掉) 回傳空陣列
 static func wagon(lv: int) -> Array:
 	var tex := sheet("wagon%d" % clampi(lv, 1, 5))
 	if tex != null:
-		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], scale_of("wagon%d" % clampi(lv, 1, 5))]
+		return [tex, WAGON_LV_AT[clampi(lv, 1, 5) - 1], WAGON_LV_SCALE]
 	tex = sheet("wagon")
 	return [tex, WAGON_AT, float(WAGON_SCALE)] if tex != null else []
 
@@ -1012,6 +1080,14 @@ static func region(img: Dictionary, f := 0) -> Rect2:
 	return Rect2(Vector2(img.cell) * CELL, Vector2(CELL, CELL))
 
 
+# 不會動的東西站在哪裡: 挪最多 1 單位, 讓圖的左上角落在 2×2 的格子上。整個世界 (地面、樹、草、影子) 才會是同一張像素格子
+static func snug(img: Dictionary, at: Vector2) -> Vector2:
+	if img.is_empty():  # 沒有素材圖 (畫色塊) 就不挪
+		return at
+	var corner: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (dims(img) / 2.0).round()
+	return at + (corner / PIXEL).round() * PIXEL - corner
+
+
 # 畫一格圖, 中心在 at。flip: 左右翻面; white: 畫全白剪影 (再用 tint 染成想要的顏色); scale: 0 = 照對照表; f: 第幾格動畫
 static func put(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, tint := Color.WHITE, white := false, scale := 0, f := 0) -> void:
 	if img.is_empty() or not textures.has(img.sheet):
@@ -1033,16 +1109,17 @@ const SHADOW := Color(0.05, 0.07, 0.18, 0.45)
 static var alphas := {}  # 每張圖的剪影 (只看透明度)
 static var back := false  # 2.5D: 小草的影子也往右上倒, 和 view/stage.gd 的太陽同方向
 const SUN_BACK := Vector2(0.6, -0.36)
-static var shadows := {}  # 算好的像素影子: "圖_第幾格_翻不翻" -> [圖, 左上角離腳底多遠]
+static var shadows := {}  # 算好的像素影子: 圖 -> 哪一種 (翻不翻、往哪倒) -> [圖, 左上角離腳底多遠]。每幀每個東西都要查, 不要組字串當鑰匙
 
 
 static func cast(g: CanvasItem, img: Dictionary, at: Vector2, flip := false, dark := 0.0, deep := 1.0) -> void:
 	if img.is_empty() or baked(img) or not alphas.has(img.sheet) or dark >= 1.0 or img.get("scale", 1) != 1:
 		return
-	var key := "%s_%d_%d_%d" % [img.sheet, 0, int(flip), 2 if back else int(overhead)]
-	if not shadows.has(key):
-		shadows[key] = (overhead_of if overhead and not back else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
-	var s: Array = shadows[key]
+	var made: Dictionary = shadows.get_or_add(img.sheet, {})
+	var key := int(flip) * 4 + (2 if back else int(overhead))
+	if not made.has(key):
+		made[key] = (overhead_of if overhead and not back else shadow_of).call(alphas[img.sheet], region(img), flip, coarse(img.sheet))
+	var s: Array = made[key]
 	var size := dims(img)
 	var foot: Vector2 = (at + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round() + Vector2(0.0, size.y - 2.0)  # 圖的左下角往上 2
 	g.draw_texture(s[0], foot + s[1], Color(SHADOW, minf(SHADOW.a * deep, 0.8) * (1.0 - dark)))
@@ -1062,6 +1139,12 @@ static func shadow_of(src: Image, rect: Rect2, flip: bool, big_px := false) -> A
 	var out_w := w + ceili(sun.x * foot) + 1
 	var out_h := ceili(absf(sun.y) * foot) + 1
 	var top := out_h - 1 if sun.y < 0.0 else 0  # 影子往上倒: 腳底在圖的最下面一排
+	if big_px:  # 影子的格子也要對齊: 腳底離左上角偶數排, 寬高都是偶數
+		var pad := (foot - top) & 1
+		top += pad
+		out_h += pad
+		out_h += out_h & 1
+		out_w += out_w & 1
 	var hit := PackedByteArray()
 	hit.resize(out_w * out_h)
 	for y in h:
@@ -1104,7 +1187,7 @@ static func overhead_of(src: Image, rect: Rect2, flip: bool, big_px := false) ->
 	var top: int = rows[0]
 	var foot: int = rows[-1]
 	var tall := roundi((foot - top) * OVERHEAD) + 1
-	var out := Image.create(w, tall + 1, false, Image.FORMAT_RGBA8)
+	var out := Image.create(w, tall + 1 + (tall + 1 & 1 if big_px else 0), false, Image.FORMAT_RGBA8)
 	for y in range(top, foot + 1):
 		var ny := roundi((foot - y) * OVERHEAD)  # 顛倒: 腳底那排在影子最上面
 		for x in w:

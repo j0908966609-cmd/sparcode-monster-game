@@ -41,6 +41,7 @@ class Enemy:
 	var elite := false  # 精英: 血多、不會被擊退, 死掉掉寶箱
 	var bound := false  # 破石像叫醒的 (D-058 提議中): 精英死掉不掉寶箱, 全部打完才由石像掉一個
 	var loot := 0  # 竊食蟲偷走的養分 (打死掉回來)
+	var stage := 0  # 空王打到第幾段 (0～2)
 	var rush := 0  # 角獸王的衝撞做到哪 (logic/enemies.gd 的 WINDUP、RUSH、DIZZY; 0 = 沒有)
 	var rush_t := 0.0  # 預告或撞暈還剩幾秒
 	var rush_warn := 0.0  # 這次預告總共幾秒 (畫面算路線長到哪)
@@ -325,7 +326,12 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 
 
 func paused() -> bool:
-	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
+	return state != "play" or choosing() or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()
+
+
+# 有人還沒選升級: 大家一起停下來等 (D-073 提議中, 原本多人不暫停)
+func choosing() -> bool:
+	return range(party()).any(func(p: int) -> bool: return not offer(p).is_empty())
 
 
 func step(delta: float, move: Vector2) -> void:
@@ -561,6 +567,16 @@ func go(i: int) -> void:
 		if x.state != "follow":
 			Npc.leave(self, x)
 	site_next = beast.x + D.SITE_FIRST
+
+
+func gather_at(spots: Array[Vector2]) -> void:  # 選路前扎營 (view/camp.gd): 大家走到營火旁邊坐下; 倒下的人不動
+	if down <= 0.0:
+		hero = spots[0]
+		air = 0.0
+	for i in mates.size():
+		if mates[i].down <= 0.0:
+			mates[i].hero = spots[i + 1]
+			mates[i].air = 0.0
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」

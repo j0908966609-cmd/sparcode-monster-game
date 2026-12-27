@@ -195,13 +195,13 @@ static func amount(id: String, n: int, size := UI.TEXT, color := UI.INK, k := 2,
 	return row
 
 
-# 直接畫在卡片上的圖示加數字, 以 at 為中心 (ending: at 是最右邊)。回傳多寬
-static func draw_amount(c: Control, id: String, n: int, at: Vector2, color: Color, ending := false) -> float:
+# 直接畫在卡片上的圖示加數字, 以 at 為中心 (side: 0 是 at 在最左邊, 1 是最右邊)。回傳多寬
+static func draw_amount(c: Control, id: String, n: int, at: Vector2, color: Color, side := 0.5) -> float:
 	var pic := mark(id)
 	var font := c.get_theme_default_font()
 	var wide := font.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x
 	var whole := pic.get_width() + 6.0 + wide
-	var left := roundf(at.x - whole * (1.0 if ending else 0.5))
+	var left := roundf(at.x - whole * side)
 	c.draw_texture(pic, Vector2(left, roundf(at.y - pic.get_height() / 2.0)))
 	UI.label(c, Vector2(left + pic.get_width() + 6.0, at.y + UI.TEXT * 0.36), str(n), UI.TEXT, color)
 	return whole

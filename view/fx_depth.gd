@@ -218,7 +218,7 @@ static func shine(fx: Object, g: Game, on_wagon: bool) -> void:
 	var part := actor.beast_box()
 	if on_wagon:
 		part = Rect2(all.position, Vector2(part.position.x - all.position.x, all.size.y))
-	var tex := actor.view.get_texture()
+	var tex := actor.sheet  # 和車身同一張 (#419: 邊不糊)
 	var left := 3  # 一次最多照三處
 	for b: Object in fx.rings:
 		if left == 0:

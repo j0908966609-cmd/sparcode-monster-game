@@ -1,0 +1,28 @@
+{
+  "id": "stone_node_break",
+  "actual_prompt": "A large grey boulder, the same rock as the reference image. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 frames in a 4-column, 2-row grid: 1 whole, 2 a few chips flying, 3 first cracks, 4 deeper cracks with dust, 5 a chunk breaking off, 6 splitting into three pieces, 7 pieces falling apart with dust, 8 only a few small rubble stones left. The base stays at the same spot in every column. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 80×64 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nTransform the reference boulder into an exactly 4 columns × 2 rows sprite sheet, eight separate full drawings in row-major order. Row one: intact, small chip, two visible cracks, wide fractures with puffs of dust. Row two: one chunk coming off, boulder divided into three clearly spaced broken chunks, descending small fragments, only small rubble in the footprint. Match the original slab color, angled faces and olive moss. Keep the central ground contact point fixed in each cell. Every frame is a new drawing, no same boulder moved around. Magenta gutters between all neighboring cells, no gridlines, text, shadows, clipping or additional props.",
+  "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+  "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+  "grid": [
+    4,
+    2
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-7b3def11-86ca-4405-91b6-47c4829fc8f8.png",
+  "source_size": [
+    1774,
+    887
+  ],
+  "source_sha256": "315cc0498e96dd3fa6e25b334ba5ad9f0fb5c9adf0188192d6842d6b67dc1117",
+  "target": [
+    640,
+    64,
+    8
+  ],
+  "references": [
+    {
+      "path": "assets/v2/stone_node.png",
+      "sha256": "c1559123e8015c9122d5fd914f2f5d9514023153aa6590b413d3bfb8794a0cfc"
+    }
+  ]
+}

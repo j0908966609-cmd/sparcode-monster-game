@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暗潮紀元｜新版介面素材驗收</title>
+<style>
+@font-face{font-family:Cubic;src:url("../../../assets/fonts/cubic_11/Cubic_11.ttf")}
+:root{color-scheme:dark;background:#1a1420;color:#f4e7cf;font:16px/1.6 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:1160px;margin:auto;padding:32px 20px 44px}
+h1,h2{font-family:Cubic,system-ui,sans-serif;font-weight:400;line-height:1.2}
+h1{font-size:clamp(29px,5vw,52px);margin:8px 0 14px}h2{font-size:26px;margin:0 0 12px}
+p{margin:0 0 16px}.eyebrow,footer{color:#d2b28c}a{color:#f3ce91}section{margin-top:35px}
+figure{margin:0}figcaption{margin-top:6px;color:#d2b28c;font-size:14px}
+img{max-width:100%;height:auto;image-rendering:pixelated;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+fieldset{border:0;margin:0;padding:0;display:flex;gap:12px;flex-wrap:wrap}
+fieldset label{display:flex;align-items:center;gap:4px;padding:5px 1px;white-space:nowrap}
+input{accent-color:#e4b970}input[type=range]{width:100%;max-width:180px}
+.width-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stage{margin-top:13px;min-height:130px;padding:16px 10px;background:#2a222d;display:grid;place-items:center}
+.demo{position:relative;width:var(--demo-width,66%);min-width:min(114px,100%);height:74px;display:grid;place-items:center;isolation:isolate;font:24px/1.2 Cubic,system-ui}
+.demo::before,.demo::after{content:"";position:absolute;inset:0;border:solid transparent;border-width:18px 12px 12px;image-rendering:pixelated;z-index:-1}
+.demo::before{border-image:url("../pixel/ui_button.png") 9 6 6 fill stretch}
+.demo[data-state=down]::before{border-image-source:url("../pixel/ui_button_down.png")}
+.demo[data-state=focus]::after{border-image:url("../pixel/ui_button_focus.png") 9 6 6 fill stretch}
+.assets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px}
+.tile{margin:0;background:#281f2b;padding:12px;min-width:0;overflow-wrap:anywhere}
+.tile img{width:var(--tile-width);margin:10px auto;object-fit:contain}
+footer{margin-top:34px;font-size:13px}
+</style>
+</head>
+<body><main>
+<p class="eyebrow">暗潮紀元 · 25 張介面素材</p>
+<h1>新版介面</h1>
+<nav aria-label="預覽區段"><a href="#components">面板與按鈕</a> · <a href="#hud">戰鬥介面</a> · <a href="#icons">小圖示</a> · <a href="#scene">場景示意</a> · <a href="#files">逐張下載</a></nav>
+<section id="components">
+  <h2>面板、按鈕與物品格</h2>
+  <figure><a href="components.png"><img src="components.png" width="1056" height="823" alt="七張介面素材及同像素尺度下的九宮格拉伸對照"></a><figcaption>點圖開啟原尺寸。按鈕焦點框可疊在原按鈕上。</figcaption></figure>
+</section>
+<section id="stretch">
+  <h2>拉寬與切換按鈕</h2>
+  <div class="controls">
+    <div class="width-control"><label for="width">寬度</label><input id="width" type="range" min="33" max="100" value="66"><output id="value" for="width">66%</output></div>
+    <fieldset aria-label="預覽狀態">
+      <label><input type="radio" name="state" value="idle" checked>普通</label>
+      <label><input type="radio" name="state" value="down">按下</label>
+      <label><input type="radio" name="state" value="focus">焦點</label>
+    </fieldset>
+  </div>
+  <div class="stage"><div class="demo" id="sample" data-state="idle">進入王城</div></div>
+</section>
+<section id="hud">
+  <h2>血條、時鐘與小地圖</h2>
+  <figure><a href="hud.png"><img src="hud.png" width="1056" height="628" alt="血條兩端固定拉伸、夜晚橫幅、日夜時鐘、小地圖外框及按鍵預覽"></a><figcaption>血條的顏色、時鐘文字和小地圖內容是疊放的示意。</figcaption></figure>
+</section>
+<section id="icons">
+  <h2>12 個小圖示</h2>
+  <figure><a href="icons.png"><img src="icons.png" width="1056" height="422" alt="血量、戰車、養分、經驗、日夜、擊殺、重抽、上鎖、方向、完成與警告圖示"></a><figcaption>比較 2 倍顯示與放大後的輪廓。</figcaption></figure>
+</section>
+<section id="scene">
+  <h2>王城與戰鬥場景示意</h2>
+  <figure><a href="in_battle.png"><img src="in_battle.png" width="1280" height="412" alt="戰鬥場景上的狀態面板、血條、晚間時鐘、夜晚橫幅與小地圖"></a><figcaption>戰鬥介面疊圖，供確認配色、大小和辨識度。</figcaption></figure>
+  <figure><a href="in_scene.png"><img src="in_scene.png" width="1280" height="800" alt="以王城背景展示金邊面板、物品格與按鈕的出征準備示意"></a><figcaption>示意文字使用原遊戲字型。尚未換進遊戲。</figcaption></figure>
+</section>
+<section id="files">
+  <h2>逐張素材</h2>
+  <div class="assets">
+    <figure class="tile" style="--tile-width:96px"><img src="../pixel/ui_panel.png" alt="通用面板"><figcaption>通用面板 · 48×48<br><a href="../source/ui_panel.png">原圖</a> · <a href="../pixel/ui_panel.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:96px"><img src="../pixel/ui_panel_gold.png" alt="金邊面板"><figcaption>金邊面板 · 48×48<br><a href="../source/ui_panel_gold.png">原圖</a> · <a href="../pixel/ui_panel_gold.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:96px"><img src="../pixel/ui_button.png" alt="普通按鈕"><figcaption>普通按鈕 · 48×24<br><a href="../source/ui_button.png">原圖</a> · <a href="../pixel/ui_button.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:96px"><img src="../pixel/ui_button_down.png" alt="按下的按鈕"><figcaption>按下 · 48×24<br><a href="../source/ui_button_down.png">原圖</a> · <a href="../pixel/ui_button_down.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:96px"><img src="../pixel/ui_button_focus.png" alt="焦點框"><figcaption>焦點框 · 48×24<br><a href="../source/ui_button_focus.png">原圖</a> · <a href="../pixel/ui_button_focus.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:48px"><img src="../pixel/ui_slot.png" alt="物品格"><figcaption>物品格 · 24×24<br><a href="../source/ui_slot.png">原圖</a> · <a href="../pixel/ui_slot.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:48px"><img src="../pixel/ui_slot_gold.png" alt="金邊物品格"><figcaption>選取／進化 · 24×24<br><a href="../source/ui_slot_gold.png">原圖</a> · <a href="../pixel/ui_slot_gold.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:128px"><img src="../pixel/ui_bar.png" alt="血量／經驗條"><figcaption>血量／經驗條 · 64×12<br><a href="../source/ui_bar.png">原圖</a> · <a href="../pixel/ui_bar.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:256px"><img src="../pixel/ui_bar_boss.png" alt="頭目血條"><figcaption>頭目血條 · 128×16<br><a href="../source/ui_bar_boss.png">原圖</a> · <a href="../pixel/ui_bar_boss.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:384px"><img src="../pixel/ui_banner.png" alt="夜晚橫幅"><figcaption>夜晚橫幅 · 192×32<br><a href="../source/ui_banner.png">原圖</a> · <a href="../pixel/ui_banner.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:192px"><img src="../pixel/ui_clock.png" alt="日夜時鐘"><figcaption>日夜時鐘 · 96×24<br><a href="../source/ui_clock.png">原圖</a> · <a href="../pixel/ui_clock.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:192px"><img src="../pixel/ui_minimap.png" alt="小地圖框"><figcaption>小地圖框 · 96×96<br><a href="../source/ui_minimap.png">原圖</a> · <a href="../pixel/ui_minimap.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/ui_keycap.png" alt="按鍵"><figcaption>按鍵 · 16×16<br><a href="../source/ui_keycap.png">原圖</a> · <a href="../pixel/ui_keycap.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_heart.png" alt="血量"><figcaption>血量 · 16×16<br><a href="../source/icon_heart.png">原圖</a> · <a href="../pixel/icon_heart.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_wagon.png" alt="戰車"><figcaption>戰車 · 16×16<br><a href="../source/icon_wagon.png">原圖</a> · <a href="../pixel/icon_wagon.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_orb.png" alt="養分"><figcaption>養分 · 16×16<br><a href="../source/icon_orb.png">原圖</a> · <a href="../pixel/icon_orb.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_gem.png" alt="經驗"><figcaption>經驗 · 16×16<br><a href="../source/icon_gem.png">原圖</a> · <a href="../pixel/icon_gem.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_sun.png" alt="白天"><figcaption>白天 · 16×16<br><a href="../source/icon_sun.png">原圖</a> · <a href="../pixel/icon_sun.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_moon.png" alt="夜晚"><figcaption>夜晚 · 16×16<br><a href="../source/icon_moon.png">原圖</a> · <a href="../pixel/icon_moon.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_skull.png" alt="擊殺"><figcaption>擊殺 · 16×16<br><a href="../source/icon_skull.png">原圖</a> · <a href="../pixel/icon_skull.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_reroll.png" alt="重抽"><figcaption>重抽 · 16×16<br><a href="../source/icon_reroll.png">原圖</a> · <a href="../pixel/icon_reroll.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_lock.png" alt="上鎖"><figcaption>上鎖 · 16×16<br><a href="../source/icon_lock.png">原圖</a> · <a href="../pixel/icon_lock.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_pin.png" alt="畫面外方向"><figcaption>畫面外方向 · 16×16<br><a href="../source/icon_pin.png">原圖</a> · <a href="../pixel/icon_pin.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_check.png" alt="完成"><figcaption>完成 · 16×16<br><a href="../source/icon_check.png">原圖</a> · <a href="../pixel/icon_check.png">像素 PNG</a></figcaption></figure>
+    <figure class="tile" style="--tile-width:32px"><img src="../pixel/icon_warn.png" alt="警告"><figcaption>警告 · 16×16<br><a href="../source/icon_warn.png">原圖</a> · <a href="../pixel/icon_warn.png">像素 PNG</a></figcaption></figure>
+  </div>
+</section>
+<footer>Site by JeffreySha</footer>
+</main>
+<script>
+const width = document.querySelector('#width'), value = document.querySelector('#value'), sample = document.querySelector('#sample');
+width.addEventListener('input', () => {
+  const percent = width.value + '%';
+  value.value = percent;
+  sample.style.setProperty('--demo-width', percent);
+});
+document.querySelectorAll('input[name=state]').forEach(input => {
+  input.addEventListener('change', () => { if (input.checked) sample.dataset.state = input.value; });
+});
+</script>
+</body>
+</html>

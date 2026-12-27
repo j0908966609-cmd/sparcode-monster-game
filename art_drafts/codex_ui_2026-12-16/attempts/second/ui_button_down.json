@@ -1,0 +1,25 @@
+{
+  "name": "ui_button_down",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-bdb1a7ff-4934-4896-b7e0-5ba167160dcb.png",
+  "prompt": "Only recolor this exact same reference button to pressed state. Keep ALL shape, canvas, edges, size, pixels and rivet placement; preserve corner and empty #1a1420 plate. Darken the top-facing edge and lighten the bevel immediately above the bottom dark outline, to read like a recessed button. Keep iron capped corners, all external magenta exactly unchanged. No new graphics, no extra edge, no text.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "source/ui_button.png",
+      "sha256": "c04ea1a084c535324a09923768c283f43fdb2f213e785929b40bbbfe894903c9"
+    }
+  ],
+  "source_sha256": "5fd3f2abed2e3809d7402fb347424ebff8d282fc172e25767f2b1c07d974648e",
+  "source_size": [
+    1774,
+    887
+  ],
+  "target_size": [
+    48,
+    24
+  ],
+  "use": "按鈕按下時",
+  "previous_attempt": "attempts/first/ui_button_down.json"
+}

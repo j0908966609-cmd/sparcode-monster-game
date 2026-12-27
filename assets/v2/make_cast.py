@@ -1,7 +1,7 @@
 # 英雄放招的動作 (Codex 生成, 原圖在 art_drafts/hero_cast_2026-12-27): 每位三排 (丟、施法、揮砸), 一排 4 格。
 # 遊戲裡幾乎一直在走路, 所以上半身用放招的、下半身用走路圖的, 站著和走路 8 格各合成一次:
 # hero_*_throw / _spell / _slam.png, 橫的 4 個動作 × 9 種腳 (站、走 1-8) = 36 格, 每格 80×64, 腳底在最下面。
-# 換了新的英雄圖 (#429) 時, SRC 換成 hero_grim_*_cast.png 那三張再跑一次就好。
+# 走路圖換了就再跑一次。
 # 用法 (在專案資料夾): python assets/v2/make_cast.py      要 Pillow、numpy
 import os, sys
 import numpy as np
@@ -9,14 +9,14 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 sys.path.insert(0, HERE + '../coarse')
 import make_coarse as coarse
-SRC = HERE + '../../art_drafts/hero_cast_2026-12-27/hero_%s_cast.png'
+SRC = HERE + '../../art_drafts/hero_cast_2026-12-27/hero_%s_cast.png'  # 獵人、術士、工兵用新人物的 (hero_grim_*), 戰士沒有換
 CELL, WIDE, FW = 32, 40, 16  # 都是一半大: 存檔時每格放大 2×2 (遊戲裡的人物就是這麼粗)
 CUT = {'warrior': 8, 'hunter': 8, 'warlock': 7, 'engineer': 8}  # 從腳底算起, 這麼高以下是走路的腳
 MARGIN = 5  # 比身體中心往前這麼多的 (斧頭、手) 蓋在腳上面, 不切掉
 
 
 def figures(who):
-    a = np.asarray(Image.open(SRC % who).convert('RGB')).astype(int)
+    a = np.asarray(Image.open(SRC % (who if who == 'warrior' else 'grim_' + who)).convert('RGB')).astype(int)
     fg = ~((a[..., 0] > 150) & (a[..., 2] > 150) & (a[..., 1] < 110) & (np.abs(a[..., 0] - a[..., 2]) < 90))
     h, w = a.shape[0] / 3, a.shape[1] / 4
     return a, fg, h, w

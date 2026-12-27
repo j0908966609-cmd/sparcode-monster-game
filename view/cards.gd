@@ -33,13 +33,17 @@ const STEP := {
 }
 
 var info := {}  # 這張卡要畫的內容, 見 pick_info / loot_info
+signal landed  # 抽獎動畫停下來了
+
 var choosable := true  # 開寶箱的卡只是給人看, 不能選
 
 
 func _init(card: Dictionary, can_choose := true) -> void:
 	info = card
 	choosable = can_choose
-	custom_minimum_size = Vector2(SIZE.x, min_height(info, SIZE.x))
+	var w: float = info.get("width", SIZE.x)
+	custom_minimum_size = Vector2(w, min_height(info, w))
+	set_process(false)
 	if not choosable:
 		disabled = true  # 手把找「第一顆能按的」時才會跳過卡片, 選到「收下」
 		add_theme_stylebox_override("disabled", UI.flat(Color("1d1826"), UI.LINE))
@@ -68,8 +72,8 @@ static func pick_info(s, id: String, key: String, book := {}) -> Dictionary:
 	else:
 		card.body = D.PASSIVES[id]
 		var change := passive_change(s, id)
-		if change != "":
-			card.notes.append([change, UI.INK])
+		if change != "":  # 「現在 → 選了之後」已經講了同一件事, 不重複寫
+			card.body = change
 	var kind := Resonance.tower_for(id)  # 共鳴 (實驗): 這把武器配哪種塔
 	if kind != "":
 		var levels := Resonance.tower_levels(s, id)
@@ -221,13 +225,18 @@ static func loot_info(line: String) -> Dictionary:
 
 # 內容要多高: 名稱下面那段字有幾行、底下有沒有共鳴或進化配對。沒有配對的卡不再留一大段空白
 static func min_height(card: Dictionary, w: float) -> float:
+	if card.has("width"):  # 多人的小卡
+		var h := SLIM_Y + lines_high(card.get("body", ""), w)
+		for note: Array in card.get("notes", []):
+			h += lines_high(note[0], w)
+		return maxf(SLIM, ceilf(h / 4.0) * 4.0 + 4.0)
 	var y := notes_top(card, w)
 	var notes: Array = card.get("notes", [])
 	if notes.is_empty():
 		return maxf(SHORT, y)
 	y += 24.0
 	for note: Array in notes:
-		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
+		y += UI.font().get_multiline_string_size(TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
 	return maxf(SHORT, ceilf(y / 4.0) * 4.0 + 12.0)
 
 
@@ -236,13 +245,129 @@ static func notes_top(card: Dictionary, w: float) -> float:
 	var body: String = card.get("body", "")
 	var h := 0.0
 	if body != "":
-		h = UI.font().get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3).y
+		h = UI.font().get_multiline_string_size(TranslationServer.translate(body), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3).y
 	return BODY_Y + h - 6.0
+
+
+# ---- 抽獎動畫: 圖示像轉盤一樣往下轉, 越轉越慢, 停在抽到的那一個 ----
+var reel: Control = null  # 正在轉的那一格 (停了就沒有)
+var reel_ids: Array = []
+var reel_t := 0.0
+var reel_stop := 0.0
+var flash := 0.0  # 剛停下來亮一下
+var calm := false  # 設定「減少閃光」: 不轉、不亮, 時間到直接出現
+
+
+func roll(ids: Array, secs: float, quiet := false) -> void:
+	reel_ids = ids + [info.icon]
+	reel_t = 0.0
+	reel_stop = secs
+	calm = quiet
+	var box := icon_box()
+	reel = Control.new()
+	reel.clip_contents = true
+	reel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reel.position = box.position
+	reel.size = box.size
+	reel.draw.connect(draw_reel)
+	add_child(reel)
+	set_process(true)
+
+
+func rolling() -> bool:
+	return reel != null
+
+
+func stop() -> void:
+	reel.queue_free()
+	reel = null
+	flash = 0.0 if calm else 1.0
+	landed.emit()
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if reel != null:
+		reel_t += minf(delta, 0.05)
+		if reel_t >= reel_stop:
+			stop()
+		else:
+			reel.queue_redraw()
+	elif flash > 0.0:
+		flash = maxf(0.0, flash - delta * 4.0)
+		queue_redraw()
+	else:
+		set_process(false)
+
+
+func icon_box() -> Rect2:
+	return Rect2(12, 12, 44, 44) if info.has("width") else Rect2(custom_minimum_size.x / 2 - 36, 52, 72, 72)
+
+
+func draw_reel() -> void:
+	var px := reel.size.x
+	if calm:
+		return
+	var u := 1.0 - reel_t / reel_stop
+	var at := (1.0 - u * u) * (reel_ids.size() - 1)
+	var k := int(at)
+	var y := roundf((at - k) * (px + 8.0) / 2.0) * 2.0
+	UI.icon(reel, reel_ids[k], Vector2(0, y), px, UI.LINE)
+	if k + 1 < reel_ids.size():
+		UI.icon(reel, reel_ids[k + 1], Vector2(0, y - px - 8.0), px, UI.LINE)
+
+
+# ---- 多人的小卡: 左邊圖示, 右邊名稱、新的還是升到幾級、按鍵, 下面說明 ----
+const SLIM := 100.0  # 最矮多高
+const SLIM_Y := 66.0  # 說明從哪裡開始
+
+
+static func lines_high(text: String, w: float) -> float:
+	return roundf(UI.font().get_multiline_string_size(TranslationServer.translate(text), HORIZONTAL_ALIGNMENT_LEFT, wrap_at(text, w), UI.SMALL, 2).y) + 2.0 if text != "" else 0.0
+
+
+# 一行多寬就換行: 放不下一行時兩行差不多長, 不會只掉一個字到下一行
+static func wrap_at(text: String, w: float) -> float:
+	var one := UI.wide(text, UI.SMALL)
+	return w - 24.0 if one <= w - 24.0 else minf(w - 24.0, one / 2.0 + 36.0)
+
+
+func draw_slim(lit: bool) -> void:
+	var w := size.x
+	var fresh: bool = info.get("new", false)
+	var key: String = info.key
+	var kw := maxf(28.0, UI.wide(key, UI.TEXT) + 12.0)
+	var cap := Rect2(w - 12.0 - kw, 12, kw, 28)
+	PIXEL.paint(get_canvas_item(), cap, UI.WELL, UI.BRIGHT if lit else UI.BRONZE)
+	UI.label(self, cap.position + Vector2(0, 21), key, UI.TEXT, UI.BRIGHT if lit else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, kw)
+	if rolling():
+		return
+	UI.icon(self, info.icon, Vector2(12, 12), 44, UI.GOLD if lit or fresh else UI.LINE)
+	var size_of := UI.TEXT if UI.wide(info.title, UI.TEXT) < cap.position.x - 72.0 else UI.SMALL  # 英文名字太長時用小字
+	UI.label(self, Vector2(66, 32), info.title, size_of, UI.GOLD if lit else UI.INK)
+	UI.label(self, Vector2(66, 54), info.tag, UI.SMALL, UI.BRIGHT if fresh else UI.DIM)
+	var y := SLIM_Y
+	for row: Array in [[info.body, UI.INK]] + info.notes:
+		if row[0] == "":
+			continue
+		draw_multiline_string(UI.font(), Vector2(12, y + 14.0), TranslationServer.translate(row[0]), HORIZONTAL_ALIGNMENT_LEFT, wrap_at(row[0], w), UI.SMALL, 2, row[1])
+		y += lines_high(row[0], w)
+
+
+func shine() -> void:  # 剛停下來: 亮一下就退掉
+	if flash > 0.0:
+		draw_rect(Rect2(Vector2(4, 4), size - Vector2(8, 8)), Color(UI.BRIGHT, 0.3 * flash))
 
 
 func _draw() -> void:
 	var w := size.x
 	var lit := choosable and (has_focus() or is_hovered())
+	if info.has("width"):
+		if lit:
+			draw_rect(Rect2(4, 4, w - 8, 4), UI.BRIGHT)
+		draw_slim(lit)
+		shine()
+		return
 	var accent: Color = UI.BRIGHT if info.get("gold", false) else UI.GOLD
 	var p := PIXEL.P
 	if info.get("gold", false):  # 進化: 整張卡偏金色
@@ -257,15 +382,18 @@ func _draw() -> void:
 		var box := Rect2(12, 12, maxf(30.0, UI.font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x + 14.0), 30)
 		PIXEL.paint(get_canvas_item(), box, UI.WELL, UI.BRIGHT if lit else UI.BRONZE)
 		UI.label(self, box.position + Vector2(0, 22), key, UI.TEXT, UI.BRIGHT if lit else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	if rolling():  # 還在轉: 只看得到按鍵和轉盤
+		return
+	shine()
 	var right := size.x - 12.0
 	var cost: Array = info.get("price", [])  # 車廂件: 右上角是木頭、石頭各要幾個
 	for i in range(cost.size() - 1, -1, -1):
 		if cost[i] > 0:
-			right -= Kit.draw_amount(self, ["木頭", "石頭"][i], cost[i], Vector2(right, 24), UI.BRIGHT, true) + 14.0
+			right -= Kit.draw_amount(self, ["木頭", "石頭"][i], cost[i], Vector2(right, 24), UI.BRIGHT, 1.0) + 14.0
 	var tag: String = info.get("tag", "")
 	if tag != "":
 		var fresh: bool = info.get("new", false) or info.get("gold", false)
-		var tw := UI.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0
+		var tw := UI.font().get_string_size(TranslationServer.translate(tag), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0
 		var chip := Rect2(w - 12 - tw, 12, tw, 30)
 		PIXEL.paint(get_canvas_item(), chip, Color("3a2c14") if fresh else UI.WELL, UI.BRIGHT if fresh else UI.LINE)
 		UI.label(self, chip.position + Vector2(0, 21), tag, UI.SMALL, UI.BRIGHT if fresh else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, tw)
@@ -289,4 +417,4 @@ func _draw() -> void:
 	var y := top + 24.0
 	for note: Array in notes:
 		draw_multiline_string(UI.font(), Vector2(16, y), TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2, note[1])
-		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
+		y += UI.font().get_multiline_string_size(TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0

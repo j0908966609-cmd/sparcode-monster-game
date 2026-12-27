@@ -15,18 +15,30 @@ const RULES := {
 	"bite": [0.4, 1, 1, 0.1], "warn": [1.1, 1, 2, 0.0], "hurt": [0.15, 1, 2, 0.05], "blast": [0.12, 2, 1, 0.08],
 	"boom": [0.12, 2, 1, 0.08], "crack": [0.1, 2, 1, 0.08], "chop": [0.1, 2, 1, 0.08], "rock": [0.1, 2, 1, 0.08], "store": [0.3, 1, 1, 0.0], "ring": [0.3, 1, 1, 0.0],
 	"move": [0.03, 2, 1, 0.0], "click": [0.03, 2, 2, 0.0], "deny": [0.1, 1, 2, 0.0], "buy": [0.05, 2, 2, 0.0],
-	"level": [0.2, 1, 2, 0.0], "pick": [0.05, 2, 2, 0.0], "reroll": [0.05, 1, 2, 0.0], "take": [0.05, 1, 2, 0.0],
+	"level": [0.2, 1, 2, 0.0], "pick": [0.05, 2, 2, 0.0], "reroll": [0.05, 1, 2, 0.0], "take": [0.05, 1, 2, 0.0], "reel": [0.03, 3, 2, 0.0],
 	"chest": [0.2, 1, 2, 0.0], "evolve": [0.3, 1, 2, 0.0], "alert": [0.4, 1, 2, 0.0], "rescue": [0.4, 1, 2, 0.0],
 	"elite": [0.5, 1, 2, 0.0], "elite_die": [0.2, 1, 2, 0.0], "boss": [1.0, 1, 2, 0.0], "boss_die": [1.0, 1, 2, 0.0],
 	"dusk": [1.0, 1, 2, 0.0], "dawn": [1.0, 1, 2, 0.0], "win": [1.0, 1, 2, 0.0], "lose": [1.0, 1, 2, 0.0],
 	"vent_warn": [0.5, 1, 1, 0.0], "vent_on": [0.5, 1, 1, 0.0], "link": [1.0, 1, 2, 0.0], "pause": [0.2, 1, 2, 0.0],
 	"down": [0.5, 1, 2, 0.0], "revive": [0.5, 1, 2, 0.0], "build": [0.1, 2, 2, 0.0], "upgrade": [0.1, 2, 2, 0.0],
+	# 絕招 (武器進化後、塔滿級後)。音檔比較長, 所以間隔拉開、一次只響一個, 才不會自己疊自己
+	"knife_ult": [0.3, 1, 0, 0.08], "axe_ult": [0.5, 1, 0, 0.08], "thunder_ult": [0.8, 1, 1, 0.05], "nova_ult": [0.6, 1, 1, 0.06],
+	"spear_ult": [0.4, 1, 1, 0.06], "zap_ult": [0.6, 1, 1, 0.06], "poison_ult": [0.8, 1, 1, 0.06], "frost_ult": [0.8, 1, 1, 0.05],
+	"boomerang_ult": [0.5, 1, 1, 0.06], "scythe_ult": [0.4, 1, 1, 0.06], "meteor_ult": [1.0, 1, 1, 0.05], "holy_ult": [0.8, 1, 1, 0.0],
+	"crossbow_ult": [0.4, 1, 1, 0.06], "hammer_ult": [0.8, 2, 1, 0.05], "wind_ult": [1.0, 1, 1, 0.05],
+	"t_arrow_ult": [0.2, 2, 0, 0.08], "t_cannon_ult": [0.4, 2, 1, 0.06], "t_frost_ult": [0.3, 1, 0, 0.06],
+	"t_zap_ult": [0.4, 1, 0, 0.06], "t_poison_ult": [0.5, 1, 0, 0.06], "t_mend_ult": [1.0, 1, 0, 0.0],
 }
 
 
 # 個別聲音的音量調整 (dB, 加在喇叭原本的音量上)。沒列的是 0
 const GAIN := {
-	"thunder": -7.0,  # 落雷: 12/11 試玩覺得太大聲 (大約變成原本的 45%)
+	"thunder": -8.0,  # 落雷: 12/11 試玩覺得太大聲
+	# 12/27 整理: 越常響的越小聲, 絕招比一般招大一點。新生成的音檔已經照這個調好, 這裡只補舊音檔
+	"knife": 1.0, "nova": -2.0, "spear": 2.0, "zap": -3.0, "frost": -3.0, "scythe": -3.0, "meteor": -7.0, "holy": -4.0, "wind": -3.0,
+	"t_arrow": -4.0, "t_cannon": -8.0, "t_frost": -2.0, "t_zap": -3.0, "t_poison": -3.0, "t_mend": -2.0,
+	"kill": -5.0, "blast": -3.0, "splat": -4.0, "bite": -3.0, "shock": -2.0,
+	"build": 4.0, "reroll": 6.0, "ring": 4.0,
 }
 
 
@@ -128,7 +140,7 @@ static func build(layers: Array) -> AudioStreamWAV:
 
 # 每個聲音優先用 assets/sfx/<名字>.wav (ElevenLabs 生成, 已裁掉開頭的空白、調好音量)。音檔讀不到時退回 defs() 的合成音。
 const DIR := "res://assets/sfx/"
-const SYNTH_ONLY := ["boom", "hit_shell", "hit_big"]  # 沒有音檔, 用程式合成的 (boom 沒有用到)
+const SYNTH_ONLY := ["boom", "hit_shell", "hit_big", "reel"]  # 沒有音檔, 用程式合成的 (boom 沒有用到)
 
 
 static func file(id: String) -> String:
@@ -143,7 +155,18 @@ static func all() -> Dictionary:
 	return out
 
 
+# 有絕招版本的聲音: 武器 15 種、塔 6 種。絕招叫「名字_ult」
+const ULT := ["knife", "axe", "thunder", "nova", "spear", "zap", "poison", "frost", "boomerang", "scythe", "meteor", "holy", "crossbow", "hammer", "wind", "t_arrow", "t_cannon", "t_frost", "t_zap", "t_poison", "t_mend"]
+
+
 static func defs() -> Dictionary:
+	var out := base_defs()
+	for id: String in ULT:  # 絕招的合成備援: 一般招再加一層低沉的尾音 (平常用音檔, 聽不到這個)
+		out[id + "_ult"] = out[id] + [[0, 0.5, "sine", 90, 34, 0.2]]
+	return out
+
+
+static func base_defs() -> Dictionary:
 	return {
 		# ---- 一直在響的: 短、小聲 ----
 		"hit": [[0, 0.04, "noise", 3200, 1500, 0.2]],
@@ -210,6 +233,7 @@ static func defs() -> Dictionary:
 		"level": seq(0.0, [523.0, 659.0, 784.0, 1047.0], 0.07, "square", 0.17, 1.3) + seq(0.0, [523.0, 659.0, 784.0, 1047.0], 0.07, "sine", 0.1, 2.0),
 		"pick": seq(0.0, [660.0, 880.0], 0.05, "tri", 0.24, 1.6),
 		"reroll": [[0, 0.03, "noise", 3000, 3000, 0.14], [0.05, 0.03, "noise", 3600, 3600, 0.14], [0.1, 0.04, "noise", 4200, 4200, 0.14]],
+		"reel": [[0, 0.04, "square", 988, 988, 0.09], [0.01, 0.12, "sine", 1319, 1319, 0.12]],  # 升級的轉盤停下來一格
 		"take": seq(0.0, [880.0, 1175.0], 0.07, "sine", 0.2, 1.6),
 		"move": [[0, 0.025, "sine", 1200, 1200, 0.1]],
 		"click": [[0, 0.05, "tri", 700, 900, 0.2]],

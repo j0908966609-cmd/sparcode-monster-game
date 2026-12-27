@@ -169,13 +169,21 @@ func leave_town(hero: String, level: String, map: String, players: int) -> void:
 	check(s.hero_kind == hero and s.difficulty == level and s.map == map and s.party() == players, "照城門選的出城: %s %s %s %d 人 (實際 %s %s %s %d 人)" % [hero, level, map, players, s.hero_kind, s.difficulty, s.map, s.party()])
 
 
-# 升級和開箱畫面跳出來就照機器人的選法按掉; 多人的升級小框也選
+# 升級畫面的抽獎動畫直接跑完, 剛出現的那一下鎖也解開
+func settle() -> void:
+	g.menu_lock = 0
+	for p in g.sim.party():
+		g.offer_at[p] = 1
+		if page() == "levelup":
+			g.main_menu.draft.stop(p)
+
+
+# 升級和開箱畫面跳出來就照機器人的選法按掉; 多人每個人都選
 func answer_menus(bots: Array) -> void:
 	var s: Sim = g.sim
 	if page() == "levelup":
-		g.menu_lock = 0
-		g.choose(bots[0].choose(s))
-	elif page() == "loot":
+		settle()
+	if page() == "loot":
 		g.menu_lock = 0
 		g.take_loot()
 	elif page() == "parts":
@@ -186,7 +194,7 @@ func answer_menus(bots: Array) -> void:
 			s.swap(p)
 			var i: int = bots[p].choose(s)
 			s.swap(p)
-			g.offer_at[p] = 1
+			settle()
 			g.choose_for(p, i)
 
 
@@ -431,8 +439,8 @@ func light_checks() -> void:
 		await frames(3)
 		var sheets: Dictionary = load("res://view/sprites.gd").textures
 		var shy := func(sheet: String) -> bool:
-			return g.stage.batches[sheets[sheet]].lit.material_override.get_shader_parameter("shy") == g.stage.SHY
-		var others: Array = sheets.keys().filter(func(id: String) -> bool: return g.stage.batches.has(sheets[id]) and not id.begins_with("v2_enemy") and not id.begins_with("v2_boss"))
+			return g.stage.seats[sheets[sheet]].batch.lit.material_override.get_shader_parameter("shy") == g.stage.SHY
+		var others: Array = sheets.keys().filter(func(id: String) -> bool: return g.stage.seats.has(sheets[id]) and not id.begins_with("v2_enemy") and not id.begins_with("v2_boss"))
 		check(shy.call(load("res://view/sprites.gd").ENEMIES["爬行者"].sheet) and not others.is_empty() and not others.any(shy), "2.5D 的夜晚: 火光外只剩剪影的只有怪 (別的 %d 種照舊)" % others.size())
 		s.enemies.erase(bug)
 	if g.stage != null and g.stage.awake:  # 2.5D 開著 (有畫面時才會): 燈在 view/stage.gd
@@ -591,9 +599,9 @@ func edge_state_tests() -> void:
 	await key(KEY_1)
 	await key(KEY_1)
 	check(s.loot.is_empty() and shown.size() == 3 and s.picks == shown, "單人升級和開箱同時: 收下後馬上再按 1 不會選走升級卡 (選項 %s → %s)" % [shown, s.picks])
-	await wait_for(func() -> bool: return Time.get_ticks_msec() >= g.offer_at[0] + g.PICK_LOCK)
+	await wait_for(func() -> bool: return page() == "levelup" and Time.get_ticks_msec() >= maxi(g.menu_lock, g.offer_at[0] + g.PICK_LOCK) and not g.main_menu.draft.rolling(0))
 	await key(KEY_1)
-	check(s.picks.is_empty(), "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
+	check(s.picks.is_empty() and page() == "play", "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
 	g.pause_run()
 	g.quit_run()
 	await frames(3)
@@ -653,11 +661,13 @@ func parts_checks() -> void:
 		await key(KEY_1)
 		check(s.parts.is_empty() and page() == "parts", "%d 人: 裝不起的按了沒有用" % players)
 		await key(KEY_2)
-		await key(KEY_2)
+		await wait_for(func() -> bool: return page() == "route")
+		check(not g.Camp.seated() or s.hero.distance_to(g.Camp.fire) < 120.0, "%d 人: 扎營時大家坐在營火旁" % players)
 		check(s.parts == ["藥草箱"] and s.wood == 1 and page() == "route" and s.node == 0, "%d 人: 裝好接著選路, 連按不會連路也選走 (%s, 在 %s)" % [players, s.parts, page()])
 		g.menu_lock = 0
 		await key(KEY_1)
 		await key(KEY_1)
+		await wait_for(func() -> bool: return s.node > 0)
 		check(page() == "play" and s.node > 0 and s.towers.is_empty(), "%d 人: 選完路回到戰鬥, 沒有多蓋一座塔" % players)
 		s.dusk()
 		s.dawn()
@@ -698,7 +708,12 @@ func flow_tests() -> void:
 	await frames(2)
 	await key(KEY_4)
 	check(s.paused() and s.towers.is_empty() and s.stored == 500, "單人升級選項等著選 (遊戲暫停) 時按 4 不會蓋塔 (塔 %d 座, 養分 %d)" % [s.towers.size(), s.stored])
-	g.offer_at[0] = 1  # 選項剛出現的一瞬間不收按鍵, 測試不等
+	check(page() == "levelup" and g.main_menu.draft.rolling(0), "升級跳出整頁三選一, 先跑抽獎動畫")
+	g.menu_lock = 0
+	g.offer_at[0] = 1
+	await key(KEY_1)
+	check(s.picks.size() == 3 and not g.main_menu.draft.rolling(0), "動畫還在跑就按 1: 先停下來給看, 不會選走")
+	settle()
 	await key(KEY_1)
 	check(s.picks.is_empty() and s.passives.has("力量") and s.towers.is_empty(), "選項在等時按 1 是選升級, 不是蓋塔 (選項 %s, 塔 %d 座)" % [s.picks, s.towers.size()])
 	g.picked_at[0] = Time.get_ticks_msec()
@@ -727,7 +742,7 @@ func flow_tests() -> void:
 	await frames(30)
 	check(s.paused() and g.tips.showing == "移動" and is_equal_approx(g.tips.left, 5.0), "單人選升級 (遊戲暫停) 時新手提示不倒數 (剩 %.2f 秒)" % g.tips.left)
 	check(not g.last_played.has("warn"), "單人選升級 (遊戲暫停) 時心跳聲不響, 和按暫停一樣")
-	g.offer_at[0] = 1
+	settle()
 	await key(KEY_2)
 	await frames(10)
 	check(s.picks.is_empty() and g.tips.left < 5.0, "選完繼續玩, 提示接著倒數 (剩 %.2f 秒)" % g.tips.left)
@@ -806,7 +821,7 @@ func hub_hit_point(id: String) -> Vector2:
 
 
 func hub_select_with_keys(id: String) -> void:
-	for i in D.TOWN_HUB_LAYOUT.size():
+	for i in D.TOWN_HUB_LAYOUT.size() + 1:  # 沒有預設選取: 第一下只是亮起上次那棟
 		if g.town.near() == id:
 			return
 		await key(KEY_RIGHT)
@@ -948,6 +963,19 @@ func misbuy_tests() -> void:
 	await key(KEY_DOWN)
 	check(g.get_viewport().gui_get_focus_owner() != held, "鐵匠鋪: 焦點在不能按的按鈕上, 照樣可以往下移")
 	await key(KEY_ESCAPE)
+	# 買不起的寫還差多少; 買得起、買過的不寫
+	var lacks := func(where: Node) -> Array: return where.find_children("*", "HBoxContainer", true, false).map(func(l: Control) -> String: return l.tooltip_text).filter(func(t: String) -> bool: return t.begins_with("還差"))
+	var first: String = D.UNLOCKS.keys()[0]
+	g.progress = Meta.clean({"bones": 0, "unlocked": [first]})
+	g.progress.bones = Meta.unlock_cost(g.progress, D.UNLOCKS.keys()[1]) - 7
+	await open_page("smith")
+	var told: Array = lacks.call(g.main_menu.pages.smith)
+	check(told.has("還差 7 獸骨") and told.size() == D.UNLOCKS.keys().filter(func(w: String) -> bool: return w != first and Meta.unlock_cost(g.progress, w) > g.progress.bones).size(), "鐵匠鋪: 買不起的每一排都寫還差多少獸骨, 已解鎖的不寫 %s" % [told])
+	g.progress = Meta.clean({"bones": 0, "lv": {"重抽": D.META["重抽"].max}})
+	g.progress.bones = Meta.cost(g.progress, "利爪") - 2
+	await open_page("shop")
+	told = lacks.call(g.main_menu.pages.shop)
+	check(told.has("還差 2 獸骨") and told.size() == D.META.keys().filter(func(id: String) -> bool: return id != "重抽" and Meta.cost(g.progress, id) > g.progress.bones).size(), "酒館: 買不起的每一排都寫還差多少獸骨, 滿級的不寫 %s" % [told])
 	# 酒館: 買到滿級之後再按
 	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
 	await open_page("shop")
@@ -974,6 +1002,8 @@ func misbuy_tests() -> void:
 	check(g.town.level("伐木場") == 0 and g.progress.wood == 999, "王城: 面板開著時按上或 W 不會直接建造 (Lv%d, 木頭 %d)" % [g.town.level("伐木場"), g.progress.wood])
 	await key(KEY_ESCAPE)
 	check(page() == "town" and g.town.panel_id == "", "王城: 面板開著時 Esc 先關面板, 不是開選單 (在 %s, 面板 %s)" % [page(), g.town.panel_id])
+	check(g.town.shown() == "", "王城: 關掉面板後沒有選取")
+	await hub_select_with_keys("伐木場")
 	await key(KEY_ENTER)
 	await key(KEY_ENTER)
 	check(g.town.level("伐木場") == 1, "王城: 開面板後再按 Enter 照常建造")
@@ -1039,6 +1069,40 @@ func town_tests() -> void:
 		await hub_click(transparent)
 		check(page() == "town" and town.selected_id == before, "王城一覽: 點透明角落不開選單也不改選取")
 
+	# 沒有預設選取: 滑鼠指到哪棟就亮哪棟, 移開就沒有; 走出屋子也不會跳回城門
+	town.open()
+	check(town.shown() == "" and not town.selection_label.visible, "王城一覽: 一進來沒有選任何建築")
+	var move := InputEventMouseMotion.new()
+	move.position = hub_hit_point("鐵匠鋪")
+	move.global_position = move.position
+	move.relative = Vector2(4, 0)
+	root.push_input(move, true)
+	await frames(1)
+	check(town.shown() == "鐵匠鋪" and town.selection_label.visible, "王城一覽: 滑鼠指到哪棟就亮哪棟")
+	await hub_click(move.position)
+	await key(KEY_ESCAPE)
+	check(page() == "town" and town.shown() == "", "王城一覽: 走出屋子後沒有選取 (在 %s)" % town.shown())
+	await key(KEY_ENTER)
+	check(page() == "town" and town.shown() == "鐵匠鋪", "王城一覽: 沒選就按確定, 先亮上次那棟, 不直接進去")
+	move = move.duplicate()
+	move.position = Vector2(root.get_visible_rect().size.x * 0.5, 4)  # 天空
+	move.global_position = move.position
+	root.push_input(move, true)
+	await frames(1)
+	check(town.shown() == "", "王城一覽: 滑鼠移到空的地方就沒有選取")
+	# 換語言來回一次, 標題的框要縮回原本的長度
+	var short: float = town.title.size.x
+	g.settings.english = true
+	g.apply_settings()
+	await frames(3)
+	var long: float = town.title.size.x
+	var ui = load("res://view/ui.gd")
+	check(ui.wide("王城", 24) == ui.font().get_string_size("Royal City", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, "提示框照翻譯後的字量寬度, 英文不會超出框")
+	g.settings.english = false
+	g.apply_settings()
+	await frames(3)
+	check(long > short and town.title.size.x == short, "王城一覽: 切回中文後標題的框縮回來 (%d → %d → %d)" % [short, long, town.title.size.x])
+
 	await hub_select_with_keys("城門")
 	var gate_id: String = town.selected_id
 	await key(KEY_RIGHT)
@@ -1048,6 +1112,7 @@ func town_tests() -> void:
 	await key(KEY_ENTER)
 	check(page() == "gate", "王城一覽: Enter 開選中的城門")
 	await key(KEY_ESCAPE)
+	await hub_select_with_keys("城門")
 	await hub_pad(JOY_BUTTON_DPAD_RIGHT)
 	check(town.selected_id != gate_id, "王城一覽: 手把方向鍵換選取")
 	await hub_pad(JOY_BUTTON_DPAD_LEFT)
@@ -1055,6 +1120,7 @@ func town_tests() -> void:
 	await hub_pad(JOY_BUTTON_A)
 	check(page() == "gate", "王城一覽: 手把 A 直接開城門，沒有只移動焦點")
 	await key(KEY_ESCAPE)
+	await hub_select_with_keys("城門")
 	var axis := InputEventJoypadMotion.new()
 	axis.device = 0
 	axis.axis = JOY_AXIS_LEFT_X
@@ -1256,6 +1322,8 @@ func run() -> void:
 	await reboot()
 	check(g.pad_keys.箭塔 == JOY_BUTTON_RIGHT_SHOULDER and g.pad_keys.修補塔 == JOY_BUTTON_A, "重開遊戲手把的蓋塔鈕還在 %s" % [g.pad_keys])
 	g.pad_keys = g.Pad.DEFAULT_KEYS.duplicate()
+	check(g.progress.clock >= before.clock and g.progress.clock < before.clock + 0.2, "重開遊戲王城的時間接著走 %s %s" % [before.clock, g.progress.clock])
+	before.clock = g.progress.clock  # 開著王城時會一直走
 	check(g.progress == before, "重開遊戲進度還在\n  之前 %s\n  之後 %s" % [before, g.progress])
 	check(g.settings.sfx == 55 and g.settings.sprites and g.settings.shake == 0 and not g.settings.numbers, "重開遊戲設定還在 %s" % [g.settings])
 	g.settings.shake = 100
@@ -1314,6 +1382,22 @@ func run() -> void:
 	g.quit_run()
 	no_errors("每種英雄、地圖、難度各一段")
 
+	# ---- 開場 (D-071 提議中): 按一下翻一頁, 翻完關掉; Esc 直接關掉; 別的存檔路徑不會自己跳出來 ----
+	check(g.get_children().all(func(n: Node) -> bool: return n.get_script() != g.Opening), "開場: 測試的存檔不會自動播")
+	for skip: bool in [false, true]:
+		var show = g.Opening.new()
+		g.add_child(show)
+		await frames(2)
+		if skip:
+			await key(KEY_ESCAPE)
+		else:
+			for i in g.Opening.PAGES.size():
+				check(is_instance_valid(show) and show.page == i, "開場: 第 %d 頁" % (i + 1))
+				await key(KEY_SPACE)
+		await frames(2)
+		check(not is_instance_valid(show), "開場: %s以後會關掉" % ("按 Esc" if skip else "翻完"))
+	no_errors("開場")
+
 	# ---- 5. 頭目局: 三隻頭目都會出現、沒打倒天不會亮、打倒後過關 ----
 	g.settings.sprites = true
 	for i in D.BOSSES.size():
@@ -1361,15 +1445,27 @@ func run() -> void:
 		var offered := 0
 		for p in s.party():
 			offered += int(not s.offer(p).is_empty())
-		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
+		check(offered == players and s.paused() and page() == "levelup", "%d 人: 每個人都有升級選項, 大家一起停下來選 (%d 人有)" % [players, offered])
 		await frames(2)
-		var boxes: Array = load("res://view/hud.gd").offer_boxes
+		var draft: Control = g.main_menu.draft
 		var screen_box := Rect2(Vector2.ZERO, g.hud.size)
+		var boxes: Array = []
+		for p in players:
+			for c: Control in draft.cards[p]:
+				boxes.append(c.get_global_rect())
 		var overlap := 0
 		for i in boxes.size():
 			for j in range(i + 1, boxes.size()):
 				overlap += int(boxes[i].intersects(boxes[j]))
-		check(boxes.size() == players and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人站在一起同時升級: 每人的小框都在畫面裡、互相不疊 (%d 個框, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
+		check(boxes.size() == players * 3 and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人同時升級: 每人三張卡都在畫面裡、互相不疊 (%d 張, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
+		for p in players:  # 3P、4P 沒接手把: 1P 自己選好以後再按就是幫他們選, 不會一直卡住
+			for tries in 9:
+				if s.offer(p).is_empty():
+					break
+				settle()
+				g.choose_for(p if p < 2 else 0, 0)
+			check(s.offer(p).is_empty() and s.choosing() == (p < players - 1), "%d 人: %dP 選得掉%s" % [players, p + 1, ", 由 1P 代選" if p >= 2 else ""])
+		check(page() == "play" and not s.paused(), "%d 人: 全部選完就繼續玩 (在 %s)" % [players, page()])
 		await split_checks(players)
 		if players == 2:
 			await sound_checks()

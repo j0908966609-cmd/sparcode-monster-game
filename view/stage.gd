@@ -92,7 +92,7 @@ void fragment() {
 const GLOW_LIGHT := """
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {  // 月光
-		float s = floor(clamp(dot(face, vec3(0.33, 0.74, 0.58)) * 0.7 + 0.3, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
+		float s = floor(clamp(dot(face, vec3(0.33, 0.74, 0.58)) * 0.7 + 0.3, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0 * LIGHT_COLOR.g / PI;
 		DIFFUSE_LIGHT += keep(base + vec3(0.145, 0.21, 0.31) * s * (1.0 - shy));
 	} else {
 		float q = pow(max(1.0 - sqrt(clamp(ATTENUATION, 0.0, 1.0)), 0.0), 0.25);  // 燈的衰減是 (1 - q^4)^2 (下面 omni_attenuation = 0), 倒推回離燈多遠; 被擋住 = 最遠
@@ -107,11 +107,11 @@ void fragment() { ALBEDO = vec3(1.0); face = vec3(0.0, 1.0, 0.0); wrap = 0.62; b
 # 平的圖當成有厚度的東西照: 靠近輪廓的地方往外彎 (近的看小彎, 遠的看大彎, 整棵樹冠像一顆球), 圖上亮的地方凸、暗的地方凹 (一叢一叢的葉子、石頭的稜角)
 const RELIEF := """
 uniform sampler2D tex : source_color, filter_nearest;
-varying flat vec4 cut;
+varying flat vec4 cut;  // 圖的哪一塊。取樣點常常剛好在兩格像素的交界: 固定往右下偏一點點, 才不會這一格取左邊、下一格取右邊
 varying flat float self;
 varying flat float lean;
-// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
-vec2 sway(vec2 uv) { return uv - vec2(floor(lean * (1.0 - uv.y) + 0.5) / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
+// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一次推 2 (畫面上一格)
+vec2 sway(vec2 uv) { return uv - vec2(floor((lean * (1.0 - uv.y) + 1.0) / 2.0) * 2.0 / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
 float solid_at(vec2 uv) {
 	return uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ? 0.0 : step(0.5, texture(tex, cut.xy + uv * cut.zw).a);
 }
@@ -140,7 +140,7 @@ vec3 gem_at(vec2 uv) {
 	return on && t.a > 0.5 ? c : vec3(0.0);
 }
 void vertex() {
-	cut = INSTANCE_CUSTOM;
+	cut = INSTANCE_CUSTOM + vec4(0.03 / vec2(textureSize(tex, 0)), 0.0, 0.0);
 	self = 1.0 - COLOR.a;
 	lean = COLOR.r;
 	at = VERTEX;
@@ -179,7 +179,7 @@ varying vec3 face;
 uniform float soft = 0.0;  // 英雄的陰影淡一點: 走進樹影裡也找得到自己
 """ + RELIEF + """
 void vertex() {
-	cut = INSTANCE_CUSTOM;
+	cut = INSTANCE_CUSTOM + vec4(0.03 / vec2(textureSize(tex, 0)), 0.0, 0.0);
 	self = 1.0 - COLOR.a;
 	lean = COLOR.r;
 	VERTEX += vec3(0.0, 0.11, 0.11);
@@ -219,9 +219,9 @@ uniform sampler2D tex : source_color, filter_nearest;
 uniform float windy = 1.0;  // 水裡的倒影 = 0: 不跟著風動 (凱昀 12/15: 水面不要一直動)
 varying flat vec4 cut;
 varying flat float lean;
-// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一排一排推整數格
-vec2 sway(vec2 uv) { return uv - vec2(floor(lean * (1.0 - uv.y) + 0.5) / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
-void vertex() { cut = INSTANCE_CUSTOM; lean = COLOR.r * windy; }
+// 風吹樹 (view/draw.gd 的 wind): 越高的地方往旁邊推越多, 一次推 2 (畫面上一格)
+vec2 sway(vec2 uv) { return uv - vec2(floor((lean * (1.0 - uv.y) + 1.0) / 2.0) * 2.0 / (float(textureSize(tex, 0).x) * abs(cut.z)), 0.0); }
+void vertex() { cut = INSTANCE_CUSTOM + vec4(0.03 / vec2(textureSize(tex, 0)), 0.0, 0.0); lean = COLOR.r * windy; }
 void fragment() {
 	vec2 uv = sway(UV);
 	vec4 c = texture(tex, cut.xy + uv * cut.zw);
@@ -322,6 +322,8 @@ class Eye:
 	var low := Camera3D.new()
 	var lit := SubViewport.new()  # 夜裡每一格照到什麼顏色的光 (3D)
 	var lens := Camera3D.new()
+	var sheet := Sprites.crisp(ink.get_texture())  # 貼到畫面上用的: 一格一格, 邊不要糊
+	var pond := Sprites.crisp(pool.get_texture())
 	var paper := RID()  # pool 的畫布
 	var waters := {}  # 圖 -> [畫布上的一項, 材質]
 	var wet := false  # 這一幀有沒有水
@@ -457,6 +459,13 @@ class Batch:
 	var fresh := true
 
 
+# 一張圖放在哪一批、在那一批的圖上從哪裡開始
+class Seat:
+	var batch: Batch
+	var at := Vector2.ZERO
+	var size: Vector2  # 那一批的圖多大
+
+
 var frame := Rect2()  # 板子的範圍框 (3D 的 x、z)
 var world := World3D.new()
 var under := World3D.new()  # 水裡的世界: 同樣的板子和戰車, 沒有光, 只給倒影看
@@ -478,7 +487,8 @@ var glow_floor := ShaderMaterial.new()
 var glow_board := Shader.new()
 var day_board := Shader.new()
 var plain: ImageTexture  # 一塊白的 (血條)
-var batches := {}  # 圖 -> Batch
+var batches := {}  # [圖, 規則] -> Batch
+var seats := {}  # 圖 -> Seat
 var quad := QuadMesh.new()
 var board := Shader.new()
 var awake := true
@@ -655,6 +665,52 @@ static func blank(img: Dictionary) -> int:
 # back: 樹冠的後半 (和正面那片垂直, 從中間往後伸), 只投影子: 樹是圓的, 光從旁邊照過來時影子才不會變成一條線
 func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, person := false, bright := false, back := false, lean := 0.0) -> void:
 	var key: Variant = [tex, person, bright, back] if person or bright or back else tex  # 英雄、會發光的東西各自一批: 投影子的規則不一樣
+	var seat: Seat = seats.get(key)
+	if seat == null:
+		seat = sit(tex, person, bright, back)
+		seats[key] = seat
+	var b := seat.batch
+	var o := b.n * 20
+	if b.data.size() < o + 20:
+		b.data.resize(o + 320)
+		for i in range(o, o + 320, 20):  # 每片板子都一樣的幾格只填一次 (其他沒寫到的是 0)
+			b.data[i + 2] = 1.0 if back else 0.0
+			b.data[i + 10] = 0.0 if back else 1.0
+			b.data[i + 13] = 1.0
+			b.data[i + 14] = 1.0
+			b.data[i + 15] = 0.0 if bright else 1.0
+	var d := b.data
+	var size := seat.size
+	var from := src.position + seat.at
+	var w := rect.size.x
+	d[o] = w / U
+	d[o + 3] = (rect.position.x + w / 2.0) / U
+	d[o + 5] = rect.size.y * K / U
+	d[o + 7] = up * K / U
+	d[o + 11] = (rect.end.y + up) * K / U
+	d[o + 12] = lean
+	if back:
+		d[o] = 0.0
+		d[o + 8] = -w / 2.0 / U
+		d[o + 11] -= w / 4.0 / U
+	d[o + 16] = (from.x + src.size.x if flip else from.x) / size.x
+	d[o + 17] = from.y / size.y
+	d[o + 18] = (-src.size.x if flip else src.size.x) / size.x
+	d[o + 19] = src.size.y / size.y
+	b.n += 1
+
+
+# 這張圖坐哪一批: 在大圖 (Sprites.atlas) 上、規則又一樣的坐同一批, 一次畫完
+func sit(tex: Texture2D, person: bool, bright: bool, back: bool) -> Seat:
+	var sheet := str(Sprites.textures.find_key(tex))
+	var foe := sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss")
+	var sacs := sheet in ["v2_enemy_bomber", "v2_boss_broodmother", "v2_boss_broodmother_birth"]
+	var seat := Seat.new()
+	if Sprites.spots.has(tex):
+		seat.at = Sprites.spots[tex]
+		tex = Sprites.atlas
+	seat.size = tex.get_size()
+	var key := [tex, person, bright, back, foe, sacs]
 	var b: Batch = batches.get(key)
 	if b == null:
 		b = Batch.new()
@@ -681,11 +737,10 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 			b.lit.material_override.set_shader_parameter("top", 1.0)
 		if person:
 			b.lit.material_override.set_shader_parameter("lift", 0.22)
-		var sheet := str(Sprites.textures.find_key(tex))
-		if sheet.begins_with("v2_enemy") or sheet.begins_with("v2_boss"):
+		if foe:
 			b.lit.material_override.set_shader_parameter("gem", 1.3)
 			b.lit.material_override.set_shader_parameter("shy", SHY)
-			b.lit.material_override.set_shader_parameter("sacs", sheet in ["v2_enemy_bomber", "v2_boss_broodmother"])
+			b.lit.material_override.set_shader_parameter("sacs", sacs)
 		b.lit.material_override.set_shader_parameter("list", light_list)
 		b.lit.layers = LIT
 		b.lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -709,40 +764,8 @@ func cast(tex: Texture2D, src: Rect2, rect: Rect2, flip := false, up := 0.0, per
 		sun.get_parent().add_child(b.node)
 		below.add_child(b.twin)
 		batches[key] = b
-	if b.data.size() < (b.n + 1) * 20:
-		b.data.resize((b.n + 16) * 20)
-	var o := b.n * 20
-	var d := b.data
-	var size := tex.get_size()
-	var w := rect.size.x
-	d[o] = w / U
-	d[o + 1] = 0.0
-	d[o + 2] = 0.0
-	d[o + 3] = (rect.position.x + w / 2.0) / U
-	d[o + 4] = 0.0
-	d[o + 5] = rect.size.y * K / U
-	d[o + 6] = 0.0
-	d[o + 7] = up * K / U
-	d[o + 8] = 0.0
-	d[o + 9] = 0.0
-	d[o + 10] = 1.0
-	d[o + 11] = (rect.end.y + up) * K / U
-	d[o + 12] = lean
-	d[o + 13] = 1.0
-	d[o + 14] = 1.0
-	d[o + 15] = 0.0 if bright else 1.0
-	if back:
-		d[o] = 0.0
-		d[o + 3] = (rect.position.x + w / 2.0) / U
-		d[o + 8] = -w / 2.0 / U
-		d[o + 10] = 0.0
-		d[o + 2] = 1.0
-		d[o + 11] -= w / 4.0 / U
-	d[o + 16] = (src.end.x if flip else src.position.x) / size.x
-	d[o + 17] = src.position.y / size.y
-	d[o + 18] = (-src.size.x if flip else src.size.x) / size.x
-	d[o + 19] = src.size.y / size.y
-	b.n += 1
+	seat.batch = b
+	return seat
 
 
 # 夜裡的一盞燈。at: 腳底在哪; up: 火離地多高; far: 照多遠 (世界單位); solid: 會不會投影子 (最多 LAMPS 盞); deck: 在車上, 照不到地面; flame_up: 水裡的反光照這個高度
@@ -786,7 +809,7 @@ func sheen(at: Vector2, wide: float, color: Color, tall := 0.0) -> void:
 	sheen_n += 1
 
 
-func finish(dark: float, day: float, sunny := 1.0) -> void:  # sunny: 下雨時影子變淡
+func finish(dark: float, day: float, sunny := 1.0, night := [0.5, 1.0]) -> void:  # sunny: 下雨時影子變淡; night: [月亮走到哪, 月光多亮] (view/sky.gd)
 	sheens.visible = sheen_n > 0
 	if sheen_n > 0:
 		sheens.multimesh.buffer = sheen_data
@@ -816,12 +839,15 @@ func finish(dark: float, day: float, sunny := 1.0) -> void:  # sunny: 下雨時�
 			b.twin.custom_aabb = b.node.custom_aabb
 			b.lit.custom_aabb = b.node.custom_aabb
 			b.day.custom_aabb = b.node.custom_aabb
-	# 太陽從左前方照, 一天裡慢慢移: 早上影子長、偏右, 中午短, 傍晚又長。月亮不動。
+	# 太陽從左前方照, 一天裡慢慢移: 早上影子長、偏右, 中午短, 傍晚又長。月亮也一樣, 從右邊慢慢移到左邊。
 	# 天黑、天亮時兩個各自淡入淡出, 不是同一個燈轉過去 (影子會掃過整片地)
 	# 一小段一小段移: 每幀都轉一點點的話, 影子的邊整天在閃
 	var at := snappedf(day, 0.01)
 	sun.rotation_degrees = Vector3(-lerpf(36.0, 52.0, sin(at * PI)) + 12.0 * smoothstep(0.8, 1.0, at), lerpf(-58.0, -22.0, at), 0.0)  # 太陽快下山時影子拉得更長
 	sun.shadow_enabled = dark < 1.0
+	var late := snappedf(night[0], 0.02)
+	moon.rotation_degrees = Vector3(-lerpf(40.0, 52.0, sin(late * PI)), lerpf(46.0, 12.0, late), 0.0)
+	moon.light_energy = night[1]
 	moon.visible = dark > 0.0 or warm > 0
 	var spots := PackedVector4Array()
 	var hues := PackedVector4Array([Vector4.ZERO])
@@ -882,7 +908,7 @@ func fill(g: CanvasItem, view: Rect2) -> void:
 		if e.box.has_area() and view.has_point(e.box.get_center()):
 			e.fill()
 			if e.wet:
-				g.draw_texture_rect(e.pool.get_texture(), e.box, false)
+				g.draw_texture_rect(e.pond, e.box, false)
 
 
 # 把影子 (coat: 樹、怪、人身上的明暗) 疊到畫面上。兩個鏡頭重疊的地方只疊一次
@@ -893,7 +919,7 @@ func paint(g: CanvasItem, coat := false) -> void:
 		var b := eyes[i].box
 		if b.has_area():
 			for r in [b] if i == 0 else minus(b, eyes[0].box):
-				g.draw_texture_rect_region(eyes[i].ink.get_texture(), r, Rect2((r.position - b.position + Vector2(0, b.size.y if coat else 0.0)) / PX, r.size / PX))
+				g.draw_texture_rect_region(eyes[i].sheet, r, Rect2((r.position - b.position + Vector2(0, b.size.y if coat else 0.0)) / PX, r.size / PX))
 
 
 # 方框 a 扣掉方框 b 剩下的幾塊

@@ -1,0 +1,80 @@
+{
+  "id": "hero_warlock_gather",
+  "actual_prompt": "Character sprite of a gaunt warlock in a dark violet robe, the same character as the reference image, facing right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Create twelve sequential poses in the two-row grid below. Columns 1 to 6: chopping a tree with a woodcutter's axe held in both hands: 1 axe raised behind the head, 2 swinging forward, 3 axe striking forward at waist height, 4 small recoil, 5 pulling back, 6 raising again (loops back to 1). Columns 7 to 12: mining a rock with a pickaxe: 7 pickaxe raised high, 8 swinging down, 9 pickaxe hitting the ground in front, 10 small bounce, 11 lifting, 12 raising again (loops back to 7). The feet stay planted on the same line, the body stays the same size in every column, only arms, tool and torso move. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nTransform the provided hero's existing sprite identity into a completely new TWO-ROW animation production sheet, exactly SIX full-body images per row (12 total). Render one hero per equally sized cell and match hood/helmet, clothing and proportions strictly. Canvas about 2:1. TOP ROW left-to-right cells 1–6: same planted feet, a clearly identifiable heavy BROAD SINGLE-BLADED AXE with both hands, windup, swing, forward waist-height chop, recoil, draw back, recovery. BOTTOM ROW cells 7–12: distinctly different long-handled TWO-POINT PICKAXE, tall windup, downswing, strike below waist toward the lower right, rebound, lifting, recovery. Call out actual different body silhouettes, arms and tool angles. Face RIGHT throughout, each cell separate on pure flat #FF00FF with wide uninterrupted gutters, no gridlines or labels, no surrounding objects and no tree, stone, trails or particles. Foot and hero size are fixed at all frames. Keep the full axe or pickaxe inside each cell.",
+  "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+  "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24",
+  "grid": [
+    6,
+    2
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-9606ee6b-3e52-49da-9a9d-c44b3938941b.png",
+  "source_size": [
+    1774,
+    887
+  ],
+  "source_sha256": "f9dc081c105062c8f393fcf519a68118e8476be5fd09a5028cf19beebfc1adb0",
+  "target": [
+    384,
+    48,
+    12
+  ],
+  "references": [
+    {
+      "path": "assets/v2/hero_warlock.png",
+      "sha256": "a5a8a71ba3a7015afe6ca392dceea63a5dd0004c2503d77c92eecf8d0cc1796f"
+    }
+  ],
+  "pose_scale": 0.111,
+  "pose_offsets": [
+    [
+      3,
+      11
+    ],
+    [
+      4,
+      17
+    ],
+    [
+      5,
+      19
+    ],
+    [
+      5,
+      19
+    ],
+    [
+      5,
+      18
+    ],
+    [
+      3,
+      11
+    ],
+    [
+      1,
+      9
+    ],
+    [
+      5,
+      14
+    ],
+    [
+      5,
+      19
+    ],
+    [
+      5,
+      19
+    ],
+    [
+      5,
+      18
+    ],
+    [
+      1,
+      9
+    ]
+  ],
+  "placement_note": "Align the rear boot and standing line to preserve the working position as the tool swings."
+}

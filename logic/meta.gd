@@ -49,7 +49,7 @@ static func wagon(s: Sim, lv: int) -> void:
 	s.beast_armor = D.WAGON_ARMOR * lv
 	s.cargo_cap = D.CARGO_CAP + D.CARGO_CAP_STEP * lv
 	s.wagon_lv = clampi(lv, 0, D.WAGON_SLOTS.size() - 1)
-	s.slots = mini(D.WAGON_SLOTS[s.wagon_lv].size(), D.BASE_SLOTS + (lv + 1) / D.WAGON_SLOT_EVERY)
+	s.slots = mini(D.WAGON_SLOTS[s.wagon_lv].size(), D.BASE_SLOTS + lv)
 
 
 static func boss_next(progress: Dictionary) -> bool:  # 下一次出城有沒有頭目
@@ -126,6 +126,27 @@ static func discount(progress: Dictionary, price: int) -> int:
 
 static func boss_kind(progress: Dictionary, every := D.BOSS_EVERY) -> String:  # 這次頭目局遇到哪一隻: 第幾次頭目局就輪到第幾隻 (every: 幾局一次頭目)
 	return D.BOSSES[(int(progress.runs) / every) % D.BOSSES.size()]
+
+
+# D-070 提議中: 王冠碎成三塊, 三隻頭目各守一塊。打倒過就算拿到 (看圖鑑, 不用另外存)
+static func shards(progress: Dictionary) -> Array:
+	var slain: Dictionary = progress.get("codex", {}).get("slain", {})
+	return D.BOSSES.filter(func(b: String) -> bool: return slain.has(b))
+
+
+static func ended(progress: Dictionary) -> bool:  # 打倒過空王
+	return progress.get("codex", {}).get("slain", {}).has(D.LAST_BOSS)
+
+
+static func route_boss(progress: Dictionary) -> String:  # 遠征路線最後遇到誰: 先補還沒拿到的碎片, 集滿是空王, 之後四隻輪流
+	var got := shards(progress)
+	for b: String in D.BOSSES:
+		if not got.has(b):
+			return b
+	if not ended(progress):
+		return D.LAST_BOSS
+	var all: Array = D.BOSSES + [D.LAST_BOSS]
+	return all[int(progress.get("runs", 0)) % all.size()]
 
 
 static func has_endless(progress: Dictionary) -> bool:  # 無盡模式 (提議中): 過關一次後開放

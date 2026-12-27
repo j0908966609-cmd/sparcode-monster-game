@@ -41,16 +41,16 @@ const CASES := {
 
 # 還沒優化的程式 (PR #104 合併後的 main) 算出來的指紋
 const GOLDEN := {
-	"白天開局": "58999cd56e4f3387971a707d47a302c0 9隻 殺21 Lv2",
-	"白天術士困難": "e79bd0e5ca3677475215298537ceb109 33隻 殺13 Lv2",
-	"入夜到天亮": "de7ec1be7ac145361c5d3d52faae2bf4 110隻 殺175 Lv9",
-	"第5晚全武器": "8a5ff2849cafd772ddec9f607f2fd010 244隻 殺1090 Lv24",
-	"第5晚全進化": "e1252a082d7d0e2ccd3c9118a083b939 296隻 殺362 Lv6",
-	"四人第4晚": "c35e844890fe4e8e8b8cb260d7933cae 287隻 殺324 Lv13",
-	"四人白天": "6cc78efca67e23304664feacbb884607 19隻 殺7 Lv1",
-	"母巢頭目": "876713c02330095411869e0ce0d8db6b 275隻 殺5 Lv1",
-	"女王頭目兩人": "14748115f3b7ff0288dda83169742cf2 244隻 殺60 Lv4",
-	"角獸王頭目兩人": "cdec0f3fcaf28def40e91cee568358b6 255隻 殺32 Lv4",
+	"白天開局": "51f5e2d20cc0c448dbce453090805c5b 12隻 殺18 Lv2",
+	"白天術士困難": "a13351d62d2150108a1f29d259dbfcdc 31隻 殺15 Lv2",
+	"入夜到天亮": "abe3fde658ba61d197a29f70cc4b3a5d 119隻 殺146 Lv8",
+	"第5晚全武器": "164ddfb59c290f4d457217325c964638 261隻 殺661 Lv18",
+	"第5晚全進化": "744ad07d56cc65ca2a8b45be43052fdd 286隻 殺596 Lv13",
+	"四人第4晚": "a7560c5aaf58daa73588669b0e68c3cd 200隻 殺496 Lv14",
+	"四人白天": "d0e8ff694a69b9c44c28b01d1862f646 11隻 殺15 Lv2",
+	"母巢頭目": "cf35c3f25788519c9439ef3134f92dce 272隻 殺5 Lv1",
+	"女王頭目兩人": "75ab3b1fb81e3e29b2a270a30f61aa59 220隻 殺85 Lv6",
+	"角獸王頭目兩人": "6e31dbdd90a63f018b1c152e766417c5 258隻 殺33 Lv4",
 }
 
 
@@ -74,6 +74,8 @@ static func build(c: Dictionary) -> Sim:
 		if c.get("evolved", false):
 			for w in s.weapons:
 				s.evolved[w] = true
+	if c.get("towers", []).size() > s.slots:
+		s.wagon_lv = 4  # 塔多的情境要用大車
 	var slot := 0
 	for t in c.get("towers", []):
 		var tower := Sim.Tower.new()

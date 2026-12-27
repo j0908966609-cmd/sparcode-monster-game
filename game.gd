@@ -13,9 +13,13 @@ const Night := preload("res://view/night.gd")
 const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Camp := preload("res://view/camp.gd")
+const Ending := preload("res://view/ending.gd")
+const Opening := preload("res://view/opening.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
+const Calendar := preload("res://logic/calendar.gd")
 const Works := preload("res://logic/works.gd")
 const Parts := preload("res://logic/parts.gd")
 const Menu := preload("res://view/menu.gd")
@@ -49,14 +53,11 @@ const P2_BINDS := ["2P上", "2P下", "2P左", "2P右", "2P箭塔", "2P砲塔", "
 const DEFAULT_KEYS := {"上": KEY_W, "下": KEY_S, "左": KEY_A, "右": KEY_D, "箭塔": KEY_1, "砲塔": KEY_2, "冰霜塔": KEY_3, "雷塔": KEY_4, "毒霧塔": KEY_5, "修補塔": KEY_6,
 	"2P上": KEY_UP, "2P下": KEY_DOWN, "2P左": KEY_LEFT, "2P右": KEY_RIGHT, "2P箭塔": KEY_7, "2P砲塔": KEY_8, "2P冰霜塔": KEY_9, "2P雷塔": KEY_0, "2P毒霧塔": KEY_MINUS, "2P修補塔": KEY_EQUAL}
 const BLOCKED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_ENTER, KEY_KP_ENTER]  # 選單、暫停、換人數要用的鍵不能拿去綁
-const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 單人升級小框的鍵 (-1 = 重抽)
-const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
+const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 1P 選升級的鍵 (-1 = 重抽); 多人時畫面上寫 Z X C V
+const MATE_PICK_KEYS := {KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
 var seats := {}  # 多人: 哪支手把是第幾位玩家的 (見 pad_seats)
 var mate_pad := true  # 2P 最近用的是手把 (不是方向鍵): 畫面上的按鍵提示照這個顯示。有分到手把時先當作用手把
-var offer_nag := [0, 0, 0, 0]  # 多人: 每人下一次「還沒選升級」提醒聲的時間 (毫秒)
 const PICK_LOCK := 350  # 升級選項剛出現、剛選完的一瞬間不收按鍵 (毫秒)
-const NAG_FIRST := 8000  # 選項出現後多久沒選就提醒一聲 (毫秒)
-const NAG_AGAIN := 12000  # 之後每隔多久再提醒
 var picked_at := [0, 0, 0, 0]  # 每人上一次選好升級的時間 (毫秒): 選升級和蓋塔共用同一顆鍵時, 剛選完的一瞬間不蓋塔
 var offer_at := [0, 0, 0, 0]  # 多人: 每人的升級選項出現的時間 (毫秒), 剛出現的一瞬間不收按鍵
 var offer_was := [[], [], [], []]  # 每人上一幀看到的升級選項: 寶箱把選項換掉時也要重新上鎖, 不然連按會選到還沒看到的
@@ -91,13 +92,14 @@ const VENT_HEAR := 700.0  # 離火裂縫多近聽得到它發紅、噴火
 var face_left := false
 
 # 局外養成
-var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}, "endless": false}  # endless: 無盡模式開關 (提議中); wood、stone、build: D-025 提議中; codex: 圖鑑
+var progress := {"bones": 0, "lv": {}, "runs": 0, "threat": 0, "unlocked": [], "heroes": [], "hero": "獵人", "wins": 0, "difficulty": "普通", "map": D.MAP, "rescued": [], "perks": [], "cleared": [], "citizens": 0, "jobs": {}, "wood": 0, "stone": 0, "build": {}, "codex": {"weapons": [], "evolved": [], "passives": [], "slain": {}, "hurt": {}}, "best": {"kills": 0, "level": 0, "days": 0}, "maps": {}, "endless": false, "clock": Calendar.START}  # clock: 王城的日期和時間 (logic/calendar.gd, 提議中); endless: 無盡模式開關 (提議中); wood、stone、build: D-025 提議中; codex: 圖鑑
 const HITSTOP := {"elite": 0.08, "boss": 0.3, "down": 0.12}  # 打擊感: 精英死、頭目死、英雄倒下時遊戲放慢幾幀 (秒)
 const HITSTOP_SPEED := 0.1  # 放慢時遊戲時間走多快
 var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面震動」也一起關
 var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
 var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var last_shard := 0  # 這局拿到新的王冠碎片: 現在一共幾塊 (0 = 沒有新的)
 var last_threat := false  # 這局結算時威脅等級有沒有升 (結算畫面寫出來)
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
@@ -113,7 +115,7 @@ var stage: Stage = null  # 2.5D 的影子和立體模型 (沒有畫面的自動�
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
 var pad_keys := Pad.DEFAULT_KEYS.duplicate()  # 手把蓋塔鈕 (所有手把共用): 塔 -> 按鈕, 存在存檔的 [pad]
-var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "view3d": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "view3d": true, "english": false, "calm": false, "hints": true}  # hints: 遊戲提示 (view/tips.gd); sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
@@ -180,6 +182,9 @@ func _ready() -> void:
 	main_menu = Menu.new(self)
 	add_child(main_menu)
 	add_child(WindowInfo.new(self))  # 視窗最小尺寸、右下角的版本字樣
+	if save_path == SAVE and not FileAccess.file_exists(SAVE) and not OS.get_cmdline_user_args().has("perf"):  # 全新的存檔: 先看開場
+		add_child(Opening.new())
+		save_progress()  # 有存檔了, 下次不再播
 	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
 		perf = Perf.new(self)
 		add_child(perf)
@@ -193,11 +198,12 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
+	Camp.stage = ""
 	var routed := route_on and Meta.has_route(progress)
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
 		sim.begin_route(D.MAPS.keys().filter(func(m: String) -> bool: return Meta.has_map(progress, m)))
-	sim.boss_kind = Meta.boss_kind(progress, 1 if routed else D.BOSS_EVERY)  # 路線每局都有頭目: 每局換一隻
+	sim.boss_kind = Meta.route_boss(progress) if routed else Meta.boss_kind(progress)  # 路線每局都有頭目
 	sim.endless = not routed and progress.get("endless", false) == true and Meta.has_endless(progress)  # D-048 提議中; 遠征路線有終點, 不接無盡
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.parts_on = true  # D-060 提議中: 天亮車廂件三選一
@@ -256,11 +262,15 @@ func choose_route() -> void:
 func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 	if locked() or i < 0 or i >= sim.fork.size():
 		return
+	play("take")
+	main_menu.visible = false
+	Camp.leave(self, i)
+
+
+func set_out(i: int) -> void:  # 收好營地 (或沒有扎營), 真的走到下一站
 	sim.go(i)
 	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
-	play("take")
 	hold()
-	main_menu.visible = false
 
 
 func take_part(i: int) -> void:  # D-060 提議中: 車廂件選了第 i 個; 最後面那一個是「先不裝」
@@ -351,6 +361,7 @@ func load_progress() -> void:
 		var map_name = str(cfg.get_value("meta", "map", D.MAP))
 		progress.map = map_name if D.MAPS.has(map_name) and Meta.has_map(progress, map_name) else D.MAP
 		progress.endless = cfg.get_value("meta", "endless", false) == true
+		progress.clock = Calendar.clean(cfg.get_value("meta", "clock", Calendar.START))
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
 		progress.achieved = cfg.get_value("meta", "achieved", [])
 		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
@@ -363,7 +374,7 @@ func load_progress() -> void:
 		var art = cfg.get_value("settings", "sprites", true)  # 舊存檔沒有這一欄: 當成開
 		settings.sprites = not art is bool or art
 		settings.shake = read_shake(cfg.get_value("settings", "shake", 100))
-		for key in ["numbers", "view3d"]:  # 舊存檔沒有、或型別不對: 當成開
+		for key in ["numbers", "view3d", "hints"]:  # 舊存檔沒有、或型別不對: 當成開
 			var on = cfg.get_value("settings", key, true)
 			settings[key] = not on is bool or on
 		var en = cfg.get_value("settings", "english", false)  # 舊存檔沒有、或型別不對: 中文
@@ -456,6 +467,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "best", progress.best)
 	cfg.set_value("meta", "maps", progress.maps)
 	cfg.set_value("meta", "endless", progress.get("endless", false))
+	cfg.set_value("meta", "clock", progress.get("clock", Calendar.START))
 	Achieve.note(progress)  # 局外買東西、解鎖英雄也可能做到成就; 成就上線前的舊存檔第一次存檔時補上 (都不寫在結算畫面)
 	cfg.set_value("meta", "achieved", progress.achieved)
 	cfg.set_value("meta", "records", progress.get("records", []))
@@ -469,6 +481,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "view3d", settings.view3d)
 	cfg.set_value("settings", "english", settings.english)
 	cfg.set_value("settings", "calm", settings.calm)
+	cfg.set_value("settings", "hints", settings.hints)
 	for action in BINDS + P2_BINDS:
 		cfg.set_value("keys", action, keys[action])
 	cfg.set_value("pad", "keys", pad_keys)
@@ -540,26 +553,47 @@ func locked() -> bool:  # 升級或開箱畫面剛跳出來的一瞬間不收按
 	return Time.get_ticks_msec() < menu_lock
 
 
-func choose(i: int) -> void:  # 升級三選一
-	if locked():
+func choose(i: int) -> void:  # 單人的升級三選一
+	choose_for(0, i)
+
+
+# 升級: 第 who 位玩家選第 i 個 (-1 = 重抽)。大家都選完才繼續 (D-073 提議中)
+func choose_for(who: int, i: int) -> void:
+	if sim.offer(who).is_empty():  # 自己選好了: 1P 幫沒有手把的人選, 不然會一直停在這裡
+		var rest := range(sim.party()).filter(func(p: int) -> bool: return no_pad(p) and not sim.offer(p).is_empty())
+		if who > 0 or rest.is_empty():
+			return
+		who = rest[0]
+	var now := Time.get_ticks_msec()
+	if locked() or now < offer_at[who] + PICK_LOCK or i >= sim.offer(who).size():
 		return
-	sim.pick(i)
-	play("pick")
-	main_menu.visible = false  # 還有下一次升級或寶箱的話, _process 會接著顯示
-
-
-func choose_for(who: int, i: int) -> void:  # 多人升級: 第 who 位玩家選第 i 個 (-1 = 重抽), 遊戲不暫停
-	if sim.offer(who).is_empty() or Time.get_ticks_msec() < offer_at[who] + PICK_LOCK:
+	var page: Node = main_menu.draft if main_menu.visible and main_menu.current == "levelup" else null
+	if page != null and page.rolling(who):  # 動畫還沒跑完: 先全部停下來給他看, 再按一次才選
+		page.stop(who)
+		offer_at[who] = now - PICK_LOCK / 2
 		return
 	if i < 0:
-		if sim.reroll(who):
-			play("reroll")
+		if not sim.reroll(who):
+			return
+		play("reroll")
 	else:
 		sim.pick(i, who)
 		play("pick")
-		picked_at[who] = Time.get_ticks_msec()
-	offer_at[who] = Time.get_ticks_msec()  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
-	offer_nag[who] = offer_at[who] + NAG_FIRST
+		picked_at[who] = now
+	offer_at[who] = now  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
+	if page == null:
+		return
+	if sim.choosing():
+		page.deal(who)
+	else:
+		main_menu.visible = false  # 還有寶箱的話, _process 會接著顯示
+		for p in sim.party():
+			picked_at[p] = now
+
+
+# 3P、4P 只能用手把: 沒接的人選不了升級
+func no_pad(who: int) -> bool:
+	return who >= 2 and sim.party() > who and not uses_pad(who)
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」
@@ -575,12 +609,6 @@ func hold() -> void:  # 開箱頁、路線圖底下等著的升級選項現在�
 	for p in sim.party():
 		offer_at[p] = Time.get_ticks_msec()
 		picked_at[p] = offer_at[p]  # 收下、選路和蓋塔也是同一顆鍵 (1、A): 剛按完的一瞬間不蓋塔
-
-
-func reroll() -> void:  # 升級三選一的選項重抽
-	if not locked() and sim.reroll():
-		play("reroll")
-		main_menu.show_levelup()
 
 
 func quit_run() -> void:  # 放棄這局, 不給獸骨 (看過的武器和怪還是記進圖鑑)
@@ -632,12 +660,13 @@ func _process(delta: float) -> void:
 		face_left = move.x < 0.0
 	if perf != null:
 		perf.step(delta)  # 量測模式自己呼叫 sim.step 並計時
-	elif started and not main_menu.visible:
+	elif started and not main_menu.visible and Camp.stage == "":
 		var step := minf(delta, MAX_STEP)
 		if hitstop > 0.0:
 			hitstop -= delta
 			step *= HITSTOP_SPEED
 		sim.step(step, move)
+		tips.on = settings.hints
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱、Esc 選單) 模擬不跑, 震動也要停下來
@@ -650,6 +679,7 @@ func _process(delta: float) -> void:
 		var good: bool = sim.state == "won"
 		play("win" if good else "lose")
 		progress.runs += 1
+		progress.clock = Calendar.returned(Calendar.clean(progress.get("clock")), sim.day)
 		for n in sim.rescued:  # D-018 提議中: 這局救到的人住進收容所
 			if not progress.rescued.has(n):
 				progress.rescued.append(n)
@@ -661,12 +691,17 @@ func _process(delta: float) -> void:
 		last_threat = sim.boss_killed and (sim.route.is_empty() or progress.runs % D.BOSS_EVERY == 0)  # 路線每局都有頭目: 怪永久變強的速度還是和平常一樣, 每 BOSS_EVERY 局最多一次
 		if last_threat:
 			progress.threat += 1
+		var shards := Meta.shards(progress).size()
+		var ended := Meta.ended(progress)
 		last_found = Meta.note_codex(progress, sim)
+		last_shard = Meta.shards(progress).size() if Meta.shards(progress).size() > shards else 0
+		if Meta.ended(progress) and not ended:  # 第一次打倒空王: 先看結局, 看完底下就是結算
+			add_child(Ending.new(progress.rescued, progress.citizens))
 		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)
 		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
 		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
 		last_achieved = Achieve.note(progress)
-		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed}
+		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed, "story": "ended" if Meta.ended(progress) and not ended else "" if last_shard == 0 else "whole" if last_shard == D.BOSSES.size() else "shard"}
 		last_rank = Records.add(progress, Records.entry(sim.hero_kind, sim.map, sim.difficulty, sim.party(), map_days, sim.kills, sim.level, good, Time.get_date_string_from_system()))
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面
@@ -684,20 +719,18 @@ func _process(delta: float) -> void:
 		main_menu.visible = true
 		main_menu.show_parts()
 	elif started and not main_menu.visible and not sim.fork.is_empty():
+		Camp.tick(self)
+	elif started and not main_menu.visible and sim.choosing():
 		main_menu.visible = true
-		main_menu.show_route()
+		main_menu.show_levelup()
 	for p in sim.party():
 		var now_offer := sim.offer(p)
 		if now_offer.is_empty():
 			offer_at[p] = 0
 		elif offer_at[p] == 0:
 			offer_at[p] = Time.get_ticks_msec()
-			offer_nag[p] = offer_at[p] + NAG_FIRST
 		elif now_offer != offer_was[p]:  # 選項整組換了 (寶箱把裡面的東西升滿, 重新出一次): 和剛出現一樣先鎖一下
 			offer_at[p] = Time.get_ticks_msec()
-		elif sim.party() > 1 and started and not main_menu.visible and Time.get_ticks_msec() >= offer_nag[p]:  # 多人邊打邊選, 常常忘記: 隔一陣子提醒一聲 (view/hud.gd 的小框也會閃)
-			offer_nag[p] = Time.get_ticks_msec() + NAG_AGAIN
-			play("level")
 		offer_was[p] = now_offer.duplicate()
 	take_events()
 	age_fx(delta)
@@ -811,10 +844,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc、升級的數字鍵和開箱的收下
 		if main_menu.current == "levelup":
-			if code >= KEY_1 and code < KEY_1 + sim.picks.size():
-				choose(code - KEY_1)
-			elif code == KEY_R:
-				reroll()
+			if SOLO_PICK_KEYS.has(code):
+				choose_for(0, SOLO_PICK_KEYS[code])
+			elif sim.party() > 1:
+				if MATE_PICK_KEYS.has(code) and (code != KEY_SHIFT or key.location == KEY_LOCATION_RIGHT):  # 左 Shift 在 1P 手邊, 不算 2P 重抽
+					mate_pad = false
+					choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
 			elif code in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D, KEY_ENTER, KEY_KP_ENTER]:  # 還沒選到任何一張卡: 先選到第一張, 之後方向鍵移動、Enter 確定
 				pad_focus()
 		elif main_menu.current == "loot":
@@ -833,6 +868,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif code == KEY_ESCAPE:
 			main_menu.back()
 		return
+	if Camp.stage != "":  # 扎營、收營的幾秒: 按任何鍵跳過
+		Camp.skip()
+		return
 	if town.visible:
 		if code == KEY_ESCAPE:
 			if town.panel_id != "":  # 建築的升級面板開著: Esc 先關面板 (鍵盤原本沒有別的鍵能關)
@@ -848,14 +886,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if not sim.night:
 			sim.dusk()
 		sim.dawn()
-		return
-	if sim.party() == 1 and SOLO_PICK_KEYS.has(code) and not sim.picks.is_empty():  # 凱昀 12/15: 單人升級也用角色旁邊的小框 (大卡片會擋視野), 遊戲照樣暫停
-		choose_for(0, SOLO_PICK_KEYS[code])
-		return
-	if sim.party() > 1 and MATE_PICK_KEYS.has(code) and (code != KEY_SHIFT or key.location == KEY_LOCATION_RIGHT):  # 左 Shift 在 1P 手邊, 不算 2P 重抽
-		if MATE_PICK_KEYS[code][0] == 1:
-			mate_pad = false
-		choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
 		return
 	if sim.paused() or (sim.party() == 1 and Time.get_ticks_msec() < picked_at[0] + PICK_LOCK):  # 單人升級選項等著選時遊戲暫停, 不能蓋塔; 剛選完的一瞬間也不收 (1 2 3 同時是選升級和蓋塔的鍵, 連按會多蓋一座)
 		return
@@ -909,12 +939,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pad == null or not pad.pressed:
 		return
 	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
+	if where == "play" and Camp.stage != "":
+		Camp.skip()
+		return
 	if where == "play" and pad_player(pad.device) == 1:
 		mate_pad = true
-	if where == "play":  # 有升級選項在等: A B X 選、Y 重抽 (選完才能用這幾顆蓋塔); 凱昀 12/15 單人也是
+	if where == "levelup":  # A B X 選、Y 重抽
 		var who := pad_player(pad.device)
 		var i := Pad.pick(pad.button_index)
-		if who >= 0 and i > Pad.NO_PICK and not sim.offer(who).is_empty():
+		if who == 1:
+			mate_pad = true
+		if who >= 0 and i > Pad.NO_PICK:
 			choose_for(who, i)
 			return
 	var act := Pad.action(pad.button_index, where, Pad.towers(pad_keys))
@@ -927,8 +962,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		main_menu.show_page("main")
 	elif act == "back":
 		main_menu.back()
-	elif act == "reroll":
-		reroll()
 	elif act.begins_with("build:"):
 		var who := pad_player(pad.device)  # D-019 提議中: 多人時蓋在拿這支手把的玩家站的塔位
 		if who >= 0 and not sim.paused() and Time.get_ticks_msec() >= picked_at[who] + PICK_LOCK:  # 暫停時、剛選完升級的一瞬間不蓋 (A B X Y 同時是選升級和蓋塔的鍵)

@@ -1,0 +1,25 @@
+{
+  "name": "ui_button",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-a79973fd-40ad-4ab2-a7f7-e4adac984546.png",
+  "prompt": "Correct ONLY the geometry for 9-slice production. Draw a single wider 2:1 sprite on the same 1774 × 887 art canvas: the new opaque shape bounds roughly x=81 to 1693, y=40 to 846, width 1612 and height 806. KEEP THE OPAQUE BOUNDS precisely two times wider than tall, with pure magenta evenly around all four edges. Clipped corners are tiny (55 source pixels on each edge maximum). Make the four rivets very small and each corner detail stay within the outer 23% OF HEIGHT in BOTH axes (184 source pixels inwards), it cannot continue to center. Top/bottom rim thickness ~175 source px, left/right rim same thickness, straight uniform bands in entire middle. No trim casting a shadow or lingering detail along the long edges. Existing palette, empty center exact solid #1a1420, no text. Geometric even flat frame, dark brown oak + dark iron, small subdued rivets.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "attempts/first/ui_button.png",
+      "sha256": "ab4aecb64a91031e073246506893e2a7573979ef6213451fcd742faa7e882b4a"
+    }
+  ],
+  "source_sha256": "c04ea1a084c535324a09923768c283f43fdb2f213e785929b40bbbfe894903c9",
+  "source_size": [
+    1774,
+    887
+  ],
+  "target_size": [
+    48,
+    24
+  ],
+  "use": "選單所有按鈕",
+  "previous_attempt": "attempts/first/ui_button.json"
+}

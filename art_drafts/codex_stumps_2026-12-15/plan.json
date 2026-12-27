@@ -1,0 +1,82 @@
+[
+  {
+    "id": "stump_tree_pine",
+    "label": "松樹砍倒後的樹樁",
+    "width": 24,
+    "height": 20,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a thin pine trunk with rough reddish-brown bark. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is small, only a few rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 24×20 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  },
+  {
+    "id": "stump_tree_tall",
+    "label": "高樹砍倒後的樹樁",
+    "width": 24,
+    "height": 20,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a thin straight trunk with smooth brown bark. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is small, only a few rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 24×20 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  },
+  {
+    "id": "stump_tree_s",
+    "label": "小樹砍倒後的樹樁",
+    "width": 24,
+    "height": 20,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a thin young trunk with light brown bark and two small roots. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is small, only a few rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 24×20 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  },
+  {
+    "id": "stump_tree_m",
+    "label": "中樹砍倒後的樹樁",
+    "width": 64,
+    "height": 40,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a thick oak trunk with grey-brown bark and four spreading roots. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is medium, about six rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×40 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  },
+  {
+    "id": "stump_tree_l",
+    "label": "大樹砍倒後的樹樁",
+    "width": 96,
+    "height": 56,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a huge old oak trunk with deeply furrowed bark, big twisting roots spreading wide, a little moss and two small stones between the roots. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is very wide, about ten rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 96×56 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  },
+  {
+    "id": "stump_tree_round",
+    "label": "圓樹砍倒後的樹樁",
+    "width": 80,
+    "height": 48,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a thick round-crowned tree trunk with brown bark and many spreading roots. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is wide, about eight rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 80×48 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  },
+  {
+    "id": "stump_tree_dead",
+    "label": "枯樹砍倒後的樹樁",
+    "width": 56,
+    "height": 36,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a dead pale grey-brown trunk with cracked dry bark and thin bare roots. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is weathered and greyish, about six rings, with deep dry cracks. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 56×36 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  },
+  {
+    "id": "stump_corrupt_tree",
+    "label": "黑潮樹砍倒後的樹樁",
+    "width": 48,
+    "height": 32,
+    "frames": 1,
+    "prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a twisted dark-tide trunk with near-black purple bark and thin sickly teal veins. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is dark purplish wood, about five rings, a faint teal glow line in one crack. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×32 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+    "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0"
+  }
+]

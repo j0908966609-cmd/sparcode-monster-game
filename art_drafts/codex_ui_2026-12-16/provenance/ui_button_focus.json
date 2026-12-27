@@ -1,0 +1,25 @@
+{
+  "name": "ui_button_focus",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-422595d1-251a-4264-9802-e262eeaa77d6.png",
+  "prompt": "Create ONLY a golden outline overlay from this EXACT reference (same canvas 1774×887 and footprint). Trace the outline exactly along the outermost opaque dark line, including its tiny clipped corners, matching the BOUNDING BOX to the same x=60..1714, y=74..813. Extend the outline INWARDS 70 source pixels on every side (2px when converted) so it survives downscaling. Warm bronze gold with one pale gold stripe, no yellow haze. Remove all the remaining original fill (all wood and all rivets) and replace it completely with flat pure #FF00FF, same as exterior. One continuous clear rectangular golden ring on pure magenta, no text. The ring must stay inside the source footprint so states overlay exactly.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [
+    {
+      "path": "source/ui_button.png",
+      "sha256": "c04ea1a084c535324a09923768c283f43fdb2f213e785929b40bbbfe894903c9"
+    }
+  ],
+  "source_sha256": "a2277901c1b009310d325d014dd37877c76c12c63284177e791c5c10bd2d6f65",
+  "source_size": [
+    1774,
+    887
+  ],
+  "target_size": [
+    48,
+    24
+  ],
+  "use": "手把、鍵盤選到的按鈕外圈",
+  "previous_attempt": "attempts/first/ui_button_focus.json"
+}

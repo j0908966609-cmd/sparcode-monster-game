@@ -94,6 +94,8 @@ static func way(s: Sim, goal: Vector2) -> Vector2:
 	var a := s.hero + Deck.FEET - s.beast
 	var b := goal + Deck.FEET - s.beast
 	var on := Deck.deck(s)
+	if Deck.block(s).has_point(b) and not Deck.stairs(s).has_point(b):  # 塔位在甲板邊: 站得到的最近那一點
+		b = b.clamp(on.position, on.end - Vector2(0.1, 0.1))
 	var up := on.has_point(b)
 	var body := Deck.block(s)
 	if on.has_point(a) and up:
@@ -108,11 +110,11 @@ static func way(s: Sim, goal: Vector2) -> Vector2:
 	var at := Vector2(lane, mid)
 	if Deck.aboard(s, a):
 		if not up:  # 下車: 先對準樓梯
-			at = Vector2(lane, Deck.FOOT.y + 12.0 if b.y > mid else Deck.FOOT.x - 12.0) if absf(a.x - lane) < Deck.HALF - 1.0 else Vector2(lane, a.y)
+			at = Vector2(lane, Deck.foot(s) + 12.0 if b.y > mid else Deck.FOOT.x - 12.0) if absf(a.x - lane) < Deck.HALF - 1.0 else Vector2(lane, a.y)
 			if absf(a.x - lane) >= Deck.HALF - 1.0 and not on.has_point(a):
 				at.y = mid
 	elif absf(a.x - lane) > Deck.HALF - 1.0:  # 上車: 先走到自己這一側的樓梯口
-		at.y = Deck.FOOT.y + 2.0 if a.y > mid else Deck.FOOT.x - 2.0
+		at.y = Deck.foot(s) + 2.0 if a.y > mid else Deck.FOOT.x - 2.0
 	return at + s.beast - Deck.FEET
 
 

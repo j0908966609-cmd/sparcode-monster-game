@@ -13,6 +13,7 @@ const Ground := preload("res://view/ground.gd")
 const Units := preload("res://view/units.gd")
 const Wade := preload("res://view/wade.gd")
 const Alive := preload("res://view/alive.gd")
+const Camp := preload("res://view/camp.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Night := preload("res://view/night.gd")
 const Beast := preload("res://view/beast.gd")
@@ -22,7 +23,7 @@ const Stage := preload("res://view/stage.gd")
 const Cliff := preload("res://view/cliff.gd")
 const Enemies := preload("res://logic/enemies.gd")
 # 顏色表放常數: 每隻怪每幀重建一次字典很花時間
-const ENEMY_COLORS := {"竊食蟲": Color("8a8a96"), "爆囊蟲": Color("6ab04a"), "鐵殼蟲": Color("4a6a4a"), "爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
+const ENEMY_COLORS := {"空王": Color("6e6a86"), "竊食蟲": Color("8a8a96"), "爆囊蟲": Color("6ab04a"), "鐵殼蟲": Color("4a6a4a"), "爬行者": Color("6a3c8e"), "重甲": Color("3b2350"), "衝鋒者": Color("b0405a"), "吐酸者": Color("4f8a3a"), "分裂者": Color("c27ad6"), "自爆蟲": Color("ff6a3d"), "治療者": Color("5fd08a"), "角獸王": Color("8a2b2b"), "角獸": Color("a8553a"), "擄人怪": Color("d9c27a"), "飛蝠": Color("5a4a6e"), "鑽地蟲": Color("8a6a3e"), "攻城蟲": Color("7a7f5a"), "深淵母巢": Color("4a2a5e"), "酸霧女王": Color("5e8a2a")}
 const TOWER_COLORS := {"箭塔": Color("d9d2c3"), "砲塔": Color("5c5f6b"), "冰霜塔": Color("8fd8ff"), "雷塔": Color("b98cff"), "毒霧塔": Color("7fbf4a"), "修補塔": Color("f2f2f2")}
 const HERO_COLORS := {"獵人": Color("4aa3ff"), "鬥士": Color("e0a84e"), "術士": Color("b07ae0"), "工兵": Color("c9a06a")}
 
@@ -56,6 +57,7 @@ static func world(g: Game) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	Sprites.on = g.settings.get("sprites", false)
 	tall.clear()
+	verges.clear()
 	Units.begin(now)
 	Units.lamp = sim.beast
 	Units.dark = Night.dark_now
@@ -108,8 +110,11 @@ static func world(g: Game) -> void:
 	Units.routes(g)  # 角獸王要衝的路線: 畫在地上, 戰車和怪會蓋在上面
 	Items.early(g)  # D-061 提議中
 	behind_wagon(g, seen)
+	pressed(g)
 	g.fx.draw_back(g, now)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
+	if Stage.live != null:
+		in_front(g, sim.beast.y + Stage.Actor.wheel_foot(sim.wagon_lv), false)  # 長在輪子前面的草蓋在輪子上: 戰車才像站在草裡
 	resonance(g, now)
 	Items.orbs(g, now, small)
 	for at in sim.chests:
@@ -128,7 +133,7 @@ static func world(g: Game) -> void:
 			g.fx.acid(g, b.pos)
 	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
 		g.sim.swap(who)
-		if g.sim.down <= 0.0:
+		if g.sim.down <= 0.0 and not Camp.seated():
 			bar(g, g.sim.hero + Vector2(0, -46), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
 			if g.sim.party() > 1:
 				UI.outlined(g, g.sim.hero + Vector2(-10, -54), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
@@ -142,7 +147,7 @@ static func world(g: Game) -> void:
 	if Stage.live != null:
 		if Night.dark_now > 0.0:
 			lamps(g)
-		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.rain)
+		g.stage.finish(Night.dark_now, 1.0 - clampf(sim.clock / D.DAY_LEN, 0.0, 1.0) if not sim.night else 1.0, 1.0 - 0.6 * Weather.rain, Night.Skies.moon(sim))
 		Night.place(g)
 	Stage.live = null
 
@@ -164,7 +169,7 @@ static func embers(g: Game, at: Vector2, now: float, k: int) -> void:
 
 
 const FLAME := Color(1.0, 0.58, 0.25)
-const FIRES := {"torch": [], "v2_torch_stand": [36.0, 230.0, 0.95], "v2_campfire_lit": [22.0, 270.0, 1.0], "v2_brazier": [34.0, 230.0, 0.95], "v2_lantern_post": [30.0, 190.0, 0.8], "v2_candles": [14.0, 120.0, 0.7]}  # 野外自己有火的東西: 火離地多高、照多遠、多亮
+const FIRES := {"torch": [], "v2_torch_stand": [36.0, 230.0, 0.95], "v2_campfire_lit": [22.0, 270.0, 1.0], "camp_fire": [22.0, 270.0, 1.0], "v2_brazier": [34.0, 230.0, 0.95], "v2_lantern_post": [30.0, 190.0, 0.8], "v2_candles": [14.0, 120.0, 0.7]}  # 野外自己有火的東西: 火離地多高、照多遠、多亮
 static var camp := Vector2.INF  # 今晚在哪裡停車插火把
 
 
@@ -184,6 +189,7 @@ static func torches(g: Game, now: float) -> void:
 		var img := torch(now, i)
 		if img.is_empty() or Ground.in_water(at, 6.0):
 			continue
+		at = Sprites.snug(img, at)
 		tall["torch%d" % i] = [at.y, at, img, Color.WHITE, embers.bind(g, at + Vector2(0, -44), now, i)]
 		g.stage.flame(at + Vector2(0, -38), 46.0, FLAME)
 		g.stage.lamp(at + Vector2(0, 2), 124.0, 420.0, 2.0 * lit, FLAME, i < 2, false, 38.0)  # 光源比火焰、比怪高很多: 怪貼著火把走過時, 影子才不會拉成一大塊蓋掉半邊地
@@ -193,10 +199,14 @@ static func lamps(g: Game) -> void:
 	var sim := g.sim
 	var body: Rect2 = D.WAGON_BODY[sim.wagon_lv]
 	for x: float in [body.position.x + 2.0, body.end.x - 10.0]:  # 前面兩根角柱上的火把 (view/beast.gd 畫)
-		g.stage.lamp(sim.beast + Vector2(x, 108.0), 150.0, 350.0, 1.3, FLAME, false, true)
-	for spot: Vector2 in [Vector2(253, 124), Vector2(253, 20)].slice(0, 2 if sim.wagon_lv > 0 else 1):  # 車頭的油燈 (模型上有)
+		g.stage.lamp(sim.beast + Vector2(x, 108.0 - D.WAGON_TRIM[sim.wagon_lv]), 150.0, 350.0, 1.3, FLAME, false, true)
+	for spot: Vector2 in [Vector2(253, 124.0 - D.WAGON_TRIM[sim.wagon_lv]), Vector2(253, 20)].slice(0, 2 if sim.wagon_lv > 0 else 1):  # 車頭的油燈 (模型上有)
 		g.stage.lamp(sim.beast + spot, 80.0, 150.0, 0.8, Color(1.0, 0.78, 0.5))
 		g.stage.flame(sim.beast + spot + Vector2(0, -80), 26.0, FLAME)
+	if Stage.Actor.animal == "elk3d":  # 鹿身上掛的兩盞燈籠 (位置和 assets/voxel/glb.py 的 lantern 一樣)
+		for x: float in [338.0, 424.0]:
+			g.stage.lamp(sim.beast + Vector2(x, 132.0), 100.0, 165.0, 0.45, Color(1.0, 0.78, 0.5))
+			g.stage.flame(sim.beast + Vector2(x, 32.0 + g.stage.actor.down), 24.0, FLAME)
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
@@ -247,7 +257,7 @@ static func behind_wagon(g: Game, seen: Rect2) -> void:
 			put_tall(g, t, [])
 			tall.erase(k)
 	early.clear()
-	for e in sim.enemies:  # 站在車後面的怪: 腳被後面的欄杆擋住 (再靠近就照舊畫在上面, 不然小隻的整隻看不到)
+	for e in [] if Camp.seated() else sim.enemies:  # 站在車後面的怪: 腳被後面的欄杆擋住 (再靠近就照舊畫在上面, 不然小隻的整隻看不到)
 		var foot := Vector2(e.pos.x, Units.feet_y(e))
 		if e.climb == 0 and foot.y < sim.beast.y + D.WAGON_BODY[sim.wagon_lv].position.y - 8.0 and wagon.has_point(foot):
 			early[e] = true
@@ -276,13 +286,14 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 	var later := early.duplicate()
 	for row: int in FxDepth.rows:
 		order.append([row * FxDepth.ROW + FxDepth.ROW, 4, FxDepth.rows[row]])
-	for e in sim.enemies:
+	for e in [] if Camp.seated() else sim.enemies:  # 扎營時怪不在旁邊
 		if not early.has(e) and cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
 			later[e] = true
 			order.append([Units.feet_y(e), 1, e])
-	for d: Array in g.fx.doomed:  # 炸彈還沒落地, 怪先站著
+	for d: Array in [] if Camp.seated() else g.fx.doomed:  # 炸彈還沒落地, 怪先站著
 		order.append([Units.feet_y(d[1]), 1, d[1]])
-	Units.enemies(g, seen, later)
+	if not Camp.seated():
+		Units.enemies(g, seen, later)
 	for who in sim.party():
 		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
 		order.append([at.y + HERO_FEET, 2, who])
@@ -315,8 +326,9 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 			3:  # 拉車的猛獁
 				var actor: Stage.Actor = g.stage.actor
 				var r := actor.beast_box()
-				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
+				punch(g, actor.sheet, Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
 				FxDepth.shine(g.fx, g, false)
+				in_front(g, o[0], true)
 				Beast.pack(g, now)
 				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)
 				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪; 快爆的閃光、精英的血條、偷走的養分照樣看得到
@@ -344,7 +356,7 @@ static func holes_for(r: Rect2, heroes: Array[Vector2]) -> Array[Vector2]:
 
 # 畫一個高東西; holes: 被它擋住的英雄在哪裡, 每個英雄周圍挖一圈半透明 (一排一排照圖的像素畫, 圈的邊是一格一格的像素)
 static func put_tall(g: Game, t: Array, holes: Array[Vector2], lean := 0.0) -> void:
-	if lean < 0.5:
+	if lean < 1.0:
 		see_through(g, t[2], t[1], t[3], holes)
 	else:
 		put_leaning(g, t, holes, lean)
@@ -371,8 +383,8 @@ static func put_leaning(g: Game, t: Array, holes: Array[Vector2], lean: float) -
 	var tint: Color = t[3] * img.get("tint", Color.WHITE)
 	var rows := src.size.y - Stage.blank(img)
 	var y := 0.0
-	for s in range(floori(lean + 0.5), -1, -1):  # 推 s 格的那幾排一起畫
-		var end := src.size.y if s == 0 else clampf(roundf(rows * (1.0 - (s - 0.5) / lean)), y, rows)
+	for s in range(floori((lean + 1.0) / 2.0) * 2, -1, -2):  # 推 s 的那幾排一起畫: 一次推 2, 從偶數排切開, 才不會推到半格
+		var end := src.size.y if s == 0 else clampf(roundf(rows * (1.0 - (s - 1.0) / lean) / 2.0) * 2.0, y, rows)
 		if end > y:
 			var from := Rect2(src.position + Vector2(0, y), Vector2(src.size.x, end - y))
 			var to := Rect2(r.position + Vector2(s, y) * k, from.size * k)
@@ -476,6 +488,7 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	if t.kind == "破屋":
 		var ruin := Sprites.pick({"破屋": Sprites.RUIN_V2}, "破屋")
 		if not ruin.is_empty():
+			at = Sprites.snug(ruin, at)
 			Sprites.put(g, ruin, at)
 			if Stage.live != null:
 				g.stage.cast_img(ruin, box_of(ruin, at))
@@ -489,11 +502,12 @@ static func npc(g: Game, t: Dictionary, now: float) -> void:
 	else:
 		var cage := Sprites.pick(Sprites.PEOPLE, "籠子")
 		if not who.is_empty():
-			var inside := at - Vector2(0, 6.0 if Stage.live != null else 0.0)  # 站在鐵柵後面一點: 兩片板子貼在一起, 光會一點一點地閃
+			var inside := Sprites.snug(who, at - Vector2(0, 6.0 if Stage.live != null else 0.0))  # 站在鐵柵後面一點: 兩片板子貼在一起, 光會一點一點地閃
 			if Stage.live != null:
 				g.stage.cast_img(who, box_of(who, inside))
 			Sprites.put(g, who, inside)
 		if not cage.is_empty():
+			at = Sprites.snug(cage, at)
 			Sprites.put(g, cage, at, false, Color(1, 1, 1, 0.6))  # 半透明: 看得到籠子裡的人
 			if Stage.live != null:
 				g.stage.cast_img(cage, box_of(cage, at))
@@ -540,6 +554,7 @@ static func odd_site(g: Game, t: Dictionary) -> void:
 	if img.is_empty():
 		g.draw_rect(Rect2(at + Vector2(-14, -44), Vector2(28, 44)), Color("8a8478") * tint)
 	else:
+		at = Sprites.snug(img, at)
 		if Stage.live != null:
 			g.stage.cast_img(img, box_of(img, at))
 		else:
@@ -565,7 +580,7 @@ const HERO_FEET := 16.0  # 英雄腳底在位置下面多少 (和腳下的記號
 const NEAR_CELL := 128.0  # 找「站在樹旁邊的怪」用的格子
 static var taken := {}  # 格子 -> 這一格裡已經放的東西的範圍
 const SPOT_CELL := 64
-enum { FLAT, ITEM, TREE }  # FLAT: 舊素材的裝飾, 沒有影子; TREE: 森林的樹 (腳下淡影 + 小草)
+enum { FLAT, ITEM, TREE, EDGE }  # EDGE: 路邊的草 (verge)。 FLAT: 舊素材的裝飾, 沒有影子; TREE: 森林的樹 (腳下淡影 + 小草)
 
 
 static func spot(img: Dictionary, at: Vector2) -> Rect2:
@@ -599,6 +614,7 @@ static func take(r: Rect2) -> void:
 static func add(list: Array, img: Dictionary, at: Vector2, tint := Color.WHITE, kind := ITEM) -> void:
 	if img.is_empty():
 		return
+	at = Sprites.snug(img, at)
 	var r := spot(img, at)
 	if not room(r):
 		return
@@ -615,11 +631,13 @@ static var chopping := {}  # 砍到一半的樹 (倒下那一刻才演動畫, �
 
 static func stand(g: Game, foot: float, at: Vector2, img: Dictionary) -> Array:
 	var k := Vector2i(at)
+	at = Sprites.snug(img, at)
+	foot = Sprites.foot(img, at)
 	if g.sim.cut.get(k, 1.0) <= 0.0:
 		if chopping.erase(k):  # 剛剛砍倒
 			Items.fell(img, at, "樹")
 		var st := Sprites.pick({"d": Sprites.STUMPS.get(img.get("sheet", ""), STUMP)}, "d")
-		return [foot, Vector2(at.x, foot - Sprites.dims(st).y / 2.0), st, Color.WHITE, TREE]
+		return [foot, Sprites.snug(st, Vector2(at.x, foot - Sprites.dims(st).y / 2.0)), st, Color.WHITE, TREE]
 	stands[k] = Vector2(at.x, foot - TRUNK_UP)  # 記樹幹的位置 (不是整張圖的中間): 砍樹、撞到樹都看樹幹
 	if g.sim.cut.has(k):
 		chopping[k] = true
@@ -644,7 +662,16 @@ static func zone(at: Vector2) -> float:
 	return land.get_noise_2dv(at) + slant
 
 
+static var kinds_seen := {}  # 圖名 -> 哪一類 (每幀每叢草都要問一次)
+
+
 static func kind_of(sheet: String) -> int:
+	if not kinds_seen.has(sheet):
+		kinds_seen[sheet] = sort_of(sheet)
+	return kinds_seen[sheet]
+
+
+static func sort_of(sheet: String) -> int:
 	for w in ["stone", "rock", "crystal"]:
 		if sheet.contains(w):
 			return ROCKS
@@ -688,12 +715,13 @@ static func decor(g: Game, view: Rect2) -> void:
 			smalls = old[1]
 			bigs = old[2]
 			stands = old[3]
+			fields = old[4]
 			found = true
 			break
 	if not found:
 		place(g, area)
 		placed = placed.filter(func(old: Array) -> bool: return old[0] != key)
-		placed.append([key, smalls, bigs, stands])
+		placed.append([key, smalls, bigs, stands, fields])
 		if placed.size() > 4:
 			placed.pop_front()
 	for k: Vector2i in stands:  # 每幀都要記: 新的一局、換地圖時 sim.woods 會清空
@@ -707,7 +735,9 @@ static func place(g: Game, view: Rect2) -> void:
 	smalls = []
 	bigs = []
 	stands = {}
+	fields = []
 	taken.clear()
+	style = style_of(g.sim)
 	Cliff.place(g, view)  # 2.5D 的岩壁先佔位置
 	for site in g.sim.sites:  # 樹、裝飾讓開神龕和破石像的圈 (D-058 提議中)
 		if Sprites.ODD_SITES.has(site.kind):
@@ -716,6 +746,8 @@ static func place(g: Game, view: Rect2) -> void:
 	var wild := Sprites.DECOR_BY_MAP.has(g.sim.map)  # 凱昀 12/13: 灰燼荒原、黑潮沼澤也和王國平原一樣分區、成片、有森林和草
 	if mix:
 		buildings(g, view.grow(200.0))
+		if style != "遺跡":
+			farms(g, view.grow(260.0))
 	landmarks(g, view.grow(160.0))
 	if wild:
 		forests(g, view.grow(240.0))
@@ -747,26 +779,74 @@ static func place(g: Game, view: Rect2) -> void:
 			add(smalls, Sprites.DECOR[h / 13 % Sprites.DECOR.size()], at, DECOR_TINT * Ground.plants(g.sim.map), FLAT)
 	if wild:
 		grass(g, view.grow(40.0), GRASS_BY_MAP.get(g.sim.map, 1.0))
+		if GRASS_BY_MAP.get(g.sim.map, 1.0) > 0.5:  # 荒原沒什麼草
+			verge(g, view.grow(40.0))
 	if Stage.live != null:  # 2.5D: 大的石頭、樹叢、倒木、樹樁和樹一樣立著, 影子是真的
 		bigs.append_array(smalls.filter(upright))
 		smalls = smalls.filter(func(t: Array) -> bool: return not upright(t))
 	smalls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	bigs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for t: Array in smalls:  # 小東西很多又不會動: 怎麼畫先算好 [圖, 畫在哪, 圖上哪一塊, 顏色, 會不會被踩彎], 和 Sprites.put 一樣
+		var img: Dictionary = t[2]
+		var size := Sprites.dims(img)
+		var corner: Vector2 = (t[1] + img.get("offset", Vector2.ZERO)).round() - (size / 2.0).round()
+		t.append_array([Sprites.textures[img.sheet], Rect2(corner, Vector2(-size.x if img.get("faces_left", false) else size.x, size.y)), Sprites.region(img), t[3] * img.get("tint", Color.WHITE), kind_of(img.sheet) in [GRASS, FLOWERS]])
 
 
 # 把排好的畫出來。排的範圍比畫面大, 看不到的不畫 (大東西多留一點: 樹冠和影子會伸進畫面)
+# 凱昀 12/26: 戰車和巨獸像貼在另一個圖層 -> 輪子和腳邊壓一圈貼地的暗影 (太陽的影子會移開, 這圈不會)
+static func pressed(g: Game) -> void:
+	if Stage.live == null:
+		return
+	var b := g.sim.beast
+	var lv := g.sim.wagon_lv
+	var shade := Color(0.05, 0.04, 0.08, 0.3)
+	for x: float in Stage.Actor.wheels_at(lv):
+		Units.oval(g, b + Vector2(x, Stage.Actor.wheel_foot(lv) - 2.0), 46.0, 9.0, shade)
+	for foot: Array in Stage.live.actor.hooves():
+		Units.oval(g, b + Vector2(foot[0], Stage.Actor.GROUND + Stage.Actor.FEET + 4.0 - foot[2]), foot[1], 10.0, shade)
+
+
+# 路的下緣零星的草, 剛好長在輪子和巨獸的腳前面
+const VERGE := 52.0
+static var verges: Array = []  # 這一幀畫了哪些
+
+
+# 路邊的草裡, 根長在 foot 前面的再畫一次, 蓋在剛畫好的戰車或巨獸上
+static func in_front(g: Game, foot: float, beast: bool) -> void:
+	for t: Array in verges:
+		if (t[1].x > g.sim.beast.x + Stage.Actor.SPLIT) == beast and t[0] - Stage.blank(t[2]) * int(t[2].get("scale", 1)) > foot:
+			Sprites.put(g, t[2], t[1], false, t[3])
+
+
+static func verge(g: Game, view: Rect2) -> void:
+	for cx in range(floori(view.position.x / VERGE), ceili(view.end.x / VERGE)):
+		var h := absi(hash(Vector2i(cx, 4177)))
+		var at := Vector2(cx * VERGE + h % 31, g.sim.beast.y + 114.0 + h / 31 % 52).round()
+		if h / 7 % 100 < 50 and not Ground.in_water(at, 30.0):
+			add(smalls, Sprites.pick({"d": Sprites.GRASS_V2[h / 13 % Sprites.GRASS_V2.size()]}, "d"), at, Ground.plants(g.sim.map), EDGE)
+
+
 static func paint_decor(g: Game, view: Rect2) -> void:
 	var near_view := view.grow(40.0)
 	var far_view := view.grow(240.0)
-	var low := smalls.filter(func(t: Array) -> bool: return near_view.has_point(t[1]))
+	var low: Array[Array] = []
+	for t: Array in smalls:
+		if near_view.has_point(t[1]):
+			low.append(t)
 	var high := bigs.filter(func(t: Array) -> bool: return far_view.has_point(t[1]))
+	for f: Array in fields:
+		if far_view.intersects(f[1]):
+			g.draw_texture_rect(f[0], f[1], false, Ground.soil)
+	if Units.dark < 1.0:
+		for t in low:
+			if t[4] != FLAT:
+				Sprites.cast(g, t[2], t[1], false, Units.dark)
+	verges.append_array(low.filter(func(t: Array) -> bool: return t[4] == EDGE))
 	for t in low:
-		if t[4] != FLAT:
-			Sprites.cast(g, t[2], t[1], false, Units.dark)
-	for t in low:
-		var by := Alive.lean(t[1], t[0]) if kind_of(t[2].sheet) in [GRASS, FLOWERS] else 0.0
+		var by := Alive.lean(t[1], t[0]) if t[9] else 0.0
 		if by == 0.0:
-			Sprites.put(g, t[2], t[1], false, t[3])
+			g.draw_texture_rect_region(t[5], t[6], t[7], t[8])
 		else:
 			Alive.put_bent(g, t[2], t[1], t[3], by)
 	for t in high:  # 凱昀 12/13: 樹腳的草要被樹影蓋住 -> 草先畫, 影子再蓋上去
@@ -775,7 +855,7 @@ static func paint_decor(g: Game, view: Rect2) -> void:
 	var shade := Color(0.02, 0.05, 0.12, 0.16 * (1.0 - Units.dark))
 	for t in high:  # 樹林底下的地面比較暗 (樹冠擋光): 每棵樹腳下一大片淡影, 疊在一起時林子中間更暗
 		if t[4] == TREE:
-			Units.oval(g, Vector2(t[1].x, t[0] - 6.0), 46.0, 18.0, shade)
+			Units.oval(g, Vector2(t[1].x, t[0] - 6.0).snapped(Vector2(2, 2)), 46.0, 18.0, shade)
 	for t in high if Stage.live == null else []:  # 大東西的影子全部先畫: 蓋在地上的草上 (草變暗), 不會蓋到後面那棵樹的葉子
 		Sprites.cast(g, t[2], t[1], false, Units.dark, TREE_SHADOW if t[4] == TREE else 1.0)  # 不翻面: 葉子的高光在左上
 	for t in high:  # 凱昀 12/23: 人走到大樹後面時要被樹擋住 -> 樹、建築本身不在地面這一層畫, 記進 tall, 等一下和人、怪照腳底排前後 (影子、樹腳的草還是在地面這一層)
@@ -817,7 +897,7 @@ static func tufts(g: Game, foot: Vector2, k: int) -> void:
 	for i in 2 + k / 3 % 2:  # 凱昀 12/12: 樹旁邊多一點草
 		var side := -1.0 if (k / 5 + i) % 2 == 0 else 1.0
 		var img := Sprites.pick({"d": set[(k / 11 + i * 3) % 5]}, "d")
-		var at := foot + Vector2(side * (14.0 + float(k / 17 % 10) + i * 8.0), 2.0 + i * 4.0)
+		var at := Sprites.snug(img, foot + Vector2(side * (14.0 + float(k / 17 % 10) + i * 8.0), 2.0 + i * 4.0))
 		Sprites.cast(g, img, at, false, Units.dark)
 		Sprites.put(g, img, at, false, Ground.plants(g.sim.map))
 
@@ -844,6 +924,8 @@ static func landmarks(g: Game, view: Rect2) -> void:
 					continue
 				if building(entry):
 					continue
+			elif building(entry) and not g.sim.route.is_empty() and style != "遺跡":  # 別的地圖走路線時, 也是到遺跡那一站才有房子
+				continue
 			add(bigs, Sprites.pick({"d": entry}, "d"), at, LANDMARK_TINT)
 
 
@@ -851,9 +933,23 @@ static func building(entry: Dictionary) -> bool:
 	return String(entry.sheet).contains("ruin") or String(entry.sheet).contains("house")  # 房子也照建築的間隔放, 不會擠在一起
 
 
+# 這一段路是什麼樣子 (D-068 提議中): "遺跡" 有城池的廢墟, 其他的離王城越遠房子和田越少
+static var style := ""
+static var fields: Array = []  # 看得到的田: [圖, 範圍]
+
+
+static func style_of(s: Sim) -> String:
+	return "遺跡" if not s.route.is_empty() and s.route[s.node].kind == "遺跡" else ""
+
+
+# 離王城多近: 1 剛出城 ～ 0 沒有人住過的地方
+static func settled(x: float) -> float:
+	return clampf(1.0 - x / Sprites.FARM_END, 0.0, 1.0)
+
+
 # 王國平原的路邊第 cx 段有沒有建築 (V2 的廢墟): 每 BUILDING_GAP 最多一棟, 房子才不會擠在一起; 沒有回傳 INF
 # 森林每試一個點要問左中右三段, 每幀幾百次; 答案只看 cx、路和河在哪 -> 記下來, Ground 重記水的時候 (換地圖、路換了) 這裡也重記
-static var houses := {}  # Vector2(cx, 路) -> building_at 的答案
+static var houses := {}  # [cx, 路, style] -> building_at 的答案
 static var houses_gen := -1  # houses 是在 Ground.wet_gen 第幾次時記的
 
 
@@ -861,7 +957,7 @@ static func building_at(cx: int, road: float) -> Vector2:
 	if houses_gen != Ground.wet_gen or houses.size() > 4000:
 		houses.clear()
 		houses_gen = Ground.wet_gen
-	var key := Vector2(cx, road)
+	var key := [cx, road, style]
 	var at: Variant = houses.get(key)
 	if at == null:
 		at = house_at(cx, road)
@@ -871,28 +967,77 @@ static func building_at(cx: int, road: float) -> Vector2:
 
 static func house_at(cx: int, road: float) -> Vector2:
 	var h := absi(hash(Vector2i(cx, 41)))
-	if h % 100 >= Sprites.BUILDING_CHANCE:
+	if h % 100 >= (90.0 if style == "遺跡" else 110.0 * settled(cx * Sprites.BUILDING_GAP)):
 		return Vector2.INF
 	var side := 1.0 if h / 7 % 2 == 0 else -1.0
 	var at := Vector2((cx + 0.3 + 0.4 * float(h / 100 % 97) / 97.0) * Sprites.BUILDING_GAP, road + side * (240.0 + 70.0 * float(h / 9700 % 89) / 89.0)).round()
 	return Vector2.INF if Ground.in_water(at, 150.0) else at
 
 
-static var ruins: Array = []  # LANDMARKS 王國平原裡的建築 (第一次用到時挑出來)
+static func named(sheet: String) -> Dictionary:  # 王國平原的地標裡叫這個名字的那張
+	for entry: Dictionary in Sprites.LANDMARKS[Sprites.MIX_MAP]:
+		if entry.sheet == sheet:
+			return Sprites.pick({"d": entry}, "d")
+	return {}
 
 
 static func buildings(g: Game, view: Rect2) -> void:
-	if ruins.is_empty():
-		ruins = Sprites.LANDMARKS.get(Sprites.MIX_MAP, []).filter(building)
-		if ruins.is_empty():
-			return
+	var list := Sprites.CITY_HOUSES if style == "遺跡" else Sprites.FARM_HOUSES
+	if style == "遺跡":  # 一段城牆從主屋往右伸很長: 主屋還在畫面外時就要放
+		view = view.grow_individual(1300.0, 0.0, 700.0, 0.0)
 	var road := g.sim.beast.y + 75.0
 	for cx in range(floori(view.position.x / Sprites.BUILDING_GAP), ceili(view.end.x / Sprites.BUILDING_GAP)):
 		var at := building_at(cx, road)
 		if at == Vector2.INF:
 			continue
 		var h := absi(hash(Vector2i(cx, 43)))
-		add(bigs, Sprites.pick({"d": ruins[h % ruins.size()]}, "d"), at, LANDMARK_TINT)
+		add(bigs, named(list[h % list.size()]), at, LANDMARK_TINT)
+		if style != "遺跡":
+			continue
+		for i in 14:  # 城池: 路的兩旁各一排倒掉的城牆、柱子, 對面隔幾步還有一間, 看得出以前是一條街
+			var k := absi(hash(Vector2i(cx * 17 + i, 47)))
+			var far := i % 2 == 1
+			var p := Vector2(at.x - 480.0 + i * 95.0 + k % 40, at.y + 10.0 + k / 40 % 40)
+			if far:
+				p.y = road * 2.0 - at.y + 30.0 + k / 40 % 40
+			if i != 9 and k / 7 % 4 == 0 or Ground.in_water(p, 60.0):
+				continue
+			var what: String = list[(h + 1) % list.size()] if i == 9 else Sprites.CITY_WALLS[k / 11 % Sprites.CITY_WALLS.size()]
+			add(bigs, named(what), p.round(), LANDMARK_TINT)
+
+
+# 廢棄的農田: 路的上下每 FARM_GAP 最多一塊, 旁邊一兩樣農具。越遠越少
+static func farms(g: Game, view: Rect2) -> void:
+	var road := g.sim.beast.y + 75.0
+	for cx in range(floori(view.position.x / Sprites.FARM_GAP), ceili(view.end.x / Sprites.FARM_GAP)):
+		for side in [-1, 1]:
+			var h := absi(hash(Vector2i(cx * 2 + (side + 1) / 2, 59)))
+			if h % 100 >= 75.0 * settled(cx * Sprites.FARM_GAP):
+				continue
+			var tex := Sprites.sheet("farm_%d" % (h / 100 % 3))
+			if tex == null:
+				return
+			var size := tex.get_size() * 2.0
+			var mid := Vector2((cx + 0.4 + 0.2 * float(h / 300 % 97) / 97.0) * Sprites.FARM_GAP, road + side * (150.0 + size.y / 2.0 + h / 29100 % 60))
+			var r := Rect2(((mid - size / 2.0) / 2.0).round() * 2.0, size)
+			if not room(r) or range(9).any(func(i: int) -> bool: return Ground.in_water(r.position + r.size * Vector2(i % 3, i / 3) / 2.0, 30.0)):
+				continue
+			for i in 2:  # 農具放在田邊, 先放才佔得到位置
+				var k := absi(hash(Vector2i(h, i)))
+				var spot_at := Vector2(r.position.x + 40.0 + (size.x - 80.0) * float(k % 89) / 89.0, r.position.y - 4.0) if i == 0 else Vector2(r.end.x + 34.0, r.position.y + 60.0 + k % 70)
+				add(bigs, named(Sprites.FARM_THINGS[k % Sprites.FARM_THINGS.size()]), spot_at.round(), LANDMARK_TINT)
+			for row in int(size.y / Sprites.FARM_ROW):  # 枯稻一株一株立在田埂上, 有的整段都沒了
+				for col in int(size.x / 26.0):
+					var c := absi(hash(Vector2i(h + row * 41, col)))
+					if c % 100 > 62 or absi(hash(Vector2i(h + row / 2, col / 4))) % 100 > 62:
+						continue
+					var crop: Dictionary = Sprites.pick({"d": Sprites.FARM_CROPS[0 if c / 100 % 5 < 3 else 1]}, "d")
+					var root := (r.position + Vector2(24.0 + col * 26.0 + c / 700 % 9, 10.0 + row * Sprites.FARM_ROW)).round()
+					if not crop.is_empty() and root.x < r.end.x - 24.0:
+						root.y -= Sprites.foot(crop, root) - root.y  # 根對在田埂上
+						smalls.append([Sprites.foot(crop, root), root, crop, Color.WHITE, ITEM])
+			take(r)
+			fields.append([tex, r])
 
 
 # 王國平原的森林: 路的上下每 FOREST_GAP 一段, 有一半會長一片 (幾棵到十來棵擠在一起), 有的只是一棵;
@@ -969,7 +1114,7 @@ static func grove(id: int, h: int, count: int, center: Vector2, road: float, kin
 	if groves_gen != Ground.wet_gen or groves.size() > 400:
 		groves.clear()
 		groves_gen = Ground.wet_gen
-	var key := "%d_%d_%d" % [id, road, kinds.hash()]  # 換地圖 (樹的種類不同) 不會拿到上一張的
+	var key := "%d_%d_%d_%s" % [id, road, kinds.hash(), style]  # 換地圖 (樹的種類不同) 不會拿到上一張的
 	if groves.has(key):
 		return groves[key]
 	var out := []

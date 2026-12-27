@@ -21,18 +21,26 @@ const CLEAR := 28.0  # 落地的地方離樹、石頭、晶簇至少這麼遠
 const STEP := 6.0  # 一次最多走多遠就檢查一次 (跑很快也不會跳過車身)
 
 
+static func trim(s: Sim) -> float:  # 小車比較窄: 前面的東西都往後這麼多 (上面的數字是大車的)
+	return D.WAGON_TRIM[s.wagon_lv]
+
+
+static func foot(s: Sim) -> float:  # 前面樓梯踩到地的地方
+	return FOOT.y - trim(s)
+
+
 static func block(s: Sim) -> Rect2:
 	var r: Rect2 = D.WAGON_BODY[s.wagon_lv]
-	return Rect2(r.position.x - 6.0, BACK, r.size.x + 12.0, FRONT - BACK)
+	return Rect2(r.position.x - 6.0, BACK, r.size.x + 12.0, FRONT - trim(s) - BACK)
 
 
 static func deck(s: Sim) -> Rect2:
 	var r: Rect2 = D.WAGON_BODY[s.wagon_lv]
-	return Rect2(r.position.x + EDGE, DECK_Y.x, r.size.x - EDGE * 2.0, DECK_Y.y - DECK_Y.x)
+	return Rect2(r.position.x + EDGE, DECK_Y.x, r.size.x - EDGE * 2.0, DECK_Y.y - trim(s) - DECK_Y.x)
 
 
 static func stairs(s: Sim) -> Rect2:
-	return Rect2(D.WAGON_STAIRS[s.wagon_lv] - HALF, FOOT.x, HALF * 2.0, FOOT.y - FOOT.x)
+	return Rect2(D.WAGON_STAIRS[s.wagon_lv] - HALF, FOOT.x, HALF * 2.0, foot(s) - FOOT.x)
 
 
 # 在車上 (甲板或樓梯)
@@ -47,11 +55,11 @@ static func can_stand(s: Sim, p: Vector2) -> bool:
 # 站的地方離地多高: 0 地面 ～ 1 甲板
 static func rise(s: Sim, p: Vector2) -> float:
 	var r: Rect2 = D.WAGON_BODY[s.wagon_lv]
-	if p.y >= TOP.x and p.y <= 36.0 and p.x >= r.position.x and p.x <= r.end.x:
+	if p.y >= TOP.x and p.y <= DECK_Y.y - trim(s) and p.x >= r.position.x and p.x <= r.end.x:
 		return 1.0
 	if absf(p.x - D.WAGON_STAIRS[s.wagon_lv]) > HALF:
 		return 0.0
-	return clampf(minf((p.y - FOOT.x) / (TOP.x - FOOT.x), (FOOT.y - p.y) / (FOOT.y - TOP.y)), 0.0, 1.0)
+	return clampf(minf((p.y - FOOT.x) / (TOP.x - FOOT.x), (foot(s) - p.y) / (FOOT.y - TOP.y)), 0.0, 1.0)
 
 
 # 站在甲板上的人, 地面的怪搆不到, 改去咬車; 會飛的、會往上吐的才打得到。at: 英雄的位置。樓梯上還是搆得到

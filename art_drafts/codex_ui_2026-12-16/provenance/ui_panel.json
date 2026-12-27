@@ -1,0 +1,19 @@
+{
+  "name": "ui_panel",
+  "tool": "OpenAI image_gen (built-in)",
+  "tool_path": "/Users/jefferysha/.codex/generated_images/01a27d86-133b-71d1-89c2-21878fe63152/exec-9e9f1de5-2d62-48c5-89bf-31001dfe82c4.png",
+  "prompt": "Flat front-facing game interface element, no perspective, perfectly straight horizontal and vertical edges, symmetrical left and right. A square interface panel frame. Material theme shared by every interface image: dark aged oak wood and blackened iron, bronze corner rivets, a thin warm bronze inner line, a dark plum-black inner area (#1a1420) that is completely plain and flat. The frame border is exactly one third of the image width on every side and the four corners are identical; the straight edges between the corners repeat a simple even pattern so they can be stretched. The inner area has no pattern, no text and no icons. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 48×48 pixels: keep shapes big and readable, no detail thinner than one twentieth of the image. Solid flat pure magenta background (#FF00FF) outside the element, no shadow, nothing else in the image.\n\nStrict production sprite: use a true geometrically square outer box fully inside a square image, 4% equal solid magenta margins. The simple exact reflected corner ornaments stay well inside the corner thirds. Along each middle edge, draw continuous parallel bands with constant cross section and no repeated studs, nodes or diagonals. The intentionally broad 1/3 side insets leave an unbroken perfectly flat solid #1a1420 center at least the central third. Muted warm brown, iron and bronze, avoid baroque decorations. The outer silhouette is orthographic, centered and pixel-grid friendly.",
+  "prompt_document": "art_drafts/codex_prompts_ui_2026-12-16.md",
+  "prompt_document_sha256": "410fc3ccdaa2c4d9d8803593f4b5a630e573763eaf699583a7511c3dd8884283",
+  "refs": [],
+  "source_sha256": "466692b57a8796b6dcbe8f543dfb4357686b52256c2103aa15af4a9b36d4050c",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "target_size": [
+    48,
+    48
+  ],
+  "use": "戰鬥左上角的狀態面板、選單每一頁的底、升級小框、提示框"
+}

@@ -12,16 +12,15 @@ const BEAST_HP := 600.0
 const BEAST_PACE := 36.0  # 白天每秒前進的距離 (D-044 提議中: 原本 30, 試玩時大家都跑到前面採集, 要走很久才回到戰車)
 const BEAST_REACH := 170.0  # 英雄離巨獸多近會自動卸下資源
 # 戰車上的塔位 (相對巨獸位置), 每一級戰車一組, 都在該級的甲板上 (圖見 view/sprites.gd 的 WAGON_LV_AT)
-# 前 BASE_SLOTS 格一開始就有, 後面的靠戰車等級 (WAGON_SLOT_EVERY) 或局內加塔位 (logic/works.gd) 打開; 一組有幾格就是那一級的上限
-# 小車甲板短: Lv1 排三排、最多 7 格; Lv2 起最多 8 格 (提議中, 沙子軒定的)
+# D-066 提議中 (凱昀 12/26): Lv1 是兩輪小車, 只能裝 4 座塔; 每升一級多一格, Lv5 一共 8 格。每一組最後那格要靠局內加塔位 (logic/works.gd) 打開, Lv5 本來就全開
 const WAGON_SLOTS: Array = [
-	[Vector2(66, -40), Vector2(110, -40), Vector2(154, -40), Vector2(88, -12), Vector2(132, -12), Vector2(66, 14), Vector2(110, 14)],  # Lv1
-	[Vector2(21, -40), Vector2(65, -40), Vector2(109, -40), Vector2(153, -40), Vector2(43, -12), Vector2(131, -12), Vector2(87, -12), Vector2(65, 14)],  # Lv2
-	[Vector2(16, -40), Vector2(60, -40), Vector2(104, -40), Vector2(-6, 10), Vector2(38, 10), Vector2(82, 10), Vector2(-28, -40), Vector2(148, -40)],  # Lv3
-	[Vector2(-46, -34), Vector2(7, -46), Vector2(59, -46), Vector2(112, -34), Vector2(-60, 10), Vector2(70, 10), Vector2(-91, -6), Vector2(150, -6)],  # Lv4
+	[Vector2(140, -42), Vector2(196, -42), Vector2(140, -6), Vector2(196, -6), Vector2(104, -26)],  # Lv1
+	[Vector2(52, -42), Vector2(127, -42), Vector2(202, -42), Vector2(68, 2), Vector2(186, 2), Vector2(127, -6)],  # Lv2
+	[Vector2(-6, -42), Vector2(64, -42), Vector2(134, -42), Vector2(204, -42), Vector2(28, 8), Vector2(170, 8), Vector2(99, 6)],  # Lv3
+	[Vector2(-74, -42), Vector2(-4, -42), Vector2(66, -42), Vector2(136, -42), Vector2(204, -42), Vector2(-46, 12), Vector2(170, 12), Vector2(74, 12)],  # Lv4
 	[Vector2(-96, -34), Vector2(-32, -46), Vector2(32, -46), Vector2(96, -34), Vector2(-60, 18), Vector2(60, 18), Vector2(-150, -6), Vector2(150, -6)],  # Lv5
 ]
-const BASE_SLOTS := 6  # 戰車 Lv1 能用的塔位
+const BASE_SLOTS := 4  # 戰車 Lv1 能用的塔位, 每升一級多一格
 const SLOT_REACH := 34.0
 
 const HERO_HP := 100.0
@@ -88,6 +87,7 @@ const ENEMIES := {
 	"角獸王": {"hp": 15000.0, "speed": 46.0, "hit": 45.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 頭目
 	"深淵母巢": {"hp": 15000.0, "speed": 30.0, "hit": 35.0, "xp": 30, "size": 40.0, "chase": false, "boss": true},  # 頭目: 一直生爬行者
 	"酸霧女王": {"hp": 15000.0, "speed": 40.0, "hit": 30.0, "xp": 30, "size": 34.0, "chase": false, "boss": true},  # 頭目: 向四周放一圈酸液
+	"空王": {"hp": 20000.0, "speed": 44.0, "hit": 40.0, "xp": 30, "size": 36.0, "chase": true, "boss": true},  # 最終頭目: 血每少三分之一換一種打法 (衝撞、召怪、酸液加熄塔)
 	"角獸": {"hp": 60.0, "speed": 62.0, "hit": 20.0, "xp": 5, "size": 18.0, "chase": true},  # 打倒頭目後混進怪群的小型版
 	"竊食蟲": {"hp": 16.0, "speed": 105.0, "hit": 4.0, "xp": 2, "size": 12.0, "chase": true},  # 摸到英雄就偷身上的養分逃走, 打死掉回來
 	"爆囊蟲": {"hp": 22.0, "speed": 58.0, "hit": 8.0, "xp": 2, "size": 14.0, "chase": true},  # 死掉向四周噴酸液
@@ -104,8 +104,9 @@ const WAVE_BASE := 5  # 每波數量 = WAVE_BASE + WAVE_GROWTH × 第幾天²
 const WAVE_GROWTH := 3  # D-044 提議中: 原本 4 (第 3 晚每波 41 隻 → 32 隻)
 const CHASE_RANGE := 170.0  # 會追英雄的怪, 英雄在這距離內就改追英雄
 # 車身, 相對巨獸位置: 打巨獸的怪停在框外面咬, 不疊上去。戰車每一級一塊 (車頭都對齊馬車, 小車往後短), 加上車頭的馬車 (D-029) (圖見 view/sprites.gd 的 WAGON_LV_AT、CART_AT)
-const WAGON_BODY: Array[Rect2] = [Rect2(5, -70, 235, 200), Rect2(-46, -70, 286, 200), Rect2(-94, -70, 334, 200), Rect2(-136, -70, 376, 200), Rect2(-205, -70, 445, 200)]
-const WAGON_STAIRS: Array[float] = [123.0, 97.0, 15.0, -17.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
+const WAGON_BODY: Array[Rect2] = [Rect2(80, -70, 160, 164), Rect2(16, -70, 224, 176), Rect2(-44, -70, 284, 188), Rect2(-112, -70, 352, 200), Rect2(-205, -70, 445, 200)]
+const WAGON_TRIM: Array[float] = [36.0, 24.0, 12.0, 0.0, 0.0]  # 小車比較窄: 甲板前面往後縮多少 (make_voxel.py 的 NARROW 乘 4)
+const WAGON_STAIRS: Array[float] = [107.0, 129.0, 99.0, 1.0, 19.0]  # D-055 提議中: 每一級戰車的樓梯在哪 (相對巨獸位置, 兩個輪子中間; 模型見 assets/voxel/make_voxel.py)
 const CART_BODY := Rect2(250, 5, 290, 120)
 # D-063 提議中: 夜裡有人在車上時, 爬行者從前面的樓梯爬上來 (logic/climb.gd)
 const JUMP_PUSH := 0.35  # D-063 提議中: 在甲板邊往欄杆外推這麼久就跳下車 (輕輕碰到不會)
@@ -129,6 +130,8 @@ const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
 # 頭目戰: 每 BOSS_EVERY 局一次, 最後一晚出現, 沒打倒天不會亮
 const BOSS := "角獸王"  # 第一隻頭目 (之後輪流, 見 BOSSES)
 const BOSSES := ["角獸王", "深淵母巢", "酸霧女王"]  # 每次頭目局輪到下一隻
+const LAST_BOSS := "空王"  # D-070 提議中: 三隻頭目都打倒過 (王冠碎片集滿), 遠征路線的最後是牠
+const LAST_DARK := 3.0  # 空王第三段: 每放一圈酸液, 隨機一座塔停幾秒
 const BROOD_EVERY := 5.0  # 深淵母巢幾秒生一次小怪
 const BROOD_COUNT := 4
 const RING_EVERY := 3.5  # 酸霧女王幾秒放一圈酸液
@@ -227,6 +230,9 @@ const FUSE_NAME := {
 	"隕石": ["星", "隕"], "聖光": ["聖", "光"], "旋風": ["風", "嵐"], "血鐮": ["血", "鐮"], "迴旋鏢": ["月", "輪"],
 	"震地錘": ["地", "錘"], "旋斧": ["旋", "斧"], "飛刀": ["千", "刃"], "長矛": ["貫", "矛"], "十字弩": ["連", "弩"],
 }
+# 升級三選一的權重 (D-074 提議中; 其他的都是 1)
+const PICK_OWNED := 3  # 身上已經有的武器
+const PICK_PAIR := 4  # 身上的武器進化要配、還沒拿到的被動
 # 升到下一級需要的經驗 = XP_BASE + XP_STEP × 目前等級
 const XP_BASE := 1
 # 升級三選一時可以重抽的次數 (每局); 酒館的「重抽」再加 (研究報告 F-DSN-02: 選項太看運氣是常見負評)
@@ -402,7 +408,7 @@ const TOWN_W := 2830.0  # 王城寬度 (像素, 比畫面寬, 要走動)
 const TOWN_BUILDS := {
 	"伐木場": {"x": 1550.0, "cost": [[10, 0], [25, 10], [50, 25]], "note": "伐木工每局帶回的木頭 +2／級"},
 	"採石場": {"x": 1880.0, "cost": [[15, 5], [30, 15], [60, 30]], "note": "採石工每局帶回的石頭 +2／級"},
-	"戰車工坊": {"x": 2230.0, "cost": [[30, 20], [60, 45], [100, 80], [160, 130]], "note": "戰車升一級（最高 Lv5）：戰車血量 +10%、受到的傷害 -5%、馬車多裝 30 木頭和石頭；升到 Lv2、Lv4 各多一個塔位"},
+	"戰車工坊": {"x": 2230.0, "cost": [[30, 20], [60, 45], [100, 80], [160, 130]], "note": "戰車升一級（最高 Lv5）：戰車血量 +10%、受到的傷害 -5%、馬車多裝 30 木頭和石頭；多一個塔位"},
 	"城牆": {"x": 2580.0, "cost": [[20, 20], [40, 40], [80, 80]], "note": "出征時戰車血量 +10%／級"},
 }
 # 王城一覽（D-045）：640×400 原生像素座標，pos 為建築底部中心。
@@ -421,7 +427,6 @@ const TOWN_HUB_LAYOUT := [
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
 const WAGON_HP := 0.1  # 每級巨獸血量 +10%
 const WAGON_ARMOR := 0.05  # 每級巨獸受到的傷害 -5%
-const WAGON_SLOT_EVERY := 2  # 戰車 Lv2、Lv4 各多一個塔位
 const CARGO_CAP := 60  # 馬車能裝的木頭、石頭各幾個 (戰車 Lv1); 裝滿就撿不進來 (D-034 提議中)
 const CARGO_CAP_STEP := 30  # 戰車每升一級多裝幾個
 # 局內工事 (D-028／D-033 提議中): 站在馬車上的木頭石頭堆旁, 用蓋塔的前三個鍵花這局採到的木頭、石頭強化戰車; 用掉的不帶回王城
@@ -460,9 +465,10 @@ const WALL_HP := 0.1
 const WATER_MAP := "王國平原"
 const RIVER_EVERY := 4096.0
 const RIVER_AT := 1800.0  # 第一條河在 x 多少 (開局不要正好在河上)
-const RIVER_HALF := 210.0  # 河的圖一半寬 (assets/field/plains_river_*.png 420 寬)
+const RIVER_HALF := 300.0  # 河的圖一半寬 (assets/field/plains_river_*.png 600 寬)
+const RIVER_ROAD := Vector2(210, 260)  # 路附近 (上下 y 以內) 的水彎得沒那麼開, 只算到這麼寬: 不然車邊的乾地也算水, 跳不下車
 const LAKE_GAP := 1100.0
-const LAKE_CHANCE := 55
+const LAKE_CHANCE := 28  # 凱昀 12/26: 小水池不要太多, 少一點、大一點 (原本 55)
 const LAKE_ROAD := 90.0  # 湖邊離路中間至少這麼遠
-const LAKE_SIZES := [Vector2(99, 94), Vector2(131, 104), Vector2(157, 122), Vector2(209, 143), Vector2(210, 170), Vector2(291, 187), Vector2(348, 230), Vector2(430, 257)]  # assets/field/plains_lake_0～7.png 的大小
+const LAKE_SIZES := [Vector2(300, 192), Vector2(360, 232), Vector2(420, 252), Vector2(500, 300), Vector2(560, 332)]  # assets/field/plains_lake_0～4.png 的大小
 const ROAD_MID := 76.0  # 路中間在巨獸中心下面多遠 (view/ground.gd PATH_Y + 路寬一半)
