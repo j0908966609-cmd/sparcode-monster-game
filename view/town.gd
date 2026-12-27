@@ -6,6 +6,8 @@ const D := preload("res://data.gd")
 const Meta := preload("res://logic/meta.gd")
 const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Kit := preload("res://view/kit.gd")
+const Room := preload("res://view/room.gd")
 const Life := preload("res://view/town_life.gd")  # 居民、鳥、煙、水的位置和時間
 const WINDOWS := {  # 亮著的窗 (原生座標), 燭光慢慢明暗
 	"酒館": [Rect2(160, 245, 9, 8), Rect2(152, 265, 7, 7), Rect2(171, 264, 9, 9)],
@@ -53,6 +55,10 @@ var panel_note := Label.new()
 var panel_cost := Label.new()
 var upgrade_button := Button.new()
 var close_button := Button.new()
+var cost_row := HBoxContainer.new()  # 下一級要多少木頭、石頭 (圖示加數字, 不夠的標紅)
+var purse := HBoxContainer.new()  # 底列最左邊的三個數字
+var wallet := {}  # 底列的獸骨、木頭、石頭: 名字 -> 寫數字的 Label
+var room := Room.new(self)  # 走進建築時換成室內
 var _textures: Dictionary = {}
 var _images: Dictionary = {}
 var _rims: Dictionary = {}
@@ -80,6 +86,7 @@ func _ready() -> void:
 	scene.draw.connect(paint)
 	scene.resized.connect(_layout)
 	add_child(scene)
+	scene.add_child(room)  # 最先加: 蓋住王城, 但在底列和升級面板下面
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		_nav.append(entry)
 		_draw_order.append(entry)
@@ -102,6 +109,12 @@ func _ready() -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	scene.add_child(bar)
 	_label(info, "", UI.SMALL, UI.INK, bar)
+	purse.add_theme_constant_override("separation", 18)
+	info.add_child(purse)  # 跟著 info 一起出現、收起來; 位置在 _fit_purse()
+	for id: String in ["獸骨", "木頭", "石頭"]:
+		var one := Kit.amount(id, 0, UI.TEXT)
+		purse.add_child(one)
+		wallet[id] = one.get_child(1)
 	_label(nav_hint, "← →／A D／搖桿：選建築\nW／E／Enter／A：確定　Esc：選單", UI.SMALL, UI.DIM, bar)
 	_button(depart_button, "出征", func() -> void: activate_id("城門"), bar)
 	UI.primary(depart_button)
@@ -126,6 +139,8 @@ func _ready() -> void:
 	panel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label(panel_cost, "", UI.TEXT, UI.INK, column)
 	panel_cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cost_row.add_theme_constant_override("separation", 20)
+	column.add_child(cost_row)
 	_button(upgrade_button, "建造", upgrade_selected, column)
 	_button(close_button, "關閉", close_panel, column)
 	upgrade_panel.visible = false
@@ -162,14 +177,13 @@ func _layout() -> void:
 	var bh := 50.0
 	bar.position = Vector2(0, s.y - bh)
 	bar.size = Vector2(s.x, bh)
-	info.position = Vector2(20, 4)
-	info.size = Vector2(s.x * 0.39 - 24.0, 44)
+	_fit_purse()
 	info.add_theme_font_size_override("font_size", 16)
 	depart_button.position = Vector2(s.x * 0.5 - 88.0, 5)
 	depart_button.size = Vector2(176, 40)
 	nav_hint.position = Vector2(s.x * 0.5 + 112.0, 5)
 	nav_hint.size = Vector2(maxf(100.0, s.x * 0.5 - 126.0), 42)
-	nav_hint.add_theme_font_size_override("font_size", 14)
+	nav_hint.add_theme_font_size_override("font_size", 16)
 	var pw := minf(352.0, s.x * 0.42)
 	upgrade_panel.position = Vector2(s.x - pw - 20.0, 94.0)
 	upgrade_panel.size = Vector2(pw, 0)
@@ -179,6 +193,14 @@ func _layout() -> void:
 	notice.size = Vector2(s.x - 40.0, 42.0)
 	_update_selection_label()
 	scene.queue_redraw()
+
+
+# 底列: 圖示和數字在左, 幾位國民、幾人玩接在右邊 (數字變長就往右讓)
+func _fit_purse() -> void:
+	purse.reset_size()
+	var wide := purse.get_combined_minimum_size()
+	info.position = Vector2(20.0 + wide.x + 24.0, 4)
+	purse.position = Vector2(-wide.x - 24.0, roundf(21.0 - wide.y / 2.0))
 
 
 func _viewport_size() -> Vector2:
@@ -309,6 +331,7 @@ func art() -> bool:
 
 func open() -> void:
 	visible = true
+	room.reset()
 	close_panel()
 	if entry_for(selected_id).is_empty():
 		selected_id = "城門"
@@ -317,7 +340,10 @@ func open() -> void:
 
 func refresh() -> void:
 	var p: Dictionary = g.progress
-	info.text = "獸骨 %d　木頭 %d　石頭 %d\n救回國民 %d 位　%d 人玩（F2 更換）" % [p.get("bones", 0), p.get("wood", 0), p.get("stone", 0), p.get("citizens", 0), g.players]
+	info.text = "救回國民 %d 位\n%d 人玩（F2 更換）" % [p.get("citizens", 0), g.players]
+	for pair: Array in [["獸骨", "bones"], ["木頭", "wood"], ["石頭", "stone"]]:
+		wallet[pair[0]].text = str(p.get(pair[1], 0))
+	_fit_purse()
 	info.visible = not _menu_visible()
 	var got := Meta.shards(p).size()
 	crown_note.text = "黑潮退了，其他地方還有人等著被救" if Meta.ended(p) else "王冠拼好了：遠征路線的盡頭是舊王座" if got == D.BOSSES.size() else "王冠碎片 %d／%d：每條遠征路線的頭目都守著一塊" % [got, D.BOSSES.size()]
@@ -449,7 +475,13 @@ func _update_panel() -> void:
 	panel_level.text = "目前等級：Lv%d" % lv
 	panel_note.text = str(D.TOWN_BUILDS[panel_id].note)
 	var affordable := not costs.is_empty() and int(g.progress.get("wood", 0)) >= int(costs[0]) and int(g.progress.get("stone", 0)) >= int(costs[1])
-	panel_cost.text = "已達最高等級" if costs.is_empty() else "下一級需要\n木頭 %d　石頭 %d" % [costs[0], costs[1]]
+	panel_cost.text = "已達最高等級" if costs.is_empty() else "下一級需要"
+	for old in cost_row.get_children():
+		cost_row.remove_child(old)
+		old.queue_free()
+	for i in costs.size():
+		if costs[i] > 0:
+			cost_row.add_child(Kit.amount(["木頭", "石頭"][i], costs[i], UI.HEAD, UI.INK if int(g.progress.get(["wood", "stone"][i], 0)) >= costs[i] else Kit.RED))
 	upgrade_button.text = "已滿級" if costs.is_empty() else "建造" if lv == 0 else "升級到 Lv%d" % [lv + 1]
 	# 真正停用按鈕；handle_input 另外接住對灰色按鈕的點擊，仍播放拒絕音效。
 	upgrade_button.disabled = not affordable
@@ -464,7 +496,7 @@ func _update_panel() -> void:
 
 func _update_selection_label() -> void:
 	var id := hovered_id if hovered_id != "" else selected_id
-	selection_label.visible = visible and not _menu_visible() and id != "" and not entry_for(id).is_empty()
+	selection_label.visible = visible and not _menu_visible() and panel_id == "" and id != "" and not entry_for(id).is_empty()
 	if not selection_label.visible:
 		return
 	selection_label.text = id + ("　Lv%d" % level(id) if D.TOWN_BUILDS.has(id) else "") + ("（尚未開放）" if shut(id) else "")
@@ -485,6 +517,13 @@ func _update_selection_label() -> void:
 func handle_input(event: InputEvent) -> bool:
 	if not visible or _menu_visible():
 		return false
+	if panel_id != "" and room.visible and event is InputEventMouse:  # 在屋子裡: 點面板外面就是走出去, 不會點到後面看不到的建築
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not _over_gui(event.position):
+			close_panel()
+			return true
+		if event is InputEventMouseMotion:
+			hovered_id = ""
+			return false
 	if event is InputEventMouseMotion:
 		var over_ui := _over_gui(event.position)
 		hovered_id = "" if over_ui else hit_test(event.position)
@@ -559,6 +598,9 @@ func _process(delta: float) -> void:
 		_stick_directions.clear()
 		return
 	_time += delta
+	room.step(delta)
+	for part: Control in [title, lore, bar]:  # 開著選單時收起來, 不要從選單後面透出來; 在屋子裡只留底列
+		part.visible = not _menu_visible() and (part == bar or panel_id == "")
 	if _menu_visible():
 		info.visible = false
 		upgrade_panel.visible = false
@@ -577,7 +619,8 @@ func _process(delta: float) -> void:
 	if _last_art != art() or _last_progress != _progress_stamp():
 		_last_art = art()
 		refresh()
-	scene.queue_redraw()
+	if room.t < 1.0:  # 完全在屋子裡時, 外面看不到就不用重畫
+		scene.queue_redraw()
 
 
 func paint() -> void:

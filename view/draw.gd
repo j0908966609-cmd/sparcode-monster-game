@@ -1,6 +1,7 @@
 extends RefCounted
 # 繪圖。view/sprites.gd 的對照表裡有圖的就畫素材圖, 沒有的 (或設定頁把素材圖關掉) 畫暫代的色塊
 
+const FxDepth := preload("res://view/fx_depth.gd")
 const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Game := preload("res://game.gd")
@@ -106,7 +107,8 @@ static func world(g: Game) -> void:
 	Items.totem(g)  # D-056 提議中
 	Units.routes(g)  # 角獸王要衝的路線: 畫在地上, 戰車和怪會蓋在上面
 	Items.early(g)  # D-061 提議中
-	behind_wagon(g)
+	behind_wagon(g, seen)
+	g.fx.draw_back(g, now)
 	Beast.draw(g, now)  # 巨獸和背上的塔 (view/beast.gd)
 	resonance(g, now)
 	Items.orbs(g, now, small)
@@ -234,7 +236,8 @@ static func box_of(img: Dictionary, at: Vector2) -> Rect2:
 
 
 # 戰車後面、和戰車疊在一起的高東西 (路邊可以砍的樹) 先畫, 不然會蓋到戰車上 (英雄站在車上蓋塔, 戰車不和人排前後)
-static func behind_wagon(g: Game) -> void:
+static var early := {}  # 已經先畫的怪
+static func behind_wagon(g: Game, seen: Rect2) -> void:
 	var sim := g.sim
 	var wagon: Rect2 = D.WAGON_BODY[sim.wagon_lv].grow_individual(0, 110, 0, 0).merge(D.CART_BODY)  # 往上多算塔和巨獸的高度
 	wagon.position += sim.beast
@@ -243,6 +246,12 @@ static func behind_wagon(g: Game) -> void:
 		if t[0] < wagon.end.y and box_of(t[2], t[1]).intersects(wagon):
 			put_tall(g, t, [])
 			tall.erase(k)
+	early.clear()
+	for e in sim.enemies:  # 站在車後面的怪: 腳被後面的欄杆擋住 (再靠近就照舊畫在上面, 不然小隻的整隻看不到)
+		var foot := Vector2(e.pos.x, Units.feet_y(e))
+		if e.climb == 0 and foot.y < sim.beast.y + D.WAGON_BODY[sim.wagon_lv].position.y - 8.0 and wagon.has_point(foot):
+			early[e] = true
+			Units.enemy(g, e, seen)
 
 
 # 怪、英雄 (和隊友)、樹、建築照腳底由上往下畫: 腳底在上面的先畫, 被下面的蓋住。
@@ -264,11 +273,15 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 		mark.call(r)
 	if Stage.live != null:  # 猛獁也是高東西: 走在牠前面的怪不能被牠蓋住
 		mark.call(g.stage.actor.beast_box())
-	var later := {}
+	var later := early.duplicate()
+	for row: int in FxDepth.rows:
+		order.append([row * FxDepth.ROW + FxDepth.ROW, 4, FxDepth.rows[row]])
 	for e in sim.enemies:
-		if cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
+		if not early.has(e) and cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
 			later[e] = true
 			order.append([Units.feet_y(e), 1, e])
+	for d: Array in g.fx.doomed:  # 炸彈還沒落地, 怪先站著
+		order.append([Units.feet_y(d[1]), 1, d[1]])
 	Units.enemies(g, seen, later)
 	for who in sim.party():
 		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero
@@ -297,10 +310,13 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				if who > 0:
 					sim.swap(who)
 					g.face_left = face
+			4:  # 這一排的特效 (view/fx_depth.gd)
+				FxDepth.draw(g.fx, g, o[2])
 			3:  # 拉車的猛獁
 				var actor: Stage.Actor = g.stage.actor
 				var r := actor.beast_box()
 				punch(g, actor.view.get_texture(), Rect2((r.position - actor.corner) / 2.0, r.size / 2.0), r, Color.WHITE, holes_for(r, drawn))
+				FxDepth.shine(g.fx, g, false)
 				Beast.pack(g, now)
 				var hid := Rect2(BEHIND_BEAST.position + sim.beast, BEHIND_BEAST.size)
 				for e in sim.enemies:  # 走到猛獁後面的怪: 透出淡淡的紅影, 才知道那裡有怪; 快爆的閃光、精英的血條、偷走的養分照樣看得到
