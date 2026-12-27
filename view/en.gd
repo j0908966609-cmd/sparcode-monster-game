@@ -780,7 +780,7 @@ const WORDS := {
 	"每一間屋子都有人住了。這才像一座城。": "Every house has someone in it. Now this is a city.",
 	"廣場上又有人擺攤了。我在這裡聽得到。": "There are stalls in the square again. I can hear them from here.",
 	"有人回來，就有人修屋頂。再多帶幾個回來。": "When people come home, roofs get mended. Bring back a few more.",
-	"屋頂是破的，街上沒有人。先把人帶回來。": "The roofs are broken and the streets are empty. Bring the people back first.",
+	"每一片屋頂都是破的。先把國民帶回來。": "Every roof here is broken. Bring the people back first.",
 	"撞開王城大門的那對角，再也不會動了。": "The horns that broke our gate will never move again.",
 	"深淵母巢倒下以後，地底安靜多了。": "The ground has been quieter since the Broodmother fell.",
 	"霧散了。那片田，明年也許種得出東西。": "The fog has lifted. Perhaps those fields will grow something next year.",
