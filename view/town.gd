@@ -157,7 +157,7 @@ func _layout() -> void:
 	depart_button.size = Vector2(176, 40)
 	nav_hint.position = Vector2(s.x * 0.5 + 112.0, 5)
 	nav_hint.size = Vector2(maxf(100.0, s.x * 0.5 - 126.0), 42)
-	nav_hint.add_theme_font_size_override("font_size", 14)
+	nav_hint.add_theme_font_size_override("font_size", 16)
 	var pw := minf(352.0, s.x * 0.42)
 	upgrade_panel.position = Vector2(s.x - pw - 20.0, 94.0)
 	upgrade_panel.size = Vector2(pw, 0)
