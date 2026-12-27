@@ -24,6 +24,8 @@ python assets/town_hub/make_town.py
 - `hub_folk0`～`4` 居民：五種身高各一張，遠的人換小張的，不縮放。頭從 `assets/v2` 的人物縮下來，身體和動作是程式畫的。
 - `hub_stall`、`hub_rail` 從底圖裁下來，蓋在攤子裡、木橋上的人前面；`hub_ladder` 梯子。
 
-換了底圖要重跑 `make_life.py`，並重量 `view/town_life.gd` 的路線（`tests/run_tests.gd` 的 `check_town_life` 會查有沒有踩到水、走到草上、在屋頂踩空）。
+早晨、白天、晚上的天空 `hub_sky_dawn`／`day`／`night` 和去掉天空的底圖 `hub_land` 由 `make_sky.py` 從 `hub_backdrop` 產生。整座城的日夜和四季是 `view/town.gdshader` 用算的，不是另外的圖。
+
+換了底圖要重跑 `make_sky.py`、`make_life.py`，並重量 `view/town_life.gd` 的路線（`tests/run_tests.gd` 的 `check_town_life` 會查有沒有踩到水、走到草上、在屋頂踩空）。
 
 權利依 repo 根目錄 LICENSE；Steam 的 AI 素材揭露沿用立案結論。
