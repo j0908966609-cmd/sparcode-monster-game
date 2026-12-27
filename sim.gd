@@ -325,7 +325,12 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 
 
 func paused() -> bool:
-	return state != "play" or (party() == 1 and not picks.is_empty()) or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()  # 多人升級不暫停, 各自在角色旁邊選
+	return state != "play" or choosing() or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()
+
+
+# 有人還沒選升級: 大家一起停下來等 (D-073 提議中, 原本多人不暫停)
+func choosing() -> bool:
+	return range(party()).any(func(p: int) -> bool: return not offer(p).is_empty())
 
 
 func step(delta: float, move: Vector2) -> void:

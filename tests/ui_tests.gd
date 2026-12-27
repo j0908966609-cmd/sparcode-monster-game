@@ -80,7 +80,8 @@ static func run(check: Callable) -> void:
 	t.kind = "箭塔"
 	t.slot = 0
 	s.towers.append(t)
-	check.call(Tips.due(s, ["移動", "晶簇", "身上養分", "蓋塔"]) == "共鳴", "新手提示: 蓋了第一座塔講共鳴的金色圈")
+	check.call(Tips.due(s, ["移動", "晶簇", "身上養分", "蓋塔"]) == "塔:箭塔", "新手提示: 蓋了第一座塔講那種塔會做什麼")
+	check.call(Tips.due(s, ["移動", "晶簇", "身上養分", "蓋塔", "塔:箭塔"]) == "共鳴", "新手提示: 接著講共鳴的金色圈")
 	s.clock = Tips.DUSK_WARN - 1.0
 	check.call(Tips.due(s, ["移動"]) == "黃昏", "新手提示: 快天黑比其他的優先")
 	s.night = true
@@ -111,7 +112,7 @@ static func run(check: Callable) -> void:
 	# 旁邊只有樹或石頭 (crystals 裡有 kind 的) 不講「綠色晶簇」
 	var woods := fresh()
 	woods.crystals = [{"pos": woods.hero + Vector2(60, 0), "hp": 3.0, "kind": "樹"}]
-	check.call(Tips.due(woods, ["移動"]) == "", "新手提示: 旁邊只有樹不講晶簇 (講了「%s」)" % Tips.due(woods, ["移動"]))
+	check.call(Tips.due(woods, ["移動"]) == "樹石", "新手提示: 旁邊只有樹不講晶簇 (講了「%s」)" % Tips.due(woods, ["移動"]))
 	woods.crystals.append({"pos": woods.hero + Vector2(-60, 0), "hp": D.CRYSTAL_HP})
 	check.call(Tips.due(woods, ["移動"]) == "晶簇", "新手提示: 樹旁邊有真的晶簇照講")
 	# 才剛出現就被快天黑插隊的那句: 不算講過, 之後再講; 已經講了大半的就算講過
@@ -133,9 +134,23 @@ static func run(check: Callable) -> void:
 	var told: Array = tips.seen.duplicate()
 	tips.new_run()
 	check.call(tips.text() == "" and tips.left == 0.0 and tips.seen == told, "新手提示: 新的一局開頭不留上一局講到一半的那句")
-	check.call(tips.take("升級") != "" and tips.take("升級") == "", "新手提示: 第一次升級的那句只給一次")
+	var said_cards: Array = []
+	for i in Tips.CARDS.size() + 1:
+		said_cards.append(tips.card_tip())
+	check.call(said_cards[0] == Tips.CARDS["升級"] and said_cards.count("") == 1 and said_cards[-1] == "", "新手提示: 升級畫面每次講一句, 講完就沒有")
+	for kind: String in Tips.FOES:
+		tips.showing = "怪:" + kind
+		check.call(D.ENEMIES.has(kind) and tips.text().length() > kind.length() + 3 and tips.text().length() <= 32, "新手提示: 遇到%s講牠會做什麼 (%s)" % [kind, tips.text()])
+	for id: String in Tips.ALL:  # 「道具:」「塔:」後面要真的有這種東西
+		var part := id.split(":")
+		check.call(part.size() == 1 or D.TOWERS.has(part[1]) or D.PICKUP_WEIGHTS.has(part[1]), "新手提示: 「%s」指的東西存在" % id)
+	tips.on = false
 	tips.reset()
-	check.call(tips.seen.is_empty() and tips.take("升級") != "", "新手提示: 重置後會重新出現")
+	tips.step(fresh(), 5.0)
+	check.call(tips.text() == "" and tips.card_tip() == "" and tips.seen.is_empty(), "新手提示: 設定關掉就都不出現, 也不算講過")
+	tips.on = true
+	tips.reset()
+	check.call(tips.seen.is_empty() and tips.card_tip() != "", "新手提示: 重置後會重新出現")
 	# 讀寫跟著 game.gd 用的那個存檔 (破解版、測試各用各的), 沒被告知之前不碰玩家的存檔
 	var tip_dir := OS.get_user_data_dir().path_join("_test_tips")
 	DirAccess.make_dir_recursive_absolute(tip_dir)
@@ -191,7 +206,7 @@ static func run(check: Callable) -> void:
 	s.towers.append(t)
 	check.call(Cards.pick_info(s, "飛刀", "1").notes[0][0].contains("+%d%%" % roundi(D.RESONANCE_WEAPON * 100)), "升級卡片: 背上有配對的塔就寫加多少傷害")
 	card = Cards.pick_info(s, "急速", "3")
-	check.call(card.tag == "新被動" and card.body == D.PASSIVES["急速"] and card.notes.size() == 2 and card.notes[0][0].contains(" → ") and card.notes[1][1] == UI.BRIGHT, "升級卡片: 新被動標「新被動」、寫效果和現在 → 之後; 武器進化要配的被動會標亮")
+	check.call(card.tag == "新被動" and card.body.contains(" → ") and card.notes.size() == 1 and card.notes[0][1] == UI.BRIGHT, "升級卡片: 新被動標「新被動」、寫效果和現在 → 之後; 武器進化要配的被動會標亮")
 	check.call(Cards.pick_info(s, "烤肉", "1").body == D.SNACKS["烤肉"], "升級卡片: 烤肉和養分包也有卡片")
 	for id in D.WEAPONS.keys() + D.PASSIVES.keys() + D.SNACKS.keys():
 		var any := Cards.pick_info(fresh(), id, "1")
@@ -315,7 +330,7 @@ static func run(check: Callable) -> void:
 	check.call([pc.power, pc.hero_hp, pc.hero_max, pc.beast_max, pc.rerolls, pc.passives] == snap and is_same(pc.passives, held), "被動卡: 算完把 sim 還原 (同一個字典)")
 	for id in D.PASSIVES:
 		check.call(Cards.passive_change(pc, id).contains(" → "), "每個被動都有現在 → 之後: %s %s" % [id, Cards.passive_change(pc, id)])
-	check.call(Cards.pick_info(pc, "力量", "1").notes.any(func(n: Array) -> bool: return n[0] == "傷害 +15% → +30%"), "被動卡片內容裡有這一行")
+	check.call(Cards.pick_info(pc, "力量", "1").body == "傷害 +15% → +30%", "被動卡片內容裡有這一行")
 	var ev := Sim.new()
 	ev.reset(1)
 	ev.weapons = {"飛刀": D.WEAPON_MAX_LV}

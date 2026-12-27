@@ -401,8 +401,8 @@ func test_party() -> void:
 			s.step(DT, bots[0].move(s))
 			if problem == "":
 				problem = broken(s, before, kills_before, level_before, day_before)
-				if problem == "" and s.paused() and s.loot.is_empty() and s.state == "play":
-					problem = "多人升級不該暫停"
+				if problem == "" and s.choosing() and not s.paused():
+					problem = "有人還沒選升級, 該暫停"
 				if problem != "":
 					problem += " (第 %d 秒)" % int(steps * DT)
 			if not s.loot.is_empty():

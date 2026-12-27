@@ -169,13 +169,21 @@ func leave_town(hero: String, level: String, map: String, players: int) -> void:
 	check(s.hero_kind == hero and s.difficulty == level and s.map == map and s.party() == players, "照城門選的出城: %s %s %s %d 人 (實際 %s %s %s %d 人)" % [hero, level, map, players, s.hero_kind, s.difficulty, s.map, s.party()])
 
 
-# 升級和開箱畫面跳出來就照機器人的選法按掉; 多人的升級小框也選
+# 升級畫面的抽獎動畫直接跑完, 剛出現的那一下鎖也解開
+func settle() -> void:
+	g.menu_lock = 0
+	for p in g.sim.party():
+		g.offer_at[p] = 1
+		if page() == "levelup":
+			g.main_menu.draft.stop(p)
+
+
+# 升級和開箱畫面跳出來就照機器人的選法按掉; 多人每個人都選
 func answer_menus(bots: Array) -> void:
 	var s: Sim = g.sim
 	if page() == "levelup":
-		g.menu_lock = 0
-		g.choose(bots[0].choose(s))
-	elif page() == "loot":
+		settle()
+	if page() == "loot":
 		g.menu_lock = 0
 		g.take_loot()
 	elif page() == "parts":
@@ -186,7 +194,7 @@ func answer_menus(bots: Array) -> void:
 			s.swap(p)
 			var i: int = bots[p].choose(s)
 			s.swap(p)
-			g.offer_at[p] = 1
+			settle()
 			g.choose_for(p, i)
 
 
@@ -591,9 +599,9 @@ func edge_state_tests() -> void:
 	await key(KEY_1)
 	await key(KEY_1)
 	check(s.loot.is_empty() and shown.size() == 3 and s.picks == shown, "單人升級和開箱同時: 收下後馬上再按 1 不會選走升級卡 (選項 %s → %s)" % [shown, s.picks])
-	await wait_for(func() -> bool: return Time.get_ticks_msec() >= g.offer_at[0] + g.PICK_LOCK)
+	await wait_for(func() -> bool: return page() == "levelup" and Time.get_ticks_msec() >= maxi(g.menu_lock, g.offer_at[0] + g.PICK_LOCK) and not g.main_menu.draft.rolling(0))
 	await key(KEY_1)
-	check(s.picks.is_empty(), "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
+	check(s.picks.is_empty() and page() == "play", "單人升級和開箱同時: 等一下再按 1 就選得到 (剩 %s)" % [s.picks])
 	g.pause_run()
 	g.quit_run()
 	await frames(3)
@@ -698,7 +706,12 @@ func flow_tests() -> void:
 	await frames(2)
 	await key(KEY_4)
 	check(s.paused() and s.towers.is_empty() and s.stored == 500, "單人升級選項等著選 (遊戲暫停) 時按 4 不會蓋塔 (塔 %d 座, 養分 %d)" % [s.towers.size(), s.stored])
-	g.offer_at[0] = 1  # 選項剛出現的一瞬間不收按鍵, 測試不等
+	check(page() == "levelup" and g.main_menu.draft.rolling(0), "升級跳出整頁三選一, 先跑抽獎動畫")
+	g.menu_lock = 0
+	g.offer_at[0] = 1
+	await key(KEY_1)
+	check(s.picks.size() == 3 and not g.main_menu.draft.rolling(0), "動畫還在跑就按 1: 先停下來給看, 不會選走")
+	settle()
 	await key(KEY_1)
 	check(s.picks.is_empty() and s.passives.has("力量") and s.towers.is_empty(), "選項在等時按 1 是選升級, 不是蓋塔 (選項 %s, 塔 %d 座)" % [s.picks, s.towers.size()])
 	g.picked_at[0] = Time.get_ticks_msec()
@@ -727,7 +740,7 @@ func flow_tests() -> void:
 	await frames(30)
 	check(s.paused() and g.tips.showing == "移動" and is_equal_approx(g.tips.left, 5.0), "單人選升級 (遊戲暫停) 時新手提示不倒數 (剩 %.2f 秒)" % g.tips.left)
 	check(not g.last_played.has("warn"), "單人選升級 (遊戲暫停) 時心跳聲不響, 和按暫停一樣")
-	g.offer_at[0] = 1
+	settle()
 	await key(KEY_2)
 	await frames(10)
 	check(s.picks.is_empty() and g.tips.left < 5.0, "選完繼續玩, 提示接著倒數 (剩 %.2f 秒)" % g.tips.left)
@@ -806,7 +819,7 @@ func hub_hit_point(id: String) -> Vector2:
 
 
 func hub_select_with_keys(id: String) -> void:
-	for i in D.TOWN_HUB_LAYOUT.size():
+	for i in D.TOWN_HUB_LAYOUT.size() + 1:  # 沒有預設選取: 第一下只是亮起上次那棟
 		if g.town.near() == id:
 			return
 		await key(KEY_RIGHT)
@@ -974,6 +987,8 @@ func misbuy_tests() -> void:
 	check(g.town.level("伐木場") == 0 and g.progress.wood == 999, "王城: 面板開著時按上或 W 不會直接建造 (Lv%d, 木頭 %d)" % [g.town.level("伐木場"), g.progress.wood])
 	await key(KEY_ESCAPE)
 	check(page() == "town" and g.town.panel_id == "", "王城: 面板開著時 Esc 先關面板, 不是開選單 (在 %s, 面板 %s)" % [page(), g.town.panel_id])
+	check(g.town.shown() == "", "王城: 關掉面板後沒有選取")
+	await hub_select_with_keys("伐木場")
 	await key(KEY_ENTER)
 	await key(KEY_ENTER)
 	check(g.town.level("伐木場") == 1, "王城: 開面板後再按 Enter 照常建造")
@@ -1039,6 +1054,40 @@ func town_tests() -> void:
 		await hub_click(transparent)
 		check(page() == "town" and town.selected_id == before, "王城一覽: 點透明角落不開選單也不改選取")
 
+	# 沒有預設選取: 滑鼠指到哪棟就亮哪棟, 移開就沒有; 走出屋子也不會跳回城門
+	town.open()
+	check(town.shown() == "" and not town.selection_label.visible, "王城一覽: 一進來沒有選任何建築")
+	var move := InputEventMouseMotion.new()
+	move.position = hub_hit_point("鐵匠鋪")
+	move.global_position = move.position
+	move.relative = Vector2(4, 0)
+	root.push_input(move, true)
+	await frames(1)
+	check(town.shown() == "鐵匠鋪" and town.selection_label.visible, "王城一覽: 滑鼠指到哪棟就亮哪棟")
+	await hub_click(move.position)
+	await key(KEY_ESCAPE)
+	check(page() == "town" and town.shown() == "", "王城一覽: 走出屋子後沒有選取 (在 %s)" % town.shown())
+	await key(KEY_ENTER)
+	check(page() == "town" and town.shown() == "鐵匠鋪", "王城一覽: 沒選就按確定, 先亮上次那棟, 不直接進去")
+	move = move.duplicate()
+	move.position = Vector2(root.get_visible_rect().size.x * 0.5, 4)  # 天空
+	move.global_position = move.position
+	root.push_input(move, true)
+	await frames(1)
+	check(town.shown() == "", "王城一覽: 滑鼠移到空的地方就沒有選取")
+	# 換語言來回一次, 標題的框要縮回原本的長度
+	var short: float = town.title.size.x
+	g.settings.english = true
+	g.apply_settings()
+	await frames(3)
+	var long: float = town.title.size.x
+	var ui = load("res://view/ui.gd")
+	check(ui.wide("王城", 24) == ui.font().get_string_size("Royal City", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, "提示框照翻譯後的字量寬度, 英文不會超出框")
+	g.settings.english = false
+	g.apply_settings()
+	await frames(3)
+	check(long > short and town.title.size.x == short, "王城一覽: 切回中文後標題的框縮回來 (%d → %d → %d)" % [short, long, town.title.size.x])
+
 	await hub_select_with_keys("城門")
 	var gate_id: String = town.selected_id
 	await key(KEY_RIGHT)
@@ -1048,6 +1097,7 @@ func town_tests() -> void:
 	await key(KEY_ENTER)
 	check(page() == "gate", "王城一覽: Enter 開選中的城門")
 	await key(KEY_ESCAPE)
+	await hub_select_with_keys("城門")
 	await hub_pad(JOY_BUTTON_DPAD_RIGHT)
 	check(town.selected_id != gate_id, "王城一覽: 手把方向鍵換選取")
 	await hub_pad(JOY_BUTTON_DPAD_LEFT)
@@ -1055,6 +1105,7 @@ func town_tests() -> void:
 	await hub_pad(JOY_BUTTON_A)
 	check(page() == "gate", "王城一覽: 手把 A 直接開城門，沒有只移動焦點")
 	await key(KEY_ESCAPE)
+	await hub_select_with_keys("城門")
 	var axis := InputEventJoypadMotion.new()
 	axis.device = 0
 	axis.axis = JOY_AXIS_LEFT_X
@@ -1363,15 +1414,27 @@ func run() -> void:
 		var offered := 0
 		for p in s.party():
 			offered += int(not s.offer(p).is_empty())
-		check(offered == players and not s.paused() and page() == "play", "%d 人: 每個人都有升級選項, 遊戲不暫停 (%d 人有)" % [players, offered])
+		check(offered == players and s.paused() and page() == "levelup", "%d 人: 每個人都有升級選項, 大家一起停下來選 (%d 人有)" % [players, offered])
 		await frames(2)
-		var boxes: Array = load("res://view/hud.gd").offer_boxes
+		var draft: Control = g.main_menu.draft
 		var screen_box := Rect2(Vector2.ZERO, g.hud.size)
+		var boxes: Array = []
+		for p in players:
+			for c: Control in draft.cards[p]:
+				boxes.append(c.get_global_rect())
 		var overlap := 0
 		for i in boxes.size():
 			for j in range(i + 1, boxes.size()):
 				overlap += int(boxes[i].intersects(boxes[j]))
-		check(boxes.size() == players and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人站在一起同時升級: 每人的小框都在畫面裡、互相不疊 (%d 個框, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
+		check(boxes.size() == players * 3 and overlap == 0 and boxes.all(func(b: Rect2) -> bool: return screen_box.encloses(b)), "%d 人同時升級: 每人三張卡都在畫面裡、互相不疊 (%d 張, %d 對疊住: %s)" % [players, boxes.size(), overlap, boxes])
+		for p in players:  # 3P、4P 沒接手把: 1P 自己選好以後再按就是幫他們選, 不會一直卡住
+			for tries in 9:
+				if s.offer(p).is_empty():
+					break
+				settle()
+				g.choose_for(p if p < 2 else 0, 0)
+			check(s.offer(p).is_empty() and s.choosing() == (p < players - 1), "%d 人: %dP 選得掉%s" % [players, p + 1, ", 由 1P 代選" if p >= 2 else ""])
+		check(page() == "play" and not s.paused(), "%d 人: 全部選完就繼續玩 (在 %s)" % [players, page()])
 		await split_checks(players)
 		if players == 2:
 			await sound_checks()

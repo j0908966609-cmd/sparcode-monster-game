@@ -471,6 +471,7 @@ const DECOR := [
 	{"sheet": "town", "cell": Vector2i(5, 1), "scale": 2},  # 小芽
 ]
 # V2 野外裝飾: 每張地圖一組, 照位置挑 (view/draw.gd 的 decor); 沒列的地圖用上面的 DECOR
+# 大石頭不放在這裡: 裝飾沒有實體, 會走過去 (D-064)。看得到的大石頭都是 logic/gather.gd 長出來、可以敲的
 const DECOR_BY_MAP := {
 	"王國平原": [
 		{"sheet": "v2_bush_round", "frame": Vector2i(64, 56), "scale": 1},
@@ -492,7 +493,6 @@ const DECOR_BY_MAP := {
 		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
-		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
 		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
 		{"sheet": "v2_grass_flower", "frame": Vector2i(32, 32), "scale": 1},
@@ -501,13 +501,11 @@ const DECOR_BY_MAP := {
 		{"sheet": "v2_grass_s", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_grass_weeds", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_bush_berry", "frame": Vector2i(64, 56), "scale": 1},
-		{"sheet": "v2_rock_big", "frame": Vector2i(64, 56), "scale": 1},
 	],
 	"黑潮沼澤": [
 		{"sheet": "v2_reeds", "frame": Vector2i(32, 48), "scale": 1},
 		{"sheet": "v2_lilypad", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_grass_tall", "frame": Vector2i(48, 48), "scale": 1},
-		{"sheet": "v2_mossy_rock", "frame": Vector2i(48, 32), "scale": 1},
 		{"sheet": "v2_corrupt_bush", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_corrupt_totem", "frame": Vector2i(16, 32), "scale": 1},
 		{"sheet": "v2_mushrooms", "frame": Vector2i(32, 32), "scale": 1},
@@ -522,12 +520,10 @@ const DECOR_BY_MAP := {
 		{"sheet": "v2_stones_s", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_rocks_small", "frame": Vector2i(32, 32), "scale": 1},
-		{"sheet": "v2_corrupt_rock", "frame": Vector2i(48, 32), "scale": 1},
 		{"sheet": "v2_corrupt_crystal", "frame": Vector2i(32, 32), "scale": 1},
 		{"sheet": "v2_stump", "frame": Vector2i(48, 48), "scale": 1},
 		{"sheet": "v2_log_fallen", "frame": Vector2i(80, 48), "scale": 1},
 		{"sheet": "v2_grass_tuft", "frame": Vector2i(32, 32), "scale": 1},
-		{"sheet": "v2_rock_big", "frame": Vector2i(64, 56), "scale": 1},
 		{"sheet": "v2_grass_s", "frame": Vector2i(32, 32), "scale": 1},
 	],
 }

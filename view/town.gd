@@ -51,7 +51,8 @@ var scene := Control.new()
 var date := Label.new()
 var _paint := ShaderMaterial.new()
 var info := Label.new()  # 保留 game/menu/tests 使用的介面；現在位於底列。
-var selected_id := "城門"
+var selected_id := ""  # 鍵盤、手把選到的建築。沒有預設: 滑鼠指到哪棟就亮哪棟, 按方向鍵才開始選
+var last_id := "城門"  # 上次去的那棟: 方向鍵從這裡開始
 var hovered_id := ""
 var panel_id := ""
 var deny_until := 0
@@ -123,7 +124,8 @@ func _ready() -> void:
 		label.add_theme_constant_override("outline_size", 6)
 		label.add_theme_color_override("font_outline_color", Color("17131f"))
 	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	title.resized.connect(_layout)  # 切換語言時標題變寬
+	title.minimum_size_changed.connect(title.reset_size)  # 切換語言時標題變寬或變窄 (框自己只會變大, 不會縮)
+	title.resized.connect(_layout)
 	lore.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.96), UI.BRONZE, 8.0))
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -142,6 +144,7 @@ func _ready() -> void:
 	selection_label.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.9), UI.GOLD, 6.0))
 	selection_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	selection_label.visible = false
+	selection_label.minimum_size_changed.connect(_update_selection_label)  # 名牌也是
 	_label(notice, "", UI.SMALL, UI.BAD)
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice.add_theme_stylebox_override("normal", UI.flat(Color(UI.BG, 0.96), UI.BAD, 8.0))
@@ -353,8 +356,8 @@ func open() -> void:
 	visible = true
 	room.reset()
 	close_panel()
-	if entry_for(selected_id).is_empty():
-		selected_id = "城門"
+	selected_id = ""
+	hovered_id = ""
 	refresh()
 
 
@@ -381,9 +384,10 @@ func _progress_stamp() -> String:
 func select(id: String) -> void:
 	if entry_for(id).is_empty():
 		return
-	selected_id = id
-	hovered_id = ""
 	close_panel()
+	selected_id = id
+	last_id = id
+	hovered_id = ""
 	_update_selection_label()
 	scene.queue_redraw()
 
@@ -391,29 +395,42 @@ func select(id: String) -> void:
 func navigate(direction: int) -> void:
 	if _nav.is_empty():
 		return
+	var from := shown()
+	if from == "":  # 還沒選: 第一下先亮上次去的那棟
+		select(last_id)
+		return
 	var index := -1
 	for i in _nav.size():
-		if _nav[i].id == selected_id:
+		if _nav[i].id == from:
 			index = i
 	select(str(_nav[posmod(index + direction, _nav.size())].id))
 
 
 func near() -> String:
-	return selected_id
+	return shown()
+
+
+# 現在亮著的是哪棟: 滑鼠指著的, 不然是鍵盤、手把選的; 都沒有是 ""
+func shown() -> String:
+	return hovered_id if hovered_id != "" else selected_id
 
 
 # 鍵盤與手把的確定：先開面板，再按一次才建造／升級。
 func use() -> void:
-	if panel_id != "" and panel_id == selected_id:
+	if panel_id != "":
 		upgrade_selected()
+	elif shown() == "":  # 還沒選就按確定: 先亮上次去的那棟, 不直接進去
+		select(last_id)
 	else:
-		activate_id(selected_id)
+		activate_id(shown())
 
 
 func activate_id(id: String) -> void:
 	if entry_for(id).is_empty():
 		return
-	selected_id = id
+	last_id = id
+	selected_id = ""  # 走出來時不留著選取
+	hovered_id = ""
 	if D.TOWN_BUILDS.has(id):
 		panel_id = id
 		_update_panel()
@@ -507,7 +524,7 @@ func _update_panel() -> void:
 
 
 func _update_selection_label() -> void:
-	var id := hovered_id if hovered_id != "" else selected_id
+	var id := shown()
 	selection_label.visible = visible and not _menu_visible() and panel_id == "" and id != "" and not entry_for(id).is_empty()
 	if not selection_label.visible:
 		return
@@ -539,6 +556,8 @@ func handle_input(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion:
 		var over_ui := _over_gui(event.position)
 		hovered_id = "" if over_ui else hit_test(event.position)
+		if event.relative != Vector2.ZERO:  # 滑鼠動了就聽滑鼠的
+			selected_id = ""
 		_update_selection_label()
 		scene.queue_redraw()
 		return false
@@ -576,7 +595,7 @@ func handle_input(event: InputEvent) -> bool:
 			navigate(1)
 			return true
 		if code in ACCEPT_KEYS:
-			if code in [KEY_W, KEY_UP] and panel_id != "" and panel_id == selected_id:
+			if code in [KEY_W, KEY_UP] and panel_id != "":
 				return true  # 面板已經開著: 「往上走進去」的鍵不當成購買 (面板上的按鈕上下排, 按上會直接花掉木頭石頭)
 			use()
 			return true
@@ -724,7 +743,7 @@ func paint() -> void:
 		for i in range(1, FLAGS.size()):
 			_flag(i)
 		folk = _folk()
-	var highlight := hovered_id if hovered_id != "" else selected_id
+	var highlight := shown()
 	_walkers(folk, 0)
 	for k in _draw_order.size():
 		var entry: Dictionary = _draw_order[k]

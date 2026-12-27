@@ -50,14 +50,11 @@ const P2_BINDS := ["2P上", "2P下", "2P左", "2P右", "2P箭塔", "2P砲塔", "
 const DEFAULT_KEYS := {"上": KEY_W, "下": KEY_S, "左": KEY_A, "右": KEY_D, "箭塔": KEY_1, "砲塔": KEY_2, "冰霜塔": KEY_3, "雷塔": KEY_4, "毒霧塔": KEY_5, "修補塔": KEY_6,
 	"2P上": KEY_UP, "2P下": KEY_DOWN, "2P左": KEY_LEFT, "2P右": KEY_RIGHT, "2P箭塔": KEY_7, "2P砲塔": KEY_8, "2P冰霜塔": KEY_9, "2P雷塔": KEY_0, "2P毒霧塔": KEY_MINUS, "2P修補塔": KEY_EQUAL}
 const BLOCKED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_ENTER, KEY_KP_ENTER]  # 選單、暫停、換人數要用的鍵不能拿去綁
-const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 單人升級小框的鍵 (-1 = 重抽)
-const MATE_PICK_KEYS := {KEY_Z: [0, 0], KEY_X: [0, 1], KEY_C: [0, 2], KEY_V: [0, -1], KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
+const SOLO_PICK_KEYS := {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_Z: 0, KEY_X: 1, KEY_C: 2, KEY_R: -1, KEY_V: -1}  # 1P 選升級的鍵 (-1 = 重抽); 多人時畫面上寫 Z X C V
+const MATE_PICK_KEYS := {KEY_COMMA: [1, 0], KEY_PERIOD: [1, 1], KEY_SLASH: [1, 2], KEY_SHIFT: [1, -1]}  # D-019 提議中: 多人升級的鍵 [第幾位, 第幾個選項 (-1 = 重抽)]; 3P、4P 用手把 A B X / Y
 var seats := {}  # 多人: 哪支手把是第幾位玩家的 (見 pad_seats)
 var mate_pad := true  # 2P 最近用的是手把 (不是方向鍵): 畫面上的按鍵提示照這個顯示。有分到手把時先當作用手把
-var offer_nag := [0, 0, 0, 0]  # 多人: 每人下一次「還沒選升級」提醒聲的時間 (毫秒)
 const PICK_LOCK := 350  # 升級選項剛出現、剛選完的一瞬間不收按鍵 (毫秒)
-const NAG_FIRST := 8000  # 選項出現後多久沒選就提醒一聲 (毫秒)
-const NAG_AGAIN := 12000  # 之後每隔多久再提醒
 var picked_at := [0, 0, 0, 0]  # 每人上一次選好升級的時間 (毫秒): 選升級和蓋塔共用同一顆鍵時, 剛選完的一瞬間不蓋塔
 var offer_at := [0, 0, 0, 0]  # 多人: 每人的升級選項出現的時間 (毫秒), 剛出現的一瞬間不收按鍵
 var offer_was := [[], [], [], []]  # 每人上一幀看到的升級選項: 寶箱把選項換掉時也要重新上鎖, 不然連按會選到還沒看到的
@@ -114,7 +111,7 @@ var stage: Stage = null  # 2.5D 的影子和立體模型 (沒有畫面的自動�
 var town: CanvasLayer
 var keys := DEFAULT_KEYS.duplicate()  # 動作 -> physical_keycode, 存在存檔的 [keys]
 var pad_keys := Pad.DEFAULT_KEYS.duplicate()  # 手把蓋塔鈕 (所有手把共用): 塔 -> 按鈕, 存在存檔的 [pad]
-var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "view3d": true, "english": false, "calm": false}  # sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
+var settings := {"sfx": 80, "music": 60, "fullscreen": false, "sprites": true, "shake": 100, "numbers": true, "view3d": true, "english": false, "calm": false, "hints": true}  # hints: 遊戲提示 (view/tips.gd); sprites: 畫素材圖 (預設開; 設定裡關掉就畫色塊); shake: 畫面震動的強度 0～100 (0 也關掉打擊停頓); numbers: 傷害數字; english: 英文版; calm: 減少閃光 (光敏感的玩家: 電不閃爍、爆炸不照亮周圍、受傷紅邊淡一半)
 var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
@@ -365,7 +362,7 @@ func load_progress() -> void:
 		var art = cfg.get_value("settings", "sprites", true)  # 舊存檔沒有這一欄: 當成開
 		settings.sprites = not art is bool or art
 		settings.shake = read_shake(cfg.get_value("settings", "shake", 100))
-		for key in ["numbers", "view3d"]:  # 舊存檔沒有、或型別不對: 當成開
+		for key in ["numbers", "view3d", "hints"]:  # 舊存檔沒有、或型別不對: 當成開
 			var on = cfg.get_value("settings", key, true)
 			settings[key] = not on is bool or on
 		var en = cfg.get_value("settings", "english", false)  # 舊存檔沒有、或型別不對: 中文
@@ -472,6 +469,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "view3d", settings.view3d)
 	cfg.set_value("settings", "english", settings.english)
 	cfg.set_value("settings", "calm", settings.calm)
+	cfg.set_value("settings", "hints", settings.hints)
 	for action in BINDS + P2_BINDS:
 		cfg.set_value("keys", action, keys[action])
 	cfg.set_value("pad", "keys", pad_keys)
@@ -543,26 +541,47 @@ func locked() -> bool:  # 升級或開箱畫面剛跳出來的一瞬間不收按
 	return Time.get_ticks_msec() < menu_lock
 
 
-func choose(i: int) -> void:  # 升級三選一
-	if locked():
+func choose(i: int) -> void:  # 單人的升級三選一
+	choose_for(0, i)
+
+
+# 升級: 第 who 位玩家選第 i 個 (-1 = 重抽)。大家都選完才繼續 (D-073 提議中)
+func choose_for(who: int, i: int) -> void:
+	if sim.offer(who).is_empty():  # 自己選好了: 1P 幫沒有手把的人選, 不然會一直停在這裡
+		var rest := range(sim.party()).filter(func(p: int) -> bool: return no_pad(p) and not sim.offer(p).is_empty())
+		if who > 0 or rest.is_empty():
+			return
+		who = rest[0]
+	var now := Time.get_ticks_msec()
+	if locked() or now < offer_at[who] + PICK_LOCK or i >= sim.offer(who).size():
 		return
-	sim.pick(i)
-	play("pick")
-	main_menu.visible = false  # 還有下一次升級或寶箱的話, _process 會接著顯示
-
-
-func choose_for(who: int, i: int) -> void:  # 多人升級: 第 who 位玩家選第 i 個 (-1 = 重抽), 遊戲不暫停
-	if sim.offer(who).is_empty() or Time.get_ticks_msec() < offer_at[who] + PICK_LOCK:
+	var page: Node = main_menu.draft if main_menu.visible and main_menu.current == "levelup" else null
+	if page != null and page.rolling(who):  # 動畫還沒跑完: 先全部停下來給他看, 再按一次才選
+		page.stop(who)
+		offer_at[who] = now - PICK_LOCK / 2
 		return
 	if i < 0:
-		if sim.reroll(who):
-			play("reroll")
+		if not sim.reroll(who):
+			return
+		play("reroll")
 	else:
 		sim.pick(i, who)
 		play("pick")
-		picked_at[who] = Time.get_ticks_msec()
-	offer_at[who] = Time.get_ticks_msec()  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
-	offer_nag[who] = offer_at[who] + NAG_FIRST
+		picked_at[who] = now
+	offer_at[who] = now  # 下一組選項接著出現時也先鎖一下, 連按不會誤選
+	if page == null:
+		return
+	if sim.choosing():
+		page.deal(who)
+	else:
+		main_menu.visible = false  # 還有寶箱的話, _process 會接著顯示
+		for p in sim.party():
+			picked_at[p] = now
+
+
+# 3P、4P 只能用手把: 沒接的人選不了升級
+func no_pad(who: int) -> bool:
+	return who >= 2 and sim.party() > who and not uses_pad(who)
 
 
 func take_loot() -> void:  # 開箱畫面按「收下」
@@ -578,12 +597,6 @@ func hold() -> void:  # 開箱頁、路線圖底下等著的升級選項現在�
 	for p in sim.party():
 		offer_at[p] = Time.get_ticks_msec()
 		picked_at[p] = offer_at[p]  # 收下、選路和蓋塔也是同一顆鍵 (1、A): 剛按完的一瞬間不蓋塔
-
-
-func reroll() -> void:  # 升級三選一的選項重抽
-	if not locked() and sim.reroll():
-		play("reroll")
-		main_menu.show_levelup()
 
 
 func quit_run() -> void:  # 放棄這局, 不給獸骨 (看過的武器和怪還是記進圖鑑)
@@ -641,6 +654,7 @@ func _process(delta: float) -> void:
 			hitstop -= delta
 			step *= HITSTOP_SPEED
 		sim.step(step, move)
+		tips.on = settings.hints
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱、Esc 選單) 模擬不跑, 震動也要停下來
@@ -690,18 +704,17 @@ func _process(delta: float) -> void:
 	elif started and not main_menu.visible and not sim.fork.is_empty():
 		main_menu.visible = true
 		main_menu.show_route()
+	elif started and not main_menu.visible and sim.choosing():
+		main_menu.visible = true
+		main_menu.show_levelup()
 	for p in sim.party():
 		var now_offer := sim.offer(p)
 		if now_offer.is_empty():
 			offer_at[p] = 0
 		elif offer_at[p] == 0:
 			offer_at[p] = Time.get_ticks_msec()
-			offer_nag[p] = offer_at[p] + NAG_FIRST
 		elif now_offer != offer_was[p]:  # 選項整組換了 (寶箱把裡面的東西升滿, 重新出一次): 和剛出現一樣先鎖一下
 			offer_at[p] = Time.get_ticks_msec()
-		elif sim.party() > 1 and started and not main_menu.visible and Time.get_ticks_msec() >= offer_nag[p]:  # 多人邊打邊選, 常常忘記: 隔一陣子提醒一聲 (view/hud.gd 的小框也會閃)
-			offer_nag[p] = Time.get_ticks_msec() + NAG_AGAIN
-			play("level")
 		offer_was[p] = now_offer.duplicate()
 	take_events()
 	age_fx(delta)
@@ -815,10 +828,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if main_menu.visible:  # 選單自己處理按鈕, 這裡只管 Esc、升級的數字鍵和開箱的收下
 		if main_menu.current == "levelup":
-			if code >= KEY_1 and code < KEY_1 + sim.picks.size():
-				choose(code - KEY_1)
-			elif code == KEY_R:
-				reroll()
+			if SOLO_PICK_KEYS.has(code):
+				choose_for(0, SOLO_PICK_KEYS[code])
+			elif sim.party() > 1:
+				if MATE_PICK_KEYS.has(code) and (code != KEY_SHIFT or key.location == KEY_LOCATION_RIGHT):  # 左 Shift 在 1P 手邊, 不算 2P 重抽
+					mate_pad = false
+					choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
 			elif code in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D, KEY_ENTER, KEY_KP_ENTER]:  # 還沒選到任何一張卡: 先選到第一張, 之後方向鍵移動、Enter 確定
 				pad_focus()
 		elif main_menu.current == "loot":
@@ -852,14 +867,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if not sim.night:
 			sim.dusk()
 		sim.dawn()
-		return
-	if sim.party() == 1 and SOLO_PICK_KEYS.has(code) and not sim.picks.is_empty():  # 凱昀 12/15: 單人升級也用角色旁邊的小框 (大卡片會擋視野), 遊戲照樣暫停
-		choose_for(0, SOLO_PICK_KEYS[code])
-		return
-	if sim.party() > 1 and MATE_PICK_KEYS.has(code) and (code != KEY_SHIFT or key.location == KEY_LOCATION_RIGHT):  # 左 Shift 在 1P 手邊, 不算 2P 重抽
-		if MATE_PICK_KEYS[code][0] == 1:
-			mate_pad = false
-		choose_for(MATE_PICK_KEYS[code][0], MATE_PICK_KEYS[code][1])
 		return
 	if sim.paused() or (sim.party() == 1 and Time.get_ticks_msec() < picked_at[0] + PICK_LOCK):  # 單人升級選項等著選時遊戲暫停, 不能蓋塔; 剛選完的一瞬間也不收 (1 2 3 同時是選升級和蓋塔的鍵, 連按會多蓋一座)
 		return
@@ -915,10 +922,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	var where: String = main_menu.current if main_menu.visible else "town" if town.visible else "play" if started else ""
 	if where == "play" and pad_player(pad.device) == 1:
 		mate_pad = true
-	if where == "play":  # 有升級選項在等: A B X 選、Y 重抽 (選完才能用這幾顆蓋塔); 凱昀 12/15 單人也是
+	if where == "levelup":  # A B X 選、Y 重抽
 		var who := pad_player(pad.device)
 		var i := Pad.pick(pad.button_index)
-		if who >= 0 and i > Pad.NO_PICK and not sim.offer(who).is_empty():
+		if who == 1:
+			mate_pad = true
+		if who >= 0 and i > Pad.NO_PICK:
 			choose_for(who, i)
 			return
 	var act := Pad.action(pad.button_index, where, Pad.towers(pad_keys))
@@ -931,8 +940,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		main_menu.show_page("main")
 	elif act == "back":
 		main_menu.back()
-	elif act == "reroll":
-		reroll()
 	elif act.begins_with("build:"):
 		var who := pad_player(pad.device)  # D-019 提議中: 多人時蓋在拿這支手把的玩家站的塔位
 		if who >= 0 and not sim.paused() and Time.get_ticks_msec() >= picked_at[who] + PICK_LOCK:  # 暫停時、剛選完升級的一瞬間不蓋 (A B X Y 同時是選升級和蓋塔的鍵)

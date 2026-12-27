@@ -637,6 +637,15 @@ func _initialize() -> void:
 	col.hero = col_trunk + Vector2(200, 0)
 	HeroRules.move(col, 0.01, Vector2.ZERO)
 	check(col.hero == col_trunk + Vector2(200, 0), "晶簇不擋人")
+	col.crystals = [{"pos": col_trunk, "hp": 9.0, "kind": "石"}]
+	for from: Vector2 in [Vector2(-80, 0), Vector2(80, 4), Vector2(3, -80), Vector2(-3, 80), Vector2(-60, 60)]:  # 從哪一邊走過去都被擋住, 而且站在那裡敲得到
+		col.hero = col_trunk + Collide.ROCK_AT - Deck.FEET + from
+		var through := false
+		for i in 12:
+			var to_rock: Vector2 = col_trunk + Collide.ROCK_AT - Deck.FEET - col.hero
+			HeroRules.move(col, 0.05, to_rock.normalized())
+			through = through or ((col.hero + Deck.FEET - col_trunk - Collide.ROCK_AT) / Collide.ROCK).length() < 0.99
+		check(not through and col.hero.distance_to(col_trunk) < 46, "大石頭擋人, 擋住時還敲得到 (從 %s 走過去, 離 %.0f)" % [from, col.hero.distance_to(col_trunk)])
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")
@@ -1022,6 +1031,21 @@ func _initialize() -> void:
 	s = Sim.new()
 	s.reset(1234, {"重抽": 2})
 	check(s.rerolls == D.REROLLS + 2, "酒館的重抽加次數")
+	# 身上的武器、它進化要配的被動比較容易抽到 (D-074 提議中)
+	s = fresh()
+	s.weapons = {"飛刀": 1}
+	s.passives = {}
+	var pair: String = D.EVOLVE_WITH["飛刀"]
+	check(Levelup.weight(s, "飛刀") == D.PICK_OWNED and Levelup.weight(s, pair) == D.PICK_PAIR and Levelup.weight(s, "旋斧") == 1, "升級權重: 身上的武器、配對的被動比較重")
+	var seen_n := {}
+	for i in 600:
+		Levelup.roll(s)
+		check(s.picks.size() == 3 and s.picks[0] != s.picks[1] and s.picks[1] != s.picks[2] and s.picks[0] != s.picks[2], "三個選項不重複") if i < 5 else null
+		for id in s.picks:
+			seen_n[id] = seen_n.get(id, 0) + 1
+	check(seen_n.get(pair, 0) > seen_n.get("旋斧", 0) * 2 and seen_n.get("飛刀", 0) > seen_n.get("旋斧", 0) * 1.8, "抽 600 次: 配對被動 %d、身上武器 %d、其他武器 %d" % [seen_n.get(pair, 0), seen_n.get("飛刀", 0), seen_n.get("旋斧", 0)])
+	s.passives[pair] = 1
+	check(Levelup.weight(s, pair) == 1, "配對的被動拿到以後就和其他的一樣")
 	# 重抽出來還是同一組時不扣次數: 能選的只剩 3 個以下
 	s = fresh()
 	s.weapons = {}
@@ -1772,17 +1796,17 @@ func _initialize() -> void:
 	s.xp = s.need()
 	load("res://logic/levelup.gd").gain(s, 0)
 	s.step(0.01, Vector2.ZERO)
-	check(s.offer(0).size() == 3 and s.offer(1).size() == 3 and not s.paused(), "多人升級: 每人各有一組選項, 遊戲不暫停")
+	check(s.offer(0).size() == 3 and s.offer(1).size() == 3 and s.paused(), "多人升級: 每人各有一組選項, 大家一起暫停")
 	var clock_was := s.clock
 	s.step(0.5, Vector2.ZERO)
-	check(s.clock < clock_was, "多人升級時時間照走")
+	check(s.clock == clock_was, "多人升級時時間停住")
 	var only_axe: Array[String] = ["旋斧"]
 	s.mates[0].picks = only_axe
 	s.pick(0, 1)
 	check(s.mates[0].weapons["旋斧"] == 2 and not s.weapons.has("旋斧") and s.offer(1).is_empty() and s.offer(0).size() == 3, "2P 先選也可以: 選的給 2P, 1P 的選項還在")
 	s.picks = ["旋斧"]
 	s.pick(0)
-	check(s.weapons.get("旋斧", 0) == 1 and s.offer(0).is_empty() and s.owed == [0, 0], "1P 選的給 1P, 兩人都選完就沒有欠")
+	check(s.weapons.get("旋斧", 0) == 1 and s.offer(0).is_empty() and s.owed == [0, 0] and not s.paused(), "1P 選的給 1P, 兩人都選完就沒有欠, 繼續玩")
 	for n in 2:
 		s.xp = s.need()
 		load("res://logic/levelup.gd").gain(s, 0)
@@ -3066,6 +3090,7 @@ func check_audio() -> void:
 	for kind: String in D.TOWERS:
 		check(kind == "修補塔" or tower_sound(kind) != "", "%s 開火有自己的聲音" % kind)
 	check(tower_sound("箭塔") != tower_sound("砲塔") and tower_sound("冰霜塔") != tower_sound("雷塔") and tower_sound("毒霧塔") != tower_sound("箭塔"), "不同的塔聲音不一樣")
+	check_ult_sounds(Sfx)
 	var songs: Dictionary = Music.files()
 	for id: String in Music.FILES:
 		check(Music.ORDER.has(id), "音樂音檔 %s 是有用到的一段" % id)
@@ -3235,12 +3260,62 @@ func check_night_tension() -> void:
 
 
 # 蓋一座塔讓它打一隻怪, 回傳它開火的聲音
-func tower_sound(kind: String) -> String:
+# 一般招和絕招 (武器進化、塔滿級) 的聲音分開
+func check_ult_sounds(Sfx) -> void:
+	var heard := {}
+	for w: String in D.EVOLVED:
+		var pair: Array = []
+		for big in [false, true]:
+			var s := fresh()
+			s.weapons = {w: D.WEAPON_MAX_LV}
+			s.evolved = {w: true} if big else {}
+			var foe := add(s, "爬行者", s.hero + Vector2(80, 0), 99999.0)
+			var got: Array = []
+			for i in 120:
+				foe.pos = s.hero + Vector2(s.axe_reach() if w == "旋斧" else 80.0, 0).rotated(i * 0.05 if w == "旋斧" else 0.0)
+				s.clear_events()
+				load("res://logic/weapons.gd").attack(s, 0.05)
+				got = s.sounds.filter(func(id: String) -> bool: return Sfx.share(id) != "hit" and id != "kill")
+				if not got.is_empty():
+					break
+			pair.append(got[0] if not got.is_empty() else "")
+		check(pair[0] != "" and pair[1] == pair[0] + "_ult" and Sfx.ULT.has(pair[0]), "%s: 進化後換成絕招的聲音 (%s)" % [w, pair])
+		heard[pair[0]] = true
+	for kind: String in D.TOWERS:
+		var small := tower_sound(kind)
+		check(small != "" and tower_sound(kind, D.TOWER_MAX_LV) == small + "_ult", "%s: 滿級換成絕招的聲音" % kind)
+		heard[small] = true
+	check(heard.size() == Sfx.ULT.size(), "每個絕招聲音都有招式在用")
+	for id: String in Sfx.ULT:
+		check(Sfx.RULES.has(id + "_ult") and AudioStreamWAV.load_from_file(Sfx.file(id + "_ult")).data != AudioStreamWAV.load_from_file(Sfx.file(id)).data, "%s 的絕招有自己的音檔和混音規則" % id)
+	# 震地錘: 敲下去之後要有碎石和低鳴的餘韻, 不能只有「咚」一聲 (試玩覺得太短)
+	check(ring_time(Sfx.file("hammer")) > 0.9 and ring_time(Sfx.file("hammer_ult")) > ring_time(Sfx.file("hammer")) + 0.3, "震地錘夠長, 地裂更長 (%.2f / %.2f 秒)" % [ring_time(Sfx.file("hammer")), ring_time(Sfx.file("hammer_ult"))])
+
+
+# 音檔從開始到聲音低於 -40 dB 有多久 (每 0.05 秒量一次)
+func ring_time(path: String) -> float:
+	var w := AudioStreamWAV.load_from_file(path)
+	var span := int(w.mix_rate * 0.05)
+	var last := 0.0
+	for from in range(0, w.data.size() / 2 - span, span):
+		var sum := 0.0
+		for i in range(from, from + span):
+			sum += pow(w.data.decode_s16(i * 2) / 32768.0, 2)
+		if sqrt(sum / span) > 0.01:
+			last = float(from + span) / w.mix_rate
+	return last
+
+
+func tower_sound(kind: String, lv := 1) -> String:
 	var s := fresh()
 	s.weapons = {}
 	s.stored = 999
 	s.hero = s.slot_pos(0)
 	s.build(kind)
+	if lv > 1:
+		s.towers[0].lv = lv
+	if kind == "修補塔":
+		s.beast_hp = s.beast_max - 50.0
 	add(s, "爬行者", s.slot_pos(0) + Vector2(60, 0), 9999.0)
 	s.clear_events()
 	s.run_towers(0.01)
