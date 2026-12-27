@@ -490,7 +490,7 @@ const WORDS := {
 	"蓋塔的六個鍵依序是箭塔、砲塔、冰霜塔、雷塔、毒霧塔、修補塔。要站在塔位上才蓋得了。": "The six build keys are Arrow, Cannon, Frost, Thunder, Poison and Repair Tower. Stand on a tower slot to build.",
 	"站在蓋好的塔上，按任何一個蓋塔鍵都是升級這座塔。": "Standing on a built tower, any build key upgrades it.",
 	"手把有升級還沒選的時候，A B X Y 是選升級，選完才能用來蓋塔。": "While a gamepad has a level up to pick, A B X Y pick it; build after that.",
-	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）；3、4 人時先給 3P、4P。": "Gamepads: 1 player controls the hero; 2 players go to 2P (arrows also work); 3-4 players go to 3P and 4P first.",
+	"手把給誰：1 人時直接控制英雄；2 人時給 2P（方向鍵也能用）。": "Gamepads: 1 player controls the hero; 2 players go to 2P (arrows also work).",
 	"Esc 或手把 Start 暫停。1P、2P 的移動和蓋塔鍵可以在「設定 → 改按鍵」改，表上寫的是預設鍵。": "Esc or gamepad Start pauses. 1P and 2P move and build keys can be changed in Settings → Rebind Keys; the table shows defaults.",
 	"回到城鎮": "Back to Town",
 	"圖鑑": "Codex",
