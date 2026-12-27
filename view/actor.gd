@@ -204,7 +204,7 @@ const TAIL_FOOT := {"磁鐵貨箱": -18.0, "寒霧箱": 21.0}  # 箱子最前面
 var gear := {}  # 車廂件的名字 -> Part
 var corner := Vector2.ZERO  # 小畫面左上角在世界的哪裡
 var bob := 0.0  # 車身現在往上顛多少 (世界單位; 塔、人跟著動)
-var down := 0.0  # 猛獁現在趴低多少 (世界單位)
+static var down := 0.0  # 猛獁現在趴低多少 (世界單位)
 var pace := -1.0  # 走到一輪的哪裡 0～1 (-1 = 沒在走)
 var last_x := 0.0
 var still := 0.0  # 車停了幾秒
