@@ -803,7 +803,7 @@ func hub_hit_point(id: String) -> Vector2:
 
 
 func hub_select_with_keys(id: String) -> void:
-	for i in D.TOWN_HUB_LAYOUT.size():
+	for i in D.TOWN_HUB_LAYOUT.size() + 1:  # 沒有預設選取: 第一下只是亮起上次那棟
 		if g.town.near() == id:
 			return
 		await key(KEY_RIGHT)
@@ -971,6 +971,8 @@ func misbuy_tests() -> void:
 	check(g.town.level("伐木場") == 0 and g.progress.wood == 999, "王城: 面板開著時按上或 W 不會直接建造 (Lv%d, 木頭 %d)" % [g.town.level("伐木場"), g.progress.wood])
 	await key(KEY_ESCAPE)
 	check(page() == "town" and g.town.panel_id == "", "王城: 面板開著時 Esc 先關面板, 不是開選單 (在 %s, 面板 %s)" % [page(), g.town.panel_id])
+	check(g.town.shown() == "", "王城: 關掉面板後沒有選取")
+	await hub_select_with_keys("伐木場")
 	await key(KEY_ENTER)
 	await key(KEY_ENTER)
 	check(g.town.level("伐木場") == 1, "王城: 開面板後再按 Enter 照常建造")
@@ -1036,6 +1038,40 @@ func town_tests() -> void:
 		await hub_click(transparent)
 		check(page() == "town" and town.selected_id == before, "王城一覽: 點透明角落不開選單也不改選取")
 
+	# 沒有預設選取: 滑鼠指到哪棟就亮哪棟, 移開就沒有; 走出屋子也不會跳回城門
+	town.open()
+	check(town.shown() == "" and not town.selection_label.visible, "王城一覽: 一進來沒有選任何建築")
+	var move := InputEventMouseMotion.new()
+	move.position = hub_hit_point("鐵匠鋪")
+	move.global_position = move.position
+	move.relative = Vector2(4, 0)
+	root.push_input(move, true)
+	await frames(1)
+	check(town.shown() == "鐵匠鋪" and town.selection_label.visible, "王城一覽: 滑鼠指到哪棟就亮哪棟")
+	await hub_click(move.position)
+	await key(KEY_ESCAPE)
+	check(page() == "town" and town.shown() == "", "王城一覽: 走出屋子後沒有選取 (在 %s)" % town.shown())
+	await key(KEY_ENTER)
+	check(page() == "town" and town.shown() == "鐵匠鋪", "王城一覽: 沒選就按確定, 先亮上次那棟, 不直接進去")
+	move = move.duplicate()
+	move.position = Vector2(root.get_visible_rect().size.x * 0.5, 4)  # 天空
+	move.global_position = move.position
+	root.push_input(move, true)
+	await frames(1)
+	check(town.shown() == "", "王城一覽: 滑鼠移到空的地方就沒有選取")
+	# 換語言來回一次, 標題的框要縮回原本的長度
+	var short: float = town.title.size.x
+	g.settings.english = true
+	g.apply_settings()
+	await frames(3)
+	var long: float = town.title.size.x
+	var ui = load("res://view/ui.gd")
+	check(ui.wide("王城", 24) == ui.font().get_string_size("Royal City", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, "提示框照翻譯後的字量寬度, 英文不會超出框")
+	g.settings.english = false
+	g.apply_settings()
+	await frames(3)
+	check(long > short and town.title.size.x == short, "王城一覽: 切回中文後標題的框縮回來 (%d → %d → %d)" % [short, long, town.title.size.x])
+
 	await hub_select_with_keys("城門")
 	var gate_id: String = town.selected_id
 	await key(KEY_RIGHT)
@@ -1045,6 +1081,7 @@ func town_tests() -> void:
 	await key(KEY_ENTER)
 	check(page() == "gate", "王城一覽: Enter 開選中的城門")
 	await key(KEY_ESCAPE)
+	await hub_select_with_keys("城門")
 	await hub_pad(JOY_BUTTON_DPAD_RIGHT)
 	check(town.selected_id != gate_id, "王城一覽: 手把方向鍵換選取")
 	await hub_pad(JOY_BUTTON_DPAD_LEFT)
@@ -1052,6 +1089,7 @@ func town_tests() -> void:
 	await hub_pad(JOY_BUTTON_A)
 	check(page() == "gate", "王城一覽: 手把 A 直接開城門，沒有只移動焦點")
 	await key(KEY_ESCAPE)
+	await hub_select_with_keys("城門")
 	var axis := InputEventJoypadMotion.new()
 	axis.device = 0
 	axis.axis = JOY_AXIS_LEFT_X

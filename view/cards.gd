@@ -261,7 +261,7 @@ func _draw() -> void:
 	var cost: Array = info.get("price", [])  # 車廂件: 右上角是木頭、石頭各要幾個
 	for i in range(cost.size() - 1, -1, -1):
 		if cost[i] > 0:
-			right -= Kit.draw_amount(self, ["木頭", "石頭"][i], cost[i], Vector2(right, 24), UI.BRIGHT, true) + 14.0
+			right -= Kit.draw_amount(self, ["木頭", "石頭"][i], cost[i], Vector2(right, 24), UI.BRIGHT, 1.0) + 14.0
 	var tag: String = info.get("tag", "")
 	if tag != "":
 		var fresh: bool = info.get("new", false) or info.get("gold", false)

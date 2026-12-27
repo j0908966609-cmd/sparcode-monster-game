@@ -11,6 +11,7 @@ const UI := preload("res://view/ui.gd")
 const Cards := preload("res://view/cards.gd")
 const Tips := preload("res://view/tips.gd")
 const Works := preload("res://logic/works.gd")
+const Kit := preload("res://view/kit.gd")
 const Towers := preload("res://logic/towers.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Weapons := preload("res://logic/weapons.gd")
@@ -42,17 +43,6 @@ static func update(g: Game) -> void:
 				tips.append("%dP 蓋塔：%s" % [who + 1, " ".join(build_keys(g, who))])  # 照這個人實際用鍵盤還是手把寫, 和下面的蓋塔列一致
 			elif t2.lv < D.TOWER_MAX_LV:
 				tips.append("%dP 按 %s 升級%s，%d 養分" % [who + 1, build_keys(g, who)[0], t2.kind, sim.upgrade_cost(t2)])
-	for who in sim.party():  # D-033 提議中: 站在馬車的木頭石頭堆旁, 寫工事的按鍵和價格
-		sim.swap(who)
-		var here := Works.near(sim)
-		sim.swap(who)
-		if here:
-			var keys := build_keys(g, who)
-			var parts := PackedStringArray()
-			for kind in D.WORK_KEYS:
-				var cost: Array = D.WORKS[D.WORK_KEYS[kind]].cost
-				parts.append("%s %s（木 %d%s）" % [keys[BUILD_KEYS.find(kind)], D.WORK_KEYS[kind], cost[0], "、石 %d" % cost[1] if cost[1] > 0 else ""])
-			tips.append("%s工事：%s" % ["%dP " % (who + 1) if sim.party() > 1 else "", "　".join(parts)])
 	if Time.get_ticks_msec() < g.note_until:  # 蓋塔失敗的原因, 暫時蓋過其他的
 		tips = PackedStringArray([g.note])
 	g.hint.text = "\n".join(tips)
@@ -99,6 +89,8 @@ static func overlay(g: Game) -> void:
 		var slot := sim.slot_near_hero()
 		if slot >= 0 and sim.state == "play" and sim.down <= 0.0:
 			bottom = build_bar(g, who, slot, bottom)
+		elif Works.near(sim):
+			bottom = works_bar(g, who, bottom)
 		sim.swap(who)
 	lines(c, g.hint.text, Time.get_ticks_msec() < g.note_until)
 	tip(g, bottom)
@@ -160,12 +152,12 @@ static func status(g: Game, at: Vector2, now: float, low: bool) -> void:
 	# 養分: 身上的要帶回巨獸才會變成背上的 (蓋塔花的是背上的)
 	var ny := at.y + 182
 	c.draw_rect(Rect2(at.x + 3, ny, PANEL.x - 6, 1), UI.LINE)
-	orb(c, Vector2(x + 7, ny + 17))
-	UI.label(c, Vector2(x + 20, ny + 23), "身上", UI.SMALL, UI.DIM)
-	UI.label(c, Vector2(x + 64, ny + 24), str(sim.carried), UI.TEXT, UI.FOOD if sim.carried > 0 else UI.DIM)
-	UI.label(c, Vector2(x + 112, ny + 23), "→", UI.SMALL, UI.DIM)
-	UI.label(c, Vector2(x + 138, ny + 23), "車上", UI.SMALL, UI.DIM)
-	UI.label(c, Vector2(x + 182, ny + 24), str(sim.stored), UI.TEXT, UI.BRIGHT)
+	orb(c, Vector2(x + 7, ny + 21))
+	UI.icon(c, sim.hero_kind, Vector2(x + 20, ny + 4), 34)  # 和上面兩條血的圖一樣: 人身上的 → 車上的
+	UI.label(c, Vector2(x + 62, ny + 29), str(sim.carried), UI.TEXT, UI.FOOD if sim.carried > 0 else UI.DIM)
+	c.draw_texture(PIN, (Vector2(x + 116, ny + 21) - PIN.get_size() / 2.0).round(), UI.DIM)
+	UI.icon(c, "巨獸", Vector2(x + 134, ny + 4), 34)
+	UI.label(c, Vector2(x + 176, ny + 29), str(sim.stored), UI.TEXT, UI.BRIGHT)
 
 
 # 一排武器或被動的小格子 (空的欄位也畫出來, 看得出還能帶幾個)。回傳有沒有哪一格正在共鳴
@@ -492,7 +484,14 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 		var name: String = D.TOWER_EVOLVED[t.kind][0] if top else "%s Lv%d" % [t.kind, t.lv]
 		UI.label(c, Vector2(tx, box.position.y + 35), ("%dP　" % (who + 1) if many else "") + name, UI.TEXT, UI.BRIGHT if top else UI.INK)
 		var has := Resonance.weapon_level(sim, t.kind) > 0  # 身上有配對的武器才亮
-		UI.label(c, Vector2(box.position.x, box.position.y + 34), "◆ 和%s共鳴" % "、".join(D.RESONANCE[t.kind]), UI.SMALL, UI.BRIGHT if has else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, w - 14)
+		var ix := box.end.x - 12.0  # 右上角: 會和這座塔共鳴的武器, 帶在身上的亮起來
+		for wpn: String in D.RESONANCE[t.kind]:
+			ix -= 38.0
+			var on: bool = sim.weapons.has(wpn)
+			UI.icon(c, wpn, Vector2(ix, box.position.y + 10), 34, UI.BRIGHT if on else UI.LINE)
+			if not on:
+				c.draw_rect(Rect2(ix, box.position.y + 10, 34, 34), Color(UI.BG, 0.6))
+		UI.label(c, Vector2(ix - 22, box.position.y + 34), "◆", UI.SMALL, UI.BRIGHT if has else UI.DIM)
 		if top:
 			UI.label(c, Vector2(tx, box.position.y + 63), "滿級：" + D.TOWER_EVOLVED[t.kind][1], UI.SMALL, UI.DIM)
 		elif busy:
@@ -503,7 +502,7 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 			var what: String = "進化成" + D.TOWER_EVOLVED[t.kind][0] if t.lv + 1 >= D.TOWER_MAX_LV else "升級"
 			var ask := "按 %s%s %s" % [keys[0], "／" + Game.Pad.label(g.pad_keys[BUILD_KEYS[0]]) if pads else "", what]
 			UI.label(c, Vector2(tx, box.position.y + 64), ask, UI.TEXT, UI.GOLD)
-			var cx := tx + UI.font().get_string_size(ask, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x + 22
+			var cx := tx + UI.wide(ask, UI.TEXT) + 22
 			orb(c, Vector2(cx, box.position.y + 57), 5.0)
 			UI.label(c, Vector2(cx + 10, box.position.y + 64), str(cost), UI.TEXT, UI.BRIGHT if can else UI.BAD)  # 不夠是紅字
 		return box.position.y - 8
@@ -545,6 +544,36 @@ static func build_bar(g: Game, who: int, slot: int, bottom: float) -> float:
 	return box.position.y - 8
 
 
+# 站在馬車的木頭石頭堆旁 (D-033 提議中): 三樣工事的按鍵和要多少木頭、石頭; 不夠的標紅, 現在做不成的壓暗
+static func works_bar(g: Game, who: int, bottom: float) -> float:
+	var c := g.hud
+	var sim := g.sim
+	var many := sim.party() > 1
+	var mine: Color = Draw.PLAYER_COLORS[who] if many else UI.BRONZE
+	var keys := build_keys(g, who)
+	var w := 14.0 + 146.0 * D.WORK_KEYS.size()
+	var box := Rect2(roundf(c.size.x / 2 - w / 2), bottom - 116, w, 116)
+	UI.panel(c, box, mine)
+	UI.label(c, box.position + Vector2(14, 28), ("%dP 工事" % (who + 1)) if many else "工事", UI.SMALL, mine if many else UI.GOLD)
+	var i := 0
+	for kind: String in D.WORK_KEYS:
+		var cost: Array = D.WORKS[D.WORK_KEYS[kind]].cost
+		var cell := Rect2(box.position.x + 10 + i * 146, box.position.y + 36, 140, 70)
+		c.draw_rect(cell, Color("1d1826"))
+		var kw := keycap(c, cell.position + Vector2(4, 4), keys[BUILD_KEYS.find(kind)])
+		UI.label(c, cell.position + Vector2(10 + kw, 21), D.WORK_KEYS[kind], UI.SMALL, UI.INK)
+		var x := cell.position.x + 6
+		for k in 2:
+			if cost[k] > 0:
+				var enough: bool = (sim.wood if k == 0 else sim.stone) >= cost[k]
+				x += Kit.draw_amount(c, ["木頭", "石頭"][k], cost[k], Vector2(x, cell.position.y + 48), UI.BRIGHT if enough else UI.BAD, 0.0) + 10.0
+		if Works.block(sim, kind) != "":
+			c.draw_rect(cell, Color(UI.BG, 0.45))
+		UI.frame(c, cell, UI.LINE)
+		i += 1
+	return box.position.y - 8
+
+
 # 左下：倒下、隊友的塔位、蓋塔失敗的原因
 static func lines(c: Control, text: String, warn: bool) -> void:
 	if text == "":
@@ -552,7 +581,7 @@ static func lines(c: Control, text: String, warn: bool) -> void:
 	var rows := text.split("\n")
 	var w := 0.0
 	for row in rows:
-		w = maxf(w, UI.font().get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x)
+		w = maxf(w, UI.wide(row, UI.SMALL))
 	var box := Rect2(10, c.size.y - 10 - (14 + 24 * rows.size()), w + 24, 14 + 24 * rows.size())
 	if box.end.x > c.size.x / 2 - 316:  # 會壓到蓋塔列: 往上移
 		box.position.y -= 116
@@ -568,7 +597,7 @@ static func tip(g: Game, bottom: float) -> void:
 		return
 	var c := g.hud
 	var fade := clampf(minf(g.tips.left, Tips.SHOW - g.tips.left) / 0.4, 0.0, 1.0)
-	var tw := UI.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x
+	var tw := UI.wide(text, UI.TEXT)
 	var box := Rect2(c.size.x / 2 - tw / 2 - 22, bottom - 48, tw + 40, 42)
 	UI.panel(c, box, UI.BRIGHT, 0.9 * fade)
 	c.draw_rect(Rect2(box.position, Vector2(6, box.size.y)), Color(UI.BRIGHT, fade))  # 左邊一條金色: 看得出是提示, 不用再寫「提示」兩個字

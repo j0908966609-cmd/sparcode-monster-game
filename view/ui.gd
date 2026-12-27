@@ -193,6 +193,11 @@ static func glyph(c: CanvasItem, art: Texture2D, at: Vector2, color := Color.WHI
 	c.draw_texture(art, (at - art.get_size() / 2.0).round(), color)
 
 
+# 這行字畫出來多寬: 先翻成現在的語言再量 (照中文量的話, 英文會超出框)
+static func wide(s: String, size: int) -> float:
+	return font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
 static func label(c: CanvasItem, at: Vector2, s: String, size: int, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
 	c.draw_string(font(), at, TranslationServer.translate(s), align, width, size, color)
 
