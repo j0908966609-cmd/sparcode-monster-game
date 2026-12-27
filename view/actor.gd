@@ -7,6 +7,11 @@ const D := preload("res://data.gd")
 const MODELS := preload("res://assets/voxel/models.res")
 const TEX := {
 	"mammoth": [preload("res://assets/voxel/mammoth.png"), preload("res://assets/voxel/mammoth_n.png")],
+	"toad": [preload("res://assets/voxel/toad.png"), preload("res://assets/voxel/toad_n.png")],
+	"elk": [preload("res://assets/voxel/elk.png"), preload("res://assets/voxel/elk_n.png")],
+	"strider": [preload("res://assets/voxel/strider.png"), preload("res://assets/voxel/strider_n.png")],
+	"elk3d": [preload("res://assets/voxel/elk3d.png"), preload("res://assets/voxel/elk3d_n.png")],
+	"strider3d": [preload("res://assets/voxel/strider3d.png"), preload("res://assets/voxel/strider3d_n.png")],
 	"wheel": [preload("res://assets/voxel/wheel.png"), preload("res://assets/voxel/wheel_n.png")],
 	"wagon1": [preload("res://assets/voxel/wagon1.png"), preload("res://assets/voxel/wagon1_n.png")],
 	"wagon2": [preload("res://assets/voxel/wagon2.png"), preload("res://assets/voxel/wagon2_n.png")],
@@ -23,7 +28,7 @@ const MAMMOTH_X := 133.0  # 猛獁在哪 (方塊; 繩子剛好接到車頭的拉
 const WHEEL_Z := 32.0
 const AREA := Rect2(-212, -200, 832, 368)  # 小畫面蓋住哪一塊 (相對巨獸位置)
 const SPLIT := 272.0  # 這條線左邊是戰車, 右邊是猛獁
-const STEP := 50.7  # 走一輪 (四隻腳各踏一次) 前進多遠: 照模型的步幅算的, 腳才不會在地上滑
+const STEP := 50.7 / 12.0  # 走路換一格前進多遠: 照模型的步幅算的, 腳才不會在地上滑 (步子大的巨獸格數比較多, 每格一樣遠)
 const SPOKE := 30.3 / 6.0  # 輪子換一格轉過多遠
 const FEET := 44.0  # 猛獁腳底在 GROUND 下面多少 (排前後用)
 
@@ -68,7 +73,7 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	if (LIGHT_IS_DIRECTIONAL) {
 		float s = floor(clamp(d * 0.75 + 0.25, 0.0, 1.0) * ATTENUATION * 5.0 + 0.5) / 5.0;
-		vec3 shade = vec3(0.34, 0.33, 0.50);
+		vec3 shade = vec3(0.41, 0.39, 0.48);
 		vec3 lit = vec3(1.06, 1.02, 0.94);
 		DIFFUSE_LIGHT += own > 0.5 ? vec3(1.0) : mix(mix(shade, lit, s), vec3(0.97, 0.96, 1.0), dark);  // 夜裡的明暗由 stage.gd 的 GLOW 管, 這裡只給顏色
 	}
@@ -172,6 +177,8 @@ class Part:
 			n.visible = true
 
 
+static var animal := "mammoth"  # 哪一隻拉車: mammoth、toad、elk、strider, 還有沙子軒的 3D 模型轉的 elk3d、strider3d。先看樣子用的, 啟動時加 -- beast=toad 換; 兩位選好以前遊戲裡都是猛獁
+
 var view := SubViewport.new()
 var sheet := preload("res://view/sprites.gd").crisp(view.get_texture())  # 貼到畫面上用的: 一格一格, 邊不要糊
 var cam := Camera3D.new()
@@ -181,11 +188,15 @@ var wheels: Array[Part] = []
 var corner := Vector2.ZERO  # 小畫面左上角在世界的哪裡
 var bob := 0.0  # 車身現在往上顛多少 (世界單位; 塔、人跟著動)
 var down := 0.0  # 猛獁現在趴低多少 (世界單位)
+var pace := -1.0  # 走到一輪的哪裡 0～1 (-1 = 沒在走)
 var last_x := 0.0
 var still := 0.0  # 車停了幾秒
 
 
 func _init(host: Node, home: Node, world: World3D, below: Node, glow: String) -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("beast=") and TEX.has(a.substr(6)):
+			animal = a.substr(6)
 	var code := Shader.new()
 	code.code = LOOK
 	var flat_code := Shader.new()
@@ -223,13 +234,15 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 	still = 0.0 if absf(at.x - last_x) > 0.001 else still + dt
 	last_x = at.x
 	var on := still < 0.15 and rest < 0.05
-	var frame := posmod(floori(at.x / STEP * 12.0), 12) if on else 12 if rest < 0.3 else 13 if rest < 0.75 else 15 if sin(now * 1.4) > 0.3 else 14
-	if alarm and frame > 13:  # 睡著時被咬: 半站起來, 睜開眼睛
-		frame = 13
+	var walk: int = MODELS.get_meta(animal).meshes.size() - 4  # 前面都是走路, 最後 4 格: 站著、蹲到一半、趴著、趴著吸氣
+	var lie := 0 if rest < 0.3 else 1 if rest < 0.75 else 3 if sin(now * 1.4) > 0.3 else 2
+	if alarm and lie > 1:  # 睡著時被咬: 半站起來, 睜開眼睛
+		lie = 1
 	var broken := clampf((0.6 - hp) / 0.6, 0.0, 1.0)
 	body.mat.set_shader_parameter("hurt", broken)
 	bob = PX if on and fposmod(at.x, 46.0) < 9.0 else 0.0  # 路不平: 車身偶爾顛一下, 輪子不動
-	down = {13: 7.0, 14: 14.0, 15: 13.0}.get(frame, 0.0) * PX
+	pace = posmod(floori(at.x / STEP), walk) / float(walk) if on else -1.0
+	down = 0.0 if on else [0.0, 7.0, 14.0, 13.0][lie] * PX
 	var p := at.round()
 	corner = p + AREA.position
 	var k := sqrt(2.0)
@@ -237,7 +250,7 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 	var mid := corner + AREA.size / 2.0
 	cam.position = Vector3(mid.x, 0.0, mid.y * k) / 64.0 + Vector3(0, 1, 1) / k * 40.0
 	body.put("wagon%d" % (lv + 1), 0, origin, Vector3(0, bob / PX, 0), dark)
-	beast.put("mammoth", frame, origin, Vector3(MAMMOTH_X, 0, 0), dark)
+	beast.put(animal, posmod(floori(at.x / STEP), walk) if on else walk + lie, origin, Vector3(MAMMOTH_X, 0, 0), dark)
 	var spots: Array = MODELS.get_meta("wheels")[lv]
 	for i in wheels.size():
 		var w := wheels[i]
@@ -246,6 +259,38 @@ func pose(at: Vector2, lv: int, rest: float, now: float, dt: float, dark: float,
 		else:
 			for n: MeshInstance3D in [w.node, w.shade, w.twin, w.lit, w.mask]:
 				n.visible = false
+
+
+const HOOVES: Array[float] = [325.0, 440.0]  # 猛獁靠近鏡頭那兩隻腳大約在哪 (相對巨獸位置)
+# 其他幾隻的腿分得開, 腳下的暗影要跟著腳走: [後腳、前腳站著時在哪 (方塊), 踩在地上佔走一輪的幾成, 暗影多寬, 腳底比猛獁高多少]。和 assets/voxel/beasts.py、glb.py 同一套算法
+const PAWS := {"toad": [12.0, 112.0, 0.7, 44.0, 0.0], "elk": [16.0, 95.0, 0.65, 28.0, 14.0], "strider": [16.0, 92.0, 0.62, 26.0, 12.0],
+	"elk3d": [17.0, 91.0, 0.65, 30.0, 12.0], "strider3d": [18.0, 86.0, 0.62, 28.0, 12.0]}
+
+
+# 靠近鏡頭那兩隻腳現在踩在哪: [x (相對巨獸位置), 暗影多寬, 往上多少]
+func hooves() -> Array:
+	if not PAWS.has(animal):
+		return HOOVES.map(func(x: float) -> Array: return [x, 44.0, 0.0])
+	var p: Array = PAWS[animal]
+	var out := []
+	for i in 2:
+		var x: float = (MAMMOTH_X + p[i]) * PX
+		if pace >= 0.0:
+			var t := fposmod(pace + 0.25 * i, 1.0)
+			var far: float = (MODELS.get_meta(animal).meshes.size() - 4) * STEP * p[2]
+			x += far * (0.5 - t / p[2]) if t < p[2] else far * (smoothstep(p[2], 1.0, t) - 0.5)
+		out.append([x, p[3], p[4]])
+	return out
+
+
+# 輪子在畫面上碰到地的那一排 (相對巨獸位置)
+static func wheel_foot(lv: int) -> float:
+	return 156.0 - D.WAGON_TRIM[lv]
+
+
+# 每個輪子的中心在哪 (相對巨獸位置)
+static func wheels_at(lv: int) -> Array:
+	return (MODELS.get_meta("wheels")[lv] as Array).map(func(x: float) -> float: return x * PX)
 
 
 # 猛獁在世界上佔的方框
