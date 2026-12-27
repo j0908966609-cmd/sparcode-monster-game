@@ -1,0 +1,29 @@
+{
+  "tool": "image_gen.imagegen",
+  "source_tool_path": "/Users/jefferysha/.codex/generated_images/01a2a256-7f8a-7440-9b1d-8d40684feaf1/exec-80f23c61-51ae-4220-95fa-48b94cddb99b.png",
+  "source": "source/beast_mammoth.png",
+  "prompt": "../prompts/mammoth_road_sample.txt",
+  "source_sha256": "dad3e8dafde08f2bd3970c86d5f174e59fa160933ec2a9571355bec091cd7ffc",
+  "references": [
+    {
+      "path": "reference/game_actual.png",
+      "sha256": "fb8ad28d3325b133bdfcb90a54ebb74a689fe21515df6726f89c0c1e7aa35e6b"
+    },
+    {
+      "path": "reference/game_road_guide.png",
+      "sha256": "ba932efc74b160a93ec6b3d24d38f6e3de8b774c51de1fdb6aeec5ca6dbdc835"
+    },
+    {
+      "path": "reference/mammoth_identity_side.png",
+      "sha256": "20164dbbbea353750f9b5da939b2108e647f8f641791969b2c65da84d5b5025e"
+    }
+  ],
+  "reference_roles": [
+    "actual running game",
+    "same game with a +X road arrow overlay",
+    "creature identity only, camera superseded"
+  ],
+  "game_commit": "35da66182c4fbe71757eb3f3f4b4316dc5fe9e83",
+  "scope": "one static sample, angle acceptance required before animation or other creatures",
+  "in_scene_preview": "Godot preview-only RAM override, no production source/assets changed"
+}
