@@ -70,7 +70,8 @@ static func connect_up(route: Array, at: Array, rng: RandomNumberGenerator) -> D
 	var total := 0.0
 	for i in at.size():
 		for j in i:
-			total += maxf(0.0, (LINKED if route[j].next.has(i) else ROOM) - at[i].distance_to(at[j]))
+			var near: float = (LINKED if route[j].next.has(i) else ROOM) - at[i].distance_to(at[j])
+			total += maxf(0.0, near) * (4.0 if route[j].next.has(i) else 1.0)  # 相連的太近, 中間的路會短到看不見
 	for i in route.size():
 		for t: int in route[i].next:
 			var key := [i, t]

@@ -50,6 +50,7 @@ var g
 var opened := 0.0  # 地圖什麼時候開始攤開
 var plan := {}
 var ways := {}  # plan 的每條路切成一點一點
+var boxes := []  # 名字紙條的位置 (view/menu.gd 的 show_route() 算一次)
 var drawn_for := []  # plan 是照哪一張路線圖排的
 var light := Control.new()
 var over := Control.new()
@@ -184,9 +185,10 @@ func people(c: Control) -> void:
 		var at: Vector2 = SEAT[who]
 		at.x -= HIP.get(kind, 46) if who == 0 else tex.get_width() / 4 - HIP.get(kind, 46)
 		cell(c, tex, 4, f, at - Vector2(0, tex.get_height()), who == 1)
+	var size := Vector2(FIRE.get_width() / 8.0, FIRE.get_height())
+	var sunk := roundf(clampf(out() / 0.3, 0.0, 1.0) * size.y)  # 熄火: 火苗往下縮進石圈裡
+	c.draw_texture_rect_region(FIRE, Rect2(HEARTH + Vector2(-floorf(size.x / 2.0), sunk - size.y), size - Vector2(0, sunk)), Rect2(int(t * 10.0) % 8 * size.x, 0, size.x, size.y - sunk))
 	if out() < 0.0:
-		var size := Vector2(FIRE.get_width() / 8.0, FIRE.get_height())
-		cell(c, FIRE, 8, int(t * 10.0) % 8, HEARTH - Vector2(size.x / 2.0, size.y).floor())
 		embers(c, t)
 
 
@@ -206,19 +208,26 @@ static func embers(c: Control, t: float) -> void:
 		c.draw_rect(Rect2((HEARTH + Vector2(x, -58.0 - age * 95.0)).round(), Vector2.ONE * (2.0 if i % 4 == 0 and age < 0.5 else 1.0)), Color(color, 1.0 - age * age))
 
 
-# 煙: 平常淡淡幾縷; 火熄了冒一大團
+# 煙: 平常淡淡幾縷; 火熄了冒一大團。幾團圓的先合成一個形狀再畫, 重疊的地方才不會看到一圈一圈的邊
 func smoke(c: Control, t: float) -> void:
 	var dead := out()
+	var rows := {}  # 高度 -> 這一排有煙的格子
 	for i in 20 if dead >= 0.0 else 8:
 		var age := (dead - i * 0.05) / 1.3 if dead >= 0.0 else fmod(t / 4.2 + i / 8.0, 1.0)
 		if age <= 0.0 or age >= 1.0:
 			continue
-		var at := HEARTH + Vector2(sin(i * 2.4 + age * 5.0) * (3.0 + age * 12.0), (-10.0 if dead >= 0.0 else -92.0) - age * 80.0)
-		var half := 3.0 + floorf(age * 6.0)
-		var a := (0.42 if dead >= 0.0 else 0.17) * (1.0 - age)
-		for row in range(-int(half), int(half) + 1):  # 一團圓的, 一排一排畫
-			var w := floorf(sqrt((half + 0.5) * (half + 0.5) - row * row))
-			c.draw_rect(Rect2((at + Vector2(-w, row)).round(), Vector2(w * 2.0 + 1.0, 1)), Color(0.66, 0.63, 0.68, a))
+		var at := (HEARTH + Vector2(sin(i * 2.4 + age * 5.0) * (3.0 + age * 12.0), (-10.0 if dead >= 0.0 else -92.0) - age * 80.0)).round()
+		var half := 3 + int(age * 6.0)
+		for row in range(-half, half + 1):
+			var w := int(sqrt((half + 0.5) * (half + 0.5) - row * row))
+			var line: Dictionary = rows.get_or_add(int(at.y) + row, {})
+			for x in range(int(at.x) - w, int(at.x) + w + 1):
+				line[x] = true
+	for y: int in rows:
+		var high := (HEARTH.y - y - (10.0 if dead >= 0.0 else 92.0)) / 86.0  # 越高越淡
+		var a := (0.5 if dead >= 0.0 else 0.18) * clampf(1.0 - high, 0.0, 1.0)
+		for x: int in rows[y]:
+			c.draw_rect(Rect2(x, y, 1, 1), Color(0.66, 0.63, 0.68, a))
 
 
 func glow(c: Control) -> void:
@@ -327,37 +336,49 @@ static func pin(c: Control, p: Vector2) -> void:
 		c.draw_rect(Rect2(p + part[0].position, part[0].size), part[1])
 
 
-# 可以選的站 (sim.fork 的第幾個) 的名字紙條放哪裡 (畫面座標): 下、上、右、左挑一個最不擋到圖釘、別的站、別的紙條和路的
+# 可以選的站 (sim.fork 的第幾個) 的名字紙條放哪裡 (畫面座標): 每張試下、上、右、左, 所有組合裡挑最不擋到圖釘、別的站、別的紙條和路的
 func tags() -> Array:
 	layout()
 	var sim: Sim = g.sim
-	var out := []
+	var spots := []  # 每張紙條: [[位置, 多擋], ...]
 	for i in sim.fork.size():
 		var s: int = sim.fork[i]
 		var w := roundf(wide(tag(i)) + 14.0)
 		var reach := 62.0 if sim.route[s].kind == D.ROUTE_BOSS else 46.0
-		var p := at(s)
-		var best := Rect2()
-		var least := INF
+		spots.append([])
 		for off: Vector2 in [Vector2(-w / 2.0, reach), Vector2(-w / 2.0, -reach - 24.0), Vector2(reach + 2.0, -12), Vector2(-reach - 2.0 - w, -12)]:
-			var box := Rect2((p + off).round(), Vector2(w, 24))
-			var room := box.grow(4.0)
-			var bad := 0.0 if Rect2(PAPER_AT * UNIT, PAPER.get_size() * UNIT).grow_individual(-34, -112, -34, -80).encloses(box) else 500.0
-			bad += room.intersection(Rect2(at(sim.node) + Vector2(-16, -76), Vector2(32, 44))).get_area()
-			for k in sim.route.size():
-				if k != s:
-					bad += 2.0 * room.intersection(Rect2(at(k) - Vector2(42, 42), Vector2(84, 84))).get_area()
-			for other: Rect2 in out:
-				bad += 4.0 * room.intersection(other).get_area()
-			for k: Array in ways:
-				if k[0] == sim.node or k[1] == s:
-					for q: Vector2 in ways[k]:
-						bad += 6.0 if room.has_point((PAPER_AT + q) * UNIT) else 0.0
-			if bad < least:
-				least = bad
-				best = box
-		out.append(best)
-	return out
+			var box := Rect2((at(s) + off).round(), Vector2(w, 24))
+			spots[i].append([box, blocks(box.grow(4.0), s)])
+	var best := []
+	var least := INF
+	for pick in int(pow(4, spots.size())):
+		var boxes := []
+		var bad := 0.0
+		for i in spots.size():
+			var spot: Array = spots[i][(pick >> (i * 2)) & 3]
+			bad += spot[1]
+			for other: Rect2 in boxes:
+				bad += 4.0 * spot[0].grow(4.0).intersection(other).get_area()
+			boxes.append(spot[0])
+		if bad < least:
+			least = bad
+			best = boxes
+	return best
+
+
+# s 這一站的紙條放在 room 會擋到多少東西
+func blocks(room: Rect2, s: int) -> float:
+	var sim: Sim = g.sim
+	var bad := 0.0 if Rect2(PAPER_AT * UNIT, PAPER.get_size() * UNIT).grow_individual(-30, -108, -30, -76).encloses(room) else 500.0
+	bad += room.intersection(Rect2(at(sim.node) + Vector2(-16, -76), Vector2(32, 44))).get_area()
+	for k in sim.route.size():
+		if k != s:
+			bad += 2.0 * room.intersection(Rect2(at(k) - Vector2(42, 42), Vector2(84, 84))).get_area()
+	for k: Array in ways:
+		if k[0] == sim.node or k[1] == s:
+			for q: Vector2 in ways[k]:
+				bad += 6.0 if room.has_point((PAPER_AT + q) * UNIT) else 0.0
+	return bad
 
 
 func tag(i: int) -> String:
@@ -375,8 +396,7 @@ func words(c: Control, focus: int) -> void:
 	var span := (PAPER.get_width() - 52.0) * UNIT
 	var top := PAPER_AT.y * UNIT
 	UI.label(c, Vector2(left, top + 106.0), "第 %d 天・選下一站" % sim.day, UI.TEXT, INK, HORIZONTAL_ALIGNMENT_CENTER, span)
-	var boxes := tags()
-	for i in boxes.size():
+	for i in boxes.size() if boxes.size() == sim.fork.size() else 0:
 		var on: bool = sim.fork[i] == focus
 		c.draw_rect(boxes[i].grow(2), RED if on else INK)
 		c.draw_rect(boxes[i], Color("fff0cf") if on else Color("f3d9a6"))

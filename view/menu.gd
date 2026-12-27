@@ -853,10 +853,11 @@ func show_route() -> void:
 		p.remove_child(c)
 		c.queue_free()
 	var sim: Sim = g.sim
-	var half := Vector2(46, 46)
-	var tags: Array = g.camp_scene.tags()
+	g.camp_scene.boxes = g.camp_scene.tags()
+	var tags: Array = g.camp_scene.boxes
 	for i in sim.fork.size():
 		var b := Stop.new()
+		var half := Vector2.ONE * (62.0 if sim.route[sim.fork[i]].kind == D.ROUTE_BOSS else 46.0)  # 頭目的圖比圓章大
 		for look in ["normal", "hover", "pressed", "focus", "disabled"]:
 			b.add_theme_stylebox_override(look, StyleBoxEmpty.new())
 		b.position = g.camp_scene.at(sim.fork[i]) - half
