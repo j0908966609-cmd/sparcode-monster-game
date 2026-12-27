@@ -274,7 +274,7 @@ def gear_iron(lv):
             k.box(u + 1 + 5 * h(i, 4.), u + 3 + 5 * h(i, 4.), c - .3, c + 3 + 3 * h(i, 5.), z + .8, z + 1, hx('73492c'), i, along=1, wob=0, rough=.4, moss=0)  # 鏽
     for i, (a, b) in enumerate(zip(posts, posts[1:])):  # 一格欄杆兩片, 高低不齊
         c = (a + b + 4) // 2 + round((h(i, lv) - .5) * 6)
-        for j, (p, q) in enumerate(((a, c), (c, b + 4))): up = round(h(i, j, 5.) * 2); plate(p, q, 41 + up, (54, 55, 56, 58, 58)[lv] + up, 37.6 - s, i * 2 + j + 1); plate(p, q, 41 + up, 52 + up, -27.6, i * 2 + j + 40)
+        for j, (p, q) in enumerate(((a, c), (c, b + 4))): up = round(h(i, j, 5.) * 2); plate(p, q, 50.4, (55, 56, 57, 59, 59)[lv] + up, 37.6 - s, i * 2 + j + 1); plate(p, q, 41 + up, 52 + up, -27.6, i * 2 + j + 40)
     return k, dict(X=230, H=140, x0=-106, top=-102)
 
 def cliff(n):
