@@ -226,13 +226,13 @@ static func min_height(card: Dictionary, w: float) -> float:
 		return maxf(SHORT, y)
 	y += 24.0
 	for note: Array in notes:
-		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
+		y += UI.font().get_multiline_string_size(TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
 	return maxf(SHORT, ceilf(y / 4.0) * 4.0 + 12.0)
 
 
 # 分隔線的位置 (說明字的最後一行下面)
 static func notes_top(card: Dictionary, w: float) -> float:
-	var body: String = card.get("body", "")
+	var body: String = TranslationServer.translate(card.get("body", ""))  # 畫的是翻譯過的字, 大小也要照它算
 	var h := 0.0
 	if body != "":
 		h = UI.font().get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3).y
@@ -256,7 +256,7 @@ func _draw() -> void:
 		var box := Rect2(12, 12, maxf(30.0, UI.font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x + 14.0), 30)
 		PIXEL.paint(get_canvas_item(), box, UI.WELL, UI.BRIGHT if lit else UI.BRONZE)
 		UI.label(self, box.position + Vector2(0, 22), key, UI.TEXT, UI.BRIGHT if lit else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-	var tag: String = info.get("tag", "")
+	var tag: String = TranslationServer.translate(info.get("tag", ""))
 	if tag != "":
 		var fresh: bool = info.get("new", false) or info.get("gold", false)
 		var tw := UI.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0
@@ -283,4 +283,4 @@ func _draw() -> void:
 	var y := top + 24.0
 	for note: Array in notes:
 		draw_multiline_string(UI.font(), Vector2(16, y), TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2, note[1])
-		y += UI.font().get_multiline_string_size(note[0], HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0
+		y += UI.font().get_multiline_string_size(TranslationServer.translate(note[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, UI.SMALL, 2).y + 4.0

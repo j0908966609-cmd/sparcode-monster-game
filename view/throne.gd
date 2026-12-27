@@ -47,6 +47,6 @@ func place() -> void:
 	box.position = Vector2(28.0, size.y - box.size.y - 28.0)
 
 
-func _draw() -> void:  # 圖靠左上角放大到蓋滿: 國王和王座在左邊, 再寬的螢幕也看得到
+func _draw() -> void:  # 圖靠左放大到蓋滿: 國王和王座在左邊; 越寬的螢幕往上移一點, 說話框才不會蓋到他的腳
 	var k := maxf(size.x / HALL.get_width(), size.y / HALL.get_height())
-	draw_texture_rect(HALL, Rect2(Vector2.ZERO, Vector2(HALL.get_size()) * k), false)
+	draw_texture_rect(HALL, Rect2(Vector2(0.0, (size.y - HALL.get_height() * k) * 0.35), Vector2(HALL.get_size()) * k), false)
