@@ -173,6 +173,15 @@ static func panel(c: CanvasItem, r: Rect2, border := BRONZE, alpha := 0.86) -> v
 	PixelBox.paint(c.get_canvas_item(), r, Color(BG, alpha), border)
 
 
+# 戰鬥中用的薄框: 半透明的底、黑邊、一圈細線 (厚木框留給選單, 不要蓋住戰場)。edge 有意義的顏色 (每位玩家、警告) 才亮
+static func slim(c: CanvasItem, r: Rect2, edge := LINE, alpha := 0.62) -> void:
+	var box := Rect2(r.position.round(), r.size.round())
+	var to := c.get_canvas_item()
+	c.draw_rect(box.grow(-PixelBox.P), Color(BG, alpha))
+	PixelBox.notched(to, box, Color(PixelBox.OUT, 0.85), PixelBox.P)
+	PixelBox.notched(to, box.grow(-PixelBox.P), edge, PixelBox.P)
+
+
 # 一條量表: 黑框、深色底、填色; 填色上緣亮一格、下緣暗一格 (看起來有厚度)。一格 = PixelBox.P, 寬度也對齊到整格
 static func bar(c: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
 	var p := PixelBox.P

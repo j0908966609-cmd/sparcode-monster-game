@@ -431,7 +431,6 @@ const WORDS := {
 	"備戰": "Prepare",
 	"整頓": "Regroup",
 	"第 %d 天": "Day %d",
-	"頭目　": "Boss",
 	"黑潮 %d 秒後來襲：蓋塔、補給，回戰車旁邊！": "Black Tide in %d s: build, resupply, get back to the wagon!",
 	"天亮了，整頓一下：戰車 %d 秒後出發": "Dawn. Regroup: the wagon leaves in %d s",
 	"快天黑了，回戰車旁邊！": "Night is coming, get back to the wagon!",
