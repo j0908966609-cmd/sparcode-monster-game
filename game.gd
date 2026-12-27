@@ -45,7 +45,8 @@ var cheat := false  # 雙擊「破解版」(godot --path . -- cheat) 開的: 養
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
 
 var sim := Sim.new()
-var players := 1  # D-019 提議中: 下一局幾人 (1–4), 在城鎮按 F2 切換
+const MAX_PLAYERS := 2  # F2 最多切到幾人。3～4 人先藏起來 (D-075 提議中), 程式都還在, 改回 4 就能選
+var players := 1  # D-019 提議中: 下一局幾人 (1～MAX_PLAYERS), 在城鎮按 F2 切換
 var mate_face := [false, false, false]  # 2P～4P 面向左邊
 const P2_BUILD := {KEY_INSERT: "箭塔", KEY_HOME: "砲塔", KEY_PAGEUP: "冰霜塔", KEY_DELETE: "雷塔", KEY_END: "毒霧塔", KEY_PAGEDOWN: "修補塔", KEY_KP_1: "箭塔", KEY_KP_2: "砲塔", KEY_KP_3: "冰霜塔", KEY_KP_4: "雷塔", KEY_KP_5: "毒霧塔", KEY_KP_6: "修補塔"}  # D-019 提議中: 2P 蓋塔的備用鍵: 方向鍵正上方 Insert Home PageUp / Delete End PageDown (同一個鍵盤兩人時右手不用離開方向鍵)、小鍵盤 1–6; 主要的鍵在 keys (預設 7 8 9 0 - =, 設定裡可以改); 被改成別的動作的鍵就不算
 const BINDS := ["上", "下", "左", "右", "箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]  # 設定裡可以改的鍵 (1P 的移動和蓋塔)
@@ -773,6 +774,8 @@ func _process(delta: float) -> void:
 		vent_was = vent
 		link_was = link
 	var track := "town"
+	if not started and town.visible and music.streams.has(town.room.song()):
+		track = town.room.song()  # 在屋子裡: 每間有自己的音樂
 	if started:
 		track = "day" if not sim.night else "boss" if sim.boss() != null else "night"
 	elif main_menu.visible and main_menu.current == "result":
@@ -844,8 +847,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode
-	if code == KEY_F2 and not started and (not main_menu.visible or main_menu.current == "gate"):  # D-019 提議中: 在城鎮、城門按 F2 切換人數 1→2→3→4→1 (結算和其他選單頁看不到人數, 不收)
-		players = players % 4 + 1
+	if code == KEY_F2 and not started and (not main_menu.visible or main_menu.current == "gate"):  # D-019 提議中: 在城鎮、城門按 F2 切換人數 1→2→1 (結算和其他選單頁看不到人數, 不收)
+		players = players % MAX_PLAYERS + 1
 		town.refresh()
 		play("build" if players > 1 else "deny")
 		if main_menu.visible and main_menu.current == "gate":

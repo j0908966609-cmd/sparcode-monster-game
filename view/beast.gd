@@ -81,6 +81,7 @@ static func draw(g: Game, now: float) -> void:
 		var actor: Draw.Stage.Actor = g.stage.actor
 		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0, worn, sim.parts, pulling(g, now))
 		actor.paint_wagon(g)
+		Draw.FxDepth.shine(g.fx, g, true)
 		slots(g, now, Vector2(0, -actor.bob), art)
 		mist(g, now, Vector2(0, -actor.bob))
 		if Units.dark > 0.15:  # 天黑: 前面兩根角柱點起火把

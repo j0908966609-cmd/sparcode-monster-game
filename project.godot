@@ -35,4 +35,4 @@ textures/vram_compression/import_etc2_astc=true
 
 [gui]
 
-theme/custom_font="res://assets/fonts/cubic_11/Cubic_11.ttf"
+theme/custom_font="res://assets/fonts/tide_pixel/TidePixel.otf"
