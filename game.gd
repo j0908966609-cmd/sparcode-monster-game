@@ -13,6 +13,8 @@ const Night := preload("res://view/night.gd")
 const Weather := preload("res://view/weather.gd")
 const Cam := preload("res://view/cam.gd")
 const Cinema := preload("res://view/cinema.gd")
+const Ending := preload("res://view/ending.gd")
+const Opening := preload("res://view/opening.gd")
 const Meta := preload("res://logic/meta.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Records := preload("res://logic/records.gd")
@@ -96,6 +98,7 @@ var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面�
 var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
 var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var last_shard := 0  # 這局拿到新的王冠碎片: 現在一共幾塊 (0 = 沒有新的)
 var last_threat := false  # 這局結算時威脅等級有沒有升 (結算畫面寫出來)
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
 var last_found: Array = []  # 這局第一次記進圖鑑的名字 (結算畫面寫出來)
@@ -178,6 +181,9 @@ func _ready() -> void:
 	main_menu = Menu.new(self)
 	add_child(main_menu)
 	add_child(WindowInfo.new(self))  # 視窗最小尺寸、右下角的版本字樣
+	if save_path == SAVE and not FileAccess.file_exists(SAVE) and not OS.get_cmdline_user_args().has("perf"):  # 全新的存檔: 先看開場
+		add_child(Opening.new())
+		save_progress()  # 有存檔了, 下次不再播
 	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
 		perf = Perf.new(self)
 		add_child(perf)
@@ -195,7 +201,7 @@ func start_run() -> void:
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
 		sim.begin_route(D.MAPS.keys().filter(func(m: String) -> bool: return Meta.has_map(progress, m)))
-	sim.boss_kind = Meta.boss_kind(progress, 1 if routed else D.BOSS_EVERY)  # 路線每局都有頭目: 每局換一隻
+	sim.boss_kind = Meta.route_boss(progress) if routed else Meta.boss_kind(progress)  # 路線每局都有頭目
 	sim.endless = not routed and progress.get("endless", false) == true and Meta.has_endless(progress)  # D-048 提議中; 遠征路線有終點, 不接無盡
 	sim.npc_on = true  # D-018 提議中: 救 NPC
 	sim.parts_on = true  # D-060 提議中: 天亮車廂件三選一
@@ -679,12 +685,17 @@ func _process(delta: float) -> void:
 		last_threat = sim.boss_killed and (sim.route.is_empty() or progress.runs % D.BOSS_EVERY == 0)  # 路線每局都有頭目: 怪永久變強的速度還是和平常一樣, 每 BOSS_EVERY 局最多一次
 		if last_threat:
 			progress.threat += 1
+		var shards := Meta.shards(progress).size()
+		var ended := Meta.ended(progress)
 		last_found = Meta.note_codex(progress, sim)
+		last_shard = Meta.shards(progress).size() if Meta.shards(progress).size() > shards else 0
+		if Meta.ended(progress) and not ended:  # 第一次打倒空王: 先看結局, 看完底下就是結算
+			add_child(Ending.new(progress.rescued, progress.citizens))
 		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)
 		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
 		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
 		last_achieved = Achieve.note(progress)
-		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed}
+		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed, "story": "ended" if Meta.ended(progress) and not ended else "" if last_shard == 0 else "whole" if last_shard == D.BOSSES.size() else "shard"}
 		last_rank = Records.add(progress, Records.entry(sim.hero_kind, sim.map, sim.difficulty, sim.party(), map_days, sim.kills, sim.level, good, Time.get_date_string_from_system()))
 		save_progress()
 	if started and sim.state != "play":  # 一局結束, 進結算畫面

@@ -59,6 +59,9 @@ var deny_until := 0
 var deny_text := ""
 var title := Label.new()
 var lore := Label.new()
+const CROWN := preload("res://assets/story/crown_progress.png")
+var crown := Control.new()  # D-070 提議中: 拼到幾塊的王冠
+var crown_note := Label.new()
 var bar := Panel.new()
 var nav_hint := Label.new()
 var depart_button := Button.new()
@@ -127,6 +130,13 @@ func _ready() -> void:
 	title.minimum_size_changed.connect(title.reset_size)  # 切換語言時標題變寬或變窄 (框自己只會變大, 不會縮)
 	title.resized.connect(_layout)
 	lore.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crown.draw.connect(paint_crown)
+	scene.add_child(crown)
+	_label(crown_note, "", UI.SMALL, UI.GOLD)
+	crown_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crown_note.add_theme_color_override("font_outline_color", UI.BG)
+	crown_note.add_theme_constant_override("outline_size", 6)
 	bar.add_theme_stylebox_override("panel", UI.flat(Color(UI.BG, 0.96), UI.BRONZE, 8.0))
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	scene.add_child(bar)
@@ -197,6 +207,8 @@ func _layout() -> void:
 	lore.size = Vector2(maxf(100.0, s.x - lore.position.x - 340.0), 40)
 	date.position = Vector2(s.x - 324.0, 22)
 	date.size = Vector2(300, 40)
+	crown.position = Vector2(22, 58)
+	crown_note.position = Vector2(104, 90)
 	var bh := 50.0
 	bar.position = Vector2(0, s.y - bh)
 	bar.size = Vector2(s.x, bh)
@@ -368,6 +380,9 @@ func refresh() -> void:
 		wallet[pair[0]].text = str(p.get(pair[1], 0))
 	_fit_purse()
 	info.visible = not _menu_visible()
+	var got := Meta.shards(p).size()
+	crown_note.text = "黑潮退了，其他地方還有人等著被救" if Meta.ended(p) else "王冠拼好了：遠征路線的盡頭是舊王座" if got == D.BOSSES.size() else "王冠碎片 %d／%d：每條遠征路線的頭目都守著一塊" % [got, D.BOSSES.size()]
+	crown.queue_redraw()
 	_last_progress = _progress_stamp()
 	var names := walker_names()
 	_crew = [names, Life.assign(names, _built())]
@@ -376,9 +391,14 @@ func refresh() -> void:
 	scene.queue_redraw()
 
 
+# 墊子上的王冠: 拿回幾塊就拼起幾塊 (沙子軒 #420 的圖)
+func paint_crown() -> void:
+	crown.draw_texture_rect_region(CROWN, Rect2(0, 0, 72, 76), Rect2(72 * Meta.shards(g.progress).size(), 0, 72, 76))
+
+
 func _progress_stamp() -> String:
 	# 只追蹤王城介面會顯示的資料；避免每幀重建 Label 及 StyleBox。
-	return str([g.progress.get("bones", 0), g.progress.get("wood", 0), g.progress.get("stone", 0), g.progress.get("citizens", 0), g.progress.get("build", {}), g.progress.get("rescued", []), g.progress.get("jobs", {}), g.players])
+	return str([g.progress.get("bones", 0), g.progress.get("wood", 0), g.progress.get("stone", 0), g.progress.get("citizens", 0), g.progress.get("build", {}), g.progress.get("rescued", []), g.progress.get("jobs", {}), g.progress.get("codex", {}).get("slain", {}).size(), g.players])
 
 
 func select(id: String) -> void:

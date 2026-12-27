@@ -276,7 +276,7 @@ static func look(kind: String) -> Look:
 		l.chase = info.chase
 		l.left = l.img.get("faces_left", false)
 		l.winds = kind in WINDUP_KINDS
-		l.aims = l.winds or kind == "自爆蟲"
+		l.aims = l.winds or kind == "自爆蟲" or kind == D.LAST_BOSS
 		l.fly = kind == "飛蝠"
 		looks[kind] = l
 	return l
@@ -295,8 +295,22 @@ static func dress(l: Look) -> void:
 	l.spot = Sprites.spots.get(l.tex, Vector2.ZERO)
 
 
+# 頭目出招的圖 (Sprites.BOSS_ACTS), 和走路的圖一樣先查好存起來
+static func pose(kind: String, act: String) -> Look:
+	var name := kind + "/" + act
+	var l: Look = looks.get(name)
+	if l == null:
+		l = Look.new()
+		l.img = Sprites.BOSS_ACTS[kind][act]
+		l.left = l.img.get("faces_left", false)
+		dress(l)
+		looks[name] = l
+	return l
+
+
 # later: 這幾隻先不畫 (站在樹後面或前面, 要和樹一起照腳底排前後, view/draw.gd 等一下一隻一隻畫)
 static func enemies(g: Game, seen: Rect2, later := {}) -> void:
+	corpses(g)
 	for e in g.sim.enemies:
 		if not later.has(e):
 			enemy(g, e, seen)
@@ -452,6 +466,52 @@ static func face(m: Mind, dx: float) -> bool:
 	return m.left
 
 
+# 頭目現在做哪個動作 (Sprites.BOSS_ACTS 的名字): 衝撞, 或這個階段的招式
+static func act_name(e: Sim.Enemy) -> String:
+	return "rush" if e.rush > 0 else "skill%d" % e.stage
+
+
+# 頭目出招畫到第幾格; -1 = 沒在出招 (或沒有圖), 照常走路
+static func acting(e: Sim.Enemy, wind: float, up: bool) -> int:
+	if Sprites.pick(Sprites.BOSS_ACTS.get(e.kind, {}), act_name(e)).is_empty():
+		return -1
+	if e.rush == Enemies.WINDUP:
+		return 0 if e.rush_t > e.rush_warn * 0.5 else 1
+	if e.rush > 0:
+		return 2 if e.rush == Enemies.RUSH else 3
+	if wind > 0.0:
+		return 0 if wind < 0.5 else 1
+	var since: float = (D.BROOD_EVERY if e.kind == "深淵母巢" or e.stage == 1 else D.RING_EVERY) - e.cd  # 出手以後過了幾秒
+	return 2 if up and since < 0.35 else 3 if up and since < 0.6 else -1
+
+
+const FALL_STEP := 0.24  # 倒下一格幾秒
+const FALL_LIE := 3.5  # 倒好以後躺幾秒再淡掉
+static var boss_flip := false
+static var fallen: Array = []  # 倒下的頭目: [腳底, 種類, 朝左嗎, 什麼時候]
+
+
+static func fell(pos: Vector2, kind: String) -> void:
+	if not Sprites.pick(Sprites.BOSS_ACTS.get(kind, {}), "fall").is_empty():
+		fallen.append([pos + Vector2(0, Sprites.dims(Sprites.ENEMIES[kind]).y * 0.5), kind, boss_flip, now])
+
+
+static func corpses(g: Game) -> void:
+	for i in range(fallen.size() - 1, -1, -1):
+		var c: Array = fallen[i]
+		var img: Dictionary = Sprites.BOSS_ACTS[c[1]].fall
+		var t: float = now - c[3]
+		var full: float = img.frames * FALL_STEP
+		if t < 0.0 or t > full + FALL_LIE + 1.0:
+			fallen.remove_at(i)
+			continue
+		var f := mini(floori(t / FALL_STEP), img.frames - 1)
+		var size := Sprites.dims(img)
+		var feet: Vector2 = c[0] + Vector2(0, img.get("drop", 0))
+		oval(g, c[0], size.x * 0.4, size.x * 0.12, Color(SHADOW, 0.2))
+		stamp(g, img, feet, size.x, size.y, c[2], Color(1, 1, 1, clampf(full + FALL_LIE + 1.0 - t, 0.0, 1.0)), false, 1.0, f)
+
+
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
 static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void:
 	var born := m.born
@@ -462,15 +522,21 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	var boss := l.boss
 	if l.tex == null:
 		dress(l)
-	var base := l.big if e.elite else l.base
-	var px: float = base.y  # 高
-	var pw: float = base.x  # 寬
-	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
 	if l.aims or e.rush > 0 or m.tick != tick - 1 or (tick + m.turn) & 3 == 0:  # 其他的輪流想, 四幀一次
 		m.goal = heading(sim, e, l.chase)
 	var goal := m.goal
+	var wind := windup(sim, e, goal) if l.winds or kind == D.LAST_BOSS and e.stage > 0 else 0.0
+	var act := acting(e, wind, e.awake or sim.night) if boss else -1
+	var art := pose(kind, act_name(e)) if act >= 0 else l  # 現在畫哪張圖: 頭目出招時換成那個動作的
+	img = art.img
+	var base := art.big if e.elite else art.base
+	var px: float = base.y  # 高
+	var pw: float = base.x  # 寬
+	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
 	var flip := face(m, goal.x - p.x)
-	var feet := p + Vector2(0, px * 0.5)
+	if boss:
+		boss_flip = flip
+	var feet := p + Vector2(0, (l.base.y if boss else px) * 0.5)  # 頭目的腳底照走路圖算: 換成出招的圖時人不會往上跳
 	var w := pw
 	var h := px
 	var show := 1.0
@@ -480,7 +546,6 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	var shade := size
 	if not e.awake and not sim.night and not still:  # 白天在路上等的怪: 站著慢慢呼吸
 		h = px * (1.0 + 0.04 * sin(now * 2.5 + born * 9.0))
-	var wind := windup(sim, e, goal) if l.winds else 0.0
 	match kind:
 		"爬行者":  # 最常見的放最前面
 			feet.x += sin(step * 2.3) * l.sway
@@ -541,7 +606,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 				lift *= 0.6
 				oval(g, feet, size * 2.1, size * 0.8, Color(0.8, 0.05, 0.1, 0.3 + 0.12 * sin(now * 3.0)))  # 腳下一圈暗紅
 	if wind > 0.0:
-		windup_ring(g, p + Vector2(0, px * 0.5), size, wind)
+		windup_ring(g, feet, size, wind)
 	if still:
 		lift = minf(lift, 10.0) if kind == "飛蝠" else 0.0
 	var high := 0.0  # 樓梯、甲板離地多高 (2.5D 的影子)
@@ -555,6 +620,9 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	var beat := l.beats
 	var fly := l.fly
 	var f := 0 if still else floori(step * 0.65 * beat)  # 走路動畫: 照走過的距離換格, 停住就停在第一格
+	if act >= 0:
+		f = act
+		lift = 0.0
 	if kind == "飛蝠" and not still:
 		f = floori((now * 8.0 + born * 5.0) * beat)  # 一直拍翅膀
 	if age < RISE and kind != "鑽地蟲":  # 剛出現: 飛蝠從上面淡入, 其他的從地面冒出來, 腳邊揚起一圈土
@@ -572,7 +640,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	if under > 0.0:  # 踩在水裡: 只畫水面以上
 		lift = 0.0
 		show = minf(show, 1.0 - under / h)
-	var shot := l.shots[posmod(f, l.shots.size())]
+	var shot := art.shots[posmod(f, art.shots.size())]
 	if ghost:
 		pass
 	elif Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
@@ -580,12 +648,12 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 		if not fly and under <= 0.0:
 			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
 		var src := shot  # 和 cast_img 一樣, 只是空幾排、哪張圖先記好了
-		var cut := l.blank if show >= 1.0 else 0
+		var cut := art.blank if show >= 1.0 else 0
 		var tall := h * show
 		if cut > 0:
 			tall -= cut * tall / src.size.y
 		src.size.y = src.size.y * show - cut
-		g.stage.cast(l.tex, src, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, tall), flip != l.left, lift + high + (FLY_HIGH if fly else 0.0))
+		g.stage.cast(art.tex, src, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, tall), flip != art.left, lift + high + (FLY_HIGH if fly else 0.0))
 	elif under <= 0.0:
 		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
@@ -602,7 +670,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	if ghost:
 		stamp(g, img, feet, w, h, flip, tint, true, show, f)
 	else:  # 和 stamp 一樣, 只是要查的都先記好了
-		g.draw_texture_rect_region(l.paper, Rect2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show), -w if flip != l.left else w, h * show), Rect2(shot.position + l.spot, Vector2(shot.size.x, shot.size.y * show)), tint)
+		g.draw_texture_rect_region(art.paper, Rect2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show), -w if flip != art.left else w, h * show), Rect2(shot.position + art.spot, Vector2(shot.size.x, shot.size.y * show)), tint)
 	var calm: bool = g.settings.calm
 	var flash: float = g.fx.flash_of(e)
 	if flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)
@@ -663,11 +731,11 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 	var age := now - born
 	color.a = clampf(age / RISE, 0.0, 1.0)  # 剛出現: 淡入
 	oval(g, p + Vector2(0, size), size, size * 0.35, Color(0, 0, 0, 0.25 * color.a))
-	if kind in WINDUP_KINDS:
+	if kind in WINDUP_KINDS or kind == D.LAST_BOSS and e.stage > 0:
 		windup_ring(g, p + Vector2(0, size), size, windup(g.sim, e, heading(g.sim, e, look(kind).chase)))
 	if e.freeze <= 0.0:
 		p.y -= (10.0 + sin(now * 5.0 + born * 7.0) * 4.0) if kind == "飛蝠" else absf(sin(p.x * 0.2 + p.y * 0.13)) * 3.0
-	if kind == D.BOSS or kind == D.BOSS_MINION:  # 頭上的角
+	if kind == D.BOSS or kind == D.LAST_BOSS or kind == D.BOSS_MINION:  # 頭上的角
 		for side in [-1.0, 1.0]:
 			g.draw_colored_polygon(PackedVector2Array([p + Vector2(side * size * 0.3, -size * 0.7), p + Vector2(side * size * 0.9, -size * 1.5), p + Vector2(side * size * 0.75, -size * 0.45)]), Color("f1e3c4"))
 	var heavy := kind == "重甲"

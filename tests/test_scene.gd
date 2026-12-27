@@ -1380,6 +1380,22 @@ func run() -> void:
 	g.quit_run()
 	no_errors("每種英雄、地圖、難度各一段")
 
+	# ---- 開場 (D-071 提議中): 按一下翻一頁, 翻完關掉; Esc 直接關掉; 別的存檔路徑不會自己跳出來 ----
+	check(g.get_children().all(func(n: Node) -> bool: return n.get_script() != g.Opening), "開場: 測試的存檔不會自動播")
+	for skip: bool in [false, true]:
+		var show = g.Opening.new()
+		g.add_child(show)
+		await frames(2)
+		if skip:
+			await key(KEY_ESCAPE)
+		else:
+			for i in g.Opening.PAGES.size():
+				check(is_instance_valid(show) and show.page == i, "開場: 第 %d 頁" % (i + 1))
+				await key(KEY_SPACE)
+		await frames(2)
+		check(not is_instance_valid(show), "開場: %s以後會關掉" % ("按 Esc" if skip else "翻完"))
+	no_errors("開場")
+
 	# ---- 5. 頭目局: 三隻頭目都會出現、沒打倒天不會亮、打倒後過關 ----
 	g.settings.sprites = true
 	for i in D.BOSSES.size():

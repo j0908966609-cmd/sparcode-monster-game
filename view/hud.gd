@@ -104,6 +104,7 @@ const ORB_EDGE := Color("1d5238")
 const SUN := preload("res://assets/ui/icon_sun.png")
 const MOON := preload("res://assets/ui/icon_moon.png")
 const PIN := preload("res://assets/ui/icon_pin.png")
+const KING_FACES := preload("res://assets/story/boss_hollowking_stages.png")  # 空王三個階段的頭像 (沙子軒 #420)
 const BOSS_ART := preload("res://assets/ui/ui_bar_boss.png")
 
 
@@ -346,8 +347,11 @@ static func boss_bar(c: Control, boss: Sim.Enemy, y: float) -> float:
 	c.draw_rect(Rect2(well.position, Vector2(full, 10)), Color("d94a4a"))
 	c.draw_rect(Rect2(well.position, Vector2(full, 2)), Color("ff8a7a"))
 	c.draw_rect(Rect2(well.position + Vector2(0, 8), Vector2(full, 2)), Color("8f2b32"))
-	for i in range(1, 4):  # 每四分之一一條刻度
-		c.draw_rect(Rect2(well.position.x + roundf(well.size.x * i / 8.0) * 2.0, well.position.y, 2, 10), Color(0, 0, 0, 0.45))
+	var last := boss.kind == D.LAST_BOSS
+	for i in range(1, 3 if last else 4):  # 每四分之一一條刻度; 空王三分之一換一個階段, 刻度就畫在那裡
+		c.draw_rect(Rect2(well.position.x + roundf(well.size.x * i / (6.0 if last else 8.0)) * 2.0, well.position.y, 2, 10), Color(0, 0, 0, 0.45))
+	if last:
+		c.draw_texture_rect_region(KING_FACES, Rect2(r.position + Vector2(-70, -18), Vector2(68, 54)), Rect2(68 * boss.stage, 0, 68, 54))
 	return r.end.y + 8
 
 

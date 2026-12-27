@@ -226,6 +226,7 @@ func _ready() -> void:
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	settings.add_child(pair)
 	button(pair, "改按鍵", show_page.bind("keys"))
+	button(pair, "再看一次開場", func() -> void: g.add_child(g.Opening.new()))
 	var again := button(pair, "重置新手提示", func() -> void: pass)
 	again.pressed.connect(func() -> void:
 		g.tips.reset()
@@ -910,7 +911,7 @@ func draw_route(c: Control) -> void:
 		var img: Dictionary = Sprites.pick(Sprites.ENEMIES, sim.boss_kind) if n.kind == D.ROUTE_BOSS else Sprites.pick(Sprites.ROUTE, n.kind)
 		if not img.is_empty():
 			Sprites.put(c, img, p + Vector2(0, 4.0 - Sprites.foot(img, Vector2.ZERO)).round(), false, Color(shade, shade, shade))
-		var name: String = "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
+		var name: String = "舊王座" if n.kind == D.ROUTE_BOSS and sim.boss_kind == D.LAST_BOSS else "現在" if here else "%d　%s" % [sim.fork.find(i) + 1, n.kind] if open else n.kind
 		UI.outlined(c, p + Vector2(-50, 24), name, UI.SMALL, UI.INK if here else UI.BRIGHT if i == route_focus else UI.GOLD if open else UI.DIM.darkened(1.0 - shade), HORIZONTAL_ALIGNMENT_CENTER, 100)
 	var y := 24.0  # 右上角: 顏色是哪張地圖
 	for m: String in ROUTE_COLORS:
@@ -1004,6 +1005,8 @@ func show_result() -> void:
 
 	# 這局還帶回什麼: 一行一件事
 	var more := PackedStringArray()
+	if g.last_shard > 0:
+		more.append("拿回一塊王冠碎片（%d／%d）" % [g.last_shard, D.BOSSES.size()])
 	if g.last_map != "":  # 這張地圖、這個難度的新成績
 		more.append(g.last_map)
 	if not g.last_achieved.is_empty():
@@ -1337,7 +1340,7 @@ func fill_gate_note() -> void:
 	gate_purse.add_child(Kit.purse(g.progress.bones))
 	var boss: bool = g.route_on or Meta.boss_next(g.progress)  # 走遠征路線: 每次最後都有頭目
 	if boss:
-		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % Meta.boss_kind(g.progress, 1 if g.route_on else D.BOSS_EVERY)
+		head += "這次最後一晚有頭目「%s」，打倒牠才會天亮" % (Meta.route_boss(g.progress) if g.route_on else Meta.boss_kind(g.progress))
 	else:
 		head += "這次之後再出城 %d 次會遇到頭目" % (D.BOSS_EVERY - 1 - g.progress.runs % D.BOSS_EVERY)  # 數字是「這次不算」: 剩 1 = 下一次出城有頭目
 	if g.progress.threat > 0:
