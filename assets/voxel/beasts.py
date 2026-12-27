@@ -14,9 +14,8 @@ class Beast(Model):
         s.down = {1: 7, 2: 14, 3: 13}.get(k, 0) + (int(np.sin(s.ph * 2) > .3) * bob if s.walk else 0)
         s.asleep = k >= 2; s.k = k
         s.ground = s.y; s.y = s.y + np.float32(s.down)  # 身體的座標: 整個往下沉
-    bow = 0  # 頭低多少 (y 往下): 低很多時要算的範圍也要跟著往下
     def box(s, a, b, r, ground=False):  # 只算這一塊, 快很多
-        d = 0 if ground else s.down + s.bow; r = r + (0 if ground else s.bow)
+        d = 0 if ground else s.down
         lo = np.minimum(a, b) - r - 2 - np.array([s.x0, d, s.z0]); hi = np.maximum(a, b) + r + 3 - np.array([s.x0, d, s.z0])
         return tuple(slice(int(max(p, 0)), int(max(q, 0))) for p, q in zip(lo, hi))
     def paint(s, q, m, c):

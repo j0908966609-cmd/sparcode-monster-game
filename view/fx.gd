@@ -650,6 +650,8 @@ func dust(sim: Sim, deep := false) -> void:
 			continue
 		dust_at[who] = at
 		var feet := at + FEET
+		if Draw.Deck.SADDLE.has_point(feet - sim.beast):  # 站在巨獸的高台上: 灰塵也在高台上
+			feet.y -= Draw.Stage.Actor.lift(feet.x - sim.beast.x)
 		if Terrain.wet(sim, feet, 0.0):
 			continue
 		var back := last.direction_to(at) * -1.0

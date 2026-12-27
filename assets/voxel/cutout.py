@@ -1,6 +1,5 @@
 # 骨面巨鹿 (make_voxel.py 會用): 把凱昀的 Gemini 設計圖 (art_drafts/gemini_beast_2026-12-27/stag_design.jpg) 照部位切下來, 每一塊撐成有厚度的立體, 顏色直接用圖上的。
 # 六隻腳: 圖上看得到五隻, 遠側的前腳被擋住, 用遠側中間那隻的樣子補。腿照關節彎, 走路和趴下時圖跟著關節走
-import os
 from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw

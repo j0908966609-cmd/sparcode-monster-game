@@ -136,9 +136,10 @@ static func world(g: Game) -> void:
 	for who in g.sim.party():  # 血條和頭上的 1P～4P (D-019 提議中) 最後畫: 人走到樹後面時也看得到 (身體在 depth 裡畫)
 		g.sim.swap(who)
 		if g.sim.down <= 0.0 and not Camp.seated():
-			bar(g, g.sim.hero + Vector2(0, -46), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
+			var low := lower(g)
+			bar(g, g.sim.hero + Vector2(0, low - 46), 40, g.sim.hero_hp / g.sim.hero_max, Color("7dff6a"))
 			if g.sim.party() > 1:
-				UI.outlined(g, g.sim.hero + Vector2(-10, -54), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
+				UI.outlined(g, g.sim.hero + Vector2(-10, low - 54), "%dP" % (who + 1), UI.SMALL, PLAYER_COLORS[who])
 		g.sim.swap(who)
 	Alive.flocks(g, now, seen, true)
 	Beast.fire_marks(g, now)
@@ -213,7 +214,8 @@ static func lamps(g: Game) -> void:
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到
-			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0), 96.0 + Stage.Actor.deck(sim), 285.0, 1.25, Color(1.0, 0.80, 0.52), true, false, 20.0)
+			var low := lower(g)
+			g.stage.lamp(sim.hero + Vector2(-14.0 if (g.face_left if who == 0 else g.mate_face[who - 1]) else 14.0, HERO_FEET + 10.0 + low), 96.0 + Stage.Actor.deck(sim) - low, 285.0, 1.25, Color(1.0, 0.80, 0.52), true, false, 20.0)
 		sim.swap(who)
 	var vent: String = Terrain.vent_state(sim) if not sim.vents.is_empty() else ""
 	for v: Vector2 in sim.vents:
@@ -311,14 +313,13 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 					g.face_left = g.mate_face[who - 1]
 					sim.swap(who)
 				Units.hero_n = who  # 照前後順序畫, 不是照 1P、2P 的順序: 告訴它現在畫的是第幾位 (各自的走路步伐)
-				var low := 0.0  # 巨獸趴下時, 背上的人跟著往下
-				if Stage.live != null and (Deck.on_beast(sim.hero + Deck.FEET - sim.beast) or sim.air > 0.0 and Deck.SADDLE.has_point(sim.air_from)):
-					low = roundf(g.stage.actor.down * minf(1.0, Deck.height(sim) * Deck.HIGH / Deck.SADDLE_HIGH) - Stage.Actor.lift((sim.air_from.x if sim.air > 0.0 else sim.hero.x - sim.beast.x)) * (sim.air / D.JUMP_TIME if sim.air > 0.0 else 1.0))
+				var low := lower(g)
+				Units.hero_up = Stage.Actor.deck(sim) - low  # 挪動之前先算: 挪過就不在平台的範圍裡了
 				sim.hero.y += low
 				hero(g, now)
 				sim.hero.y -= low
 				if sim.down <= 0.0:
-					drawn.append(sim.hero)
+					drawn.append(sim.hero + Vector2(0, low))
 				if who > 0:
 					sim.swap(who)
 					g.face_left = face
@@ -344,6 +345,16 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 				for p in sim.pickups:
 					if hid.has_point(p.pos):
 						Items.pickup(g, p, now)
+
+
+# 現在這位英雄在巨獸背上時, 畫的位置要往下多少: 巨獸趴下跟著往下, 站在前面的高台往上 (負的)。跳下去時慢慢變回 0
+static func lower(g: Game) -> float:
+	var sim := g.sim
+	var jump := sim.air > 0.0
+	if Stage.live == null or not (Deck.SADDLE.has_point(sim.air_from) if jump else Deck.on_beast(sim.hero + Deck.FEET - sim.beast)):
+		return 0.0
+	var part := sim.air / D.JUMP_TIME if jump else 1.0
+	return roundf(g.stage.actor.down * minf(1.0, Deck.height(sim) * Deck.HIGH / Deck.SADDLE_HIGH) - Stage.Actor.lift(sim.air_from.x if jump else sim.hero.x - sim.beast.x) * part)
 
 
 # 已經畫好的英雄裡, 哪些被這個方框 (後畫的高東西) 擋到: 回傳每一位要挖洞的圓心

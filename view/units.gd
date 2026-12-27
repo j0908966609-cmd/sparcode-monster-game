@@ -51,6 +51,7 @@ const WALK := {"hop": 1.0, "pace": 1.0, "sway": 0.0}  # 表裡沒有的怪
 
 static var now := 0.0
 static var hero_n := 0  # 這一幀畫到第幾位英雄
+static var hero_up := 0.0  # 正在畫的這位離地多高 (影子用), Draw.depth 先算好
 static var hero_last := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 static var hero_step := [0.0, 0.0, 0.0, 0.0]  # 走了多遠 (換成步伐的相位)
 static var hero_walk := [0.0, 0.0, 0.0, 0.0]  # 0 = 站著, 1 = 在走 (中間慢慢過渡)
@@ -812,7 +813,7 @@ static func hero(g: Game) -> void:
 			f = posmod(floori(now * 10.0), 6) + (0 if work[1] == "樹" else 6)
 			left = work[0].x < p.x
 		if Draw.Stage.live != null:
-			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), left, f, hop + Draw.Stage.Actor.deck(sim), true, false, false, 0.0, show)
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), left, f, hop + hero_up, true, false, false, 0.0, show)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, body, false, show, f)
 		g.draw_set_transform(Vector2.ZERO)
