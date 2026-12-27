@@ -1812,6 +1812,7 @@ func _initialize() -> void:
 	check_lore()
 	check_records()
 	check_calm()
+	check_effects()
 	check_telegraphs()
 	check_feet()
 	npc_tests()
@@ -3399,12 +3400,17 @@ func pixel_fx_tests() -> void:
 						twice += 1 if arc_cells.has(Vector2i(x, rows[i])) else 0
 						arc_cells[Vector2i(x, rows[i])] = true
 			check(twice == 0 and arc_cells.size() == ring_cells, "像素弧: %d 格寬的環切成 %d 步一段, 合起來不多不少 (%d／%d)" % [shape[0], span, arc_cells.size(), ring_cells])
-	for size: int in F.BOOMS:
-		for tex: Texture2D in F.BOOMS[size]:
-			check(tex.get_width() == tex.get_height() * F.BOOM_FRAMES and tex.get_height() >= size, "爆炸的圖 %d: 一條 %d 格、放得下整個爆炸" % [size, F.BOOM_FRAMES])
+	var pieces: Dictionary = preload("res://view/fx_atlas.gd").PIECES
+	var sheet: Vector2 = load("res://assets/fx/pixelfx/atlas.png").get_size()
+	var outside := []
+	for id: String in pieces:
+		var a: Array = pieces[id]
+		if a[0] + a[2] * a[7] > sheet.x or a[1] + a[3] * a[6] > sheet.y or a[4] > a[2] or a[5] > a[3] or a[8] <= 0.0:
+			outside.append(id)
+	check(outside.is_empty() and pieces.size() > 20, "特效零件: %d 種都在圖裡 %s" % [pieces.size(), outside])
 	for size: int in F.POOLS:
 		check(F.POOLS[size].get_width() >= size, "毒池的圖 %d: 大小和半徑一致" % size)
-	check(F.nearest(F.BOOMS, 60.0) == 56 and F.nearest(F.BOOMS, 80.0) in [72, 90] and F.nearest(F.BOOMS, 500.0) == 140, "爆炸: 挑大小最接近的圖")
+	check(F.nearest(F.POOLS, 60.0) == 55 and F.nearest(F.POOLS, 80.0) == 84 and F.nearest(F.POOLS, 500.0) == 160, "毒池: 挑大小最接近的圖")
 
 
 # 多人第二輪: 比較近但吸不到的人不擋住吸得到的人; 撿到、交付的事件記在實際那位玩家的位置
@@ -5132,6 +5138,54 @@ func check_telegraphs() -> void:
 		if fx.bit_vel[i].x > 0.0:
 			right += 1
 	check(fx.bit_alive == 200 and right > 150 and right < 190, "碎片大多往被打飛的方向噴, 數量不變 (200 片裡 %d 片)" % right)
+
+
+# 特效用小零件隨機拼 (view/fx_art.gd): 每次長得不一樣, 但打得到的範圍一定要準
+func check_effects() -> void:
+	var Fx := preload("res://view/fx.gd")
+	var Art := preload("res://view/fx_art.gd")
+	var was: bool = Art.Sprites.on
+	Art.Sprites.on = true
+	seed(5)
+	var fx := Fx.new()
+	var empty := []
+	for tag in ["火環", "寒霜", "血鐮", "隕石", "砲塔", "自爆蟲", "頭目", "落雷", "落點", "震地錘", "旋風", "聖光", "修補塔", "治療者", "偷", "鐵殼", "爆囊", "冰碎", "毒地", "升級", "寶箱", "蓋塔", "猛獁", ""]:
+		for big in ["", "+"]:
+			fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, tag + big, 0.0)
+			var b: Object = fx.rings[-1]
+			if b.props.is_empty() or b.life <= 0.0 or b.life > 2.0:
+				empty.append("%s%s (%d 個, %.2f 秒)" % [tag, big, b.props.size(), b.life])
+	check(empty.is_empty(), "每種特效都有零件, 兩秒內結束 %s" % [empty])
+	var bad := []
+	for r in [110.0, 130.0, 210.0]:
+		for tag in ["火環", "寒霜", "震地錘"]:
+			fx.add_ring(Vector2.ZERO, r, Color.ORANGE, 0.3, tag, 0.0)
+			var edge := 0.0
+			var sides := {}
+			for p: Object in fx.rings[-1].props:
+				if p.id in ["flame", "ice", "rock"] and p.run == 0.0:
+					edge = maxf(edge, p.at.length())
+					if p.at.length() > r * 0.8:
+						sides[int(fposmod(p.at.angle(), TAU) / (TAU / 6.0))] = true
+			if edge > r or edge < r * 0.9 or sides.size() < 6:
+				bad.append("%s %d: 最外 %.0f, %d/6 個方向" % [tag, r, edge, sides.size()])
+	check(bad.is_empty(), "最外圈的零件落在真的打得到的範圍上, 每個方向都有 %s" % [bad])
+	var looks := {}
+	var sizes := {}
+	for i in 2:
+		fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "火環", 0.0)
+		looks[str(fx.rings[-1].props.map(func(p: Object) -> Array: return [p.v, p.at.round()]))] = true
+	for p: Object in fx.rings[-1].props:
+		if p.id == "flame" and p.run == 0.0 and p.at.length() > 130.0:
+			sizes[p.v % 4] = true
+	check(looks.size() == 2 and sizes.size() >= 3, "同一招兩次長得不一樣, 一圈裡的火有大有小 (%d 種大小)" % sizes.size())
+	for i in 400:
+		fx.spill("hit", Vector2.ZERO)
+	check(fx.loose.size() == Art.MAX_LOOSE, "打中的火花有上限 (%d)" % fx.loose.size())
+	Art.Sprites.on = false
+	fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, "火環", 0.0)
+	check(fx.rings[-1].props.is_empty(), "素材圖關掉時照舊用程式畫")
+	Art.Sprites.on = was
 
 
 func check_calm() -> void:
