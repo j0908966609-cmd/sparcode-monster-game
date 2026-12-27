@@ -1253,6 +1253,7 @@ func run() -> void:
 	# ---- 3. 存檔: 重開遊戲進度還在; 壞掉的存檔不會讓遊戲打不開 ----
 	g.progress.bones += 5000
 	g.progress.rescued = D.NPCS.keys()
+	g.progress.codex.slain[D.CAPTOR] = 1  # 救回藥師一定打倒過牠; 上面那局太早輸就沒有, 讀檔時會被補上 (logic/meta.gd)
 	g.progress.citizens = 4
 	for door in ["shop", "smith", "shelter"]:  # 酒館、鐵匠鋪、收容所: 把買得起的都買一輪
 		await open_page(door)
