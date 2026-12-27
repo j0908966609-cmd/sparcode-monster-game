@@ -5149,12 +5149,17 @@ func check_effects() -> void:
 	seed(5)
 	var fx := Fx.new()
 	var empty := []
-	for tag in ["火環", "寒霜", "血鐮", "隕石", "砲塔", "自爆蟲", "頭目", "落雷", "落點", "震地錘", "旋風", "聖光", "修補塔", "治療者", "偷", "鐵殼", "爆囊", "冰碎", "毒地", "升級", "寶箱", "蓋塔", "猛獁", ""]:
+	for tag in ["火環", "寒霜", "血鐮", "隕石", "砲塔", "自爆蟲", "頭目", "落點", "震地錘", "旋風", "聖光", "修補塔", "治療者", "偷", "鐵殼", "爆囊", "冰碎", "毒地", "升級", "寶箱", "蓋塔", "猛獁", ""]:
 		for big in ["", "+"]:
 			fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, tag + big, 0.0)
 			var b: Object = fx.rings[-1]
 			if b.props.is_empty() or b.life <= 0.0 or b.life > 2.0:
 				empty.append("%s%s (%d 個, %.2f 秒)" % [tag, big, b.props.size(), b.life])
+	for tag in Art.Ult.JOLT:  # 最終形態: 每一招都有自己的招牌 (u_ 開頭的零件), 和平常的不一樣
+		fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, tag + "+", 0.0)
+		var b: Object = fx.rings[-1]
+		if not b.props.any(func(p: Object) -> bool: return p.id.begins_with("u_")) or b.life > 2.0 or not Art.Ult.HUE.has(tag):
+			empty.append("%s 的最終形態 (%.2f 秒)" % [tag, b.life])
 	check(empty.is_empty(), "每種特效都有零件, 兩秒內結束 %s" % [empty])
 	var bad := []
 	for r in [110.0, 130.0, 210.0]:
@@ -5170,6 +5175,18 @@ func check_effects() -> void:
 			if edge > r or edge < r * 0.9 or sides.size() < 6:
 				bad.append("%s %d: 最外 %.0f, %d/6 個方向" % [tag, r, edge, sides.size()])
 	check(bad.is_empty(), "最外圈的零件落在真的打得到的範圍上, 每個方向都有 %s" % [bad])
+	fx.jolt = 0.0
+	fx.jolt_cd = 0.0
+	fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "火環", 0.0)
+	var soft: float = fx.jolt
+	fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "火環+", 0.0)
+	check(soft == 0.0 and fx.jolt > 0.0, "最終形態打下去畫面會震, 平常的不會")
+	fx.jolt = 0.0
+	fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "寒霜+", 0.0)
+	check(fx.jolt == 0.0, "兩次震動之間有間隔, 招多的時候不會一直晃")
+	for id: String in Art.Atlas.FRAMES:
+		var a: Array = Art.Atlas.PIECES[id]
+		check(Art.Atlas.FRAMES[id].size() == a[6] * a[7] * 6, "大招零件 %s 每一格都有位置" % id)
 	var looks := {}
 	var sizes := {}
 	for i in 2:

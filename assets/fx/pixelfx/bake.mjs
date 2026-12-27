@@ -1,6 +1,6 @@
 // 用 pixelfx (https://github.com/patch-gg/pixelfx, 提交 5294518, MIT) 的畫法元件烤出特效的小零件。
 // 重做: git clone 那個提交, 然後 node assets/fx/pixelfx/bake.mjs <pixelfx 資料夾>
-// 產出 atlas.png (一格 1 個美術像素 = 遊戲裡 2) 和 view/fx_atlas.gd (每種零件在圖的哪裡)。同樣的程式每次烤出來都一樣。
+// 產出 atlas.png、ultimate.png (最終形態的大招, 一格 1 個美術像素 = 遊戲裡 2) 和 view/fx_atlas.gd (每種零件在圖的哪裡)。同樣的程式每次烤出來都一樣。
 // 每種零件: 直的是不同長相 (高矮胖瘦), 橫的是動畫。遊戲裡每次隨機挑、隨機擺 (view/fx_art.gd), 所以不會每個方位都一樣。
 import { writeFileSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
@@ -133,20 +133,84 @@ const PIECES = {
   wind: [104, 108, 52, 96, 2, 12, 15, wind(62), 0], wind_big: [112, 142, 56, 130, 2, 12, 15, wind(90), 0],
 };
 
-const W = 1536; let x = 0, y = 0, shelf = 0; const spots = {};
-for (const [name, [w, h, , , vs, fs]] of Object.entries(PIECES).sort((a, b) => b[1][1] * b[1][4] - a[1][1] * a[1][4])) { const bw = w * fs, bh = h * vs; if (x + bw > W) { x = 0; y += shelf; shelf = 0; } spots[name] = [x, y]; x += bw; shelf = Math.max(shelf, bh); }
-const H = y + shelf, out = new Uint8ClampedArray(W * H * 4);
-let i = 0; const rows = [];
-for (const [name, [w, h, ox, oy, vs, fs, fps, make, light]] of Object.entries(PIECES)) {
-  const [X, Y] = spots[name]; i++;
+const VIOLETF = ramp(["#1a0830", "#3a1270", "#5f1fb8", "#8a35ea", "#ab5cff", "#c78cff", "#e0bcff", "#f6e8ff", "#ffffff"]), VIOLETH = F.hotFirst(VIOLETF);
+PIECES.flame_violet = [30, 46, 15, 42, 8, 14, 18, flame(VIOLETH), 0.35];
+PIECES.lick_violet = [16, 18, 8, 12, 8, 7, 20, lick(VIOLETH), 0.4];
+
+// 最終形態的招牌畫面: pixelfx 整套的特效換色, 只取最精彩的那一段。名字: [哪個特效, 從第幾秒, 到第幾秒, 幾格, 一秒幾格, 選項, 幾種]
+const big = (K, w) => (R, v) => { const n = R.int(4, 6), bl = Array.from({ length: n }, (_, i) => ({ x: i ? (i % 2 ? 1 : -1) * R.range(5, 14) : 0, h: i ? R.range(26, 50) : R.range(62, 76), w: i ? R.range(9, 13) : R.range(15, 19), l: i ? (i % 2 ? 1 : -1) * R.range(0.12, 0.42) : R.range(-0.08, 0.08), at: i * 0.025, jag: R.range(0.35, 0.7) })).sort((a, b) => a.h < b.h ? 1 : -1);
+  const bits = Array.from({ length: 46 }, () => ({ h: R.next(), x: R.range(-9, 9), vx: R.range(-90, 90), vy: -R.range(20, 110), s: R.range(1, 3.4) }));
+  return (p, t, D) => { const br = D * 0.66; if (t < br) for (const q of bl) { if (t < q.at) continue; const h = q.h * ease.outBack(clamp((t - q.at + 0.05) / 0.13), 1.5); I.blade(p, q.x, 0, q.x + Math.sin(q.l) * h, -Math.cos(q.l) * h, q.w, K, { jag: q.jag, glint: t > 0.16 && t < 0.45 ? (t - 0.16) / 0.29 : -1, white: t < 0.05 }); }
+    else for (const b of bits) { const a = t - br, k = 1 - a / (D - br), x = b.x + b.vx * a, y = Math.min(0, -b.h * 62 + b.vy * a + 260 * a * a); F.solid(p, x, y, b.s * (0.5 + 0.5 * k), K[b.s > 2.4 ? 5 : 4]); p.dot(x - 0.5, y - 0.5, K[7], k * 2); } }; };
+const ULT = {
+  u_pillar: ["fire/flame-pillar", 0.78, 2.7, 16, 20, { height: 78, light: 0.3, palette: ["#1a0830", "#2c0e5a", "#4a1896", "#6c24cc", "#8a35ea", "#a452ff", "#bd7cff", "#d8b0ff", "#f4e4ff"] }, 2],
+  u_void: ["shadow/dark-explosion", 0.45, 2.3, 16, 18, { palette: ["#050a24", "#0c1c52", "#17389a", "#2a63dc", "#4a96ff", "#86c4ff", "#c8e8ff", "#ffffff"] }, 2],
+  u_nuke: ["explosions/big-explosion", 0.02, 1.35, 14, 18, { stone: "#6b5a4a" }, 2],
+  u_clap: ["lightning/thunderclap", 0.12, 0.95, 12, 20, { reach: 34, light: 0.5, palette: ["#1a0a33", "#3a1b78", "#6a30c0", "#8f5af0", "#b98cff", "#d8c0ff", "#f2e6ff", "#ffffff"] }, 2],
+  u_clap_gold: ["lightning/thunderclap", 0.12, 0.95, 12, 20, { reach: 34, light: 0.5, palette: ["#3a1a08", "#7a3a10", "#c86a18", "#ff9a2a", "#ffc23a", "#ffe27a", "#fff6c0", "#ffffff"] }, 2],
+  u_plasma: ["explosions/plasma-explosion", 0.02, 0.75, 11, 22, { light: 0.6 }, 2],
+  u_wings: ["holy/resurrection", 1.75, 4.2, 20, 19, {}, 1],
+  u_earth: ["nature/earth-spike", 0.3, 2.9, 16, 18, {}, 2],
+  u_hands: ["shadow/grasping-hands", 0.05, 3.0, 26, 13, { palette: ["#08140a", "#12300f", "#1f5216", "#3a8a1e", "#6cc42c", "#a4f04a", "#dcff9a", "#ffffff"] }, 2],
+  u_skull: ["critters/flying-skull", 0, 2.4, 20, 12, { floor: false, palette: ["#0c1a0c", "#173a14", "#2f6a1c", "#4c9020", "#6cb428", "#8ee03a", "#c0ff62", "#ecffb0", "#ffffff"] }, 1],
+  u_blood: ["shadow/eclipse", 0, 4, 10, 14, { palette: ["#14020a", "#3c0810", "#7a0e1c", "#b8142e", "#ec2c48", "#ff6a72", "#ffb0b0", "#ffffff"] }, 1],
+  u_moon: ["shadow/eclipse", 0, 4, 10, 14, { palette: ["#1c1a3a", "#3a3570", "#5a56a8", "#8a86d8", "#b4b0f4", "#d4d2ff", "#eeeeff", "#ffffff"] }, 1],
+  u_flake: ["ice/snowflake-burst", 0.22, 2.7, 15, 17, {}, 2],
+  u_geyser: ["water/geyser", 1.45, 3.7, 15, 20, { height: 80, palette: ["#04203a", "#07406a", "#0a6a9c", "#1298c4", "#30c8e0", "#7ceaf0", "#c8fbff", "#ffffff"] }, 2],
+  u_spring: ["water/geyser", 1.45, 3.7, 15, 18, { height: 52, palette: ["#0c3a2a", "#12603c", "#1e9058", "#48c47c", "#86ec9c", "#c4ffb4", "#fff6b0", "#ffffff"] }, 2],
+  u_crit: ["impacts/crit-hit", 0.0, 0.5, 9, 22, { light: 0.35 }, 2],
+  u_crit_ice: ["impacts/crit-hit", 0.0, 0.5, 9, 22, { light: 0.35, palette: ["#0a1a4a", "#163c8c", "#2a6cd0", "#4aa4f4", "#86d4ff", "#c0f0ff", "#ecfcff", "#ffffff"] }, 2],
+  u_cloud: ["lightning/storm-cloud", 0, 3, 12, 13, { rain: ["#00000000", "#00000000", "#00000000", "#00000000"] }, 1],
+};
+const mods = {}; for (const u of Object.values(ULT)) mods[u[0]] ??= await load(`src/fx/${u[0]}.js`);
+const shot = (u, v) => { const m = mods[u[0]], fx = C.createFx(m, { x: 0, y: 0, ...u[5], seed: (m.meta.options.seed ?? 1) + v * 7 }), [w, h] = m.meta.size, o = m.meta.origin ?? [w / 2, h / 2], out = []; let t = 0;
+  for (let f = 0; f < u[3]; f++) { const want = u[1] + ((u[2] - u[1]) * f) / u[3]; while (t < want) { fx.update(1 / 60); t += 1 / 60; }
+    const fr = C.createFrame(w, h, -o[0], -o[1]); fx.draw(fr); const px = C.composite(fr, new Uint8ClampedArray(w * h * 4), null);
+    if (u[0].endsWith("storm-cloud")) px.fill(0, w * 4 * Math.round(h * 0.4));  // 只要雲, 不要雨
+    if (u[0].endsWith("eclipse")) { const K = ramp(u[5].palette), cx = o[0], cy = o[1];  // 中間黑的那塊換成有坑洞的月亮
+      const pits = [[-7, -5, 5], [6, 3, 6], [-4, 9, 3.5], [8, -9, 3], [-12, 5, 2.5], [1, -13, 2.5]];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + x) * 4, dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy); if (d > 21 || px[s] + px[s + 1] + px[s + 2] > 130) continue;
+        let k = 5 - Math.round((d / 21) * 0.8 + (dx + dy) / 24); for (const [a, b, r] of pits) { const q = Math.hypot(dx - a, dy - b); if (q < r) k -= q > r - 1.2 && dx - a + dy - b > 0 ? 0 : 1; }
+        const c = K[clamp(k, 2, 6)]; px[s] = c & 255; px[s + 1] = (c >> 8) & 255; px[s + 2] = (c >> 16) & 255; px[s + 3] = 255; } }
+    for (let i = 3; i < px.length; i += 4) { px[i] = px[i] < 72 ? 0 : px[i] > 244 ? 255 : (px[i] >> 4) * 17; if (!px[i]) px.fill(0, i - 3, i); else for (let c = 1; c < 4; c++) px[i - c] = Math.min(255, (px[i - c] >> 3) * 8 + (px[i - c] >> 5)); } out.push(px); }  // 顏色併成少一點, 檔案小很多
+  return { w, h, o, out }; };
+
+const rows = [], frames = [];
+{  // 小零件: 一種一塊, 格子一樣大
+  const W = 1536; let x = 0, y = 0, shelf = 0; const spots = {};
+  for (const [name, [w, h, , , vs, fs]] of Object.entries(PIECES).sort((a, b) => b[1][1] * b[1][4] - a[1][1] * a[1][4])) { const bw = w * fs, bh = h * vs; if (x + bw > W) { x = 0; y += shelf; shelf = 0; } spots[name] = [x, y]; x += bw; shelf = Math.max(shelf, bh); }
+  const H = y + shelf, out = new Uint8ClampedArray(W * H * 4);
+  let i = 0;
+  for (const [name, q] of Object.entries(PIECES)) { const [X, Y] = spots[name], [w, h, ox, oy, vs, fs, fps] = q; i++;
+    cook(name, q, i, (v, f, px) => { for (let r = 0; r < h; r++) out.set(px.subarray(r * w * 4, (r + 1) * w * 4), ((Y + v * h + r) * W + X + f * w) * 4); });
+    rows.push(`\t"${name}": [${X}, ${Y}, ${w}, ${h}, ${ox}, ${oy}, ${vs}, ${fs}, ${fps}.0],`); }
+  writeFileSync(join(HERE, "atlas.png"), encodePNG(W, H, out)); console.log("atlas.png", W, H);
+}
+{  // 大招: 每一格都裁掉空白再排, 圖才不會太大
+  const W = 2048, cut = [];
+  const trim = (name, v, f, px, w, h, ox, oy) => { let x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 60) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+    if (x1 <= x0) x0 = y0 = 0, x1 = y1 = 1;
+    cut.push({ name, v, f, px, w, x0, y0, cw: x1 - x0, ch: y1 - y0, dx: x0 - ox, dy: y0 - oy }); };
+  const meta = {};
+  for (const [name, u] of Object.entries(ULT)) { meta[name] = [u[6], u[3], u[4]];
+    for (let v = 0; v < u[6]; v++) { const { w, h, o, out } = shot(u, v); out.forEach((px, f) => trim(name, v, f, px, w, h, Math.round(o[0]), Math.round(o[1]))); } }
+  const crystal = [64, 88, 32, 82, 4, 17, 20, big(ICE), 0.3]; meta.u_crystal = crystal.slice(4, 7);
+  cook("u_crystal", crystal, 99, (v, f, px) => trim("u_crystal", v, f, px, 64, 88, 32, 82));
+  let x = 0, y = 0, shelf = 0;
+  for (const c of [...cut].sort((a, b) => b.ch - a.ch)) { if (x + c.cw > W) { x = 0; y += shelf + 1; shelf = 0; } c.x = x; c.y = y; x += c.cw + 1; shelf = Math.max(shelf, c.ch); }
+  const H = y + shelf, out = new Uint8ClampedArray(W * H * 4);
+  for (const c of cut) for (let r = 0; r < c.ch; r++) out.set(c.px.subarray(((c.y0 + r) * c.w + c.x0) * 4, ((c.y0 + r) * c.w + c.x0 + c.cw) * 4), ((c.y + r) * W + c.x) * 4);
+  for (const [name, [vs, fs, fps]] of Object.entries(meta)) { rows.push(`\t"${name}": [0, 0, 0, 0, 0, 0, ${vs}, ${fs}, ${fps}.0],`); frames.push(`\t"${name}": [${cut.filter((c) => c.name === name).map((c) => [c.x, c.y, c.cw, c.ch, c.dx, c.dy].join(", ")).join(", ")}],`); }
+  writeFileSync(join(HERE, "ultimate.png"), encodePNG(W, H, out)); console.log("ultimate.png", W, H);
+}
+writeFileSync(join(HERE, "../../../view/fx_atlas.gd"), `# assets/fx/pixelfx/bake.mjs 產生的, 不要手改。零件 -> [圖上 x, y, 格寬, 格高, 原點 x, y, 幾種長相, 幾格動畫, 一秒幾格]; u_ 開頭的在 ultimate.png, 位置看 FRAMES\nconst PIECES := {\n${rows.join("\n")}\n}\n# 大招每一格裁過的位置, 六個一組: 圖上 x, y, 寬, 高, 左上角離原點多遠 x, y (先排第 0 種長相的每一格, 再排第 1 種…)\nconst FRAMES := {\n${frames.join("\n")}\n}\n`);
+
+function cook(name, [w, h, ox, oy, vs, fs, fps, make, light], i, give) {
   for (let v = 0; v < vs; v++) { const draw = make(new Rng(i * 1000 + v * 17 + 5), v), D = fs / fps;
     for (let f = 0; f < fs; f++) { const fr = C.createFrame(w, h, -ox, -oy), p = C.painterFor(fr).reset().place(0, 0); p.lightK = light; draw(p, f / fps, D, fr); if (!light) fr.light.fill(0);
       const px = C.composite(fr, new Uint8ClampedArray(w * h * 4), null); let edge = 0;
       for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const s = (r * w + c) * 4; if (px[s + 3] < 20) px.fill(0, s, s + 4); if ((r === 0 || c === 0 || r === h - 1 || c === w - 1) && px[s + 3] > 120) edge++; }
-      if (edge > 3) console.log(`碰到格子邊 ${name} 第 ${v} 種 第 ${f} 格: ${edge}`);
-      for (let r = 0; r < h; r++) out.set(px.subarray(r * w * 4, (r + 1) * w * 4), ((Y + v * h + r) * W + X + f * w) * 4); } }
-  rows.push(`\t"${name}": [${X}, ${Y}, ${w}, ${h}, ${ox}, ${oy}, ${vs}, ${fs}, ${fps}.0],`);
+      if (edge > 9) console.log(`碰到格子邊 ${name} 第 ${v} 種 第 ${f} 格: ${edge}`);
+      give(v, f, px); } }
 }
-writeFileSync(join(HERE, "atlas.png"), encodePNG(W, H, out));
-writeFileSync(join(HERE, "../../../view/fx_atlas.gd"), `# assets/fx/pixelfx/bake.mjs 產生的, 不要手改。零件 -> [圖上 x, y, 格寬, 格高, 原點 x, y, 幾種長相, 幾格動畫, 一秒幾格]\nconst PIECES := {\n${rows.join("\n")}\n}\n`);
-console.log(W, H);

@@ -4,10 +4,13 @@
 const Atlas := preload("res://view/fx_atlas.gd")
 const Sprites := preload("res://view/sprites.gd")
 const TEX := preload("res://assets/fx/pixelfx/atlas.png")
+const TEX_ULT := preload("res://assets/fx/pixelfx/ultimate.png")  # 最終形態的大招 (u_ 開頭的零件)
+const Ult := preload("res://view/fx_ult.gd")
 
 const PX := 2.0  # 一格美術像素多大 (和 view/fx.gd 一樣)
 const SPREAD := 0.28  # 火圈推到最外面要幾秒
-const GLOW := ["flame", "flame_blue", "lick", "lick_blue", "blast", "blast_blue", "blast_pink", "zap", "zap_gold", "hit", "hit_ice", "beam", "star"]  # 夜裡會發光的
+const GLOW := ["flame", "flame_blue", "lick", "lick_blue", "blast", "blast_blue", "blast_pink", "zap", "zap_gold", "hit", "hit_ice", "beam", "star", "flame_violet", "lick_violet",
+	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull"]  # 夜裡會發光的
 const MAX_LOOSE := 140  # 不跟著圈的零件 (打中的火花、煙) 最多幾個
 const EARTH := Color("c9ad84")
 const FROST := Color("cdefff")
@@ -29,6 +32,7 @@ class Prop:
 
 
 static var pic: Texture2D
+static var pic_ult: Texture2D
 
 
 static func texture() -> Texture2D:
@@ -48,6 +52,15 @@ static func lit(id: String) -> bool:
 # 畫一個零件的第 frame 格, 原點放在 at
 static func put(g: CanvasItem, id: String, v: int, frame: int, at: Vector2, tint := Color.WHITE, flip := false) -> void:
 	var a: Array = Atlas.PIECES[id]
+	if Atlas.FRAMES.has(id):  # 大招: 每一格裁過, 大小不一樣
+		if pic_ult == null:
+			pic_ult = Sprites.crisp(TEX_ULT)
+		var all: Array = Atlas.FRAMES[id]
+		var k: int = (posmod(v, a[6]) * a[7] + clampi(frame, 0, a[7] - 1)) * 6
+		var part := Vector2(all[k + 2], all[k + 3])
+		var off := Vector2(-all[k + 4] - part.x if flip else all[k + 4], all[k + 5])
+		g.draw_texture_rect_region(pic_ult, Rect2(((at / PX).floor() + off) * PX, part * PX * Vector2(-1 if flip else 1, 1)), Rect2(Vector2(all[k], all[k + 1]), part), tint)
+		return
 	var cell := Vector2(a[2], a[3])
 	var origin := Vector2(a[2] - a[4] if flip else a[4], a[5])
 	var size := cell * PX
@@ -73,7 +86,7 @@ static func play(g: CanvasItem, p: Prop, base: Vector2, age: float, alpha := 1.0
 	if calm:
 		if p.id.begins_with("blast"):
 			f = maxi(f, 3)
-		elif p.id == "beam":
+		elif p.id == "beam" or p.id.begins_with("u_"):
 			alpha *= 0.5
 	if p.id.begins_with("wind"):  # 龍捲風: 慢慢出現、慢慢散掉
 		alpha *= clampf(a * 8.0, 0.0, 1.0) * clampf((life(p.id) - a) * 5.0, 0.0, 1.0)
@@ -163,41 +176,39 @@ static func fill(b: Object) -> float:
 	var r: float = b.r
 	var big: bool = b.big
 	var heat := uneven()
+	if big and Ult.fill(b, out):
+		return finish(b, out)
 	match b.tag:
 		"火環":
-			circle(out, "flame", r - 4.0, 11.0 if big else 14.0, 0.2, heat)
-			for i in roundi(r / (3.2 if big else 4.0)):  # 跟著火圈推出去的火, 大小不一
+			circle(out, "flame", r - 4.0, 14.0, 0.2, heat)
+			for i in roundi(r / 4.0):  # 跟著火圈推出去的火, 大小不一
 				var p := prop("flame", Vector2.from_angle(randf() * TAU), 0.0, randi() % 4)
 				p.run = r * randf_range(0.86, 0.98)
 				out.append(p)
-			scatter(out, "flame", 9 if big else 5, r * 0.75, 0.06, 0.22, 3)  # 裡面零星幾朵, 不擋住角色
-			scatter(out, "lick", 14 if big else 8, r * 0.9, 0.1, 0.6)
-			if big:  # 煉獄環: 裡面慢一拍再一圈
-				circle(out, "flame", r * 0.62, 22.0, 0.3, uneven())
+			scatter(out, "flame", 5, r * 0.75, 0.06, 0.22, 3)  # 裡面零星幾朵, 不擋住角色
+			scatter(out, "lick", 8, r * 0.9, 0.1, 0.6)
 		"寒霜":
 			var k := 0
 			for q: float in [0.4, 0.68, 0.96]:  # 外圈連成一圈, 裡面疏疏落落, 才看得到角色和怪
-				circle(out, "ice", r * q, [95.0, 70.0, 26.0 if big else 32.0][k], 0.09 * k, heat, Color.WHITE, 14.0)
+				circle(out, "ice", r * q, [95.0, 70.0, 32.0][k], 0.09 * k, heat, Color.WHITE, 14.0)
 				k += 1
-			scatter(out, "puff", 12 if big else 8, r * 0.95, 0.0, 0.3, -1, Color(FROST, 0.6))
-			scatter(out, "star", 14 if big else 8, r, 0.1, 0.5, -1, FROST)
+			scatter(out, "puff", 8, r * 0.95, 0.0, 0.3, -1, Color(FROST, 0.6))
+			scatter(out, "star", 8, r, 0.1, 0.5, -1, FROST)
 		"血鐮":
-			var sweep := TAU if big else TAU / 3.0
-			var from: float = b.dir - (0.0 if big else sweep / 2.0)
-			for i in (16 if big else 7):
+			var sweep := TAU / 3.0
+			var from: float = b.dir - sweep / 2.0
+			for i in 7:
 				var u := randf()
 				var p := prop("blood", Vector2.from_angle(from + sweep * u) * r * randf_range(0.6, 0.98), 0.02 + u * 0.12, 1 + randi() % 3)
 				p.vel = Vector2.from_angle(from + sweep * u) * randf_range(10, 60)
 				out.append(p)
-			for i in (9 if big else 4):
+			for i in 4:
 				out.append(prop("star", Vector2.from_angle(from + sweep * randf()) * r * randf_range(0.8, 1.0), randf() * 0.15, -1, Color("ff8a90")))
 		"隕石":
-			blow(out, "blast_blue" if big else "blast", r, true)
-			scatter(out, "flame_blue" if big else "flame", 9 if big else 5, r * 0.75, 0.15, 0.4)
+			blow(out, "blast", r, true)
+			scatter(out, "flame", 5, r * 0.75, 0.15, 0.4)
 		"砲塔":
-			blow(out, "blast", r, big)
-			if big:  # 震地砲: 地上刺出一圈石頭
-				circle(out, "rock", r * 0.9, 34.0, 0.05, heat, Color.WHITE, 14.0)
+			blow(out, "blast", r, false)
 		"自爆蟲":
 			blow(out, "blast_pink", r, false)
 			scatter(out, "pink", 5, r * 0.8, 0.05, 0.2)
@@ -208,11 +219,6 @@ static func fill(b: Object) -> float:
 			fling(out, "stone", 12, r * 0.2, r * 1.6, 0.05, Color.WHITE, 480.0, 160.0)
 			fling(out, "puff", 14, r * 0.6, r * 0.8, 0.1, Color(EARTH, 0.7))
 			scatter(out, "flame", 10, r * 0.8, 0.3, 0.7)
-		"落雷":
-			out.append(prop("zap", Vector2.ZERO, 0.0, 0))
-			scatter(out, "zap", clampi(roundi(r / 9.0), 4, 12), r * 0.85, 0.0, 0.16)
-			scatter(out, "hit_ice", 4, r, 0.0, 0.15)
-			fling(out, "stone", 5, 8.0, 120.0, 0.0, Color.WHITE, 520.0, 120.0)
 		"落點":
 			out.append(prop("zap" if big else "zap_gold", Vector2(0, 6), 0.0, randi() % 2))
 			out.append(prop("hit", Vector2(0, 2), 0.0, 0))
@@ -222,27 +228,27 @@ static func fill(b: Object) -> float:
 		"震地錘":
 			var k := 0
 			for q: float in [0.35, 0.65, 0.94]:
-				circle(out, "rock", r * q, [90.0, 80.0, 36.0 if big else 42.0][k], 0.05 * k, heat, Color.WHITE, 14.0)
+				circle(out, "rock", r * q, [90.0, 80.0, 42.0][k], 0.05 * k, heat, Color.WHITE, 14.0)
 				k += 1
-			fling(out, "stone", 12 if big else 7, r * 0.3, r * 1.3, 0.0, Color.WHITE, 520.0, 150.0)
-			fling(out, "puff", 14 if big else 9, r * 0.7, r * 0.5, 0.04, Color(EARTH, 0.75))
+			fling(out, "stone", 7, r * 0.3, r * 1.3, 0.0, Color.WHITE, 520.0, 150.0)
+			fling(out, "puff", 9, r * 0.7, r * 0.5, 0.04, Color(EARTH, 0.75))
 		"旋風":
-			var p := prop("wind_big" if r > 165.0 else "wind", Vector2(0, r * 0.25), 0.0, -1, Color(1, 1, 1, 0.82))
+			var p := prop("wind", Vector2(0, r * 0.25), 0.0, -1, Color(1, 1, 1, 0.82))
 			p.loops = 1.0
 			out.append(p)
-			fling(out, "puff", 10 if big else 7, r * 0.9, -r * 0.8, 0.0, Color(EARTH, 0.6))
-			for i in (16 if big else 10):  # 葉子從四面八方被捲進去
+			fling(out, "puff", 7, r * 0.9, -r * 0.8, 0.0, Color(EARTH, 0.6))
+			for i in 10:  # 葉子從四面八方被捲進去
 				var leaf := prop("leaf", Vector2.from_angle(randf() * TAU) * r * randf_range(0.5, 1.0), randf() * 0.3)
 				leaf.vel = -leaf.at * randf_range(0.8, 1.5) + leaf.at.orthogonal() * randf_range(0.8, 1.6)
 				out.append(leaf)
 		"聖光":
-			for i in (20 if big else 12):  # 高矮粗細不同的光柱, 一道一道亮起來
-				out.append(prop("beam", Vector2.from_angle(randf() * TAU) * r * randf_range(0.45, 0.96), randf() * 0.4, -1, Color(Color.WHITE if big and i % 3 == 0 else HOLY, 0.85)))
-			scatter(out, "star", 20 if big else 12, r, 0.05, 0.6, -1, HOLY)
-			scatter(out, "plus", 8 if big else 5, r * 0.6, 0.1, 0.4, -1, GREEN)
+			for i in 12:  # 高矮粗細不同的光柱, 一道一道亮起來
+				out.append(prop("beam", Vector2.from_angle(randf() * TAU) * r * randf_range(0.45, 0.96), randf() * 0.4, -1, Color(HOLY, 0.85)))
+			scatter(out, "star", 12, r, 0.05, 0.6, -1, HOLY)
+			scatter(out, "plus", 5, r * 0.6, 0.1, 0.4, -1, GREEN)
 		"修補塔":
-			for i in (8 if big else 5):
-				out.append(prop("plus", Vector2(randf_range(-22, 22), randf_range(-30, 4)), randf() * 0.35, -1, HOLY if big and i % 3 == 0 else GREEN))
+			for i in 5:
+				out.append(prop("plus", Vector2(randf_range(-22, 22), randf_range(-30, 4)), randf() * 0.35, -1, GREEN))
 			scatter(out, "star", 5, 24.0, 0.0, 0.4, -1, GREEN)
 		"治療者":
 			scatter(out, "plus", 10, r * 0.9, 0.0, 0.3, -1, Color("5fd08a"))
@@ -285,6 +291,13 @@ static func fill(b: Object) -> float:
 			scatter(out, "star", clampi(roundi(r / 14.0), 4, 30), r, 0.0, 0.35, -1, b.color.lightened(0.4))
 		_:
 			return 0.0
+	if b.full:  # 滿級還沒進化: 比平常多一層火花
+		scatter(out, "star", clampi(roundi(r / 8.0), 6, 24), r, 0.0, 0.4, 0, Ult.HUE[b.tag][0] if Ult.HUE.has(b.tag) else Color.WHITE)
+		fling(out, "stone" if b.tag == "震地錘" else "hit", 8, r * 0.5, r * 0.9, 0.05)
+	return finish(b, out)
+
+
+static func finish(b: Object, out: Array) -> float:
 	out.sort_custom(func(x: Prop, y: Prop) -> bool: return x.at.y < y.at.y)  # 下面的蓋住上面的
 	b.props = out
 	var end := 0.0
@@ -308,6 +321,16 @@ static func pool(g: CanvasItem, at: Vector2, r: float, now: float, alpha: float)
 		var key := floorf(t) * 7.7 + i * 1.3 + at.x
 		var where := at + Vector2.from_angle(rnd(key) * TAU) * r * 0.85 * sqrt(rnd(key + 0.7))
 		put(g, id, int(rnd(key + 1.9) * 8.0), int(fposmod(t, 1.0) * Atlas.PIECES[id][7]), where, Color(1, 1, 1, alpha), rnd(key + 2.3) < 0.5)
+
+
+# 瘴氣沼: 從毒裡伸出來的手; 瘟疫塔: 冒著綠火的骷髏。每一輪換地方, 毒快沒了就淡掉
+static func haunt(g: CanvasItem, at: Vector2, r: float, now: float, alpha: float, id: String, n: int) -> void:
+	for i in n:
+		var t := now / life(id) + float(i) / n + rnd(at.x + i)
+		var key := floorf(t) * 5.3 + i * 2.7 + at.y
+		var where := at + Vector2.from_angle(TAU * (i + 0.6 * rnd(key)) / n) * r * (0.55 * rnd(key + 0.4) + 0.12) * (1.0 if n > 1 else 0.3)
+		var u := fposmod(t, 1.0)
+		put(g, id, int(rnd(key + 1.1) * 8.0), int(u * Atlas.PIECES[id][7]), where, Color(1, 1, 1, alpha * clampf(minf(u, 1.0 - u) * 8.0, 0.0, 1.0)), rnd(key + 2.1) < 0.5)
 
 
 # 拖尾: 從 at 往回排, 越後面越舊; 每個的長相和左右偏多少都不同, 而且一直換
