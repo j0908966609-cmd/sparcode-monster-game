@@ -15,6 +15,7 @@ const Kit := preload("res://view/kit.gd")
 const Towers := preload("res://logic/towers.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Camp := preload("res://view/camp.gd")
+const Skies := preload("res://view/sky.gd")
 const Weapons := preload("res://logic/weapons.gd")
 
 const LOW := 0.35  # 巨獸血量低於這個比例就全畫面警告
@@ -107,8 +108,6 @@ const MATE := Vector2(300, 84)  # 右上隊友的小框 (薄框)
 const MATE_STEP := 90.0  # 一格隊友佔多高
 const PixelBox := preload("res://view/pixelbox.gd")
 const ORB_EDGE := Color("1d5238")
-const SUN := preload("res://assets/ui/icon_sun.png")
-const MOON := preload("res://assets/ui/icon_moon.png")
 const PIN := preload("res://assets/ui/icon_pin.png")
 const KING_FACES := preload("res://assets/story/boss_hollowking_stages.png")  # 空王三個階段的頭像 (沙子軒 #420)
 const BOSS_ART := preload("res://assets/ui/ui_bar_boss.png")
@@ -312,13 +311,11 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 	UI.slim(c, top, color if dusk else UI.BRONZE)
 	if dusk:
 		c.draw_rect(top.grow(-3.0), Color(UI.DUSK, 0.10 + 0.12 * blink))
-	# 太陽或月亮
-	var sun := top.position + Vector2(26, 24)
-	UI.glyph(c, MOON if sim.night else SUN, sun)
+	Skies.strip(c, Rect2(top.position + Vector2(6, 6), Vector2(212, 36)), sim)
 	var rest := sim.resting()  # D-038 休整: 時鐘停著, 改顯示休整倒數
 	var title := "第 %d 晚" % sim.day if sim.night else "備戰" if rest == "dusk" else "整頓" if rest == "dawn" else "第 %d 天" % sim.day
-	UI.label(c, top.position + Vector2(48, 31), title, UI.TEXT, color)
-	UI.label(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
+	UI.outlined(c, top.position + Vector2(14, 31), title, UI.TEXT, color)
+	UI.outlined(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
 	# 一格一天: 過完的整格亮, 現在這格白天的部分填到現在、天黑後接著填夜晚的顏色
 	var days := maxi(D.NIGHTS_TO_WIN, sim.day)  # 無盡模式 (提議中) 過了第 5 天, 一天多一格
 	var whole := D.DAY_LEN + D.NIGHT_LEN
