@@ -3069,6 +3069,7 @@ func check_audio() -> void:
 	for kind: String in D.TOWERS:
 		check(kind == "修補塔" or tower_sound(kind) != "", "%s 開火有自己的聲音" % kind)
 	check(tower_sound("箭塔") != tower_sound("砲塔") and tower_sound("冰霜塔") != tower_sound("雷塔") and tower_sound("毒霧塔") != tower_sound("箭塔"), "不同的塔聲音不一樣")
+	check_ult_sounds(Sfx)
 	var songs: Dictionary = Music.files()
 	for id: String in Music.FILES:
 		check(Music.ORDER.has(id), "音樂音檔 %s 是有用到的一段" % id)
@@ -3238,12 +3239,62 @@ func check_night_tension() -> void:
 
 
 # 蓋一座塔讓它打一隻怪, 回傳它開火的聲音
-func tower_sound(kind: String) -> String:
+# 一般招和絕招 (武器進化、塔滿級) 的聲音分開
+func check_ult_sounds(Sfx) -> void:
+	var heard := {}
+	for w: String in D.EVOLVED:
+		var pair: Array = []
+		for big in [false, true]:
+			var s := fresh()
+			s.weapons = {w: D.WEAPON_MAX_LV}
+			s.evolved = {w: true} if big else {}
+			var foe := add(s, "爬行者", s.hero + Vector2(80, 0), 99999.0)
+			var got: Array = []
+			for i in 120:
+				foe.pos = s.hero + Vector2(s.axe_reach() if w == "旋斧" else 80.0, 0).rotated(i * 0.05 if w == "旋斧" else 0.0)
+				s.clear_events()
+				load("res://logic/weapons.gd").attack(s, 0.05)
+				got = s.sounds.filter(func(id: String) -> bool: return Sfx.share(id) != "hit" and id != "kill")
+				if not got.is_empty():
+					break
+			pair.append(got[0] if not got.is_empty() else "")
+		check(pair[0] != "" and pair[1] == pair[0] + "_ult" and Sfx.ULT.has(pair[0]), "%s: 進化後換成絕招的聲音 (%s)" % [w, pair])
+		heard[pair[0]] = true
+	for kind: String in D.TOWERS:
+		var small := tower_sound(kind)
+		check(small != "" and tower_sound(kind, D.TOWER_MAX_LV) == small + "_ult", "%s: 滿級換成絕招的聲音" % kind)
+		heard[small] = true
+	check(heard.size() == Sfx.ULT.size(), "每個絕招聲音都有招式在用")
+	for id: String in Sfx.ULT:
+		check(Sfx.RULES.has(id + "_ult") and AudioStreamWAV.load_from_file(Sfx.file(id + "_ult")).data != AudioStreamWAV.load_from_file(Sfx.file(id)).data, "%s 的絕招有自己的音檔和混音規則" % id)
+	# 震地錘: 敲下去之後要有碎石和低鳴的餘韻, 不能只有「咚」一聲 (試玩覺得太短)
+	check(ring_time(Sfx.file("hammer")) > 0.9 and ring_time(Sfx.file("hammer_ult")) > ring_time(Sfx.file("hammer")) + 0.3, "震地錘夠長, 地裂更長 (%.2f / %.2f 秒)" % [ring_time(Sfx.file("hammer")), ring_time(Sfx.file("hammer_ult"))])
+
+
+# 音檔從開始到聲音低於 -40 dB 有多久 (每 0.05 秒量一次)
+func ring_time(path: String) -> float:
+	var w := AudioStreamWAV.load_from_file(path)
+	var span := int(w.mix_rate * 0.05)
+	var last := 0.0
+	for from in range(0, w.data.size() / 2 - span, span):
+		var sum := 0.0
+		for i in range(from, from + span):
+			sum += pow(w.data.decode_s16(i * 2) / 32768.0, 2)
+		if sqrt(sum / span) > 0.01:
+			last = float(from + span) / w.mix_rate
+	return last
+
+
+func tower_sound(kind: String, lv := 1) -> String:
 	var s := fresh()
 	s.weapons = {}
 	s.stored = 999
 	s.hero = s.slot_pos(0)
 	s.build(kind)
+	if lv > 1:
+		s.towers[0].lv = lv
+	if kind == "修補塔":
+		s.beast_hp = s.beast_max - 50.0
 	add(s, "爬行者", s.slot_pos(0) + Vector2(60, 0), 9999.0)
 	s.clear_events()
 	s.run_towers(0.01)
