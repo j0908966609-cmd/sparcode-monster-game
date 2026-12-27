@@ -339,10 +339,11 @@ static func bite_body(s: Sim) -> Array[Rect2]:
 static func bite_aim(s: Sim, p: Vector2, pad: float, parts: Array[Rect2] = []) -> Vector2:
 	var cart := D.CART_BODY.grow(pad)
 	cart.position += s.beast
-	if p.x > cart.position.x and p.y > cart.position.y and p.y < cart.end.y:
+	var at := body_point(s, p, pad, parts if not parts.is_empty() else bite_body(s))
+	if p.x > cart.position.x and p.y > cart.position.y and minf(p.y, at.y) < cart.end.y:  # 小車的前緣比馬車靠後: 從下面過來也要先繞到角
 		var top := p.y < cart.get_center().y
 		return Vector2(cart.position.x - 1.0, (cart.position.y - 1.0) if top else (cart.end.y + 1.0))
-	return body_point(s, p, pad, parts if not parts.is_empty() else bite_body(s))
+	return at
 
 
 # p 走進馬車 (放寬 pad) 裡面時推到最近的邊; 不在裡面就原樣

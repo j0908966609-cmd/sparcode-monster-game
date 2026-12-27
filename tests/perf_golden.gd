@@ -74,6 +74,8 @@ static func build(c: Dictionary) -> Sim:
 		if c.get("evolved", false):
 			for w in s.weapons:
 				s.evolved[w] = true
+	if c.get("towers", []).size() > s.slots:
+		s.wagon_lv = 4  # 塔多的情境要用大車
 	var slot := 0
 	for t in c.get("towers", []):
 		var tower := Sim.Tower.new()
