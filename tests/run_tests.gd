@@ -3454,8 +3454,59 @@ func pixel_fx_tests() -> void:
 	check(sheets.all(func(v: Vector2) -> bool: return v.x <= 4096 and v.y <= 4096), "特效的圖不超過 4096 (舊顯示卡和網頁版的上限) %s" % [sheets])
 	check(outside.is_empty() and pieces.size() > 20, "特效零件: %d 種都在圖裡 %s" % [pieces.size(), outside])
 	for size: int in F.POOLS:
-		check(F.POOLS[size].get_width() >= size, "毒池的圖 %d: 大小和半徑一致" % size)
+		check(F.POOLS[size].get_size() == Vector2(F.POND_GROW + F.POND_LOOP, F.POND_KINDS) * (size + 6), "毒池的圖 %d: 大小和半徑一致, 格數對" % size)
 	check(F.nearest(F.POOLS, 60.0) == 55 and F.nearest(F.POOLS, 80.0) == 84 and F.nearest(F.POOLS, 500.0) == 160, "毒池: 挑大小最接近的圖")
+	# 毒池是一窪池塘: 站在裡面下半身沉下去, 岸邊淺、中間深, 出來或快乾了就浮上來
+	var Wade := preload("res://view/wade.gd")
+	Wade.ponds.clear()
+	Wade.add_pond(Vector2(500, 500), 100.0, 3.0)
+	check(Wade.pond(Vector2(500, 500)) == 1.0 and Wade.pond(Vector2(580, 500)) > 0.2 and Wade.pond(Vector2(580, 500)) < 0.7 and Wade.pond(Vector2(597, 500)) == 0.0, "毒池: 中間深、岸邊淺、外面乾")
+	Wade.ponds.clear()
+	Wade.add_pond(Vector2(500, 500), 100.0, 0.2)
+	check(Wade.pond(Vector2(500, 500)) == 0.0, "毒池: 快乾的時候浮上來")
+	# 砲塔: 炸彈落地前, 數字和死掉的怪先壓著; 扣血照舊當下算
+	var lob: Object = preload("res://view/fx.gd").new()
+	var gun := fresh()
+	gun.enemies.clear()
+	add(gun, "爬行者", gun.hero, 5.0)
+	add(gun, "重甲", gun.hero + Vector2(20, 0), 500.0)
+	gun.bursts = [[gun.hero, 60.0, Color.WHITE, 0.25, "砲塔"]]
+	gun.shots = [[gun.beast, gun.hero, "砲塔"]]
+	gun.hits = []
+	gun.deaths = []
+	for o: Sim.Enemy in gun.enemies.duplicate():
+		Enemies.hurt(gun, o, 20.0)
+	var booth := Game.new()
+	booth.sim = gun
+	lob.take(booth)
+	check(gun.enemies.size() == 1 and gun.enemies[0].hp == 480.0 and lob.nums.is_empty() and lob.doomed.size() == 1 and lob.flash_of(gun.enemies[0]) == 0.0, "砲塔: 已經扣血, 但落地前不跳數字、不閃白、怪還站著")
+	lob.settle(0.3)
+	check(not lob.nums.is_empty() and lob.doomed.is_empty() and lob.late.is_empty(), "砲塔: 落地才跳數字, 怪才倒下")
+	booth.free()
+	# 放招的動作: 冷卻重新開始算才有動作, 大動作不會被丟東西打斷, 不改冷卻; 每位英雄三種動作都有圖
+	var Cast := preload("res://view/cast.gd")
+	var Pics := preload("res://view/sprites.gd")
+	for kind: String in Cast.BEATS:
+		for who: String in D.HEROES:
+			var pose: Dictionary = Pics.HERO_CAST[kind].get(who, {})
+			check(not pose.is_empty() and load(Pics.SHEETS[pose.sheet]).get_size() == Vector2(pose.frame.x * 4 * Cast.LEGS, pose.frame.y), "放招: %s 的 %s 圖" % [who, kind])
+	check(D.WEAPONS.keys().all(func(w: String) -> bool: return w == "旋斧" or Cast.KINDS.has(w)), "放招: 每一把武器都有動作 (旋斧自己會轉)")
+	Cast.clear()
+	cast.weapons = {"寒霜": 3, "飛刀": 1}
+	cast.weapon_cd = {"寒霜": 0.1, "飛刀": 0.3}
+	Cast.tick(cast, 0.016)
+	check(Cast.now(0) == [Cast.SPELL, 0], "放招: 快放出來先蓄力 %s" % [Cast.now(0)])
+	cast.weapon_cd["寒霜"] = 2.5
+	Cast.tick(cast, 0.016)
+	cast.weapon_cd["飛刀"] = 0.05
+	Cast.tick(cast, 0.016)
+	cast.weapon_cd["飛刀"] = 0.5
+	Cast.tick(cast, 0.016)
+	check(Cast.now(0)[0] == Cast.SPELL and cast.weapon_cd == {"寒霜": 2.5, "飛刀": 0.5}, "放招: 施法到一半, 丟飛刀不會打斷, 冷卻不變 %s" % [Cast.now(0)])
+	for i in 40:
+		Cast.tick(cast, 0.016)
+	check(Cast.now(0).is_empty(), "放招: 做完就收")
+	Cast.clear()
 
 
 # 多人第二輪: 比較近但吸不到的人不擋住吸得到的人; 撿到、交付的事件記在實際那位玩家的位置

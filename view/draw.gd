@@ -269,6 +269,8 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 		if cells.has(Vector2i((e.pos / NEAR_CELL).floor())):
 			later[e] = true
 			order.append([Units.feet_y(e), 1, e])
+	for d: Array in g.fx.doomed:  # 炸彈還沒落地, 怪先站著
+		order.append([Units.feet_y(d[1]), 1, d[1]])
 	Units.enemies(g, seen, later)
 	for who in sim.party():
 		var at: Vector2 = sim.hero if who == 0 else sim.mates[who - 1].hero

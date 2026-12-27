@@ -127,10 +127,6 @@ static func draw(fx: Object, g: CanvasItem) -> void:
 		if not g is Control:  # 腳下的地被照亮
 			fx.haze(g, c.at + Vector2(0, 58), (30.0 + 40.0 * u) * (1.5 if c.big else 1.0), Color(tone(c), 0.3 * u * fade), int(c.seed))
 		motes(g, c, u, fade)
-		if c.way == 3 or c.big:  # 往裡縮的圈
-			for k in (2 if c.big else 1):
-				var s := fposmod(c.age / 0.3 + k * 0.5, 1.0)
-				fx.ring(g, c.at, c.far * (1.0 - s * 0.85), Color(tone(c), 0.6 * s * fade), 4.0, 1.0, 2.0)
 		var frame := mini(5, int(u * 6.0)) if u < 1.0 else 6 + int(c.age * 16.0) % 6
 		if u > 0.86:  # 放出來前一刻: 縮成一小顆、亮到發白
 			Art.put(g, c.look[0], c.v, 2, c.at + shake, Color.WHITE, c.turn < 0.0)

@@ -9,7 +9,7 @@ const Charge := preload("res://view/fx_charge.gd")
 
 const SPREAD := 0.28  # 火圈推到最外面要幾秒
 const GLOW := ["flame", "flame_blue", "lick", "lick_blue", "blast", "blast_blue", "blast_pink", "zap", "zap_gold", "hit", "hit_ice", "beam", "star", "flame_violet", "lick_violet",
-	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull", "u_hands", "u_cloud", "ice", "crescent", "pop_fire", "pop_violet", "pop_blue", "pop_ice", "pop_venom", "pop_blood", "pop_earth", "pop_wind", "pop_gold", "pop_storm"]  # 夜裡會發光的
+	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_shard", "ice_lean", "u_skull", "u_hands", "u_cloud", "ice", "crescent", "pop_fire", "pop_violet", "pop_blue", "pop_ice", "pop_venom", "pop_blood", "pop_earth", "pop_wind", "pop_gold", "pop_storm"]  # 夜裡會發光的
 const MAX_LOOSE := 140  # 不跟著圈的零件 (打中的火花、煙) 最多幾個
 const EARTH := Color("c9ad84")
 const FROST := Color("cdefff")
@@ -194,6 +194,42 @@ static func rush(out: Array, id: String, r: float, gap: float, tint := Color.WHI
 		out.append(p)
 
 
+# 地在燒: 火燒過去的地方留下一叢一叢, 外面密、裡面疏, 邊緣有進有出 (不是一條圓線); 腳邊留空才看得到自己
+static func blaze(out: Array, id: String, r: float, heat: Callable, thick: float) -> void:
+	for i in roundi(r / 9.0 * thick):  # 一叢: 中間一朵大的, 旁邊幾朵小的
+		var a := TAU * (i + randf()) / roundi(r / 9.0 * thick)
+		var h: float = heat.call(a)
+		var far := r * (randf_range(0.72, 0.97) if randf() < 0.45 + 0.35 * h else randf_range(0.34, 0.8))
+		var at := Vector2.from_angle(a) * far
+		var n := 2 + roundi(5.0 * h * randf())
+		var late := 0.04 + 0.2 * far / r + randf() * 0.08
+		for k in n:
+			var off := Vector2(randf_range(-1, 1) * 7.0 * sqrt(n), randf_range(-1, 1) * 4.0 * sqrt(n))
+			if (at + off).length() > r - 3.0:
+				off = -at.normalized() * randf() * 10.0
+			var p := prop(id, at + off, late + absf(off.x) * 0.006, clampi((0 if h > 0.5 else 1) + mini(k, 2) + randi() % 2, 0, 3))
+			p.loops = randf_range(0.8, 1.4)
+			out.append(p)
+
+
+# 冰從中間往外一路竄: 好幾條, 每條一根接一根, 往外面斜, 越外面越大
+static func rays(out: Array, r: float, n: int, big: bool) -> void:
+	var a := randf() * TAU
+	for i in n:
+		a += TAU / n * randf_range(0.7, 1.3)
+		var dir := Vector2.from_angle(a)
+		var bend := randf_range(-0.35, 0.35)
+		var steps := roundi(r / 19.0)
+		for k in range(2, steps + 1):
+			var u := float(k) / steps
+			var side := absf(dir.x) > 0.38
+			var tall := big and k == steps
+			var id := ("u_shard" if side else "u_crystal") if tall else ("ice_lean" if side else "ice")
+			var p := prop(id, dir.rotated(bend * u) * r * minf(u, 0.86 if tall else 0.94), u * 0.2 + randf() * 0.02, -1 if tall else clampi(3 - int(u * 2.6) + randi() % 2, 0, 3))
+			p.flip = dir.x < 0.0
+			out.append(p)
+
+
 # 往外噴的 (石塊、塵土)
 static func fling(out: Array, id: String, n: int, r: float, speed: float, delay := 0.0, tint := Color.WHITE, fall := 0.0, lift := 0.0) -> void:
 	var a := randf() * TAU
@@ -254,19 +290,16 @@ static func fill(b: Object) -> float:
 		return finish(b, out)
 	match b.tag:
 		"火環":
-			circle(out, "flame", r - 4.0, 14.0, 0.2, heat)
+			blaze(out, "flame", r, heat, 1.3)
 			for i in roundi(r / 4.0):  # 跟著火圈推出去的火, 大小不一
 				var p := prop("flame", Vector2.from_angle(randf() * TAU), 0.0, randi() % 4)
 				p.run = r * randf_range(0.86, 0.98)
 				out.append(p)
-			scatter(out, "flame", 5, r * 0.75, 0.06, 0.22, 3)  # 裡面零星幾朵, 不擋住角色
 			scatter(out, "lick", 8, r * 0.9, 0.1, 0.6)
 			smoulder(out, r, 6)
 		"寒霜":
-			var k := 0
-			for q: float in [0.4, 0.68, 0.96]:  # 外圈連成一圈, 裡面疏疏落落, 才看得到角色和怪
-				circle(out, "ice", r * q, [95.0, 70.0, 32.0][k], 0.09 * k, heat, Color.WHITE, 14.0)
-				k += 1
+			rays(out, r, 7, false)
+			circle(out, "ice", r * 0.97, 34.0, 0.18, heat, Color.WHITE, 14.0)
 			scatter(out, "puff", 8, r * 0.95, 0.0, 0.3, -1, Color(FROST, 0.6))
 			scatter(out, "star", 14, r, 0.1, 0.8, -1, FROST)
 		"血鐮":
@@ -302,10 +335,10 @@ static func fill(b: Object) -> float:
 			fling(out, "puff", 3, 10.0, 30.0, 0.03, Color(EARTH, 0.6))
 		"震地錘":
 			var k := 0
-			for q: float in [0.35, 0.65, 0.94]:
+			for q: float in [0.5, 0.7, 0.94]:  # 腳邊留空: 看得到人在砸
 				circle(out, "rock", r * q, [90.0, 80.0, 42.0][k], 0.05 * k, heat, Color.WHITE, 14.0)
 				k += 1
-			fling(out, "stone", 12, r * 0.3, r * 1.3, 0.0, Color.WHITE, 520.0, 150.0)
+			fling(out, "stone", 9, r * 0.5, r * 1.1, 0.0, Color.WHITE, 520.0, 150.0)
 			kick(out, r, 14)
 			fling(out, "puff", 9, r * 0.7, r * 0.5, 0.04, Color(EARTH, 0.75))
 		"旋風":
@@ -387,8 +420,10 @@ static func vary(b: Object, out: Array) -> void:
 	for p: Prop in out:
 		if p.run > 0.0 or p.hop > 0.0 or p.vel != Vector2.ZERO:
 			continue
-		if p.id.begins_with("u_") and p.id != "u_crystal":  # 招牌: 站的位置每次差一點
+		if p.id.begins_with("u_") and not p.id in ["u_crystal", "u_shard"]:  # 招牌: 站的位置每次差一點
 			p.at += Vector2(randf_range(-9, 9), randf_range(-6, 6))
+			continue
+		if b.tag == "寒霜" and p.id in ["ice", "ice_lean", "u_shard", "u_crystal"]:  # 冰一定從中間往外竄
 			continue
 		var far := clampf(p.at.length() / maxf(1.0, b.r), 0.0, 1.0)
 		match beat:
@@ -434,9 +469,14 @@ static func vary(b: Object, out: Array) -> void:
 const CROWD := 14  # 場上超過這麼多圈: 疊在一起看不清小東西, 只留招牌和一部分小零件, 才不會頓
 static func finish(b: Object, out: Array) -> float:
 	vary(b, out)
+	if b.tag == "砲塔" and b.dir != 0.0 or b.tag == "隕石":  # 飛過來的方向: 石塊和塵土多半往前噴
+		var push := Vector2.from_angle(b.dir) if b.tag == "砲塔" else Vector2(0.35, 0.94)
+		for p: Prop in out:
+			if p.vel != Vector2.ZERO:
+				p.vel += push * randf_range(20, 90)
 	if b.busy > CROWD:
 		var keep := 0.6 if b.busy < CROWD * 2 else 0.4
-		out = out.filter(func(p: Prop) -> bool: return out.size() < 9 or p.run > 0.0 or p.at.length() > b.r * 0.72 or randf() < keep or (p.id.begins_with("u_") and p.id != "u_crystal"))
+		out = out.filter(func(p: Prop) -> bool: return out.size() < 9 or p.run > 0.0 or p.at.length() > b.r * 0.72 or randf() < keep or (p.id.begins_with("u_") and not p.id in ["u_crystal", "u_shard"]))
 	out.sort_custom(func(x: Prop, y: Prop) -> bool: return x.at.y < y.at.y)  # 下面的蓋住上面的
 	b.props = out
 	var end := 0.0

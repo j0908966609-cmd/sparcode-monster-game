@@ -43,8 +43,8 @@ static func fill(b: Object, out: Array) -> bool:
 	var r: float = b.r
 	var heat := Art.uneven()
 	match b.tag:
-		"火環":  # 烈焰環: 紫火的魔法陣, 火柱一根根衝出來
-			Art.circle(out, "flame_violet", r - 4.0, 11.0, 0.16, heat)
+		"火環":  # 烈焰環: 一整片紫火燒出去, 火柱一根根衝出來
+			Art.blaze(out, "flame_violet", r, heat, 1.7)
 			for i in roundi(r / 4.0):
 				var p := Art.prop("flame_violet", Vector2.from_angle(randf() * TAU), 0.0, randi() % 3)
 				p.run = r * randf_range(0.86, 0.98)
@@ -52,14 +52,14 @@ static func fill(b: Object, out: Array) -> bool:
 			around(out, "u_pillar", 6, r * 0.55, r * 0.82, 0.04, 0.42)
 			for p: Object in out.filter(func(q: Object) -> bool: return q.id == "u_pillar"):  # 柱腳包一圈火
 				for i in 7:
-					var low := Art.prop("flame_violet", p.at + Vector2(lerpf(-24, 24, i / 6.0), 3.0 + 5.0 * sin(PI * i / 6.0)), p.delay + randf() * 0.1, 1 + randi() % 3)
+					var low := Art.prop("flame_violet", p.at + Vector2(lerpf(-24, 24, i / 6.0), 3.0 + 5.0 * sin(PI * i / 6.0)), maxf(0.0, p.delay - 0.05 + randf() * 0.05), 1 + randi() % 3)  # 比柱子早一點, 才不會看到平的柱底
 					low.loops = randf_range(1.0, 1.5)
 					out.append(low)
 			Art.scatter(out, "lick_violet", 18, r * 0.95, 0.1, 0.8)
 			Art.scatter(out, "star", 14, r, 0.1, 0.8, -1, Color("e0bcff"))
-		"寒霜":  # 冰封: 一整圈比人高的水晶, 停一下再全部碎掉
-			Art.circle(out, "u_crystal", r * 0.86, 62.0, 0.03, heat, Color.WHITE, 20.0)
-			Art.circle(out, "ice", r * 0.97, 24.0, 0.12, heat, Color.WHITE, 10.0)
+		"寒霜":  # 冰封: 冰從腳下往四面八方一路竄出去, 最外面是比人高的水晶, 停一下再全部碎掉
+			Art.rays(out, r, 9, true)
+			Art.circle(out, "ice", r * 0.97, 40.0, 0.2, heat, Color.WHITE, 30.0)
 			Art.rush(out, "puff", r, 16.0, Color(Art.FROST, 0.8))
 			around(out, "u_flake", 3, r * 0.3, r * 0.6, 0.0, 0.25)
 			Art.scatter(out, "puff", 16, r, 0.0, 0.3, -1, Color(Art.FROST, 0.6))
@@ -149,7 +149,8 @@ static func sigil(g: CanvasItem, id: String, v: int, at: Vector2, age: float, al
 
 
 # 哪一招的地上有魔法陣: [哪一種, 刻得多快, 多濃]。畫在怪、人、戰車的腳下 (fx.gd 的 zones)
-const MARKS := {"火環": ["s_fire", 1.0, 0.9], "寒霜": ["s_frost", 1.4, 0.85], "聖光": ["s_holy", 1.0, 0.9], "羅盤": ["s_bolt", 1.6, 1.0]}
+# 只剩聖光: 火、冰、毒、風、石頭就用它們自己, 不要都是法術圈 (沙子軒 12/27)
+const MARKS := {"聖光": ["s_holy", 1.0, 0.9]}
 static func mark(g: CanvasItem, b: Object, alpha := 1.0) -> void:
 	if b.big and b.age >= 0.0 and MARKS.has(b.tag):
 		var m: Array = MARKS[b.tag]
@@ -198,5 +199,6 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 				fx.arc(g, at, rr, a + long * 2.0, a + long * 2.6, tone, 2.0, 1.0, 2.0)
 		"聖光":
 			fx.haze(g, at, r * wave, Color(1.0, 0.92, 0.5, 0.12 * stay), int(b.seed * 9.0))
-	fx.ring(g, at, r, Color(deep.lightened(0.2), 0.5 * clampf(1.6 - b.age * 2.4, 0.0, 1.0)), 2.0, 1.0, 2.0)  # 打得到多遠: 看清楚就淡掉
+	if b.tag == "聖光":
+		fx.ring(g, at, r, Color(deep.lightened(0.2), 0.5 * clampf(1.6 - b.age * 2.4, 0.0, 1.0)), 2.0, 1.0, 2.0)  # 打得到多遠: 看清楚就淡掉
 	return true

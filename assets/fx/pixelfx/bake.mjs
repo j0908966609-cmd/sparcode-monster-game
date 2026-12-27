@@ -121,8 +121,8 @@ const blast = (H) => (R, v) => {
 };
 
 // 從地上刺出來的一叢 (冰 / 石頭): 高矮、歪的方向、幾根都不同; 刺出來、停一下、碎掉
-const spikes = (K, soft) => (R, v) => {
-  const big = [R.range(24, 31), R.range(15, 21), R.range(9, 13), R.range(5, 8)][v % 4] * (soft ? 0.68 : 1), n = big > 14 ? R.int(2, 4) : R.int(1, 3), lean = R.range(-0.35, 0.35);
+const spikes = (K, soft, tilt) => (R, v) => {
+  const big = [R.range(24, 31), R.range(15, 21), R.range(9, 13), R.range(5, 8)][v % 4] * (soft ? 0.68 : 1), n = big > 14 ? R.int(2, 4) : R.int(1, 3), lean = tilt ? R.range(0.55, 0.95) : R.range(-0.35, 0.35);
   const bl = Array.from({ length: n }, (_, i) => ({ x: i === 0 ? 0 : R.sign() * R.range(3, 7), h: big * (i === 0 ? 1 : R.range(0.3, 0.7)), w: soft ? clamp(big * R.range(0.5, 0.8), 4, 15) : clamp(big * R.range(0.24, 0.36), 2.6, 9), l: lean + R.range(-0.25, 0.25), at: i * 0.03, jag: R.chance(0.6) ? R.range(0.3, 0.7) : -1 })).sort((a, b) => a.h - b.h);
   const bits = Array.from({ length: Math.round(big / 2.5) }, () => ({ h: R.next(), vx: R.range(-45, 45), vy: -R.range(10, 70), s: R.range(1, 2.6) }));
   return (p, t, D) => {
@@ -207,10 +207,11 @@ const STORM = ramp(["#101826", "#1a2738", "#27394d", "#395066", "#527083", "#789
 PIECES.u_cloud = [184, 84, 92, 42, 1, 16, 15, (R, v) => { const seed = R.int(0, 9999), flash = [[0.16, -40, -4], [0.5, 34, 6], [0.72, -8, 12]];
   return (p, t, D) => { const den = (x, y) => { const X = x / 84, Y = y / 33, d = Math.hypot(X, Y), a = Math.atan2(Y, X), w = a - t * 3.4 + 3.2 * Math.log(d + 0.14), q = 1.5 + d * 2.2; return 0.62 - Math.abs(d - 0.58) * 1.75 + 0.85 * C.fbm(Math.cos(w) * q + 7, Math.sin(w) * q, seed, 5) + 0.12 * Math.cos(w * 3); };
     p.shade(-90, -40, 90, 40, (x, y, o) => { const m = den(x, y); if (m < 0.16) return; const lit = (den(x + 2.2, y + 2.8) - m) * 1.5; let k = 2.2 - y / 22 + lit * 5 + m * 1.3 + grain(x, y) * 0.8; for (const [at, fx, fy] of flash) { const u = t / D - at; if (u > 0 && u < 0.12) k += 5 * (1 - u / 0.12) * Math.exp(-(((x - fx) / 24) ** 2 + ((y - fy) / 13) ** 2)); } o.c = STORM[clamp(Math.round(k), 0, 7)]; o.a = clamp((m - 0.16) * 5 + grain(x, y) * 0.4 + 0.1, 0, 0.94); }); }; }, 0];
+PIECES.ice_lean = [64, 42, 18, 36, 12, 14, 20, spikes(ICE, false, true), 0.3];  // 往右斜的冰刺
 PIECES.lick_violet = [16, 18, 8, 12, 8, 7, 20, lick(VIOLETH), 0.4];
 
 // 最終形態的招牌畫面: pixelfx 整套的特效換色, 只取最精彩的那一段。名字: [哪個特效, 從第幾秒, 到第幾秒, 幾格, 一秒幾格, 選項, 幾種]
-const big = (K, w) => (R, v) => { const n = R.int(4, 6), bl = Array.from({ length: n }, (_, i) => ({ x: i ? (i % 2 ? 1 : -1) * R.range(5, 14) : 0, h: i ? R.range(26, 50) : R.range(62, 76), w: i ? R.range(9, 13) : R.range(15, 19), l: i ? (i % 2 ? 1 : -1) * R.range(0.12, 0.42) : R.range(-0.08, 0.08), at: i * 0.025, jag: R.range(0.35, 0.7) })).sort((a, b) => a.h < b.h ? 1 : -1);
+const big = (K, tilt = 0) => (R, v) => { const n = R.int(4, 6), bl = Array.from({ length: n }, (_, i) => ({ x: i ? (i % 2 ? 1 : -1) * R.range(5, 14) : 0, h: i ? R.range(26, 50) : R.range(62, 76), w: i ? R.range(9, 13) : R.range(15, 19), l: tilt + (i ? (i % 2 ? 1 : -1) * R.range(0.12, 0.42) : R.range(-0.08, 0.08)), at: i * 0.025, jag: R.range(0.35, 0.7) })).sort((a, b) => a.h < b.h ? 1 : -1);
   const bits = Array.from({ length: 46 }, () => ({ h: R.next(), x: R.range(-9, 9), vx: R.range(-90, 90), vy: -R.range(20, 110), s: R.range(1, 3.4) }));
   const heap = Array.from({ length: 22 }, () => ({ x: R.range(-20, 20), y: R.range(-3, 5), s: R.range(1.4, 4.2), k: R.int(3, 6) })).sort((a, b) => a.y - b.y);  // 底下頂起來的碎冰和霜
   const foot = (p, k) => { p.shade(-26, -5, 26, 9, (x, y, o) => { const d = Math.hypot(x / 25, (y - 1.5) / 6.5) + C.fbm(x * 0.2, y * 0.2, 5, 3) * 0.45; if (d > k) return; o.c = K[7]; o.a = clamp((k - d) * 1.6, 0, 0.6); }); for (const q of heap) { const s = q.s * k, x = q.x * (0.6 + 0.4 * k); p.poly([[x - s, q.y], [x - s * 0.3, q.y - s * 1.5], [x + s * 0.5, q.y - s * 1.1], [x + s, q.y]], K[q.k]); p.line(x - s, q.y, x - s * 0.3, q.y - s * 1.5, K[7]); p.line(x - s, q.y + 0.5, x + s, q.y + 0.5, K[0]); } };
@@ -248,7 +249,7 @@ const nuke = (R, v) => { const seed = R.int(0, 9999), H = FIRE, SM = ramp(["#2a2
 const mods = {}; for (const u of Object.values(ULT)) mods[u[0]] ??= await load(`src/fx/${u[0]}.js`);
 // 有手、羽毛、水花這種一筆一筆描邊的: 畫細一倍筆畫就變成一條條細線, 不像像素。用原本的密度烤, 遊戲裡放大兩倍 (一點 = 2, 跟角色一樣)
 const COARSE = ["u_wings", "u_geyser", "u_spring", "u_blood", "u_moon", "u_plasma", "u_clap", "u_clap_gold", "u_flake", "u_crit", "u_crit_ice", "u_skull"];
-const shot = (u, v, K = 2) => { globalThis.PEN = K; globalThis.BARE = v > 1; const m = mods[u[0]], fx = C.createFx(m, { x: 0, y: 0, ...u[5], seed: (m.meta.options.seed ?? 1) + v * 7 }), [w, h] = m.meta.size.map((q) => q * K), o = (m.meta.origin ?? m.meta.size.map((q) => q / 2)).map((q) => q * K), out = []; let t = 0;
+const shot = (u, v, K = 2) => { globalThis.PEN = K; globalThis.BARE = true; const m = mods[u[0]], fx = C.createFx(m, { x: 0, y: 0, ...u[5], seed: (m.meta.options.seed ?? 1) + v * 7 }), [w, h] = m.meta.size.map((q) => q * K), o = (m.meta.origin ?? m.meta.size.map((q) => q / 2)).map((q) => q * K), out = []; let t = 0;
   for (let f = 0; f < u[3]; f++) { const want = u[1] + ((u[2] - u[1]) * f) / u[3]; while (t < want) { fx.update(1 / 60); t += 1 / 60; }
     const fr = C.createFrame(w, h, -o[0], -o[1]); fx.draw(fr); const px = C.composite(fr, new Uint8ClampedArray(w * h * 4), null);
     if (u[0].endsWith("geyser")) for (let y = o[1] - 1; y <= o[1] + 1; y++) for (let x = 0; x < w; x++) if (Math.abs(x - o[0]) > 7 * K) px.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 4);  // 水面那條橫線不要
@@ -359,8 +360,8 @@ const pops = (list, meta) => { let seed = 700; for (const [name, kind] of Object
       if (e < 0) continue; if (f > 3 && rough > 0.62 - f * 0.1) continue;
       const heat = e / (out * 0.5) * 4.2 + (kind === "ice" && g - i > 0.5 ? -0.9 : 0) + (kind === "rock" ? (-X - Y) / out * 0.8 : 0) - f * 0.55 + 1.5 + rough * 0.8; set(m, x, y, S[e < 1.1 ? (f > 2 ? 0 : 1) : clamp(Math.round(heat), 1, 5)], f > 4 && (x + y) & 1 ? 0.5 : 1); }
     trim(list, id, w, f, m.px, n, n, n >> 1, n >> 1); } } } };
-// ---- 毒池裡伸出來的手: 爛掉的綠皮、看得到骨頭, 頂開泥土伸上來、抓一抓、再沉下去。4 種: 高矮、往哪邊歪、指頭怎麼張 ----
-const hands = (list, meta) => { const S = ramp(["#0b1a0c", "#1c3a18", "#345c20", "#54862a", "#7fb23a", "#b4dc62"]), B = ramp(["#5a5a3a", "#9a9a68", "#d8dca8"]), D = ramp(["#1a1410", "#33261a", "#54402a", "#7a6040"]), w = 48, h = 64, ox = 24, oy = 54, fs = 22; meta.u_hands = [4, fs, 11];
+// ---- 毒池裡伸出來的手: 爛掉的綠皮、看得到骨頭, 頂開水面伸上來 (手腕邊一圈水波)、抓一抓、再沉下去。4 種: 高矮、往哪邊歪、指頭怎麼張 ----
+const hands = (list, meta) => { const S = ramp(["#0b1a0c", "#1c3a18", "#345c20", "#54862a", "#7fb23a", "#b4dc62"]), B = ramp(["#5a5a3a", "#9a9a68", "#d8dca8"]), D = ramp(["#0c4c24", "#2c7624", "#4e922a", "#c8f078"]), w = 48, h = 64, ox = 24, oy = 54, fs = 22; meta.u_hands = [4, fs, 11];
   for (let v = 0; v < 4; v++) { const R = new Rng(4100 + v * 37), tall = [38, 30, 34, 25][v], lean = [7, -9, -4, 10][v], fat = [4.6, 4.2, 5, 4.4][v], turn = v & 1 ? -1 : 1, clod = Array.from({ length: 13 }, () => [R.range(-11, 11), R.range(-2, 4), R.range(1.4, 3.2), R.int(1, 3)]).sort((a, b) => a[1] - b[1]);
     for (let f = 0; f < fs; f++) { const m = blank(w, h), t = f / fs, up = f < 6 ? ease.outCubic((f + 1) / 6) * (f === 5 ? 1.06 : 1) : f > 16 ? 1 - ((f - 16) / 5.6) ** 1.6 : 1, grip = f < 6 ? 0.1 : clamp(Math.sin((f - 6) / 11 * Math.PI * 2 - 0.8) * 0.5 + 0.5), sway = Math.sin(f * 0.62 + v) * 2.6, H = tall * up, bones = [];
       const wx = lean * up + sway, wy = -H, ex = lean * 0.1 - turn * 4 * up + sway * 0.3, ey = -H * 0.5, base = (H - tall) * -0.2;
@@ -370,7 +371,8 @@ const hands = (list, meta) => { const S = ramp(["#0b1a0c", "#1c3a18", "#345c20",
       const at = (X, Y) => { let best = null; for (const q of bones) { const dx = q[2] - q[0], dy = q[3] - q[1], k = clamp(((X - q[0]) * dx + (Y - q[1]) * dy) / (dx * dx + dy * dy)), px = X - q[0] - dx * k, py = Y - q[1] - dy * k, r = q[4] + (q[5] - q[4]) * k, d = Math.hypot(px, py); if (d < r) { const n = (px * -0.75 + py * -0.5) / r; if (!best || q[6] >= best.id) best = { id: q[6], n, e: r - d, k, px }; } } return best; };
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x + 0.5 - ox, Y = y + 0.5 - oy; if (Y > 3 - Math.abs(X) * 0.12) continue; const q = at(X, Y); if (!q) { if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(X + a, Y + b))) set(m, x, y, S[0], 1); continue; }
         const rot = C.fbm(X * 0.22 - lean, (Y + H) * 0.16, 40 + v, 3); let k = 2.6 + q.n * 1.9 + rot * 1.1; if (q.id === 0 && rot < -0.36 && q.e > 1.2) { set(m, x, y, B[q.n > 0.1 ? 2 : q.n > -0.3 ? 1 : 0], 1); continue; } if (q.id > 0 && q.e < 0.7 && q.n < 0) k = 1; if (q.id === 0 && Math.floor(Y + H) % 7 === 0 && q.n < 0.2) k -= 1; if (Y > -4) k -= 1; set(m, x, y, S[clamp(Math.round(k), 1, 5)], 1); }
-      const heave = clamp(up * 1.6); for (const [cx, cy, s, c] of clod) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const r = s * heave, d = Math.hypot(x, y * 1.3); if (d < r) set(m, Math.floor(cx * (0.6 + 0.4 * heave) + ox + x), Math.floor(cy + oy + y), D[d > r - 1 && y > 0 ? 0 : x + y < -0.5 ? Math.min(3, c + 1) : c], 1); }
+      const wide = 8 + clamp(up) * 4 + ((f >> 2) & 1);  // 水波: 前面亮、後面暗, 斷斷續續
+      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, front = Math.sin(a) > 0; if ((i * 7 + v * 5 + (f >> 2) * 3) % 10 < (front ? 2 : 5)) continue; set(m, Math.floor(ox + Math.cos(a) * wide), Math.floor(oy + 2 + Math.sin(a) * wide * 0.34), D[front ? 3 : 0], 1); }
       if (f < 7) for (let i = 0; i < 9; i++) { const a = -Math.PI * (0.15 + 0.7 * ((i * 0.618 + v * 0.3) % 1)), l = 5 + f * (2 + (i % 3)); const X = Math.cos(a) * l, Y = Math.sin(a) * l + f * f * 0.5; if (Y < 5) { set(m, Math.floor(ox + X), Math.floor(oy + Y), D[2 + (i & 1)], 1); if (i % 3 === 0) set(m, Math.floor(ox + X) + 1, Math.floor(oy + Y), D[1], 1); } }
       if (f > 6 && f < 17 && f % 3 !== 0) { const y = wy + 8 + (f % 3) * 5; set(m, Math.floor(ox + wx * 0.8), Math.floor(oy + y), S[5], 1); set(m, Math.floor(ox + wx * 0.8), Math.floor(oy + y) + 1, S[4], 1); }
       trim(list, "u_hands", v, f, m.px, w, h, ox, oy); } } };
@@ -404,7 +406,8 @@ const small = [], smallMeta = {}, large = [], largeMeta = {}, thick = [], thickM
   { const w = 512, h = 72, m = blank(w, h);  // 刀光攤平的樣子: 左邊刀頭、右邊刀尾, 上緣是刀刃; 遊戲裡沿著弧貼上去
     for (let x = 0; x < w; x++) { const u = x / w, wide = h * Math.min(1, Math.pow(u * 9 + 0.03, 0.55)) * Math.pow(1 - u, 0.75); for (let y = 0; y < h; y++) { const q = y / Math.max(1, wide), g = grain(x / 2, y / 2), line = C.fbm(x * 0.012, y * 0.32, 4, 3), torn = C.fbm(x * 0.035, y * 0.12, 11, 3); if (y > 1 && q > 1 + torn * 0.5) continue; if (y > 1 && u > 0.35 && line + torn * 0.4 < (u - 0.62) * 1.1 - (1 - q) * 0.25) continue;
       const k = y < 2.5 * (1 - u) + 0.6 ? 7 : 6.4 - q * 4.6 - u * 1.6 + line * 2.4 + g * 0.8; set(m, x, y, BLOOD[clamp(Math.round(k), 1, 7)], clamp((1 - u) * 1.7) * clamp(1.25 - q * 0.6)); } } trim(small, "slash", 0, 0, m.px, w, h, 0, 0); smallMeta.slash = [1, 1, 1]; }
-  const crystal = [64, 88, 32, 82, 4, 17, 20, big(ICE), 0.3]; smallMeta.u_crystal = crystal.slice(4, 7); cook("u_crystal", crystal, 99, (v, f, px) => trim(small, "u_crystal", v, f, fewer(px, 24), 64 * K, 88 * K, 32 * K, 82 * K));
+  const crystal = [64, 88, 32, 82, 4, 17, 20, big(ICE), 0.3]; smallMeta.u_crystal = crystal.slice(4, 7); { const shard = [112, 88, 30, 80, 4, 17, 20, big(ICE, 0.62), 0.3]; smallMeta.u_shard = shard.slice(4, 7); cook("u_shard", shard, 98, (v, f, px) => trim(small, "u_shard", v, f, fewer(px, 24), 112 * K, 88 * K, 30 * K, 80 * K)); }  // 往右斜著刺出去的 (左邊的在遊戲裡翻過來)
+  cook("u_crystal", crystal, 99, (v, f, px) => trim(small, "u_crystal", v, f, fewer(px, 24), 64 * K, 88 * K, 32 * K, 82 * K));
   for (const [name, u] of Object.entries(ULT)) { const [list, meta] = COARSE.includes(name) ? [thick, thickMeta] : [large, largeMeta]; meta[name] = [u[6], u[3], u[4]]; for (let v = 0; v < u[6]; v++) { const { w, h, o, out } = shot(u, v, COARSE.includes(name) ? 1 : 2); out.forEach((px, f) => trim(list, name, v, f, px, w, h, Math.round(o[0]), Math.round(o[1]))); } }
   const cloud = [240, 170, 120, 146, 1, 17, 18, nuke, 0.35]; largeMeta.u_nuke = cloud.slice(4, 7); cook("u_nuke", cloud, 77, (v, f, px) => trim(large, "u_nuke", v, f, fewer(px, 40), 240 * K, 170 * K, 120 * K, 146 * K));
   pack("atlas.png", 0, small, smallMeta); pack("ultimate.png", 1, large, largeMeta);

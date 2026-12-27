@@ -12,7 +12,10 @@ const UI := preload("res://view/ui.gd")
 const Draw := preload("res://view/draw.gd")
 const Alive := preload("res://view/alive.gd")
 const Units := preload("res://view/units.gd")
+const Enemies := preload("res://logic/enemies.gd")
 const Sprites := preload("res://view/sprites.gd")
+const Wade := preload("res://view/wade.gd")
+const Cast := preload("res://view/cast.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Charge := preload("res://view/fx_charge.gd")  # 法術放出來之前的集氣
 const Floor := preload("res://view/fx_ground.gd")  # 地上的裂縫
@@ -53,7 +56,14 @@ const MIX := {
 	"連鎖閃電": Color("4f9cff"), "毒池": Color("8ee03a"), "寒霜": Color("7fe0ff"), "迴旋鏢": Color("d0a0ff"), "血鐮": Color("ff3a5a"),
 	"隕石": Color("ff9a4a"), "聖光": Color("fff3a0"), "十字弩": Color("ffc24a"), "震地錘": Color("d0a070"), "旋風": Color("8af0c8"),
 }
-const POOLS := {55: preload("res://assets/fx/pool_55.png"), 68: preload("res://assets/fx/pool_68.png"), 84: preload("res://assets/fx/pool_84.png"), 100: preload("res://assets/fx/pool_100.png"), 160: preload("res://assets/fx/pool_160.png")}  # 毒池, 半徑 -> 圖
+const POOLS := {55: preload("res://assets/fx/pool_55.png"), 68: preload("res://assets/fx/pool_68.png"), 84: preload("res://assets/fx/pool_84.png"), 92: preload("res://assets/fx/pool_92.png"), 100: preload("res://assets/fx/pool_100.png"), 160: preload("res://assets/fx/pool_160.png")}  # 毒池 (assets/fx/make_ponds.py), 半徑 -> 圖: 橫的 POND_GROW 格漫開 + 水面輪流閃, 直的 POND_KINDS 種長相
+const POND_KINDS := 3
+const POND_GROW := 4
+const POND_LOOP := 6
+const LOB := 0.26  # 砲塔的炸彈飛多久, 落地才炸
+const HASTY := ["爆囊蟲", "分裂者"]  # 死的時候馬上有別的東西跑出來: 不等炸彈落地
+var late: Array = []  # 炸彈還沒落地, 先壓著的 [還剩幾秒, 打到誰 (sim.hits 的一筆) 或死了誰 (sim.deaths 的一筆)]
+var doomed: Array = []  # 被還在飛的炸彈打死的怪: 落地前照樣畫著 [還剩幾秒, 替身]
 
 
 class Shot:
@@ -189,9 +199,13 @@ func clear(sim: Sim) -> void:
 	flying.clear()
 	bolts.clear()
 	rings.clear()
+	late.clear()
+	doomed.clear()
 	loose.clear()
 	marks.clear()
 	charges.clear()
+	Cast.clear()
+	pond_at.clear()
 	jolt = 0.0
 	nums.clear()
 	num_at.clear()
@@ -225,6 +239,37 @@ static func standing(sim: Sim) -> Array[Vector2]:
 	return out
 
 
+# 這一幀有砲塔的炸彈正要丟到這裡: 扣血照舊當下算, 數字、閃白、碎塊等落地才出現 (沙子軒 12/27)
+static func bombed(sim: Sim, at: Vector2) -> bool:
+	for b in sim.bursts:
+		if b.size() > 4 and str(b[4]).begins_with("砲塔") and at.distance_to(b[0]) < b[1]:
+			return true
+	return false
+
+
+# 怪現在該不該閃白: 炸彈還在飛就先不閃, 落地那一下才閃
+func flash_of(e: Sim.Enemy) -> float:
+	var got := e.flash
+	for b in rings:
+		if b.tag == "砲塔" and b.age < 0.1 and b.pos.distance_squared_to(e.pos) < b.r * b.r:
+			got = 0.1 - b.age if b.age >= 0.0 else 0.0
+	return got
+
+
+func settle(delta: float) -> void:
+	for l: Array in late:
+		l[0] -= delta
+		if l[0] <= 0.0:
+			if l[1][1] is String:
+				die(l[1][0], l[1][1], l[1][2], late.size() > 6, l[1][3])
+			else:
+				add_num(l[1][0], l[1][1])
+	late = late.filter(func(l: Array) -> bool: return l[0] > 0.0)
+	for d: Array in doomed:
+		d[0] -= delta
+	doomed = doomed.filter(func(d: Array) -> bool: return d[0] > 0.0)
+
+
 func take(g: Game) -> void:
 	var sim := g.sim
 	heroes_at = standing(sim)
@@ -234,6 +279,9 @@ func take(g: Game) -> void:
 		add_ring(b[0], b[1], b[2] if b.size() > 2 else Color(1.0, 0.6, 0.2), b[3] if b.size() > 3 else 0.25, b[4] if b.size() > 4 else "", b[5] if b.size() > 5 else 0.0)
 	var count := 0
 	for h in sim.hits:
+		if bombed(sim, h[0]):
+			late.append([LOB, h])
+			continue
 		if count < NUMS_PER_FRAME:
 			add_num(h[0], h[1])
 			if count < 2:  # 打中的地方閃一個小十字
@@ -245,6 +293,17 @@ func take(g: Game) -> void:
 		count += 1
 	var crowd := sim.deaths.size() > 2 or bit_alive > 60
 	for d in sim.deaths:
+		if bombed(sim, d[0]) and not d[1] in HASTY and not Enemies.is_boss(d[1]):
+			late.append([LOB, d])
+			var body := Sim.Enemy.new()
+			body.pos = d[0]
+			body.kind = d[1]
+			body.elite = d[2]
+			body.hp = 1.0
+			body.max_hp = 1.0
+			body.set_meta(Units.BORN, 0.0)
+			doomed.append([LOB, body])
+			continue
 		die(d[0], d[1], d[2], crowd, d[3])
 	for e in sim.got:  # [什麼, 發生在哪位玩家身上]: 多人時不一定是 1P
 		var at: Vector2 = e[1]
@@ -343,14 +402,15 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 	var dist := from.distance_to(to)
 	if MUZZLE.has(s.tag) and not (host != null and host.settings.calm):  # 塔開火: 塔口往目標噴兩三點火光, 才看得出是哪座塔在打
 		var dir := from.direction_to(to)
-		for i in 3:
-			emit(GLINT, from + dir * 10.0, (dir.rotated(randf_range(-0.6, 0.6)) * randf_range(60, 140)), randf_range(0.12, 0.2), 5.0, MUZZLE[s.tag])
-		spill("zap" if s.tag == "雷塔" else "hit_ice" if s.tag == "冰霜塔" else "hit", from + dir * 12.0, 1 if s.tag == "砲塔" else 2 + randi() % 2)
-		if s.big:  # 滿級的塔: 塔口炸開一團
-			spill("blast" if s.tag == "砲塔" else "zap_gold" if s.tag == "雷塔" else "hit_ice" if s.tag == "冰霜塔" else "hit", from + dir * 14.0, 0)
-		if s.tag == "砲塔":
+		if s.tag == "砲塔":  # 丟的是炸彈: 塔口只冒一小股煙, 落地才炸 (沙子軒 12/27)
+			for i in 2:
+				spill("puff", from + dir * randf_range(6, 14), 2 + randi() % 2, Color(0.8, 0.78, 0.76, 0.6), dir * randf_range(10, 40) + Vector2(0, -16))
+		else:
 			for i in 3:
-				spill("puff", from + dir * randf_range(6, 18), 1 + randi() % 3, Color(0.8, 0.78, 0.76, 0.7), dir * randf_range(10, 50))
+				emit(GLINT, from + dir * 10.0, (dir.rotated(randf_range(-0.6, 0.6)) * randf_range(60, 140)), randf_range(0.12, 0.2), 5.0, MUZZLE[s.tag])
+			spill("zap" if s.tag == "雷塔" else "hit_ice" if s.tag == "冰霜塔" else "hit", from + dir * 12.0, 2 + randi() % 2)
+			if s.big:  # 滿級的塔: 塔口炸開一團
+				spill("zap_gold" if s.tag == "雷塔" else "hit_ice" if s.tag == "冰霜塔" else "hit", from + dir * 14.0, 0)
 	match s.tag:
 		"飛刀":
 			s.life = clampf(dist / 1700.0, 0.07, 0.16)
@@ -375,7 +435,7 @@ func add_shot(from: Vector2, to: Vector2, tag: String) -> void:
 		"隕石":
 			s.life = 0.14
 		"砲塔":
-			s.life = 0.16
+			s.life = LOB
 		"毒霧塔":
 			s.life = 0.24
 		"攻城蟲":
@@ -447,10 +507,12 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 			b.age = -0.14
 			b.life = 0.5
 		"砲塔":
-			b.age = -0.16
+			b.age = -LOB
+			if not flying.is_empty() and flying[-1].tag == "砲塔":  # 從哪邊飛來的, 碎石就往另一邊噴
+				b.dir = flying[-1].from.direction_to(pos).angle()
 			b.life = 0.4
 		"冰碎":  # D-053 提議中: 和砲彈同時落地, 冰屑在 boom() 裡噴
-			b.age = -0.16
+			b.age = -LOB
 			b.life = 0.1
 		"熄火":  # D-057 提議中: 塔的火撲滅了, 一小股灰煙往上飄 (方的像素, 不是圓的煙)
 			for i in 9:
@@ -521,6 +583,7 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 
 
 # 大招的招牌每一輪至少出現一次 (只靠機率的話有時整輪都沒有)
+var pond_at := {}  # 毒池的位置 -> 什麼時候開始的 (漫開用)
 var showed := {}  # 哪一招 -> 上次出現招牌的時間
 func sure(tag: String) -> bool:
 	if clock - showed.get(tag, -9.0) < 0.3:
@@ -656,6 +719,7 @@ func age(delta: float, g: Game) -> void:
 	jolt = maxf(0.0, jolt - 30.0 * delta)
 	jolt_cd -= delta
 	clock += delta
+	settle(delta)
 	gem_cd -= delta
 	orb_cd -= delta
 	bite_cd -= delta
@@ -718,6 +782,7 @@ func age(delta: float, g: Game) -> void:
 	Floor.tick(self, delta)
 	if Sprites.on:
 		Charge.tick(self, sim, delta)
+		Cast.tick(sim, delta)
 	if bit_alive > 0:
 		var alive := 0
 		for i in MAX_BITS:
@@ -777,6 +842,36 @@ func dust(sim: Sim, deep := false) -> void:
 		emit(SMOKE, p + Vector2(randf_range(-10, -2), randf_range(-3, 3)), Vector2(randf_range(-40, -18), randf_range(-16, -4)), randf_range(0.5, 0.75), randf_range(3.5, 5.5), DUST)
 
 
+# 冰霜塔打中: 冰順著射來的方向, 往敵人後面一根接一根竄出去, 越後面散得越開 (沙子軒 12/27)
+func frost_run(s: Shot) -> void:
+	if not Sprites.on:
+		return
+	var dir := s.from.direction_to(s.to)
+	if dir == Vector2.ZERO:
+		dir = Vector2.RIGHT
+	var n := 9 if s.big else 5
+	var all: Array = []
+	for i in n:
+		var far := 6.0 + i * (13.0 if s.big else 12.0)
+		var wide := (3.0 + i * 2.6) * (1.3 if s.big else 1.0)
+		for k in (1 if i == 0 else 2 if s.big or i % 2 else 1):
+			var side := randf_range(-1.0, 1.0) if k == 0 else -signf(all[-1][0].dot(dir.orthogonal())) * randf_range(0.4, 1.0)
+			all.append([dir * far + dir.orthogonal() * side * wide, i])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)  # 前面的蓋住後面的
+	for a: Array in all:
+		var i: int = a[1]
+		var side_view := absf(dir.x) > 0.38  # 幾乎直直往上或往下射: 斜的看不出方向, 用直的
+		var id := "ice_lean" if side_view else "ice"
+		var size := clampi(1 - i / 3 + randi() % 2, 0, 2)
+		if s.big and i % 3 == 1:  # 永凍塔: 中間夾幾根比怪還高的
+			id = "u_shard" if side_view else "u_crystal"
+			size = -1
+		spill(id, s.to + a[0] + Vector2(0, 8), size, Color.WHITE, Vector2.ZERO, i * 0.028)
+		loose[-1][0].flip = dir.x < 0.0
+		if i % 2:
+			spill("puff", s.to + a[0], 2 + randi() % 2, Color(Art.FROST, 0.6), dir * 30.0, i * 0.028)
+
+
 # 飛的東西到了: 冰碎開、毒液濺開、石頭砸在巨獸身上
 func land(s: Shot) -> void:
 	if s.mix.a > 0.0:  # 合體: 飛到底爆一小撮另一把的顏色
@@ -791,17 +886,17 @@ func land(s: Shot) -> void:
 				spill("u_crit_ice" if s.tag == "飛刀" else "u_crit", s.to + Vector2(0, 46), -1, Color.WHITE, Vector2.ZERO, randf() * 0.07)
 			else:
 				spill("hit_ice" if s.big else "hit", s.to, 0 if s.big or s.full else 1 + randi() % 2)
+				for i in 3:  # 打穿過去: 火花往箭飛的方向噴
+					emit(GLINT, s.to, s.from.direction_to(s.to).rotated(randf_range(-0.45, 0.45)) * randf_range(90, 210), randf_range(0.14, 0.24), 4.0, ICE if s.big and s.tag == "飛刀" else EMBER)
 				if s.big:  # 沒爆大的那幾把: 濺起冰屑
 					spill("ice", s.to + Vector2(0, 8), 3 + randi() % 4)
 					for i in 4:
 						emit(GLINT, s.to, Vector2.from_angle(randf() * TAU) * randf_range(50, 130), 0.3, 6.0, Color.WHITE if i % 2 == 0 else ICE)
 		"冰霜塔":
 			spill("hit_ice", s.to, 0)
-			if s.big:  # 永凍塔: 腳下刺出一叢比怪還高的水晶
-				spill("u_crystal", s.to + Vector2(0, 14))
+			if s.big:
 				Floor.plant(self, "冰霜塔", true, s.to, 34.0)
-			for i in (4 if s.big else 2):
-				spill("ice", s.to + Vector2.from_angle(randf() * TAU) * randf_range(6, 22), 2 + randi() % 2, Color.WHITE, Vector2.ZERO, randf() * 0.08)
+			frost_run(s)
 			spill("puff", s.to, 1, Color(Art.FROST, 0.7))
 			for i in (6 if s.big else 4):
 				emit(GLINT, s.to, Vector2.from_angle(randf() * TAU) * randf_range(40, 110), 0.3, 6.0, Color.WHITE if i % 2 == 0 else ICE)
@@ -1082,49 +1177,63 @@ static func ease_out(t: float) -> float:
 	return 1.0 - (1.0 - t) * (1.0 - t)
 
 
-# 毒池: 畫在怪的腳下 (view/draw.gd 在畫怪之前呼叫)。深綠的一灘、邊緣一圈亮綠、裡面冒泡
+# 毒池: 一窪真的池塘, 畫在怪的腳下 (view/draw.gd 在畫怪之前呼叫)。從中間漫開, 快沒了就縮回去; 裡面的怪和人下半身沉下去 (view/wade.gd)
 func zones(g: Game, now: float) -> void:
 	Floor.draw(self, g)
 	if Sprites.on:
 		for b in rings:
 			Art.Ult.mark(g, b)
+	Wade.ponds.clear()
+	var here := {}
+	var wet: Array = []  # 畫好的池子 [位置, 現在多大]
 	for z in g.sim.zones:
 		var at: Vector2 = z.pos
+		here[at] = true
+		if not pond_at.has(at):
+			pond_at[at] = clock
 		var r: float = z.r
+		var grow := mini(int((clock - pond_at[at]) * 16.0), int(z.t * 14.0))
+		var size: float = r * [0.34, 0.62, 0.85, 1.0][clampi(grow, 0, 3)]
+		Wade.add_pond(at, size, z.t)
 		if at.distance_to(g.camera.position) > 1100.0 / g.camera.zoom.x + r:
 			continue
-		var fade := minf(1.0, z.t)
-		var thick := 0.34 if r < 80.0 else 0.22  # 大片的毒池淡一點, 才看得到裡面的怪
-		var pic := Sprites.on
-		if pic:
-			var tex := crisp(POOLS[nearest(POOLS, r)])
-			g.draw_texture_rect(tex, Rect2((at / ART - tex.get_size() / 2.0).floor() * ART, tex.get_size() * ART), false, Color(1, 1, 1, (thick + 0.3) * fade))
-		else:
-			dot(g, at, r, Color(0.1, 0.32, 0.12, thick * fade))
-		for i in (0 if pic else 3):
-			var off := Vector2.from_angle(at.x + i * 2.1 + now * 0.4) * r * 0.35
-			dot(g, at + off, r * 0.45, Color(0.45, 0.9, 0.2, thick * 0.45 * fade))
-		ring(g, at, r, Color(0.65, 1.0, 0.3, 0.45 * fade), 2)
-		var mix := mix_of(z.get("look", ""))
-		if mix.a > 0.0:  # 合體: 毒池邊上慢慢轉的另一把顏色的弧
-			for i in 6:
-				var a := TAU * i / 6.0 + now * 0.5
-				arc(g, at, r - 6.0, a, a + 0.5, Color(mix, 0.7 * fade), 4.0)
-		if pic:
-			Art.pool(g, at, r, now, fade * (0.9 if r < 80.0 else 0.7))
-			var plague: bool = r >= 90.0 and "毒霧塔" in str(z.get("src", ""))
-			if plague or "毒池+" in str(z.get("look", "")):
-				Art.Ult.sigil(g, "s_plague" if r < 120.0 else "s_pool", int(rnd(at.x) * 9.0), at, 5.0 - z.t, 0.5 * fade)
-				Art.haunt(g, at, r, now, fade, "u_skull" if plague else "u_hands", 1 if plague else 3)
+		var fade := minf(1.0, z.t / 0.25)
+		if not Sprites.on:
+			dot(g, at, r, Color(0.1, 0.32, 0.12, 0.34 * fade))
+			ring(g, at, r, Color(0.65, 1.0, 0.3, 0.45 * fade), 2)
 			continue
-		for i in 2 + int(r / 45.0):
-			var phase := fposmod(now * (0.7 + 0.3 * rnd(i + at.y)) + rnd(i * 3.1 + at.x), 1.0)
-			var where := at + Vector2.from_angle(rnd(i + at.x) * TAU) * r * 0.8 * rnd(i * 1.7 + at.y)
-			if phase < 0.85:
-				ring(g, where + Vector2(0, -6.0 * phase), 2.0 + 4.0 * phase, Color(0.75, 1.0, 0.45, 0.5 * fade), 1.5)
-			else:  # 泡泡破掉
-				for side: float in [-1.0, 1.0]:
-					stroke(g, where + Vector2(side * 4, -8), where + Vector2(side * 8, -11), Color(0.75, 1.0, 0.45, 0.5 * fade), 1.5)
+		if wet.any(func(p: Array) -> bool: return at.distance_to(p[0]) + size <= p[1] + 4.0):  # 整個在另一窪裡面: 水面連成一片, 不要在水中央又冒出一圈岸
+			continue
+		wet.append([at, size])
+		var kind := int(rnd(at.x) * 9.0) % POND_KINDS
+		var col := grow if grow < POND_GROW else POND_GROW + (int(now * 5.0) + kind) % POND_LOOP
+		var tex: Texture2D = crisp(POOLS[nearest(POOLS, r)])
+		var part := tex.get_size() / Vector2(POND_GROW + POND_LOOP, POND_KINDS)
+		g.draw_texture_rect_region(tex, Rect2((at / ART - part / 2.0).floor() * ART, part * ART), Rect2(Vector2(col, kind) * part, part), Color(1, 1, 1, fade))
+		Art.pool(g, at, r * 0.86, now, fade * 0.9)
+		var mix := mix_of(z.get("look", ""))
+		if mix.a > 0.0:  # 合體: 水裡混著另一把顏色的泡泡
+			for i in 6:
+				var t := now * 1.3 + rnd(i + at.y)
+				var key := floorf(t) * 3.1 + i * 7.3
+				dot(g, at + Vector2.from_angle(rnd(key) * TAU) * r * 0.75 * sqrt(rnd(key + 0.6)) + Vector2(0, -5.0 * fposmod(t, 1.0)), 2.0 + 2.0 * rnd(key + 1.4), Color(mix, 0.85 * fade * (1.0 - fposmod(t, 1.0))))
+		var plague: bool = r >= 90.0 and "毒霧塔" in str(z.get("src", ""))
+		if grow >= POND_GROW and (plague or "毒池+" in str(z.get("look", ""))):  # 整池漫開了才伸出來
+			Art.haunt(g, at, r, now, fade, "u_skull" if plague else "u_hands", 1 if plague else 3)
+	if pond_at.size() > here.size():
+		for at: Vector2 in pond_at.keys():
+			if not here.has(at):
+				pond_at.erase(at)
+
+
+# 掉進毒池: 毒液往上濺一圈。big: 多大一隻
+func plop(at: Vector2, big: float) -> void:
+	if loose.size() > Art.MAX_LOOSE * 0.7:  # 一大群一起掉進去, 不用每隻都濺
+		return
+	for i in 3 + int(3.0 * big):
+		spill("bubble", at + Vector2(randf_range(-10, 10) * big, randf_range(-3, 3)), 1 + randi() % 3, Color.WHITE, Vector2(randf_range(-60, 60), randf_range(-90, -35)) * big)
+	for i in 5:
+		emit(SHARD, at, Vector2(randf_range(-90, 90), randf_range(-190, -90)) * lerpf(0.7, 1.0, big), randf_range(0.3, 0.5), randf_range(2, 4), VENOM if i % 2 else Color("d8ff8a"))
 
 
 func draw(g: Game, now: float) -> void:
@@ -1323,7 +1432,7 @@ func trail(g: CanvasItem, s: Shot, at: Vector2, dir: Vector2, t: float) -> void:
 			Art.tail(g, "flame_blue" if s.big else "flame", at, dir, 60.0, 4, s.seed, now, Color.WHITE, 12.0)
 			Art.tail(g, "lick_blue" if s.big else "lick", at, dir, 120.0, 14, s.seed, now, Color.WHITE, 26.0)
 		"砲塔":
-			var lift := Vector2(0, -sin(t * PI) * 36.0)
+			var lift := Vector2(0, -sin(t * PI) * 58.0)
 			Art.tail(g, "puff", at + lift, dir, 46.0, 4, s.seed, now, Color(0.75, 0.73, 0.72, 0.5))
 			if s.big:
 				Art.tail(g, "lick", at + lift, dir, 40.0, 6, s.seed, now, Color.WHITE, 10.0)
@@ -1469,13 +1578,12 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 				dot(g, at + dir * 2.0, size - 2.0, Color("5a3a2a") if not s.big else Color("e8f4ff"))
 			ring(g, s.to, 18.0, Color(hot, 0.5 * t), 2.0)  # 落點先亮一圈
 		"砲塔":
-			var lift := Vector2(0, -sin(t * PI) * 36.0)
-			dot(g, at + Vector2(0, 4), 5.0, Color(0, 0, 0, 0.25))
-			if s.big:
-				dot(g, at + lift - dir * 8.0, 6.0, Color(FIRE, 0.6))
+			var lift := Vector2(0, -sin(t * PI) * 58.0)
+			dot(g, at + Vector2(0, 6), 7.0 - 3.0 * sin(t * PI), Color(0, 0, 0, 0.32), 0.5)  # 地上的影子: 飛越高越小
 			if not sprite_shot(g, s.tag, at + lift, dir):
 				dot(g, at + lift, 8.0 if s.big else 6.0, Color("2e2f38"))
 				dot(g, at + lift + Vector2(-2, -2), 2.0, Color("8a8f9c"))
+			Art.put(g, "star", int(s.seed), int(s.age * 30.0) % 4, at + lift + Vector2(4, -8), Color("ffd45e"))  # 引信的火花
 		"毒霧塔":
 			var up := Vector2(0, -sin(t * PI) * 44.0)
 			dot(g, at + up - dir * 10.0, 3.0, Color(VENOM, 0.5))
@@ -1644,10 +1752,9 @@ func ground(g: CanvasItem, b: Ring, t: float, grow: float, fade: float) -> void:
 	var gone := 1.0 - quick
 	match b.tag:
 		"火環":
-			ring(g, at, Art.front(b.r, b.age), Color(FIRE.lerp(EMBER, gone), 0.25 + 0.55 * gone) * Color(1, 1, 1, minf(1.0, fade * 2.0)), 4.0 if b.age < Art.SPREAD else 2.0)
+			haze(g, at, Art.front(b.r, b.age), Color(0.16, 0.05, 0.02, 0.3 * fade), int(b.seed * 9.0))  # 只有火, 不畫圈: 燒過的地黑一點
 		"寒霜":
 			haze(g, at, b.r * wave, Color(0.8, 0.95, 1.0, 0.2 * fade), int(b.seed * 9.0))
-			ring(g, at, b.r * wave, Color(ICE, 0.7 * fade), 2.0)
 		"血鐮":
 			var s := clampf(b.age / 0.26, 0.0, 1.0)
 			if s < 1.0:
@@ -1659,11 +1766,8 @@ func ground(g: CanvasItem, b: Ring, t: float, grow: float, fade: float) -> void:
 				for i in 5:  # 刀光旁邊幾道長短不一的細線
 					var a := start + (tip - start) * rnd(b.seed + i)
 					arc(g, at, b.r * (0.62 + 0.33 * rnd(b.seed + i * 2.3)), maxf(start, a - 0.2 - 0.5 * rnd(b.seed + i * 3.7)), a, Color(Color("ff6a72"), 0.7 * dim), PX)
-		"隕石", "砲塔", "自爆蟲":
-			var hot: Color = Units.DANGER if b.tag == "自爆蟲" else (Color("9fd0ff") if b.tag == "隕石" and b.big else FIRE)
-			ring(g, at, b.r * (0.35 + 0.65 * wave), Color(hot, 0.7 * gone), 4.0)
-		"震地錘":
-			ring(g, at, b.r * (0.25 + 0.75 * wave), Color(Color("d8c49a"), 0.85 * gone), 4.0)
+		"自爆蟲":  # 怪的爆炸才留一圈: 要看得出炸到哪
+			ring(g, at, b.r * (0.35 + 0.65 * wave), Color(Units.DANGER, 0.7 * gone), 4.0)
 		"落雷":
 			ring(g, at, b.r * wave, Color(1, 1, 1, gone), 2.0)
 		"旋風":
@@ -1696,7 +1800,7 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 	var fade := 1.0 - t
 	var grow := ease_out(t)
 	var at := b.pos
-	if b.mix.a > 0.0:  # 合體: 六段另一把顏色的弧跟著往外轉
+	if b.mix.a > 0.0 and not Sprites.on:  # 合體: 六段另一把顏色的弧跟著往外轉 (有圖的時候 add_ring 噴的碎片就看得出來)
 		for i in 6:
 			var a := b.seed + TAU * i / 6.0 + t * 1.5
 			arc(g, at, b.r * (0.35 + 0.5 * grow), a, a + 0.55, Color(b.mix, 0.85 * fade), 6.0)
@@ -1846,7 +1950,7 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 			art(g, "v2_shot_heal", false, at + Vector2(0, -24.0 - 16.0 * grow), Vector2.ZERO, 0.0, Color(1, 1, 1, fade))  # 沙子軒 #246 的回血圖往上飄
 			dot(g, at + Vector2(0, -14), b.r * 0.5 * fade, Color(HEAL, 0.35 * fade))
 		"毒地":  # 毒霧塔打到的地上留一灘毒, 慢慢淡掉
-			if not art(g, "v2_shot_poison", false, at, Vector2.ZERO, 0.0, Color(1, 1, 1, fade)):
+			if not Sprites.on:  # 有圖的時候地上就是池塘
 				dot(g, at, 14.0, Color(VENOM, 0.4 * fade))
 		"治療者":
 			ring(g, at, b.r * (0.4 + 0.6 * grow), Color(b.color, 0.8 * fade), 3.0)
