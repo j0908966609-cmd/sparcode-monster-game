@@ -539,6 +539,8 @@ func _process(delta: float) -> void:
 		_stick_directions.clear()
 		return
 	_time += delta
+	for part: Control in [title, lore, bar]:  # 開著選單時收起來, 不要從選單後面透出來
+		part.visible = not _menu_visible()
 	if _menu_visible():
 		info.visible = false
 		upgrade_panel.visible = false

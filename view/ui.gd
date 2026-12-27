@@ -251,6 +251,9 @@ static func theme() -> Theme:
 		look.set_color("font_pressed_color", kind, BRIGHT)
 		look.set_color("font_hover_pressed_color", kind, BRIGHT)
 		look.set_color("font_disabled_color", kind, Color("6b6470"))
+	for state: Array in [["normal", LINE], ["pressed", LINE], ["hover", GOLD], ["hover_pressed", GOLD]]:  # 開關: 平的一條, 開或關看右邊的勾就好, 不用整條框起來
+		look.set_stylebox(state[0], "CheckButton", flat(Color("1b1624"), state[1], 10.0))
+	look.set_color("font_pressed_color", "CheckButton", INK)
 	for on in ["checked", "checked_disabled"]:
 		look.set_icon(on, "CheckButton", CHECK_ON)
 		look.set_icon("un" + on, "CheckButton", CHECK_OFF)
