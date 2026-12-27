@@ -211,7 +211,7 @@ static func lamps(g: Game) -> void:
 		if it[2] > 0.0:
 			g.stage.lamp(sim.beast + Vector2(it[0], 132.0), 100.0, 165.0, it[2], Color(1.0, 0.78, 0.5))
 		var sway := sin(g.stage.actor.pace * TAU * 2.0 + it[4]) * 8.0 if it.size() > 4 and g.stage.actor.pace >= 0.0 else 0.0
-		g.stage.flame(sim.beast + Vector2(it[0] + sway, it[1] + g.stage.actor.down * it[3]), 24.0, FLAME)
+		g.stage.flame(sim.beast + Vector2(it[0] + sway, it[1] + g.stage.actor.down * it[3]), it[5] if it.size() > 5 else 24.0, FLAME)
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0:  # 手上的提燈: 在身體前面一點, 自己的臉才照得到

@@ -46,7 +46,7 @@ class Model:
 
     pal = PAL
     nor = None
-    tag = None; over = ()  # tag: 哪些方塊只拿來算陰影、不畫 (原本的平台); over: Blender 拍的平台、燈籠, 一個是 (拍好的檔名, 放在哪 (x, y, z), 外框要不要壓在身體上)
+    tag = None; over = ()  # tag: 哪些方塊只拿來算陰影、不畫 (原本的平台); over: Blender 拍的平台、燈籠, 一個是 (拍好的檔名, 放在哪 (x, y, z), 外框要不要壓在身體上, 多亮)
     def shoot(s, smooth, edge):
         """從鏡頭看過去的一張圖: 顏色、法線、每個像素的深度 (y + z) 和是哪一種面。smooth: 圓滾滾的 (法線用算的); edge: 前後差這麼多就描線"""
         X, Y, Z = s.occ.shape
@@ -80,11 +80,11 @@ class Model:
             rgb[i, row, 3] = np.where(s.glow[i, j, k], 200 / 255, 1)
             nor[i, row] = n; kind[i, row] = t; ys[i, row] = j; zs[i, row] = k
         lay = np.zeros((X, H), bool)
-        for name, (dx, dy, dz), line in s.over:  # Blender 拍的: 每個像素看誰離鏡頭近
+        for name, (dx, dy, dz), line, dim in s.over:  # Blender 拍的: 每個像素看誰離鏡頭近
             import pix; shot_ = pix.load(f'{PHOTOS}/{name}.npz'); c, n, kd, y, z, d = pix.pixels(shot_); ax0, top = (int(v) for v in shot_['frame'])
             a, b = np.nonzero(~np.isnan(d) & (c[..., 3] > (.5 if line else .7))); i, r = a + ax0 + dx - s.x0, b + top + dz - dy + Y + 1 - s.z0
             q = np.round(d[a, b] + dy + dz - 1 - s.z0).astype(int); ok = (i >= 0) & (i < X) & (r >= 0) & (r < H); a, b, i, r, q = (v[ok] for v in (a, b, i, r, q)); ok = (q >= deep[i, r]) & ((c[a, b, 3] > .7) | (deep[i, r] >= 0)); a, b, i, r, q = (v[ok] for v in (a, b, i, r, q))
-            lay[i, r] = True; deep[i, r] = q; rgb[i, r] = c[a, b]; rgb[i, r, 3] = np.where(c[a, b, 3] < .7, 1, c[a, b, 3]); nor[i, r] = n[a, b]; kind[i, r] = kd[a, b]; ys[i, r] = np.round(y[a, b] + dy) - 1; zs[i, r] = np.round(z[a, b] + dz) - 1 - s.z0
+            lay[i, r] = True; deep[i, r] = q; rgb[i, r] = c[a, b] * [dim, dim, dim, 1]; rgb[i, r, 3] = np.where(c[a, b, 3] < .7, 1, c[a, b, 3]); nor[i, r] = n[a, b]; kind[i, r] = kd[a, b]; ys[i, r] = np.round(y[a, b] + dy) - 1; zs[i, r] = np.round(z[a, b] + dz) - 1 - s.z0
         far = deep.copy()
         for ax in (0, 1):  # 外框和裡面前後差很多的地方描一條深色
             for sg in (1, -1):

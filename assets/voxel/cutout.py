@@ -25,7 +25,7 @@ LEGS = {  # 外形, 關節 (大腿根、膝蓋、腳踝、腳)
 FEET = [('far_hind', 2, 0, -2, .5), ('far_mid', 0, 0, -2, .17), ('far_mid', 21, 0, -2, .83), ('hind', 0, 3, 13, 0.), ('mid', 0, 0, 13, .67), ('fore', 0, -5, 13, .33)]
 
 STRAP = [(90, 80), (99, 68), (108, 55), (116, 50)]  # 胸前的皮帶 (設計圖上有), 燈籠掛在上面
-LANTERNS = [(107, 56, 20, 0.), (122, 43, -9, 1.4)]  # 左右各一盞: 靠鏡頭這側、另一側 (從脖子前面露出來)。鉤子在哪, 擺動差多少; view/actor.gd 的 LANTERNS 是火的位置
+LANTERNS = [(107, 56, 20, 0., 1.), (117, 43, -12, 1.4, .72)]  # 左右各一盞: 靠鏡頭這側、另一側 (被胸口擋住一部分, 暗一點, 才看得出在後面)。鉤子在哪, 擺動差多少, 多亮; view/actor.gd 的 LANTERNS 是火的位置
 
 @lru_cache
 def art():
@@ -79,6 +79,6 @@ def stag(pose):
     if m.asleep: m.put(eye, hx('40362f')); m.put(eye & (np.abs(y - ey) < .6)[..., None], hx('201f2c'))
     else: m.shine(eye & ((X - ex) ** 2 / 4.4 + (y - ey) ** 2 / 1.9 < 1)[..., None], hx('d9763a')); m.shine(eye & ((np.abs(X - ex) < 1) & (np.abs(y - ey) < .8))[..., None], hx('ffe2a0'))
     hang = []
-    for lx, ly, lz, late in LANTERNS:
-        swing = round(2 + 2 * np.sin(m.ph * 2 + late)) if m.walk else 2; hang.append((f'lantern_{swing}', (lx, round(ly + nod * .4) - m.down, lz), True))
-    deck_steps(m, m.down, (9, 58, 12)); m.over = [('platform_0', (0, -m.down, 0), False), *hang]; return m
+    for lx, ly, lz, late, dim in LANTERNS:
+        swing = round(2 + 2 * np.sin(m.ph * 2 + late)) if m.walk else 2; hang.append((f'lantern_{swing}', (lx, round(ly + nod * .4) - m.down, lz), True, dim))
+    deck_steps(m, m.down, (9, 58, 12)); m.over = [('platform_0', (0, -m.down, 0), False, 1.), *hang]; return m
