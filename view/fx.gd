@@ -333,7 +333,7 @@ func take(g: Game) -> void:
 			body.elite = d[2]
 			body.hp = 1.0
 			body.max_hp = 1.0
-			body.set_meta(Units.BORN, 0.0)
+			Units.mind(body).born = 0.0
 			doomed.append([LOB, body])
 			continue
 		die(d[0], d[1], d[2], crowd, d[3])
