@@ -72,7 +72,7 @@ static func tick(fx: Object, sim: Object, delta: float) -> void:
 		for i in spells.size():
 			var w: String = spells[i]
 			var a: float = fx.clock * 1.3 + TAU * i / spells.size()  # 好幾招一起集氣: 光球繞著人慢慢轉, 不疊在一起
-			var at: Vector2 = sim.beast + Vector2(0, -96) if w == "聖光" else hero + Vector2(cos(a) * 30.0, sin(a) * 11.0 - 26.0)
+			var at: Vector2 = sim.beast + Vector2(0, -152) if w == "聖光" else hero + Vector2(cos(a) * 44.0, sin(a) * 10.0 - 58.0)
 			var key := "%d|%s" % [who, w]
 			seen[key] = true
 			var left: float = me.weapon_cd.get(w, 9.0) / maxf(0.1, me.haste)
@@ -125,13 +125,17 @@ static func draw(fx: Object, g: CanvasItem) -> void:
 		var fade := clampf(1.0 - c.idle * 2.5, 0.0, 1.0)
 		var shake := Vector2(rnd(floorf(c.age * 30.0) + c.seed) - 0.5, rnd(floorf(c.age * 30.0) * 1.7 + c.seed) - 0.5) * (4.0 if u > 0.7 else 0.0)  # 快滿的時候抖
 		if not g is Control:  # 腳下的地被照亮
-			fx.haze(g, c.at + Vector2(0, 26), (30.0 + 40.0 * u) * (1.5 if c.big else 1.0), Color(tone(c), 0.3 * u * fade), int(c.seed))
+			fx.haze(g, c.at + Vector2(0, 58), (30.0 + 40.0 * u) * (1.5 if c.big else 1.0), Color(tone(c), 0.3 * u * fade), int(c.seed))
 		motes(g, c, u, fade)
 		if c.way == 3 or c.big:  # 往裡縮的圈
 			for k in (2 if c.big else 1):
 				var s := fposmod(c.age / 0.3 + k * 0.5, 1.0)
 				fx.ring(g, c.at, c.far * (1.0 - s * 0.85), Color(tone(c), 0.6 * s * fade), 4.0, 1.0, 2.0)
 		var frame := mini(5, int(u * 6.0)) if u < 1.0 else 6 + int(c.age * 16.0) % 6
+		if u > 0.86:  # 放出來前一刻: 縮成一小顆、亮到發白
+			Art.put(g, c.look[0], c.v, 2, c.at + shake, Color.WHITE, c.turn < 0.0)
+			Art.put(g, "star", 0, 3, c.at + shake)
+			continue
 		Art.put(g, c.look[0], c.v, frame, c.at + shake, Color(1, 1, 1, fade), c.turn < 0.0)
 
 
@@ -140,8 +144,8 @@ static func motes(g: CanvasItem, c: Charge, u: float, fade: float) -> void:
 	var a: Array = Atlas.PIECES[id]
 	for i in c.n:
 		var key := c.seed + i * 3.7
-		var from := floorf(i * 3.0 / c.n) * 0.2 if c.way == 3 else rnd(key) * 0.55
-		var k := (u - from) / lerpf(0.3, 0.45, rnd(key + 1.0))
+		var from := floorf(i * 3.0 / c.n) * 0.28 if c.way == 3 else rnd(key) * 0.62
+		var k := (u - from) / lerpf(0.3, 0.38, rnd(key + 1.0))
 		if k <= 0.0 or k >= 1.0:
 			continue
 		var turn := rnd(key + 2.0) * TAU
@@ -171,8 +175,9 @@ static func burst(fx: Object, g: CanvasItem, c: Charge) -> void:
 	if u >= 1.0:
 		return
 	var out: float = 1.0 - (1.0 - u) * (1.0 - u)
-	fx.ring(g, c.at, (14.0 + (52.0 if c.big else 30.0) * out), Color(tone(c).lightened(0.4), 0.8 * (1.0 - u)), 6.0 - 4.0 * u, 1.0, 2.0)
-	Art.put(g, "star", 0, int(u * Atlas.PIECES["star"][2]), c.at)
+	Art.put(g, "pop", c.v, int(u * Atlas.PIECES["pop"][2]), c.at, tone(c).lightened(0.35))
+	if c.big:
+		Art.put(g, "star", 0, int(u * Atlas.PIECES["star"][2]), c.at)
 	for i in c.n / 2 + 2:
 		var key := c.seed + i * 5.3
 		var at := Vector2.from_angle(TAU * (i + rnd(key)) / (c.n / 2 + 2)) * lerpf(26.0, 60.0 if c.big else 40.0, rnd(key + 1.0)) * out

@@ -49,6 +49,8 @@ patch("fx/explosions/plasma-explosion.js", ["        p.ring(0, 0, 8 + 84", "    
 patch("fx/water/geyser.js", ["if (fk > 0) lace(", "if (false) lace("]);
 patch("fx/holy/resurrection.js", ["      body(p);\n", ""], ["if (y < -8) p.light(", "if (false) p.light("]);
 patch("fx/shadow/eclipse.js", ["for (const s of STREAMS) {", "for (const s of []) {"]);
+patch("fx/nature/earth-spike.js", ["if (t < UP + 0.02) {", "if (false) {"]);
+patch("fx/impacts/crit-hit.js", ["if (t >= 0.03 && u < 1) {", "if (!globalThis.BARE && t >= 0.03 && u < 1) {"]);
 const load = (f) => import(pathToFileURL(join(SRC, f)).href);
 const C = await load("src/core/index.js"), F = await load("src/fx/fire/_lib.js"), I = await load("src/fx/ice/_lib.js"), L = await load("src/fx/lightning/_lib.js"), N = await load("src/fx/nature/_lib.js");
 const { encodePNG } = await load("tools/lib/png.mjs");
@@ -219,15 +221,15 @@ const ULT = {
   u_void: ["shadow/dark-explosion", 0.45, 2.3, 15, 17, { palette: ["#050a24", "#0c1c52", "#17389a", "#2a63dc", "#4a96ff", "#86c4ff", "#c8e8ff", "#ffffff"] }, 2],
   u_clap: ["lightning/thunderclap", 0.12, 0.95, 12, 20, { reach: 34, light: 0.5, palette: ["#1a0a33", "#3a1b78", "#6a30c0", "#8f5af0", "#b98cff", "#d8c0ff", "#f2e6ff", "#ffffff"] }, 3],
   u_clap_gold: ["lightning/thunderclap", 0.12, 0.95, 12, 20, { reach: 34, light: 0.5, palette: ["#3a1a08", "#7a3a10", "#c86a18", "#ff9a2a", "#ffc23a", "#ffe27a", "#fff6c0", "#ffffff"] }, 3],
-  u_plasma: ["explosions/plasma-explosion", 0.02, 0.75, 11, 22, { light: 0.6 }, 3],
+  u_plasma: ["explosions/plasma-explosion", 0.02, 0.6, 11, 22, { light: 0.6 }, 3],
   u_wings: ["holy/resurrection", 1.75, 4.2, 20, 19, {}, 3],
   u_earth: ["nature/earth-spike", 0.3, 2.9, 14, 16, {}, 2],
   u_skull: ["critters/flying-skull", 0, 2.4, 20, 12, { floor: false, palette: ["#0c1a0c", "#173a14", "#2f6a1c", "#4c9020", "#6cb428", "#8ee03a", "#c0ff62", "#ecffb0", "#ffffff"] }, 2],
   u_blood: ["shadow/eclipse", 0, 4, 10, 14, { palette: ["#14020a", "#3c0810", "#7a0e1c", "#b8142e", "#ec2c48", "#ff6a72", "#ffb0b0", "#ffffff"] }, 2],
   u_moon: ["shadow/eclipse", 0, 4, 10, 14, { palette: ["#1c1a3a", "#3a3570", "#5a56a8", "#8a86d8", "#b4b0f4", "#d4d2ff", "#eeeeff", "#ffffff"] }, 2],
   u_flake: ["ice/snowflake-burst", 0.22, 2.7, 15, 17, {}, 3],
-  u_geyser: ["water/geyser", 1.45, 3.7, 15, 20, { height: 80, palette: ["#04203a", "#07406a", "#0a6a9c", "#1298c4", "#30c8e0", "#7ceaf0", "#c8fbff", "#ffffff"] }, 4],
-  u_spring: ["water/geyser", 1.45, 3.7, 15, 18, { height: 52, palette: ["#0c3a2a", "#12603c", "#1e9058", "#48c47c", "#86ec9c", "#c4ffb4", "#fff6b0", "#ffffff"] }, 3],
+  u_geyser: ["water/geyser", 1.45, 3.7, 15, 20, { height: 80, light: 0.4, palette: ["#04203a", "#07406a", "#0a6a9c", "#1298c4", "#30c8e0", "#7ceaf0", "#c8fbff", "#ffffff"] }, 4],
+  u_spring: ["water/geyser", 1.45, 3.7, 15, 18, { height: 52, light: 0.35, palette: ["#0c3a2a", "#12603c", "#1e9058", "#34a868", "#5cd084", "#96ee9c", "#d2ffc4", "#eaffe0"] }, 3],
   u_crit: ["impacts/crit-hit", 0.0, 0.5, 9, 22, { light: 0.35, height: 46 }, 4],
   u_crit_ice: ["impacts/crit-hit", 0.0, 0.5, 9, 22, { light: 0.35, height: 46, palette: ["#0a1a4a", "#163c8c", "#2a6cd0", "#4aa4f4", "#86d4ff", "#c0f0ff", "#ecfcff", "#ffffff"] }, 4],
 };
@@ -246,7 +248,7 @@ const nuke = (R, v) => { const seed = R.int(0, 9999), H = FIRE, SM = ramp(["#2a2
 const mods = {}; for (const u of Object.values(ULT)) mods[u[0]] ??= await load(`src/fx/${u[0]}.js`);
 // 有手、羽毛、水花這種一筆一筆描邊的: 畫細一倍筆畫就變成一條條細線, 不像像素。用原本的密度烤, 遊戲裡放大兩倍 (一點 = 2, 跟角色一樣)
 const COARSE = ["u_wings", "u_geyser", "u_spring", "u_blood", "u_moon", "u_plasma", "u_clap", "u_clap_gold", "u_flake", "u_crit", "u_crit_ice", "u_skull"];
-const shot = (u, v, K = 2) => { globalThis.PEN = K; const m = mods[u[0]], fx = C.createFx(m, { x: 0, y: 0, ...u[5], seed: (m.meta.options.seed ?? 1) + v * 7 }), [w, h] = m.meta.size.map((q) => q * K), o = (m.meta.origin ?? m.meta.size.map((q) => q / 2)).map((q) => q * K), out = []; let t = 0;
+const shot = (u, v, K = 2) => { globalThis.PEN = K; globalThis.BARE = v > 1; const m = mods[u[0]], fx = C.createFx(m, { x: 0, y: 0, ...u[5], seed: (m.meta.options.seed ?? 1) + v * 7 }), [w, h] = m.meta.size.map((q) => q * K), o = (m.meta.origin ?? m.meta.size.map((q) => q / 2)).map((q) => q * K), out = []; let t = 0;
   for (let f = 0; f < u[3]; f++) { const want = u[1] + ((u[2] - u[1]) * f) / u[3]; while (t < want) { fx.update(1 / 60); t += 1 / 60; }
     const fr = C.createFrame(w, h, -o[0], -o[1]); fx.draw(fr); const px = C.composite(fr, new Uint8ClampedArray(w * h * 4), null);
     if (u[0].endsWith("geyser")) for (let y = o[1] - 1; y <= o[1] + 1; y++) for (let x = 0; x < w; x++) if (Math.abs(x - o[0]) > 7 * K) px.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 4);  // 水面那條橫線不要
@@ -317,8 +319,12 @@ const EMBLEM = {
 const sigil = (pal, n, skip, emblem, r, v, way) => { const c = r + 3, size = c * 2, out = [], R = new Rng(r * 31 + v * 7 + n), S = ramp(pal), Z = r > 60 ? 2 : 1, nr = Math.max(8, Math.round(TAU * r / (Z * 8.5))), glyph = Array.from({ length: nr }, () => R.pick(RUNES)), start = R.range(0, TAU), inner = r - 7 - 4 * Z, core = inner * 0.36;
   for (let f = 0; f < IN + 8; f++) { const m = blank(size, size), lay = new Uint8Array(size * size), k = f < IN ? (f + 1) / IN : 1, spin = way * (f < IN ? f - IN : f - IN) / 8 * TAU / n, dot = (x, y, q) => { x = Math.floor(x + c); y = Math.floor(y + c); if (x >= 0 && y >= 0 && x < size && y < size && lay[y * size + x] < q) lay[y * size + x] = q; };
     const line = (x0, y0, x1, y1, q, wide) => { const l = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l, ny = (x1 - x0) / l; for (let i = 0; i <= l; i += 0.5) for (let w = 0; w < wide; w += 0.5) dot(x0 + (x1 - x0) * i / l + nx * (w - wide / 2), y0 + (y1 - y0) * i / l + ny * (w - wide / 2), q); };
+    // 刻在地上的線: 粗細一直變、有些地方斷掉、隔一段有一顆菱形的釘子, 不是一條等寬的直線
+    const carved = (x0, y0, x1, y1, grow, i) => { const l = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l, ny = (x1 - x0) / l, step = l / Math.max(2, Math.round(l / 17)); for (let q = 0; q <= l * grow; q += 0.5) { const u = q / l, rough = C.fbm(q * 0.13 + i * 5, v * 3 + r, 71, 3), W = (Z + 1.1) * (0.55 + 0.75 * Math.abs(Math.cos(q / step * Math.PI))) + rough * 2.2, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; if (rough < -0.3) continue;
+        for (let w = -W / 2 - 0.8; w <= W / 2 + 0.8; w += 0.5) dot(x + nx * w, y + ny * w, Math.abs(w) > W / 2 ? 1 : w * (nx + ny) < -W * 0.16 ? 4 : rough > 0.12 ? 3 : 2);
+        if (Z > 1 && q > step * 0.4 && q % step < 0.5) for (let Y = -3; Y <= 3; Y++) for (let X = -3; X <= 3; X++) { const d = Math.abs(X) + Math.abs(Y); if (d <= 3) dot(x + X, y + Y, d === 3 ? 1 : d < 1 ? 5 : X + Y < 0 ? 4 : 3); } } };
     const grow = clamp((k - 0.3) / 0.6);  // 星形的每一邊從角上長出來
-    if (grow > 0) for (let i = 0; i < n; i++) { const a = spin + i / n * TAU, e = a + skip / n * TAU, x0 = Math.cos(a) * (inner - 1), y0 = Math.sin(a) * (inner - 1), x1 = Math.cos(e) * (inner - 1), y1 = Math.sin(e) * (inner - 1); line(x0, y0, x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow, 1, Z + 2); line(x0, y0, x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow, 2, Z + 0.5); if (Z > 1) line(x0, y0, x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow, 3, 0.5); if (grow > 0.9) { const s = 2.5; for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) if (Math.abs(x) + Math.abs(y) <= s) dot(x0 + x, y0 + y, Math.abs(x) + Math.abs(y) < 1.5 ? 5 : 4); } }
+    if (grow > 0) for (let i = 0; i < n; i++) { const a = spin + i / n * TAU, e = a + skip / n * TAU, x0 = Math.cos(a) * (inner - 1), y0 = Math.sin(a) * (inner - 1), x1 = Math.cos(e) * (inner - 1), y1 = Math.sin(e) * (inner - 1); carved(x0, y0, x1, y1, grow, i); if (grow > 0.9) { const s = 2.5; for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) if (Math.abs(x) + Math.abs(y) <= s) dot(x0 + x, y0 + y, Math.abs(x) + Math.abs(y) < 1.5 ? 5 : 4); } }
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const X = x + 0.5 - c, Y = y + 0.5 - c, d = Math.hypot(X, Y), a = Math.atan2(Y, X), at = y * size + x, worn = C.fbm(X * 0.09 + v * 9, Y * 0.09, r, 3), lamp = (X + Y) / d < -0.5; let q = 0;
       if (d <= r && d > r - 3) q = d > r - 1 ? 1 : lamp ? 4 : 3;
       else if (d <= inner + 1.5 && d > inner - 1) q = d < inner ? 1 : 3;
@@ -332,13 +338,18 @@ const sigil = (pal, n, skip, emblem, r, v, way) => { const c = r + 3, size = c *
     out.push(m); }
   return out; };
 const sigils = (list, meta) => { for (const [name, pal, r, kinds] of [
-  ["s_holy", ["#5a3208", "#a8661a", "#d8922a", "#ffc93a", "#ffe98a", "#fffff0"], 108, [[12, 5, "sun"], [8, 3, "sun"], [9, 4, "eye"]]],
+  ["s_holy", ["#5a3208", "#a8661a", "#d8922a", "#ffc93a", "#ffe98a", "#fffff0"], 108, [[8, 2, "sun"], [6, 2, "flake"], [10, 3, "eye"]]],
   ["s_fire", ["#1a0830", "#4a1896", "#7a2cd8", "#a452ff", "#d8b0ff", "#ffffff"], 75, [[7, 3, "flame"], [5, 2, "flame"], [9, 4, "eye"]]],
-  ["s_frost", ["#2a6cb0", "#5aa8e0", "#8cd0f8", "#b8ecff", "#e4fbff", "#ffffff"], 72, [[6, 3, "flake"], [12, 6, "flake"], [6, 2, "flake"]]],
+  ["s_frost", ["#2a6cb0", "#5aa8e0", "#8cd0f8", "#b8ecff", "#e4fbff", "#ffffff"], 72, [[6, 2, "flake"], [8, 2, "flake"], [9, 3, "flake"]]],
   ["s_pool", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 72, [[5, 2, "eye"], [6, 2, "eye"], [7, 3, "eye"]]],
   ["s_plague", ["#08140a", "#1f5216", "#3a8a1e", "#6cc42c", "#b4f45a", "#f4ffd0"], 40, [[5, 2, "eye"], [6, 2, "eye"]]],
   ["s_bolt", ["#5a3208", "#b8641a", "#e8921a", "#ffb020", "#ffe27a", "#ffffff"], 46, [[8, 3, "compass"], [8, 2, "compass"]]]]) {
   meta[name] = [kinds.length, IN + 8, 15]; kinds.forEach(([n, skip, e], v) => sigil(pal, n, skip, e, r, v, v % 2 ? -1 : 1).forEach((m, f) => trim(list, name, v, f, m.px, m.w, m.h, m.w / 2, m.h / 2))); } };
+// ---- 集滿放出去的那一下: 一團尖刺爆閃 (白的, 遊戲裡染色), 中間先滿、再從裡面破開。前 3 種小、後 3 種大 ----
+const pops = (list, meta) => { meta.pop = [6, 6, 22]; for (let w = 0; w < 6; w++) { const Q = w > 2 ? 1.7 : 1, n = Math.ceil(27 * Q) * 2 + 1, c = n / 2, R = new Rng(700 + w), k = 7 + w % 3 * 2, spike = Array.from({ length: k }, () => R.range(0.55, 1.15)), off = R.range(0, TAU);
+  for (let f = 0; f < 6; f++) { const m = blank(n, n), out = [0.62, 1, 0.94, 0.86, 0.8, 0.74][f] * 24 * Q, hole = [0, 0, 0.3, 0.6, 0.82, 0.95][f];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x + 0.5 - c, Y = y + 0.5 - c, d = Math.hypot(X, Y), g = ((Math.atan2(Y, X) + off + TAU * 2) / TAU * k) % k, i = Math.floor(g), s = 1 - Math.abs(g - i - 0.5) * 2, edge = out * (0.34 + 0.66 * spike[i] * s * s); if (d > edge || d < out * hole * (0.4 + 0.5 * s) + C.fbm(X * 0.3, Y * 0.3, w, 2) * 5 * hole) continue; const heat = 1 - d / edge + s * 0.25 - f * 0.09 + grain(X, Y) * 0.06; set(m, x, y, hex(heat > 0.62 ? "#ffffff" : heat > 0.4 ? "#e0e0e0" : heat > 0.2 ? "#b4b4b4" : "#7c7c7c"), f > 3 && (x + y) & 1 ? 0.5 : 1); }
+    trim(list, "pop", w, f, m.px, n, n, n >> 1, n >> 1); } } };
 // ---- 毒池裡伸出來的手: 爛掉的綠皮、看得到骨頭, 頂開泥土伸上來、抓一抓、再沉下去。4 種: 高矮、往哪邊歪、指頭怎麼張 ----
 const hands = (list, meta) => { const S = ramp(["#0b1a0c", "#1c3a18", "#345c20", "#54862a", "#7fb23a", "#b4dc62"]), B = ramp(["#5a5a3a", "#9a9a68", "#d8dca8"]), D = ramp(["#1a1410", "#33261a", "#54402a", "#7a6040"]), w = 48, h = 64, ox = 24, oy = 54, fs = 22; meta.u_hands = [4, fs, 11];
   for (let v = 0; v < 4; v++) { const R = new Rng(4100 + v * 37), tall = [38, 30, 34, 25][v], lean = [7, -9, -4, 10][v], fat = [4.6, 4.2, 5, 4.4][v], turn = v & 1 ? -1 : 1, clod = Array.from({ length: 13 }, () => [R.range(-11, 11), R.range(-2, 4), R.range(1.4, 3.2), R.int(1, 3)]).sort((a, b) => a[1] - b[1]);
@@ -387,7 +398,7 @@ const small = [], smallMeta = {}, large = [], largeMeta = {}, thick = [], thickM
   for (const [name, u] of Object.entries(ULT)) { const [list, meta] = COARSE.includes(name) ? [thick, thickMeta] : [large, largeMeta]; meta[name] = [u[6], u[3], u[4]]; for (let v = 0; v < u[6]; v++) { const { w, h, o, out } = shot(u, v, COARSE.includes(name) ? 1 : 2); out.forEach((px, f) => trim(list, name, v, f, px, w, h, Math.round(o[0]), Math.round(o[1]))); } }
   const cloud = [240, 170, 120, 146, 1, 17, 18, nuke, 0.35]; largeMeta.u_nuke = cloud.slice(4, 7); cook("u_nuke", cloud, 77, (v, f, px) => trim(large, "u_nuke", v, f, fewer(px, 40), 240 * K, 170 * K, 120 * K, 146 * K));
   pack("atlas.png", 0, small, smallMeta); pack("ultimate.png", 1, large, largeMeta);
-  sigils(thick, thickMeta); orbs(thick, thickMeta); hands(thick, thickMeta); pack("coarse.png", 3, thick, thickMeta); }
+  sigils(thick, thickMeta); orbs(thick, thickMeta); hands(thick, thickMeta); pops(thick, thickMeta); pack("coarse.png", 3, thick, thickMeta); }
 { const list = [], meta = {};
   for (const [size, r] of [[0, 46], [1, 96], [2, 126], [3, 172]]) { const name = `crack${size}`, all = []; meta[name] = meta[name + "_soil"] = meta[name + "_lit"] = [3, GROW, 24];
     for (let v = 0; v < 3; v++) { const q = crack(new Rng(size * 100 + v * 7 + 3), r); all.push(q.spots); q.out.forEach(([m, u, g], f) => { trim(list, name, v, f, m.px, q.n, q.n, q.n / 2, q.n / 2); trim(list, name + "_soil", v, f, u.px, q.n, q.n, q.n / 2, q.n / 2); trim(list, name + "_lit", v, f, g.px, q.n, q.n, q.n / 2, q.n / 2); }); }

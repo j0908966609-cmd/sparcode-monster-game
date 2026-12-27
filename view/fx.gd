@@ -80,6 +80,7 @@ class Ring:
 	var life := 0.25
 	var dir := 0.0
 	var seed := 0.0
+	var busy := 0  # 放的時候場上已經有幾圈 (太多就少放一點小零件)
 	var kind := 0  # 魔法陣用第幾個圖案
 	var props: Array = []  # 這一次隨機抽到的零件 (view/fx_art.gd); 空的 = 用程式畫
 
@@ -415,6 +416,7 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 	b.life = life
 	b.dir = dir
 	b.seed = randf() * TAU
+	b.busy = rings.size()
 	b.kind = last_way.get(tag, 0) + 1 + randi() % 2  # 每種魔法陣有 3 個圖案, 不會連兩次一樣
 	last_way[tag] = b.kind % 3
 	b.full = not b.big and maxed(b.tag, pos)
@@ -1201,8 +1203,8 @@ func axes(g: CanvasItem, sim: Sim, now: float, lit := false) -> void:  # lit: �
 								jag(sim.hero + Vector2.from_angle(lerpf(next, a, k / 4.0)) * reach, sim.hero + Vector2.from_angle(lerpf(next, a, (k + 1) / 4.0)) * reach, floorf(now * 20.0) + k * 5.1 + i, 9.0)
 								strokes(g, Color(0.2, 0.6, 1.0, 0.5), 10.0)
 								strokes(g, Color(0.9, 1.0, 1.0, 0.95), 4.0)
-						arc(g, sim.hero, reach - 16.0, a - 1.1, a - 0.1, Color(0.6, 0.9, 1.0, 0.45), 4.0)  # 帶起來的風
-						arc(g, sim.hero, reach + 18.0, a - 0.9, a, Color(1.0, 0.85, 0.5, 0.6), 4.0)
+						arc(g, sim.hero, reach - 16.0, a - 1.1, a - 0.1, Color(0.6, 0.9, 1.0, 0.3), 4.0, 1.0, 2.0)  # 帶起來的風
+						arc(g, sim.hero, reach + 18.0, a - 0.6, a, Color(1.0, 0.85, 0.5, 0.4), 4.0, 1.0, 2.0)
 						for k in range(6, 0, -1):  # 斧頭後面一條大火
 							var lag := a - k * 0.09
 							Art.put(g, "flame", int(Art.rnd(floorf(now * 14.0) + k + i * 3.0) * 12.0) / 4 * 4 + k / 3, 2 + k, sim.hero + Vector2.from_angle(lag) * reach + Vector2(0, 8))

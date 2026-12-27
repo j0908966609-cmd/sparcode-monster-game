@@ -21,6 +21,12 @@ const Enemies := preload("res://logic/enemies.gd")
 var failed := 0
 
 
+class FakeFx:  # 測集氣用: 只有 view/fx_charge.gd 會讀的那幾個變數
+	var charges := {}
+	var last_way := {}
+	var clock := 0.0
+
+
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failed += 1
@@ -3401,6 +3407,39 @@ func pixel_fx_tests() -> void:
 						arc_cells[Vector2i(x, rows[i])] = true
 			check(twice == 0 and arc_cells.size() == ring_cells, "像素弧: %d 格寬的環切成 %d 步一段, 合起來不多不少 (%d／%d)" % [shape[0], span, arc_cells.size(), ring_cells])
 	var pieces: Dictionary = preload("res://view/fx_atlas.gd").PIECES
+	# 集氣: 冷卻快好、附近有怪才開始; 放出去就炸開; 怪跑了就散掉; 不會連兩次同一種; 不改冷卻
+	var Charge := preload("res://view/fx_charge.gd")
+	var no_art := []
+	for spell: String in Charge.SPELLS:
+		for id: String in [Charge.SPELLS[spell][0], Charge.SPELLS[spell][1]]:
+			if not pieces.has(id):
+				no_art.append(id)
+	check(no_art.is_empty(), "集氣: 每一招的光球和光點都有圖 %s" % [no_art])
+	var cast := fresh()
+	cast.weapons = {"寒霜": 3}
+	cast.weapon_cd = {"寒霜": 0.4}
+	cast.enemies.clear()
+	var fx := FakeFx.new()
+	Charge.tick(fx, cast, 0.1)
+	check(fx.charges.is_empty(), "集氣: 附近沒有怪就不集氣")
+	add(cast, "爬行者", cast.hero + Vector2(80, 0), 999.0)
+	var ways := []
+	for i in 12:
+		cast.weapon_cd["寒霜"] = 0.4
+		Charge.tick(fx, cast, 0.1)
+		ways.append(fx.last_way.get("0|寒霜", -1))
+		check(fx.charges.size() == 1 and cast.weapon_cd["寒霜"] == 0.4, "集氣: 冷卻剩 0.4 秒開始, 不改冷卻")
+		cast.weapon_cd["寒霜"] = 2.5
+		Charge.tick(fx, cast, 0.1)
+		check(fx.charges["0|寒霜"].gone >= 0.0, "集氣: 招式放出去, 光球炸開")
+		Charge.tick(fx, cast, 0.4)
+	check(fx.charges.is_empty() and range(1, 12).all(func(i: int) -> bool: return ways[i] != ways[i - 1]), "集氣: 炸完就收掉, 不會連兩次同一種走法 %s" % [ways])
+	cast.weapon_cd["寒霜"] = 0.2
+	Charge.tick(fx, cast, 0.1)
+	cast.weapon_cd["寒霜"] = -0.1
+	for i in 6:
+		Charge.tick(fx, cast, 0.1)
+	check(fx.charges.is_empty(), "集氣: 招式一直沒放就散掉")
 	var spots: Dictionary = preload("res://view/fx_atlas.gd").FRAMES
 	var sheets: Array = ["atlas", "ultimate", "ground", "coarse"].map(func(n: String) -> Vector2: return load("res://assets/fx/pixelfx/%s.png" % n).get_size())
 	var outside := []

@@ -9,7 +9,7 @@ const Charge := preload("res://view/fx_charge.gd")
 
 const SPREAD := 0.28  # 火圈推到最外面要幾秒
 const GLOW := ["flame", "flame_blue", "lick", "lick_blue", "blast", "blast_blue", "blast_pink", "zap", "zap_gold", "hit", "hit_ice", "beam", "star", "flame_violet", "lick_violet",
-	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull", "u_hands", "u_cloud", "ice", "crescent"]  # 夜裡會發光的
+	"u_pillar", "u_void", "u_nuke", "u_clap", "u_clap_gold", "u_plasma", "u_wings", "u_blood", "u_moon", "u_flake", "u_geyser", "u_spring", "u_crit", "u_crit_ice", "u_crystal", "u_skull", "u_hands", "u_cloud", "ice", "crescent", "pop"]  # 夜裡會發光的
 const MAX_LOOSE := 140  # 不跟著圈的零件 (打中的火花、煙) 最多幾個
 const EARTH := Color("c9ad84")
 const FROST := Color("cdefff")
@@ -185,6 +185,15 @@ static func scatter(out: Array, id: String, n: int, r: float, from: float, to: f
 		out.append(prop(id, Vector2.from_angle(randf() * TAU) * r * sqrt(randf()), randf_range(from, to), size, tint))
 
 
+# 衝擊波: 一堆小零件跟著往外推到打得到的地方就停 (每一招用自己的東西, 不是一圈線)
+static func rush(out: Array, id: String, r: float, gap: float, tint := Color.WHITE) -> void:
+	var n := maxi(10, roundi(TAU * r / gap))
+	for i in n:
+		var p := prop(id, Vector2.from_angle(TAU * (i + randf() * 0.9) / n), 0.0, -1, tint)
+		p.run = r * randf_range(0.8, 0.97)
+		out.append(p)
+
+
 # 往外噴的 (石塊、塵土)
 static func fling(out: Array, id: String, n: int, r: float, speed: float, delay := 0.0, tint := Color.WHITE, fall := 0.0, lift := 0.0) -> void:
 	var a := randf() * TAU
@@ -332,8 +341,11 @@ static func fill(b: Object) -> float:
 			scatter(out, "ice", 3, 16.0, 0.0, 0.08, 3)
 			fling(out, "puff", 3, 8.0, 30.0, 0.0, Color(FROST, 0.7))
 		"毒地":
-			out.append(prop("acid", Vector2.ZERO, 0.0, randi() % 2))
-			scatter(out, "acid", 3, 26.0, 0.03, 0.14, 2 + randi() % 2)
+			for i in 12:  # 地上的毒水有毒池自己畫, 這裡只有濺起來的
+				var p := prop("bubble", Vector2.ZERO, randf() * 0.05)
+				p.vel = Vector2.from_angle(randf() * TAU) * Vector2(1, 0.6) * randf_range(40, 130) + Vector2(0, -randf_range(60, 150))
+				p.fall = 420.0
+				out.append(p)
 			scatter(out, "bubble", 5, 24.0, 0.1, 0.5)
 			scatter(out, "vapour", 2, 14.0, 0.1, 0.3)
 		"升級":
@@ -419,8 +431,12 @@ static func vary(b: Object, out: Array) -> void:
 					out.append(p)
 
 
+const CROWD := 14  # 場上超過這麼多圈: 疊在一起看不清小東西, 只留招牌和一部分小零件, 才不會頓
 static func finish(b: Object, out: Array) -> float:
 	vary(b, out)
+	if b.busy > CROWD:
+		var keep := 0.6 if b.busy < CROWD * 2 else 0.4
+		out = out.filter(func(p: Prop) -> bool: return out.size() < 9 or p.run > 0.0 or p.at.length() > b.r * 0.72 or randf() < keep or (p.id.begins_with("u_") and p.id != "u_crystal"))
 	out.sort_custom(func(x: Prop, y: Prop) -> bool: return x.at.y < y.at.y)  # 下面的蓋住上面的
 	b.props = out
 	var end := 0.0

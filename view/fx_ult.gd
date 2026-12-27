@@ -50,11 +50,17 @@ static func fill(b: Object, out: Array) -> bool:
 				p.run = r * randf_range(0.86, 0.98)
 				out.append(p)
 			around(out, "u_pillar", 6, r * 0.55, r * 0.82, 0.04, 0.42)
+			for p: Object in out.filter(func(q: Object) -> bool: return q.id == "u_pillar"):  # 柱腳包一圈火
+				for i in 7:
+					var low := Art.prop("flame_violet", p.at + Vector2(lerpf(-24, 24, i / 6.0), 3.0 + 5.0 * sin(PI * i / 6.0)), p.delay + randf() * 0.1, 1 + randi() % 3)
+					low.loops = randf_range(1.0, 1.5)
+					out.append(low)
 			Art.scatter(out, "lick_violet", 18, r * 0.95, 0.1, 0.8)
 			Art.scatter(out, "star", 14, r, 0.1, 0.8, -1, Color("e0bcff"))
 		"寒霜":  # 冰封: 一整圈比人高的水晶, 停一下再全部碎掉
 			Art.circle(out, "u_crystal", r * 0.86, 62.0, 0.03, heat, Color.WHITE, 20.0)
 			Art.circle(out, "ice", r * 0.97, 24.0, 0.12, heat, Color.WHITE, 10.0)
+			Art.rush(out, "puff", r, 16.0, Color(Art.FROST, 0.8))
 			around(out, "u_flake", 3, r * 0.3, r * 0.6, 0.0, 0.25)
 			Art.scatter(out, "puff", 16, r, 0.0, 0.3, -1, Color(Art.FROST, 0.6))
 			Art.scatter(out, "star", 20, r, 0.1, 0.8, -1, Art.FROST)
@@ -87,6 +93,7 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.scatter(out, "zap", 5, r, 0.02, 0.25)
 			Art.fling(out, "stone", 6, 8.0, 150.0, 0.0, Color.WHITE, 520.0, 150.0)
 		"震地錘":  # 地裂: 岩漿從裂縫噴出來, 石柱從地底刺穿
+			Art.rush(out, "puff", r, 13.0, Color(Art.EARTH, 0.85))
 			around(out, "u_earth", 5, r * 0.5, r * 0.78, 0.0, 0.16)
 			Art.circle(out, "rock", r * 0.95, 32.0, 0.1, heat, Color.WHITE, 12.0)
 			Art.scatter(out, "flame", 16, r * 0.9, 0.12, 0.6)
@@ -96,6 +103,8 @@ static func fill(b: Object, out: Array) -> bool:
 			Art.smoulder(out, r, 8)
 		"旋風":  # 龍捲: 上面壓著一朵烏雲, 裡面有閃電
 			var foot := Vector2(0, r * 0.25)
+			Art.rush(out, "leaf", r, 22.0)
+			Art.rush(out, "puff", r, 20.0, Color(Art.EARTH, 0.6))
 			for id: String in ["wind_big", "u_cloud"]:
 				var p := Art.prop(id, foot + Vector2(0, -224 + 14 if id == "u_cloud" else 0), 0.0, -1, Color(1, 1, 1, 0.9))  # 雲盤蓋在漏斗頂上
 				p.loops = 1.35 if id == "wind_big" else 1.2
@@ -108,12 +117,13 @@ static func fill(b: Object, out: Array) -> bool:
 				out.append(p)
 		"聖光":  # 天使庇護: 戰車後面張開一對金翅膀
 			out.append(Art.prop("u_wings", Vector2(0, 34), 0.0, -1, Color(1, 1, 1, 0.88)))
+			Art.rush(out, "star", r, 13.0, Art.HOLY)
 			for i in 22:
 				out.append(Art.prop("beam", Vector2.from_angle(randf() * TAU) * r * randf_range(0.6, 0.97), randf() * 0.6, -1, Color(Color.WHITE if i % 3 == 0 else Art.HOLY, 0.9)))
 			Art.scatter(out, "star", 26, r, 0.05, 0.9, -1, Art.HOLY)
 			Art.scatter(out, "plus", 9, r * 0.6, 0.1, 0.6, -1, Art.GREEN)
 		"修補塔":  # 聖泉塔: 塔上噴出一道發光的泉水
-			out.append(Art.prop("u_spring", Vector2(0, 4), 0.0))
+			out.append(Art.prop("u_spring", Vector2(0, 4), 0.0, -1, Color(1, 1, 1, 0.8)))
 			for i in 10:
 				out.append(Art.prop("plus", Vector2(randf_range(-46, 46), randf_range(-50, 4)), 0.1 + randf() * 0.5, -1, Art.HOLY if i % 3 == 0 else Art.GREEN))
 			Art.scatter(out, "star", 10, 50.0, 0.0, 0.5, -1, Art.HOLY)
@@ -158,7 +168,6 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 	var lit: Color = HUE[b.tag][0]
 	var deep: Color = HUE[b.tag][1]
 	var wave: float = fx.ease_out(clampf(b.age / 0.3, 0.0, 1.0))
-	var late: float = fx.ease_out(clampf((b.age - 0.14) / 0.34, 0.0, 1.0))
 	var stay := clampf(b.age * 9.0, 0.0, 1.0) * clampf((1.0 - t) * 2.2, 0.0, 1.0)  # 地上的圖案慢慢淡掉
 	if not calm and b.age < 0.07:  # 打中的那一下整片亮
 		fx.haze(g, at, r * 0.97, Color(lit, 0.2), int(b.seed * 9.0))
@@ -179,14 +188,15 @@ static func ground(fx: Object, g: CanvasItem, b: Object, calm: bool) -> bool:
 			fx.haze(g, at, r * wave, Color(0.2, 0.08, 0.04, 0.0 if g is Control else 0.3 * stay), int(b.seed * 9.0))
 		"旋風":
 			fx.haze(g, at, r, Color(0.1, 0.25, 0.24, 0.16 * stay), int(b.seed * 9.0))
-			for i in 9:
-				var rr: float = r * (0.96 - 0.085 * i)  # 半徑和長短固定、轉一格 15 度: 算過的弧能重用
+			for i in 4:  # 幾道風: 中間粗、兩頭細
+				var rr: float = r * (0.95 - 0.19 * i)  # 半徑和長短固定、轉一格 15 度: 算過的弧能重用
 				var a: float = snappedf(b.seed + i * 1.7 + b.age * (9.0 + 6.0 * fx.rnd(b.seed + i * 2.1)), TAU / 24.0)
-				fx.arc(g, at, rr, a, a + 1.0 + 1.9 * fx.rnd(i * 3.3), Color(lit if i % 2 else deep.lightened(0.3), 0.75 * stay), 2.0 if i % 3 else 6.0, 1.0, 2.0)
+				var long: float = 0.5 + 0.35 * fx.rnd(i * 3.3)
+				var tone := Color(lit if i % 2 else deep.lightened(0.3), 0.6 * stay)
+				fx.arc(g, at, rr, a, a + long, Color(tone, tone.a * 0.5), 2.0, 1.0, 2.0)
+				fx.arc(g, at, rr, a + long, a + long * 2.0, tone, 6.0, 1.0, 2.0)
+				fx.arc(g, at, rr, a + long * 2.0, a + long * 2.6, tone, 2.0, 1.0, 2.0)
 		"聖光":
 			fx.haze(g, at, r * wave, Color(1.0, 0.92, 0.5, 0.12 * stay), int(b.seed * 9.0))
-	fx.ring(g, at, r * (0.2 + 0.8 * wave), Color(lit, 1.0 - wave * 0.9), 10.0 - 6.0 * wave, 1.0, 2.0)  # 兩道衝擊波, 推到真正打得到的地方
-	if late > 0.0:
-		fx.ring(g, at, r * (0.2 + 0.8 * late), Color(deep, 0.9 * (1.0 - late)), 6.0, 1.0, 2.0)
 	fx.ring(g, at, r, Color(deep.lightened(0.2), 0.5 * clampf(1.6 - b.age * 2.4, 0.0, 1.0)), 2.0, 1.0, 2.0)  # 打得到多遠: 看清楚就淡掉
 	return true
