@@ -116,8 +116,10 @@ static func rnd(x: float) -> float:
 	return fposmod(sin(x * 12.9898) * 43758.5453, 1.0)
 
 
-static func draw(fx: Object, g: CanvasItem) -> void:
+static func draw(fx: Object, g: CanvasItem, skip := Callable()) -> void:  # skip: 這一次不畫的 (給位置)
 	for c: Charge in fx.charges.values():
+		if skip.is_valid() and skip.call(c.at + Vector2(0, 58)):
+			continue
 		if c.gone >= 0.0:
 			burst(fx, g, c)
 			continue

@@ -3482,6 +3482,24 @@ func pixel_fx_tests() -> void:
 	check(gun.enemies.size() == 1 and gun.enemies[0].hp == 480.0 and lob.nums.is_empty() and lob.doomed.size() == 1 and lob.flash_of(gun.enemies[0]) == 0.0, "砲塔: 已經扣血, 但落地前不跳數字、不閃白、怪還站著")
 	lob.settle(0.3)
 	check(not lob.nums.is_empty() and lob.doomed.is_empty() and lob.late.is_empty(), "砲塔: 落地才跳數字, 怪才倒下")
+	# 特效和戰車、巨獸的前後: 後面的被擋住, 前面的蓋上去, 打在車上的留在車上
+	var Deep := preload("res://view/fx_depth.gd")
+	var body: Rect2 = D.WAGON_BODY[3]
+	Deep.beast = Vector2(1000, 1000)
+	Deep.wagon = Rect2(body.position + Deep.beast, body.size)
+	Deep.cart = Rect2(D.CART_BODY.position + Deep.beast, D.CART_BODY.size)
+	var mid: float = Deep.wagon.get_center().x
+	check(Deep.behind_wagon(Vector2(mid, Deep.wagon.position.y - 30.0), true), "前後: 戰車後面的特效被車擋住")
+	check(not Deep.behind_wagon(Vector2(mid, Deep.wagon.end.y + 10.0), false), "前後: 戰車前面的特效蓋在車上")
+	check(not Deep.behind_wagon(Deep.wagon.get_center(), true) and Deep.behind_wagon(Deep.wagon.get_center(), false), "前後: 打在甲板上的看得到, 從地上伸進車底的看不到")
+	check(not Deep.behind_wagon(Vector2(Deep.wagon.position.x - 300.0, 900), false), "前後: 離車很遠的不受影響")
+	check(Deep.behind_beast(Vector2(1430, 940), true) and not Deep.behind_beast(Vector2(1430, 1150), true), "前後: 巨獸後面的被擋住, 前面的蓋上去")
+	var sky := preload("res://view/fx.gd").Art
+	var bits: Array = sky.outside(Rect2(0, 0, 10, 10), Rect2(4, 4, 20, 20))
+	var area := 0.0
+	for r: Rect2 in bits:
+		area += r.get_area()
+	check(is_equal_approx(area, 64.0), "前後: 夜裡只裁掉被擋住的那一塊")
 	booth.free()
 	# 放招的動作: 冷卻重新開始算才有動作, 大動作不會被丟東西打斷, 不改冷卻; 每位英雄三種動作都有圖
 	var Cast := preload("res://view/cast.gd")

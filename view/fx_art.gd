@@ -18,6 +18,7 @@ const GREEN := Color("8cff9a")
 
 
 class Prop:
+	var hid := 0  # 被誰擋住: 0 沒有、1 戰車、2 巨獸 (view/fx_depth.gd 每 0.1 秒算一次)
 	var id := ""
 	var v := 0  # 第幾種長相
 	var at := Vector2.ZERO  # 離中心多遠
@@ -57,16 +58,38 @@ static func lit(id: String) -> bool:
 
 
 # 畫一個零件的第 frame 格, 原點放在 at。每一格的圖裁過, 大小不一樣
+static var dim := Color.WHITE  # 夜裡再畫一次不會發光的東西 (石頭、冰屑、手): 整張調暗
+static var cut := Rect2()  # 夜裡再畫一次時, 被戰車或巨獸擋住的那一塊 (世界座標) 不畫
 static func put(g: CanvasItem, id: String, v: int, frame: int, at: Vector2, tint := Color.WHITE, flip := false) -> void:
 	stamp(g, Atlas.PIECES[id], Atlas.FRAMES[id], v, frame, at, tint, flip)
 
 
 static func stamp(g: CanvasItem, a: Array, all: Array, v: int, frame: int, at: Vector2, tint: Color, flip: bool) -> void:
+	tint *= dim
 	var k: int = (posmod(v, a[1]) * a[2] + clampi(frame, 0, a[2] - 1)) * 6
 	var part := Vector2(all[k + 2], all[k + 3])
 	var off := Vector2(-all[k + 4] - part.x if flip else all[k + 4], all[k + 5])
 	var dot := 2.0 if a[0] == 3 else 1.0  # 一點多大
-	g.draw_texture_rect_region(pic(a[0]), Rect2(at.floor() + off * dot, part * dot * Vector2(-1 if flip else 1, 1)), Rect2(Vector2(all[k], all[k + 1]), part), tint)
+	var box := Rect2(at.floor() + off * dot, part * dot)
+	if cut.has_area() and box.intersects(cut):
+		for r: Rect2 in outside(box, cut):
+			var from := (r.position - box.position) / dot
+			if flip:
+				from.x = part.x - from.x - r.size.x / dot
+			g.draw_texture_rect_region(pic(a[0]), Rect2(r.position, r.size * Vector2(-1 if flip else 1, 1)), Rect2(Vector2(all[k], all[k + 1]) + from, r.size / dot), tint)
+		return
+	g.draw_texture_rect_region(pic(a[0]), Rect2(box.position, box.size * Vector2(-1 if flip else 1, 1)), Rect2(Vector2(all[k], all[k + 1]), part), tint)
+
+
+# box 扣掉 hole 剩下的幾塊
+static func outside(box: Rect2, hole: Rect2) -> Array[Rect2]:
+	var h := box.intersection(hole)
+	var got: Array[Rect2] = []
+	for r: Rect2 in [Rect2(box.position, Vector2(box.size.x, h.position.y - box.position.y)), Rect2(box.position.x, h.end.y, box.size.x, box.end.y - h.end.y),
+			Rect2(box.position.x, h.position.y, h.position.x - box.position.x, h.size.y), Rect2(h.end.x, h.position.y, box.end.x - h.end.x, h.size.y)]:
+		if r.has_area():
+			got.append(r)
+	return got
 
 
 const PULL := 620.0  # 石塊往下掉多快
@@ -503,13 +526,13 @@ static func pool(g: CanvasItem, at: Vector2, r: float, now: float, alpha: float)
 
 
 # 瘴氣沼: 從毒裡伸出來的手; 瘟疫塔: 冒著綠火的骷髏。每一輪換地方, 毒快沒了就淡掉
-static func haunt(g: CanvasItem, at: Vector2, r: float, now: float, alpha: float, id: String, n: int) -> void:
+static func haunt(depth: Script, at: Vector2, r: float, now: float, alpha: float, id: String, n: int) -> void:
 	for i in n:
 		var t := now / life(id) + float(i) / n + rnd(at.x + i)
 		var key := floorf(t) * 5.3 + i * 2.7 + at.y
 		var where := at + Vector2.from_angle(TAU * (i + 0.6 * rnd(key)) / n) * r * (0.55 * rnd(key + 0.4) + 0.12) * (1.0 if n > 1 else 0.3)
 		var u := fposmod(t, 1.0)
-		put(g, id, int(rnd(key + 1.1) * 8.0), int(u * Atlas.PIECES[id][2]), where, Color(1, 1, 1, alpha * clampf(minf(u, 1.0 - u) * 8.0, 0.0, 1.0)), rnd(key + 2.1) < 0.5)
+		depth.put(where, false, [depth.HAND, id, int(rnd(key + 1.1) * 8.0), int(u * Atlas.PIECES[id][2]), where, Color(1, 1, 1, alpha * clampf(minf(u, 1.0 - u) * 8.0, 0.0, 1.0)), rnd(key + 2.1) < 0.5])
 
 
 # 拖尾: 從 at 往回排, 越後面越舊; 每個的長相和左右偏多少都不同, 而且一直換

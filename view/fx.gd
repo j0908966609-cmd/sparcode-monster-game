@@ -12,6 +12,7 @@ const UI := preload("res://view/ui.gd")
 const Draw := preload("res://view/draw.gd")
 const Alive := preload("res://view/alive.gd")
 const Units := preload("res://view/units.gd")
+const Depth := preload("res://view/fx_depth.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Wade := preload("res://view/wade.gd")
@@ -92,6 +93,9 @@ class Ring:
 	var seed := 0.0
 	var busy := 0  # 放的時候場上已經有幾圈 (太多就少放一點小零件)
 	var kind := 0  # 魔法陣用第幾個圖案
+	var parts := {}  # 分好前後的零件: 第幾排 -> 零件 (view/fx_depth.gd)
+	var front: Array = []  # 夜裡要再畫一次、站在車前面的石頭
+	var parts_at := -1.0  # 上次分的時候幾秒
 	var props: Array = []  # 這一次隨機抽到的零件 (view/fx_art.gd); 空的 = 用程式畫
 
 
@@ -254,6 +258,33 @@ func flash_of(e: Sim.Enemy) -> float:
 		if b.tag == "砲塔" and b.age < 0.1 and b.pos.distance_squared_to(e.pos) < b.r * b.r:
 			got = 0.1 - b.age if b.age >= 0.0 else 0.0
 	return got
+
+
+# 點睛的小細節 (沙子軒 12/27: 精細一點, 不要花俏): 火苗上飄起來的火星、冰上閃一下的亮點、爆炸後慢慢落下的灰
+var garnish_t := 0.0
+func garnish(delta: float) -> void:
+	garnish_t += delta
+	if garnish_t < 0.07 or not Sprites.on:
+		return
+	garnish_t = 0.0
+	if bit_alive > MAX_BITS / 2:
+		return
+	var some := 0
+	for b in rings:
+		if b.age < 0.05 or b.props.is_empty() or some >= 4:
+			continue
+		var p: Art.Prop = b.props[randi() % b.props.size()]
+		if b.age < p.delay or (b.age - p.delay) * p.fps > p.count * p.loops:
+			continue
+		some += 1
+		var at := b.pos + p.at
+		if p.id.begins_with("flame"):
+			var hot := Color("d8a0ff") if p.id == "flame_violet" else Color("9fd8ff") if p.id == "flame_blue" else EMBER
+			emit(GLINT, at + Vector2(randf_range(-4, 4), -16), Vector2(randf_range(-14, 14), randf_range(-60, -30)), randf_range(0.5, 1.0), 2.0, hot)
+		elif p.id == "ice" or p.id == "u_crystal" or p.id == "ice_lean" or p.id == "u_shard":
+			spill("star", at + Vector2(randf_range(-5, 5), randf_range(-26, -8) * (2.2 if p.id.begins_with("u_") else 1.0)), 2 + randi() % 2, Color("f4fdff"))
+		elif p.id.begins_with("blast") and b.age > 0.3:
+			emit(SHARD, b.pos + Vector2(randf_range(-0.8, 0.8) * b.r, randf_range(-70, -30)), Vector2(randf_range(-10, 10), randf_range(16, 30)), randf_range(0.9, 1.4), 2.0, Color("5a5058") if randf() < 0.6 else Color("ff8a3a"))
 
 
 func settle(delta: float) -> void:
@@ -720,6 +751,7 @@ func age(delta: float, g: Game) -> void:
 	jolt_cd -= delta
 	clock += delta
 	settle(delta)
+	garnish(delta)
 	gem_cd -= delta
 	orb_cd -= delta
 	bite_cd -= delta
@@ -1098,8 +1130,11 @@ static func stroke_points(from: Vector2, to: Vector2, wide: float) -> PackedVect
 	return points
 
 
+var bolt_cut := Rect2()  # 閃電打到車或巨獸後面: 穿過這一塊的那幾段不畫
 func strokes(g: CanvasItem, color: Color, wide: float) -> void:  # path 裡一段接一段
 	for i in path.size() - 1:
+		if bolt_cut.has_point((path[i] + path[i + 1]) / 2.0):
+			continue
 		stroke(g, path[i], path[i + 1], color, wide)
 
 
@@ -1180,9 +1215,12 @@ static func ease_out(t: float) -> float:
 # 毒池: 一窪真的池塘, 畫在怪的腳下 (view/draw.gd 在畫怪之前呼叫)。從中間漫開, 快沒了就縮回去; 裡面的怪和人下半身沉下去 (view/wade.gd)
 func zones(g: Game, now: float) -> void:
 	Floor.draw(self, g)
+	Depth.start(g)
 	if Sprites.on:
 		for b in rings:
 			Art.Ult.mark(g, b)
+			if flat(b) and not Depth.onboard(b.pos):
+				under(g, b)
 	Wade.ponds.clear()
 	var here := {}
 	var wet: Array = []  # 畫好的池子 [位置, 現在多大]
@@ -1219,7 +1257,7 @@ func zones(g: Game, now: float) -> void:
 				dot(g, at + Vector2.from_angle(rnd(key) * TAU) * r * 0.75 * sqrt(rnd(key + 0.6)) + Vector2(0, -5.0 * fposmod(t, 1.0)), 2.0 + 2.0 * rnd(key + 1.4), Color(mix, 0.85 * fade * (1.0 - fposmod(t, 1.0))))
 		var plague: bool = r >= 90.0 and "毒霧塔" in str(z.get("src", ""))
 		if grow >= POND_GROW and (plague or "毒池+" in str(z.get("look", ""))):  # 整池漫開了才伸出來
-			Art.haunt(g, at, r, now, fade, "u_skull" if plague else "u_hands", 1 if plague else 3)
+			Art.haunt(Depth, at, r, now, fade, "u_skull" if plague else "u_hands", 1 if plague else 3)
 	if pond_at.size() > here.size():
 		for at: Vector2 in pond_at.keys():
 			if not here.has(at):
@@ -1236,19 +1274,41 @@ func plop(at: Vector2, big: float) -> void:
 		emit(SHARD, at, Vector2(randf_range(-90, 90), randf_range(-190, -90)) * lerpf(0.7, 1.0, big), randf_range(0.3, 0.5), randf_range(2, 4), VENOM if i % 2 else Color("d8ff8a"))
 
 
+# 底下那一層貼在地上 (焦黑、結霜、地上的圈)
+static func flat(b: Ring) -> bool:
+	return b.age >= 0.0 and not b.props.is_empty() and b.tag in Depth.FLAT
+
+
+func under(g: CanvasItem, b: Ring) -> void:
+	if not b.big or not Art.Ult.ground(self, g, b, host != null and host.settings.calm):
+		var t := b.age / b.life
+		ground(g, b, t, ease_out(t), 1.0 - t)
+
+
+# 戰車後面的: 戰車還沒畫之前先畫, 就會被擋住
+func draw_back(g: Game, now: float) -> void:
+	Depth.collect(self, host != null and host.settings.calm)
+	Depth.draw(self, g, Depth.back)
+	Charge.draw(self, g, func(at: Vector2) -> bool: return not Depth.hidden(at))
+	axes(g, g.sim, now, false, 1)
+	draw_bits(g, false, 1)
+
+
+# 蓋在戰車、巨獸、人上面的; 有前後的零件和飛的東西由 Draw.depth 一排一排畫 (view/fx_depth.gd)
 func draw(g: Game, now: float) -> void:
 	for b in rings:
-		if b.age >= 0.0:
+		if b.age < 0.0:
+			continue
+		if b.props.is_empty() or not Sprites.on:
 			draw_ring(g, b, now)
-	for l: Array in loose:
-		Art.play(g, l[0], l[1], l[2])
-	Charge.draw(self, g)
-	axes(g, g.sim, now)
-	for s in flying:
-		draw_fly(g, s)
+		elif not flat(b) or Depth.onboard(b.pos):
+			under(g, b)
+	Charge.draw(self, g, Depth.hidden)
+	axes(g, g.sim, now, false, -1)
 	for s in bolts:
-		draw_bolt(g, s)
-	draw_bits(g)
+		if s.tag != "落雷":
+			draw_bolt(g, s)
+	draw_bits(g, false, -1)
 	beast_bar(g)
 	if g.settings.numbers and not over_night():  # 設定裡可以關掉傷害數字
 		draw_nums(g)
@@ -1267,16 +1327,19 @@ func draw_glow(who: int) -> void:
 	var cam: Camera2D = host.split.cam if who == 1 else host.camera
 	var view := Rect2(cam.position + cam.offset - glow.size / 2.0 / cam.zoom, glow.size / cam.zoom)
 	Floor.draw(self, glow, true)
+	Art.dim = Color(0.88, 0.74, 0.62, clampf(Draw.Night.dark_now * 1.5 - 0.3, 0.0, 1.0))
+	Depth.draw(self, glow, Depth.over)  # 站在車和巨獸前面的石頭、手: 夜裡的光會把車身的花紋印上去, 看起來像透明的, 蓋回來
+	Art.dim = Color.WHITE
 	for b in rings:
 		if Sprites.on:
 			Art.Ult.mark(glow, b, 0.45)
 		if b.age >= 0.0 and view.grow(b.r + 80.0).has_point(b.pos) and b.tag in LIT and (b.age < b.life * 0.6 or not b.tag in ["隕石", "砲塔", "自爆蟲", "頭目"]):  # 爆炸的後半是煙, 不會發光
 			draw_ring(glow, b, now)
 	for s in flying:
-		if (s.tag in ["隕石", "冰霜塔", "攻城蟲"] or s.big) and view.grow(80.0).has_point(s.from.lerp(s.to, s.age / s.life)):
+		if (s.tag in ["隕石", "冰霜塔", "攻城蟲"] or s.big) and view.grow(80.0).has_point(s.from.lerp(s.to, s.age / s.life)) and not Depth.hidden(Depth.shot_foot(s)):
 			draw_fly(glow, s)
-	Charge.draw(self, glow)
-	axes(glow, host.sim, now, true)
+	Charge.draw(self, glow, Depth.hidden)
+	axes(glow, host.sim, now, true, -1)
 	for s in bolts:
 		if view.grow(80.0).intersects(Rect2(s.from, s.to - s.from).abs()):
 			draw_bolt(glow, s)
@@ -1284,10 +1347,12 @@ func draw_glow(who: int) -> void:
 		acid(glow, b.pos)
 	for l: Array in loose:
 		if Art.lit(l[0].id) and view.grow(40.0).has_point(l[1]):
+			Art.cut = Depth.cover(Depth.foot_of(l[0], l[1], l[2]))
 			Art.play(glow, l[0], l[1], l[2])
+	Art.cut = Rect2()
 	for w: Array in Units.warned:  # 沒開 2.5D 的夜裡: 預告圈在腳前面的那半圈
 		Units.ring(glow, w[0], w[1], true)
-	draw_bits(glow, true)
+	draw_bits(glow, true, -1)
 	if cut:  # 火星和螢光: 不分割時由 view/weather.gd 的 over_night 畫
 		var dark: float = Draw.Night.dark_now
 		Draw.Weather.draw(glow, host.sim.map, now, Draw.Weather.views_of([host.split.cam if who == 1 else host.camera], glow.size), dark, dark)
@@ -1295,7 +1360,7 @@ func draw_glow(who: int) -> void:
 
 const AXE_BIG := Vector2(72, 72)  # 風暴斧畫多大 (判定範圍不變)
 # 旋斧: 繞著英雄轉的斧頭, 後面拖一段弧; 進化 (風暴斧) 變大、雙刃、拖橘色的火
-func axes(g: CanvasItem, sim: Sim, now: float, lit := false) -> void:  # lit: 夜裡發光的那一層, 只畫風暴斧
+func axes(g: CanvasItem, sim: Sim, now: float, lit := false, layer := 0) -> void:  # lit: 夜裡發光的那一層, 只畫風暴斧
 	for who in sim.party():
 		sim.swap(who)
 		if sim.down <= 0.0 and sim.weapons.has("旋斧") and (not lit or sim.evolved.has("旋斧")):
@@ -1307,6 +1372,8 @@ func axes(g: CanvasItem, sim: Sim, now: float, lit := false) -> void:  # lit: �
 			for i in n:
 				var a := now * 6.0 + TAU * i / n
 				var at := sim.hero + Vector2.from_angle(a) * reach
+				if layer != 0 and Depth.hidden(at + FEET, Depth.onboard(sim.hero)) != (layer > 0):  # layer: 1 只畫車後面的, -1 只畫前面的
+					continue
 				arc(g, sim.hero, reach, a - (1.0 if big else 0.6), a, Color(FIRE if big else STEEL, 0.22), 10.0 if big else 6.0)
 				if big:
 					arc(g, sim.hero, reach, a - 0.5, a, Color(EMBER, 0.4), 4.0)
@@ -1470,6 +1537,8 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 			var off := dir.orthogonal() * side
 			stroke(g, head - dir * 58.0 + off * 12.0, head - dir * 8.0 + off * 6.0, Color(s.mix, 0.75), 4.0)
 	if Sprites.on:
+		if s.tag in ["箭塔", "冰霜塔", "毒霧塔", "十字弩", "飛刀"] and not g is Control:  # 飛在半空: 地上一小塊影子跟著, 快到時變近
+			stroke(g, at + Vector2(0, 20.0 - 10.0 * t) - dir * 7.0, at + Vector2(0, 20.0 - 10.0 * t) + dir * 5.0, Color(0, 0, 0, 0.2), 3.0)
 		trail(g, s, at, dir, t)
 	match s.tag:
 		"飛刀":
@@ -1602,6 +1671,17 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 
 # 電: 每 0.04 秒換一次鋸齒, 外面一層光、裡面一條亮芯
 func draw_bolt(g: CanvasItem, s: Shot) -> void:
+	if g is Control or s.tag != "落雷":
+		Art.cut = Depth.cover(s.to)
+		bolt_cut = Art.cut
+		if s.tag != "落雷" and Depth.wagon.has_point(s.from) and bolt_cut.has_point(s.from):  # 車上的塔往車後面打: 只有後面的欄杆擋得到
+			bolt_cut.size.y = Depth.RAIL
+	bolt(g, s)
+	Art.cut = Rect2()
+	bolt_cut = Rect2()
+
+
+func bolt(g: CanvasItem, s: Shot) -> void:
 	var t := s.age / s.life
 	var fade := 1.0 - t
 	if s.tag == "":  # 沒說是誰打的: 一條線
@@ -1629,7 +1709,8 @@ func draw_bolt(g: CanvasItem, s: Shot) -> void:
 	var frame := 0.0 if host.settings.calm else floorf(s.age / 0.04)  # 減少閃光: 電的形狀不跟著翻
 	if s.big and Sprites.on:  # 大招: 主幹粗一倍, 旁邊再纏兩條
 		if s.tag == "落雷":
-			beam(g, s.to, 58.0 * fade, 320.0, Color(glow, 0.34 * fade), Color(1, 1, 1, 0.5 * fade))
+			if not bolt_cut.has_area():
+				beam(g, s.to, 58.0 * fade, 320.0, Color(glow, 0.34 * fade), Color(1, 1, 1, 0.5 * fade))
 			wide = 10.0
 		for i in 2:
 			jag(s.from, s.to, s.seed + frame * 2.9 + 20.0 * (i + 1), amp * 1.9)
@@ -1805,9 +1886,14 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 			var a := b.seed + TAU * i / 6.0 + t * 1.5
 			arc(g, at, b.r * (0.35 + 0.5 * grow), a, a + 0.55, Color(b.mix, 0.85 * fade), 6.0)
 	if not b.props.is_empty() and Sprites.on:
-		if not b.big or not Art.Ult.ground(self, g, b, host != null and host.settings.calm):
-			ground(g, b, t, grow, fade)
-		Art.draw(g, b.props, at, b.age, g is Control, 0.92, host != null and host.settings.calm)
+		var on := Depth.onboard(at)
+		if on or not flat(b) or not Depth.touches(at, b.r):  # 夜裡再畫一次: 地上的光不要蓋到車和巨獸身上
+			under(g, b)
+		for p: Art.Prop in b.props:
+			if p.glow and b.age >= p.delay:
+				Art.cut = Depth.shade(p.hid)
+				Art.play(g, p, at, b.age, 0.92, host != null and host.settings.calm)
+		Art.cut = Rect2()
 		return
 	match b.tag:
 		"火環":  # 一圈往外燒的火: 橘色的圈、圈上一根根火舌
@@ -1980,7 +2066,7 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 			ring(g, at, r, Color(b.color, 0.8 * fade), 4)
 
 
-func draw_bits(g: CanvasItem, lit := false) -> void:  # lit: 只畫自己會發光的光點
+func draw_bits(g: CanvasItem, lit := false, side := 0) -> void:  # lit: 只畫自己會發光的光點
 	if bit_alive <= 0:
 		return
 	for i in MAX_BITS:
@@ -1990,6 +2076,8 @@ func draw_bits(g: CanvasItem, lit := false) -> void:  # lit: 只畫自己會發�
 			continue
 		var t := age_ / life
 		var p := bit_pos[i]
+		if side != 0 and (Depth.zone.has_point(p) and Depth.hidden(p + FEET)) != (side > 0):
+			continue
 		var c := bit_color[i]
 		var size := bit_size[i]
 		match bit_kind[i]:

@@ -82,6 +82,8 @@ static func sink(g: Game, who: Variant, feet: Vector2, most: float, now: float, 
 	var s: Array = sunk.get_or_add(who, [0.0, Vector2.INF, 0.0, false])
 	if goo > 0.0 and not s[3]:  # 掉進毒池的那一下: 毒液濺起來
 		g.fx.plop(feet, most / HERO)
+	if goo <= 0.0 and s[3] and randf() < dt * 14.0:  # 剛爬出來: 身上的毒液滴下來
+		g.fx.emit(g.fx.SHARD, feet + Vector2(randf_range(-7, 7), randf_range(-16, -4)), Vector2(0, randf_range(10, 30)), 0.35, 3.0, GOO)
 	s[3] = goo > 0.0 or s[3] and want <= 0.0
 	if s[3]:
 		foam = GOO
