@@ -949,7 +949,7 @@ static func rnd(x: float) -> float:
 
 # 拉車巨獸的嘴在哪 (相對巨獸位置): 大吼從這裡出來
 static func mouth() -> Vector2:
-	return Draw.Stage.Actor.MOUTH.get(Draw.Stage.Actor.animal, Sprites.HORSE_AT) if Draw.Stage.live != null else Sprites.HORSE_AT
+	return Draw.Stage.Actor.MOUTH.get(Draw.Stage.Actor.animal, Sprites.HORSE_AT) if Sprites.back else Sprites.HORSE_AT
 
 
 static func ease_out(t: float) -> float:

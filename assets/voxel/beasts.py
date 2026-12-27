@@ -232,10 +232,10 @@ def plate(m, px, py, rx, ry, seed, lean=.2, thick=2, far=9):
         e = k & (d < 1.06 - .08 * q); A, B = np.nonzero(e); C = np.minimum(32 + out[e] + q, 63); m.occ[A, B, C] = True; m.col[A, B, C] = c[e]; m.glow[A, B, C] = False
 def stag(pose):
     m = Beast('stag', pose, .65, 1); x, y, z = m.x, m.y, m.z; az = np.abs(z)
-    for hipx, footx, lz, late, back in ((24, 19, -13, .5, 1), (90, 93, -13, .75, 0), (21, 15, 15, 0., 1), (89, 93, 16, .25, 0)):
-        fx, up = m.step(late, 10); f = np.array([footx + fx, 4 + up, lz * 1.1]); hip = np.array([hipx, 48. - m.down, lz * .8]); far = lz < 0
+    for hipx, footx, lz, late, back in ((33, 37, -13, .5, 1), (80, 73, -13, .75, 0), (21, 15, 15, 0., 1), (89, 93, 16, .25, 0)):  # 遠側的腿往中間、往鏡頭這邊站, 才不會整條被肚子擋住
+        fx, up = m.step(late, 10); f = np.array([footx + fx, 4 + up, lz * 1.1 if lz > 0 else 5.]); hip = np.array([hipx, 48. - m.down, lz * .8]); far = lz < 0
         dim = .74 if far else 1.; col = lambda X, Y, Z, t: coat(X, Y, Z) * dim
-        k = knee(hip, f + [0, 8, 0], 22, 25 if back else 23, 1 if back else -1); k[2] = lz * 1.04; an = f + [-2 - up * .5, 13, 0]
+        k = knee(hip, f + [0, 8, 0], 22, 25 if back else 23, 1 if back else -1); k[2] = lz * 1.04 if lz > 0 else -2.; an = f + [-2 - up * .5, 13, 0]
         m.tube(hip, k, 15.5 if back else 14, 9.6, col, True); m.tube(k, an, 8.8, 6.6, col, True); m.tube(an, f + [0, 4, 0], 6.8, 7.6, col, True)
         for a in range(5): e = a * 1.26; p = f + [6.2 * np.cos(e), 7, 5.6 * np.sin(e)]; m.tube(p, p + [np.cos(e) * 1.6, -5.5, np.sin(e) * 1.4], 2.6, 1., col, True)  # 蹄子上面垂下來的毛
         for sg in (-1, 1): m.tube(f + [1, -.6, sg * 3], f + [8, -1.8, sg * 3.6], 4.4, 3., lambda X, Y, Z, t: pick(t, (.3, .7), ('48352e', '655442', '857e6a')), True)  # 兩瓣的蹄
