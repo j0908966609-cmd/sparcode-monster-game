@@ -5644,6 +5644,20 @@ func ride_on(s: Sim) -> void:
 
 # 從巨獸背上的每一邊都是推一下才跳下去, 不會一步掉到地上, 也不會下不去
 func check_saddle() -> void:
+	var held := 0
+	for i in 20:  # 戰車在走的時候, 往後推也跳得下去 (人停在離邊不到一步的地方)
+		var s := fresh()
+		s.crystals = []
+		s.woods = {}
+		s.hero = s.beast + Vector2(Deck.SADDLE.position.x + 0.05 + i * 0.13, -58) - Deck.FEET
+		for k in 60:
+			s.ride = D.BEAST_PACE / 60.0
+			s.beast.x += s.ride
+			HeroRules.move(s, 1.0 / 60.0, Vector2.LEFT)
+			if s.air > 0.0:
+				break
+		held += int(s.air <= 0.0)
+	check(held == 0, "巨獸背上: 戰車在走時往後推也跳得下去 (%d 次下不去)" % held)
 	for speed in [150.0, 210.0, 300.0]:
 		var fell := 0
 		var stuck := 0

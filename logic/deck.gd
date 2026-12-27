@@ -130,6 +130,8 @@ static func settle(s: Sim, p: Vector2) -> Vector2:
 # 樓梯附近往前往後推是滑過去對準樓梯, 不是跳
 static func lean(s: Sim, dir: Vector2, delta: float) -> void:
 	var p := s.hero + FEET - s.beast
+	if aboard(s, p + Vector2(s.ride, 0)):  # 戰車這一步已經往前走了, 人還沒跟上 (walk() 才會補)
+		p.x += s.ride
 	var side := absf(dir.x) > absf(dir.y)
 	var out := Vector2(signf(dir.x), 0) if side else Vector2(0, signf(dir.y))
 	if not on_top(s, p) or dir.length() < 0.5 or dir.dot(out) < dir.length() * 0.8 or can_stand(s, p + out * STEP) or not side and absf(p.x - lane_of(s, p)) < CATCH and (out.y > 0.0 or not SADDLE.has_point(p)):
