@@ -4,6 +4,7 @@ extends Button
 
 const D := preload("res://data.gd")
 const UI := preload("res://view/ui.gd")
+const Kit := preload("res://view/kit.gd")
 const Resonance := preload("res://logic/resonance.gd")
 const LevelUp := preload("res://logic/levelup.gd")
 const Weapons := preload("res://logic/weapons.gd")
@@ -257,6 +258,11 @@ func _draw() -> void:
 		var box := Rect2(12, 12, maxf(30.0, UI.font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.TEXT).x + 14.0), 30)
 		PIXEL.paint(get_canvas_item(), box, UI.WELL, UI.BRIGHT if lit else UI.BRONZE)
 		UI.label(self, box.position + Vector2(0, 22), key, UI.TEXT, UI.BRIGHT if lit else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	var right := size.x - 12.0
+	var cost: Array = info.get("price", [])  # 車廂件: 右上角是木頭、石頭各要幾個
+	for i in range(cost.size() - 1, -1, -1):
+		if cost[i] > 0:
+			right -= Kit.draw_amount(self, ["木頭", "石頭"][i], cost[i], Vector2(right, 24), UI.BRIGHT, true) + 14.0
 	var tag: String = info.get("tag", "")
 	if tag != "":
 		var fresh: bool = info.get("new", false) or info.get("gold", false)

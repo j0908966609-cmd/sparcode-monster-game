@@ -453,7 +453,19 @@ func priced(row: Control, label: String, id: String, done: bool, cost: int, acti
 	buy_button(side, label, id, done, cost, action)
 	var lack: int = 0 if done else maxi(cost - int(g.progress.bones), 0)
 	if lack > 0:
-		side.add_child(Kit.text("還差 %d 獸骨" % lack, UI.SMALL, Kit.RED, HORIZONTAL_ALIGNMENT_CENTER))
+		var short := Kit.hbox(6)
+		short.alignment = BoxContainer.ALIGNMENT_CENTER
+		short.tooltip_text = "還差 %d 獸骨" % lack
+		short.mouse_filter = Control.MOUSE_FILTER_STOP
+		short.add_child(Kit.text("還差", UI.SMALL, Kit.RED))
+		short.add_child(Kit.amount("獸骨", lack, UI.SMALL, Kit.RED, 1))
+		side.add_child(short)
+
+
+# 走進屋子時 (view/room.gd): 室內打開了, 選單才浮出來; 後面只壓暗一點, 看得到屋子
+func fade(seen: float) -> void:
+	stack.get_parent().modulate.a = seen
+	veil.color.a = 0.3 * seen
 
 
 func show_page(id: String) -> void:
@@ -465,6 +477,7 @@ func show_page(id: String) -> void:
 		pages[key].visible = key == id
 	box_style.border_color = UI.BRONZE
 	veil.color = Color(0.03, 0.02, 0.06, 0.62 if g.started else 0.72)
+	stack.get_parent().modulate.a = 1.0
 	if id == "shop":
 		refresh()
 	if id == "pause":
@@ -558,6 +571,10 @@ func buy_button(row: Control, label: String, id: String, done: bool, cost: int, 
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.set_meta("row", id)
 	b.disabled = done or g.progress.bones < cost
+	if not done:  # 價格: 獸骨的圖加數字
+		b.text = str(cost)
+		b.icon = Kit.mark("獸骨")
+		b.tooltip_text = label
 	if done:
 		b.add_theme_color_override("font_disabled_color", UI.BRIGHT)
 	elif b.disabled:
@@ -784,8 +801,11 @@ func show_loot() -> void:
 func show_parts() -> void:
 	var p := clear("parts")
 	var sim: Sim = g.sim
-	var have := text("車上有 木頭 %d、石頭 %d（沒用完的會帶回王城）" % [sim.wood, sim.stone], UI.TEXT)
-	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var have := Kit.hbox(20)
+	have.alignment = BoxContainer.ALIGNMENT_CENTER
+	have.add_child(Kit.amount("木頭", sim.wood))
+	have.add_child(Kit.amount("石頭", sim.stone))
+	have.add_child(Kit.text("沒用完的會帶回王城", UI.SMALL, UI.DIM))
 	p.add_child(have)
 	var deck := HBoxContainer.new()
 	deck.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -794,7 +814,7 @@ func show_parts() -> void:
 		var id := sim.shelf[i]
 		var part: Dictionary = D.PARTS[id]
 		var short := Parts.block(sim, id)
-		var info := {"key": str(i + 1), "icon": part.icon, "title": id, "tag": price(part.cost), "new": short == "", "body": part.note, "notes": [], "gold": false}
+		var info := {"key": str(i + 1), "icon": part.icon, "title": id, "tag": "", "price": part.cost, "new": short == "", "body": part.note, "notes": [], "gold": false}
 		if short != "":
 			info.notes.append([short, UI.BAD])
 		var card := Cards.new(info, short == "")
@@ -806,10 +826,6 @@ func show_parts() -> void:
 	p.add_child(deck)
 	button(p, "%d　先不裝" % (sim.shelf.size() + 1), func() -> void: g.take_part(sim.shelf.size()))
 	show_page("parts")
-
-
-static func price(cost: Array) -> String:
-	return "木 %d、石 %d" % cost if cost[1] > 0 else "木 %d" % cost[0]
 
 
 # 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 選下一站。上面畫整張圖 (由下往上走, 最上面是頭目), 下面一條路一顆按鈕, 寫著那一站有什麼
@@ -981,7 +997,7 @@ func show_result() -> void:
 	var total := Kit.hbox()
 	total.add_child(Kit.text("這局拿到", UI.TEXT, UI.BRIGHT))
 	total.add_child(Kit.spacer())
-	total.add_child(Kit.text("+%d" % maxi(g.last_reward, 0), UI.HEAD, UI.BRIGHT))
+	total.add_child(Kit.amount("獸骨", maxi(g.last_reward, 0), UI.HEAD, UI.BRIGHT, 2, "+"))
 	bill.add_child(total)
 	var owned := Kit.text("共有 %d" % g.progress.bones, UI.SMALL, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	bill.add_child(owned)
@@ -1005,15 +1021,19 @@ func show_result() -> void:
 		saved.append("國民 %d 位" % sim.citizens)
 	if not saved.is_empty():
 		more.append("救回" + "、".join(saved))
-	if g.last_haul[0] + g.last_haul[1] > 0:
-		more.append("帶回木頭 %d、石頭 %d" % [g.last_haul[0], g.last_haul[1]])
 	if found_line(g.last_found) != "":
 		more.append(found_line(g.last_found))
-	if not more.is_empty():
+	var haul: bool = g.last_haul[0] + g.last_haul[1] > 0
+	if haul or not more.is_empty():
 		left.add_child(Kit.section("這局的收穫"))
 		var news := Kit.vbox(4)
 		for i in more.size():
 			news.add_child(Kit.para(more[i], 400, UI.BRIGHT if i < fresh else UI.INK))
+		if haul:  # 帶回王城的木頭、石頭
+			var load_row := Kit.hbox(20)
+			for i in 2:
+				load_row.add_child(Kit.amount(["木頭", "石頭"][i], g.last_haul[i], UI.TEXT, UI.INK, 2, "+"))
+			news.add_child(load_row)
 		left.add_child(framed(news))
 
 	var go := HBoxContainer.new()
@@ -1477,7 +1497,7 @@ func fill_heroes() -> void:
 				Sprites.put(c, img, at - Vector2(0, 2), false, Color.WHITE if has else Color(0.45, 0.42, 0.5), false, 4)
 			if not has:  # 價格寫在圖旁邊
 				Kit.glyph(c, "鎖", r.get_center() + Vector2(48, -18), Color("a99fb3"), 3.0)
-				UI.label(c, Vector2(r.get_center().x - 20, r.get_center().y + 24), "%d 獸骨" % D.HEROES[h].cost, UI.TEXT, Kit.RED if c.disabled else UI.BRIGHT, HORIZONTAL_ALIGNMENT_CENTER, 136))
+				Kit.draw_amount(c, "獸骨", D.HEROES[h].cost, r.get_center() + Vector2(48, 18), Kit.RED if c.disabled else UI.BRIGHT))
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
 		explain(b, "英雄", D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"])
