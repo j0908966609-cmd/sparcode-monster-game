@@ -22,6 +22,12 @@ const Enemies := preload("res://logic/enemies.gd")
 var failed := 0
 
 
+class FakeFx:  # 測集氣用: 只有 view/fx_charge.gd 會讀的那幾個變數
+	var charges := {}
+	var last_way := {}
+	var clock := 0.0
+
+
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failed += 1
@@ -1814,6 +1820,7 @@ func _initialize() -> void:
 	check_lore()
 	check_records()
 	check_calm()
+	check_effects()
 	check_telegraphs()
 	check_feet()
 	npc_tests()
@@ -3044,6 +3051,8 @@ func check_audio() -> void:
 	for id: String in Music.FILES:
 		check(Music.ORDER.has(id), "音樂音檔 %s 是有用到的一段" % id)
 		check(songs.has(id) and songs[id].get("loop") == true and songs[id].get_length() > 30.0, "音樂音檔 %s 讀得到、會循環、夠長 (不會很快就重複)" % id)
+	for id: String in Music.ROOMS:
+		check(songs.has(id) and songs[id].get("loop") == true and songs[id].get_length() > 30.0, "屋子的音樂 %s 讀得到、會循環、夠長" % id)
 	for id: String in Music.ORDER:
 		var t: Dictionary = Music.TRACKS[id]
 		var n: int = Music.begin(id).n
@@ -3423,12 +3432,126 @@ func pixel_fx_tests() -> void:
 						twice += 1 if arc_cells.has(Vector2i(x, rows[i])) else 0
 						arc_cells[Vector2i(x, rows[i])] = true
 			check(twice == 0 and arc_cells.size() == ring_cells, "像素弧: %d 格寬的環切成 %d 步一段, 合起來不多不少 (%d／%d)" % [shape[0], span, arc_cells.size(), ring_cells])
-	for size: int in F.BOOMS:
-		for tex: Texture2D in F.BOOMS[size]:
-			check(tex.get_width() == tex.get_height() * F.BOOM_FRAMES and tex.get_height() >= size, "爆炸的圖 %d: 一條 %d 格、放得下整個爆炸" % [size, F.BOOM_FRAMES])
+	var pieces: Dictionary = preload("res://view/fx_atlas.gd").PIECES
+	# 集氣: 冷卻快好、附近有怪才開始; 放出去就炸開; 怪跑了就散掉; 不會連兩次同一種; 不改冷卻
+	var Charge := preload("res://view/fx_charge.gd")
+	var no_art := []
+	for spell: String in Charge.SPELLS:
+		for id: String in [Charge.SPELLS[spell][0], Charge.SPELLS[spell][1]]:
+			if not pieces.has(id):
+				no_art.append(id)
+	check(no_art.is_empty(), "集氣: 每一招的光球和光點都有圖 %s" % [no_art])
+	var cast := fresh()
+	cast.weapons = {"寒霜": 3}
+	cast.weapon_cd = {"寒霜": 0.4}
+	cast.enemies.clear()
+	var fx := FakeFx.new()
+	Charge.tick(fx, cast, 0.1)
+	check(fx.charges.is_empty(), "集氣: 附近沒有怪就不集氣")
+	add(cast, "爬行者", cast.hero + Vector2(80, 0), 999.0)
+	var ways := []
+	for i in 12:
+		cast.weapon_cd["寒霜"] = 0.4
+		Charge.tick(fx, cast, 0.1)
+		ways.append(fx.last_way.get("0|寒霜", -1))
+		check(fx.charges.size() == 1 and cast.weapon_cd["寒霜"] == 0.4, "集氣: 冷卻剩 0.4 秒開始, 不改冷卻")
+		cast.weapon_cd["寒霜"] = 2.5
+		Charge.tick(fx, cast, 0.1)
+		check(fx.charges["0|寒霜"].gone >= 0.0, "集氣: 招式放出去, 光球炸開")
+		Charge.tick(fx, cast, 0.4)
+	check(fx.charges.is_empty() and range(1, 12).all(func(i: int) -> bool: return ways[i] != ways[i - 1]), "集氣: 炸完就收掉, 不會連兩次同一種走法 %s" % [ways])
+	cast.weapon_cd["寒霜"] = 0.2
+	Charge.tick(fx, cast, 0.1)
+	cast.weapon_cd["寒霜"] = -0.1
+	for i in 6:
+		Charge.tick(fx, cast, 0.1)
+	check(fx.charges.is_empty(), "集氣: 招式一直沒放就散掉")
+	var spots: Dictionary = preload("res://view/fx_atlas.gd").FRAMES
+	var sheets: Array = ["atlas", "ultimate", "ground", "coarse"].map(func(n: String) -> Vector2: return load("res://assets/fx/pixelfx/%s.png" % n).get_size())
+	var outside := []
+	for id: String in pieces:
+		var a: Array = pieces[id]
+		var at: Array = spots.get(id, [])
+		var good: bool = at.size() == a[1] * a[2] * 6 and a[3] > 0.0
+		for i in range(0, at.size(), 6):
+			good = good and at[i] + at[i + 2] <= sheets[a[0]].x and at[i + 1] + at[i + 3] <= sheets[a[0]].y
+		if not good:
+			outside.append(id)
+	check(sheets.all(func(v: Vector2) -> bool: return v.x <= 4096 and v.y <= 4096), "特效的圖不超過 4096 (舊顯示卡和網頁版的上限) %s" % [sheets])
+	check(outside.is_empty() and pieces.size() > 20, "特效零件: %d 種都在圖裡 %s" % [pieces.size(), outside])
 	for size: int in F.POOLS:
-		check(F.POOLS[size].get_width() >= size, "毒池的圖 %d: 大小和半徑一致" % size)
-	check(F.nearest(F.BOOMS, 60.0) == 56 and F.nearest(F.BOOMS, 80.0) in [72, 90] and F.nearest(F.BOOMS, 500.0) == 140, "爆炸: 挑大小最接近的圖")
+		check(F.POOLS[size].get_size() == Vector2(F.POND_GROW + F.POND_LOOP, F.POND_KINDS) * (size + 6), "毒池的圖 %d: 大小和半徑一致, 格數對" % size)
+	check(F.nearest(F.POOLS, 60.0) == 55 and F.nearest(F.POOLS, 80.0) == 84 and F.nearest(F.POOLS, 500.0) == 160, "毒池: 挑大小最接近的圖")
+	# 毒池是一窪池塘: 站在裡面下半身沉下去, 岸邊淺、中間深, 出來或快乾了就浮上來
+	var Wade := preload("res://view/wade.gd")
+	Wade.ponds.clear()
+	Wade.add_pond(Vector2(500, 500), 100.0, 3.0)
+	check(Wade.pond(Vector2(500, 500)) == 1.0 and Wade.pond(Vector2(580, 500)) > 0.2 and Wade.pond(Vector2(580, 500)) < 0.7 and Wade.pond(Vector2(597, 500)) == 0.0, "毒池: 中間深、岸邊淺、外面乾")
+	Wade.ponds.clear()
+	Wade.add_pond(Vector2(500, 500), 100.0, 0.2)
+	check(Wade.pond(Vector2(500, 500)) == 0.0, "毒池: 快乾的時候浮上來")
+	# 砲塔: 炸彈落地前, 數字和死掉的怪先壓著; 扣血照舊當下算
+	var lob: Object = preload("res://view/fx.gd").new()
+	var gun := fresh()
+	gun.enemies.clear()
+	add(gun, "爬行者", gun.hero, 5.0)
+	add(gun, "重甲", gun.hero + Vector2(20, 0), 500.0)
+	gun.bursts = [[gun.hero, 60.0, Color.WHITE, 0.25, "砲塔"]]
+	gun.shots = [[gun.beast, gun.hero, "砲塔"]]
+	gun.hits = []
+	gun.deaths = []
+	for o: Sim.Enemy in gun.enemies.duplicate():
+		Enemies.hurt(gun, o, 20.0)
+	var booth := Game.new()
+	booth.sim = gun
+	lob.take(booth)
+	check(gun.enemies.size() == 1 and gun.enemies[0].hp == 480.0 and lob.nums.is_empty() and lob.doomed.size() == 1 and lob.flash_of(gun.enemies[0]) == 0.0, "砲塔: 已經扣血, 但落地前不跳數字、不閃白、怪還站著")
+	lob.settle(0.3)
+	check(not lob.nums.is_empty() and lob.doomed.is_empty() and lob.late.is_empty(), "砲塔: 落地才跳數字, 怪才倒下")
+	# 特效和戰車、巨獸的前後: 後面的被擋住, 前面的蓋上去, 打在車上的留在車上
+	var Deep := preload("res://view/fx_depth.gd")
+	var body: Rect2 = D.WAGON_BODY[3]
+	Deep.beast = Vector2(1000, 1000)
+	Deep.wagon = Rect2(body.position + Deep.beast, body.size)
+	Deep.cart = Rect2(D.CART_BODY.position + Deep.beast, D.CART_BODY.size)
+	var mid: float = Deep.wagon.get_center().x
+	check(Deep.behind_wagon(Vector2(mid, Deep.wagon.position.y - 30.0), true), "前後: 戰車後面的特效被車擋住")
+	check(not Deep.behind_wagon(Vector2(mid, Deep.wagon.end.y + 10.0), false), "前後: 戰車前面的特效蓋在車上")
+	check(not Deep.behind_wagon(Deep.wagon.get_center(), true) and Deep.behind_wagon(Deep.wagon.get_center(), false), "前後: 打在甲板上的看得到, 從地上伸進車底的看不到")
+	check(not Deep.behind_wagon(Vector2(Deep.wagon.position.x - 300.0, 900), false), "前後: 離車很遠的不受影響")
+	check(Deep.behind_beast(Vector2(1430, 940), true) and not Deep.behind_beast(Vector2(1430, 1150), true), "前後: 巨獸後面的被擋住, 前面的蓋上去")
+	check(not Deep.hidden(Vector2(1280, 1050), true) and not Deep.hidden(Vector2(1220, 1020), true), "前後: 巨獸背上和車頭的特效不會被誤判成在後面")
+	var sky := preload("res://view/fx.gd").Art
+	var bits: Array = sky.outside(Rect2(0, 0, 10, 10), Rect2(4, 4, 20, 20))
+	var area := 0.0
+	for r: Rect2 in bits:
+		area += r.get_area()
+	check(is_equal_approx(area, 64.0), "前後: 夜裡只裁掉被擋住的那一塊")
+	booth.free()
+	# 放招的動作: 冷卻重新開始算才有動作, 大動作不會被丟東西打斷, 不改冷卻; 每位英雄三種動作都有圖
+	var Cast := preload("res://view/cast.gd")
+	var Pics := preload("res://view/sprites.gd")
+	for kind: String in Cast.BEATS:
+		for who: String in D.HEROES:
+			var pose: Dictionary = Pics.HERO_CAST[kind].get(who, {})
+			check(not pose.is_empty() and load(Pics.SHEETS[pose.sheet]).get_size() == Vector2(pose.frame.x * 4 * Cast.LEGS, pose.frame.y), "放招: %s 的 %s 圖" % [who, kind])
+	check(D.WEAPONS.keys().all(func(w: String) -> bool: return w == "旋斧" or Cast.KINDS.has(w)), "放招: 每一把武器都有動作 (旋斧自己會轉)")
+	Cast.clear()
+	cast.weapons = {"寒霜": 3, "飛刀": 1}
+	cast.weapon_cd = {"寒霜": 0.1, "飛刀": 0.3}
+	Cast.tick(cast, 0.016)
+	check(Cast.now(0) == [Cast.SPELL, 0], "放招: 快放出來先蓄力 %s" % [Cast.now(0)])
+	cast.weapon_cd["寒霜"] = 2.5
+	Cast.tick(cast, 0.016)
+	cast.weapon_cd["飛刀"] = 0.05
+	Cast.tick(cast, 0.016)
+	cast.weapon_cd["飛刀"] = 0.5
+	Cast.tick(cast, 0.016)
+	check(Cast.now(0)[0] == Cast.SPELL and cast.weapon_cd == {"寒霜": 2.5, "飛刀": 0.5}, "放招: 施法到一半, 丟飛刀不會打斷, 冷卻不變 %s" % [Cast.now(0)])
+	for i in 40:
+		Cast.tick(cast, 0.016)
+	check(Cast.now(0).is_empty(), "放招: 做完就收")
+	Cast.clear()
 
 
 # 多人第二輪: 比較近但吸不到的人不擋住吸得到的人; 撿到、交付的事件記在實際那位玩家的位置
@@ -5156,6 +5279,80 @@ func check_telegraphs() -> void:
 		if fx.bit_vel[i].x > 0.0:
 			right += 1
 	check(fx.bit_alive == 200 and right > 150 and right < 190, "碎片大多往被打飛的方向噴, 數量不變 (200 片裡 %d 片)" % right)
+
+
+# 特效用小零件隨機拼 (view/fx_art.gd): 每次長得不一樣, 但打得到的範圍一定要準
+func check_effects() -> void:
+	var Fx := preload("res://view/fx.gd")
+	var Art := preload("res://view/fx_art.gd")
+	var was: bool = Art.Sprites.on
+	Art.Sprites.on = true
+	seed(5)
+	var fx := Fx.new()
+	var empty := []
+	for tag in ["火環", "寒霜", "血鐮", "隕石", "砲塔", "自爆蟲", "頭目", "落點", "震地錘", "旋風", "聖光", "修補塔", "治療者", "偷", "鐵殼", "爆囊", "冰碎", "毒地", "升級", "寶箱", "蓋塔", "猛獁", ""]:
+		for big in ["", "+"]:
+			fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, tag + big, 0.0)
+			var b: Object = fx.rings[-1]
+			if b.props.is_empty() or b.life <= 0.0 or b.life > 2.0:
+				empty.append("%s%s (%d 個, %.2f 秒)" % [tag, big, b.props.size(), b.life])
+	for tag in Art.Ult.JOLT:  # 最終形態: 每一招都有自己的招牌 (u_ 開頭的零件), 和平常的不一樣
+		fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, tag + "+", 0.0)
+		var b: Object = fx.rings[-1]
+		if not b.props.any(func(p: Object) -> bool: return p.id.begins_with("u_")) or b.life > 2.0 or not Art.Ult.HUE.has(tag):
+			empty.append("%s 的最終形態 (%.2f 秒)" % [tag, b.life])
+	check(empty.is_empty(), "每種特效都有零件, 兩秒內結束 %s" % [empty])
+	var bad := []
+	for r in [110.0, 130.0, 210.0]:
+		for tag in ["火環", "寒霜", "震地錘"]:
+			fx.add_ring(Vector2.ZERO, r, Color.ORANGE, 0.3, tag, 0.0)
+			var edge := 0.0
+			var sides := {}
+			for p: Object in fx.rings[-1].props:
+				if p.id in ["flame", "ice", "rock"] and p.run == 0.0:
+					edge = maxf(edge, p.at.length())
+					if p.at.length() > r * 0.8:
+						sides[int(fposmod(p.at.angle(), TAU) / (TAU / 6.0))] = true
+			if edge > r or edge < r * 0.9 or sides.size() < 6:
+				bad.append("%s %d: 最外 %.0f, %d/6 個方向" % [tag, r, edge, sides.size()])
+	check(bad.is_empty(), "最外圈的零件落在真的打得到的範圍上, 每個方向都有 %s" % [bad])
+	fx.jolt = 0.0
+	fx.jolt_cd = 0.0
+	fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "火環", 0.0)
+	var soft: float = fx.jolt
+	fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "火環+", 0.0)
+	check(soft == 0.0 and fx.jolt > 0.0, "最終形態打下去畫面會震, 平常的不會")
+	fx.jolt = 0.0
+	fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "寒霜+", 0.0)
+	check(fx.jolt == 0.0, "兩次震動之間有間隔, 招多的時候不會一直晃")
+	var Floor := preload("res://view/fx_ground.gd")
+	fx.marks.clear()
+	for tag: String in Floor.KINDS.keys() + Floor.PATCHES.keys():
+		Floor.plant(fx, tag.trim_suffix("+"), tag.ends_with("+"), Vector2.ZERO, 130.0)
+	check(fx.marks.size() > 10, "會裂的招在地上留下裂縫 (%d 處)" % fx.marks.size())
+	for i in 200:
+		Floor.plant(fx, "落點", false, Vector2.ZERO, 20.0)
+	check(fx.marks.size() <= Floor.MOST, "地上的裂縫有上限 (%d)" % fx.marks.size())
+	for i in 60:
+		Floor.tick(fx, 0.1)
+	check(fx.marks.is_empty(), "裂縫幾秒後自己合起來")
+	check(Art.hop_at(200.0, 0.0) == 0.0 and Art.hop_at(200.0, 0.3) > 20.0 and Art.hop_at(200.0, Art.hop_time(200.0) + 0.01) == 0.0, "石塊飛起來、彈幾下會停在地上")
+	var looks := {}
+	var sizes := {}
+	for i in 2:
+		fx.add_ring(Vector2.ZERO, 150.0, Color.ORANGE, 0.3, "火環", 0.0)
+		looks[str(fx.rings[-1].props.map(func(p: Object) -> Array: return [p.v, p.at.round()]))] = true
+	for p: Object in fx.rings[-1].props:
+		if p.id == "flame" and p.run == 0.0 and p.at.length() > 130.0:
+			sizes[p.v % 4] = true
+	check(looks.size() == 2 and sizes.size() >= 3, "同一招兩次長得不一樣, 一圈裡的火有大有小 (%d 種大小)" % sizes.size())
+	for i in 400:
+		fx.spill("hit", Vector2.ZERO)
+	check(fx.loose.size() == Art.MAX_LOOSE, "打中的火花有上限 (%d)" % fx.loose.size())
+	Art.Sprites.on = false
+	fx.add_ring(Vector2.ZERO, 120.0, Color.ORANGE, 0.3, "火環", 0.0)
+	check(fx.rings[-1].props.is_empty(), "素材圖關掉時照舊用程式畫")
+	Art.Sprites.on = was
 
 
 func check_calm() -> void:

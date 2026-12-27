@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://08ymbc1evaxm"
-path="res://.godot/imported/Cubic_11.ttf-a1de7b7b23f789fac958975a720dfbed.fontdata"
+uid="uid://x2yxl8ywf3lm"
+path="res://.godot/imported/TidePixel.otf-46f5ff646a6be864ca9b634ebb2efcd5.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/cubic_11/Cubic_11.ttf"
-dest_files=["res://.godot/imported/Cubic_11.ttf-a1de7b7b23f789fac958975a720dfbed.fontdata"]
+source_file="res://assets/fonts/tide_pixel/TidePixel.otf"
+dest_files=["res://.godot/imported/TidePixel.otf-46f5ff646a6be864ca9b634ebb2efcd5.fontdata"]
 
 [params]
 

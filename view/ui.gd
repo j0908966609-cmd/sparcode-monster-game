@@ -28,13 +28,13 @@ const DAY := Color("ffd27a")
 const NIGHT := Color("b9a4ff")
 const DUSK := Color("ff9a4a")
 
-# 字級: 整個遊戲只用這四級。字型是像素字「俐方體11號」(assets/fonts/cubic_11), 一個字 12 格,
-# 字級要是 6 的倍數: Retina 螢幕 (放大 2 倍) 上每一格剛好是整數個螢幕像素, 筆畫才不會粗細不一
-const PIXEL := 12  # 字型一個字幾格
-const SMALL := 18  # 次要的說明、圖示角落的等級
+# 字級: 整個遊戲只用這四級。字型是像素字 Tide Pixel (assets/fonts/tide_pixel: 中文 Unifont、英數 Jersey 10), 一個字 16 格,
+# 字級要是 8 的倍數: Retina 螢幕 (放大 2 倍) 上每一格剛好是整數個螢幕像素, 筆畫才不會粗細不一
+const PIXEL := 16  # 字型一個字幾格
+const SMALL := 16  # 次要的說明、圖示角落的等級
 const TEXT := 24  # 內文、按鈕、要看的數字
-const HEAD := 30  # 標題、倒數、戰鬥中的警告
-const HUGE := 42  # 頭目出現、過關、巨獸倒下
+const HEAD := 32  # 標題、倒數、戰鬥中的警告
+const HUGE := 40  # 頭目出現、過關、巨獸倒下
 
 # 武器的小圖 (從素材圖裡挑的格子)。沒列的、或設定裡把素材圖關掉時, 用 MARK 的色塊加字
 const WEAPON_ICONS := {
@@ -251,6 +251,9 @@ static func theme() -> Theme:
 		look.set_color("font_pressed_color", kind, BRIGHT)
 		look.set_color("font_hover_pressed_color", kind, BRIGHT)
 		look.set_color("font_disabled_color", kind, Color("6b6470"))
+	for state: Array in [["normal", LINE], ["pressed", LINE], ["hover", GOLD], ["hover_pressed", GOLD]]:  # 開關: 平的一條, 開或關看右邊的勾就好, 不用整條框起來
+		look.set_stylebox(state[0], "CheckButton", flat(Color("1b1624"), state[1], 10.0))
+	look.set_color("font_pressed_color", "CheckButton", INK)
 	for on in ["checked", "checked_disabled"]:
 		look.set_icon(on, "CheckButton", CHECK_ON)
 		look.set_icon("un" + on, "CheckButton", CHECK_OFF)

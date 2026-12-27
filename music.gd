@@ -77,6 +77,9 @@ const FILES := {
 	"boss": "res://assets/music/boss.ogg",
 }
 
+# 王城每間屋子裡的音樂 (檔名和 view/room.gd 的 PICS 一樣)。沒有音檔就繼續放王城的曲子, 不用程式算
+const ROOMS := ["tavern", "smith", "shelter", "gate", "workshop", "wall", "lumber", "quarry"]
+
 static var tables: Array = []  # 每種樂器一個週期的波形, 算音符時查表比較快
 
 var streams := {}  # 算好的曲子: 名字 -> AudioStreamWAV
@@ -84,6 +87,7 @@ var job := {}  # 正在算的那一段
 var players: Array[AudioStreamPlayer] = []
 var gain := [0.0, 0.0]  # 兩個播放器現在的音量 (0–1)
 var on_air := ["", ""]  # 兩個播放器各在播哪一段
+var spots := {}  # 王城和屋子的曲子上次放到第幾秒: 進出屋子時接著放, 不從頭來
 var live := 0  # 現在的主角是哪個播放器
 var level := 1.0  # 現在的緊張程度音量, 慢慢追上 loudness(); 乘在上面的 gain 後面, 不動玩家在設定裡調的音量
 
@@ -113,9 +117,10 @@ func _ready() -> void:
 # 讀得到的音檔曲子 (設成循環播放); 讀到的就不用再算
 static func files() -> Dictionary:
 	var out := {}
-	for id: String in FILES:
-		if ResourceLoader.exists(FILES[id]):
-			var s: AudioStream = load(FILES[id])
+	for id: String in FILES.keys() + ROOMS:
+		var path: String = FILES.get(id, "res://assets/music/room_%s.ogg" % id)
+		if ResourceLoader.exists(path):
+			var s: AudioStream = load(path)
 			if s == null:  # 音檔在、但還沒匯入 (拉到新音樂後沒跑過匯入): 這首先用程式算的, 不要整個中斷
 				continue
 			s.set("loop", true)
@@ -153,7 +158,7 @@ func tick(delta: float, want: String, ok: bool, loud := 1.0) -> void:
 		on_air[live] = want
 		if want != "":
 			players[live].stream = streams[want]
-			players[live].play()
+			players[live].play(spots.get(want, 0.0))
 	if want != "":  # 要安靜時照現在的音量淡出, 不要邊淡出邊變大聲
 		level = move_toward(level, loud, LEVEL_SPEED * delta)
 	for i in 2:
@@ -164,6 +169,8 @@ func tick(delta: float, want: String, ok: bool, loud := 1.0) -> void:
 		if not moving:
 			continue
 		if gain[i] <= 0.0:
+			if on_air[i] == "town" or ROOMS.has(on_air[i]):
+				spots[on_air[i]] = players[i].get_playback_position()
 			players[i].stop()
 			if i != live:
 				on_air[i] = ""
