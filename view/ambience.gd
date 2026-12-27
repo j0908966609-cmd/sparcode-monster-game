@@ -17,6 +17,7 @@ var level := {}
 var was_up: Array[bool] = [false, false, false, false]
 var was_at: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var rung: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var landed: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var travelling := false
 var in_castle := false
 
@@ -53,11 +54,19 @@ static func wanted(g: Node) -> Dictionary:
 		out["town_snowwind_loop"] = air[2]
 		out["town_waterwheel_loop"] = float(g.town._winter() < 0.5 and g.town.level("伐木場") == int(D.TOWN_HUB_LAYOUT.filter(func(e: Dictionary) -> bool: return e.id == "伐木場")[0].levels) - 1)  # 和畫水車的條件一樣
 		out["town_market_loop"] = clampf(int(g.progress.get("citizens", 0)) / 12.0, 0.0, 1.0) if h > 8.0 and h < 18.5 else 0.0
-	elif g.sim.state == "play" and not g.get_tree().paused:
+	elif live(g):
 		out["town_rain_loop"] = Weather.rain
 		out["town_snowwind_loop"] = Weather.snow
-		out["beast_walk_loop"] = float(g.sim.trip > 0.0)
+		out["beast_walk_loop"] = float(walking(g))
 	return out
+
+
+static func live(g: Node) -> bool:  # 局內, 沒開選單 (過關後還能走動的那幾秒也算)
+	return (g.sim.state == "play" or g.sim.outro > 0.0) and not g.get_tree().paused
+
+
+static func walking(g: Node) -> bool:  # 換地圖的路上巨獸真的在走: 等人爬上來、停下來選升級時不算
+	return g.sim.trip > 0.0 and g.sim.ride > 0.0 and not g.sim.paused()
 
 
 func _process(delta: float) -> void:
@@ -76,11 +85,11 @@ func _process(delta: float) -> void:
 	if castle and not in_castle:
 		g.play("castle_gate_open")
 	in_castle = castle
-	if g.sim.state != "play" or g.get_tree().paused:
+	if not live(g):
 		return
-	if g.sim.trip > 0.0 and not travelling:
+	if walking(g) and not travelling:
 		g.play("beast_start")
-	travelling = g.sim.trip > 0.0
+	travelling = g.sim.trip > 0.0 and (travelling or walking(g))  # 路上停下來選升級, 再走不重播
 	for who in g.sim.party():
 		feet(g, who, delta)
 
@@ -89,7 +98,9 @@ func feet(g: Node, who: int, delta: float) -> void:
 	var at: Vector2 = (g.sim.hero if who == 0 else g.sim.mates[who - 1].hero) + Deck.FEET - g.sim.beast
 	var top := Deck.on_top(g.sim, at)
 	rung[who] -= delta
-	if top and not was_up[who]:
+	landed[who] -= delta
+	if top and not was_up[who] and landed[who] <= 0.0:  # 在邊緣來回蹭不連發
+		landed[who] = RUNG
 		g.play("step_deck")
 	elif not top and Deck.aboard(g.sim, at) and absf(at.y - was_at[who].y) > 0.2 and rung[who] <= 0.0:
 		rung[who] = RUNG
