@@ -1,0 +1,29 @@
+{
+  "id": "stump_tree_pine",
+  "actual_prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a thin pine trunk with rough reddish-brown bark. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is small, only a few rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 24×20 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nEdit the attached exact tree species down to only its original lower root collar and a short clearly cut stump, completely remove the trunk above the cut, leaves and branches. Match this tree's specific bark, roots, trunk width, grain and hue. Make its top cut plane clearly visible at the same overhead pitch as the original. A conspicuous flat lighter growth-ring oval, two or three broad concentric rings with high contrast, a dark off-center pith and one bold crack. Keep roots small and attached, no clutter or shadow. Solid pure #FF00FF background; one centered sprite with clearance. Keep broad details readable at the specified tiny native size.",
+  "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+  "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0",
+  "grid": [
+    1,
+    1
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-520f72b9-5e3f-4852-96d0-6dfe45f16b1c.png",
+  "source_size": [
+    1374,
+    1145
+  ],
+  "source_sha256": "e7a0ee31d302983f3991779aedab2233c5e3bf2975a84e912038aa0a055c9c8e",
+  "target": [
+    24,
+    20,
+    1
+  ],
+  "references": [
+    {
+      "path": "assets/v2/tree_pine.png",
+      "sha256": "e406ec6689e613b98e68ec7dc46c98732fd8c9107bf65ca8947965c290d2adeb"
+    }
+  ],
+  "ink_width": 15
+}

@@ -1,0 +1,192 @@
+[
+  {
+    "id": "beast_mammoth",
+    "label": "猛獁象（拉戰車，背上小木屋，8 格走路）",
+    "width": 2048,
+    "height": 192,
+    "frames": 8,
+    "prompt": "Side view character sprite of a giant beast of burden facing right. A giant woolly mammoth with long shaggy brown fur, huge curved ivory tusks, small ears and a swinging trunk. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses side by side in 8 equal columns: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "beast_shellback",
+    "label": "殼背巨龜（原創）（拉戰車，背上小木屋，8 格走路）",
+    "width": 2048,
+    "height": 192,
+    "frames": 8,
+    "prompt": "Side view character sprite of a giant beast of burden facing right. An original giant beast: a huge slow tortoise-like creature with a mossy cracked stone shell, thick elephant-like legs, a long neck with a horned beak head, and a few pale green glowing crystals growing from the shell edges. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses side by side in 8 equal columns: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "beast_hornox",
+    "label": "六足角牛（原創）（拉戰車，背上小木屋，8 格走路）",
+    "width": 2048,
+    "height": 192,
+    "frames": 8,
+    "prompt": "Side view character sprite of a giant beast of burden facing right. An original giant beast: a massive six-legged ox with shaggy grey-brown hair, a broad armored forehead plate and two pairs of curling horns, a short tufted tail, hooves like stone. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses side by side in 8 equal columns: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "beast_mossbear",
+    "label": "苔背巨熊（原創）（拉戰車，背上小木屋，8 格走路）",
+    "width": 2048,
+    "height": 192,
+    "frames": 8,
+    "prompt": "Side view character sprite of a giant beast of burden facing right. An original giant beast: an enormous gentle bear-like creature walking on all fours, its back covered in thick moss, ferns and small mushrooms, a long snout, dark claws, small kind eyes. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses side by side in 8 equal columns: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "beast_stridelizard",
+    "label": "長頸行蜥（原創）（拉戰車，背上小木屋，8 格走路）",
+    "width": 2048,
+    "height": 192,
+    "frames": 8,
+    "prompt": "Side view character sprite of a giant beast of burden facing right. An original giant beast: a huge long-necked four-legged lizard with rough ochre scales, a row of low bony plates along the spine, a long heavy tail and a calm wide head. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses side by side in 8 equal columns: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "beast_ashboar",
+    "label": "灰燼巨豬（原創）（拉戰車，背上小木屋，8 格走路）",
+    "width": 2048,
+    "height": 192,
+    "frames": 8,
+    "prompt": "Side view character sprite of a giant beast of burden facing right. An original giant beast: a gigantic wild boar with soot-black bristly fur, glowing ember-orange cracks on its hide, big chipped tusks and a ridge of stiff hair along its back. On its back, held by leather straps and a wooden saddle frame, sits a small wooden hut with a plank roof, a little door and one window with warm light, and a short rope ladder hanging down its side: the rescued villagers live here. A thick wooden harness yoke on its shoulders with two pulling ropes running back to the left edge of the frame, where the war wagon behind it is attached. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 poses side by side in 8 equal columns: a smooth looping walk cycle of a huge heavy animal walking to the right at a slow steady pace, legs moving in a natural four-beat gait, the body rising and falling a little, the head nodding slowly; each frame changes only a little from the one before so the 8 frames loop smoothly. The body stays at the same spot and the same size in every column, the feet on the same line, design and colors identical in every column. The beast fills most of each frame with a thin margin; the hut must stay fully inside the frame. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 256×192 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "wagon_new_lv1",
+    "label": "新戰車 Lv1（後面塔位、前面貨台）",
+    "width": 304,
+    "height": 128,
+    "frames": 1,
+    "prompt": "A war wagon pulled to the right, a small rough wooden wagon with two big wheels on each side, patched planks. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The wagon faces right. The rear half (left side of the image) is a flat raised wooden deck with 7 empty square stone tower pads arranged in neat rows where defensive towers will stand (draw only the empty pads, no towers). The front half (right side of the image) is an open low cargo bed with side rails, empty, where logs and stones will be piled (draw it empty). At the very front, a wooden hitch beam sticks out to the right edge of the image to attach to the beast pulling it. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 304×128 pixels: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "wagon_new_lv2",
+    "label": "新戰車 Lv2（後面塔位、前面貨台）",
+    "width": 304,
+    "height": 128,
+    "frames": 1,
+    "prompt": "A war wagon pulled to the right, a longer wooden wagon with iron corner brackets and four wheels. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The wagon faces right. The rear half (left side of the image) is a flat raised wooden deck with 8 empty square stone tower pads arranged in neat rows where defensive towers will stand (draw only the empty pads, no towers). The front half (right side of the image) is an open low cargo bed with side rails, empty, where logs and stones will be piled (draw it empty). At the very front, a wooden hitch beam sticks out to the right edge of the image to attach to the beast pulling it. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 304×128 pixels: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "wagon_new_lv3",
+    "label": "新戰車 Lv3（後面塔位、前面貨台）",
+    "width": 304,
+    "height": 128,
+    "frames": 1,
+    "prompt": "A war wagon pulled to the right, a reinforced wagon with iron-banded wheels and low wooden side walls. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The wagon faces right. The rear half (left side of the image) is a flat raised wooden deck with 8 empty square stone tower pads arranged in neat rows where defensive towers will stand (draw only the empty pads, no towers). The front half (right side of the image) is an open low cargo bed with side rails, empty, where logs and stones will be piled (draw it empty). At the very front, a wooden hitch beam sticks out to the right edge of the image to attach to the beast pulling it. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 304×128 pixels: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "wagon_new_lv4",
+    "label": "新戰車 Lv4（後面塔位、前面貨台）",
+    "width": 304,
+    "height": 128,
+    "frames": 1,
+    "prompt": "A war wagon pulled to the right, an armored wagon with riveted iron plates on the sides and spiked wheels. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The wagon faces right. The rear half (left side of the image) is a flat raised wooden deck with 8 empty square stone tower pads arranged in neat rows where defensive towers will stand (draw only the empty pads, no towers). The front half (right side of the image) is an open low cargo bed with side rails, empty, where logs and stones will be piled (draw it empty). At the very front, a wooden hitch beam sticks out to the right edge of the image to attach to the beast pulling it. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 304×128 pixels: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "wagon_new_lv5",
+    "label": "新戰車 Lv5（後面塔位、前面貨台）",
+    "width": 304,
+    "height": 128,
+    "frames": 1,
+    "prompt": "A war wagon pulled to the right, a large fortress wagon with thick iron armor plates, a raised rear platform and banners. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The wagon faces right. The rear half (left side of the image) is a flat raised wooden deck with 8 empty square stone tower pads arranged in neat rows where defensive towers will stand (draw only the empty pads, no towers). The front half (right side of the image) is an open low cargo bed with side rails, empty, where logs and stones will be piled (draw it empty). At the very front, a wooden hitch beam sticks out to the right edge of the image to attach to the beast pulling it. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 304×128 pixels: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "hero_hunter_gather",
+    "label": "獵人採集（砍樹 6 格＋挖石 6 格）",
+    "width": 384,
+    "height": 48,
+    "frames": 12,
+    "prompt": "Character sprite of a nimble hunter in a green hooded cloak and leather armor, the same character as the reference image, facing right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 12 poses side by side in 12 equal columns. Columns 1 to 6: chopping a tree with a woodcutter's axe held in both hands: 1 axe raised behind the head, 2 swinging forward, 3 axe striking forward at waist height, 4 small recoil, 5 pulling back, 6 raising again (loops back to 1). Columns 7 to 12: mining a rock with a pickaxe: 7 pickaxe raised high, 8 swinging down, 9 pickaxe hitting the ground in front, 10 small bounce, 11 lifting, 12 raising again (loops back to 7). The feet stay planted on the same line, the body stays the same size in every column, only arms, tool and torso move. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "hero_warrior_gather",
+    "label": "鬥士採集（砍樹 6 格＋挖石 6 格）",
+    "width": 384,
+    "height": 48,
+    "frames": 12,
+    "prompt": "Character sprite of a sturdy warrior in heavy dented plate and fur, the same character as the reference image, facing right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 12 poses side by side in 12 equal columns. Columns 1 to 6: chopping a tree with a woodcutter's axe held in both hands: 1 axe raised behind the head, 2 swinging forward, 3 axe striking forward at waist height, 4 small recoil, 5 pulling back, 6 raising again (loops back to 1). Columns 7 to 12: mining a rock with a pickaxe: 7 pickaxe raised high, 8 swinging down, 9 pickaxe hitting the ground in front, 10 small bounce, 11 lifting, 12 raising again (loops back to 7). The feet stay planted on the same line, the body stays the same size in every column, only arms, tool and torso move. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "hero_warlock_gather",
+    "label": "術士採集（砍樹 6 格＋挖石 6 格）",
+    "width": 384,
+    "height": 48,
+    "frames": 12,
+    "prompt": "Character sprite of a gaunt warlock in a dark violet robe, the same character as the reference image, facing right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 12 poses side by side in 12 equal columns. Columns 1 to 6: chopping a tree with a woodcutter's axe held in both hands: 1 axe raised behind the head, 2 swinging forward, 3 axe striking forward at waist height, 4 small recoil, 5 pulling back, 6 raising again (loops back to 1). Columns 7 to 12: mining a rock with a pickaxe: 7 pickaxe raised high, 8 swinging down, 9 pickaxe hitting the ground in front, 10 small bounce, 11 lifting, 12 raising again (loops back to 7). The feet stay planted on the same line, the body stays the same size in every column, only arms, tool and torso move. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "hero_engineer_gather",
+    "label": "工程師採集（砍樹 6 格＋挖石 6 格）",
+    "width": 384,
+    "height": 48,
+    "frames": 12,
+    "prompt": "Character sprite of an engineer in a leather apron with goggles and a tool belt, the same character as the reference image, facing right. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 12 poses side by side in 12 equal columns. Columns 1 to 6: chopping a tree with a woodcutter's axe held in both hands: 1 axe raised behind the head, 2 swinging forward, 3 axe striking forward at waist height, 4 small recoil, 5 pulling back, 6 raising again (loops back to 1). Columns 7 to 12: mining a rock with a pickaxe: 7 pickaxe raised high, 8 swinging down, 9 pickaxe hitting the ground in front, 10 small bounce, 11 lifting, 12 raising again (loops back to 7). The feet stay planted on the same line, the body stays the same size in every column, only arms, tool and torso move. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 32×48 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "tree_pine_fall",
+    "label": "可以砍的松樹倒下",
+    "width": 512,
+    "height": 112,
+    "frames": 8,
+    "prompt": "A single tall pine tree, the same tree as the reference image. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 frames side by side in 8 equal columns: 1 standing still, 2 shaking with a few needles falling, 3 a deep axe cut visible in the trunk with wood chips flying, 4 the trunk cracking and the tree starting to tilt to the right, 5 tilted further, 6 almost lying down, 7 lying on the ground with dust, 8 only a short cut stump left with a few chips. The trunk base stays at the same spot in every column. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×112 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "stone_node_break",
+    "label": "可以敲的大石頭碎掉",
+    "width": 640,
+    "height": 64,
+    "frames": 8,
+    "prompt": "A large grey boulder, the same rock as the reference image. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Draw 8 frames side by side in 8 equal columns: 1 whole, 2 a few chips flying, 3 first cracks, 4 deeper cracks with dust, 5 a chunk breaking off, 6 splitting into three pieces, 7 pieces falling apart with dust, 8 only a few small rubble stones left. The base stays at the same spot in every column. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 80×64 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "fx_wood_chips",
+    "label": "木屑飛濺",
+    "width": 96,
+    "height": 16,
+    "frames": 6,
+    "prompt": "A tiny burst of light brown wood chips flying outward from the center and fading, 6 frames side by side in 6 equal columns, each frame clearly different, loops once. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 16×16 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  },
+  {
+    "id": "fx_stone_chips",
+    "label": "碎石飛濺",
+    "width": 96,
+    "height": 16,
+    "frames": 6,
+    "prompt": "A tiny burst of grey stone chips and dust flying outward from the center and fading, 6 frames side by side in 6 equal columns, each frame clearly different, loops once. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 16×16 pixels per frame: keep shapes big and readable. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.",
+    "prompt_file": "art_drafts/codex_prompts_beast_wagon_2026-12-15.md",
+    "prompt_file_sha256": "a3ecb17d30d9a7a6bdd597f9345df25aa2610e5ad8eff871c248907a96d17a24"
+  }
+]

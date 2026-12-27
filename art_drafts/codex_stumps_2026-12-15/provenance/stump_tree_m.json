@@ -1,0 +1,29 @@
+{
+  "id": "stump_tree_m",
+  "actual_prompt": "A freshly cut tree stump: the stump left after cutting down the tree in the reference image, a thick oak trunk with grey-brown bark and four spreading roots. High top-down 3/4 view, camera looking down at about 45 degrees, the same camera as every other image in the set. The flat sawn top faces the camera as a wide ellipse and shows clear concentric growth rings: a light warm wood color with thin darker ring lines, a darker pith dot slightly off center, one or two radial cracks, and a band of bark around the rim; the cut face is medium, about six rings. The bark, roots and colors match the reference tree exactly, the trunk is the same thickness as the reference tree's trunk. Short stump, cut low. Art style shared by every image in this set (keep it identical): clean hand-painted 2D game art, bold simple shapes, flat shading with exactly three tones per material (light, mid, shadow), crisp dark brown outline around the object, muted earthy palette (moss green, warm brown, slate grey, dusty ochre, with dark purple and sickly teal only for dark-tide things), light from the upper left, no texture noise, no thin lines, no soft gradients, no blur or glow haze, no text. It will be shrunk to 64×40 pixels: keep the rings big and readable, at most one ring line every two pixels after shrinking. Solid flat pure magenta background (#FF00FF) over the whole canvas, no shadow on the ground, nothing else in the image.\n\nEdit the attached exact tree species down to only its original lower root collar and a short clearly cut stump, completely remove the trunk above the cut, leaves and branches. Match this tree's specific bark, roots, trunk width, grain and hue. Make its top cut plane clearly visible at the same overhead pitch as the original. A conspicuous flat lighter growth-ring oval, two or three broad concentric rings with high contrast, a dark off-center pith and one bold crack. Keep roots small and attached, no clutter or shadow. Solid pure #FF00FF background; one centered sprite with clearance. Keep broad details readable at the specified tiny native size.",
+  "prompt_file": "art_drafts/codex_prompts_stumps_2026-12-15.md",
+  "prompt_file_sha256": "936d493a4444e2ab2be97f9e80d785e178ec500d4d1d4f3f0937a0d83108f6f0",
+  "grid": [
+    1,
+    1
+  ],
+  "tool": "OpenAI image_gen (built-in)",
+  "generation_file": "exec-db8e6072-f2ae-4450-883a-c933128772c2.png",
+  "source_size": [
+    1254,
+    1254
+  ],
+  "source_sha256": "d4ede805ca58f41e83eff2c88007f0ee50a1f3c4f26246d994d2eef1ae39e706",
+  "target": [
+    64,
+    40,
+    1
+  ],
+  "references": [
+    {
+      "path": "assets/v2/tree_m.png",
+      "sha256": "e75993b5c77f33d2cc53e6f9e1e133e1ad16501fb3199abf439b698578c35c2c"
+    }
+  ],
+  "ink_width": 43
+}
