@@ -247,9 +247,9 @@ static func behind_wagon(g: Game, seen: Rect2) -> void:
 			put_tall(g, t, [])
 			tall.erase(k)
 	early.clear()
-	for e in sim.enemies:  # 站在車後面的怪: 腳被後面的欄杆擋住
+	for e in sim.enemies:  # 站在車後面的怪: 腳被後面的欄杆擋住 (再靠近就照舊畫在上面, 不然小隻的整隻看不到)
 		var foot := Vector2(e.pos.x, Units.feet_y(e))
-		if e.climb == 0 and foot.y < sim.beast.y + D.WAGON_BODY[sim.wagon_lv].position.y + 8.0 and wagon.has_point(foot):
+		if e.climb == 0 and foot.y < sim.beast.y + D.WAGON_BODY[sim.wagon_lv].position.y - 8.0 and wagon.has_point(foot):
 			early[e] = true
 			Units.enemy(g, e, seen)
 

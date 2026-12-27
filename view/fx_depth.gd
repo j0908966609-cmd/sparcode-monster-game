@@ -12,6 +12,7 @@ const ROW := 12.0  # 每這麼高算同一排
 const RAIL := 22.0  # 戰車的圖比車身往上多出多少 (後面的欄杆; 五級都一樣)
 const WHEEL := 20.0  # 往下多出多少 (輪子)
 const NEAR := 90.0  # 離車這麼遠以內才要分前後 (最大的零件一半寬)
+const REACH := 70.0  # 站在圖的上緣再往上這麼遠: 再大的零件也碰不到車, 照平常和樹、怪一起排
 const HIDE := Rect2(286, -130, 310, 250)  # 巨獸的圖擋住哪一塊 (相對巨獸位置)
 const BEAST_FEET := 120.0  # 巨獸腳底 (Actor.GROUND + Actor.FEET)
 const FLAT := ["火環", "寒霜", "聖光", "落雷", "震地錘", "升級", "寶箱", "蓋塔", ""]  # 底下那一層貼在地上的: 畫在所有東西腳下
@@ -34,7 +35,7 @@ static func start(g: Game) -> void:
 	wagon.position += beast
 	cart = D.CART_BODY
 	cart.position += beast
-	zone = wagon.merge(Rect2(beast + HIDE.position, HIDE.size)).grow_individual(NEAR, 400, NEAR, 0)
+	zone = wagon.merge(Rect2(beast + HIDE.position, HIDE.size)).grow_individual(NEAR, REACH + RAIL, NEAR, 0)
 	back.clear()
 	rows.clear()
 	over.clear()
@@ -42,15 +43,15 @@ static func start(g: Game) -> void:
 
 # 在戰車後面 (或車底下)? on: 打在車上的, 在車身裡面也算前面
 static func behind_wagon(foot: Vector2, on: bool) -> bool:
-	if foot.y >= wagon.end.y or foot.x < wagon.position.x - NEAR or foot.x > wagon.end.x + NEAR or foot.y < wagon.position.y - 400.0:
+	if foot.y >= wagon.end.y or foot.x < wagon.position.x - NEAR or foot.x > wagon.end.x + NEAR or foot.y < wagon.position.y - RAIL - REACH:
 		return false
-	return not (on and wagon.has_point(foot))
+	return not (on and onboard(foot))
 
 
 static func behind_beast(foot: Vector2, on: bool) -> bool:
-	if foot.y >= beast.y + BEAST_FEET or foot.x < beast.x + HIDE.position.x - NEAR or foot.x > beast.x + HIDE.end.x + NEAR or foot.y < beast.y - 400.0:
+	if foot.y >= beast.y + BEAST_FEET or foot.x < beast.x + HIDE.position.x - NEAR or foot.x > beast.x + HIDE.end.x + NEAR or foot.y < beast.y + HIDE.position.y - REACH:
 		return false
-	return not (on and cart.has_point(foot))
+	return not (on and onboard(foot))
 
 
 static func hidden(foot: Vector2, on := true) -> bool:
@@ -95,6 +96,8 @@ static func row_of(foot: Vector2, on: bool) -> int:
 		return floori(foot.y / ROW)
 	if behind_wagon(foot, on) or Draw.Stage.live == null and behind_beast(foot, on):  # 沒開 2.5D: 巨獸和戰車一起畫
 		return BACK
+	if behind_beast(foot, on):  # 同一排裡有一半在牠前面也算後面, 才不會跳來跳去
+		return mini(floori(foot.y / ROW), floori((beast.y + BEAST_FEET) / ROW) - 1)
 	return floori((beast.y + BEAST_FEET + 1.0 if on and cart.has_point(foot) else foot.y) / ROW)  # 打在巨獸身上: 排在牠前面
 
 

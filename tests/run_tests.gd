@@ -3494,6 +3494,7 @@ func pixel_fx_tests() -> void:
 	check(not Deep.behind_wagon(Deep.wagon.get_center(), true) and Deep.behind_wagon(Deep.wagon.get_center(), false), "前後: 打在甲板上的看得到, 從地上伸進車底的看不到")
 	check(not Deep.behind_wagon(Vector2(Deep.wagon.position.x - 300.0, 900), false), "前後: 離車很遠的不受影響")
 	check(Deep.behind_beast(Vector2(1430, 940), true) and not Deep.behind_beast(Vector2(1430, 1150), true), "前後: 巨獸後面的被擋住, 前面的蓋上去")
+	check(not Deep.hidden(Vector2(1280, 1050), true) and not Deep.hidden(Vector2(1220, 1020), true), "前後: 巨獸背上和車頭的特效不會被誤判成在後面")
 	var sky := preload("res://view/fx.gd").Art
 	var bits: Array = sky.outside(Rect2(0, 0, 10, 10), Rect2(4, 4, 20, 20))
 	var area := 0.0

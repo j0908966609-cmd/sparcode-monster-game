@@ -274,7 +274,7 @@ func garnish(delta: float) -> void:
 		if b.age < 0.05 or b.props.is_empty() or some >= 4:
 			continue
 		var p: Art.Prop = b.props[randi() % b.props.size()]
-		if b.age < p.delay or (b.age - p.delay) * p.fps > p.count * p.loops:
+		if p.hid != 0 or b.age < p.delay or (b.age - p.delay) * p.fps > p.count * p.loops:
 			continue
 		some += 1
 		var at := b.pos + p.at
