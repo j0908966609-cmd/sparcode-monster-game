@@ -322,25 +322,35 @@ static func gear_frame(part: String, lv: int, pull: bool) -> int:
 const HOOVES: Array[float] = [325.0, 440.0]  # 猛獁靠近鏡頭那兩隻腳大約在哪 (相對巨獸位置)
 # 其他幾隻的腿分得開, 腳下的暗影要跟著腳走: [後腳、前腳站著時在哪 (方塊), 踩在地上佔走一輪的幾成, 暗影多寬, 腳底比猛獁高多少]。和 assets/voxel/beasts.py、glb.py 同一套算法
 const PAWS := {"toad": [12.0, 112.0, 0.7, 44.0, 0.0], "elk": [16.0, 95.0, 0.65, 28.0, 14.0], "strider": [16.0, 92.0, 0.62, 26.0, 12.0],
-	"elk3d": [17.0, 91.0, 0.65, 30.0, 12.0], "strider3d": [18.0, 86.0, 0.62, 28.0, 12.0], "stag": [15.0, 93.0, 0.65, 36.0, 10.0]}
+	"elk3d": [17.0, 91.0, 0.65, 30.0, 12.0], "strider3d": [18.0, 86.0, 0.62, 28.0, 12.0], "stag": [8.0, 114.0, 0.65, 36.0, 14.0]}
+# 六隻腳的: 每隻腳 [站著時在哪, 走路時中心再往前幾個方塊, 走到一輪的哪裡, 腳底比猛獁高多少], 和 assets/voxel/cutout.py 的 FEET 一樣
+const SIX := {"stag": [[41.0, 0.0, 0.5, 44.0], [77.0, 0.0, 0.17, 44.0], [98.0, 0.0, 0.83, 44.0], [8.0, 3.0, 0.0, 14.0], [60.0, 0.0, 0.67, 14.0], [114.0, -5.0, 0.33, 14.0]]}
+# 平台分高低兩層的: [台階從哪裡開始, 到哪裡是高台 (相對巨獸位置), 高台高多少], 和 make_voxel.py 的 STEPS 一樣
+const TIERS := {"stag": [388.0, 400.0, 20.0]}
 # 身上掛的燈籠 (和模型上的位置一樣): [x, 站著時火在哪 (相對巨獸位置), 地上的光多亮, 趴下時跟著往下幾倍 (低頭會再低一點)]
-const LANTERNS := {"elk3d": [[338.0, 32.0, 0.45, 1.0], [424.0, 32.0, 0.45, 1.0]], "stag": [[473.0, 36.0, 0.55, 1.57], [491.0, 12.0, 0.0, 1.57]]}
-const MOUTH := {"stag": Vector2(535, -66)}  # 大吼從哪裡出來 (相對巨獸位置); 沒寫的用猛獁的 Sprites.HORSE_AT
+const LANTERNS := {"elk3d": [[338.0, 32.0, 0.45, 1.0], [424.0, 32.0, 0.45, 1.0]], "stag": [[478.0, 33.0, 0.55, 1.54], [496.0, 9.0, 0.0, 1.54]]}
+const MOUTH := {"stag": Vector2(560, -75)}  # 大吼從哪裡出來 (相對巨獸位置); 沒寫的用猛獁的 Sprites.HORSE_AT
 
 
-# 靠近鏡頭那兩隻腳現在踩在哪: [x (相對巨獸位置), 暗影多寬, 往上多少]
+# 站在巨獸背上 x 這裡 (相對巨獸位置) 比低的那層高多少: 走上台階慢慢變高。只是畫面, 規則 (logic/deck.gd) 還是一整塊平台
+static func lift(x: float) -> float:
+	var t: Array = TIERS.get(animal, [0.0, 1.0, 0.0])
+	return t[2] * clampf(inverse_lerp(t[0], t[1], x), 0.0, 1.0)
+
+
+# 每隻腳 (不是六隻腳的只算靠近鏡頭那兩隻) 現在踩在哪: [x (相對巨獸位置), 暗影多寬, 往上多少]
 func hooves() -> Array:
 	if not PAWS.has(animal):
 		return HOOVES.map(func(x: float) -> Array: return [x, 44.0, 0.0])
 	var p: Array = PAWS[animal]
 	var out := []
-	for i in 2:
-		var x: float = (MAMMOTH_X + p[i]) * PX
+	for foot: Array in SIX.get(animal, [[p[0], 0.0, 0.0, p[4]], [p[1], 0.0, 0.25, p[4]]]):
+		var x: float = (MAMMOTH_X + foot[0] + (foot[1] if pace >= 0.0 else 0.0)) * PX
 		if pace >= 0.0:
-			var t := fposmod(pace + 0.25 * i, 1.0)
+			var t := fposmod(pace + foot[2], 1.0)
 			var far: float = (MODELS.get_meta(animal).meshes.size() - 4) * STEP * p[2]
 			x += far * (0.5 - t / p[2]) if t < p[2] else far * (smoothstep(p[2], 1.0, t) - 0.5)
-		out.append([x, p[3], p[4]])
+		out.append([x, p[3], foot[3]])
 	return out
 
 

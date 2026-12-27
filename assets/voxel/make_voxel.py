@@ -154,7 +154,7 @@ def sheet(far, x0, z0, Y, step=3):
 
 def shot(a):  # 一個模型的一格: (哪一個, 第幾格)
     name, k = a
-    if name in BEASTS: import beasts, glb; m, smooth, edge = (mammoth if name == 'mammoth' else getattr(glb if name in glb.SRC else beasts, name))(k), True, 9
+    if name in BEASTS: import beasts, glb, cutout; m, smooth, edge = (mammoth if name == 'mammoth' else getattr(cutout if name == 'stag' else glb if name in glb.SRC else beasts, name))(k), True, 9
     elif name == 'wheel': m, smooth, edge = wheel(k), False, 99
     elif name == 'wheelx': import gear; m, smooth, edge = gear.wheelx(k), False, 99
     elif name in GEAR: import gear; m, smooth, edge = getattr(gear, name)(k), False, 14
@@ -213,9 +213,35 @@ def deck(m, down, tie=(13, 43, 15), foot=32, side=23):
     for px in (X0, X1): m.put((np.abs(x - px) < 1.1) & (y >= Y0 + 7) & (y < Y0 + 9) & (az <= Z1), hx('87653f'))
     lad = (z >= side) & (z <= side + 1) & (y >= foot) & (y < Y0)  # 梯子
     m.put(lad & ((np.abs(x - 49.5) < 1) | (np.abs(x - 62.5) < 1)), hx('906f47')); m.put(lad & (x > 50) & (x < 62) & (np.mod(y, 7) < 2), hx('87653f'))
+    ropes(m, ground, down, tie)
+
+def ropes(m, ground, down, tie):
     for sg in (1, -1):  # 拉車的繩子: 一頭在車的拉桿 (不跟著身體動), 一頭在身上
         a, b = np.array([-6, 22, sg * 2]), np.array([tie[0], tie[1] - down, sg * tie[2]]); d = b - a; q = np.stack([m.x - a[0], ground - a[1], m.z - a[2]], -1); t = np.clip(q @ d / (d @ d), 0, 1)
         m.put(np.linalg.norm(q - t[..., None] * d, axis=-1) < 1.5, np.where((np.mod(m.x + m.y, 4) < 1)[..., None], hx('8a6a48'), hx('c9a878')))
+
+STEPS = ((61, 3), (64, 7), (67, 10))  # 台階: 從哪裡開始, 高幾個方塊 (view/actor.gd 的 lift() 照這個)
+def deck_steps(m, down, tie):
+    """骨面巨鹿的平台, 照設計圖: 後面低、前面高, 中間三階。低的那層和 deck() 一樣高、梯子一樣寬, 人站的位置才對得上"""
+    ground = getattr(m, 'ground', m.y); x, y, z = m.x, ground + down, m.z; az = np.abs(z); X0, X1, Y0, Z1 = 14, 86, 70, 22; A, UP = STEPS[-1]; top = Y0 + 2 + UP
+    box = lambda a, b, c, d, w=Z1, i=-1: (x >= a) & (x <= b) & (y >= c) & (y < d) & (az <= w) & (az > i)
+    iron = lambda q, a, b, c, d: (m.put(q & (x >= a) & (x <= b) & (y >= c) & (y < d), hx('494a50')), m.put(q & (np.abs(x - (a + b) / 2) < .9) & (np.abs(y - (c + d - 1) / 2) < .9), hx('8f8c80')))
+    m.occ[(x >= X0 - 2) & (x <= X1 + 2) & (y >= Y0 - 4)] = False
+    m.put(box(X0, X1, Y0 - 4, Y0), wood(x, az, 6, ('6b4a35', '7a5540', '5b4030')))
+    m.put(box(X0 - 2, A, Y0, Y0 + 2, Z1 + 1), wood(x, z, 6, LOOK[2][0], 2))  # 低的那層
+    m.put(box(X0 - 2, X1 + 2, Y0 - 5, Y0, Z1 + 1, Z1 - 1), wood(x, y, 6, ('87653f', '7d5a3c', '75503a'), 5))  # 前後的粗樑
+    for a, up in STEPS[:-1]: m.put(box(a, A, Y0 + 2, Y0 + 2 + up, 21), np.where(((x < a + 1) | (y < Y0 + up))[..., None], hx('48352e'), np.where((np.abs(z) > 19)[..., None], hx('87653f'), hx('c08c55'))))
+    m.put(box(A, X1, Y0, top - 5, 20), hx('2e2427')); m.put(box(A, X1 + 2, top - 5, top, Z1 + 1, Z1 - 2), wood(x, y, 6, ('87653f', '7d5a3c', '75503a'), 7)); m.put(box(A, X1 + 2, top - 2, top, Z1), wood(x, z, 6, LOOK[2][0], 4))  # 高的那層, 下面空的
+    m.put(box(A, X1 + 2, top - 5, top - 2, Z1) & ((x < A + 2) | (x > X1)), hx('75503a'))
+    for px, lo, hi in ((X0 - 1, Y0 - 5, Y0 + 13), (44, Y0 - 5, Y0 + 12), (A, Y0 - 5, top + 10), (X1 - 1, Y0 - 5, top + 10)):  # 粗柱子, 頭上鋸得亮一點
+        q = box(px, px + 3, lo, hi, Z1 + 2, Z1 - 2); m.put(q, wood(y, x + z, 9, ('87653f', '906f47', '7d5a3c'), px)); m.put(q & (y >= hi - 1), hx('a87a4c'))
+        iron(q, px, px + 3, Y0 - 5, Y0 - 1); top > lo and px >= A and iron(q, px, px + 3, top - 5, top - 1)
+    for a, b, h_ in ((X0 + 3, 44, Y0 + 7), (A + 3, X1 - 1, top + 5)): m.put(box(a, b, h_, h_ + 3, Z1 + 1, Z1 - 1), wood(x, y, 9, ('87653f', '906f47', '75503a'), 5))
+    for px, h_ in ((X0, Y0 + 7), (X1 + 1, top + 5)): m.put(box(px - 1, px, h_, h_ + 3), wood(z, y, 9, ('87653f', '75503a', '785d39'), 3))
+    q = np.hypot((x - 78) / 1.3, z + 12); m.put((np.abs(q - 4) < 1.1) & (y >= top) & (y < top + 2), np.where((np.mod(x + z, 3) < 1)[..., None], hx('8a6a48'), hx('c9a878')))  # 高台上捲起來的繩子
+    lad = (z >= 23) & (z <= 24) & (y >= 26) & (y < Y0 + 1)  # 梯子
+    m.put(lad & (y >= 28) & (x > 50) & (x < 62) & (np.mod(y, 7) < 2), hx('906f47')); m.put(lad & ((np.abs(x - 49.5) < 1.1) | (np.abs(x - 62.5) < 1.1)), hx('87653f'))
+    ropes(m, ground, down, tie)
 
 SIZE = .74  # 比樣本小一點: 太大會擋住打架的地方
 def mammoth(pose):
@@ -424,7 +450,7 @@ def flat(out):  # 沒開 2.5D 時用的平面圖 (assets/beast/wagon_lv1～5.png
 def solid(im):
     a = np.array(im); a[..., 3] = np.where(a[..., 3] > 0, 255, 0); return Image.fromarray(a)
 
-BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24, 'elk3d': 20, 'strider3d': 24, 'stag': 20}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
+BEASTS = {'mammoth': 16, 'toad': 16, 'elk': 20, 'strider': 24, 'elk3d': 20, 'strider3d': 24, 'stag': 16}  # 最後 4 格是站著、蹲、趴、趴著吸氣, 前面都是走路 (步子越大格數越多, 每格前進一樣遠)
 GEAR = {'gear_magnet': 2, 'gear_frost': 1, 'gear_herbs': 1, 'gear_lookout': 1, 'gear_spikes': 5, 'gear_iron': 5}  # 車廂件 (gear.py): 尖刺、鐵皮一級戰車一格; 磁鐵第 2 格 = 吸到東西時
 FRAMES = {**BEASTS, **GEAR, 'wheel': 6, 'wheelx': 48, **{'wagon%d' % k: 4 for k in range(1, 6)}}
 if __name__ == '__main__':

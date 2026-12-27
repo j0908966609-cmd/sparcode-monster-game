@@ -23,7 +23,7 @@ def patch(name, seed=4):
 
 
 def beast(k):
-    im = np.asarray(Image.open(HERE + "../../art_drafts/gemini_beast_2026-12-27/stag_rest.jpg").convert("RGB")).astype(float)[340:845, STEP * k + 8:STEP * (k + 1)]
+    im = np.asarray(Image.open(HERE + "../../art_drafts/gemini_beast_2026-12-27/stag_rest.jpg").convert("RGB")).astype(float)[354:764, STEP * k:STEP * (k + 1)]
     on = ~((np.minimum(im[..., 0], im[..., 2]) - im[..., 1] > 40))  # 洋紅底和邊緣沾到的洋紅
     lab, n = nd.label(on)
     on = nd.binary_erosion(lab == 1 + np.argmax(nd.sum(on, lab, range(1, n + 1))))

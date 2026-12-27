@@ -223,7 +223,7 @@ static func smoking(g: Game, now: float, hurt: float, from: Vector2) -> void:
 # 2.5D: 猛獁背上的東西 (救回來的人、木頭、石頭), 貼完猛獁再畫
 const PACK_WOOD := Vector2(328, -84)
 const PACK_STONE := Vector2(328, -50)
-const PACK_SEATS := [Vector2(376, -120), Vector2(400, -120), Vector2(423, -120), Vector2(372, -76), Vector2(397, -76), Vector2(421, -76)]  # 前後兩排, 都站在平台的欄杆裡面
+const PACK_SEATS := [Vector2(376, -120), Vector2(400, -112), Vector2(423, -112), Vector2(372, -76), Vector2(397, -76), Vector2(421, -76)]  # 前後兩排, 都站在平台的欄杆裡面
 const PACK_NOTE := Vector2(320, -44)  # 木頭有幾個寫在前面的欄杆上 (寫在木頭堆腳下會被石頭堆蓋住), 石頭的在右邊
 
 
@@ -239,8 +239,9 @@ static func pack(g: Game, now: float) -> void:
 		var who: String = sim.riders[i]
 		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
 		var img := Sprites.seated(who)
-		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod
-		g.stage.cast_img(img, Draw.box_of(img, at), false, 0, up)
+		var tier := Vector2(0, roundf(actor.lift(PACK_SEATS[i].x)))
+		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod - tier
+		g.stage.cast_img(img, Draw.box_of(img, at), false, 0, up + tier.y)
 		Sprites.put(g, img, at, false)
 
 

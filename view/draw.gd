@@ -312,8 +312,8 @@ static func depth(g: Game, now: float, seen: Rect2) -> void:
 					sim.swap(who)
 				Units.hero_n = who  # 照前後順序畫, 不是照 1P、2P 的順序: 告訴它現在畫的是第幾位 (各自的走路步伐)
 				var low := 0.0  # 巨獸趴下時, 背上的人跟著往下
-				if Stage.live != null and Deck.on_beast(sim.hero + Deck.FEET - sim.beast):
-					low = roundf(g.stage.actor.down * minf(1.0, Deck.height(sim) * Deck.HIGH / Deck.SADDLE_HIGH))
+				if Stage.live != null and (Deck.on_beast(sim.hero + Deck.FEET - sim.beast) or sim.air > 0.0 and Deck.SADDLE.has_point(sim.air_from)):
+					low = roundf(g.stage.actor.down * minf(1.0, Deck.height(sim) * Deck.HIGH / Deck.SADDLE_HIGH) - Stage.Actor.lift((sim.air_from.x if sim.air > 0.0 else sim.hero.x - sim.beast.x)) * (sim.air / D.JUMP_TIME if sim.air > 0.0 else 1.0))
 				sim.hero.y += low
 				hero(g, now)
 				sim.hero.y -= low

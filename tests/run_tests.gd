@@ -74,6 +74,11 @@ func beast_models() -> void:
 		check(info.meshes.size() >= 16, "%s 有走路和休息的動作 (%d 格)" % [id, info.meshes.size()])
 		check(tex.get_size() == Vector2(info.size.x * info.meshes.size(), info.size.y), "%s 的圖和形狀格數一樣 (%s, %s × %d)" % [id, tex.get_size(), info.size, info.meshes.size()])
 	check(Actor.animal == "stag", "沒有特別指定時是骨面巨鹿拉車 (D-079 提議中)")
+	const Deck := preload("res://logic/deck.gd")
+	check(Actor.lift(Deck.SADDLE.position.x) == 0.0 and Actor.lift(Deck.LADDER) == 0.0 and Actor.lift(Deck.SADDLE.end.x) == 20.0, "骨面巨鹿的平台分兩層: 梯子上來是低的那層, 前面高")
+	Actor.animal = "mammoth"
+	check(Actor.lift(Deck.SADDLE.end.x) == 0.0, "其他巨獸的平台還是平的")
+	Actor.animal = "stag"
 	wagon_models(Actor)
 
 
