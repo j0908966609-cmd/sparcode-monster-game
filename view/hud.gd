@@ -102,7 +102,7 @@ static func overlay(g: Game) -> void:
 		sim.swap(who)
 	lines(c, g.hint.text, Time.get_ticks_msec() < g.note_until)
 	tip(g, bottom)
-	offers(g)
+	offers(g, bottom)
 
 
 # 左上: 英雄血和等級、巨獸血、武器和被動的小圖、養分。戰鬥中只留要一直看的; 擊殺、木頭石頭在暫停頁和結算
@@ -612,12 +612,51 @@ static func chip_width(text: String) -> float:
 	return UI.font().get_string_size(TranslationServer.translate(text), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0 if text != "" else 0.0
 
 
-static func offers(g: Game) -> void:
+# 一排三格貼在畫面最下面 (單人): 每格上面是鍵、圖、名字, 下面一行說明; 標籤和重抽騎在上緣
+static func strip(c: Control, rows: Array, title: String, reroll: String, bottom: float, color: Color) -> Rect2:
+	var cells: Array[float] = []
+	var total := 0.0
+	for row: Array in rows:
+		var line: String = row[4] if row[4] != "" else row[3]
+		var wide := func(s: String) -> float: return UI.font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x
+		cells.append(maxf(maxf(wide.call(line) + 20.0, 72.0 + wide.call(row[1]) + chip_width(row[2][0])), 190.0))
+		total += cells[-1]
+	var box := Rect2(roundf(c.size.x / 2 - total / 2), bottom - 58, total, 58)
+	c.draw_rect(box, Color(UI.BG, 0.86))
+	UI.frame(c, box, color, 2.0)
+	UI.outlined(c, box.position + Vector2(2, -8), title, UI.SMALL, color)
+	if reroll != "":
+		UI.outlined(c, box.position + Vector2(0, -8), reroll, UI.SMALL, UI.INK, HORIZONTAL_ALIGNMENT_RIGHT, total - 2)
+	var x := box.position.x
+	for i in rows.size():
+		var row: Array = rows[i]
+		var chip: Array = row[2]
+		var evolve: bool = chip[1] == UI.BRIGHT
+		if evolve:
+			c.draw_rect(Rect2(x + 2, box.position.y + 2, cells[i] - 4, 54), Color(UI.BRIGHT, 0.14))
+		if i > 0:
+			c.draw_rect(Rect2(x, box.position.y + 6, 2, 46), UI.LINE)
+		var kw := keycap(c, Vector2(x + 8, box.position.y + 6), row[0], color)
+		UI.icon(c, row[1], Vector2(x + 14 + kw, box.position.y + 6), 22, UI.BRIGHT if evolve else UI.LINE)
+		UI.label(c, Vector2(x + 42 + kw, box.position.y + 23), row[1], UI.SMALL, UI.INK)
+		if chip[0] != "":
+			var tw := chip_width(chip[0])
+			var at := Rect2(x + cells[i] - 8 - tw, box.position.y + 6, tw, 22)
+			c.draw_rect(at, chip[1])
+			UI.frame(c, at, UI.LINE if chip[2] == UI.INK else chip[2])
+			UI.label(c, at.position + Vector2(0, 17), chip[0], UI.SMALL, chip[2], HORIZONTAL_ALIGNMENT_CENTER, tw)
+		UI.label(c, Vector2(x + 10, box.position.y + 48), row[4] if row[4] != "" else row[3], UI.SMALL, UI.GOLD if evolve or row[4] != "" else UI.DIM)
+		x += cells[i]
+	return box
+
+
+static func offers(g: Game, bottom: float) -> void:
 	offer_boxes.clear()
 	var sim := g.sim
 	var c := g.hud
 	var now := Time.get_ticks_msec()
 	var taken: Array[Rect2] = [Rect2(0, 0, 284, 248), Rect2(c.size.x - 320, 0, 320, 14 + MATE_STEP * sim.mates.size())]  # 已經有東西的地方: 左上面板、右上隊友、前面幾個人的小框
+	var heads: Array = []  # 每個有選項的人頭上的提示: [畫面位置, 往上跳多少]
 	for who in sim.party():
 		var opts := sim.offer(who)
 		if opts.is_empty():
@@ -640,32 +679,41 @@ static func offers(g: Game) -> void:
 		var waited: float = (now - g.offer_at[who]) / 1000.0 if g.offer_at[who] > 0 else 0.0
 		var nag := waited > NAG
 		var blink := 0.5 + 0.5 * sin(now / 1000.0 * 7.0)
-		var title := ("升級，選一個" if sim.party() == 1 else "%dP 升級，選一個" % (who + 1)) + ("（還有 %d 次）" % more if more > 0 else "")
+		var say := func(s: String) -> String: return TranslationServer.translate(s)  # 標題是拼起來的, 一段一段翻
+		var title: String = (say.call("升級，選一個") if sim.party() == 1 else say.call("%dP 升級") % (who + 1)) + (say.call("（還有 %d 次）") % more if more > 0 else "")
 		var color: Color = Draw.PLAYER_COLORS[who]
-		var w := maxf(250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項說明長時 (「2P 升級，選一個（還有 2 次）」), 框跟著變寬
-		var tall := 46.0 * rows.size()
+		var hero: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己的鏡頭)
+		heads.append([hero, 6.0 * blink if nag else 0.0])
+		if sim.party() == 1:
+			offer_boxes.append(strip(c, rows, title, say.call("%s 重抽（剩 %d 次）") % [say.call(keys[3]), left] if reroll else "", bottom, color.lerp(UI.BRIGHT, blink) if nag else color))
+			continue
+		if reroll:
+			title += say.call("　%s 重抽 %d") % [say.call(keys[3]), left]
+		var slim := sim.party() > 2  # 3、4 人: 只留鍵、圖、名字、標籤, 一個選項一行
+		if slim:
+			for row: Array in rows:
+				row[3] = ""
+				row[4] = ""
+		var step := 27.0 if slim else 46.0
+		var w := maxf(200.0 if slim else 250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項長時 (「2P 升級（還有 2 次）　U 重抽 2」), 框跟著變寬
+		var tall := step * rows.size()
 		for row: Array in rows:
 			w = maxf(w, 88.0 + UI.font().get_string_size(TranslationServer.translate(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + chip_width(row[2][0]))  # 名字和標籤不要碰在一起
 			w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
 			if row[4] != "":  # 合體的提示 (D-062 提議中) 多佔一行; 先翻再量, 英文比較長
 				w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
 				tall += 20.0
-		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + tall + (26 if reroll else 0)))
-		var hero: Vector2 = g.split.to_screen(g, sim.hero if who == 0 else sim.mates[who - 1].hero, who)  # 世界座標 → 畫面座標 (多人時鏡頭會拉遠; 2 人分割畫面時照自己的鏡頭)
-		box.position = (hero + Vector2(24, -box.size.y - 30)).clamp(Vector2(4, 12), c.size - box.size - Vector2(4, 4)).round()
-		for i in 2:  # 大家站在一起時小框會疊住: 往下排開 (排兩輪, 挪開後可能又碰到另一個)
-			for other in taken:
+		var box := Rect2(Vector2.ZERO, Vector2(w, 32 + tall))
+		# 1P、3P 靠左邊 (左上面板下面), 2P、4P 靠右邊 (隊友面板下面): 中間看怪和角色的地方空出來
+		box.position = Vector2(4.0 if who % 2 == 0 else c.size.x - box.size.x - 4.0, taken[who % 2].end.y + 4.0).round()
+		if who > 1 and not offer_boxes.is_empty():
+			for other in offer_boxes:
 				if box.intersects(other):
-					box.position.y = minf(other.end.y + 4.0, c.size.y - box.size.y - 4.0)
+					box.position.y = other.end.y + 4.0
 		if taken.any(func(o: Rect2) -> bool: return box.intersects(o)):  # 往下排到畫面底還是疊著 (4 人站在一起): 找離原位最近、不碰到別的東西的空位
 			box.position = free_spot(box, taken, c.size)
 		taken.append(box)
 		offer_boxes.append(box)
-		if nag:  # 放著沒選: 角色頭上一個上下跳的箭頭, 小框的外框變粗變亮
-			var tip := hero + Vector2(0, (-70.0 if sim.party() > 1 else -50.0) * g.camera.zoom.y - 16.0 - 6.0 * blink)  # 在血條和 1P～4P 上面 (那兩個畫在世界裡, 會跟著鏡頭縮放)
-			if not taken.any(func(o: Rect2) -> bool: return o.intersects(Rect2(tip.x - 20.0, tip.y - 24.0, 40.0, 36.0))):  # 會壓到別人的選項就不畫 (小框自己也在閃)
-				c.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 12), tip + Vector2(-9, 0), tip + Vector2(9, 0)]), UI.BRIGHT)
-				UI.outlined(c, tip + Vector2(-16, -6), "升級", UI.SMALL, UI.BRIGHT)
 		c.draw_rect(box, Color(UI.BG, 0.92))
 		UI.frame(c, box, color.lerp(UI.BRIGHT, blink) if nag else color, 4.0 if nag else 2.0)
 		UI.label(c, box.position + Vector2(8, 21), title, UI.SMALL, color)
@@ -674,7 +722,7 @@ static func offers(g: Game) -> void:
 			var chip: Array = row[2]
 			var evolve: bool = chip[1] == UI.BRIGHT
 			if evolve:  # 整格淡淡一層金色
-				c.draw_rect(Rect2(box.position.x + 4, ry - 3, box.size.x - 8, 64 if row[4] != "" else 44), Color(UI.BRIGHT, 0.14))
+				c.draw_rect(Rect2(box.position.x + 4, ry - 3, box.size.x - 8, step - 2 + (20 if row[4] != "" else 0)), Color(UI.BRIGHT, 0.14))
 			var kw := keycap(c, Vector2(box.position.x + 8, ry), row[0], color)
 			var tx := box.position.x + 14 + kw
 			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.BRIGHT if evolve else UI.LINE)
@@ -689,7 +737,14 @@ static func offers(g: Game) -> void:
 			if row[4] != "":
 				UI.label(c, Vector2(tx, ry + 58), row[4], UI.SMALL, UI.GOLD)
 				ry += 20.0
-			ry += 46.0
-		if reroll:
-			var kw := keycap(c, Vector2(box.position.x + 8, ry), keys[3], color)
-			UI.label(c, Vector2(box.position.x + 14 + kw, ry + 17), "重抽（剩 %d 次）" % left, UI.SMALL, UI.DIM)
+			ry += step
+	# 頭上的小提示: 選項在邊緣, 看著角色也知道可以升級了。大家同一個顏色 (金色), 放著沒選會上下跳
+	for h: Array in heads:
+		var tip: Vector2 = h[0] + Vector2(0, (-70.0 if sim.party() > 1 else -50.0) * g.camera.zoom.y - 16.0 - h[1])  # 在血條和 1P～4P 上面 (那兩個畫在世界裡, 會跟著鏡頭縮放)
+		var half := UI.font().get_string_size(TranslationServer.translate("升級"), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x / 2.0  # 英文比較寬
+		var spot := Rect2(tip.x - half - 4.0, tip.y - 24.0, half * 2.0 + 8.0, 36.0)
+		if taken.any(func(o: Rect2) -> bool: return o.intersects(spot)):  # 會壓到面板、選項或別人的提示就不畫
+			continue
+		taken.append(spot)
+		c.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 12), tip + Vector2(-9, 0), tip + Vector2(9, 0)]), UI.BRIGHT)
+		UI.outlined(c, tip + Vector2(-half, -6), "升級", UI.SMALL, UI.BRIGHT)

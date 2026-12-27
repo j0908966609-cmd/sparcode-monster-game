@@ -668,6 +668,8 @@ func flow_tests() -> void:
 	s.picks = opts
 	await frames(2)
 	await key(KEY_4)
+	var strip: Array = load("res://view/hud.gd").offer_boxes
+	check(strip.size() == 1 and Rect2(Vector2.ZERO, g.hud.size).encloses(strip[0]) and strip[0].position.y > g.hud.size.y * 0.75 and strip[0].size.y < 70.0, "單人升級的選項是畫面最下面矮矮的一排, 不擋中間 %s" % [strip])
 	check(s.paused() and s.towers.is_empty() and s.stored == 500, "單人升級選項等著選 (遊戲暫停) 時按 4 不會蓋塔 (塔 %d 座, 養分 %d)" % [s.towers.size(), s.stored])
 	g.offer_at[0] = 1  # 選項剛出現的一瞬間不收按鍵, 測試不等
 	await key(KEY_1)
