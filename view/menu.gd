@@ -436,6 +436,14 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 	return b
 
 
+# 價格按鈕左邊的一格: 獸骨不夠寫還差多少; 夠了、買過了就空著
+func shortfall(row: Control, cost: int, done: bool) -> void:
+	var lack: int = 0 if done else maxi(cost - int(g.progress.bones), 0)
+	var l := text("還差 %d 獸骨" % lack if lack > 0 else "", UI.SMALL)
+	l.add_theme_color_override("font_color", UI.BAD)
+	row.add_child(l)
+
+
 func show_page(id: String) -> void:
 	if id in SUB_PAGES and id != current and not returning:
 		var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -511,6 +519,7 @@ func refresh() -> void:
 		var row := line_of([[id, 56, UI.GOLD], ["%d/%d" % [lv, D.META[id].max], 48, UI.BRIGHT if maxed else UI.INK], [D.META[id].note, 290, UI.INK]])
 		row.add_child(icon(id, 32))
 		row.move_child(row.get_child(-1), 0)  # 圖示放在最前面
+		shortfall(row, Meta.cost(g.progress, id), maxed)
 		var b := small(row, "已滿級" if maxed else "%d 獸骨" % Meta.cost(g.progress, id), func() -> void:
 			g.buy(id)
 			refresh()
@@ -1265,6 +1274,7 @@ func fill_smith() -> void:
 		var row := line_of([[w, 100, UI.GOLD], [D.WEAPONS[w], 500, UI.INK]])
 		row.add_child(icon(w, 40))
 		row.move_child(row.get_child(row.get_child_count() - 1), 0)
+		shortfall(row, Meta.unlock_cost(g.progress, w), owned)
 		var b := small(row, "已解鎖" if owned else "%d 獸骨" % Meta.unlock_cost(g.progress, w), func() -> void:
 			g.unlock(w)
 			fill_smith()

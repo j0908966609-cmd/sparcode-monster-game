@@ -77,6 +77,7 @@ static func pick_info(s, id: String, key: String, book := {}) -> Dictionary:
 		else:
 			card.notes.append(["◆ 蓋%s可以共鳴" % kind, UI.DIM])
 	var pair := pair_note(s, id)
+	card.evolve = pair[0] if pair[1] and pair[0].begins_with("★ 選它") else ""  # 選了就湊齊進化條件 (小框標金色)
 	if pair[0] != "":
 		card.notes.append([pair[0], UI.BRIGHT if pair[1] else UI.DIM])
 	var into := fuse_into(s, id)

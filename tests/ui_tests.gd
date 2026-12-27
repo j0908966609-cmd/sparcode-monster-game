@@ -188,6 +188,22 @@ static func run(check: Callable) -> void:
 	check.call(Cards.pair_note(full, "飛刀")[0] == "升到滿級就能進化", "進化提示: 已經有配對的被動, 照舊寫升到滿級")
 	s.weapons["飛刀"] = D.WEAPON_MAX_LV - 1
 	check.call(Cards.pick_info(s, "飛刀", "1").tag.ends_with("滿級"), "升級卡片: 升到滿級會寫滿級")
+	# 升級小框的標籤: 新的、升級、選了就能進化, 三種文字和顏色都不一樣
+	var chips := fresh()
+	chips.weapons = {"飛刀": 2}
+	var chip_new: Array = Hud.offer_chip(Cards.pick_info(chips, "旋斧", ""))
+	var chip_up: Array = Hud.offer_chip(Cards.pick_info(chips, "飛刀", ""))
+	check.call(chip_new[0] == "新武器" and Hud.offer_chip(Cards.pick_info(chips, "力量", ""))[0] == "新被動" and Hud.offer_chip(Cards.pick_info(chips, "旋斧", "", seen))[0] == "第一次", "升級小框: 新武器、新被動、第一次拿到各有標籤")
+	check.call(chip_up[0] == "Lv2 → Lv3", "升級小框: 升級寫幾級到幾級 (%s)" % chip_up[0])
+	chips.weapons["飛刀"] = D.WEAPON_MAX_LV - 1
+	check.call(Hud.offer_chip(Cards.pick_info(chips, "飛刀", ""))[0] != "★ 能進化", "升級小框: 沒有配對的被動, 升到滿級也不標能進化")
+	chips.passives = {pair: 1}
+	var chip_evolve: Array = Hud.offer_chip(Cards.pick_info(chips, "飛刀", ""))
+	check.call(chip_evolve[0] == "★ 能進化" and chip_new[2] != chip_up[2] and chip_evolve[1] != chip_new[1] and chip_evolve[1] != chip_up[1], "升級小框: 選了就能進化的標「★ 能進化」, 三種標籤顏色不同")
+	chips.passives = {}
+	chips.weapons["飛刀"] = D.WEAPON_MAX_LV
+	check.call(Hud.offer_chip(Cards.pick_info(chips, pair, ""))[0] == "★ 能進化", "升級小框: 武器滿級, 補上配對的被動也標能進化")
+	check.call(Hud.offer_chip(Cards.pick_info(chips, "烤肉", ""))[0] == "", "升級小框: 點心沒有標籤")
 	s.towers.append(t)
 	check.call(Cards.pick_info(s, "飛刀", "1").notes[0][0].contains("+%d%%" % roundi(D.RESONANCE_WEAPON * 100)), "升級卡片: 背上有配對的塔就寫加多少傷害")
 	card = Cards.pick_info(s, "急速", "3")

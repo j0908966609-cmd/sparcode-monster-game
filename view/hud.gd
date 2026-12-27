@@ -599,6 +599,19 @@ static func free_spot(box: Rect2, taken: Array[Rect2], screen: Vector2) -> Vecto
 static var offer_boxes: Array[Rect2] = []  # 這一幀畫了哪些升級小框 (給測試看有沒有疊在一起)
 
 
+# 小框右邊的標籤: [文字, 底色, 字和框的顏色]。選了就能進化 = 金底; 新的 = 綠; 升級 = 白字寫幾級到幾級。點心沒有標籤
+static func offer_chip(card: Dictionary) -> Array:
+	if card.get("evolve", "") != "":
+		return ["★ 能進化", UI.BRIGHT, UI.BG]
+	if card.get("new", false):
+		return ["第一次" if card.first else card.tag, Color("1c3a20"), UI.GOOD]
+	return [card.tag, UI.WELL, UI.INK]
+
+
+static func chip_width(text: String) -> float:
+	return UI.font().get_string_size(TranslationServer.translate(text), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0 if text != "" else 0.0
+
+
 static func offers(g: Game) -> void:
 	offer_boxes.clear()
 	var sim := g.sim
@@ -610,18 +623,16 @@ static func offers(g: Game) -> void:
 		if opts.is_empty():
 			continue
 		var keys: Array = pick_keys(g, who)
-		var rows: Array = []  # [按鍵, 名字, 新的還是升到幾級, 選了會怎樣]
+		var rows: Array = []  # [按鍵, 名字, 標籤 (offer_chip), 選了會怎樣, 多一行的提示]
 		sim.swap(who)
 		for i in opts.size():
 			var id: String = opts[i]
 			var card: Dictionary = Cards.pick_info(sim, id, "", g.progress.get("codex", {}))
-			var tag := ""
-			if not D.SNACKS.has(id):
-				var lv: int = sim.weapons.get(id, 0) if D.WEAPONS.has(id) else sim.passives.get(id, 0)
-				tag = ("第一次" if card.first else "新") if lv == 0 else "Lv%d" % (lv + 1)
 			var into := Cards.fuse_into(sim, id)
+			if card.get("evolve", "") != "":  # 選了就能進化: 比合體的提示更急, 先寫這個
+				into = card.evolve
 			var swap_in := into != "" and sim.party() > 2  # 3、4 人: 小框再高就會疊在一起, 合體的提示直接代替說明那一行
-			rows.append([keys[i], id, tag, TranslationServer.translate(into) if swap_in else card.body, "" if swap_in else into])
+			rows.append([keys[i], id, offer_chip(card), TranslationServer.translate(into) if swap_in else card.body, "" if swap_in else into])
 		var reroll := Levelup.can_reroll(sim)  # 重抽出來還是同一組時不顯示
 		var left: int = sim.rerolls
 		sim.swap(who)
@@ -634,7 +645,8 @@ static func offers(g: Game) -> void:
 		var w := maxf(250.0, UI.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0)  # 標題比選項說明長時 (「2P 升級，選一個（還有 2 次）」), 框跟著變寬
 		var tall := 46.0 * rows.size()
 		for row: Array in rows:
-			w = maxf(w, 46.0 + UI.font().get_string_size(row[3], HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
+			w = maxf(w, 88.0 + UI.font().get_string_size(TranslationServer.translate(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + chip_width(row[2][0]))  # 名字和標籤不要碰在一起
+			w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
 			if row[4] != "":  # 合體的提示 (D-062 提議中) 多佔一行; 先翻再量, 英文比較長
 				w = maxf(w, 46.0 + UI.font().get_string_size(TranslationServer.translate(row[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0)
 				tall += 20.0
@@ -659,12 +671,21 @@ static func offers(g: Game) -> void:
 		UI.label(c, box.position + Vector2(8, 21), title, UI.SMALL, color)
 		var ry := box.position.y + 30
 		for row: Array in rows:
+			var chip: Array = row[2]
+			var evolve: bool = chip[1] == UI.BRIGHT
+			if evolve:  # 整格淡淡一層金色
+				c.draw_rect(Rect2(box.position.x + 4, ry - 3, box.size.x - 8, 64 if row[4] != "" else 44), Color(UI.BRIGHT, 0.14))
 			var kw := keycap(c, Vector2(box.position.x + 8, ry), row[0], color)
 			var tx := box.position.x + 14 + kw
-			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.LINE)
+			UI.icon(c, row[1], Vector2(tx, ry), 22, UI.BRIGHT if evolve else UI.LINE)
 			UI.label(c, Vector2(tx + 28, ry + 17), row[1], UI.SMALL, UI.INK)
-			UI.label(c, Vector2(box.position.x, ry + 17), row[2], UI.SMALL, UI.BRIGHT if row[2] in ["新", "第一次"] else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 8)
-			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.DIM)
+			if chip[0] != "":
+				var tw := chip_width(chip[0])
+				var at := Rect2(box.end.x - 8 - tw, ry, tw, 22)
+				c.draw_rect(at, chip[1])
+				UI.frame(c, at, UI.LINE if chip[2] == UI.INK else chip[2])
+				UI.label(c, at.position + Vector2(0, 17), chip[0], UI.SMALL, chip[2], HORIZONTAL_ALIGNMENT_CENTER, tw)
+			UI.label(c, Vector2(tx, ry + 38), row[3], UI.SMALL, UI.GOLD if evolve and row[4] == "" else UI.DIM)
 			if row[4] != "":
 				UI.label(c, Vector2(tx, ry + 58), row[4], UI.SMALL, UI.GOLD)
 				ry += 20.0
