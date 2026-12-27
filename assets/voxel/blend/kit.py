@@ -12,7 +12,7 @@ BEAM = [hx(c) for c in '8c6541 9e7249 946c4a'.split()]            # 粗樑、柱
 PALE, DARK, INK = hx('b98f60'), hx('4a3522'), hx('1e1914')
 IRON, STUD = hx('524a46'), hx('9a8e88')
 STONE = [hx(c) for c in '7e6f66 8d7d72 72655f 98887b'.split()]
-SLATE = [hx(c) for c in '575054 625b60 4b4548 6e666a'.split()]
+SLATE = [hx(c) for c in '56524d 615c57 4a4642 6d6762'.split()]
 RED, GOLD, ROPE = hx('8a3226'), hx('af8b46'), hx('b98f60')
 
 class Kit:
@@ -21,6 +21,7 @@ class Kit:
         n = len(s.v); s.v += [tuple(p) for p in v]; s.f += [tuple(i + n for i in q) for q in f]
         s.pt += [(*g, rough, glow, moss) for g in grain]
         for k in range(len(f)): s.fa.append((*(col[k] if isinstance(col, list) else col), 0. if edge is None else edge[k]))
+    # moss: 多容易長青苔 (0..1); -1 = 黃銅, 只用 pix.py 的 BRASS 那組顏色
     def beam(s, a, b, w, t, col, seed=0., bev=.7, wob=.25, up=(0, 1, 0), end=None, rough=.22, taper=1., glow=0., moss=1., iso=False):
         """一根方木 (或鐵條; 石塊、草 iso=True, 沒有木紋): 從 a 到 b, 寬 w、高 t, 稜邊削掉一點, 手工鋸的有一點歪"""
         a, b, up = (np.array(q, float) for q in (a, b, up)); d = b - a; L = np.linalg.norm(d); d /= L; r = np.cross(d, up)
@@ -53,7 +54,7 @@ class Kit:
         s.add(V, F, G, C, None, rough, glow, moss)
     def stud(s, x, y, z, r=.9, col=STUD): s.box(x - r, x + r, y - r, y + r, z - .6, z + .7, col, x + y, wob=0, rough=.05, moss=0)
     def strap(s, x0, x1, y0, y1, z, t=.8, col=IRON, studs=True):  # 貼在前面的鐵片, 兩頭有鉚釘
-        s.box(x0, x1, y0, y1, z, z + t, col, x0 + y0, wob=0, rough=.12, moss=0)
+        s.box(x0, x1, y0, y1, z, z + t, col, x0 + y0, wob=0, rough=.12, moss=-(col is GOLD))
         if studs:
             m = ((x0 + x1) / 2, (y0 + y1) / 2)
             for p in ([(x0 + 1.5, m[1]), (x1 - 1.5, m[1])] if x1 - x0 > y1 - y0 else [(m[0], y0 + 1.5), (m[0], y1 - 1.5)]): s.stud(*p, z + t, .7)
@@ -61,7 +62,7 @@ class Kit:
         n = 8; V, F, G, C = [], [], [], []; cols = [-w, -w + 1.4, 0, w - 1.4, w]
         for i in range(n + 1):
             for c in cols:
-                low = y0 + (1 - abs(c) / w) * 4 + (torn * (6 + 7 * h(c, seed)) if torn else 0); y = y1 + (low - y1) * i / n
+                low = y0 + (1 - abs(c) / w) * 4 + (torn * (6 + 7 * h(c, seed)) if torn else 0); y = y1 + (min(low, y1 - 5) - y1) * i / n
                 V.append((x + c, y, z + .7 * math.sin(i * .9 + c * .35 + seed))); G.append((y, c, seed))
         for i in range(n):
             for j in range(4): a = i * 5 + j; F.append((a, a + 5, a + 6, a + 1)); C.append(GOLD if j in (0, 3) or (i == n - 1 and not torn) else RED)
@@ -119,4 +120,4 @@ class Kit:
         def pickc(a):  # 正中間沒打到東西的格子, 用格子裡任何一個打到的
             i = np.argmax(ok.reshape(X, H, -1) * (1 + np.eye(SS * SS)[SS * SS // 2 + SS // 2]), -1); return np.take_along_axis(a.reshape(X, H, -1, 4), i[..., None, None], 2)[:, :, 0, :3]
         P = (pickc(pp) - .5) * 1024; Q = pickc(nn) * 2 - 1; os.remove(out + '.exr')
-        np.savez_compressed(out, col=col, cov=cov, glow=pickc(gg)[..., 1] > .5, nor=Q[..., [0, 2, 1]] * [1, 1, -1], pos=P[..., [0, 2, 1]] * [1, 1, -1], frame=[x0, top])
+        np.savez_compressed(out, col=col, cov=cov, glow=pickc(gg)[..., 1] > .5, brass=pickc(gg)[..., 2] < -.5, nor=Q[..., [0, 2, 1]] * [1, 1, -1], pos=P[..., [0, 2, 1]] * [1, 1, -1], frame=[x0, top])

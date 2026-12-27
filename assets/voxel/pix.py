@@ -2,12 +2,13 @@
 import numpy as np
 hx = lambda c: np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
 TOWN = np.array([hx(c) for c in '''1e1914 2b241b 3c2b1d 342d23 453221 4a3522 543a24 5a4029 65482d 6b4b2d 79522f 7d5431 885d36 8c6541 946c4a 9e7249 a17958 a68155 b98f60 c9a878
-3a332e 443c36 544d4d 5a5042 5f585e 6b5c50 726051 7e6a5c 836951 8d7d72 98887b a89a8c b8aca0 3a3538 4b4548 575054 625b60 6e666a 5a241c 73291f 8a3226 9c4030 af8b46 3c3a1c 4d4a22 5d5829 6f7230'''.split()])
+3a332e 443c36 544e49 5a5042 5f5955 6b5c50 726051 7e6a5c 836951 8d7d72 98887b a89a8c b8aca0 3a3633 4a4642 56524d 615c57 6d6762 5a241c 73291f 8a3226 9c4030 af8b46 3c3a1c 4d4a22 5d5829 6f7230'''.split()])
 LINE = hx('1a1721')
 MORE = np.concatenate([TOWN, np.array([hx(c) for c in '3d5260 56707e 7d9aa6 a9c2c8 d2dfdc 39481f 4f6330 6b8240 8a9c52'.split()])])  # 車廂件多的顏色: 冰、藥草
-ROCK = np.array([hx(c) for c in '1e1914 2d271e 3a332e 443c36 544d4d 5f585e 6b5c50 726051 7e6a5c 8d7d72 98887b 33391a 4c5825 5e682a 707830 777d38'.split()])  # 岩壁: 採石場的石頭、草地的草
+BRASS = np.array([hx(c) for c in '4a3a22 6b5430 8c6e3a af8b46 c4a05a'.split()])  # 黃銅的柱頭、鐵片
+ROCK = np.array([hx(c) for c in '1e1914 2d271e 3a332e 443c36 544e49 5f5955 6b5c50 726051 7e6a5c 8d7d72 98887b 33391a 4c5825 5e682a 707830 777d38'.split()])  # 岩壁: 採石場的石頭、草地的草
 def snap(c, pal=TOWN):  # 金色、紅色只給真的金的、紅的東西, 不然木板上會有一條一條橘色
-    far = ((c[:, None] - pal) ** 2 * [.9, 1.4, .7]).sum(-1); r = np.maximum(c[:, 0], .01); far += (np.abs(pal - hx('af8b46')).sum(-1) < .01) * (((r - c[:, 2]) / r < .54) | (c[:, 1] / r < .755))[:, None] * 9; far += ((pal[:, 0] - pal[:, 1] > .2) & (pal[:, 1] < .3)) * ((r - c[:, 1]) / r < .42)[:, None] * 9; return pal[far.argmin(1)]
+    far = ((c[:, None] - pal) ** 2 * [.9, 1.4, .7]).sum(-1); r = np.maximum(c[:, 0], .01); far += (np.abs(pal - hx('af8b46')).sum(-1) < .01) * (((r - c[:, 2]) / r < .54) | (c[:, 1] / r < .755))[:, None] * 9; far += ((pal[:, 0] - pal[:, 1] > .2) & (pal[:, 1] < .3)) * ((r - c[:, 1]) / r < .5)[:, None] * 9; return pal[far.argmin(1)]
 def load(path):
     d = np.load(path); return {k: d[k] for k in d}
 def pixels(d, edge=5., pal=TOWN, gain=1.04):
@@ -19,7 +20,7 @@ def pixels(d, edge=5., pal=TOWN, gain=1.04):
     for i in (-1, 0, 1):
         for j in (-1, 0, 1): r = np.roll(np.roll(w, i, 0), j, 1); s += np.roll(np.roll(col * w[..., None], i, 0), j, 1); n += r
     col = np.clip(np.where(on[..., None], col + .55 * (col - s / np.maximum(n, 1)[..., None]), 0), 0, 1); P, N = d['pos'], d['nor']; deep = np.where(on, P[..., 1] + P[..., 2], np.nan)
-    kind = np.where(N[..., 1] >= N[..., 2], 0, 1); rgb = np.zeros((X, H, 4), np.float32); rgb[on, :3] = snap(col[on], pal); D = np.where(on, deep, -1e4)
+    kind = np.where(N[..., 1] >= N[..., 2], 0, 1); rgb = np.zeros((X, H, 4), np.float32); rgb[on, :3] = snap(col[on], pal); g = on & d['brass']; rgb[g, :3] = snap(col[g], BRASS); D = np.where(on, deep, -1e4)
     rim = np.zeros((X, H), bool); y, z = P[..., 1].copy(), P[..., 2].copy(); q = D.copy()
     for ax in (0, 1):
         for sg in (1, -1):

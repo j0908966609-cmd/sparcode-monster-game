@@ -105,7 +105,7 @@ def wagon(lv, bad=0):
                 t = 5 + 3 * h(p, front); k.box(p, p + 5, 34, DK + t, z - 2.5, z + 2.5, col(q, front), q + 50. + front, wob=.3, end=PALE); k.crystal((p + 1.4, DK + t - 1, z), (p + .8, DK + t + 3, z), 1.2, PALE); k.crystal((p + 3.6, DK + t - 1, z), (p + 4, DK + t + 2, z), 1, BEAM[1])
                 if q % 2: k.beam((p + 3, DK + 4, z + s), (p - 5, DK + 14, z + s * 1.6), 4, 4, col(q), q, end=PALE)
                 continue
-            k.box(p, p + 5, 34, DK + t, z - 2.5, z + 2.5, col(q, front), q + 50. + front, wob=.3); k.box(p - .7, p + 5.7, DK + t - .5, DK + t + 1.6, z - 3.2, z + 3.2, GOLD * .92 if lv == 4 else BEAM[1] * 1.05, q, along=0, rough=.12)
+            k.box(p, p + 5, 34, DK + t, z - 2.5, z + 2.5, col(q, front), q + 50. + front, wob=.3); k.box(p - .7, p + 5.7, DK + t - .5, DK + t + 1.6, z - 3.2, z + 3.2, GOLD * .78 if lv == 4 else BEAM[1] * 1.05, q, along=0, rough=.12, moss=-1. if lv == 4 else 1.)
             if lv >= 2 and front: k.strap(p - .4, p + 5.4, 35, 38, z + 2.5, .7, gold)
         def bar(u, v, *a, **o):  # 樓梯口不能有東西
             for u, v in ((u, min(v, mid - 9)), (max(u, mid + 9), v)): v - u > 1 and k.box(u, v, *a, along=0, end=PALE, **o)
@@ -142,8 +142,8 @@ def wagon(lv, bad=0):
         if abs(c - mid) < 24 or (a, 1) in rail: continue
         if q % 2 and lv >= 3 and any(abs(c - v) < 15 for v in gaps if v != mid): continue  # 不要蓋到旗子
         if q % 2 == 0:
-            r = RED if q % 4 == 0 else hx('8d7d72'); k.tube([(c - 10, DK + 10, zf + 1.6), (c - 9, DK + 10, zf + 1.6), (c + 9, DK + 10, zf + 1.6), (c + 10, DK + 10, zf + 1.6)], [3, 4.2, 4.2, 3], r, q, 10, .12, moss=0)
-            for e in (-6, 6): k.tube([(c + e - .8, DK + 10, zf + 1.6), (c + e + .8, DK + 10, zf + 1.6)], 4.6, DARK, q, 10, .1, moss=0)
+            r = RED if q % 4 == 0 else hx('8d7d72'); k.tube([(c - 10, DK + 14.4, zf + 1), (c - 9, DK + 14.4, zf + 1), (c + 9, DK + 14.4, zf + 1), (c + 10, DK + 14.4, zf + 1)], [2.4, 3.3, 3.3, 2.4], r, q, 10, .12, moss=0)
+            for e in (-6, 6): k.tube([(c + e - .8, DK + 14.4, zf + 1), (c + e + .8, DK + 14.4, zf + 1)], 3.6, DARK, q, 10, .1, moss=0)
         else: rope_ring(k, (c, DK - 3, zf + 3), 6)
     m = -d + .5  # 拉桿
     for s in (1, -1): k.beam((L, 22, m + s * (21 - d)), (L + 19, 22, .5 + s * 2.4), 3.6, 3.6, BEAM[0], s)
@@ -216,8 +216,8 @@ def gear_magnet(f):
 def gear_frost(f):
     k = Kit(); brackets(k, 1, 14, (10, 19)); crate(k, -18, -2, 16, 29, 8, 21, [DARK, hx('5a4029'), hx('543a24')])
     k.box(-17, -3, 28.6, 30, 9, 20, COLD[1], 1., rough=.3, moss=0)
-    for i, (a, c, H, r, lean) in enumerate(((-10, 12, 13, 3.6, 0), (-15, 14, 9, 2.8, -.25), (-5, 13, 10, 2.8, .25), (-12, 18, 6, 2.4, -.2), (-6, 18, 7, 2.4, .15))): k.crystal((a, 28, c), (a + lean * H, 28 + H, c), r, COLD[(3, 2, 3, 3, 2)[i]]); k.crystal((a - r * .4, 29, c + r * .5), (a + lean * H * .9, 27 + H, c + r * .3), r * .55, COLD[4], 1.); k.crystal((a + r * .5, 28, c + r * .6), (a + lean * H * .8 + r * .3, 25 + H * .8, c + r * .4), r * .45, COLD[3], 1.)
-    for i, a in enumerate(range(-17, -2, 3)): k.crystal((a, 28, 21.6), (a, 24 - 7 * h(i, 3.), 21.8), 1.3, COLD[3 + i % 2])  # 冰柱
+    for i, (a, c, H, r, lean) in enumerate(((-10, 12, 13, 3.6, 0), (-15, 14, 9, 2.8, -.25), (-5, 13, 10, 2.8, .25), (-12, 18, 6, 2.4, -.2), (-6, 18, 7, 2.4, .15))): k.crystal((a, 28, c), (a + lean * H, 28 + H, c), r, COLD[(2, 1, 2, 2, 1)[i]], 1.); k.crystal((a - r * .4, 29, c + r * .5), (a + lean * H * .9, 27 + H, c + r * .3), r * .55, COLD[4], 1.); k.crystal((a + r * .5, 28, c + r * .6), (a + lean * H * .8 + r * .3, 25 + H * .8, c + r * .4), r * .45, COLD[3], 1.)
+    for i, a in enumerate(range(-17, -2, 3)): k.crystal((a, 28, 21.6), (a, 24 - 7 * h(i, 3.), 21.8), 1.3, COLD[2 + i % 2], 1.)  # 冰柱
     return k, dict(X=34, H=66, x0=-26, top=-40)
 
 def gear_herbs(f):
@@ -235,23 +235,23 @@ def gear_herbs(f):
 def gear_lookout(f):
     k = Kit(); A, B, C, E = -26, -5, -50, -34; u = (A + B) / 2; w = (C + E) / 2
     for a in (A, B):
-        for c in (C, E): k.box(a - 1.6, a + 1.6, 12, 76, c - 1.6, c + 1.6, pick(BEAM, a, c), a + c, along=1)
+        for c in (C, E): k.box(a - 1.6, a + 1.6, 12, 71, c - 1.6, c + 1.6, pick(BEAM, a, c), a + c, along=1)
     for s in (1, -1): k.beam((A if s > 0 else B, 40, E + 1), (B if s > 0 else A, 57, E + 1), 2, 2.2, BEAM[0], s)
     k.box(A - 3, B + 3, 54.4, 57, E, E + 3, BEAM[1], 1.); planks(k, A - 3, B + 3, C - 3, E + 3, 60, 3, 5, 2.)
     for z in (E + 2, C - 2):
         for i in range(6): k.box(A - 2 + i * 4.3, A + 1.8 + i * 4.3, 60, 66.6 + h(i, z), z - .8, z + .8, pick(OAK, i, z), i, along=1)
         k.box(A - 3, B + 3, 66, 68.4, z - 1.3, z + 1.3, BEAM[1], z, along=0)
     for x in (A - 2, B + 2): k.box(x - 1, x + 1, 61, 67.6, C - 2, E + 2, OAK[2], x, along=2)
-    R, H, n = 15.5, 10, 4  # 藍灰石板瓦的尖頂, 和王城的塔一樣: 四面一排一排往上疊
-    k.add([(u - R, 75, w - R * .8), (u + R, 75, w - R * .8), (u + R, 75, w + R * .8), (u - R, 75, w + R * .8), (u, 75 + H, w)], [(1, 0, 4), (2, 1, 4), (3, 2, 4), (0, 3, 4), (0, 1, 2, 3)], [(0, 0, 0)] * 5, SLATE[2], moss=0)
+    R, H, n = 15.5, 12, 4  # 藍灰石板瓦的尖頂, 和王城的塔一樣: 四面一排一排往上疊
+    k.add([(u - R, 70, w - R * .8), (u + R, 70, w - R * .8), (u + R, 70, w + R * .8), (u - R, 70, w + R * .8), (u, 70 + H, w)], [(1, 0, 4), (2, 1, 4), (3, 2, 4), (0, 3, 4), (0, 1, 2, 3)], [(0, 0, 0)] * 5, SLATE[2], moss=0)
     for i in range(n - 1, -1, -1):
         for dx, dz in ((0, 1), (0, -1), (1, 0), (-1, 0)):
             lo, hi = i / n - .02, (i + 1) / n + .06; half = R * (1 - lo) * (.8 if dx else 1); m = max(1, round(half * 2 / 4.4)); out = R * (1 if dx else .8)
             for j in range(m):
-                c = -half + half * 2 * (j + .5) / m; P = lambda t, c: (u + (dx * out * (1 - t) if dx else c), 75.6 + H * t + (n - i) * .5, w + (dz * out * (1 - t) if dz else c)); g = c * max(0, 1 - hi) / (1 - lo)
-                k.beam(P(min(hi, 1), g), P(lo, c), half * 2 / m - .1, 2.6, pick(SLATE, i, j, dx + 2 * dz) * (1.1, .92)[i % 2], i * 7 + j, up=(dx, .9, dz), wob=0, rough=.1, bev=.3, moss=.4)
-    k.box(u - 1, u + 1, 86, 92.4, w - 1, w + 1, BEAM[1], 1., along=1); k.add([(u + 1, 92, w), (u + 1, 86.8, w), (u + 10, 89.2, w + .6)], [(0, 1, 2)], [(0, 0, 0)] * 3, RED, moss=0)
-    k.box(u - 2, u + 2, 61.6, 65.6, E + 3, E + 4.6, GOLD, 1., wob=0, rough=.1, moss=0)  # 銅鈴
+                c = -half + half * 2 * (j + .5) / m; P = lambda t, c: (u + (dx * out * (1 - t) if dx else c), 70.6 + H * t + (n - i) * .5, w + (dz * out * (1 - t) if dz else c)); g = c * max(0, 1 - hi) / (1 - lo)
+                k.beam(P(min(hi, 1), g), P(lo, c), half * 2 / m - .1, 2.6, SLATE[(i * 2 + (h(i, j, dx + 2 * dz) > .7)) % 4] * (1.04, .9)[i % 2], i * 7 + j, up=(dx, .9, dz), wob=0, rough=.1, bev=.3, moss=.4)
+    k.box(u - 1, u + 1, 80, 92.4, w - 1, w + 1, BEAM[1], 1., along=1); k.add([(u + 1, 92, w), (u + 1, 86.8, w), (u + 10, 89.2, w + .6)], [(0, 1, 2)], [(0, 0, 0)] * 3, RED, moss=0)
+    k.box(u - 2, u + 2, 61.6, 65.6, E + 3, E + 4.6, GOLD, 1., wob=0, rough=.1, moss=-1)  # 銅鈴
     return k, dict(X=44, H=124, x0=-38, top=-152, mossy=1.)
 
 def gear_spikes(lv):
