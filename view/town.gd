@@ -906,7 +906,7 @@ func _beast() -> void:
 	var frame := Life.nap(_beat(), _nap_seed)
 	_strip("hub_beast", frame, size, corner)
 	if frame / 4 in [4, 5]:  # 抬頭睜開的眼睛: 晚上也看得到一點光
-		scene.draw_rect(Rect2(native_to_screen(corner + Vector2(124, 64 if frame / 4 == 4 else 63)), Vector2(3, 2) * hub_scale()), Color(1.0, 0.62, 0.28, LIT + 0.7))
+		scene.draw_rect(Rect2(native_to_screen(corner + Vector2(124, 65 if frame / 4 == 4 else 64)), Vector2(3, 2) * hub_scale()), Color(1.0, 0.62, 0.28, LIT + 0.7))
 
 
 # 城牆的圖切在底圖左緣: 寬螢幕時拿最左邊那一段左右翻面接出去。skip: 圖的左邊跳過幾格

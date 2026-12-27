@@ -20,7 +20,7 @@ PARTS = {
     "hoof": ([(300, 300), (350, 300), (400, 350), (395, 395), (330, 380), (290, 340)], (285, 305), 10)}
 HARD = [[(330, 115), (400, 115), (442, 160), (442, 218), (412, 246), (360, 252), (330, 200)],  # 肩膀的骨板、背上最後幾根骨刺: 硬的, 轉頭時不能跟著拉長
     [(425, 25), (475, 45), (525, 78), (565, 125), (572, 185), (548, 190), (540, 118), (500, 112), (455, 100), (420, 80)]]
-POSES = [("", 0), ("tail", 7), ("tail", 14), ("head", 4), ("head", 8), ("head", 10.5), ("hoof", -10), ("hoof", -22)]  # 轉幾度 (順時針)
+POSES = [("", 0), ("tail", 7), ("tail", 14), ("head", 3), ("head", 6), ("head", 8.5), ("hoof", -10), ("hoof", -22)]  # 轉幾度 (順時針)
 
 
 def patch(name, seed=4):
@@ -69,6 +69,8 @@ def beast(k, pose=("", 0)):
     cover = shrink(on * 1.0)
     rgb = np.dstack([shrink(im[..., c] * on) for c in range(3)]) / np.maximum(cover, 0.01)[..., None]
     keep = cover > 0.45
+    lab, n = nd.label(keep, np.ones((3, 3)))
+    keep = lab == 1 + np.argmax(nd.sum(keep, lab, range(1, n + 1)))  # 角尖斷掉的零星幾點不要
     rgb = np.round(np.clip((rgb - 70) * 1.12 + 66, 0, 255) * np.array([1.0, 0.97, 0.88]) / 9) * 9  # 底圖是傍晚的顏色
     rgb[keep & ~nd.binary_erosion(keep)] *= 0.5
     return np.dstack([np.clip(rgb, 0, 255), keep * 255]).astype(np.uint8)
