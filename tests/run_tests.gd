@@ -5848,6 +5848,20 @@ func showcase_tests() -> void:
 		check(seen.size() == D.WEAPONS.size() * 3 and lazy.is_empty(), "展示場: 每把武器 1 級、5 級、進化都輪到、都打得到木樁 (輪到 %d 種, 沒打到的 %s)" % [seen.size(), lazy])
 		check(show.weapon() == D.WEAPONS.keys()[0] and show.lv == 1, "展示場: 看完一輪從頭再來")
 		check(s.enemies.size() == count and s.kills == 0 and s.level == 1 and s.state == "play" and s.night == night and s.beast == at, "展示場: 木樁打不死、不升級、戰車不走、時間停住 (%s)" % ("夜晚" if night else "白天"))
+	# 王城的戰車升到最高也一樣: 站的地方不在車裡, 木樁不會少
+	var counts := []
+	for wagon in D.WAGON_SLOTS.size():
+		var big := Sim.new()
+		big.reset(3)
+		big.wagon_lv = wagon
+		var there := Showcase.new(big, Showcase.clean({"night": true}))
+		var stood := big.hero
+		for i in 20:
+			there.hold(0.05)
+			big.step(0.05, Vector2.ZERO)
+		counts.append(there.posts.size())
+		check(big.hero == stood and big.night, "展示場: 戰車 Lv%d 時英雄站得好好的" % (wagon + 1))
+	check(counts.min() == counts.max(), "展示場: 戰車幾級木樁都一樣多 (%s)" % [counts])
 	# 停在一把、手動換、被打飛會站回來
 	var s := Sim.new()
 	s.reset(2)
