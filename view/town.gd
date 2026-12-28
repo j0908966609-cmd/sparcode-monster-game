@@ -69,9 +69,11 @@ var selection_label := Label.new()
 var notice := Label.new()
 var upgrade_panel := PanelContainer.new()
 var panel_title := Label.new()
-var panel_level := Label.new()
-var panel_note := Label.new()
-var panel_cost := Label.new()
+const PANEL_WIDE := 508.0
+var panel_view := Control.new()  # 這棟在王城裡的樣子 (照現在的等級)
+var panel_level := HBoxContainer.new()  # 等級刻度
+var panel_gives := VBoxContainer.new()  # 有什麼用: 現在 → 下一級
+var panel_note := Label.new()  # 蓋了也沒用時提醒 (沒有人在這裡工作)
 var upgrade_button := Button.new()
 var close_button := Button.new()
 var cost_row := HBoxContainer.new()  # 下一級要多少木頭、石頭 (圖示加數字, 不夠的標紅)
@@ -164,18 +166,33 @@ func _ready() -> void:
 	upgrade_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	scene.add_child(upgrade_panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 12)
 	upgrade_panel.add_child(column)
 	_label(panel_title, "", UI.HEAD, UI.GOLD, column)
-	_label(panel_level, "", UI.TEXT, UI.INK, column)
-	_label(panel_note, "", UI.SMALL, UI.INK, column)
-	panel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label(panel_cost, "", UI.TEXT, UI.INK, column)
-	panel_cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cost_row.add_theme_constant_override("separation", 20)
+	panel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(Kit.rule())
+	panel_view.custom_minimum_size = Vector2(PANEL_WIDE, 176)
+	panel_view.clip_contents = true
+	panel_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel_view.draw.connect(paint_view)
+	column.add_child(panel_view)
+	panel_level.add_theme_constant_override("separation", 14)
+	panel_level.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(panel_level)
+	panel_gives.add_theme_constant_override("separation", 6)
+	column.add_child(panel_gives)
+	_label(panel_note, "", UI.SMALL, UI.DUSK, column)
+	panel_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost_row.add_theme_constant_override("separation", 28)
+	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(cost_row)
-	_button(upgrade_button, "建造", upgrade_selected, column)
-	_button(close_button, "關閉", close_panel, column)
+	var buttons := Kit.hbox(14)
+	column.add_child(buttons)
+	_button(close_button, "返回", close_panel, buttons)
+	close_button.custom_minimum_size = Vector2(150, 48)
+	_button(upgrade_button, "建造", upgrade_selected, buttons)
+	upgrade_button.custom_minimum_size.y = 48
+	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	upgrade_panel.visible = false
 	_last_art = art()
 	_layout()
@@ -219,15 +236,45 @@ func _layout() -> void:
 	nav_hint.position = Vector2(s.x * 0.5 + 112.0, 5)
 	nav_hint.size = Vector2(maxf(100.0, s.x * 0.5 - 126.0), 42)
 	nav_hint.add_theme_font_size_override("font_size", 16)
-	var pw := minf(352.0, s.x * 0.42)
-	upgrade_panel.position = Vector2(s.x - pw - 20.0, 94.0)
-	upgrade_panel.size = Vector2(pw, 0)
-	panel_note.custom_minimum_size.x = pw - 32.0
-	panel_cost.custom_minimum_size.x = pw - 32.0
+	_place_panel()
 	notice.position = Vector2(20, bar.position.y - 48.0)
 	notice.size = Vector2(s.x - 40.0, 42.0)
 	_update_selection_label()
 	scene.queue_redraw()
+
+
+# 升級面板: 放在屋子正中間那面空牆 (底列以上的範圍置中)
+func _place_panel() -> void:
+	upgrade_panel.reset_size()
+	var s := _viewport_size()
+	upgrade_panel.position = ((Vector2(s.x, bar.position.y) - upgrade_panel.size) / 2.0).round()
+
+
+# 面板上面那格: 從王城的圖裡裁這棟和它周圍, 蓋好升級當場就看得到新的樣子
+func paint_view() -> void:
+	if entry_for(panel_id).is_empty():
+		return
+	var rect := Rect2(Vector2.ZERO, panel_view.size)
+	panel_view.draw_rect(rect, UI.WELL)
+	var land := _texture("hub_land") if art() else null
+	if land != null:
+		var k := 2.0
+		var mine := drawn_rect(panel_id)
+		var see := rect.size / k
+		var from := (mine.get_center() - see / 2.0).round().clamp(Vector2.ZERO, NATIVE_SIZE - see)
+		var src := Rect2(from, see)
+		for pic: String in ["hub_backdrop", "hub_land"]:
+			var tex := _texture(pic)
+			if tex != null:
+				panel_view.draw_texture_rect_region(tex, rect, src)
+		for entry: Dictionary in _draw_order:
+			var tex := _texture(sprite_name(entry.id))
+			var at := building_rect(entry.id)
+			if tex != null and at.intersects(src):
+				panel_view.draw_texture_rect(tex, Rect2((at.position - from) * k, at.size * k), false, Color.WHITE if entry.id == panel_id else Color(0.62, 0.58, 0.66))
+	else:
+		UI.label(panel_view, Vector2(0, rect.size.y / 2.0 + 10.0), panel_id, UI.HEAD, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x)
+	UI.frame(panel_view, rect, UI.BRONZE, 2.0)
 
 
 # 底列: 圖示和數字在左, 幾位國民、幾人玩接在右邊 (數字變長就往右讓)
@@ -272,6 +319,23 @@ func building_rect(id: String) -> Rect2:
 		return Rect2()
 	var size: Vector2 = entry.size
 	return Rect2(Vector2(entry.pos) - Vector2(size.x * 0.5, size.y), size)
+
+
+# 現在這一級的圖真的有畫東西的範圍 (每一級共用的框比較大)
+func drawn_rect(id: String) -> Rect2:
+	var rect := building_rect(id)
+	var pic := sprite_name(id)
+	if not art() or _texture(pic) == null:
+		return rect
+	var used := Rect2(_images[pic].get_used_rect())
+	var k := rect.size / Vector2(_images[pic].get_size())
+	return Rect2(rect.position + used.position * k, used.size * k)
+
+
+# 這棟的門口在螢幕上哪裡 (比建築底部高 16 個原生像素)
+func door(id: String) -> Vector2:
+	var box := building_rect(id)
+	return native_to_screen(Vector2(box.get_center().x, box.end.y - 16.0))
 
 
 func level(id: String) -> int:
@@ -521,16 +585,35 @@ func _update_panel() -> void:
 	var lv := level(panel_id)
 	var costs := Meta.build_cost(g.progress, panel_id)
 	panel_title.text = panel_id
-	panel_level.text = "目前等級：Lv%d" % lv
-	panel_note.text = str(D.TOWN_BUILDS[panel_id].note)
+	var top: int = D.TOWN_BUILDS[panel_id].cost.size()
+	for row: Container in [panel_level, panel_gives]:
+		for old in row.get_children():
+			row.remove_child(old)
+			old.queue_free()
+	panel_level.add_child(Kit.text("還沒蓋" if lv == 0 else "Lv%d" % lv, UI.TEXT, UI.DIM if lv == 0 else UI.BRIGHT))
+	panel_level.add_child(Kit.pips(lv, top))
+	var now := Meta.build_gives(g.progress, panel_id, lv)
+	var then := Meta.build_gives(g.progress, panel_id, lv + 1)
+	for i in now.size():
+		panel_gives.add_child(_gives(now[i][0], now[i][1], "" if costs.is_empty() else then[i][1]))
+	var job: String = {"伐木場": "伐木工", "採石場": "採石工"}.get(panel_id, "")
+	panel_note.text = "還沒有人在這裡工作，到收容所派%s來" % job
+	panel_note.visible = job != "" and int(g.progress.get("jobs", {}).get(job, 0)) == 0
+	panel_view.queue_redraw()
 	var affordable := not costs.is_empty() and int(g.progress.get("wood", 0)) >= int(costs[0]) and int(g.progress.get("stone", 0)) >= int(costs[1])
-	panel_cost.text = "已達最高等級" if costs.is_empty() else "下一級需要"
 	for old in cost_row.get_children():
 		cost_row.remove_child(old)
 		old.queue_free()
 	for i in costs.size():
 		if costs[i] > 0:
-			cost_row.add_child(Kit.amount(["木頭", "石頭"][i], costs[i], UI.HEAD, UI.INK if int(g.progress.get(["wood", "stone"][i], 0)) >= costs[i] else Kit.RED))
+			var have := int(g.progress.get(["wood", "stone"][i], 0))
+			var one := Kit.amount(["木頭", "石頭"][i], costs[i], UI.HEAD, UI.INK if have >= costs[i] else Kit.RED)
+			if have < costs[i]:
+				var lack := Kit.text("還差 %d" % [costs[i] - have], UI.SMALL, Kit.RED)
+				lack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				one.add_child(lack)
+			cost_row.add_child(one)
+	cost_row.visible = not costs.is_empty()
 	upgrade_button.text = "已滿級" if costs.is_empty() else "建造" if lv == 0 else "升級到 Lv%d" % [lv + 1]
 	# 真正停用按鈕；handle_input 另外接住對灰色按鈕的點擊，仍播放拒絕音效。
 	upgrade_button.disabled = not affordable
@@ -540,7 +623,22 @@ func _update_panel() -> void:
 	upgrade_button.add_theme_color_override("font_hover_color", UI.BRIGHT if affordable else Color("a49ba8"))
 	upgrade_button.tooltip_text = "" if affordable else "已達最高等級" if costs.is_empty() else "木頭或石頭不足"
 	# 清掉長說明留下的舊高度，Container 下一次 layout 會取新的最小高度。
-	upgrade_panel.reset_size()
+	_place_panel()
+
+
+# 面板的一行: 左邊名稱, 右邊「現在 → 下一級」(變好的標綠; 滿級只寫現在)
+func _gives(what: String, now: String, then: String) -> Control:
+	var made := Kit.card(PANEL_WIDE)
+	(made[0] as Control).add_theme_stylebox_override("panel", Kit.box(Kit.CARD, Kit.EDGE, 6.0))
+	var name := Kit.text(what, UI.SMALL)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	made[1].add_child(name)
+	made[1].add_child(Kit.text(now, UI.TEXT, UI.BRIGHT if then == "" else UI.INK))
+	if then != "" and then != now:
+		made[1].add_child(Kit.text("→", UI.TEXT, UI.DIM))
+		made[1].add_child(Kit.text(then, UI.TEXT, UI.GOOD))
+	return made[0]
 
 
 func _update_selection_label() -> void:
@@ -550,12 +648,7 @@ func _update_selection_label() -> void:
 		return
 	selection_label.text = id + ("　Lv%d" % level(id) if D.TOWN_BUILDS.has(id) else "") + ("（尚未開放）" if shut(id) else "")
 	selection_label.reset_size()
-	var rect := building_rect(id)
-	var pic := sprite_name(id)
-	if art() and _texture(pic) != null:  # 名字放在現在這一級的圖上面, 不是每一級共用的那個大框
-		var used := Rect2(_images[pic].get_used_rect())
-		var k := rect.size / Vector2(_images[pic].get_size())
-		rect = Rect2(rect.position + used.position * k, used.size * k)
+	var rect := drawn_rect(id)  # 名字放在現在這一級的圖上面, 不是每一級共用的那個大框
 	var at := native_to_screen(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y))
 	var s := _viewport_size()
 	selection_label.position = Vector2(clampf(at.x - selection_label.size.x * 0.5, 12.0, maxf(12.0, s.x - selection_label.size.x - 12.0)), maxf(68.0, at.y - 38.0))
@@ -655,8 +748,10 @@ func _process(delta: float) -> void:
 		g.save_progress()
 	date.text = "%s季　第 %d 天　%s" % [Calendar.SEASONS[Calendar.season(clock())], Calendar.day(clock()), Calendar.part(clock())]
 	room.step(delta)
-	for part: Control in [title, lore, date, bar]:  # 開著選單時收起來, 不要從選單後面透出來; 在屋子裡只留底列
-		part.visible = not _menu_visible() and (part == bar or panel_id == "")
+	bar.visible = not _menu_visible()  # 開著選單時收起來, 不要從選單後面透出來
+	for part: Control in [title, lore, date, crown, crown_note]:  # 這幾個在屋子裡也不要: 進去時先淡掉, 走出來再浮出來
+		part.modulate.a = smoothstep(0.35, 0.0, room.t)
+		part.visible = part.modulate.a > 0.0 and (room.visible or not _menu_visible() and panel_id == "")
 	if _menu_visible():
 		info.visible = false
 		upgrade_panel.visible = false

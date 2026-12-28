@@ -1,45 +1,37 @@
 extends ColorRect
-# 進到屋子裡: 王城鏡頭往門口推、收成一個小圓, 再從小圓打開變成室內。出來時倒著放。
-# 不擋操作: 畫面還在換, 選單已經打開了。圖在 assets/rooms (640×400), 每間的音樂在 music.gd 的 ROOMS。
+# 進到屋子裡: 王城像一張紙從那棟的門口燒開, 底下是室內; 出來時換室內那張燒掉, 露出王城 (view/burn.gdshaderinc)。
+# 室內燒出來以前按確定或點滑鼠, 只會讓它燒快一點, 不會買到還看不到的東西。圖在 assets/rooms (640×400), 每間的音樂在 music.gd 的 ROOMS。
 
+const Burn := preload("res://view/burn.gd")
 const D := preload("res://data.gd")
 const PICS := {
 	"酒館": "tavern", "鐵匠鋪": "smith", "收容所": "shelter", "城門": "gate",
 	"戰車工坊": "workshop", "城牆": "wall", "伐木場": "lumber", "採石場": "quarry",
 }
-const ENTER := 0.42  # 進去、出來各幾秒: 每次開店都要看, 不能久
-const LEAVE := 0.26
-const DOOR_UP := 16.0  # 門口離建築底部多高 (原生像素)
+const ENTER := 1.5  # 進去、出來各幾秒 (沙子軒 12/28: 慢一點、穩重)
+const LEAVE := 1.2
+const RUSH := 5.0  # 等不及按了鍵: 快幾倍
+const SHOWN := 0.62  # 燒到這裡選單、面板開始浮出來, 到 READY 完全看得到
+const READY := 0.9
 const CODE := """
 shader_type canvas_item;
+#include "res://view/burn.gdshaderinc"
 uniform sampler2D town : hint_screen_texture, filter_nearest;
 uniform sampler2D room : filter_nearest;
+uniform vec2 cells = vec2(640.0, 400.0);
+uniform vec2 from = vec2(320.0, 200.0);
+uniform float far = 400.0;
 uniform float t = 0.0;
-uniform vec2 door = vec2(0.5);
-uniform vec2 cells = vec2(320.0, 200.0);
+uniform float clock = 0.0;
+uniform bool leaving = false;
 uniform vec2 cover = vec2(1.0);
 uniform float fire = 0.0;
 void fragment() {
-	vec2 cell = (floor(UV * cells) + 0.5) / cells;
-	float wide = cells.x / cells.y;
-	float gone = clamp(t / 0.45, 0.0, 1.0);
-	float open = clamp((t - 0.45) / 0.55, 0.0, 1.0);
-	vec3 c;
-	float hole;
-	vec2 mid;
-	if (t < 0.45) {
-		c = textureLod(town, door + (UV - door) / (1.0 + 0.6 * gone * gone), 0.0).rgb;
-		hole = mix(1.9, 0.0, sqrt(gone));
-		mid = door;
-	} else {
-		float push = 1.0 + 0.1 * (1.0 - open) * (1.0 - open);
-		c = texture(room, 0.5 + (UV - 0.5) * cover / push).rgb;
-		c *= 1.0 + fire * smoothstep(0.15, 0.5, c.r - c.b);
-		hole = 1.1 * open * (2.0 - open);
-		mid = vec2(0.5, 0.55);
-	}
-	float far = length((cell - mid) * vec2(wide, 1.0));
-	COLOR = vec4(c * step(far, hole), 1.0);
+	vec3 inside = texture(room, 0.5 + (UV - 0.5) * cover).rgb;
+	inside *= 1.0 + fire * smoothstep(0.15, 0.5, inside.r - inside.b);
+	vec3 outside = textureLod(town, SCREEN_UV, 0.0).rgb;
+	vec4 c = burn(vec4(leaving ? inside : outside, 1.0), floor(UV * cells), from, far, leaving ? 1.0 - t : t, clock);
+	COLOR = leaving ? c : vec4(mix(inside, c.rgb, c.a), 1.0);
 }
 """
 
@@ -47,6 +39,8 @@ var town: Node
 var id := ""  # 現在畫的是哪一間
 var t := 0.0  # 0 在外面、1 在裡面
 var clock := 0.0
+var leaving := false  # 正在燒的是室內那張 (出來)
+var rush := false
 var pics := {}
 
 
@@ -94,7 +88,26 @@ func pic(which: String) -> Texture2D:
 func reset() -> void:
 	t = 0.0
 	id = ""
+	leaving = false
 	visible = false
+
+
+# 正在進去, 選單還看不清楚
+func coming() -> bool:
+	return visible and not leaving and t < READY and want() == id
+
+
+func _input(event: InputEvent) -> void:
+	if not coming() or not event.is_pressed() or event.is_echo():
+		return
+	var key := event as InputEventKey
+	if key != null and (key.physical_keycode == KEY_ESCAPE or key.keycode == KEY_ESCAPE):  # Esc 照常走出去
+		return
+	if event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
+		return
+	if key != null or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventScreenTouch:
+		rush = true
+		get_viewport().set_input_as_handled()
 
 
 # 每幀由 view/town.gd 呼叫
@@ -104,25 +117,39 @@ func step(delta: float) -> void:
 		to = ""
 	if to == "" and id == "":
 		return
-	if to != "" and to != id:
+	var calm: bool = town._calm()
+	if to != "" and (to != id or leaving):  # 走進新的一間 (上一間還在燒就不管它了)
 		id = to
 		t = 0.0
+		clock = 0.0
+		leaving = false
+		rush = false
 		material.set_shader_parameter("room", pic(id))
-		var box: Rect2 = town.building_rect(id)
-		material.set_shader_parameter("door", town.native_to_screen(Vector2(box.get_center().x, box.end.y - DOOR_UP)) / size)
+		Burn.aim(material, size, town.door(id))
+		if not calm:
+			town.g.play("burn")
+	elif to == "" and not leaving and t == 1.0:
+		leaving = true
+		rush = false
+		clock = 0.0
+		if not calm:
+			town.g.play("burn")
 	var goal := 1.0 if to != "" else 0.0
-	t = goal if town._calm() else move_toward(t, goal, minf(delta, 1.0 / 30.0) / (ENTER if goal > 0.0 else LEAVE))
+	var pace := (ENTER if goal > 0.0 else LEAVE) / (RUSH if rush or (goal == 0.0 and not leaving) else 1.0)  # 還沒進去就反悔: 快快退回來
+	t = goal if calm else move_toward(t, goal, minf(delta, 1.0 / 30.0) / pace)
 	visible = t > 0.0
 	if not visible:
 		id = ""
+		leaving = false
 		return
 	clock += delta
 	var k: float = maxf(size.x / 640.0, size.y / 400.0)
 	material.set_shader_parameter("cover", size / (Vector2(640, 400) * k))
-	material.set_shader_parameter("cells", (size / (k * 2.0)).floor())
-	material.set_shader_parameter("fire", 0.0 if town._calm() else 0.07 * sin(floorf(clock * 9.0) * 2.4) + 0.05)
-	material.set_shader_parameter("t", t)
-	var seen := smoothstep(0.5, 0.95, t)
+	material.set_shader_parameter("fire", 0.0 if calm else 0.07 * sin(floorf(clock * 9.0) * 2.4) + 0.05)
+	material.set_shader_parameter("leaving", leaving)
+	material.set_shader_parameter("clock", clock)
+	material.set_shader_parameter("t", 1.0 - Burn.ease_in(1.0 - t) if leaving else Burn.ease_in(t))
+	var seen := smoothstep(SHOWN, READY, t)
 	town.upgrade_panel.modulate.a = seen
 	if to != "" and town._menu_visible():
 		town.g.main_menu.fade(seen)

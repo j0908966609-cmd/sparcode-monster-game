@@ -15,6 +15,7 @@ const Cam := preload("res://view/cam.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Camp := preload("res://view/camp.gd")
 const CampScene := preload("res://view/camp_scene.gd")
+const Burn := preload("res://view/burn.gd")
 const Ending := preload("res://view/ending.gd")
 const Opening := preload("res://view/opening.gd")
 const Meta := preload("res://logic/meta.gd")
@@ -196,6 +197,8 @@ func _ready() -> void:
 
 
 func enter_town() -> void:
+	if started:
+		Burn.over(self, get_viewport_rect().size * Vector2(0.5, 0.6), Burn.TRAVEL)
 	Camp.stage = ""  # 扎營到一半暫停、放棄這局: 不清掉的話城鎮的按鍵會被當成「跳過扎營」
 	Camp.sat = false
 	started = false
@@ -204,6 +207,7 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
+	Burn.over(self, town.door("城門") if town.visible else get_viewport_rect().size * Vector2(0.5, 0.6), Burn.TRAVEL)
 	Camp.stage = ""
 	var routed := route_on and Meta.has_route(progress)
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)

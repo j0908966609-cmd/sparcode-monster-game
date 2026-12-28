@@ -179,6 +179,21 @@ static func build_cost(progress: Dictionary, id: String) -> Array:
 	return costs[lv] if lv < costs.size() else []
 
 
+# 這棟蓋到 lv 級時有什麼用: [[名稱, 寫在畫面上的數值], …]。升級面板拿現在和下一級的來比
+static func build_gives(progress: Dictionary, id: String, lv: int) -> Array:
+	match id:
+		"伐木場", "採石場":
+			var job := "伐木工" if id == "伐木場" else "採石工"
+			var each := D.WORKER_YIELD * lv
+			return [["每位%s每局帶回" % job, str(each)], ["%d 位%s合計" % [int(progress.get("jobs", {}).get(job, 0)), job], str(each * int(progress.get("jobs", {}).get(job, 0)))]]
+		"城牆":
+			return [["出征時戰車血量", "+%d%%" % roundi(D.WALL_HP * lv * 100)]]
+		"戰車工坊":
+			return [["戰車等級", "Lv%d" % (lv + 1)], ["戰車血量", "+%d%%" % roundi(D.WAGON_HP * lv * 100)], ["受到的傷害", "-%d%%" % roundi(D.WAGON_ARMOR * lv * 100)],
+				["馬車裝木頭、石頭", str(D.CARGO_CAP + D.CARGO_CAP_STEP * lv)], ["塔位", str(mini(D.WAGON_SLOTS[clampi(lv, 0, D.WAGON_SLOTS.size() - 1)].size(), D.BASE_SLOTS + lv))]]
+	return []
+
+
 # 蓋或升級一棟王城建築; 木頭、石頭不夠或滿級回傳 false
 static func build(progress: Dictionary, id: String) -> bool:
 	var cost := build_cost(progress, id)

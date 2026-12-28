@@ -1,5 +1,5 @@
 extends RefCounted
-# D-069 提議中: 遠征路線選下一站前先扎營。畫面暗一下, 大家圍著戰車旁的營火坐下 → 右邊攤開路線圖 → 選好, 火熄了冒煙, 暗下去, 出發。
+# D-069 提議中: 遠征路線選下一站前先扎營。畫面暗一下, 大家圍著戰車旁的營火坐下 → 右邊攤開路線圖 → 選好, 地圖從選的那一站燒掉, 火熄了冒煙, 暗下去, 出發。
 # 遊戲這時本來就停著等選路, 只多了前後幾秒的畫面; 按任何鍵可以跳過。畫面本身在 view/camp_scene.gd (D-083 提議中)
 
 const D := preload("res://data.gd")
@@ -9,7 +9,8 @@ const Cinema := preload("res://view/cinema.gd")
 
 const FADE := 0.5  # 暗下去、亮起來各幾秒
 const LOOK := 1.6  # 坐下後看幾秒才攤開路線圖
-const PACK := 1.1  # 熄火到開始暗下去
+const LINGER := 0.8  # 選好以後火再燒幾秒: 地圖在火光裡燒掉
+const PACK := LINGER + 1.1  # 選好到開始暗下去
 const DARK := 0.62  # 扎營時多暗 (0 白天 ～ 1 半夜)
 const ZOOM := 2.0
 const FIRE_AT := Vector2(0.23, 0.6)  # 營火在螢幕的哪裡 (比例)
@@ -73,6 +74,7 @@ static func leave(g: Game, i: int) -> void:
 	if not seated():
 		g.set_out(i)
 		return
+	g.camp_scene.burn_map(i)
 	stage = "out"
 	since = clock()
 	choice = i

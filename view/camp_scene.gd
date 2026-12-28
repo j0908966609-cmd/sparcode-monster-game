@@ -8,6 +8,7 @@ const UI := preload("res://view/ui.gd")
 const Camp := preload("res://view/camp.gd")
 const RouteMap := preload("res://view/route_map.gd")
 const Sim := preload("res://sim.gd")
+const Burn := preload("res://view/burn.gd")
 
 const DIR := "res://assets/camp_scene/"
 const SKY := preload(DIR + "sky.png")
@@ -37,6 +38,7 @@ const SWING := [-2, -1, 0, 1, 2, 1, 0, -1]  # 戰車每一格燈籠往右擺幾�
 const PAPER_AT := Vector2(306, 20)
 const ROLL := 34.0  # 上下兩根捲軸各多高
 const UNROLL := 0.55  # 地圖攤開、捲起來各幾秒
+const BURN := 1.7  # 選好以後地圖燒幾秒
 const LOOP := [0, 1, 0, 1, 0, 1, 0, 3, 2, 2, 2, 3]  # 坐著的動作: 呼吸幾次, 再喝一口、烤火、點火苗、看扳手
 const BEAT := 0.62
 const KINDS := ["採集地", "森林", "山谷", "獵場", "遺跡"]  # seals.png 由左到右
@@ -52,6 +54,8 @@ var plan := {}
 var ways := {}  # plan 的每條路切成一點一點
 var boxes := []  # 名字紙條的位置 (view/menu.gd 的 show_route() 算一次)
 var drawn_for := []  # plan 是照哪一張路線圖排的
+var burning: ColorRect  # 正在燒的地圖 (view/burn.gd)
+var burnt := false
 var light := Control.new()
 var over := Control.new()
 var ink := Control.new()  # 地圖上的路和字: 跟著紙一起被下面那根捲軸蓋住
@@ -115,10 +119,14 @@ func _process(_delta: float) -> void:
 	var on := Camp.seated()
 	if on and not visible:
 		opened = 0.0
+		burnt = false
 		if not g.sim.route.is_empty():
 			layout()  # 趁畫面還是黑的先排好
 	visible = on
 	if not on:
+		if is_instance_valid(burning):  # 按鍵跳過了: 沒燒完的不要留在下一站的畫面上
+			burning.queue_free()
+		burning = null
 		return
 	if Camp.stage == "rest" and opened == 0.0:
 		opened = Camp.clock()
@@ -131,7 +139,13 @@ func _process(_delta: float) -> void:
 
 # 收營: 火熄了幾秒 (負的 = 還燒著)
 func out() -> float:
-	return Camp.clock() - Camp.since if Camp.stage == "out" else -1.0
+	return Camp.clock() - Camp.since - Camp.LINGER if Camp.stage == "out" else -1.0
+
+
+# 選了第 i 條路: 地圖從那一站燒開。燒不了 (減少閃光、跑測試) 就照舊捲起來
+func burn_map(i: int) -> void:
+	burning = Burn.over(g, at(g.sim.fork[i]), BURN, Rect2(PAPER_AT * UNIT, PAPER.get_size() * UNIT), PAPER, self)
+	burnt = burning != null
 
 
 # 火光多亮: 小小地跳, 「減少閃光」時不跳
@@ -147,8 +161,8 @@ func spread() -> float:
 	if opened == 0.0:
 		return 0.0
 	var t := clampf((Camp.clock() - opened) / UNROLL, 0.0, 1.0)
-	if out() >= 0.0:
-		t = minf(t, clampf(1.0 - out() / UNROLL, 0.0, 1.0))
+	if Camp.stage == "out":
+		t = 0.0 if burnt else minf(t, clampf(1.0 - (Camp.clock() - Camp.since) / UNROLL, 0.0, 1.0))
 	return 1.0 - pow(1.0 - t, 3.0)
 
 
