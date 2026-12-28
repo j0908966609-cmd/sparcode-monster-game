@@ -1332,9 +1332,13 @@ func lab_tests() -> void:
 	press(lab, "正要選路")
 	await frames(3)
 	check(not g.sim.fork.is_empty() and g.sim.day == 3, "測試面板: 直接到第 3 天選路")
+	var old: Sim = g.sim
+	old.kills = 77
+	await key(KEY_B)
+	check(g.sim.kills == 77, "測試版: 打到一半只按一下 B 不會重開")
 	await key(KEY_B)
 	await frames(2)
-	check(not g.sim.fork.is_empty() and g.sim.day == 3 and g.Camp.stage in ["", "in"], "測試版: 按 B 照上次的設定重來")
+	check(g.sim.kills == 0 and not g.sim.fork.is_empty() and g.sim.day == 3 and g.Camp.stage in ["", "in"], "測試版: 按 B 照上次的設定重來")
 	# 直接過關: 照常結算; 結算畫面也能按 B 再來
 	await key(KEY_T)
 	lab.show_tab(3)

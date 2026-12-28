@@ -101,6 +101,8 @@ func _input(event: InputEvent) -> void:
 	if not coming() or not event.is_pressed() or event.is_echo():
 		return
 	var key := event as InputEventKey
+	if town.g.lab != null and (town.g.lab.opened() or key != null and key.physical_keycode == KEY_T):  # 測試面板
+		return
 	if key != null and (key.physical_keycode == KEY_ESCAPE or key.keycode == KEY_ESCAPE):  # Esc 照常走出去
 		return
 	if event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:

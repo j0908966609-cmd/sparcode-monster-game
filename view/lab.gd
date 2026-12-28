@@ -41,6 +41,8 @@ var elite := false
 var live: Array[Callable] = []  # 每個數字、按鈕怎麼照現在的設定更新
 var held: Button  # 按住不放的 −／＋
 var held_at := 0
+const ASK := 1500  # 打到一半按 B, 幾毫秒內再按一次才重開
+var ask_at := -ASK
 var focus_was: Control
 
 
@@ -55,6 +57,8 @@ func _ready() -> void:
 		grant()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = UI.theme()
+	root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # 開發用的, 英文版也照樣寫中文 (不然會中英混在一起)
+	tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	root.visible = false
 	add_child(root)
 	var veil := ColorRect.new()
@@ -83,6 +87,7 @@ func _ready() -> void:
 	tag.add_theme_color_override("font_color", UI.BRIGHT)
 	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	tag.add_theme_constant_override("outline_size", 4)
+	tag.add_theme_stylebox_override("normal", Kit.box(Color(0.05, 0.04, 0.08, 0.72), Color(UI.BRONZE, 0.7), 6.0))
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tag)
 
@@ -103,7 +108,7 @@ func _process(_delta: float) -> void:
 			more.append(part[1])
 	if speed != 1.0:
 		more.append("速度 ×%s" % String.num(speed))
-	tag.text = "測試版\nT 面板\nN 下一個時段\nG 不會死\nF 速度\nB 重開" if g.started else "測試版　T 測試面板　B 照上次的設定開局"
+	tag.text = "測試版\nT 面板\nN 下一個時段\nG 不會死\nF 速度\n%s" % ("再按一次 B 重開" if asked() else "B 重開") if g.started else "測試版　T 測試面板　B 照上次的設定開局"
 	if not more.is_empty():
 		tag.text += "\n\n" + "\n".join(more) if g.started else "　（" + "、".join(more) + "）"
 	tag.reset_size()
@@ -131,8 +136,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			show_panel()
 	elif opened():
 		return
+	elif code == KEY_F and (g.started or not g.main_menu.visible):
+		set_speed(SPEEDS[(SPEEDS.find(speed) + 1) % SPEEDS.size()])
 	elif code == KEY_B:
-		restart()
+		if g.started and not asked():  # 打到一半: 連按兩下才重開, 免得不小心按到
+			ask_at = Time.get_ticks_msec()
+		elif g.started or not g.main_menu.visible or g.main_menu.current == "result":
+			ask_at = -ASK
+			restart()
 	elif not g.started:
 		return
 	elif code == KEY_N:
@@ -141,8 +152,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var safe: bool = on.hero and on.wagon
 		on.hero = not safe
 		on.wagon = not safe
-	elif code == KEY_F:
-		set_speed(SPEEDS[(SPEEDS.find(speed) + 1) % SPEEDS.size()])
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -154,6 +163,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
 		shut()
 	get_viewport().set_input_as_handled()
+
+
+func asked() -> bool:
+	return Time.get_ticks_msec() < ask_at + ASK
 
 
 # ---- 開關 ----
@@ -359,14 +372,16 @@ func row(parent: Control, label: String) -> HBoxContainer:
 
 
 # 一排選一個
-func pick(parent: Control, label: String, options: Array, read: Callable, write: Callable) -> void:
+func pick(parent: Control, label: String, options: Array, read: Callable, write: Callable, can := func(_o: Variant) -> bool: return true) -> void:
 	var r := row(parent, label)
 	for o in options:
 		var b := press(r, str(o), func() -> void:
 			write.call(o)
 			refresh())
 		b.toggle_mode = true
-		live.append(func() -> void: b.set_pressed_no_signal(read.call() == o))
+		live.append(func() -> void:
+			b.set_pressed_no_signal(read.call() == o)
+			b.disabled = not can.call(o))
 
 
 func flag(parent: Control, label: String, read: Callable, write: Callable) -> void:
@@ -412,8 +427,8 @@ func number(parent: Control, label: String, key: String, steps: Array, show := "
 	dial(row(parent, label), func() -> Array: return steps, func() -> int: return plan[key], func(v: int) -> void: plan[key] = v, show)
 
 
-func choose(parent: Control, label: String, key: String, options: Array) -> void:
-	pick(parent, label, options, func() -> Variant: return plan[key], func(o: Variant) -> void: plan[key] = o)
+func choose(parent: Control, label: String, key: String, options: Array, can := func(_o: Variant) -> bool: return true) -> void:
+	pick(parent, label, options, func() -> Variant: return plan[key], func(o: Variant) -> void: plan[key] = o, can)
 
 
 func halves() -> Array:
@@ -452,7 +467,9 @@ func show_tab(i: int) -> void:
 	tabs.add_child(state)
 	state.text = "這一局：第 %d 天・%s・Lv%d" % [was.day, was.time, was.level] if running() else "還沒開局"
 	[tab_progress, tab_arms, tab_numbers, tab_field, tab_town][i].call()
-	if running():
+	if i == 4:  # 王城那頁按了就存, 不用再套用
+		pass
+	elif running():
 		if i < 3:
 			UI.primary(press(foot, "套用到這一局", apply, 260, UI.TEXT))
 		press(foot, "用這些設定重開一局", func() -> void: begin(plan), 280, UI.TEXT)
@@ -467,20 +484,26 @@ func tab_progress() -> void:
 	var left: Control = two[0]
 	var right: Control = two[1]
 	left.add_child(Kit.section("從哪裡開始"))
-	dial(row(left, "第幾天"), func() -> Array: return range(1, Sandbox.last_day(plan) + 1), func() -> int: return plan.day, func(v: int) -> void: plan.day = v)
-	choose(left, "時段", "time", Sandbox.TIMES)
-	choose(left, "最後一晚的頭目", "boss", Sandbox.bosses())
+	dial(row(left, "第幾天"), func() -> Array: return range(1, Sandbox.last_day(plan) + 1), func() -> int: return plan.day, func(v: int) -> void:
+		plan.day = v
+		if v == 1 and plan.time == Sandbox.TIMES[3]:
+			plan.time = Sandbox.TIMES[0])
+	choose(left, "時段", "time", Sandbox.TIMES, func(o: String) -> bool: return plan.day > 1 or o != Sandbox.TIMES[3])
+	note(left, "「天亮」是剛撐過前一晚：會先挑車廂件，走遠征的話接著選路。")
+	choose(left, "最後一晚的頭目", "boss", Sandbox.bosses(), func(o: String) -> bool: return not plan.routed or o != Sandbox.NO_BOSS)
 	press(row(left, "身上的東西"), "配成這一天通常的強度", func() -> void:
 		Sandbox.usual(plan)
 		refresh())
 	note(left, "只改天數的話，身上還是原來的東西，後面幾天會打不過。按上面這顆，等級、招式、被動、塔會照機器人玩到那天的平均配好。")
-	left.add_child(Kit.section("重開一局才會換的"))
+	left.add_child(Kit.section("重開一局才會換的" + ("（按「套用」不會變）" if running() else "")))
 	choose(left, "英雄", "hero", D.HEROES.keys())
 	choose(left, "地圖", "map", D.MAPS.keys())
 	choose(left, "難度", "difficulty", D.DIFFICULTIES.keys())
 	choose(left, "人數", "players", [1, 2])
 	flag(left, "遠征路線", func() -> bool: return plan.routed, func(v: bool) -> void:
 		plan.routed = v
+		if v and plan.boss == Sandbox.NO_BOSS:
+			plan.boss = D.BOSS
 		plan.endless = plan.endless and not v
 		plan.day = mini(plan.day, Sandbox.last_day(plan)))
 	flag(left, "無盡模式", func() -> bool: return plan.endless, func(v: bool) -> void:
@@ -612,9 +635,9 @@ func tab_numbers() -> void:
 	number(left, "血量上限", "hp", PERCENTS, "%d%%")
 	note(left, "100% 是原本的數值，乘在強化和被動算完之後。2 人時兩個人都會改。")
 	right.add_child(Kit.section("戰車"))
-	dial(row(right, "戰車等級"), func() -> Array: return range(0, Sandbox.wagon_max() + 1), func() -> int: return plan.wagon, func(v: int) -> void: plan.wagon = v, "%d", 64)
+	dial(row(right, "戰車等級"), func() -> Array: return range(0 if running() else Sandbox.BY_TOWN, Sandbox.wagon_max() + 1), func() -> int: return plan.wagon, func(v: int) -> void: plan.wagon = v, "%d", 64)
 	var value: Label = right.get_child(-1).get_child(2)
-	live.append(func() -> void: value.text = "Lv%d" % (plan.wagon + 1))
+	live.append(func() -> void: value.text = "照王城" if plan.wagon == Sandbox.BY_TOWN else "Lv%d" % (plan.wagon + 1))
 	number(right, "戰車血量上限", "wagon_hp", PERCENTS, "%d%%")
 	choose(right, "塔", "towers", Sandbox.TOWERS.slice(0, 3))
 	choose(right, "　全部換成", "towers", Sandbox.TOWERS.slice(3))

@@ -537,7 +537,7 @@ func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回
 	# 桌機版收到的是 APPLICATION_FOCUS_OUT, 網頁版只會收到 WM_WINDOW_FOCUS_OUT, 兩個都接
 	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		return
-	if main_menu != null and started and not main_menu.visible:
+	if main_menu != null and started and not main_menu.visible and not (lab != null and lab.opened()):  # 測試面板開著本來就停著
 		pause_run()
 
 

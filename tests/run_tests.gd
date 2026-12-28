@@ -5772,6 +5772,39 @@ func sandbox_tests() -> void:
 	for i in 40:
 		Sandbox.skip(s)
 	check(s.state == "won", "測試版: 一直跳時段會走到過關 (第 %d 天 %s)" % [s.day, s.state])
+	# 走遠征時一直跳: 每過一天路線也往前一站, 最後在頭目那一站
+	s = Sim.new()
+	s.reset(8)
+	s.begin_route(D.MAPS.keys())
+	for i in 40:
+		Sandbox.skip(s)
+		if s.state == "play" and s.fork.is_empty():
+			check(s.route[s.node].layer == s.day - 1, "測試版: 遠征跳時段, 第 %d 天在第 %d 站" % [s.day, s.route[s.node].layer + 1])
+	check(s.state == "won" and Route.is_boss(s.route, s.node), "測試版: 遠征一直跳會走到頭目過關")
+	# 最後一晚換頭目、拿掉頭目
+	s = Sim.new()
+	s.reset(9)
+	var last := Sandbox.blank()
+	last.merge({"day": 5, "time": "夜晚", "boss": "角獸王", "towers": "混搭", "tower_lv": 2}, true)
+	Sandbox.begin(s, last)
+	for other: String in ["深淵母巢", "沒有", "空王"]:
+		var is_now := Sandbox.read(s, last)
+		var to := is_now.duplicate(true)
+		to.boss = other
+		Sandbox.change(s, is_now, to)
+		var there := s.enemies.filter(func(e: Sim.Enemy) -> bool: return Enemies.is_boss(e.kind)).map(func(e: Sim.Enemy) -> String: return e.kind)
+		check(there == ([] if other == "沒有" else [other]) and Sandbox.read(s, last).boss == other, "測試版: 最後一晚頭目換成%s (場上 %s)" % [other, there])
+	# 打到一半的樣子拿去重開: 塔、戰車等級一樣; 王城的工坊升過級也選得到 Lv1
+	var copy := Sandbox.clean(Sandbox.read(s, last))
+	var again := Sim.new()
+	again.reset(10)
+	Meta.wagon(again, 4)
+	Sandbox.begin(again, copy)
+	check(again.wagon_lv == 0 and Sandbox.read(again, copy).built == copy.built and copy.built.size() == s.slots, "測試版: 照打到一半的樣子重開, 塔和戰車等級一樣")
+	again.reset(11)
+	Meta.wagon(again, 4)
+	Sandbox.begin(again, Sandbox.blank())
+	check(again.wagon_lv == 4, "測試版: 沒指定戰車等級就照王城的")
 	# 合體、壞掉的設定
 	var p := Sandbox.blank()
 	for w: String in D.WEAPONS:

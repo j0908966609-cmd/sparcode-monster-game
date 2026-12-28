@@ -12,9 +12,10 @@ const Route := preload("res://logic/route.gd")
 
 const TIMES := ["白天", "入夜前", "夜晚", "天亮"]  # 天亮: 剛撐過前一晚, 走遠征路線的話正要選路
 const NO_BOSS := "沒有"
-const KEEP := "不動"
+const KEEP := "照原樣"  # 打到一半: 塔不動; 開新的一局: 照存起來那時候的塔 (built), 沒有就不蓋
 const NO_TOWER := "拆光"
 const MIXED := "混搭"
+const BY_TOWN := -1  # 戰車等級: 照王城的戰車工坊
 const TOWERS := [KEEP, NO_TOWER, MIXED, "箭塔", "砲塔", "冰霜塔", "雷塔", "毒霧塔", "修補塔"]
 const EVOLVED_LV := D.WEAPON_MAX_LV + 1  # 招式的等級再加一級 = 進化
 const LAST_DAY := 15  # 無盡模式最多跳到第幾天
@@ -32,7 +33,7 @@ static func blank() -> Dictionary:
 	return {"hero": "獵人", "map": D.MAP, "difficulty": "普通", "players": 1, "routed": false, "endless": false,
 		"day": 1, "time": TIMES[0], "boss": NO_BOSS,
 		"level": 1, "weapons": {}, "fused": {}, "passives": {}, "power": 100, "haste": 100, "speed": 100, "hp": 100,  # weapons 空的 = 照英雄原本的起始招式
-		"wagon": 0, "wagon_hp": 100, "towers": KEEP, "tower_lv": 1, "parts": [], "stored": 0, "wood": 0, "stone": 0}
+		"wagon": BY_TOWN, "wagon_hp": 100, "towers": KEEP, "built": [], "tower_lv": 1, "parts": [], "stored": 0, "wood": 0, "stone": 0}
 
 
 # 存檔讀進來的設定整理成能用的: 少的補預設, 不認得的名字丟掉, 數字拉回範圍
@@ -43,12 +44,18 @@ static func clean(raw: Variant) -> Dictionary:
 	for part: Array in [["hero", D.HEROES.keys()], ["map", D.MAPS.keys()], ["difficulty", D.DIFFICULTIES.keys()], ["time", TIMES], ["boss", bosses()], ["towers", TOWERS]]:
 		if raw.get(part[0]) is String and part[1].has(raw[part[0]]):
 			p[part[0]] = raw[part[0]]
-	for part: Array in [["players", 1, 2], ["level", 1, 99], ["wagon", 0, wagon_max()], ["tower_lv", 1, D.TOWER_MAX_LV], ["stored", 0, RICH], ["wood", 0, RICH], ["stone", 0, RICH],
+	for part: Array in [["players", 1, 2], ["level", 1, 99], ["wagon", BY_TOWN, wagon_max()], ["tower_lv", 1, D.TOWER_MAX_LV], ["stored", 0, RICH], ["wood", 0, RICH], ["stone", 0, RICH],
 			["power", BOOST[0], BOOST[1]], ["haste", BOOST[0], BOOST[1]], ["speed", BOOST[0], BOOST[1]], ["hp", BOOST[0], BOOST[1]], ["wagon_hp", BOOST[0], BOOST[1]]]:
 		p[part[0]] = clampi(Meta.whole(raw.get(part[0]), p[part[0]]), part[1], part[2])
 	p.routed = raw.get("routed") is bool and raw.routed
 	p.endless = raw.get("endless") is bool and raw.endless and not p.routed  # 遠征路線有終點, 不接無盡
 	p.day = clampi(Meta.whole(raw.get("day"), 1), 1, last_day(p))
+	if p.routed and p.boss == NO_BOSS:  # 遠征的盡頭一定有頭目
+		p.boss = D.BOSS
+	if raw.get("built") is Array:
+		for t in raw.built:
+			if t is Array and t.size() == 3 and t[0] is int and t[0] >= 0 and D.TOWERS.has(t[1]) and t[2] is int:
+				p.built.append([t[0], t[1], clampi(t[2], 1, D.TOWER_MAX_LV)])
 	for part: Array in [["weapons", D.WEAPONS, EVOLVED_LV], ["passives", D.PASSIVES, D.PASSIVE_MAX_LV]]:
 		var had = raw.get(part[0])
 		if had is Dictionary:
@@ -90,7 +97,7 @@ static func usual(p: Dictionary) -> void:
 		p.weapons[w] = EVOLVED_LV
 	p.passives = deal(kinds, u[5], D.PASSIVE_MAX_LV)
 	p.level = u[0]
-	p.towers = MIXED if u[6] > 0 else KEEP
+	p.towers = MIXED if u[6] > 0 else NO_TOWER
 	p.tower_lv = maxi(u[6], 1)
 	p.stored = u[7]
 
@@ -132,6 +139,11 @@ static func change(s: Sim, was: Dictionary, now: Dictionary) -> void:
 		s.boss_run = now.boss != NO_BOSS or not s.route.is_empty()
 		if now.boss != NO_BOSS:
 			s.boss_kind = now.boss
+		if s.night and s.day == D.NIGHTS_TO_WIN and s.boss_run:  # 已經是最後一晚: 場上那隻直接換掉
+			s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return not Enemies.is_boss(e.kind))
+			Enemies.add(s, s.boss_kind, s.beast + Vector2(700, 0))
+		elif not s.boss_run:
+			s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return not Enemies.is_boss(e.kind))
 	s.stored = now.stored
 	shape(s, was, now)
 	if now.level != was.level:
@@ -163,6 +175,7 @@ static func read(s: Sim, last: Dictionary) -> Dictionary:
 	p.passives = s.passives.duplicate()
 	p.wagon = s.wagon_lv
 	p.towers = KEEP
+	p.built = s.towers.map(func(t: Sim.Tower) -> Array: return [t.slot, t.kind, t.lv])
 	p.parts = s.parts.duplicate()
 	p.stored = s.stored
 	p.wood = s.wood
@@ -257,7 +270,7 @@ static func taught(passives: Dictionary) -> Sim:
 
 
 static func wagon(s: Sim, was: Dictionary, now: Dictionary) -> void:
-	if now.wagon != s.wagon_lv and (now.wagon != was.wagon):
+	if now.wagon != BY_TOWN and now.wagon != s.wagon_lv:
 		var armor := s.beast_armor - D.WAGON_ARMOR * s.wagon_lv  # 車廂件、神龕加的留著
 		var more := s.slots - mini(D.WAGON_SLOTS[s.wagon_lv].size(), D.BASE_SLOTS + s.wagon_lv)  # 局內用木頭加的塔位也是
 		s.beast_max /= 1.0 + D.WAGON_HP * s.wagon_lv
@@ -272,16 +285,24 @@ static func wagon(s: Sim, was: Dictionary, now: Dictionary) -> void:
 	s.wood = mini(now.wood, s.cargo_cap)
 	s.stone = mini(now.stone, s.cargo_cap)
 	if now.towers == KEEP:
+		if s.towers.is_empty():  # 剛開的一局
+			for part: Array in now.built:
+				if part[0] < s.slots:
+					put_tower(s, part[0], part[1], part[2])
 		return
 	s.towers.clear()
 	if now.towers == NO_TOWER:
 		return
 	for i in s.slots:
-		var t := Sim.Tower.new()
-		t.kind = D.TOWERS.keys()[i % D.TOWERS.size()] if now.towers == MIXED else now.towers
-		t.slot = i
-		t.lv = now.tower_lv
-		s.towers.append(t)
+		put_tower(s, i, D.TOWERS.keys()[i % D.TOWERS.size()] if now.towers == MIXED else now.towers, now.tower_lv)
+
+
+static func put_tower(s: Sim, slot: int, kind: String, lv: int) -> void:
+	var t := Sim.Tower.new()
+	t.kind = kind
+	t.slot = slot
+	t.lv = lv
+	s.towers.append(t)
 
 
 # ---- 日期 ----
@@ -339,6 +360,9 @@ static func clear_foes(s: Sim) -> void:
 static func skip(s: Sim) -> void:
 	if s.state != "play":
 		return
+	s.shelf = []  # 天亮還沒選的: 車廂件不裝, 路隨便走一條 (不走的話日期和路線會對不上)
+	if not s.fork.is_empty():
+		s.go(s.rng.randi() % s.fork.size())
 	if s.night:
 		if s.boss() != null and s.day >= D.NIGHTS_TO_WIN:
 			clear_foes(s)
@@ -359,8 +383,8 @@ static func hold(s: Sim, on: Dictionary, delta: float) -> void:
 		for who in s.party():
 			s.swap(who)
 			s.guard = maxf(s.guard, 0.5)
-			if s.down <= 0.0:
-				s.hero_hp = s.hero_max
+			s.down = 0.0  # 倒著的時候打開: 馬上站起來
+			s.hero_hp = s.hero_max
 			s.swap(who)
 	if on.get("wagon", false):
 		s.beast_hp = s.beast_max
