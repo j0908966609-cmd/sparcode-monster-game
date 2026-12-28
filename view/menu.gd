@@ -1289,6 +1289,8 @@ func fill_gate_note() -> void:
 # 城門每一排底下的說明: 平常寫「現在選的那個」
 func rest_notes() -> void:
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
+	var line: float = notes["英雄"].get_line_height()
+	notes["英雄"].custom_minimum_size.y = 0.0 if g.players == 1 else line * 2.0 + 4.0  # 2 人時固定留兩行: 選取框移動時底下的東西不會上下跳
 	if g.players > 1:
 		var mate := Meta.mate_hero(g.progress)
 		notes["英雄"].text = "1P %s：%s\n2P %s：%s" % [g.progress.hero, D.HEROES[g.progress.hero].note, mate, D.HEROES[mate].note]
@@ -1473,6 +1475,8 @@ func hero_tiles(row: HBoxContainer, who: int, wide: float, refocus: bool) -> voi
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
 		var note: String = D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"]
+		if who == 1 and has and not Meta.has_hero(g.progress, h):
+			note += "\n2P 現在不用解鎖就能用；1P 換人，這位也會跟著換"
 		explain(b, "英雄", note if g.players == 1 else "%dP %s：%s" % [who + 1, h, note])
 		if refocus and chosen == h:
 			b.grab_focus()

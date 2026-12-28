@@ -941,6 +941,17 @@ func gate_pick_tests() -> void:
 	check(tile.call(1, "鬥士").button_pressed and tile.call(0, "獵人").button_pressed, "城門: 換成 2 人, 兩邊各一排, 2P 預設鬥士")
 	check(menu.notes["英雄"].text.contains("1P 獵人") and menu.notes["英雄"].text.contains("2P 鬥士"), "城門: 底下寫清楚誰是誰 (%s)" % menu.notes["英雄"].text)
 	check(tile.call(1, "工兵").disabled, "城門: 獸骨不夠的 2P 也不能選")
+	var row_at := (tile.call(0, "獵人") as Button).global_position.y
+	for h: String in D.HEROES:
+		for who in 2:
+			var b: Button = tile.call(who, h)
+			if b.disabled:
+				continue
+			b.grab_focus()
+			await frames(2)
+			check(b.global_position.y == row_at, "城門: 選取框移到 %dP %s, 畫面不會上下跳 (%s → %s)" % [who + 1, h, row_at, b.global_position.y])
+	tile.call(1, "鬥士").grab_focus()
+	check(menu.notes["英雄"].text.contains("不用解鎖"), "城門: 2P 免費用的那位有寫清楚")
 	tile.call(1, "術士").grab_focus()
 	await key(KEY_ENTER)
 	await frames(2)
