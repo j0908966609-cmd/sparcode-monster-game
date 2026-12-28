@@ -670,7 +670,7 @@ func _process(delta: float) -> void:
 		sim.mate_moves[p - 1] = v.limit_length(1.0)
 		if v.x != 0.0:
 			mate_face[p - 1] = v.x < 0.0
-	var solo := sim.party() == 1
+	var solo := sim.party() == 1 and (lab == null or lab.demo == null)  # 招式展示場: 方向鍵用來換武器, 走路用 WASD
 	var move := Vector2(
 		float(Input.is_physical_key_pressed(keys.右) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(keys.左) or solo and Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(keys.下) or solo and Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(keys.上) or solo and Input.is_key_pressed(KEY_UP)))
@@ -690,7 +690,7 @@ func _process(delta: float) -> void:
 		if lab != null:
 			lab.hold(step)
 		sim.step(step, move)
-		tips.on = settings.hints
+		tips.on = settings.hints and (lab == null or lab.demo == null)
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱、Esc 選單) 模擬不跑, 震動也要停下來

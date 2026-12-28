@@ -17,6 +17,7 @@ const Perf := preload("res://view/perf.gd")
 const Bot := preload("res://tests/bot.gd")
 const Deck := preload("res://logic/deck.gd")
 const Sandbox := preload("res://logic/sandbox.gd")
+const Showcase := preload("res://logic/showcase.gd")
 const Climb := preload("res://logic/climb.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
@@ -1866,6 +1867,7 @@ func _initialize() -> void:
 	check_cheat()
 	check_english()
 	sandbox_tests()
+	showcase_tests()
 	check_talk()
 	check_lore()
 	check_records()
@@ -5819,6 +5821,57 @@ func sandbox_tests() -> void:
 	s.reset(7, {}, false, 0, [], "工兵")
 	Sandbox.begin(s, Sandbox.blank())
 	check(s.weapons == {"十字弩": 1} and s.passives == {"築塔": 1}, "測試版: 沒指定招式就照英雄原本的")
+
+
+# 招式展示場 (logic/showcase.gd): 每把武器輪流打木樁
+func showcase_tests() -> void:
+	for night: bool in [false, true]:
+		var s := Sim.new()
+		s.reset(1, {"利爪": 5}, true)
+		var show := Showcase.new(s, Showcase.clean({"levels": [1, 5, 6], "secs": 5, "night": night}))
+		var count := show.posts.size()
+		var at := s.beast
+		check(count >= 12, "展示場: 木樁夠多 (%d 根)" % count)
+		var seen := {}
+		var lazy := []
+		for i in 5000:
+			var key := "%s%d" % [show.weapon(), show.lv]
+			if seen.size() == D.WEAPONS.size() * 3 and not key in seen.keys().slice(1):  # 看完一輪, 回到第一把
+				break
+			show.hold(0.05)
+			s.step(0.05, Vector2.ZERO)
+			seen[key] = maxf(seen.get(key, 0.0), show.damage())
+			s.clear_events()
+		for key: String in seen:
+			if seen[key] <= 0.0:
+				lazy.append(key)
+		check(seen.size() == D.WEAPONS.size() * 3 and lazy.is_empty(), "展示場: 每把武器 1 級、5 級、進化都輪到、都打得到木樁 (輪到 %d 種, 沒打到的 %s)" % [seen.size(), lazy])
+		check(show.weapon() == D.WEAPONS.keys()[0] and show.lv == 1, "展示場: 看完一輪從頭再來")
+		check(s.enemies.size() == count and s.kills == 0 and s.level == 1 and s.state == "play" and s.night == night and s.beast == at, "展示場: 木樁打不死、不升級、戰車不走、時間停住 (%s)" % ("夜晚" if night else "白天"))
+	# 停在一把、手動換、被打飛會站回來
+	var s := Sim.new()
+	s.reset(2)
+	var show := Showcase.new(s, Showcase.clean(null), "火環")
+	check(show.weapon() == "火環" and s.weapons == {"火環": 5}, "展示場: 可以從某一把開始")
+	show.paused = true
+	var far := 0.0
+	for i in 200:
+		show.hold(0.05)
+		s.step(0.05, Vector2.ZERO)
+		for e: Sim.Enemy in show.posts:
+			far = maxf(far, e.pos.distance_to(show.posts[e]))
+	check(show.weapon() == "火環" and far > 5.0, "展示場: 停住就一直是這一把, 木樁會被打飛 (%.0f)" % far)
+	s.weapons = {}
+	for i in 40:
+		show.hold(0.05)
+		s.step(0.05, Vector2.ZERO)
+	check(show.posts.keys().all(func(e: Sim.Enemy) -> bool: return e.pos == show.posts[e]), "展示場: 打飛的木樁自己站回原位")
+	show.turn(-1)
+	check(show.weapon() == "落雷" and show.t == 0.0, "展示場: 換上一把")
+	show.wear(0, 99)
+	show.turn(-1)
+	check(show.weapon() == D.WEAPONS.keys()[-1] and s.zones.is_empty(), "展示場: 第一把往前是最後一把")
+	check(Showcase.clean({"levels": [6, "x", 1, 40], "secs": 7, "night": 3}) == {"levels": [1, 6], "secs": 5, "night": false} and Showcase.clean({"levels": []}) == Showcase.clean(null), "展示場: 壞掉的設定用預設")
 
 
 func check_english() -> void:

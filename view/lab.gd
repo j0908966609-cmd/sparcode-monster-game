@@ -10,9 +10,12 @@ const Sandbox := preload("res://logic/sandbox.gd")
 const Meta := preload("res://logic/meta.gd")
 const Camp := preload("res://view/camp.gd")
 const Enemies := preload("res://logic/enemies.gd")
+const Showcase := preload("res://logic/showcase.gd")
+const Plate := preload("res://view/showplate.gd")
+const Units := preload("res://view/units.gd")
 
 const FILE := "user://lab.cfg"
-const TABS := ["進度", "招式", "數值", "場上", "王城"]
+const TABS := ["進度", "招式", "數值", "場上", "王城", "展示"]
 const SLOTS := 3
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0]
 const PERCENTS := [25, 50, 75, 100, 125, 150, 200, 300, 500, 1000]
@@ -44,6 +47,9 @@ var held_at := 0
 const ASK := 1500  # 打到一半按 B, 幾毫秒內再按一次才重開
 var ask_at := -ASK
 var focus_was: Control
+var demo: Showcase  # 正在招式展示場; 平常是 null
+var demo_set := Showcase.clean(null)  # 展示場的設定: 看哪幾級、每把幾秒、白天還是夜晚
+var plate := Plate.new()
 
 
 func _init(game: Node) -> void:
@@ -90,9 +96,12 @@ func _ready() -> void:
 	tag.add_theme_stylebox_override("normal", Kit.box(Color(0.05, 0.04, 0.08, 0.72), Color(UI.BRONZE, 0.7), 6.0))
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tag)
+	plate.visible = false
+	add_child(plate)
 
 
 func _exit_tree() -> void:
+	end_show()
 	Engine.time_scale = 1.0
 
 
@@ -101,18 +110,27 @@ func opened() -> bool:
 
 
 func _process(_delta: float) -> void:
+	if demo != null and not g.started:  # 從暫停頁放棄、回王城了
+		end_show()
+	plate.visible = demo != null and not opened() and not g.main_menu.visible
+	if plate.visible:
+		plate.update(root.size)
 	tag.visible = not opened() and Camp.stage == "" and (g.started or not g.main_menu.visible)
 	var more := PackedStringArray()
 	for part: Array in [["hero", "英雄不會受傷"], ["wagon", "戰車不會壞"], ["clock", "時間停住"], ["quiet", "不出怪"]]:
 		if on[part[0]]:
 			more.append(part[1])
+	if demo != null:
+		more.clear()
 	if speed != 1.0:
 		more.append("速度 ×%s" % String.num(speed))
 	tag.text = "測試版\nT 面板\nN 下一個時段\nG 不會死\nF 速度\n%s" % ("再按一次 B 重開" if asked() else "B 重開") if g.started else "測試版　T 測試面板　B 照上次的設定開局"
+	if demo != null:
+		tag.text = "招式展示場\n← → 換武器\n↑ ↓ 換等級\n空白鍵 %s\nN 換%s\nF 速度\nT 設定\nEsc 離開" % ["繼續輪流" if demo.paused else "停在這把", "白天" if demo.night else "夜晚"]
 	if not more.is_empty():
 		tag.text += "\n\n" + "\n".join(more) if g.started else "　（" + "、".join(more) + "）"
 	tag.reset_size()
-	tag.position = TAG_AT if g.started else Vector2(14, root.size.y - 78.0)
+	tag.position = Vector2(14, 14) if demo != null else TAG_AT if g.started else Vector2(14, root.size.y - 78.0)
 	if is_instance_valid(held) and held.is_pressed() and Time.get_ticks_msec() > held_at:
 		held_at = Time.get_ticks_msec() + 70
 		held.pressed.emit()
@@ -136,6 +154,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			show_panel()
 	elif opened():
 		return
+	elif demo != null and not g.main_menu.visible and demo_key(code):
+		pass
 	elif code == KEY_F and (g.started or not g.main_menu.visible):
 		set_speed(SPEEDS[(SPEEDS.find(speed) + 1) % SPEEDS.size()])
 	elif code == KEY_B:
@@ -190,15 +210,68 @@ func shut() -> void:
 
 
 func running() -> bool:
-	return g.started and g.sim.state == "play"
+	return g.started and g.sim.state == "play" and demo == null
 
 
 func hold(delta: float) -> void:
+	if demo != null:
+		demo.hold(delta)
+		if demo.changed:
+			demo.changed = false
+			g.clear_fx()
+		return
 	Sandbox.hold(g.sim, on, delta)
 
 
 func fresh_run() -> void:  # 每開新的一局 (game.gd start_run) 叫一次: 倍率從頭算
 	last = Sandbox.blank()
+	end_show()
+
+
+# ---- 招式展示場 ----
+
+# 從 from 這把開始輪流。英雄、地圖照王城現在選的; 只有一個人
+func begin_show(from := "") -> void:
+	save_file()
+	shut()
+	var many: int = g.players
+	var routed: bool = g.route_on
+	g.players = 1
+	g.route_on = false
+	g.start_run()
+	g.players = many
+	g.route_on = routed
+	g.sim.clear_events()
+	demo = Showcase.new(g.sim, demo_set, from)
+	Units.posts = demo.posts
+	plate.show = demo
+	settle()
+
+
+func end_show() -> void:
+	demo = null
+	Units.posts = {}
+	plate.show = null
+	plate.visible = false
+
+
+func demo_key(code: int) -> bool:  # 展示場裡的按鍵; 不是這裡的鍵回傳 false
+	match code:
+		KEY_LEFT: demo.turn(-1)
+		KEY_RIGHT: demo.turn(1)
+		KEY_UP: demo.wear(demo.which, demo.lv + 1)
+		KEY_DOWN: demo.wear(demo.which, demo.lv - 1)
+		KEY_SPACE: demo.paused = not demo.paused
+		KEY_N:
+			demo.night = not demo.night
+			demo_set.night = demo.night
+			g.was_night = demo.night  # 不要播天黑、天亮的音效
+		KEY_G: pass
+		KEY_ESCAPE:
+			end_show()
+			g.enter_town()
+		_: return false
+	return true
 
 
 # 照 p 開新的一局。英雄、地圖這些寫進測試版自己的存檔, 再照平常出城, 最後擺成想要的樣子
@@ -262,6 +335,7 @@ func load_file() -> void:
 	var cfg := ConfigFile.new()
 	var ok := cfg.load(file) == OK
 	start = Sandbox.clean(cfg.get_value("lab", "start")) if ok and cfg.has_section_key("lab", "start") else {}
+	demo_set = Showcase.clean(cfg.get_value("lab", "show") if ok and cfg.has_section_key("lab", "show") else null)
 	slots = []
 	for i in SLOTS:
 		slots.append(Sandbox.clean(cfg.get_value("lab", "slot%d" % i)) if ok and cfg.has_section_key("lab", "slot%d" % i) else {})
@@ -269,6 +343,7 @@ func load_file() -> void:
 
 func save_file() -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("lab", "show", demo_set)
 	if not start.is_empty():
 		cfg.set_value("lab", "start", start)
 	for i in SLOTS:
@@ -465,10 +540,12 @@ func show_tab(i: int) -> void:
 	var state := Kit.text("", UI.SMALL, UI.DIM)
 	state.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tabs.add_child(state)
-	state.text = "這一局：第 %d 天・%s・Lv%d" % [was.day, was.time, was.level] if running() else "還沒開局"
-	[tab_progress, tab_arms, tab_numbers, tab_field, tab_town][i].call()
+	state.text = "這一局：第 %d 天・%s・Lv%d" % [was.day, was.time, was.level] if running() else "正在展示招式" if demo != null else "還沒開局"
+	[tab_progress, tab_arms, tab_numbers, tab_field, tab_town, tab_show][i].call()
 	if i == 4:  # 王城那頁按了就存, 不用再套用
 		pass
+	elif i == 5:
+		UI.primary(press(foot, "從頭開始展示", begin_show, 300, UI.TEXT))
 	elif running():
 		if i < 3:
 			UI.primary(press(foot, "套用到這一局", apply, 260, UI.TEXT))
@@ -737,6 +814,36 @@ func tab_town() -> void:
 			pr[part[1]] = part[2].duplicate() if o == "全開" else []
 			keep_town(pr))
 	note(right, "只改測試版自己的存檔，不會動到正常遊玩的進度。酒館強化、威脅等級下一局才有效。")
+
+
+func tab_show() -> void:
+	note(body, "英雄站著不動，每把武器自動輪流打木樁。不用開局、不會升級，也不會被打。")
+	var r := row(body, "看哪幾級")
+	for n: int in Showcase.LEVELS:
+		var b := press(r, Plate.level_name(n), func() -> void:
+			var list: Array = demo_set.levels.duplicate()
+			if list.has(n):
+				list.erase(n)
+			else:
+				list.append(n)
+			demo_set = Showcase.clean({"levels": list, "secs": demo_set.secs, "night": demo_set.night})
+			refresh())
+		b.toggle_mode = true
+		live.append(func() -> void: b.set_pressed_no_signal(demo_set.levels.has(n)))
+	pick(body, "每一級看幾秒", Showcase.SECONDS, func() -> int: return demo_set.secs, func(v: int) -> void: demo_set.secs = v)
+	pick(body, "時間", ["白天", "夜晚"], func() -> String: return "夜晚" if demo_set.night else "白天", func(o: String) -> void: demo_set.night = o == "夜晚")
+	var total := Kit.text("", UI.SMALL, UI.DIM)
+	body.add_child(total)
+	live.append(func() -> void:
+		var all: int = D.WEAPONS.size() * demo_set.levels.size() * demo_set.secs
+		total.text = "全部看一輪約 %d 分 %d 秒" % [all / 60, all % 60])
+	body.add_child(Kit.section("或者按一把，從它開始"))
+	var grid := Kit.grid(5, 8)
+	body.add_child(grid)
+	for w: String in D.WEAPONS:
+		var b := press(grid, w, begin_show.bind(w), 224, UI.TEXT)
+		b.tooltip_text = D.WEAPONS[w]
+	note(body, "傷害照王城沒有強化、身上沒有被動算，方便互相比較。英雄外觀照城門選的。")
 
 
 func town_dial(parent: Control, label: String, group: String, key: String, steps: Array) -> void:
