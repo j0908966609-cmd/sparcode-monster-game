@@ -94,7 +94,7 @@ func reset() -> void:
 
 # 正在進去, 選單還看不清楚
 func coming() -> bool:
-	return visible and not leaving and t < READY and want() == id
+	return visible and t < READY and want() == id
 
 
 func _input(event: InputEvent) -> void:
@@ -116,9 +116,10 @@ func step(delta: float) -> void:
 	if to != "" and pic(to) == null:
 		to = ""
 	if to == "" and id == "":
+		town.upgrade_panel.modulate.a = 1.0  # 沒有室內圖 (關掉素材圖): 面板直接出現, 不要留著上次走出來時的透明
 		return
 	var calm: bool = town._calm()
-	if to != "" and (to != id or leaving):  # 走進新的一間 (上一間還在燒就不管它了)
+	if to != "" and to != id:  # 走進新的一間 (上一間還在燒就不管它了)
 		id = to
 		t = 0.0
 		clock = 0.0
@@ -135,8 +136,10 @@ func step(delta: float) -> void:
 		if not calm:
 			town.g.play("burn")
 	var goal := 1.0 if to != "" else 0.0
-	var pace := (ENTER if goal > 0.0 else LEAVE) / (RUSH if rush or (goal == 0.0 and not leaving) else 1.0)  # 還沒進去就反悔: 快快退回來
+	var pace := (ENTER if goal > 0.0 else LEAVE) / (RUSH if rush or (goal == 0.0) != leaving else 1.0)  # 燒到一半反悔: 快快退回去
 	t = goal if calm else move_toward(t, goal, minf(delta, 1.0 / 30.0) / pace)
+	if t == 1.0 and to != "":  # 走出來一半又回去: 室內補滿了
+		leaving = false
 	visible = t > 0.0
 	if not visible:
 		id = ""

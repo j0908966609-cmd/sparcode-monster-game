@@ -187,11 +187,15 @@ static func build_gives(progress: Dictionary, id: String, lv: int) -> Array:
 			var each := D.WORKER_YIELD * lv
 			return [["每位%s每局帶回" % job, str(each)], ["%d 位%s合計" % [int(progress.get("jobs", {}).get(job, 0)), job], str(each * int(progress.get("jobs", {}).get(job, 0)))]]
 		"城牆":
-			return [["出征時戰車血量", "+%d%%" % roundi(D.WALL_HP * lv * 100)]]
+			return [["出征時戰車血量", percent("+", D.WALL_HP * lv)]]
 		"戰車工坊":
-			return [["戰車等級", "Lv%d" % (lv + 1)], ["戰車血量", "+%d%%" % roundi(D.WAGON_HP * lv * 100)], ["受到的傷害", "-%d%%" % roundi(D.WAGON_ARMOR * lv * 100)],
+			return [["戰車等級", "Lv%d" % (lv + 1)], ["戰車血量", percent("+", D.WAGON_HP * lv)], ["受到的傷害", percent("-", D.WAGON_ARMOR * lv)],
 				["馬車裝木頭、石頭", str(D.CARGO_CAP + D.CARGO_CAP_STEP * lv)], ["塔位", str(mini(D.WAGON_SLOTS[clampi(lv, 0, D.WAGON_SLOTS.size() - 1)].size(), D.BASE_SLOTS + lv))]]
 	return []
+
+
+static func percent(sign: String, part: float) -> String:
+	return "%s%d%%" % ["" if part == 0.0 else sign, roundi(part * 100)]
 
 
 # 蓋或升級一棟王城建築; 木頭、石頭不夠或滿級回傳 false

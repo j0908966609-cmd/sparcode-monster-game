@@ -2127,7 +2127,7 @@ func npc_tests() -> void:
 		built_wagon.reset(1)
 		var bare := built_wagon.beast_max
 		Meta.wagon(built_wagon, lv)
-		check(Meta.build_gives({}, "戰車工坊", lv).map(func(row: Array) -> String: return row[1]) == ["Lv%d" % (built_wagon.wagon_lv + 1), "+%d%%" % roundi((built_wagon.beast_max / bare - 1.0) * 100), "-%d%%" % roundi(built_wagon.beast_armor * 100), str(built_wagon.cargo_cap), str(built_wagon.slots)], "戰車工坊 Lv%d: 面板寫的和實際套用的一樣" % lv)
+		check(Meta.build_gives({}, "戰車工坊", lv).map(func(row: Array) -> String: return row[1]) == ["Lv%d" % (built_wagon.wagon_lv + 1), Meta.percent("+", snappedf(built_wagon.beast_max / bare - 1.0, 0.01)), Meta.percent("-", built_wagon.beast_armor), str(built_wagon.cargo_cap), str(built_wagon.slots)], "戰車工坊 Lv%d: 面板寫的和實際套用的一樣" % lv)
 	for job: Array in [["伐木場", "伐木工", 0], ["採石場", "採石工", 1]]:
 		var made := {"build": {job[0]: 2}, "jobs": {job[1]: 3}}
 		check(Meta.build_gives(made, job[0], 2)[1] == ["3 位%s合計" % job[1], str(Meta.haul(made, 0, 0)[job[2]])], "%s: 面板寫的合計和真的帶回的一樣" % job[0])

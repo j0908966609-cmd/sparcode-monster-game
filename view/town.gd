@@ -69,6 +69,8 @@ var selection_label := Label.new()
 var notice := Label.new()
 var upgrade_panel := PanelContainer.new()
 var panel_title := Label.new()
+const HINT := "← →／A D／搖桿：選建築\nW／E／Enter／A：確定　Esc：選單"
+const HINT_IN := "E／Enter／A：建造、升級\nEsc／B：返回"  # 開著升級面板時
 const PANEL_WIDE := 508.0
 var panel_view := Control.new()  # 這棟在王城裡的樣子 (照現在的等級)
 var panel_level := HBoxContainer.new()  # 等級刻度
@@ -149,7 +151,7 @@ func _ready() -> void:
 		var one := Kit.amount(id, 0, UI.TEXT)
 		purse.add_child(one)
 		wallet[id] = one.get_child(1)
-	_label(nav_hint, "← →／A D／搖桿：選建築\nW／E／Enter／A：確定　Esc：選單", UI.SMALL, UI.DIM, bar)
+	_label(nav_hint, HINT, UI.SMALL, UI.DIM, bar)
 	_button(depart_button, "出征", func() -> void: activate_id("城門"), bar)
 	UI.primary(depart_button)
 	_label(selection_label, "", UI.TEXT, UI.BRIGHT)
@@ -477,7 +479,7 @@ func select(id: String) -> void:
 
 
 func navigate(direction: int) -> void:
-	if _nav.is_empty():
+	if _nav.is_empty() or panel_id != "":  # 在屋子裡: 左右鍵不會走到別棟
 		return
 	var from := shown()
 	if from == "":  # 還沒選: 第一下先亮上次去的那棟
@@ -748,6 +750,7 @@ func _process(delta: float) -> void:
 		g.save_progress()
 	date.text = "%s季　第 %d 天　%s" % [Calendar.SEASONS[Calendar.season(clock())], Calendar.day(clock()), Calendar.part(clock())]
 	room.step(delta)
+	nav_hint.text = HINT if panel_id == "" else HINT_IN
 	bar.visible = not _menu_visible()  # 開著選單時收起來, 不要從選單後面透出來
 	for part: Control in [title, lore, date, crown, crown_note]:  # 這幾個在屋子裡也不要: 進去時先淡掉, 走出來再浮出來
 		part.modulate.a = smoothstep(0.35, 0.0, room.t)

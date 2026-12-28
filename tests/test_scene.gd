@@ -838,6 +838,7 @@ func hub_hit_point(id: String) -> Vector2:
 
 
 func hub_select_with_keys(id: String) -> void:
+	g.town.close_panel()  # 開著升級面板時左右鍵不換建築: 先走出來
 	for i in D.TOWN_HUB_LAYOUT.size() + 1:  # 沒有預設選取: 第一下只是亮起上次那棟
 		if g.town.near() == id:
 			return
@@ -978,6 +979,28 @@ func room_tests() -> void:
 	await key(KEY_ESCAPE)
 	check(town.panel_id == "", "還在燒的時候按 Esc: 直接退回王城")
 	await outdoors()
+	# 走出來燒到一半又走進同一間: 接著補回去, 不會跳回完整的王城
+	town.activate_id("伐木場")
+	await indoors()
+	await wait_for(func() -> bool: return room.t == 1.0)
+	town.close_panel()
+	await wait_for(func() -> bool: return room.t < 0.8)
+	var half: float = room.t
+	town.activate_id("伐木場")
+	await frames(1)
+	check(half > 0.0 and room.t >= half, "走出來一半又進去: 從那裡接著燒回去 (%.2f → %.2f)" % [half, room.t])
+	await key(KEY_RIGHT)
+	check(town.panel_id == "伐木場", "升級面板開著時按左右鍵不會走出屋子")
+	town.close_panel()
+	await outdoors()
+	# 關掉素材圖 (沒有室內): 面板照樣看得到
+	g.settings.sprites = false
+	town.activate_id("伐木場")
+	await frames(2)
+	check(town.upgrade_panel.visible and town.upgrade_panel.modulate.a == 1.0, "關掉素材圖: 升級面板看得到 (透明度 %.2f)" % town.upgrade_panel.modulate.a)
+	town.close_panel()
+	g.settings.sprites = true
+	await frames(2)
 	g.settings.calm = true
 	town.activate_id("酒館")
 	await frames(2)
