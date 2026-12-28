@@ -16,6 +16,7 @@ const SaveDir := preload("res://logic/save_dir.gd")
 const Perf := preload("res://view/perf.gd")
 const Bot := preload("res://tests/bot.gd")
 const Deck := preload("res://logic/deck.gd")
+const Sandbox := preload("res://logic/sandbox.gd")
 const Climb := preload("res://logic/climb.gd")
 const Enemies := preload("res://logic/enemies.gd")
 
@@ -1864,6 +1865,7 @@ func _initialize() -> void:
 	check_town_life()
 	check_cheat()
 	check_english()
+	sandbox_tests()
 	check_talk()
 	check_lore()
 	check_records()
@@ -5691,6 +5693,99 @@ func crown_tests() -> void:
 	var shown := [Units.acting(king, 0.3, true), Units.acting(king, 0.9, true), Units.acting(king, 0.0, true)]
 	king.cd = 1.5
 	check(shown == [0, 1, 2] and Units.acting(king, 0.0, true) == -1, "頭目動作: 蓄力、出手、走路各畫對的格子 (%s)" % [shown])
+
+
+# 測試版 (logic/sandbox.gd): 直接擺成想看的樣子
+func sandbox_tests() -> void:
+	# 每一天的每個時段都到得了, 接著能照常玩下去
+	for routed: bool in [false, true]:
+		for day in range(1, D.NIGHTS_TO_WIN + 1):
+			for time: String in Sandbox.TIMES:
+				var s := Sim.new()
+				s.reset(day)
+				if routed:
+					s.begin_route(D.MAPS.keys())
+				s.add_mates(1)
+				var p := Sandbox.blank()
+				p.day = day
+				p.time = time
+				p.boss = "酸霧女王"
+				Sandbox.usual(p)
+				Sandbox.begin(s, p)
+				var where := "測試版跳到第 %d 天%s%s" % [day, time, "（遠征）" if routed else ""]
+				var got := Sandbox.read(s, p)
+				check(got.day == day and got.time == (time if day > 1 or time != "天亮" else "白天"), "%s: 日期和時段對 (第 %d 天 %s)" % [where, got.day, got.time])
+				check(got.weapons == p.weapons and got.passives == p.passives and got.level == p.level, "%s: 招式、被動、等級都照設定" % where)
+				check(s.mates[0].weapons.size() == p.weapons.size() and s.mates[0].passives == p.passives, "%s: 2P 也一樣" % where)
+				check((s.boss() != null) == (day == D.NIGHTS_TO_WIN and time == "夜晚"), "%s: 最後一晚才有頭目" % where)
+				if routed:
+					check(s.trail.size() == s.route[s.node].layer + 1 and s.trail[-1] == s.node, "%s: 走過的站連得起來 %s" % [where, s.trail])
+					check(s.route[s.node].layer == day - (2 if time == "天亮" and day > 1 else 1), "%s: 在路線的第幾站對" % where)
+					check(s.fork.is_empty() == (time != "天亮" or day == 1), "%s: 天亮才要選路" % where)
+					if not s.fork.is_empty():
+						s.go(0)
+				for i in 40:
+					s.step(0.05, Vector2.RIGHT)
+				check(s.state == "play", "%s: 開始後兩秒還在玩" % where)
+	# 讀回來再原樣套用: 什麼都不變
+	var s := Sim.new()
+	s.reset(3, {"堅韌": 2, "利爪": 1})
+	Levelup.add_passive(s, "守護")
+	Levelup.add_passive(s, "腳程")
+	s.beast_hp = 300.0
+	s.hero_hp = 50.0
+	var keep := ["power", "haste", "hero_speed", "hero_max", "hero_hp", "beast_max", "beast_hp", "beast_armor", "slots", "magnet", "armor", "level", "xp", "day", "clock"]
+	var before := keep.map(func(k: String) -> Variant: return s.get(k))
+	var now := Sandbox.read(s, Sandbox.blank())
+	Sandbox.change(s, now, now.duplicate(true))
+	check(keep.all(func(k: String) -> bool: return absf(s.get(k) - before[keep.find(k)]) < 0.001), "測試版: 沒改東西就套用, 什麼都不變")
+	# 改了再改回來: 回到原本的數值
+	var more := now.duplicate(true)
+	more.merge({"power": 300, "haste": 200, "speed": 150, "hp": 200, "wagon": 3, "wagon_hp": 500, "parts": ["鐵皮外殼"], "towers": "雷塔", "tower_lv": 3}, true)
+	more.passives = {"力量": 5, "護甲": 2}
+	Sandbox.change(s, now, more)
+	check(is_equal_approx(s.power, (1.0 + 0.16 + 0.75) * 3.0), "測試版: 傷害 = (強化 + 被動) × 倍率 (%.2f)" % s.power)
+	check(s.wagon_lv == 3 and s.towers.size() == s.slots and s.towers.all(func(t: Sim.Tower) -> bool: return t.kind == "雷塔" and t.lv == 3), "測試版: 戰車等級和塔照設定")
+	check(is_equal_approx(s.beast_armor, D.WAGON_ARMOR * 3 + D.PART_PLATE) and s.passives == more.passives, "測試版: 車廂件和被動照設定")
+	var back := now.duplicate(true)
+	Sandbox.change(s, more, back)
+	var off := keep.slice(0, 6).filter(func(k: String) -> bool: return k != "hero_hp" and absf(s.get(k) - before[keep.find(k)]) > 0.01)
+	check(off.is_empty() and s.towers.size() <= s.slots and is_equal_approx(s.beast_armor, 0.0), "測試版: 改回來就回到原本的數值 (不對的: %s)" % [off])
+	# 開關
+	Sandbox.jump(s, 4, "夜晚")
+	var clock := s.clock
+	for i in 200:
+		Sandbox.hold(s, {"hero": true, "wagon": true, "clock": true, "quiet": true}, 0.05)
+		s.step(0.05, Vector2.ZERO)
+	check(s.enemies.is_empty() and absf(s.clock - clock) < 0.01, "測試版: 不出怪、時間停住 (%d 隻, %.2f 秒)" % [s.enemies.size(), clock - s.clock])
+	Sandbox.summon(s, "重甲", 50, true)
+	check(s.enemies.size() == 50 and s.enemies.all(func(e: Sim.Enemy) -> bool: return e.elite), "測試版: 叫出 50 隻精英")
+	s.weapons = {}
+	s.towers.clear()
+	for i in 400:
+		Sandbox.hold(s, {"hero": true, "wagon": true, "quiet": true}, 0.05)
+		s.step(0.05, Vector2.ZERO)
+	check(s.state == "play" and s.down <= 0.0 and s.hero_hp == s.hero_max, "測試版: 不會死的時候站著被 50 隻精英打 20 秒都沒事")
+	# 一直跳時段會走到過關, 有頭目也一樣
+	s = Sim.new()
+	s.reset(5, {}, true)
+	for i in 40:
+		Sandbox.skip(s)
+	check(s.state == "won", "測試版: 一直跳時段會走到過關 (第 %d 天 %s)" % [s.day, s.state])
+	# 合體、壞掉的設定
+	var p := Sandbox.blank()
+	for w: String in D.WEAPONS:
+		p.weapons[w] = Sandbox.EVOLVED_LV
+	Sandbox.fuse_all(p)
+	s.reset(6)
+	Sandbox.begin(s, p)
+	check(s.weapons.size() == D.WEAPONS.size() and s.evolved.size() == D.WEAPONS.size() and s.fused.size() == D.WEAPONS.size() / 2, "測試版: 全部進化再兩兩合體")
+	check(Sandbox.clean(p) == p, "測試版: 好的設定存檔再讀一樣")
+	check(Sandbox.clean({"hero": 3, "map": "沒有這張", "day": 99, "weapons": {"飛刀": 99, "沒有": 1}, "passives": [], "power": -5, "fused": {"飛刀": "落雷"}, "parts": "x", "players": 9}) == Sandbox.clean({"day": 5, "weapons": {"飛刀": 6}, "power": 25, "players": 2}), "測試版: 壞掉的設定拉回能用的")
+	check(Sandbox.clean(null) == Sandbox.blank(), "測試版: 讀不到設定就用預設")
+	s.reset(7, {}, false, 0, [], "工兵")
+	Sandbox.begin(s, Sandbox.blank())
+	check(s.weapons == {"十字弩": 1} and s.passives == {"築塔": 1}, "測試版: 沒指定招式就照英雄原本的")
 
 
 func check_english() -> void:

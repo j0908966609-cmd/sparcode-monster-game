@@ -16,6 +16,7 @@ const Cinema := preload("res://view/cinema.gd")
 const Camp := preload("res://view/camp.gd")
 const CampScene := preload("res://view/camp_scene.gd")
 const Burn := preload("res://view/burn.gd")
+const Lab := preload("res://view/lab.gd")
 const Ending := preload("res://view/ending.gd")
 const Opening := preload("res://view/opening.gd")
 const Meta := preload("res://logic/meta.gd")
@@ -42,6 +43,8 @@ const SPEAKER_DB := -8.0  # 每個音效喇叭的音量; 個別聲音再加 sfx.
 
 var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
 const CHEAT_SAVE := "user://meta_cheat.cfg"  # 破解版自己的存檔 (12/15 測畫面用): 和正常遊玩的分開
+const LAB_SAVE := "user://meta_lab.cfg"  # 測試版自己的存檔
+var lab: Lab  # 測試版 (雙擊「測試版」, godot --path . -- lab) 的測試面板 (view/lab.gd); 平常是 null
 var cheat := false  # 雙擊「破解版」(godot --path . -- cheat) 開的: 養成的資源用不完 (Meta.cheat)
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
 
@@ -130,6 +133,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("route"):  # 雙擊「測遠征」: 存檔也和正常遊玩的分開
 		route_test = true
 		save_path = CHEAT_SAVE
+	if OS.get_cmdline_user_args().has("lab"):
+		save_path = LAB_SAVE
 	add_child(camera)
 	Input.joy_connection_changed.connect(pads_changed)  # D-019 提議中: 插拔手把時更新城鎮和城門的手把分配
 	var back := CanvasLayer.new()
@@ -193,6 +198,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
 		perf = Perf.new(self)
 		add_child(perf)
+	if OS.get_cmdline_user_args().has("lab"):
+		lab = Lab.new(self)
+		add_child(lab)
 	enter_town.call_deferred()  # 一打開就在城鎮
 
 
@@ -241,6 +249,8 @@ func start_run() -> void:
 	started = true
 	main_menu.visible = false
 	town.visible = false
+	if lab != null:
+		lab.fresh_run()
 
 
 func assign_job(job: String, change: int) -> void:  # D-020 提議中: 收容所派工
@@ -640,6 +650,8 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 
 
 func _process(delta: float) -> void:
+	if lab != null and lab.opened():  # 測試面板開著: 遊戲整個停住, 也不要在後面跳出升級、開箱
+		return
 	var pads := Input.get_connected_joypads()
 	var seated := pad_seats() if sim.party() > 1 else {}
 	for p in range(1, sim.party()):  # D-019 提議中: 2P 用方向鍵, 手把先給沒有鍵盤的 3P、4P (見 pad_owners)
@@ -675,6 +687,8 @@ func _process(delta: float) -> void:
 		if hitstop > 0.0:
 			hitstop -= delta
 			step *= HITSTOP_SPEED
+		if lab != null:
+			lab.hold(step)
 		sim.step(step, move)
 		tips.on = settings.hints
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
