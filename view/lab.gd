@@ -284,8 +284,10 @@ func begin(p: Dictionary) -> void:
 	pr.map = start.map
 	pr.difficulty = start.difficulty
 	pr.endless = start.endless
-	if D.HEROES[start.hero].cost > 0 and not pr.heroes.has(start.hero):
-		pr.heroes.append(start.hero)
+	pr.mate = start.mate
+	for h: String in [start.hero, start.mate]:
+		if h != "" and not Meta.has_hero(pr, h):
+			pr.heroes.append(h)
 	g.players = start.players
 	g.route_on = start.routed
 	shut()
@@ -573,10 +575,11 @@ func tab_progress() -> void:
 		refresh())
 	note(left, "只改天數的話，身上還是原來的東西，後面幾天會打不過。按上面這顆，等級、招式、被動、塔會照機器人玩到那天的平均配好。")
 	left.add_child(Kit.section("重開一局才會換的" + ("（按「套用」不會變）" if running() else "")))
-	choose(left, "英雄", "hero", D.HEROES.keys())
+	choose(left, "人數", "players", [1, 2])
+	choose(left, "1P 英雄", "hero", D.HEROES.keys())
+	pick(left, "2P 英雄", D.HEROES.keys(), func() -> String: return "" if plan.players == 1 else plan.mate if plan.mate != "" else Meta.next_hero(plan.hero), func(o: String) -> void: plan.mate = o, func(_o: String) -> bool: return plan.players > 1)
 	choose(left, "地圖", "map", D.MAPS.keys())
 	choose(left, "難度", "difficulty", D.DIFFICULTIES.keys())
-	choose(left, "人數", "players", [1, 2])
 	flag(left, "遠征路線", func() -> bool: return plan.routed, func(v: bool) -> void:
 		plan.routed = v
 		if v and plan.boss == Sandbox.NO_BOSS:
@@ -612,7 +615,7 @@ func tab_progress() -> void:
 
 # 一份設定用一行寫完
 static func brief(p: Dictionary) -> String:
-	return "%s・第 %d 天%s・Lv%d・%d 把招式" % [p.hero, p.day, p.time, p.level, maxi(p.weapons.size(), 1)]
+	return "%s・第 %d 天%s・Lv%d・%d 把招式" % [p.hero if p.players == 1 else "%s＋%s" % [p.hero, p.mate if p.mate != "" else Meta.next_hero(p.hero)], p.day, p.time, p.level, maxi(p.weapons.size(), 1)]
 
 
 func ready_day(day: int, time: String, routed: bool) -> void:  # 英雄、地圖、難度、人數照面板上選的

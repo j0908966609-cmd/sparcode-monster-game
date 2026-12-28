@@ -1289,6 +1289,9 @@ func fill_gate_note() -> void:
 # 城門每一排底下的說明: 平常寫「現在選的那個」
 func rest_notes() -> void:
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
+	if g.players > 1:
+		var mate := Meta.mate_hero(g.progress)
+		notes["英雄"].text = "1P %s：%s\n2P %s：%s" % [g.progress.hero, D.HEROES[g.progress.hero].note, mate, D.HEROES[mate].note]
 	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
 	var record := Meta.map_line(g.progress, g.progress.map)
 	notes["地圖"].text = ROUTE_NOTE if g.route_on else D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
@@ -1420,31 +1423,58 @@ func empty(row: HBoxContainer) -> bool:
 	return mine
 
 
-# 城門的選英雄：選中的亮起來，沒解鎖的顯示價格
+# 城門的選英雄：選中的亮起來，沒解鎖的顯示價格。2 人玩時左半排是 1P 的、右半排是 2P 的, 各選各的
 func fill_heroes() -> void:
+	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var mine: int = held.get_meta("who", 0) if held != null else 0
 	var refocus := empty(hero_row)
-	for h in D.HEROES:
-		var has := Meta.has_hero(g.progress, h)
-		var b := option(hero_row, h, g.progress.hero == h, 200, func() -> void:
-			g.choose_hero(h)
+	(hero_row.get_parent().get_child(0) as Control).visible = g.players == 1  # 2 人時兩半各有自己的標題
+	hero_row.add_theme_constant_override("separation", Kit.GAP if g.players == 1 else 32)
+	if g.players == 1:
+		hero_tiles(hero_row, 0, 270.0, refocus)
+		return
+	for who in 2:
+		var half := Kit.vbox(4)
+		hero_row.add_child(half)
+		half.add_child(Kit.text("%dP 選英雄" % (who + 1), UI.SMALL, g.Draw.PLAYER_COLORS[who]))
+		var row := Kit.hbox(8)
+		half.add_child(row)
+		hero_tiles(row, who, 128.0, refocus and who == mine)
+
+
+func hero_tiles(row: HBoxContainer, who: int, wide: float, refocus: bool) -> void:
+	var narrow := wide < 200.0
+	var chosen: String = g.progress.hero if who == 0 else Meta.mate_hero(g.progress)
+	for h: String in D.HEROES:
+		var has := Meta.has_hero(g.progress, h) if who == 0 else Meta.has_mate(g.progress, h)
+		var b := option(row, h, chosen == h, 200, func() -> void:
+			if who == 0:
+				g.choose_hero(h)
+			else:
+				g.choose_mate(h)
 			fill_gate_note()
 			fill_heroes())
-		Kit.tile(b, Vector2(270, 120), func(c: Button, r: Rect2) -> void:
+		b.set_meta("who", who)
+		Kit.tile(b, Vector2(wide, 120), func(c: Button, r: Rect2) -> void:
 			var img := Sprites.pick(Sprites.HEROES, h)
 			c.draw_rect(r, UI.WELL)
 			c.draw_rect(Rect2(r.position.x, r.end.y - 18, r.size.x, 18), Color(0.17, 0.13, 0.2))
-			var at := r.get_center() + (Vector2.ZERO if has else Vector2(-56, 0))
+			var at := r.get_center() + (Vector2.ZERO if has or narrow else Vector2(-56, 0))
 			if img.is_empty():
 				UI.icon(c, h, at - Vector2(24, 24), 48)
 			else:
 				Sprites.put(c, img, at - Vector2(0, 2), false, Color.WHITE if has else Color(0.45, 0.42, 0.5), false, 4)
-			if not has:  # 價格寫在圖旁邊
-				Kit.glyph(c, "鎖", r.get_center() + Vector2(48, -18), Color("a99fb3"), 3.0)
-				Kit.draw_amount(c, "獸骨", D.HEROES[h].cost, r.get_center() + Vector2(48, 18), Kit.RED if c.disabled else UI.BRIGHT))
+			if not has:  # 價格寫在圖旁邊; 窄的寫在圖下面
+				var side := r.get_center() + Vector2(48, 0)
+				Kit.glyph(c, "鎖", r.position + Vector2(r.size.x - 16, 16) if narrow else side + Vector2(0, -18), Color("a99fb3"), 3.0)
+				if narrow:
+					c.draw_rect(Rect2(r.position.x, r.end.y - 30, r.size.x, 30), Color(UI.WELL, 0.8))
+				Kit.draw_amount(c, "獸骨", D.HEROES[h].cost, Vector2(side.x - 48, r.end.y - 15) if narrow else side + Vector2(0, 18), Kit.RED if c.disabled else UI.BRIGHT))
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
-		explain(b, "英雄", D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"])
-		if refocus and g.progress.hero == h:
+		var note: String = D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"]
+		explain(b, "英雄", note if g.players == 1 else "%dP %s：%s" % [who + 1, h, note])
+		if refocus and chosen == h:
 			b.grab_focus()
 
 

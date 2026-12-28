@@ -1868,6 +1868,7 @@ func _initialize() -> void:
 	check_english()
 	sandbox_tests()
 	showcase_tests()
+	pick_tests()
 	check_talk()
 	check_lore()
 	check_records()
@@ -5872,6 +5873,28 @@ func showcase_tests() -> void:
 	show.turn(-1)
 	check(show.weapon() == D.WEAPONS.keys()[-1] and s.zones.is_empty(), "展示場: 第一把往前是最後一把")
 	check(Showcase.clean({"levels": [6, "x", 1, 40], "secs": 7, "night": 3}) == {"levels": [1, 6], "secs": 5, "night": false} and Showcase.clean({"levels": []}) == Showcase.clean(null), "展示場: 壞掉的設定用預設")
+
+
+# 1P、2P 各選各的英雄
+func pick_tests() -> void:
+	for one: String in D.HEROES:
+		for two: String in D.HEROES:
+			var s := Sim.new()
+			s.reset(1, {"堅韌": 1}, false, 0, [], one)
+			s.add_mates(1, [two])
+			var alone := Sim.new()  # 2P 要和自己當 1P 時一樣
+			alone.reset(1, {"堅韌": 1}, false, 0, [], two)
+			var m: Dictionary = s.mates[0]
+			check(s.hero_kind == one and m.hero_kind == two and is_equal_approx(m.hero_max, alone.hero_max) and is_equal_approx(m.hero_speed, alone.hero_speed) and m.weapons == alone.weapons and m.passives == alone.passives, "1P %s、2P %s: 各用各的血量、速度、起始武器" % [one, two])
+	var p := Meta.clean({"bones": 150})
+	check(Meta.mate_hero(p) == "鬥士" and Meta.has_mate(p, "鬥士") and not Meta.has_mate(p, "術士") and p.heroes.is_empty(), "2P 還沒選: 用排在 1P 後面那位, 不用解鎖")
+	p.mate = "獵人"
+	check(Meta.mate_hero(p) == "獵人", "2P 可以和 1P 選一樣的")
+	p.mate = "術士"
+	check(Meta.mate_hero(p) == "鬥士", "2P 選的還沒解鎖: 退回排在 1P 後面那位")
+	Meta.unlock_hero(p, "術士")
+	check(Meta.mate_hero(p) == "術士" and p.bones == 0, "解鎖過就能用")
+	check(Meta.clean({"mate": 5}).get("mate", "沒有") == "沒有" and Meta.clean({"mate": "不存在"}).get("mate", "沒有") == "沒有" and Meta.clean({"mate": "工兵"}).mate == "工兵", "存檔裡 2P 的英雄長得不對就丟掉")
 
 
 func check_english() -> void:

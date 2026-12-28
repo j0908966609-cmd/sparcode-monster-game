@@ -72,6 +72,22 @@ static func has_hero(progress: Dictionary, h: String) -> bool:
 	return D.HEROES[h].cost == 0 or progress.heroes.has(h)
 
 
+# 2P 用哪位英雄: 自己選的; 還沒選、或選的現在不能用, 就用排在 1P 後面那位
+static func mate_hero(progress: Dictionary) -> String:
+	var pick = progress.get("mate")
+	return pick if pick is String and D.HEROES.has(pick) and has_mate(progress, pick) else next_hero(progress.hero)
+
+
+static func next_hero(h: String) -> String:
+	var all := D.HEROES.keys()
+	return all[(all.find(h) + 1) % all.size()]
+
+
+# 2P 能不能用這位: 解鎖過的都可以; 排在 1P 後面那位不用解鎖 (不然新存檔兩個人只有獵人)
+static func has_mate(progress: Dictionary, h: String) -> bool:
+	return has_hero(progress, h) or h == next_hero(progress.hero)
+
+
 static func unlock_hero(progress: Dictionary, h: String) -> bool:
 	if has_hero(progress, h) or progress.bones < D.HEROES[h].cost:
 		return false
@@ -280,6 +296,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 	var map_name = raw.get("map")
 	if map_name is String and D.MAPS.has(map_name) and has_map(p, map_name):
 		p.map = map_name
+	if p.has("mate") and not (p.mate is String and D.HEROES.has(p.mate)):  # 2P 選的英雄; 沒有這一欄 = 還沒選
+		p.erase("mate")
 	return p
 
 
