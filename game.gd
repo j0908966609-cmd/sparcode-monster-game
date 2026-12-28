@@ -641,7 +641,7 @@ func hold() -> void:  # 開箱頁、路線圖底下等著的升級選項現在�
 
 
 func quit_run() -> void:  # 放棄這局, 不給獸骨 (看過的武器和怪還是記進圖鑑)
-	if started and sim.state == "play":
+	if started and sim.state == "play" and (lab == null or lab.demo == null):  # 招式展示場不算一局
 		Meta.note_codex(progress, sim)
 		save_progress()
 	enter_town()
@@ -1065,6 +1065,8 @@ var note_until := 0  # 顯示到這個時間 (毫秒)
 
 # 按了蓋塔鍵: 蓋不成而且知道原因, 就播失敗音效並在提示列寫原因
 func try_build(kind: String) -> void:
+	if lab != null and lab.demo != null:  # 招式展示場不蓋塔
+		return
 	var why := build_block(sim, kind)
 	if sim.build(kind) or why == "":
 		return

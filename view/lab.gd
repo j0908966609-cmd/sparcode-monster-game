@@ -13,6 +13,9 @@ const Enemies := preload("res://logic/enemies.gd")
 const Showcase := preload("res://logic/showcase.gd")
 const Plate := preload("res://view/showplate.gd")
 const Units := preload("res://view/units.gd")
+const Alive := preload("res://view/alive.gd")
+const Cinema := preload("res://view/cinema.gd")
+const Burn := preload("res://view/burn.gd")
 
 const FILE := "user://lab.cfg"
 const TABS := ["進度", "招式", "數值", "場上", "王城", "展示"]
@@ -48,6 +51,7 @@ const ASK := 1500  # 打到一半按 B, 幾毫秒內再按一次才重開
 var ask_at := -ASK
 var focus_was: Control
 var demo: Showcase  # 正在招式展示場; 平常是 null
+var demo_at := 0  # 開場的紙燒完、看得到畫面的時間: 這之後第一把才開始計時
 var demo_set := Showcase.clean(null)  # 展示場的設定: 看哪幾級、每把幾秒、白天還是夜晚
 var plate := Plate.new()
 
@@ -126,7 +130,7 @@ func _process(_delta: float) -> void:
 		more.append("速度 ×%s" % String.num(speed))
 	tag.text = "測試版\nT 面板\nN 下一個時段\nG 不會死\nF 速度\n%s" % ("再按一次 B 重開" if asked() else "B 重開") if g.started else "測試版　T 測試面板　B 照上次的設定開局"
 	if demo != null:
-		tag.text = "招式展示場\n← → 換武器\n↑ ↓ 換等級\n空白鍵 %s\nN 換%s\nF 速度\nT 設定\nEsc 離開" % ["繼續輪流" if demo.paused else "停在這把", "白天" if demo.night else "夜晚"]
+		tag.text = "招式展示場\n← → 換武器\n↑ ↓ 換等級\n空白鍵 %s\nN 換%s\nF 速度\nT 設定\n%s\nEsc 離開" % ["繼續輪流" if demo.paused else "停在這把", "白天" if demo.night else "夜晚", "再按一次 B 開局" if asked() else "B 離開並開局"]
 	if not more.is_empty():
 		tag.text += "\n\n" + "\n".join(more) if g.started else "　（" + "、".join(more) + "）"
 	tag.reset_size()
@@ -215,10 +219,13 @@ func running() -> bool:
 
 func hold(delta: float) -> void:
 	if demo != null:
+		if Time.get_ticks_msec() < demo_at:
+			demo.wear(demo.which, demo.lv)
 		demo.hold(delta)
 		if demo.changed:
 			demo.changed = false
 			g.clear_fx()
+			Alive.marks.clear()  # 地上的焦痕
 		return
 	Sandbox.hold(g.sim, on, delta)
 
@@ -245,10 +252,14 @@ func begin_show(from := "") -> void:
 	demo = Showcase.new(g.sim, demo_set, from)
 	Units.posts = demo.posts
 	plate.show = demo
+	demo_at = 0 if DisplayServer.get_name() == "headless" or g.settings.calm else Time.get_ticks_msec() + int(Burn.TRAVEL * 1000.0)
 	settle()
 
 
 func end_show() -> void:
+	if demo != null:  # 焦痕、「天黑了」的字卡不要留到下一局
+		Alive.marks.clear()
+		Cinema.reset()
 	demo = null
 	Units.posts = {}
 	plate.show = null
