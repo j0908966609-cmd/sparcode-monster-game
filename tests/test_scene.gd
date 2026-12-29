@@ -665,10 +665,19 @@ func parts_checks() -> void:
 		check(not g.Camp.seated() or s.hero.distance_to(g.Camp.fire) < 120.0, "%d 人: 扎營時大家坐在營火旁" % players)
 		check(s.parts == ["藥草箱"] and s.wood == 1 and page() == "route" and s.node == 0, "%d 人: 裝好接著選路, 連按不會連路也選走 (%s, 在 %s)" % [players, s.parts, page()])
 		g.menu_lock = 0
+		await key(KEY_UP)
+		check(g.main_menu.route_focus in s.fork, "%d 人: 還沒選時按上也會選到一站" % players)
+		var stops: Array = g.main_menu.pages["route"].get_children()
+		var hit := stops.size() == s.fork.size()
+		for i in stops.size():
+			for j in stops.size():
+				hit = hit and stops[j]._has_point(g.camp_scene.at(s.fork[i]) - stops[j].position) == (i == j)
+		check(hit, "%d 人: 每個圓章的中心只點得到自己那一站" % players)
 		await key(KEY_1)
 		await key(KEY_1)
 		await wait_for(func() -> bool: return s.node > 0)
 		check(page() == "play" and s.node > 0 and s.towers.is_empty(), "%d 人: 選完路回到戰鬥, 沒有多蓋一座塔" % players)
+		check(g.main_menu.middle.visible or not g.main_menu.visible, "%d 人: 選完路, 別的選單頁照常顯示" % players)
 		s.dusk()
 		s.dawn()
 		s.shelf.assign(["鐵皮外殼", "寒霧箱", "尖刺護板"])
@@ -677,9 +686,17 @@ func parts_checks() -> void:
 		g.menu_lock = 0
 		await key(KEY_4)
 		check(page() == "play" and s.shelf.is_empty() and s.parts.size() == 1 and s.wood == 1, "%d 人: 可以先不裝 (在 %s)" % [players, page()])
+		s.dusk()
+		s.dawn()
+		s.shelf.clear()
+		await wait_for(func() -> bool: return g.Camp.seated())
 		g.pause_run()
 		g.quit_run()
 		await frames(3)
+		check(page() == "town" and g.Camp.stage == "" and not g.camp_scene.visible, "%d 人: 扎營到一半回城鎮, 營地收乾淨" % players)
+		await key(KEY_ESCAPE)
+		check(page() == "main", "%d 人: 回城鎮後 Esc 有反應 (在 %s)" % [players, page()])
+		g.main_menu.back()
 	no_errors("車廂件三選一")
 
 

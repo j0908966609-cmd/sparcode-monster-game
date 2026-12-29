@@ -1,6 +1,6 @@
 extends RefCounted
 # D-069 提議中: 遠征路線選下一站前先扎營。畫面暗一下, 大家圍著戰車旁的營火坐下 → 右邊攤開路線圖 → 選好, 火熄了冒煙, 暗下去, 出發。
-# 遊戲這時本來就停著等選路, 只多了前後幾秒的畫面; 按任何鍵可以跳過。戰車旁邊沒有空地 (水、樹) 就不扎營, 照舊直接選路
+# 遊戲這時本來就停著等選路, 只多了前後幾秒的畫面; 按任何鍵可以跳過。畫面本身在 view/camp_scene.gd (D-083 提議中)
 
 const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
@@ -41,16 +41,14 @@ static func tick(g: Game) -> void:
 			Cinema.was_night = false  # 這次天亮不跳「天亮了」, 扎營的字卡會寫
 		"in":
 			if not sat and t >= FADE:
-				if Alive.camp_at == Vector2.INF:
-					stage = ""
-					show(g)
-					return
-				fire = Alive.camp_at
 				sat = true
-				var spots: Array[Vector2] = []
-				for p in PLACES:
-					spots.append(fire + p)
-				g.sim.gather_at(spots)
+				fire = g.sim.hero
+				if Alive.camp_at != Vector2.INF:  # 戰車旁邊沒有空地: 人留在原地, 畫面一樣是營地
+					fire = Alive.camp_at
+					var spots: Array[Vector2] = []
+					for p in PLACES:
+						spots.append(fire + p)
+					g.sim.gather_at(spots)
 				g.face_left = false
 				for i in g.mate_face.size():
 					g.mate_face[i] = i % 2 == 0

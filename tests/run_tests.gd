@@ -1892,6 +1892,7 @@ func _initialize() -> void:
 	jump_tests()
 	follow_tests()
 	trig_tests()
+	route_map_tests()
 	route_tests()
 	bet_tests()
 	rush_tests()
@@ -5969,6 +5970,31 @@ func route_kind_tests() -> void:
 	check(fresh().here().is_empty(), "沒走路線: 沒有種類, 都照平常")
 
 
+# D-083 提議中: 紙地圖的排法 (view/route_map.gd)
+func route_map_tests() -> void:
+	var Map := preload("res://view/route_map.gd")
+	var apart := true
+	var inside := true
+	var seen := true
+	var crossed := 0
+	for seed_value in 150:
+		var r: Array = Route.make(seed_value, D.MAPS.keys())
+		var made: Dictionary = Map.plan(r)
+		for i in r.size():
+			inside = inside and Map.FIELD.grow(1.0).has_point(made.at[i])
+			for j in i:
+				apart = apart and made.at[i].distance_to(made.at[j]) >= Map.BADGE * 2.0 + 2.0
+		var keys: Array = made.roads.keys()
+		for i in keys.size():
+			seen = seen and made.roads[keys[i]].size() >= 4
+			for j in i:
+				crossed += int(Map.crosses(made.roads[keys[i]], made.roads[keys[j]], keys[i], keys[j], made.at))
+	check(apart and inside, "紙地圖: 站都在紙上, 圓章不會疊在一起")
+	check(seen and crossed == 0, "紙地圖: 每條路都看得到, 不會交叉 (交叉 %d 次)" % crossed)
+	var r: Array = Route.make(7, D.MAPS.keys())
+	check(Map.plan(r).at == Map.plan(r).at, "紙地圖: 同一張路線圖每次排出來一樣")
+
+
 # 遠征路線 (D-050 提議中): 每張路線圖都走得通, 同一個種子每次一樣
 func route_tests() -> void:
 	var all_maps := D.MAPS.keys()
@@ -5978,16 +6004,22 @@ func route_tests() -> void:
 	var ok_differ := true
 	var ok_fork := true
 	var ok_repeat := true
+	var ok_uneven := true
+	var shapes := {}
 	for seed_value in 300:
 		var maps: Array = all_maps if seed_value % 2 == 0 else [D.MAP]
 		var r := Route.make(seed_value, maps)
 		var boss := r.size() - 1
 		ok_shape = ok_shape and r[0].layer == 0 and r[0].map == D.MAP and r[0].kind == D.ROUTE_START and r[boss].kind == D.ROUTE_BOSS and r[boss].next.is_empty() and Route.is_boss(r, boss) and not Route.is_boss(r, 0)
 		var into := {}
+		var ways := {}
 		for i in r.size():
 			var n: Dictionary = r[i]
 			ok_shape = ok_shape and maps.has(n.map) and (i == boss or D.ROUTE_KINDS.has(n.kind)) and (i == 0 or n.kind != D.ROUTE_START)
-			ok_fork = ok_fork and (n.layer >= D.ROUTE_LAYERS - 1 or n.next.size() == 2)
+			if n.layer < D.ROUTE_LAYERS - 1:
+				ok_fork = ok_fork and n.next.size() in [1, 2, 3] and (i > 0 or n.next.size() > 1)
+				ok_fork = ok_fork and (n.next.size() > 1 or n.layer == D.ROUTE_LAYERS - 2 or r[n.next[0]].next.size() > 1)
+				ways[n.next.size()] = true
 			ok_reach = ok_reach and (i == boss or not n.next.is_empty())
 			for t: int in n.next:
 				into[t] = true
@@ -6003,11 +6035,20 @@ func route_tests() -> void:
 						ok_cross = ok_cross and r[a].slot <= r[b].slot
 		ok_reach = ok_reach and into.size() == r.size() - 1  # 起點以外每個節點都有路進來
 		ok_shape = ok_shape and r[boss].layer == D.ROUTE_LAYERS
+		var same := true  # 左右翻過來是不是一樣
+		for layer in D.ROUTE_LAYERS - 1:
+			var row := r.filter(func(n: Dictionary) -> bool: return n.layer == layer).map(func(n: Dictionary) -> int: return n.next.size())
+			var flip := row.duplicate()
+			flip.reverse()
+			same = same and row == flip
+		ok_uneven = ok_uneven and ways.size() > 1 and not same
+		shapes[str(r.map(func(n: Dictionary) -> Array: return n.next))] = true
 	check(ok_shape, "路線圖: 起點是王國平原的採集地, 最後是頭目, 每一步都往下一層, 只用開放的地圖")
 	check(ok_reach, "路線圖: 每個節點都走得到, 也都走得到頭目")
 	check(ok_cross, "路線圖: 線不交叉")
 	check(ok_differ, "路線圖: 同一層的節點種類都不一樣")
-	check(ok_fork, "路線圖: 到頭目之前, 每一站都有兩條路可以選")
+	check(ok_fork, "路線圖: 起點一定有得選, 只有一條路的站不會連著兩個")
+	check(ok_uneven and shapes.size() > 20, "路線圖: 岔路不對稱, 每局長得不一樣 (300 局有 %d 種)" % shapes.size())
 	check(ok_repeat, "路線圖: 不會連走兩站同一種")
 	check(D.ROUTE_KINDS.size() > D.ROUTE_LAYERS, "路線圖: 種類夠排滿最上面那一層")
 	check(Route.make(7, all_maps) == Route.make(7, all_maps) and Route.make(7, all_maps) != Route.make(8, all_maps), "路線圖: 同一個種子一樣, 不同種子不一樣")

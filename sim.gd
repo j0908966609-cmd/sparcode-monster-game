@@ -135,6 +135,7 @@ var level := 1
 var xp := 0
 var route: Array = []  # 遠征路線 (D-050 提議中, logic/route.gd): 空的 = 沒有開, 整局同一張地圖
 var node := 0  # 現在在路線的哪個節點
+var trail: Array = [0]  # 走過的節點 (含現在這個)
 var fork: Array = []  # 非空: 天亮了, 等玩家選下一個節點 (遊戲暫停)
 var picks: Array[String] = []  # 非空代表升級三選一中 (遊戲暫停)
 var loot_bones := 0  # 這局從寶箱拿到的獸骨, 結算時加進去
@@ -538,6 +539,7 @@ func add_elite(kind: String, pos: Vector2) -> void:
 func begin_route(maps: Array) -> void:
 	route = Route.make(rng.randi(), maps)
 	node = 0
+	trail = [0]
 	fork = []
 	boss_run = true
 
@@ -552,6 +554,7 @@ func go(i: int) -> void:
 	if i < 0 or i >= fork.size():
 		return
 	node = fork[i]
+	trail.append(node)
 	fork = []
 	map = route[node].map
 	mud.clear()  # 從戰車後面一路長到前面, 和開局一樣
