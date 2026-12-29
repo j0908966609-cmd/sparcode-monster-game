@@ -423,7 +423,7 @@ func hit_test(point: Vector2) -> String:
 
 
 func _menu_visible() -> bool:
-	return g.main_menu != null and g.main_menu.visible
+	return g.main_menu != null and g.main_menu.visible or g.lab != null and g.lab.opened()
 
 
 func art() -> bool:

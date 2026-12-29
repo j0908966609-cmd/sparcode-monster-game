@@ -1257,6 +1257,160 @@ func town_tests() -> void:
 	town.refresh()
 	no_errors("王城一覽：真輸入事件、透明命中、升級與備援")
 
+# 測試版的面板 (view/lab.gd): 每一頁都開得起來、放得下, 開局、改到一半、快捷鍵都有用, 而且存在自己的檔
+func lab_tests() -> void:
+	const FILE := "user://_test_lab.cfg"
+	DirAccess.remove_absolute(FILE)
+	var keep: Dictionary = g.progress.duplicate(true)
+	var players: int = g.players
+	check(g.lab == null, "平常開遊戲沒有測試面板")
+	await key(KEY_T)
+	check(page() == "town", "平常按 T 沒有反應")
+	g.lab = g.Lab.new(g)
+	g.lab.file = FILE
+	g.add_child(g.lab)
+	await frames(2)
+	var lab = g.lab
+	var screen := Rect2(Vector2.ZERO, g.get_viewport_rect().size)
+	await key(KEY_T)
+	check(lab.opened(), "測試版: 按 T 打開面板")
+	for i in lab.TABS.size():
+		lab.show_tab(i)
+		await frames(3)
+		check(screen.encloses((lab.body.get_parent().get_parent() as Control).get_global_rect()), "測試面板「%s」整個在畫面內" % lab.TABS[i])
+	lab.show_tab(4)
+	press(lab, "全部升滿")
+	check(g.progress.build.size() == D.TOWN_BUILDS.size() and Meta.shards(g.progress).is_empty(), "測試面板: 王城全部升滿")
+	press(lab, "全新的存檔")
+	check(g.progress.build.is_empty() and g.progress.bones == 0, "測試面板: 王城回到全新")
+	lab.show_tab(1)
+	press(lab, "全部進化")
+	lab.show_tab(0)
+	lab.plan.day = 4
+	press(lab, "存這裡")
+	check(press(lab, "用這些設定開局"), "測試面板: 可以開局")
+	await frames(3)
+	var s: Sim = g.sim
+	check(page() == "play" and not lab.opened() and s.day == 4 and s.evolved.size() == D.WEAPONS.size(), "測試面板: 從第 4 天帶著全部進化的招式開始 (第 %d 天, %d 把)" % [s.day, s.evolved.size()])
+	await key(KEY_G)
+	check(lab.on.hero and lab.on.wagon, "測試版: G 不會死")
+	await key(KEY_N)
+	check(s.resting() == "dusk", "測試版: N 跳到入夜前")
+	await key(KEY_N)
+	check(s.night, "測試版: 再按 N 入夜")
+	await key(KEY_F)
+	check(Engine.time_scale == 2.0, "測試版: F 換遊戲速度")
+	lab.set_speed(1.0)
+	# 開著面板: 時間停住, 按鍵不會傳到遊戲
+	await key(KEY_T)
+	var clock: float = s.clock
+	await key(KEY_1)
+	await key(KEY_N)
+	check(s.clock == clock and s.night and s.towers.is_empty(), "測試面板開著時遊戲停住, 按鍵不會傳到遊戲")
+	lab.plan.weapons = {"寒霜": 3}
+	lab.plan.level = 20
+	check(press(lab, "套用到這一局"), "測試面板: 可以套用到這一局")
+	check(s == g.sim and s.weapons == {"寒霜": 3} and s.level == 20 and s.night, "測試面板: 打到一半換招式, 其他照舊")
+	# 升級的三選一開著時也能用
+	await key(KEY_T)
+	lab.show_tab(3)
+	press(lab, "升一級")
+	await frames(3)
+	check(page() == "levelup", "測試面板: 升一級跳出三選一 (在 %s)" % page())
+	await key(KEY_T)
+	lab.show_tab(3)
+	press(lab, "叫出來")
+	check(s.enemies.size() >= 10, "測試面板: 叫怪出來")
+	await key(KEY_T)
+	lab.show_tab(2)
+	press(lab, "套用到這一局")
+	await frames(3)
+	check(page() == "play" and s.picks.is_empty(), "測試面板: 套用後三選一收掉")
+	# 遠征: 天亮選路; 再照上次的設定重來
+	await key(KEY_T)
+	lab.show_tab(0)
+	press(lab, "正要選路")
+	await frames(3)
+	check(not g.sim.fork.is_empty() and g.sim.day == 3, "測試面板: 直接到第 3 天選路")
+	var old: Sim = g.sim
+	old.kills = 77
+	await key(KEY_B)
+	check(g.sim.kills == 77, "測試版: 打到一半只按一下 B 不會重開")
+	await key(KEY_B)
+	await frames(2)
+	check(g.sim.kills == 0 and not g.sim.fork.is_empty() and g.sim.day == 3 and g.Camp.stage in ["", "in"], "測試版: 按 B 照上次的設定重來")
+	# 直接過關: 照常結算; 結算畫面也能按 B 再來
+	await key(KEY_T)
+	lab.show_tab(3)
+	press(lab, "直接過關")
+	await frames(3)
+	check(page() == "result", "測試面板: 直接過關進結算 (在 %s)" % page())
+	await key(KEY_B)
+	await frames(2)
+	check(page() == "play", "測試版: 結算畫面按 B 再來一局 (在 %s)" % page())
+	# 招式展示場
+	await key(KEY_T)
+	lab.show_tab(5)
+	lab.demo_set.levels = [1, 6]
+	g.players = 2
+	check(press(lab, "寒霜"), "展示場: 可以按一把開始")
+	await frames(3)
+	check(page() == "play" and lab.demo != null and lab.demo.weapon() == "寒霜" and g.sim.party() == 1 and g.players == 2, "展示場: 從寒霜開始, 只有一個人, 不改原本的人數")
+	check(lab.plate.visible and screen.encloses(lab.plate.get_global_rect()), "展示場: 牌子在畫面內 %s" % lab.plate.get_global_rect())
+	await key(KEY_RIGHT)
+	check(lab.demo.weapon() == "迴旋鏢" and lab.demo.lv == 1, "展示場: → 換下一把")
+	await key(KEY_UP)
+	check(lab.demo.lv == 2, "展示場: ↑ 換等級")
+	await key(KEY_SPACE)
+	check(lab.demo.paused, "展示場: 空白鍵停在這把")
+	await key(KEY_N)
+	await frames(2)
+	check(g.sim.night, "展示場: N 換夜晚")
+	await key(KEY_T)
+	check(lab.opened() and not lab.running(), "展示場: T 打開設定, 不會有「套用到這一局」")
+	await key(KEY_T)
+	var runs: int = g.progress.runs
+	g.sim.stored = 99
+	g.sim.hero = g.sim.slot_pos(0)
+	g.try_build("砲塔")
+	check(g.sim.towers.is_empty(), "展示場: 數字鍵不會蓋塔")
+	lab.Alive.marks.append([g.sim.hero, 40.0, false, INF, 0])
+	await key(KEY_RIGHT)
+	await frames(3)
+	check(lab.Alive.marks.is_empty(), "展示場: 換武器時焦痕一起清掉")
+	lab.Alive.marks.append([g.sim.hero, 40.0, false, INF, 0])
+	var book: String = str(g.progress.get("codex", {}))
+	g.quit_run()
+	await frames(2)
+	check(page() == "town" and lab.demo == null and lab.Alive.marks.is_empty() and str(g.progress.get("codex", {})) == book, "展示場: 放棄這局不會記進圖鑑, 焦痕不留")
+	lab.begin_show("隕石")
+	await frames(2)
+	await key(KEY_ESCAPE)
+	await frames(2)
+	check(page() == "town" and lab.demo == null and lab.Units.posts.is_empty() and g.progress.runs == runs, "展示場: Esc 回王城, 不算一局 (在 %s)" % page())
+	await key(KEY_B)
+	await frames(2)
+	check(page() == "play" and lab.demo == null and not g.sim.enemies.any(func(e: Sim.Enemy) -> bool: return e.max_hp >= 1000000.0), "展示場離開後: B 照常開局")
+	# 存在自己的檔
+	var other = g.Lab.new(g)
+	other.file = FILE
+	other.load_file()
+	check(other.slots[0].day == 4 and other.slots[0].weapons.size() == D.WEAPONS.size() and other.start.routed and other.demo_set.levels == [1, 6], "測試面板: 常用設定和上次的開局下次還在")
+	other.free()
+	g.remove_child(lab)
+	lab.free()
+	g.lab = null
+	check(Engine.time_scale == 1.0, "測試版關掉: 速度回到正常")
+	g.route_on = false
+	g.players = players
+	g.progress = keep
+	g.save_progress()
+	g.enter_town()
+	DirAccess.remove_absolute(FILE)
+	await frames(2)
+	no_errors("測試面板")
+
+
 func _initialize() -> void:
 	OS.add_logger(catcher)
 	run()
@@ -1281,6 +1435,7 @@ func run() -> void:
 	await gate_explain_tests()
 	await edge_state_tests()
 	await parts_checks()
+	await lab_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)

@@ -65,6 +65,8 @@ static func overlay(g: Game) -> void:
 			if Camp.stage == "in":  # 攤開地圖後字卡就收掉, 不要壓在地圖上
 				Cinema.draw(c, now)
 			return
+	if g.lab != null and g.lab.demo != null:  # 招式展示場: 只留下面的牌子 (view/showplate.gd)
+		return
 	Cinema.draw(c, now)  # 天黑、天亮、頭目出現的字卡和上下黑邊 (view/cinema.gd), 畫在面板底下
 
 	# 巨獸快倒了: 畫面邊緣紅框閃爍 (輸贏看巨獸, 不能只靠左上角的血條)
