@@ -922,6 +922,54 @@ func gate_explain_tests() -> void:
 	no_errors("城門的選項說明")
 
 
+# 城門: 2 人玩時 1P、2P 各選各的英雄
+func gate_pick_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	var players: int = g.players
+	g.progress = Meta.clean({"bones": 150})
+	g.players = 1
+	await open_page("gate")
+	var menu: Node = g.main_menu
+	var tile := func(who: int, h: String) -> Button:
+		for b: Button in menu.hero_row.find_children("*", "Button", true, false):
+			if b.text == h and b.get_meta("who") == who:
+				return b
+		return null
+	check(tile.call(0, "獵人") != null and tile.call(1, "獵人") == null, "城門: 1 人玩只有一排英雄")
+	await key(KEY_F2)
+	await frames(2)
+	check(tile.call(1, "鬥士").button_pressed and tile.call(0, "獵人").button_pressed, "城門: 換成 2 人, 兩邊各一排, 2P 預設鬥士")
+	check(menu.notes["英雄"].text.contains("1P 獵人") and menu.notes["英雄"].text.contains("2P 鬥士"), "城門: 底下寫清楚誰是誰 (%s)" % menu.notes["英雄"].text)
+	check(tile.call(1, "工兵").disabled, "城門: 獸骨不夠的 2P 也不能選")
+	var row_at := (tile.call(0, "獵人") as Button).global_position.y
+	for h: String in D.HEROES:
+		for who in 2:
+			var b: Button = tile.call(who, h)
+			if b.disabled:
+				continue
+			b.grab_focus()
+			await frames(2)
+			check(b.global_position.y == row_at, "城門: 選取框移到 %dP %s, 畫面不會上下跳 (%s → %s)" % [who + 1, h, row_at, b.global_position.y])
+	tile.call(1, "鬥士").grab_focus()
+	check(menu.notes["英雄"].text.contains("不用解鎖"), "城門: 2P 免費用的那位有寫清楚")
+	tile.call(1, "術士").grab_focus()
+	await key(KEY_ENTER)
+	await frames(2)
+	check(g.progress.hero == "獵人" and g.progress.mate == "術士" and g.progress.bones == 0, "城門: 2P 解鎖並選術士, 1P 還是獵人")
+	var held: Control = g.get_viewport().gui_get_focus_owner()
+	check(held == tile.call(1, "術士"), "城門: 選完選取框還在 2P 那排")
+	check(press(menu, "出城") and g.sim.hero_kind == "獵人" and g.sim.mates[0].hero_kind == "術士", "城門: 出城後 1P 獵人、2P 術士")
+	g.load_progress()
+	check(g.progress.mate == "術士", "2P 選的英雄存得起來")
+	g.enter_town()
+	g.progress = keep
+	g.players = players
+	g.save_progress()
+	g.town.refresh()
+	await frames(2)
+	no_errors("城門 2P 選英雄")
+
+
 # 屋子直接燒完 (view/room.gd): 還在燒的時候按鍵只會加快過場, 測試不用真的等
 func indoors() -> void:
 	await frames(2)
@@ -1287,11 +1335,14 @@ func lab_tests() -> void:
 	press(lab, "全部進化")
 	lab.show_tab(0)
 	lab.plan.day = 4
+	lab.plan.players = 2
+	lab.plan.mate = "工兵"
 	press(lab, "存這裡")
 	check(press(lab, "用這些設定開局"), "測試面板: 可以開局")
 	await frames(3)
 	var s: Sim = g.sim
 	check(page() == "play" and not lab.opened() and s.day == 4 and s.evolved.size() == D.WEAPONS.size(), "測試面板: 從第 4 天帶著全部進化的招式開始 (第 %d 天, %d 把)" % [s.day, s.evolved.size()])
+	check(s.party() == 2 and s.hero_kind == "獵人" and s.mates[0].hero_kind == "工兵", "測試面板: 1P、2P 各選各的英雄")
 	await key(KEY_G)
 	check(lab.on.hero and lab.on.wagon, "測試版: G 不會死")
 	await key(KEY_N)
@@ -1433,6 +1484,7 @@ func run() -> void:
 	await room_tests()
 	await back_focus_tests()
 	await gate_explain_tests()
+	await gate_pick_tests()
 	await edge_state_tests()
 	await parts_checks()
 	await lab_tests()

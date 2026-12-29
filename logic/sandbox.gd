@@ -22,7 +22,7 @@ const LAST_DAY := 15  # 無盡模式最多跳到第幾天
 const BOOST := [25, 1000]  # 倍率 (%) 的範圍
 const RICH := 9999
 # 只在開新的一局時有用, 打到一半改不了
-const NEW_ONLY := ["hero", "map", "difficulty", "players", "routed", "endless"]
+const NEW_ONLY := ["hero", "mate", "map", "difficulty", "players", "routed", "endless"]
 
 # 第幾天早上通常長怎樣 (12/28 用 tests/bot.gd 各跑 30 局的中位數, 酒館強化 3 級)
 # [等級, 帶幾把招式, 招式等級總和, 進化幾把, 幾種被動, 被動等級總和, 塔的等級, 養分]
@@ -30,7 +30,7 @@ const USUAL := {1: [1, 1, 1, 0, 0, 0, 0, 0], 2: [7, 4, 7, 0, 2, 2, 1, 18], 3: [1
 
 
 static func blank() -> Dictionary:
-	return {"hero": "獵人", "map": D.MAP, "difficulty": "普通", "players": 1, "routed": false, "endless": false,
+	return {"hero": "獵人", "mate": "", "map": D.MAP, "difficulty": "普通", "players": 1, "routed": false, "endless": false,
 		"day": 1, "time": TIMES[0], "boss": NO_BOSS,
 		"level": 1, "weapons": {}, "fused": {}, "passives": {}, "power": 100, "haste": 100, "speed": 100, "hp": 100,  # weapons 空的 = 照英雄原本的起始招式
 		"wagon": BY_TOWN, "wagon_hp": 100, "towers": KEEP, "built": [], "tower_lv": 1, "parts": [], "stored": 0, "wood": 0, "stone": 0}
@@ -41,7 +41,7 @@ static func clean(raw: Variant) -> Dictionary:
 	var p := blank()
 	if not raw is Dictionary:
 		return p
-	for part: Array in [["hero", D.HEROES.keys()], ["map", D.MAPS.keys()], ["difficulty", D.DIFFICULTIES.keys()], ["time", TIMES], ["boss", bosses()], ["towers", TOWERS]]:
+	for part: Array in [["hero", D.HEROES.keys()], ["mate", D.HEROES.keys()], ["map", D.MAPS.keys()], ["difficulty", D.DIFFICULTIES.keys()], ["time", TIMES], ["boss", bosses()], ["towers", TOWERS]]:
 		if raw.get(part[0]) is String and part[1].has(raw[part[0]]):
 			p[part[0]] = raw[part[0]]
 	for part: Array in [["players", 1, 2], ["level", 1, 99], ["wagon", BY_TOWN, wagon_max()], ["tower_lv", 1, D.TOWER_MAX_LV], ["stored", 0, RICH], ["wood", 0, RICH], ["stone", 0, RICH],
@@ -161,6 +161,8 @@ static func read(s: Sim, last: Dictionary) -> Dictionary:
 	p.map = s.map
 	p.difficulty = s.difficulty
 	p.players = s.party()
+	if s.party() > 1:
+		p.mate = s.mates[0].hero_kind
 	p.routed = not s.route.is_empty()
 	p.endless = s.endless
 	p.day = s.day

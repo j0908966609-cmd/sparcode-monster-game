@@ -233,7 +233,7 @@ func start_run() -> void:
 	Meta.wagon(sim, progress.build.get("戰車工坊", 0))
 	sim.beast_hp = sim.beast_max
 	if players > 1:
-		sim.add_mates(players - 1)
+		sim.add_mates(players - 1, [Meta.mate_hero(progress)])
 	last_reward = -1
 	loot_at = 0  # 上一局開箱畫面還沒跳出來就結束或放棄的話, 不要留到這一局
 	tips.new_run()  # 上一局講到一半的新手提示也是
@@ -325,6 +325,13 @@ func choose_hero(h: String) -> void:  # 城門選英雄, 沒解鎖就先花獸�
 	save_progress()
 
 
+func choose_mate(h: String) -> void:  # 2P 選英雄 (2 人時), 解鎖的錢一起付
+	if not Meta.has_mate(progress, h) and not Meta.unlock_hero(progress, h):
+		return
+	progress.mate = h
+	save_progress()
+
+
 func unlock(w: String) -> void:
 	if Meta.unlock(progress, w):
 		save_progress()
@@ -383,6 +390,7 @@ func load_progress() -> void:
 		progress.endless = cfg.get_value("meta", "endless", false) == true
 		progress.clock = Calendar.clean(cfg.get_value("meta", "clock", Calendar.START))
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
+		progress.mate = cfg.get_value("meta", "mate", "")  # 2P 選的英雄; 空的 = 還沒選
 		progress.achieved = cfg.get_value("meta", "achieved", [])
 		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
 		progress.records = Records.clean(cfg.get_value("meta", "records", []))  # 戰績 (舊存檔沒有: 空的)
@@ -472,6 +480,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "unlocked", progress.unlocked)
 	cfg.set_value("meta", "heroes", progress.heroes)
 	cfg.set_value("meta", "hero", progress.hero)
+	cfg.set_value("meta", "mate", progress.get("mate", ""))
 	cfg.set_value("meta", "wins", progress.wins)
 	cfg.set_value("meta", "difficulty", progress.difficulty)
 	cfg.set_value("meta", "map", progress.map)
