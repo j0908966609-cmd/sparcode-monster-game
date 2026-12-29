@@ -402,15 +402,7 @@ func page(id: String, title: String) -> VBoxContainer:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_color_override("font_color", UI.GOLD)
 	p.add_child(t)
-	var rule := ColorRect.new()
-	rule.color = UI.BRONZE
-	rule.custom_minimum_size = Vector2(0, 2)
-	rule.draw.connect(func() -> void:
-		var mid := (rule.size / 2.0).round()
-		for i in 5:  # 菱形
-			var w := 2.0 * (3 - absi(i - 2)) * 2.0 - 2.0
-			rule.draw_rect(Rect2(mid + Vector2(-w / 2.0, (i - 2) * 2.0 - 1.0), Vector2(w, 2)), UI.GOLD))
-	p.add_child(rule)
+	p.add_child(Kit.rule())
 	stack.add_child(p)
 	pages[id] = p
 	return p
@@ -452,12 +444,9 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 	return b
 
 
-# 商店卡片的右邊: 價格按鈕, 獸骨不夠時下面寫還差多少 (夠了、買過了就不寫)
-func priced(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
-	var side := Kit.vbox(2)
-	side.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(side)
-	buy_button(side, label, id, done, cost, action)
+# 商店卡片的最下面: 價格按鈕, 獸骨不夠時按鈕上面寫還差多少 (夠了、買過了就不寫)
+func priced(col: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
+	col.add_child(Kit.push())
 	var lack: int = 0 if done else maxi(cost - int(g.progress.bones), 0)
 	if lack > 0:
 		var short := Kit.hbox(6)
@@ -466,7 +455,9 @@ func priced(row: Control, label: String, id: String, done: bool, cost: int, acti
 		short.mouse_filter = Control.MOUSE_FILTER_STOP
 		short.add_child(Kit.text("還差", UI.SMALL, Kit.RED))
 		short.add_child(Kit.amount("獸骨", lack, UI.SMALL, Kit.RED, 1))
-		side.add_child(short)
+		col.add_child(short)
+	var b := buy_button(col, label, id, done, cost, action)
+	b.custom_minimum_size.x = 168
 
 
 # 走進屋子時 (view/room.gd): 室內打開了, 選單才浮出來; 後面只壓暗一點, 看得到屋子
@@ -545,38 +536,37 @@ func focus_first() -> void:
 func refresh() -> void:
 	var p := clear("shop")
 	p.add_child(Kit.top("花獸骨買永久強化，每一局都有效", g.progress.bones))
-	var list := Kit.grid(2)
+	var list := Kit.grid(3, 14)
 	p.add_child(list)
 	for id in D.META:
 		var lv: int = g.progress.lv.get(id, 0)
 		var maxed: bool = lv >= D.META[id].max
 		var cost := Meta.cost(g.progress, id)
-		var body := goods(list, 470, id, id, D.META[id].note, maxed)
-		body[0].add_child(Kit.pips(lv, D.META[id].max))
-		priced(body[1], "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
+		var col := goods(list, 300, id, id, D.META[id].note, maxed)
+		col.add_child(Kit.centered(Kit.pips(lv, D.META[id].max)))
+		priced(col, "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
 			g.buy(id)
 			refresh()
 			focus_row(p, id))
-	link_rows(list, 2)
+	link_rows(list, 3)
 	button(p, "返回", back)
 
 
-# 商店的一張卡: 左邊大圖示、中間名字和說明。回傳 [中間那欄, 整排 (右邊接按鈕)]; done: 買過或滿級, 金色邊
-func goods(parent: Control, width: float, pic: String, title: String, note: String, done: bool) -> Array:
-	var made := Kit.card(width, UI.BRONZE if done else Kit.EDGE)
+# 貨架上的一格: 上面大圖、名字、說明, 價格按鈕另外接在最下面。done: 買過或滿級, 金色邊。回傳裡面的直排
+func goods(parent: Control, width: float, pic: String, title: String, note: String, done: bool, big := 72) -> VBoxContainer:
+	var made := Kit.stand(width, UI.BRONZE if done else Kit.EDGE)
 	parent.add_child(made[0])
-	made[1].add_child(icon(pic, 56, false))
-	var col := Kit.vbox(4)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	made[1].add_child(col)
-	col.add_child(Kit.text(title, UI.TEXT, UI.GOLD))
-	col.add_child(Kit.para(note, 150))
-	return [col, made[1]]
+	var col: VBoxContainer = made[1]
+	col.add_child(Kit.centered(icon(pic, big, false)))
+	col.add_child(Kit.text(title, UI.TEXT, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	var about := Kit.para(note, width - 24.0)
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(about)
+	return col
 
 
-# 卡片右邊的購買按鈕: 買得起的亮, 買不起的暗、價格標紅
-func buy_button(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
+# 卡片的購買按鈕: 買得起的亮, 買不起的暗、價格標紅
+func buy_button(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> Button:
 	var b := small(row, label, action, 128)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.set_meta("row", id)
@@ -591,6 +581,7 @@ func buy_button(row: Control, label: String, id: String, done: bool, cost: int, 
 		b.add_theme_color_override("font_disabled_color", Kit.RED)
 	else:
 		b.add_theme_color_override("font_color", UI.BRIGHT)
+	return b
 
 
 # 分欄的頁: 左右鍵走到同一排隔壁的按鈕。不指定的話引擎挑「最近的」, 會跳到下面置中的「返回」
@@ -1327,17 +1318,17 @@ func gate_text() -> String:
 func fill_smith() -> void:
 	var p := clear("smith")
 	p.add_child(Kit.top("解鎖的武器，之後升級時就會出現", g.progress.bones))
-	var list := Kit.grid(2)
+	var list := Kit.grid(5)
 	p.add_child(list)
 	for w in D.UNLOCKS:
 		var owned: bool = g.progress.unlocked.has(w)
 		var cost := Meta.unlock_cost(g.progress, w)
-		var body := goods(list, 540, w, w, D.WEAPONS[w], owned)
-		priced(body[1], "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
+		var col := goods(list, 224, w, w, D.WEAPONS[w], owned, 56)
+		priced(col, "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
 			g.unlock(w)
 			fill_smith()
 			focus_row(p, w))
-	link_rows(list, 2)
+	link_rows(list, 5)
 	button(p, "返回", back)
 
 
@@ -1365,8 +1356,8 @@ func fill_shelter() -> void:
 			continue
 		col.add_child(Kit.para("%s：%s" % [info.perk, info.perk_note], 250))
 		var said := Kit.para("「%s」" % Talk.line(n, g.last_run, g.progress.runs), 250, UI.DIM)  # 救回來的人說一句話 (看上一局打得怎樣)
-		said.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		col.add_child(said)
+		col.add_child(Kit.push())
 		buy_button(col, "已學會" if owned else "%d 獸骨" % info.cost, n, owned, info.cost, func() -> void:
 			g.buy_perk(n)
 			fill_shelter()
@@ -1374,31 +1365,39 @@ func fill_shelter() -> void:
 	link_rows(homes, D.NPCS.size())
 	# D-020 提議中: 救回的國民派去工作
 	p.add_child(Kit.section("國民 %d 位，%d 位閒著" % [g.progress.citizens, Meta.idle(g.progress)]))
-	var jobs := Kit.grid(2)
+	var jobs := Kit.hbox()
 	p.add_child(jobs)
 	for job in D.JOBS:
 		var count: int = g.progress.jobs.get(job, 0)
-		var made := Kit.card(575)
+		var made := Kit.stand(224, UI.BRONZE if count >= D.JOB_MAX else Kit.EDGE)
 		jobs.add_child(made[0])
-		made[1].add_child(Kit.portrait(Sprites.pick(Sprites.PEOPLE, job), Vector2(56, 72)))
-		var col := Kit.vbox(4)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		made[1].add_child(col)
-		var line := Kit.hbox(14)
-		col.add_child(line)
-		line.add_child(Kit.text(job, UI.TEXT, UI.GOLD))
-		line.add_child(Kit.pips(count, D.JOB_MAX))
-		col.add_child(Kit.para(D.JOBS[job], 230))
+		var col: VBoxContainer = made[1]
+		var head := Kit.hbox(12)
+		col.add_child(head)
+		head.add_child(Kit.portrait(Sprites.pick(Sprites.PEOPLE, job), Vector2(56, 72)))
+		var who := Kit.vbox(8)
+		who.alignment = BoxContainer.ALIGNMENT_CENTER
+		head.add_child(who)
+		who.add_child(Kit.text(job, UI.TEXT, UI.GOLD))
+		who.add_child(Kit.pips(count, D.JOB_MAX))
+		col.add_child(Kit.para(D.JOBS[job], 200))
+		col.add_child(Kit.push())
+		var hands := Kit.hbox()
+		hands.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(hands)
 		for change in [-1, 1]:
-			var b := small(made[1], "－" if change < 0 else "＋", func() -> void:
+			if change > 0:
+				var many := Kit.text(str(count), UI.TEXT, UI.BRIGHT if count > 0 else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+				many.custom_minimum_size.x = 44
+				many.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				hands.add_child(many)
+			var b := small(hands, "－" if change < 0 else "＋", func() -> void:
 				g.assign_job(job, change)
 				fill_shelter()
-				focus_row(p, "%s%d" % [job, change]), 48)
-			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				focus_row(p, "%s%d" % [job, change]), 56)
 			b.set_meta("row", "%s%d" % [job, change])
 			b.disabled = (Meta.idle(g.progress) <= 0 or count >= D.JOB_MAX) if change > 0 else count <= 0
-	link_rows(jobs, 4)
+	link_rows(jobs, D.JOBS.size() * 2)
 	button(p, "返回", back)
 
 

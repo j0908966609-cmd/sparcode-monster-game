@@ -215,6 +215,43 @@ static func purse(bones: int) -> Control:
 	return c
 
 
+# 標題底下的細線, 中間一顆菱形
+static func rule() -> ColorRect:
+	var line := ColorRect.new()
+	line.color = UI.BRONZE
+	line.custom_minimum_size = Vector2(0, 2)
+	line.draw.connect(func() -> void:
+		var mid := (line.size / 2.0).round()
+		for i in 5:
+			var w := 2.0 * (3 - absi(i - 2)) * 2.0 - 2.0
+			line.draw_rect(Rect2(mid + Vector2(-w / 2.0, (i - 2) * 2.0 - 1.0), Vector2(w, 2)), UI.GOLD))
+	return line
+
+
+# 直的卡片 (貨架、派工): 上面放圖, 內容置中往下排。回傳 [卡片, 裡面的直排]
+static func stand(width: float, edge := EDGE, bg := CARD) -> Array:
+	var c := PanelContainer.new()
+	c.custom_minimum_size.x = width
+	c.size_flags_vertical = Control.SIZE_FILL
+	c.add_theme_stylebox_override("panel", box(bg, edge, 12.0))
+	var col := vbox(6)
+	c.add_child(col)
+	return [c, col]
+
+
+# 撐開直排剩下的高度: 同一排卡片的按鈕才會對齊在最下面
+static func push() -> Control:
+	var c := Control.new()
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+static func centered(node: Control) -> Control:
+	node.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return node
+
+
 # 頁面最上面一排: 左邊一句說明, 右邊獸骨
 static func top(note: String, bones: int) -> HBoxContainer:
 	var row := hbox(20)

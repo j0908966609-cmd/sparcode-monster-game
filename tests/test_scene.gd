@@ -152,7 +152,7 @@ func fit_tests() -> void:
 func open_page(id: String) -> void:
 	g.main_menu.visible = true
 	g.main_menu.show_page(id)
-	await frames(1)
+	await indoors()
 
 
 # 從城鎮走城門出城
@@ -838,6 +838,7 @@ func hub_hit_point(id: String) -> Vector2:
 
 
 func hub_select_with_keys(id: String) -> void:
+	g.town.close_panel()  # 開著升級面板時左右鍵不換建築: 先走出來
 	for i in D.TOWN_HUB_LAYOUT.size() + 1:  # 沒有預設選取: 第一下只是亮起上次那棟
 		if g.town.near() == id:
 			return
@@ -921,7 +922,19 @@ func gate_explain_tests() -> void:
 	no_errors("城門的選項說明")
 
 
-# 走進建築: 換成那一間的室內和音樂, 很快換完, 不擋操作; 出來就收掉
+# 屋子直接燒完 (view/room.gd): 還在燒的時候按鍵只會加快過場, 測試不用真的等
+func indoors() -> void:
+	await frames(2)
+	if g.town.room.coming():
+		g.town.room.t = 1.0
+		await frames(2)
+
+
+func outdoors() -> void:
+	await wait_for(func() -> bool: return not g.town.room.visible)
+
+
+# 走進建築: 換成那一間的室內和音樂; 出來就收掉
 func room_tests() -> void:
 	var town: Node = g.town
 	var room: Node = town.room
@@ -932,7 +945,7 @@ func room_tests() -> void:
 	town.refresh()
 	for id: String in room.PICS:
 		town.activate_id(id)
-		check(town.panel_id == id or g.main_menu.visible, "走進%s: 當下就能操作, 不用等動畫" % id)
+		check(town.panel_id == id or g.main_menu.visible, "走進%s: 當下就打開了" % id)
 		var began := Time.get_ticks_msec()
 		while room.t < 1.0 and Time.get_ticks_msec() - began < 3000:
 			await frames(1)
@@ -947,7 +960,47 @@ func room_tests() -> void:
 		while room.visible and Time.get_ticks_msec() - began < 6000:
 			await frames(1)
 		check(not room.visible, "走出%s: 室內收掉" % id)
-	check(room.ENTER <= 0.5 and room.LEAVE <= 0.5, "進出屋子的動畫都在半秒內")
+	check(room.ENTER >= 1.0 and room.LEAVE >= 1.0 and room.ENTER <= 2.0 and room.LEAVE <= 2.0, "進出屋子的過場穩穩地燒, 但不超過兩秒")
+	# 室內還沒燒出來就連按確定: 只會燒快一點, 不會買到還看不到的東西
+	g.progress = Meta.clean({"wood": 999, "stone": 999, "bones": 999})
+	town.refresh()
+	for id: String in ["伐木場", "酒館"]:
+		town.activate_id(id)
+		await frames(2)
+		await key(KEY_ENTER)
+		check(room.rush and g.progress.build.is_empty() and g.progress.bones == 999, "走進%s: 還在燒的時候按確定不會買東西 (%s, 獸骨 %d)" % [id, g.progress.build, g.progress.bones])
+		await wait_for(func() -> bool: return not room.coming())
+		check(room.t >= room.READY, "走進%s: 按了鍵很快就燒完" % id)
+		await key(KEY_ESCAPE)
+		check(room.want() == "", "走進%s: Esc 照常走出來" % id)
+		await outdoors()
+	town.activate_id("伐木場")
+	await frames(2)
+	await key(KEY_ESCAPE)
+	check(town.panel_id == "", "還在燒的時候按 Esc: 直接退回王城")
+	await outdoors()
+	# 走出來燒到一半又走進同一間: 接著補回去, 不會跳回完整的王城
+	town.activate_id("伐木場")
+	await indoors()
+	await wait_for(func() -> bool: return room.t == 1.0)
+	town.close_panel()
+	await wait_for(func() -> bool: return room.t < 0.8)
+	var half: float = room.t
+	town.activate_id("伐木場")
+	await frames(1)
+	check(half > 0.0 and room.t >= half, "走出來一半又進去: 從那裡接著燒回去 (%.2f → %.2f)" % [half, room.t])
+	await key(KEY_RIGHT)
+	check(town.panel_id == "伐木場", "升級面板開著時按左右鍵不會走出屋子")
+	town.close_panel()
+	await outdoors()
+	# 關掉素材圖 (沒有室內): 面板照樣看得到
+	g.settings.sprites = false
+	town.activate_id("伐木場")
+	await frames(2)
+	check(town.upgrade_panel.visible and town.upgrade_panel.modulate.a == 1.0, "關掉素材圖: 升級面板看得到 (透明度 %.2f)" % town.upgrade_panel.modulate.a)
+	town.close_panel()
+	g.settings.sprites = true
+	await frames(2)
 	g.settings.calm = true
 	town.activate_id("酒館")
 	await frames(2)
@@ -962,16 +1015,16 @@ func room_tests() -> void:
 # 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
 func misbuy_tests() -> void:
 	var keep: Dictionary = g.progress.duplicate(true)
-	# 鐵匠鋪: 往下兩排買一把, 再連按兩下確定
+	# 鐵匠鋪: 往下一排、往右一格買一把, 再連按兩下確定
 	g.progress = Meta.clean({"bones": 300})
 	await open_page("smith")
 	await key(KEY_DOWN)
-	await key(KEY_DOWN)
+	await key(KEY_RIGHT)
 	var held := g.get_viewport().gui_get_focus_owner()
 	var row: String = held.get_meta("row", "") if held != null else ""
 	await key(KEY_ENTER)
 	var bones_after: int = g.progress.bones
-	check(row != "" and g.progress.unlocked == [row] and bones_after < 300, "鐵匠鋪: 選到第三排按確定, 買到的是那一把 (%s, 買到 %s)" % [row, g.progress.unlocked])
+	check(row != "" and g.progress.unlocked == [row] and bones_after < 300, "鐵匠鋪: 選到第二排第二格按確定, 買到的是那一把 (%s, 買到 %s)" % [row, g.progress.unlocked])
 	await key(KEY_ENTER)
 	await key(KEY_ENTER)
 	held = g.get_viewport().gui_get_focus_owner()
@@ -996,7 +1049,8 @@ func misbuy_tests() -> void:
 	# 酒館: 買到滿級之後再按
 	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
 	await open_page("shop")
-	await key(KEY_RIGHT)  # 兩欄: 重抽在右邊那欄最下面
+	for i in 2:  # 三欄: 重抽在右邊那欄最下面
+		await key(KEY_RIGHT)
 	for i in D.META.size():
 		held = g.get_viewport().gui_get_focus_owner()
 		if held != null and held.get_meta("row", "") == "重抽":
@@ -1013,6 +1067,7 @@ func misbuy_tests() -> void:
 	await frames(2)
 	await hub_select_with_keys("伐木場")
 	await key(KEY_ENTER)
+	await indoors()
 	check(g.town.panel_id == "伐木場" and g.town.level("伐木場") == 0, "王城: 第一下確定只開面板")
 	await key(KEY_UP)
 	await key(KEY_W)
@@ -1022,6 +1077,7 @@ func misbuy_tests() -> void:
 	check(g.town.shown() == "", "王城: 關掉面板後沒有選取")
 	await hub_select_with_keys("伐木場")
 	await key(KEY_ENTER)
+	await indoors()
 	await key(KEY_ENTER)
 	check(g.town.level("伐木場") == 1, "王城: 開面板後再按 Enter 照常建造")
 	await key(KEY_ESCAPE)
@@ -1153,6 +1209,7 @@ func town_tests() -> void:
 	for id: String in D.TOWN_BUILDS:
 		await hub_select_with_keys(id)
 		await key(KEY_ENTER)
+		await indoors()
 		check(town.panel_id == id and page() == "town", "王城一覽: 選%s只開升級面板" % id)
 		g.progress.wood = 0
 		g.progress.stone = 0
