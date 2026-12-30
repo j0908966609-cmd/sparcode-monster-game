@@ -51,7 +51,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# 戰鬥中不顯示, 免得擋到畫面; 暫停、升級、結算這些選單開著時會出現
 	label.visible = not g.started or g.main_menu.visible
-	var bottom := -156.0 if g.started else -6.0  # 出城後右下角是小地圖 (view/hud.gd, 高 150), 字移到它上面
+	var bottom := -156.0 if g.started and not g.Camp.seated() else -6.0  # 出城後右下角是小地圖 (view/hud.gd, 高 150), 字移到它上面
 	if label.offset_bottom != bottom:
 		label.offset_top = bottom
 		label.offset_bottom = bottom

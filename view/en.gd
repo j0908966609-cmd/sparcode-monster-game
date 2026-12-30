@@ -594,6 +594,7 @@ const WORDS := {
 	"每晚守完選下一站：森林木頭多，山谷石頭多，獵場經驗多，遺跡有人等著救。最後一晚打頭目": "Pick the next stop after every night: forests give wood, valleys stone, hunting grounds XP, ruins hold people to rescue. A boss waits on the last night",
 	"第 %d 天・選下一站": "Day %d - Pick the next stop",
 	"打倒牠就過關": "Beat it to win",
+	"按數字鍵，或點地圖上的站": "Press a number key or click a stop on the map",
 	"最後一站": "Last Stop",
 	"採集地": "Meadow",
 	"獵場": "Hunt",
