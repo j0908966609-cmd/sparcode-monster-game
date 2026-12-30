@@ -301,6 +301,8 @@ func back() -> void:
 		g.resume_run()
 	elif current in ["main", "gate", "shop", "smith", "shelter", "throne"]:  # 回到城鎮畫面
 		visible = false
+		if is_inside_tree():
+			get_viewport().gui_release_focus()  # 焦點留在隱藏的按鈕上, 手把 A 會被它吃掉, 王城收不到
 		g.town.refresh()
 	elif current in SUB_PAGES:
 		if current == "settings":  # 用鍵盤調音量不會有 drag_ended, 離開設定頁時存一次

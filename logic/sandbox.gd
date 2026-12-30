@@ -326,6 +326,10 @@ static func jump(s: Sim, day: int, time: String) -> void:
 	s.events_done = []
 	if not s.route.is_empty():
 		walk(s, mini(s.day - 1, s.route[-1].layer))
+		s.trip = 0.0  # 測試版直接跳到: 騎巨獸去下一站的那一段 (logic/trip.gd) 不用真的走
+		s.was = {}
+		s.pace = 0.0
+		s.ride = 0.0
 	if dawn:  # 照平常天亮的規則跑: 車廂件、岔路都會出現
 		s.night = true
 		s.dawn()
@@ -365,6 +369,10 @@ static func skip(s: Sim) -> void:
 	s.shelf = []  # 天亮還沒選的: 車廂件不裝, 路隨便走一條 (不走的話日期和路線會對不上)
 	if not s.fork.is_empty():
 		s.go(s.rng.randi() % s.fork.size())
+		s.trip = 0.0  # 同 jump: 直接到下一站
+		s.was = {}
+		s.pace = 0.0
+		s.ride = 0.0
 	if s.night:
 		if s.boss() != null and s.day >= D.NIGHTS_TO_WIN:
 			clear_foes(s)

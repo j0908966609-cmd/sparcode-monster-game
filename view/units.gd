@@ -668,7 +668,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	if under > 0.0:  # 踩在水裡: 只畫水面以上
 		lift = 0.0
 		show = minf(show, 1.0 - under / h)
-	var shot := art.shots[posmod(f, art.shots.size())]
+	var shot := l.shots[posmod(f, l.shots.size())]
 	if ghost:
 		pass
 	elif Draw.Stage.live != null:  # 2.5D: 真的影子, 腳下只留一小圈淡的
@@ -698,7 +698,7 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 	if ghost:
 		stamp(g, img, feet, w, h, flip, tint, true, show, f)
 	else:  # 和 stamp 一樣, 只是要查的都先記好了
-		g.draw_texture_rect_region(art.paper, Rect2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show), -w if flip != art.left else w, h * show), Rect2(shot.position + art.spot, Vector2(shot.size.x, shot.size.y * show)), tint)
+		g.draw_texture_rect_region(l.paper, Rect2(roundf(feet.x - w / 2.0), roundf(feet.y - h * show), -w if flip != l.left else w, h * show), Rect2(shot.position + l.spot, Vector2(shot.size.x, shot.size.y * show)), tint)
 	var calm: bool = g.settings.calm
 	var flash: float = g.fx.flash_of(e)
 	if flash > FLASH_SHOW and not calm:  # 被打到閃白: 蓋一層半透明的白 (原本整隻全白 0.1 秒; 範圍武器一次打一群時, 一片白塊看不出是什麼怪)

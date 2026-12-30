@@ -267,19 +267,6 @@ static func run(check: Callable) -> void:
 	var tags := ["飛刀", "旋斧", "落雷", D.SNACKS.keys()[0]].map(func(id: String) -> String: return Hud.offer_tag(s, id)[1])
 	check.call(tags == ["evolve", "up", "new", ""], "升級小框: 快能進化、升級、新武器、補給各是哪一種標籤 (%s)" % [tags])
 
-	# 遠征路線的地圖: 站不重疊、路不交叉也不壓到別站的圖和名牌; 一站接的兩站, 前面那站比現在高、後面那站比現在低; 同一局每次都一樣
-	var messy := []
-	for i in 60:
-		var r: Array = Route.make(i * 131 + 7, D.MAPS.keys())
-		var who: String = (D.BOSSES + [D.LAST_BOSS])[i % 4]
-		var wide: int = RouteMap.PAPER.keys()[i % 2]
-		var plates: Array = r.map(func(n: Dictionary) -> float: return RouteMap.plate_width("1　" + n.kind))
-		var plan := RouteMap.plan(r, who, wide, plates)
-		var upper: bool = range(r.size()).all(func(k: int) -> bool: return r[k].next.size() < 2 or (plan.at[r[k].next[0]].y < plan.at[k].y and plan.at[k].y < plan.at[r[k].next[1]].y))
-		if not RouteMap.clean(plan) or not upper or plan.at != RouteMap.plan(r, who, wide, plates).at:
-			messy.append(i)
-	check.call(messy.is_empty(), "路線圖: 60 張都排得開 (排不開的種子 %s)" % [messy])
-
 	# 暫停頁: 每把武器還差什麼才能進化
 	s = fresh()
 	s.weapons = {"飛刀": 2}

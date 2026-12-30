@@ -721,6 +721,7 @@ func trip_keys() -> void:
 	g.offer_at[0] = -9999
 	await key(KEY_SPACE)
 	check(s.trip > 0.0 and not s.picks.is_empty() and not s.hurry, "換地圖: 升級等著選時, 別的鍵不算加快")
+	settle()  # 整頁三選一的轉盤先停下來、鎖解開 (D-073), 不然第一次按 1 只是停轉
 	await key(KEY_1)
 	check(s.picks.is_empty() and s.passives.get("力量", 0) == 1, "換地圖: 路上可以選升級")
 	await key(KEY_SPACE)
@@ -1263,6 +1264,7 @@ func town_tests() -> void:
 	check(page() == "town" and not hall.is_visible_in_tree(), "王座廳: Esc 回王城")
 	var slain: Dictionary = g.progress.codex.slain
 	g.progress.codex.slain = {"角獸王": 1}
+	await hub_pad(JOY_BUTTON_A)  # 走出來時沒有選取 (main 的新規則): 第一下先亮起城堡, 第二下才進去
 	await hub_pad(JOY_BUTTON_A)
 	check(page() == "throne" and stories.call(true) == 3, "王座廳: 手把 A 進得去, 打倒角獸王後多一段可以重看")
 	for b: Button in g.main_menu.pages.throne.find_children("*", "Button", true, false):
