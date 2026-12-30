@@ -76,9 +76,14 @@ static func nova_reach(s: Sim) -> float:
 	return 110.0 + s.weapons.get("火環", 0) * 20.0
 
 
-# 這把武器的傷害倍率: 全身的力量 × 和塔的共鳴
+# 這把武器的傷害倍率: 全身的力量 × 和塔的共鳴 × 大招 (進化後) 的倍率
 static func power_of(s: Sim, w: String) -> float:
-	return s.power * Resonance.weapon_mul(s, w)
+	return s.power * Resonance.weapon_mul(s, w) * (D.ULT[w][1] if evolved(s, w) and D.ULT.has(w) else 1.0)
+
+
+# 放完一次要等幾秒: 小招照 small, 大招 (進化後) 照 D.ULT
+static func wait(s: Sim, w: String, small: float) -> float:
+	return D.ULT[w][0] if evolved(s, w) else small
 
 
 # 給畫面認的名字: 武器名, 進化後多一個「+」, 合體後再接「&另一把」(只給畫面挑特效用, 不影響結果)
@@ -117,7 +122,7 @@ static func fire_all(s: Sim, delta: float) -> void:
 				Enemies.hurt(s, e, (12.0 + 4.0 * (lv - 1)) * power_of(s, w), s.hero)
 				done = true
 			if done:
-				s.weapon_cd[w] = 0.35 if evolved(s, w) else 0.5
+				s.weapon_cd[w] = wait(s, w, 0.5)
 				s.sounds.append(cry(s, w, "knife"))
 		elif w == "連鎖閃電":
 			chain(s, w, lv)
@@ -154,7 +159,7 @@ static func fire_all(s: Sim, delta: float) -> void:
 			var near := s.enemies.filter(func(e: Sim.Enemy) -> bool: return s.hero.distance_to(e.pos) < 420)
 			if near.is_empty():
 				continue
-			s.weapon_cd[w] = 2.2
+			s.weapon_cd[w] = wait(s, w, 2.2)
 			var storm := evolved(s, w)
 			for i in mini(8 if storm else lv, near.size()):
 				near = near.filter(func(o: Sim.Enemy) -> bool: return o.hp > 0.0)  # 這一輪前幾道已經劈死的不再選, 才不會劈在屍體上 (活著的還是可能被劈兩道)
@@ -172,7 +177,7 @@ static func fire_all(s: Sim, delta: float) -> void:
 			s.quake = maxf(s.quake, 3.0)
 			s.sounds.append(cry(s, w, "thunder"))
 		elif w == "火環":
-			s.weapon_cd[w] = 1.5 if evolved(s, w) else 3.0
+			s.weapon_cd[w] = wait(s, w, 3.0)
 			s.bursts.append([s.hero, nova_reach(s), Color(1.0, 0.6, 0.2), 0.25, look(s, w)])
 			for e in s.enemies.duplicate():
 				if s.hero.distance_to(e.pos) < nova_reach(s):
@@ -182,7 +187,7 @@ static func fire_all(s: Sim, delta: float) -> void:
 			var first := Enemies.nearest(s, s.hero, 320)
 			if first == null:
 				continue
-			s.weapon_cd[w] = 1.3
+			s.weapon_cd[w] = wait(s, w, 1.3)
 			var aim := s.hero.direction_to(first.pos)
 			var length := 320.0 + 30.0 * lv
 			var dirs := [Trig.rotated(aim, -0.45), aim, Trig.rotated(aim, 0.45)] if evolved(s, w) else [aim]
@@ -202,7 +207,7 @@ static func chain(s: Sim, w: String, lv: int) -> void:
 	if e == null:
 		return
 	var big := evolved(s, w)
-	s.weapon_cd[w] = 1.6
+	s.weapon_cd[w] = wait(s, w, 1.6)
 	Enemies.chain(s, e, s.hero, 12 if big else 2 + lv, 200.0 if big else 140.0, (10.0 + 3.0 * lv) * power_of(s, w), look(s, w))
 	s.sounds.append(cry(s, w, "zap"))
 
@@ -213,9 +218,9 @@ static func poison(s: Sim, w: String, lv: int) -> void:
 	if near.is_empty():
 		return
 	var big := evolved(s, w)
-	s.weapon_cd[w] = 2.0 if big else 3.0
+	s.weapon_cd[w] = wait(s, w, 3.0)
 	var e: Sim.Enemy = near[s.rng.randi() % near.size()]
-	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": 5.0 if big else 3.0, "dps": (6.0 + 3.0 * lv) * power_of(s, w), "tick": 0.0, "src": s.source, "look": look(s, w)})
+	s.zones.append({"pos": e.pos, "r": (60.0 + 8.0 * lv) * (1.6 if big else 1.0), "t": D.ULT_POOL if big else 3.0, "dps": (6.0 + 3.0 * lv) * power_of(s, w), "tick": 0.0, "src": s.source, "look": look(s, w)})
 	s.sounds.append(cry(s, w, "poison"))
 
 
@@ -243,11 +248,11 @@ static func frost(s: Sim, w: String, lv: int) -> void:
 	for e in s.enemies.duplicate():
 		if s.hero.distance_to(e.pos) < reach:
 			any = true
-			Enemies.apply_slow(e, 4.0 if big else 2.0 + 0.4 * lv, 0.15 if big else 0.5)
+			Enemies.apply_slow(e, 7.0 if big else 2.0 + 0.4 * lv, 0.15 if big else 0.5)
 			Enemies.hurt(s, e, (4.0 + 2.0 * lv) * power_of(s, w))
 	if not any:
 		return
-	s.weapon_cd[w] = 2.5
+	s.weapon_cd[w] = wait(s, w, 2.5)
 	s.bursts.append([s.hero, reach, Color(0.55, 0.85, 1.0), 0.25, look(s, w)])
 	s.sounds.append(cry(s, w, "frost"))
 
@@ -258,7 +263,7 @@ static func boomerang(s: Sim, w: String, lv: int) -> void:
 	if first == null:
 		return
 	var big := evolved(s, w)
-	s.weapon_cd[w] = 1.4
+	s.weapon_cd[w] = wait(s, w, 1.4)
 	var aim := s.hero.direction_to(first.pos)
 	var length := 240.0 + 20.0 * lv + (80.0 if big else 0.0)
 	for dir: Vector2 in ([aim, -aim] if big else [aim]):
@@ -272,14 +277,14 @@ static func boomerang(s: Sim, w: String, lv: int) -> void:
 	s.sounds.append(cry(s, w, "boomerang"))
 
 
-# 血鐮: 朝最近的怪揮出 120 度扇形, 每砍中一隻回血 (每次最多回 5 隻份); 進化 (血月鐮) 變一整圈、每隻回 2
+# 血鐮: 朝最近的怪揮出 120 度扇形, 每砍中一隻回血 (每次最多回 5 隻份); 進化 (血月鐮) 變一整圈、每隻回 4
 static func scythe(s: Sim, w: String, lv: int) -> void:
 	var reach := 110.0 + 10.0 * lv
 	var first := Enemies.nearest(s, s.hero, reach)
 	if first == null:
 		return
 	var big := evolved(s, w)
-	s.weapon_cd[w] = 1.0
+	s.weapon_cd[w] = wait(s, w, 1.0)
 	var aim := s.hero.direction_to(first.pos)
 	var hit := 0
 	for e in s.enemies.duplicate():
@@ -288,7 +293,7 @@ static func scythe(s: Sim, w: String, lv: int) -> void:
 			Enemies.hurt(s, e, (8.0 + 3.0 * (lv - 1)) * power_of(s, w), s.hero)
 			hit += 1
 	if s.hero_hp > 0.0:
-		s.hero_hp = minf(s.hero_max, s.hero_hp + mini(hit, 5) * (2.0 if big else 1.0))
+		s.hero_hp = minf(s.hero_max, s.hero_hp + mini(hit, 5) * (4.0 if big else 1.0))
 	s.bursts.append([s.hero, reach, Color(0.85, 0.2, 0.3), 0.25, look(s, w), aim.angle()])  # 最後一格: 揮的方向
 	s.sounds.append(cry(s, w, "scythe"))
 
@@ -300,7 +305,7 @@ static func meteor(s: Sim, w: String, lv: int) -> void:
 		return
 	var big := evolved(s, w)
 	var reach := 70.0 + 6.0 * lv + (30.0 if big else 0.0)
-	s.weapon_cd[w] = 3.0
+	s.weapon_cd[w] = wait(s, w, 3.0)
 	var picked: Array = []
 	var crowd := Crowd.new(near, reach)
 	for i in (3 if big else 1):
@@ -389,12 +394,12 @@ class Crowd:
 		return near[best] if best >= 0 else null
 
 
-# 聖光: 以巨獸為中心打傷周圍的怪、幫巨獸補血 (不管英雄在哪); 進化 (天使庇護) 範圍更大、補血加倍, 英雄在範圍內也補
+# 聖光: 以巨獸為中心打傷周圍的怪、幫巨獸補血 (不管英雄在哪); 進化 (天使庇護) 範圍更大、補血四倍, 英雄在範圍內也補
 static func holy(s: Sim, w: String, lv: int) -> void:
 	var big := evolved(s, w)
 	var reach := 180.0 + 10.0 * lv + (60.0 if big else 0.0)
-	s.weapon_cd[w] = 2.5
-	var heal := (3.0 + 1.5 * lv) * (2.0 if big else 1.0)
+	s.weapon_cd[w] = wait(s, w, 2.5)
+	var heal := (3.0 + 1.5 * lv) * (4.0 if big else 1.0)
 	s.beast_hp = minf(s.beast_max, s.beast_hp + heal)
 	if big and s.hero_hp > 0.0 and s.hero.distance_to(s.beast) < reach:
 		s.hero_hp = minf(s.hero_max, s.hero_hp + heal)
@@ -410,7 +415,7 @@ static func crossbow(s: Sim, w: String, lv: int) -> void:
 	var length := 260.0 + 20.0 * lv
 	if Enemies.nearest(s, s.hero, length) == null:
 		return
-	s.weapon_cd[w] = 1.1
+	s.weapon_cd[w] = wait(s, w, 1.1)
 	for i in (8 if evolved(s, w) else 4):
 		var dir := Trig.rotated(Vector2.RIGHT, TAU * i / (8.0 if evolved(s, w) else 4.0))
 		s.shots.append([s.hero, s.hero + dir * length, look(s, w)])
@@ -422,14 +427,14 @@ static func crossbow(s: Sim, w: String, lv: int) -> void:
 	s.sounds.append(cry(s, w, "crossbow"))
 
 
-# 震地錘: 打身邊的怪並讓牠們停住一下 (頭目不會停); 進化 (地裂) 範圍更大、停更久、敲更快
+# 震地錘: 打身邊的怪並讓牠們停住一下 (頭目不會停); 進化 (地裂) 範圍更大、停更久、敲更重
 static func hammer(s: Sim, w: String, lv: int) -> void:
 	var big := evolved(s, w)
 	var reach := 90.0 + 8.0 * lv + (50.0 if big else 0.0)
 	if Enemies.nearest(s, s.hero, reach) == null:
 		return
-	s.weapon_cd[w] = 1.8 if big else 2.6
-	var stop := (0.4 + 0.05 * lv) * (2.0 if big else 1.0)
+	s.weapon_cd[w] = wait(s, w, 2.6)
+	var stop := (0.4 + 0.05 * lv) * (3.0 if big else 1.0)
 	for e in s.enemies.duplicate():
 		if s.hero.distance_to(e.pos) < reach:
 			Enemies.hurt(s, e, (12.0 + 4.0 * (lv - 1)) * power_of(s, w))
@@ -447,7 +452,7 @@ static func whirlwind(s: Sim, w: String, lv: int) -> void:
 		return
 	var big := evolved(s, w)
 	var reach := 110.0 + 8.0 * lv + (40.0 if big else 0.0)
-	s.weapon_cd[w] = 3.0
+	s.weapon_cd[w] = wait(s, w, 3.0)
 	var picked: Array = []
 	var crowd := Crowd.new(near, reach)
 	var champ: Sim.Enemy = null  # 附近有精英或頭目: 第一道旋風颳在牠身上 (不然牠通常不在怪最密的地方, 一直打不到)

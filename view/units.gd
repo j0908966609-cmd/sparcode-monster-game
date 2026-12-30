@@ -138,7 +138,7 @@ static func walked_by(key: Variant, p: Vector2, start := 0.0) -> Array:
 
 # 畫一格圖, 腳底中間在 feet。w、h: 畫面上的寬高 (壓扁拉長用); show: 從地面露出多少 (1 = 整隻)
 # f: 第幾格動畫 (V2 素材才有; 舊的格子圖只有一格)
-static func stamp(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, white := false, show := 1.0, f := 0) -> void:
+static func stamp(g: CanvasItem, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, white := false, show := 1.0, f := 0) -> void:
 	var tex: Texture2D = Sprites.whites.get(img.sheet, Sprites.textures[img.sheet]) if white else Sprites.textures[img.sheet]
 	var src := Sprites.region(img, f)
 	src.size.y *= show
@@ -730,7 +730,7 @@ static func fuse(sim: Sim, p: Vector2, goal: Vector2, size: float) -> float:
 
 
 # 沿著外形描一圈邊: 把剪影往八個方向各移 thick 畫一次, 圖再畫在上面
-static func rim(g: Game, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, thick: float, show: float, f := 0) -> void:
+static func rim(g: CanvasItem, img: Dictionary, feet: Vector2, w: float, h: float, flip: bool, color: Color, thick: float, show: float, f := 0) -> void:
 	if not Sprites.whites.has(img.sheet):
 		return
 	for x in [-thick, 0.0, thick]:
@@ -781,11 +781,27 @@ const JUMP_ARC := 22.0  # 跳下車時往上彈多高
 const HERO_RIM := Color("1a1420")  # 英雄外面一格深色的邊: 衣服是棕色的, 站在草叢、泥土路上會看不到自己在哪
 
 
+static var shown := {}  # 第幾位 -> 這一幀身體怎麼畫的 [圖, 腳的位置, 寬高, 朝左, 露出多少, 第幾格, 顏色]
+
+
+# 招太多的時候, 把英雄描上自己顏色的邊、在特效上面再畫一次, 隨時看得到自己在哪 (兩位成員試玩 12/28)。much: 多明顯 (0 ～ 1)
+static func on_top(g: CanvasItem, party: int, much: float, tint := Color.WHITE) -> void:
+	if much <= 0.01:
+		return
+	for who: int in shown:
+		if who >= party:
+			continue
+		var a: Array = shown[who]
+		rim(g, a[0], a[1], a[2].x, a[2].y, a[3], Color(Draw.PLAYER_COLORS[who], much), 2.0, a[4], a[5])
+		stamp(g, a[0], a[1], a[2].x, a[2].y, a[3], a[6] * tint, false, a[4], a[5])
+
+
 # 英雄的身體和影子 (血條和武器由 view/draw.gd 接著畫)。走路時一步一跳、左右晃; 站著時慢慢呼吸; 面向移動的方向; 被打到染紅
 static func hero(g: Game) -> void:
 	var sim := g.sim
 	var who := mini(hero_n, 3)
 	hero_n += 1
+	shown.erase(who)
 	var p := sim.hero
 	var moved: float = p.distance_to(hero_last[who])
 	hero_last[who] = p
@@ -850,6 +866,8 @@ static func hero(g: Game) -> void:
 		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, HERO_RIM, 2.0, show, f)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, body, false, show, f)
 		g.draw_set_transform(Vector2.ZERO)
+		if not Draw.Camp.seated():
+			shown[who] = [img, p + Vector2(0, 16.0 - hop), size, left, show, f, body]
 		if not swing.is_empty() and f % 6 >= 2:  # 第 2 格敲到: 碎屑從工具那頭噴出來
 			Sprites.put(g, Sprites.pick(Sprites.CHIPS, "樹" if work[1] == "樹" else "石"), p + Vector2(-26.0 if left else 26.0, 4), left, Color.WHITE, false, 0, f % 6 - 2)
 		if under > 0.0:
