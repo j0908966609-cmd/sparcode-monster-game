@@ -8,8 +8,9 @@ const Terrain := preload("res://logic/terrain.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Units := preload("res://view/units.gd")
 const Weather := preload("res://view/weather.gd")
-const Camp := preload("res://view/camp.gd")
 const Skies := preload("res://view/sky.gd")
+const Camp := preload("res://view/camp.gd")
+const Sim := preload("res://sim.gd")
 
 const BEAST_LIGHT := 330.0  # 凱昀 12/15: 戰車的光太大太橘 -> 小一點、照在地上壓扁 (BEAST_FLAT)、顏色淡一點  # 巨獸身邊亮的範圍 (世界座標的距離)
 const HERO_LIGHT := 150.0  # 凱昀 12/15: 油燈太亮、光不好看 -> 小一圈、弱一點 (HERO_POWER)
@@ -34,6 +35,18 @@ const DAWN := 3.0  # 天亮的過場幾秒
 const MIST := 9.0  # 2.5D: 天亮後地上的薄霧幾秒散掉 (和出發前的整頓差不多長)
 # 2.5D: 每張地圖白天的光 [染上的顏色, 陽光多強]。王國平原照舊的暖黃; 沼澤灰綠、陽光弱; 荒原像有煙, 影子偏紫灰
 const AIRS := {"黑潮沼澤": [Vector3(0.88, 1.0, 0.92), 0.5], "灰燼荒原": [Vector3(0.98, 0.93, 1.0), 0.65]}
+
+
+# 換地圖的路上慢慢從上一站的光換成下一站的
+static func air_of(s: Sim) -> Array:
+	var to: Array = AIRS.get(s.map, [Vector3.ONE, 1.0])
+	if s.was.is_empty():
+		return to
+	var from: Array = AIRS.get(s.was.map, [Vector3.ONE, 1.0])
+	var k := smoothstep(s.bend.x - 400.0, s.bend.y, s.beast.x)
+	return [from[0].lerp(to[0], k), lerpf(from[1], to[1], k)]
+
+
 const CODE := """
 shader_type canvas_item;
 uniform float dark = 0.0;
@@ -384,7 +397,8 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	if Camp.seated():  # 選路前扎營: 天色退回快天亮的時候, 火光才看得見
 		light = [Camp.DARK, 0.0, 0.0]
 	dark_now = light[0]
-	Weather.rain = Weather.rain_at(sim.map, sim.day, sim.night, sim.clock) if g.started else 0.0
+	if g.started:
+		Weather.turn(sim, now)
 	var sun: float = (1.0 - light[0]) if g.started and Sprites.on else 0.0
 	shade.visible = light[0] > 0.0 or light[1] > 0.0 or light[2] > 0.0 or sun > 0.0
 	if mat == null or not shade.visible:
@@ -492,12 +506,12 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	tints.resize(SPLIT_LIGHTS)
 	flat.resize(SPLIT_LIGHTS)
 	mat.set_shader_parameter("sun", sun)
-	mat.set_shader_parameter("rain", Weather.rain)
+	mat.set_shader_parameter("rain", Weather.grey)
 	var corner2: Vector2 = g.split.cam.position + g.split.cam.offset - shade.size / 2.0 / zoom  # 2P 畫面左上角在世界的哪裡 (分割時才用)
 	var glow_mat := sunlight.material as ShaderMaterial if sunlight != null else null
 	if glow_mat != null:
 		sunlight.visible = sun > 0.0
-		glow_mat.set_shader_parameter("sun", sun * (1.0 - Weather.rain) * (AIRS[sim.map][1] if lit and AIRS.has(sim.map) else 1.0))
+		glow_mat.set_shader_parameter("sun", sun * (1.0 - Weather.grey) * (air_of(sim)[1] if lit else 1.0))
 		glow_mat.set_shader_parameter("hue", tone[2])
 		glow_mat.set_shader_parameter("zoom", zoom)
 		glow_mat.set_shader_parameter("cam", g.get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO)
@@ -523,8 +537,8 @@ static func update(g: Game, shade: ColorRect, now: float) -> void:
 	mat.set_shader_parameter("dark", light[0])
 	mat.set_shader_parameter("moon_tint", MOONS[clampi(sim.day, 1, MOONS.size()) - 1])
 	if lit:
-		mat.set_shader_parameter("air", AIRS[sim.map][0] if AIRS.has(sim.map) else Vector3.ONE)
-		mat.set_shader_parameter("mist", mist_at(now - dawn_at))
+		mat.set_shader_parameter("air", air_of(sim)[0])
+		mat.set_shader_parameter("mist", maxf(mist_at(now - dawn_at), Weather.fog))
 	mat.set_shader_parameter("dusk", light[1])
 	mat.set_shader_parameter("dawn", light[2])
 	mat.set_shader_parameter("view_size", shade.size)

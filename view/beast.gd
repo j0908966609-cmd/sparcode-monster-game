@@ -30,6 +30,9 @@ static var rest := 0.0  # 0 = 站著走, 1 = 趴著
 static var last_frame := 0.0
 static var last_hp := 0.0
 static var alarm := 0.0  # 剛被咬: 眼睛睜開幾秒
+static var worn := 0  # 戰車破到第幾階段 (view/actor.gd 的 wear)
+static var crisp := {}  # 模型的名字 -> 放大不糊的圖 (沒開 2.5D 時用)
+static var pulled := -1.0  # 磁鐵上次吸到東西的時間
 
 
 # D-029 提議中: 戰車前面的馬車和拉車的馬; 車上坐著這局救回來的人 (木頭、石頭堆由 cargo() 畫在馬車後段)
@@ -44,7 +47,7 @@ static func cart(g: Game, b: Vector2, now: float, walking: bool) -> void:
 	g.draw_texture_rect(tex, Rect2((b + Sprites.CART_AT).round(), tex.get_size() * Sprites.scale_of("cart")), false)
 	for i in range(Alive.off(g), mini(sim.riders.size(), Sprites.CART_SEATS.size())):
 		var who: String = sim.riders[i]
-		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
+		var img := Sprites.seated(who)
 		var bob := Vector2(0, -1.0 if walking and sin(now * 9.0 + i) > 0.0 else 0.0)
 		Sprites.put(g, img, b + Sprites.CART_SEATS[i] + bob, false)
 
@@ -69,13 +72,18 @@ static func draw(g: Game, now: float) -> void:
 	var art := Sprites.sheet("beast")
 	var hurt := sim.beast_hp / sim.beast_max
 	var smoke := SMOKE
+	var was := worn
+	worn = Draw.Stage.Actor.wear(was, hurt)
+	if worn > was and sim.state == "play":
+		splinters(g)
+		g.play(["wagon_crack_s", "wagon_crack_m", "wagon_crack_l"][clampi(worn - 1, 0, 2)])
 	if Draw.Stage.live != null:  # 2.5D: 立體的戰車和猛獁 (view/actor.gd); 猛獁和人、樹排前後, 由 Draw.depth 貼
 		var actor: Draw.Stage.Actor = g.stage.actor
-		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0)
+		actor.pose(b, sim.wagon_lv, lie, now, dt, Units.dark, hurt, alarm > 0.0, worn, sim.parts, pulling(g, now))
 		actor.paint_wagon(g)
 		Draw.FxDepth.shine(g.fx, g, true)
 		slots(g, now, Vector2(0, -actor.bob), art)
-		parts(g, Vector2(0, -actor.bob))
+		mist(g, now, Vector2(0, -actor.bob))
 		if Units.dark > 0.15:  # 天黑: 前面兩根角柱點起火把
 			var body2: Rect2 = D.WAGON_BODY[sim.wagon_lv]
 			for x: float in [body2.position.x + 2.0, body2.end.x - 10.0]:
@@ -95,7 +103,15 @@ static func draw(g: Game, now: float) -> void:
 		var long: float = (D.WAGON_BODY[sim.wagon_lv] as Rect2).size.x / (D.WAGON_BODY[4] as Rect2).size.x  # 和 Lv5 比有多長: 影子和冒煙的地方跟著縮 (車頭對齊, 往車尾縮)
 		smoke = WAGON_SMOKE.map(func(p: Vector2) -> Vector2: return Vector2(FRONT - (FRONT - p.x) * long, p.y))
 		Units.oval(g, b + Vector2(FRONT - (FRONT - 24.0) * long, 112), 215.0 * long, 40.0, Color(0, 0, 0, 0.25))
-		g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
+		parts(g, Vector2(0, body), true)
+		if worn == 0:
+			g.draw_texture_rect(wagon, Rect2((b + look[1] + Vector2(0, body)).round(), wagon.get_size() * look[2]), false)
+		else:  # 破的車身只有模型的圖有, 輪子另外貼
+			const Actor := Draw.Stage.Actor
+			flat(g, "wagon%d" % (sim.wagon_lv + 1), worn, Vector3.ZERO, Vector2(0, body))
+			var spots: Array = Actor.wheels_at(sim.wagon_lv)
+			for i in spots.size():
+				flat(g, "wheelx" if Actor.wheel_bad(i, spots.size(), worn) else "wheel", 0, Vector3(spots[i] / Actor.PX, 0, Actor.WHEEL_Z - D.WAGON_TRIM[sim.wagon_lv] / Actor.PX), Vector2(0, body))
 		cart(g, b + Vector2(0, body), now, walking)
 	else:
 		Units.oval(g, b + Vector2(0, 70), 170.0 + 10.0 * lie, 51.0 + 4.0 * lie, Color(0, 0, 0, 0.25 + 0.07 * lie))
@@ -134,23 +150,65 @@ static func draw(g: Game, now: float) -> void:
 		else:
 			g.draw_circle(head + Vector2(18, -10), 7, Color("ffd45e"))
 		g.draw_rect(Rect2(b + Vector2(-210, -8 + body), Vector2(60, 18)), Color("8a6a45"))
+	if wagon != null:
+		parts(g, Vector2(0, body), false)
+		mist(g, now, Vector2(0, body))
 	cargo(g, Vector2(0, body), wagon != null)
 	slots(g, now, Vector2(0, body), art)
-	if wagon != null:
-		parts(g, Vector2(0, body))
 	flames(g, now, Vector2(0, body))
 	smoking(g, now, hurt, smoke[1] + Vector2(0, body))
 	health(g, now, hurt)
 
 
-const PART_X := [-56.0, 56.0, -96.0, 96.0]  # 裝上的車廂件掛在車身前面, 樓梯的左右兩邊
+# 沒開 2.5D: 把戰車模型的一格當平面圖貼上去。at: 離戰車的原點幾個方塊
+static func flat(g: Game, id: String, frame: int, at: Vector3, shift: Vector2) -> void:
+	const Actor := Draw.Stage.Actor
+	var info: Dictionary = Actor.MODELS.get_meta(id)
+	var spot: Vector2 = g.sim.beast + Vector2(0, Actor.GROUND) + (info.at + Vector2(at.x, at.z - at.y)) * Actor.PX + shift
+	if not crisp.has(id):
+		crisp[id] = Sprites.crisp(Actor.TEX[id][0])
+	g.draw_texture_rect_region(crisp[id], Rect2(spot.round(), info.size * Actor.PX), Rect2(Vector2(info.size.x * frame, 0), info.size))
 
 
-# D-060 提議中: 這局裝上的車廂件, 一件一塊牌子
-static func parts(g: Game, shift: Vector2) -> void:
-	for i in mini(g.sim.parts.size(), PART_X.size()):
-		var at := (g.sim.beast + Vector2(D.WAGON_STAIRS[g.sim.wagon_lv] + PART_X[i], 58.0 - D.WAGON_TRIM[g.sim.wagon_lv]) + shift).round()
-		UI.icon(g, D.PARTS[g.sim.parts[i]].icon, at - Vector2(17, 17), 34.0, UI.BRONZE)
+# 沒開 2.5D: 這局裝上的車廂件 (D-060 提議中)。behind: 在車後面的 (瞭望台), 先畫
+static func parts(g: Game, shift: Vector2, behind: bool) -> void:
+	const Actor := Draw.Stage.Actor
+	for part in g.sim.parts:
+		if (part == "瞭望台") == behind:
+			flat(g, Actor.GEAR[part], Actor.gear_frame(part, g.sim.wagon_lv, false), Actor.gear_at(part, g.sim.wagon_lv), shift)
+
+
+# 車又破了一階: 木屑從車身噴出來, 只噴這一次
+static func splinters(g: Game) -> void:
+	var body: Rect2 = D.WAGON_BODY[g.sim.wagon_lv]
+	for i in 24:
+		var at := g.sim.beast + Vector2(randf_range(body.position.x, body.end.x), randf_range(-30.0, 60.0))
+		g.fx.emit(g.fx.SHARD, at, Vector2(randf_range(-90, 90), randf_range(-170, -60)), randf_range(0.5, 0.9), randf_range(6.0, 10.0), [Color("c09d68"), Color("a87a4c"), Color("5b4530")][i % 3])
+
+
+const PULL := 130.0  # 經驗、養分飛到離車中間這麼近: 磁鐵亮一下
+const PULL_SHOW := 0.4
+
+
+# 磁鐵是不是正吸到東西 (設定「減少閃光」時不亮)
+static func pulling(g: Game, now: float) -> bool:
+	if g.settings.calm or not g.sim.parts.has("磁鐵貨箱"):
+		return false
+	var close := func(p: Vector2) -> bool: return p.distance_to(g.sim.beast) < PULL
+	if g.sim.gems.any(close) or g.sim.orbs.any(close):
+		pulled = now
+	return absf(now - pulled) < PULL_SHOW
+
+
+# 寒霧箱: 兩團淡淡的冷霧貼著箱子往下沉 (設定「減少閃光」時停住不動)
+static func mist(g: Game, now: float, shift: Vector2) -> void:
+	if not g.sim.parts.has("寒霧箱"):
+		return
+	var tail: Vector3 = Draw.Stage.Actor.gear_at("寒霧箱", g.sim.wagon_lv) * 2.0
+	for k in 2:
+		var t := 0.35 + k * 0.3 if g.settings.calm else fmod(now * 0.16 + k * 0.5, 1.0)
+		var at := g.sim.beast + Vector2(tail.x - 20.0 - 14.0 * t + 16.0 * k, 50.0 + tail.z + 46.0 * t) + shift
+		Units.oval(g, at, 12.0 + 14.0 * t, 6.0 + 5.0 * t, Color(0.72, 0.85, 0.9, 0.2 * sin(PI * t)))
 
 
 # 快撐不住才冒煙, 只冒一處 (原本 60% 以下就冒、30% 以下冒三處; 血量看血條就夠了)
@@ -166,7 +224,7 @@ static func smoking(g: Game, now: float, hurt: float, from: Vector2) -> void:
 # 2.5D: 猛獁背上的東西 (救回來的人、木頭、石頭), 貼完猛獁再畫
 const PACK_WOOD := Vector2(328, -84)
 const PACK_STONE := Vector2(328, -50)
-const PACK_SEATS := [Vector2(376, -120), Vector2(400, -120), Vector2(423, -120), Vector2(372, -76), Vector2(397, -76), Vector2(421, -76)]  # 前後兩排, 都站在平台的欄杆裡面
+const PACK_SEATS := [Vector2(376, -120), Vector2(400, -112), Vector2(423, -112), Vector2(372, -76), Vector2(397, -76), Vector2(421, -76)]  # 前後兩排, 都站在平台的欄杆裡面
 const PACK_NOTE := Vector2(320, -44)  # 木頭有幾個寫在前面的欄杆上 (寫在木頭堆腳下會被石頭堆蓋住), 石頭的在右邊
 
 
@@ -181,11 +239,10 @@ static func pack(g: Game, now: float) -> void:
 	for i in range(Alive.off(g), mini(sim.riders.size(), PACK_SEATS.size())):
 		var who: String = sim.riders[i]
 		var nod := Vector2(0, -1.0 if actor.still < 0.15 and sin(now * 9.0 + i) > 0.0 else 0.0)
-		var img := Sprites.pick(Sprites.PEOPLE, who if Sprites.PEOPLE.has(who) else "國民")
-		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod
-		g.stage.cast_img(img, Draw.box_of(img, at), false, 0, up)
-		for side: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:  # 深色外框: 人和木地板顏色太像
-			Sprites.put(g, img, at + side, false, Color("2a1f24"), true)
+		var img := Sprites.seated(who)
+		var tier := Vector2(0, roundf(actor.lift(PACK_SEATS[i].x)))
+		var at: Vector2 = sim.beast.round() + PACK_SEATS[i] + low + nod - tier
+		g.stage.cast_img(img, Draw.box_of(img, at), false, 0, up + tier.y)
 		Sprites.put(g, img, at, false)
 
 
@@ -222,9 +279,9 @@ static func health(g: Game, now: float, hurt: float) -> void:
 # 塔位: 空的畫石座, 有人站在旁邊時亮起來、上面的加號跳動; 有塔的畫塔。shift: 跟著巨獸身體的起伏一起動
 const CARGO_WOOD := Vector2(-124, 22)  # 木頭堆、石頭堆在車上的位置 (相對巨獸; 甲板左右兩端, 不擋塔位)
 const CARGO_STONE := Vector2(126, 22)
-const CARGO_WIDE := 2  # 一排幾個
-const CARGO_ROWS := 7  # 最多疊幾排 (再多就不往上長了, 數字看左上角)
-const CARGO_PER := [3, 2]  # 多少木頭畫一根、多少石頭畫一塊 (一棵樹給 3、一塊石頭給 2: 每敲完一個就多一個)
+const PILES := {"木頭": {"sheet": "v2_woodpile", "frame": Vector2i(48, 32), "scale": 1}, "石頭": {"sheet": "v2_stones_m", "frame": Vector2i(32, 32), "scale": 1}}
+const PILE_PER := [12, 8]  # 每多這麼多就多一堆
+const PILE_AT := [Vector2(-8, -20), Vector2(6, -14), Vector2(-4, -8)]
 
 
 # 這局採到的木頭、石頭堆在車上, 拿越多疊越高 (只是畫面; 數字在左上角)。巨龜沒有甲板, 堆在背上兩側
@@ -241,24 +298,16 @@ static func cargo(g: Game, shift: Vector2, on_wagon: bool) -> void:
 static func pile(g: Game, k: int, have: int, at: Vector2, up := 0.0, note := at) -> void:
 	if have <= 0:
 		return
-	var sheet := Sprites.sheet("field")
-	var left := mini(ceili(float(have) / CARGO_PER[k]), CARGO_WIDE * CARGO_ROWS)
-	var row := 0
-	while left > 0:
-		var n := mini(left, CARGO_WIDE)
-		for i in n:
-			var spot := (at + Vector2((i - (CARGO_WIDE - 1) / 2.0) * (26.0 if k == 0 else 22.0) + (4.0 if row % 2 == 1 else 0.0), -row * 8.0)).round()
-			if sheet != null:
-				var cut := Rect2(16, 10, 14, 5) if k == 0 else Rect2(32, 10, 12, 5)
-				var box := Rect2(spot - Vector2(cut.size.x, cut.size.y * 2.0), cut.size * 2.0)
-				if Draw.Stage.live != null:
-					g.stage.cast(sheet, cut, box, false, up + row * 8.0)
-				g.draw_texture_rect_region(sheet, box, cut)
-			else:
-				g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
-		left -= n
-		row += 1
-	# 堆旁邊寫有幾個 (堆最高只畫到 CARGO_ROWS 排, 數字才準)
+	var img := Sprites.pick(PILES, "木頭" if k == 0 else "石頭")
+	for i in mini(1 + have / PILE_PER[k], PILE_AT.size()):  # 後面的先畫
+		var spot: Vector2 = (at + PILE_AT[i]).round()
+		if img.is_empty():
+			g.draw_rect(Rect2(spot - Vector2(12, 9), Vector2(24, 8)), Color("bc7c4c") if k == 0 else Color("96a0b2"))
+			continue
+		if Draw.Stage.live != null:
+			g.stage.cast_img(img, Draw.box_of(img, spot), false, 0, up)
+		Sprites.put(g, img, spot)
+	# 堆旁邊寫有幾個 (最多畫三堆, 數字才準)
 	var icon := Sprites.pick(Sprites.RESOURCE_ICONS, "木頭" if k == 0 else "石頭")
 	if not icon.is_empty():  # V2 的木頭、石頭小圖加數字
 		Sprites.put(g, icon, (note + Vector2(-14.0, 10.0)).round(), false, Color.WHITE, false, 2)

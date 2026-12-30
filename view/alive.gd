@@ -151,7 +151,7 @@ static func camp(g: Game) -> void:
 	var puffs := Camp.smoke.bind(g) if Camp.stage == "out" else Draw.embers.bind(g, camp_at + Vector2(0, -34), now, 0) if resting else Callable()
 	Draw.tall["camp"] = [camp_at.y, camp_at, fire, tint, puffs]
 	for i in mini(sim.riders.size(), SEATS.size()):
-		var who := Sprites.pick(Sprites.PEOPLE, sim.riders[i] if Sprites.PEOPLE.has(sim.riders[i]) else "國民")
+		var who := Sprites.seated(sim.riders[i])
 		if who.is_empty():
 			continue
 		var at := camp_at + spots[i]

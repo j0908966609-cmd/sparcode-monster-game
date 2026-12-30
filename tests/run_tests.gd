@@ -69,19 +69,70 @@ func bot_move(s: Sim) -> Vector2:
 				break
 		if s.slot_near_hero() >= 0:
 			s.build("箭塔" if s.towers.size() % 2 == 0 else "砲塔")
-	goal = Bot.way(s, goal)
+	goal = Deck.way(s, goal)
 	return s.hero.direction_to(goal) if s.hero.distance_to(goal) > 10 else Vector2.ZERO
 
 
 # 拉車的巨獸模型: 每一隻都有走路的格子加最後 4 格 (站、蹲、趴、吸氣), 圖的寬度剛好放得下全部格子
 func beast_models() -> void:
 	const Actor := preload("res://view/actor.gd")
-	for id: String in ["mammoth", "toad", "elk", "strider", "elk3d", "strider3d"]:
+	for id: String in ["mammoth", "toad", "elk", "strider", "elk3d", "strider3d", "stag"]:
 		var info: Dictionary = Actor.MODELS.get_meta(id)
 		var tex: Texture2D = Actor.TEX[id][0]
 		check(info.meshes.size() >= 16, "%s 有走路和休息的動作 (%d 格)" % [id, info.meshes.size()])
 		check(tex.get_size() == Vector2(info.size.x * info.meshes.size(), info.size.y), "%s 的圖和形狀格數一樣 (%s, %s × %d)" % [id, tex.get_size(), info.size, info.meshes.size()])
-	check(Actor.animal == "mammoth", "沒有特別指定時還是猛獁拉車")
+	check(Actor.animal == "stag", "沒有特別指定時是骨面巨鹿拉車 (D-079 提議中)")
+	const Deck := preload("res://logic/deck.gd")
+	check(Actor.lift(Deck.SADDLE.position.x) == 0.0 and Actor.lift(Deck.LADDER) == 0.0 and Actor.lift(Deck.SADDLE.end.x) == 20.0, "骨面巨鹿的平台分兩層: 梯子上來是低的那層, 前面高")
+	Actor.animal = "mammoth"
+	check(Actor.lift(Deck.SADDLE.end.x) == 0.0, "其他巨獸的平台還是平的")
+	Actor.animal = "stag"
+	wagon_models(Actor)
+
+
+# 戰車越破換越破的模型, 每一種車廂件都有自己的模型; 位置不碰塔位、樓梯, 彼此也不疊在一起
+func wagon_models(Actor: GDScript) -> void:
+	var many := {"wheel": 6, "wheelx": 48, "gear_magnet": 2, "gear_frost": 1, "gear_herbs": 1, "gear_lookout": 1, "gear_spikes": 5, "gear_iron": 5}
+	for lv in 5:
+		many["wagon%d" % (lv + 1)] = Actor.WEAR.size() + 1
+	for id: String in many:
+		var info: Dictionary = Actor.MODELS.get_meta(id)
+		var tex: Texture2D = Actor.TEX[id][0]
+		check(info.meshes.size() == many[id] and tex.get_width() <= 8192 and tex.get_size() == Vector2(info.size.x * many[id], info.size.y) and Actor.TEX[id][1].get_size() == tex.get_size(), "%s 有 %d 格, 圖和形狀一樣大" % [id, many[id]])
+	var hp := [1.0, 0.76, 0.75, 0.5, 0.52, 0.54, 0.25, 0.1, 0.27, 0.29, 0.79, 1.0]
+	var stage := 0
+	var seen := []
+	for h: float in hp:
+		stage = Actor.wear(stage, h)
+		seen.append(stage)
+	check(seen == [0, 0, 1, 2, 2, 1, 3, 3, 3, 2, 0, 0], "戰車血量 75%%、50%%、25%% 各換一次模型, 多修好 3%% 才換回來 %s" % [seen])
+	for part: String in D.PARTS:
+		check(Actor.GEAR.has(part), "車廂件有自己的模型: " + part)
+	for lv in 5:
+		var car := Image.create(260, 240, false, Image.FORMAT_L8)  # 每一格被哪一件佔了
+		var clean := true
+		for i in D.WAGON_SLOTS[lv].size():
+			var slot: Vector2 = (D.WAGON_SLOTS[lv][i] - Vector2(20, 10 + Actor.GROUND)) / Actor.PX
+			car.fill_rect(Rect2i(Vector2i(slot) + Vector2i(125, 150), Vector2i(20, 9)), Color.WHITE)  # 石座朝上的那一面
+		car.fill_rect(Rect2i(int(D.WAGON_STAIRS[lv] / Actor.PX) - 8 + 125, 150 - 6, 16, 60), Color.WHITE)
+		for part: String in D.PARTS:
+			var info: Dictionary = Actor.MODELS.get_meta(Actor.GEAR[part])
+			var pic: Image = Actor.TEX[Actor.GEAR[part]][0].get_image()
+			var at: Vector3 = Actor.gear_at(part, lv)
+			var from: Vector2 = info.at + Vector2(at.x, at.z - at.y) + Vector2(125, 150)
+			var hits := 0
+			for y in int(info.size.y):
+				for x in int(info.size.x):
+					if part == "瞭望台" and info.at.y + y > -84:  # 下半截在車的後面, 本來就看不到
+						continue
+					if pic.get_pixel(x + int(info.size.x) * Actor.gear_frame(part, lv, false), y).a > 0.7:
+						var spot := Vector2i(from) + Vector2i(x, y)
+						hits += int(car.get_pixelv(spot).r > 0.5)
+						car.set_pixelv(spot, Color.WHITE)
+			clean = clean and hits <= 120  # 一件有上千格, 只有邊邊可以碰到
+			if hits > 0:
+				print("  戰車 Lv%d %s 疊到 %d 格" % [lv + 1, part, hits])
+		check(clean, "戰車 Lv%d 的車廂件不擋塔位、樓梯, 也不互相蓋住" % (lv + 1))
 
 
 # 猛獁最後一吼 (D-054 提議中): 戰車血量第一次低於 25% 時清掉戰車周圍的怪, 一局一次
@@ -655,6 +706,31 @@ func _initialize() -> void:
 	for i in 60:
 		Gather.gather(s, 0.1)
 	check(s.cut.get(Vector2i(tree), 1.0) <= 0.0 and s.wood == wood0 + D.TREE_WOOD, "森林的樹走過去就會砍倒, 給木頭, 留樹樁")
+	# D-089 提議中: 巨獸擋人, 從梯子爬到背上
+	var ride := fresh()
+	ride.crystals.clear()
+	ride.hero = ride.beast + Vector2(Deck.LADDER + 60, 200)
+	for i in 80:
+		HeroRules.move(ride, 0.02, Vector2.UP)
+	check(not Deck.on_beast(ride.hero + Deck.FEET - ride.beast) and ride.hero.y > ride.beast.y + 90, "巨獸擋人, 不能從身體穿過去")
+	ride.hero = ride.beast + Vector2(Deck.LADDER + 20, 200)
+	for i in 200:
+		HeroRules.move(ride, 0.02, Vector2.UP)
+		if Deck.SADDLE.has_point(ride.hero + Deck.FEET - ride.beast):
+			break
+	check(Deck.SADDLE.has_point(ride.hero + Deck.FEET - ride.beast) and Deck.height(ride) > 1.5 and Deck.out_of_reach(ride, ride.hero, "爬行者"), "從梯子爬得到巨獸背上, 比甲板高, 地上的怪搆不到")
+	ride.night = true
+	ride.day = D.CLIMB_FROM_DAY
+	check(load("res://logic/climb.gd").riders(ride).is_empty(), "人在巨獸背上時, 怪不會爬戰車的樓梯來找他")
+	var spot := ride.hero - ride.beast
+	ride.beast.x += 5.0
+	ride.ride = 5.0
+	HeroRules.move(ride, 0.02, Vector2.ZERO)
+	check((ride.hero - ride.beast).distance_to(spot) < 0.01, "站在巨獸背上跟著走")
+	ride.ride = 0.0
+	for i in 200:
+		HeroRules.move(ride, 0.02, Vector2.RIGHT)
+	check(ride.air <= 0.0 and Deck.can_stand(ride, ride.hero + Deck.FEET - ride.beast) and Deck.height(ride) == 0.0, "在巨獸背上一直往外推會跳下去, 落在走得到的地方")
 	# D-064 提議中: 碰撞
 	var Collide = load("res://logic/collide.gd")
 	var col := fresh()
@@ -679,15 +755,27 @@ func _initialize() -> void:
 	col.hero = col_trunk + Vector2(200, 0)
 	HeroRules.move(col, 0.01, Vector2.ZERO)
 	check(col.hero == col_trunk + Vector2(200, 0), "晶簇不擋人")
-	col.crystals = [{"pos": col_trunk, "hp": 9.0, "kind": "石"}]
-	for from: Vector2 in [Vector2(-80, 0), Vector2(80, 4), Vector2(3, -80), Vector2(-3, 80), Vector2(-60, 60)]:  # 從哪一邊走過去都被擋住, 而且站在那裡敲得到
-		col.hero = col_trunk + Collide.ROCK_AT - Deck.FEET + from
-		var through := false
-		for i in 12:
-			var to_rock: Vector2 = col_trunk + Collide.ROCK_AT - Deck.FEET - col.hero
-			HeroRules.move(col, 0.05, to_rock.normalized())
-			through = through or ((col.hero + Deck.FEET - col_trunk - Collide.ROCK_AT) / Collide.ROCK).length() < 0.99
-		check(not through and col.hero.distance_to(col_trunk) < 46, "大石頭擋人, 擋住時還敲得到 (從 %s 走過去, 離 %.0f)" % [from, col.hero.distance_to(col_trunk)])
+	col.crystals = [{"pos": col_trunk, "hp": 9.0, "kind": "石"}]  # D-089 提議中
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		col.hero = col_trunk - way * 60.0
+		for i in 9:
+			HeroRules.move(col, 0.02, way)
+		check((col.hero + Deck.FEET).distance_to(col_trunk + Collide.ROCK) >= Collide.FOOT_R + Collide.ROCK_R - 0.01 and col.hero.distance_to(col_trunk) < 46, "大石頭擋人, 從 %s 走過去擋住時還敲得到" % way)
+	col.crystals.clear()
+	col.walls = {"岩壁": Rect2(col_trunk, Vector2(200, 80))}
+	col.hero = col_trunk + Vector2(100, 120) - Deck.FEET
+	for i in 40:
+		HeroRules.move(col, 0.02, Vector2(0.3, -1).normalized())
+	col_feet = col.hero + Deck.FEET
+	check(absf(col_feet.y - (col_trunk.y + 80 + Collide.FOOT_R)) < 0.5 and col_feet.x > col_trunk.x + 110, "岩壁擋人, 斜著走會貼著牆滑過去")
+	col.walls["旁邊"] = Rect2(col_trunk + Vector2(190, 80), Vector2(60, 200))
+	for i in 200:
+		HeroRules.move(col, 0.02, Vector2(1, -1).normalized())
+	check(not Collide.walled(col, col.hero + Deck.FEET), "走進兩面牆的夾角不會被推進牆裡")
+	col.chests.assign([col_trunk + Vector2(100, 70)])
+	Collide.free_loot(col)
+	check(col.chests[0].y >= col_trunk.y + 80, "掉在岩壁裡的寶箱移到牆邊")
+	col.chests.clear()
 	s.map = "黑潮沼澤"
 	s.step(0.01, Vector2.ZERO)
 	check(s.mud.size() > 5 and s.mud.all(func(m: Vector2) -> bool: return absf(m.y - s.beast.y) > D.MUD_REACH), "黑潮沼澤沿路長出泥沼, 不壓在巨獸的路上")
@@ -770,6 +858,10 @@ func _initialize() -> void:
 	s = fresh()
 	var off_screen := s.beast + Vector2(0, -900)
 	check(load("res://logic/enemies.gd").unseen(s, off_screen) == off_screen, "本來就在畫面外的位置不會被動到")
+	s.sight = Vector2(1006, 450)  # 21:9 的螢幕 (D-078 提議中)
+	var wide: Vector2 = load("res://logic/enemies.gd").unseen(s, s.beast + Vector2(700, 0))
+	check(absf(wide.x - s.hero.lerp(s.beast, D.CAM_LEAN).x) >= 1006.0, "寬螢幕: 怪推到那個螢幕看不到的地方")
+	s.sight = Vector2.ZERO
 	s = fresh()
 	s.night = true
 	s.weapons = {}
@@ -858,6 +950,31 @@ func _initialize() -> void:
 	s.clock = 0.0
 	s.step(0.01, Vector2.ZERO)
 	check(s.state == "won", "撐過最後一晚就贏")
+
+	# 過關後的幾秒 (D-091 提議中): 怪化成灰, 可以走動, 走完才進結算; 頭目的屍體擋路
+	check(s.outro == D.OUTRO and s.enemies.is_empty() and not s.night, "過關: 天亮, 怪都不見")
+	var spot0 := s.hero
+	var purse := [s.kills, s.wood, s.beast_hp]
+	s.hero = s.beast + Vector2(-300, 260)
+	spot0 = s.hero
+	for i in roundi(D.OUTRO / 0.1) + 2:
+		s.step(0.1, Vector2.DOWN)
+	check(s.outro == 0.0 and s.paused() and s.hero.y > spot0.y + 100.0 and purse == [s.kills, s.wood, s.beast_hp], "過關: 還能走幾秒, 不再有收入或損失, 然後停下來")
+	s = fresh()
+	s.crystals = []
+	var lying := add(s, D.BOSS, s.beast + Vector2(-500, 300), 1.0)
+	s.hurt(lying, 99.0)
+	check(s.bodies.size() == 1 and s.bodies[0].size.x > 60.0, "頭目倒下: 屍體留在地上")
+	s.gems = []  # 掉的經驗會讓英雄升級、寶箱會打開, 遊戲停下來就量不到
+	s.chests = []
+	s.weapons = {}
+	s.hero = Vector2(s.bodies[0].get_center().x, s.bodies[0].position.y - 60.0)
+	for i in 20:
+		s.step(0.05, Vector2.DOWN)
+	check(s.hero.y + 16.0 <= s.bodies[0].position.y, "頭目倒下: 走不過屍體")
+	check(not s.paused() and s.hero.y + 16.0 > s.bodies[0].position.y - 12.0, "頭目倒下: 真的走到屍體旁邊才被擋住")
+	s.reset(1)
+	check(s.bodies.is_empty() and s.outro == 0.0, "重開一局: 屍體和過關的倒數清掉")
 
 	# 局外養成
 	s = fresh()
@@ -1878,7 +1995,11 @@ func _initialize() -> void:
 	check_night_tension()
 	check_sprites()
 	check_weather()
+	check_trip()
+	check_saddle()
 	check_town_hub()
+	check_town_repairs()
+	check_story()
 	check_calendar()
 	check_town_life()
 	check_cheat()
@@ -2302,20 +2423,31 @@ func check_weather() -> void:
 	check(one.size() == 4 and one.has(Vector2i(-1, -1)) and one.has(Vector2i(0, 0)), "看得到的範圍跨四塊格子就畫四塊")
 	var two: Array = W.tiles([Rect2(10, 10, 100, 100), Rect2(50, 50, 100, 100)] as Array[Rect2])
 	check(two == [Vector2i(0, 0)], "兩個畫面重疊的格子只畫一次")
-	var dice := fresh()  # 雨: 畫面自己抽哪一天
-	var before: int = dice.rng.state
-	var days := {}
-	for i in 200:
-		W.roll()
-		days[W.rain_day] = true
-	check(dice.rng.state == before and days.has(0) and days.keys().all(func(d: int) -> bool: return d == 0 or d >= 2 and d <= D.NIGHTS_TO_WIN), "有的局不下雨, 有的在第 2 天以後挑一天, 不動模擬的亂數 %s" % [days.keys()])
-	W.rain_day = 3
-	var noon := D.DAY_LEN / 2.0
-	var wet := range(0, D.NIGHTS_TO_WIN + 1).filter(func(d: int) -> bool: return W.rain_at("王國平原", d, false, noon) > 0.0)
-	check(wet == [3] and W.rain_at("黑潮沼澤", 3, false, noon) == 1.0, "一局只有那一個白天下雨 %s" % [wet])
-	check(W.rain_at("灰燼荒原", 3, false, noon) == 0.0 and W.rain_at("王國平原", 3, true, noon) == 0.0, "荒原和晚上不下雨")
-	check(W.rain_at("王國平原", 3, false, D.DAY_LEN) == 0.0 and W.rain_at("王國平原", 3, false, load("res://view/night.gd").DUSK) == 0.0, "天亮時和太陽下山時沒有雨")
-	W.rain_day = 0
+	var Calendar = load("res://logic/calendar.gd")  # 天氣和王城一樣 (D-081 提議中)
+	var kinds := {}
+	for d in 120:
+		var clock := d + 0.69
+		W.leave(clock)
+		kinds[Calendar.weather(clock)] = true
+		check(W.sky_at("王國平原", 1, false, 50.0) == Calendar.sky(clock), "剛出城的天氣和王城一樣 (第 %d 天)" % d)
+		check(W.sky_at("灰燼荒原", 1, false, 50.0) == [0.0, 0.0, 0.0, 0.0], "灰燼荒原不下雨雪")
+	check(kinds.size() == 5, "四季走一輪, 五種天氣都遇得到 %s" % [kinds.keys()])
+	var times := []
+	for d in range(2, D.NIGHTS_TO_WIN + 1):
+		times.append_array([W.clock_of(d, false, D.DAY_LEN), W.clock_of(d, false, 0.0), W.clock_of(d, true, D.NIGHT_LEN), W.clock_of(d, true, 0.0)])
+	check(range(1, times.size()).all(func(i: int) -> bool: return times[i] >= times[i - 1] - 0.001) and times[0] > W.left and floorf(W.clock_of(4, false, 50.0)) == floorf(Calendar.returned(W.left, 4)), "野外的時間一直往前走, 日期和回城時一樣 %s" % [times])
+	for left in [26.69, 29.3, 29.69, 36.69, 39.69]:  # 一局打到下一季: 天氣留在草木穿的那一季
+		W.leave(left)
+		var worn: int = Calendar.worn(left)
+		var odd := []
+		for d in range(2, 25):
+			for t in [0.0, D.DAY_LEN / 2.0, D.DAY_LEN]:
+				var sky: Array = W.sky_at("王國平原", d, false, t)
+				if worn == 3 and sky[1] > 0.0 or worn != 3 and sky[2] > 0.0:
+					odd.append(d)
+		check(odd.is_empty(), "野外的天氣和草木同一季 (第 %s 天出城, 不對的日子 %s)" % [left, odd])
+	check(Calendar.worn(29.1) == 2 and Calendar.worn(29.9) == 3 and Calendar.worn(39.9) == 0, "換季那天: 王城換了一半以上, 野外就算下一季")
+	W.leave(Calendar.START)
 
 
 func check_sprites() -> void:
@@ -3168,6 +3300,10 @@ func mate_pickup_tests() -> void:
 
 # 聲音: 程式裡用到的每個聲音都有做出來; 音樂每段都排得出音符; 舊存檔的音量讀得進來
 func check_audio() -> void:
+	var Ambience = load("res://view/ambience.gd")
+	check((Ambience.SHOTS + Ambience.LOOPS.keys()).all(func(id: String) -> bool: return ResourceLoader.exists(Ambience.DIR + id + ".ogg")), "環境聲和腳步的音檔都在")
+	var Moon = load("res://logic/calendar.gd")
+	check(Moon.phase(Moon.START) == 2 and Moon.phase(1.1) == 2 and range(8).map(func(d: int) -> int: return Moon.phase(d + 0.9)).all(func(p: int) -> bool: return p >= 0 and p <= 4), "月相: 第一晚滿月, 過半夜不換")
 	var Sfx = load("res://sfx.gd")
 	var Music = load("res://music.gd")
 	var defs: Dictionary = Sfx.defs()
@@ -3447,10 +3583,11 @@ func check_cheat() -> void:
 
 
 func check_town_hub() -> void:
-	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter"}
+	var expected := {"城門": "gate", "鐵匠鋪": "smith", "酒館": "shop", "收容所": "shelter", "城堡": "throne"}
 	var ids: Array[String] = []
 	var navs: Array[int] = []
-	check(D.TOWN_HUB_LAYOUT.size() == D.TOWN_BUILDS.size() + expected.size(), "王城一覽: 四個選單與所有建造功能各有一個位置")
+	var snowy: Array[String] = ["res://assets/town_hub/hub_land.png", "res://assets/town_hub/hub_side_l.png", "res://assets/town_hub/hub_side_r.png"]
+	check(D.TOWN_HUB_LAYOUT.size() == D.TOWN_BUILDS.size() + expected.size(), "王城一覽: 五個選單與所有建造功能各有一個位置")
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		var id: String = entry.id
 		check(not ids.has(id) and not navs.has(entry.nav), "王城一覽: id、巡覽次序不重複 " + id)
@@ -3468,7 +3605,12 @@ func check_town_hub() -> void:
 			files.append("res://assets/town_hub/" + entry.prefix + (str(lv) if D.TOWN_BUILDS.has(id) else "") + ".png")
 		if id == "收容所":
 			files.append("res://assets/town_hub/" + entry.prefix + "_shut.png")
+			files.append("res://assets/town_hub/hub_ruin_shelter_shut.png")
+		if D.TOWN_REPAIRS.has(id):  # 還沒修好的樣子: 大小、輪廓和修好的一樣
+			files.append("res://assets/town_hub/" + str(entry.prefix).replace("hub_", "hub_ruin_") + ".png")
 		for path: String in files:
+			if id != "城堡":  # 城堡的雪在底圖那一張裡
+				snowy.append(path)
 			if not FileAccess.file_exists(path):
 				check(false, "王城一覽: 圖檔存在 " + path)
 				continue
@@ -3490,6 +3632,22 @@ func check_town_hub() -> void:
 					else:
 						fractional += 1
 			check(opaque > 0 and clear > 0 and fractional == 0, "王城一覽: 前景非空、保留透明空白、沒有半透明像素 " + path)
+	for path: String in snowy:  # 冬天的雪只疊在圖上有東西的地方, 而且蓋不到一半 (牆要留著原色)
+		var snow := path.replace("/hub_", "/hub_snow_")
+		var under := Image.load_from_file(ProjectSettings.globalize_path(path))
+		var white := Image.load_from_file(ProjectSettings.globalize_path(snow)) if FileAccess.file_exists(snow) else null
+		check(white != null and white.get_size() == under.get_size(), "王城的冬天: 有一樣大的雪 " + snow)
+		if white == null:
+			continue
+		var on := 0
+		var solid := 0
+		var stray := 0
+		for y in under.get_height():
+			for x in under.get_width():
+				solid += int(under.get_pixel(x, y).a > 0.0)
+				on += int(white.get_pixel(x, y).a > 0.0)
+				stray += int(white.get_pixel(x, y).a > 0.0 and under.get_pixel(x, y).a == 0.0)
+		check(on > 0 and stray == 0 and on < solid * 0.6, "王城的冬天: 雪只在屋頂和朝上的地方 %s (%d／%d)" % [snow, on, solid])
 	for id: String in D.TOWN_BUILDS:
 		check(ids.has(id), "王城一覽: 沿用建築 " + id)
 	for id: String in expected:
@@ -3498,9 +3656,49 @@ func check_town_hub() -> void:
 	check(navs == range(D.TOWN_HUB_LAYOUT.size()), "王城一覽: 鍵盤／手把巡覽順序連續且完整")
 
 
+# D-076 提議中: 王城一開始是破的, 救回越多國民修好越多棟
+func check_town_repairs() -> void:
+	var fixed := func(citizens: int) -> int: return D.TOWN_REPAIRS.keys().filter(func(id: String) -> bool: return Meta.repaired({"citizens": citizens}, id)).size()
+	check(fixed.call(0) == 0 and Meta.repaired({}, "酒館") == false, "王城修復: 一開始每一棟都是破的")
+	check(fixed.call(0) < fixed.call(2) and fixed.call(2) < fixed.call(5) and fixed.call(5) < fixed.call(10) and fixed.call(10) == D.TOWN_REPAIRS.size(), "王城修復: 0、2、5、10 位國民看起來都不一樣, 10 位全修好")
+	check(Meta.repaired({"citizens": 0}, "城門"), "王城修復: 不在修復名單上的建築照舊")
+	for id: String in ["cottage0", "cottage1", "cottage2", "cottage3", "market", "stall"]:
+		var pair: Array = ["res://assets/town_hub/hub_ruin_%s.png" % id, "res://assets/town_hub/hub_snow_ruin_%s.png" % id]
+		check(FileAccess.file_exists(pair[0]) and FileAccess.file_exists(pair[1]), "王城修復: 有破的圖和它的雪 " + id)
+
+
+# D-077 提議中: 王座廳的主線和國王的話照進度變, 只看資料
+func check_story() -> void:
+	var Story := preload("res://logic/story.gd")
+	var Town := preload("res://view/town.gd")
+	var done := func(p: Dictionary) -> int: return Story.steps(p).filter(func(one: Array) -> bool: return one[1]).size()
+	var slain := func(names: Array) -> Dictionary: return {"citizens": 6, "wins": 1, "runs": 0, "codex": {"slain": names.reduce(func(all: Dictionary, n: String) -> Dictionary: all[n] = 1; return all, {})}}
+	var fresh_save := {"citizens": 0, "wins": 0}
+	var whole: Dictionary = slain.call(D.BOSSES)
+	var after: Dictionary = slain.call(D.BOSSES + [D.LAST_BOSS])
+	check(done.call(fresh_save) == 0 and done.call(slain.call([])) == 2 and done.call(slain.call(["角獸王"])) == 3 and Story.steps({"wins": 0, "codex": {"slain": {"角獸王": 1}}})[1][1] == false and done.call(whole) == 5 and done.call(after) == 6, "王座廳: 主線一步一步打勾")
+	check(Story.steps(slain.call([]))[-1][0] == "？？？" and "空王" in Story.steps(whole)[-1][0], "王座廳: 碎片集滿之前不說最後打誰")
+	var nexts := [fresh_save, slain.call([]), slain.call(["角獸王"]), whole, after].map(func(p: Dictionary) -> String: return Story.next(p))
+	check(nexts.all(func(line: String) -> bool: return nexts.count(line) == 1) and D.BOSSES[1] in nexts[2], "王座廳: 每一步的下一步都不一樣 %s" % [nexts])
+	var heard := {}
+	for last: Dictionary in [{}, {"won": true, "days": 5}, {"won": false, "days": 1}, {"won": false, "days": 2}, {"won": false, "days": 4}, {"won": false, "days": 4, "boss": true}, {"won": true, "days": 5, "story": "shard"}, {"won": true, "days": 5, "story": "whole"}, {"won": true, "days": 5, "story": "ended"}]:
+		heard[Story.king(fresh_save, last)[0]] = true
+	check(heard.size() == 9, "王座廳: 國王照上一局的勝敗說不同的話 (%d 種)" % heard.size())
+	check(range(0, 12).map(func(n: int) -> String: return Story.king({"citizens": n}, {})[0]).reduce(func(all: Dictionary, line: String) -> Dictionary: all[line] = 1; return all, {}).size() == 4, "王座廳: 國王照救回幾人說不同的話")
+	check(Story.steps({"citizens": 0, "rescued": ["獵戶"]})[0][1] and Story.king({"citizens": 2, "rescued": ["獵戶", "藥師", "老兵"]}, {})[0] == Story.king({"citizens": 2}, {})[0], "王座廳: 救回有名字的人也算救到人; 國王講街上的樣子只看國民, 和修房子一樣")
+	check(Story.king(fresh_save, {"won": false, "days": 20})[0] != Story.king(fresh_save, {"won": false, "days": 4})[0], "王座廳: 無盡模式走很遠才輸, 不說只差幾個夜晚")
+	check(D.BOSSES.all(func(b: String) -> bool: return Story.FALLEN.has(b) and Story.king(slain.call([b]), {})[-1] == Story.FALLEN[b]), "王座廳: 打倒每一隻頭目都有一句")
+	check(not "先王" in str([Story.RETURNED, Story.PEOPLE, Story.FALLEN, nexts]), "王座廳: 國王不提先王 (他是誰還沒決定)")
+	# 鏡頭: 底圖沒有比畫面寬就不動; 比較寬時最多走到底圖的邊
+	check(Town.pan_range(0.0, 640.0, 640.0) == Vector2.ZERO and Town.pan_range(0.0, 640.0, 948.0) == Vector2.ZERO, "王城鏡頭: 底圖不夠寬時不動")
+	check(Town.pan_range(-161.0, 801.0, 640.0) == Vector2(-161, 0) and Town.pan_range(-161.0, 801.0, 712.0) == Vector2(-89, 0), "王城鏡頭: 底圖比畫面寬時左右走到底圖的邊")
+
+
 # 王城的日期、天色、四季 (logic/calendar.gd)
 func check_calendar() -> void:
 	var C := Calendar
+	check(C.sun(0.5).y < 40.0 and C.sun(0.0).y > 150.0 and C.sun(8.0 / 24.0).x > C.sun(16.0 / 24.0).x, "王城的太陽從右邊升起、中午最高、往左邊落下, 半夜看不到")
+	check(C.moon(0.0).y < 60.0 and C.moon(0.5).y > 150.0 and C.moon(20.5 / 24.0).x > C.moon(4.0 / 24.0).x, "王城的月亮晚上一樣走一道弧線, 中午看不到")
 	check(C.day(C.START) == 1 and C.season(C.START) == 0 and C.part(C.START) == "傍晚", "王城: 新存檔從春季第 1 天傍晚開始")
 	check(C.season(9.99) == 0 and C.season(10.0) == 1 and C.season(39.9) == 3 and C.season(40.0) == 0, "王城: 每 10 天換一季, 四季輪完再從春天來")
 	var back := C.returned(C.START, 5)
@@ -3513,15 +3711,53 @@ func check_calendar() -> void:
 	for junk: Variant in [null, "x", -1.0, NAN, INF, 1e9, []]:
 		check(C.clean(junk) == C.START, "王城: 存檔裡壞掉的日期從第 1 天開始 (%s)" % [junk])
 	check(C.clean(12) == 12.0 and C.clean(12.25) == 12.25, "王城: 好的日期照舊")
+	var seen := {}
+	var jump := 0.0
+	for k in 80 * 48:  # 兩年, 每半小時看一次
+		var at := k / 48.0
+		seen[[C.season(at), C.weather(at)]] = true
+		var a: Array = C.sky(at)
+		var b: Array = C.sky(at + 1.0 / 480.0)
+		for i in 4:
+			jump = maxf(jump, absf(a[i] - b[i]))
+	var kinds := func(s: int) -> Array: return seen.keys().filter(func(one: Array) -> bool: return one[0] == s).map(func(one: Array) -> String: return one[1])
+	check(range(3).all(func(s: int) -> bool: return kinds.call(s).has("雨") and not kinds.call(s).has("雪")) and kinds.call(3).has("雪") and not kinds.call(3).has("雨"), "王城: 冬天才下雪, 其他季節下雨")
+	check(range(4).all(func(s: int) -> bool: return kinds.call(s).has("晴") and kinds.call(s).has("多雲")) and kinds.call(0).has("霧") and seen.keys().all(func(one: Array) -> bool: return C.WEATHERS.has(one[1])), "王城: 每一季都有晴天和多雲, 天氣只有寫好的那幾種")
+	check(C.weather(C.START) == "晴" and C.weather(23.7) == C.weather(23.7), "王城: 第一次進來是晴天; 同一個時間問幾次都一樣")
+	check(jump < 0.03, "王城: 天氣慢慢換, 十二秒內最多變一點點 (%.3f)" % jump)
+	check(C.seasons(8.5)[2] == 0.0 and C.seasons(9.999)[2] > 0.99 and C.seasons(9.5) == [0, 1, C.seasons(9.5)[2]] and C.seasons(10.0)[0] == 1 and C.seasons(39.9)[1] == 0, "王城: 每季最後一天慢慢變成下一季, 半夜接得起來")
 
 
 # 王城的居民、水、水車: 路線一點一點對著真的圖查 (不是只對自己寫的範圍)
 func check_town_life() -> void:
 	var L = load("res://view/town_life.gd")
+	var T = load("res://view/town.gd")
 	var pic := func(name: String) -> Image: return Image.load_from_file(ProjectSettings.globalize_path("res://assets/town_hub/%s.png" % name))
 	for i in L.SIZES.size():
 		var cell := Vector2i(L.SIZES[i] * 2 + 8, L.SIZES[i] * 2 + 6)
 		check((pic.call("hub_folk%d" % i) as Image).get_size() == Vector2i(cell.x * L.FRAMES, cell.y * 12), "王城居民: 圖的格數和 town_life.gd 寫的一樣 (第 %d 種身高)" % i)
+	var naps := {}
+	var cut := false
+	for seed in 40:
+		var last := 0
+		for i in 960:  # 兩分鐘, 一秒看 8 次
+			var pose: int = L.nap(i / 8.0, seed) / 4
+			naps[pose] = true
+			cut = cut or (pose == 0 and last not in [0, 1, 3, 5]) or (last == 0 and pose not in [0, 1, 3, 5])  # 睡姿只接最小的動作: 不會做到一半突然躺平
+			last = pose
+	check(naps.size() == T.BEAST_POSES and not cut and L.nap(0.0, 7) == 0, "王城休息的巨獸: 甩尾巴、踢腳、抬頭、打呵欠、伸懶腰都會出現, 動作做完才回去睡; 減少閃光時不動")
+	var resting: Image = pic.call("hub_beast")
+	check(resting.get_size() == Vector2i(172 * 4, 154 * T.BEAST_POSES), "王城休息的巨獸: 圖是 4 格呼吸 x 每一種姿勢")
+	var stray := []
+	for pose: int in T.BEAST_EYES:
+		for breath in 4:
+			var orange := 0
+			for i in 4:
+				var eye := resting.get_pixelv(Vector2i(T.BEAST_EYES[pose]) + Vector2i(breath * 172 + i % 2, pose * 154 + i / 2))
+				orange += 10 if eye.r > 0.3 and eye.r > eye.g * 1.5 else int(eye.r > 0.8)  # 橘的, 或中間最亮的一點; 骨板全是淺黃, 不算
+			if orange < 12:
+				stray.append([pose, breath, orange])
+	check(stray.is_empty() and T.BEAST_EYES.size() >= 9, "王城休息的巨獸: 夜裡眼睛的光畫在睜開的眼睛上 %s" % [stray])
 	var ground: Image = pic.call("hub_backdrop")
 	var water: Image = pic.call("hub_water")
 	var steady := true
@@ -3567,6 +3803,23 @@ func check_town_life() -> void:
 	check(been.keys().any(func(p: Vector2i) -> bool: return p.x > 612 and p.y < 186), "水車: 水從上游的溪、引水槽、輪子一路接到底下的溪")
 	check(range(549, 558).any(func(x: int) -> bool: return been.has(Vector2i(x, 203))) and not range(560, 575).any(func(x: int) -> bool: return been.has(Vector2i(x, 215))), "水車: 水澆在輪子頂上, 從左邊帶下去")
 	check(steady and turned > 60, "水車: 每一格的外框一樣大, 輻條真的有轉 (%d 個像素換了)" % turned)
+	var popped := ""
+	var most := 0
+	var sky := 0
+	for day in 6:
+		var old := []
+		for k in int(Calendar.DAY_SECONDS * 10.0):  # 鳥: 只能在畫面外出現、消失
+			var now: Array = L.birds(day + k / (Calendar.DAY_SECONDS * 10.0))
+			most = maxi(most, now.size())
+			sky += int(not now.is_empty())
+			for pair: Array in [[old, now], [now, old]]:
+				for bird: Array in pair[0]:
+					var half: Vector2 = L.BIRD_CELLS[bird[1]] / 2.0
+					if Rect2(-half, Vector2(640, 400) + half * 2.0).has_point(bird[0]) and not pair[1].any(func(other: Array) -> bool: return other[0].distance_to(bird[0]) < 12.0):
+						popped += "第 %d 天 %.1f 點 %s；" % [day, k / Calendar.DAY_SECONDS * 2.4, bird[0]]
+			old = now
+	check(popped == "" and most <= 6 and sky > 0, "王城的鳥: 從畫面外飛進來、飛出去才不見, 同時最多 %d 隻 %s" % [most, popped.left(200)])
+	check(L.birds(2.0).is_empty() and L.birds(2.9).is_empty(), "王城的鳥: 晚上沒有鳥")
 	for day: String in L.DAYS:
 		var plan: Array = L.whole_day(day)
 		var slept := 0
@@ -3603,7 +3856,7 @@ func check_town_life() -> void:
 						held = held and (one.climbing or house.get_pixelv(in_pic).a > 0.0)
 				if not held:
 					bad += "屋頂上踩空 %s；" % one.pos
-		check(plan[1][-2][0] < Calendar.DAY_SECONDS - 40.0 and slept > 400, "王城居民「%s」會回家睡覺 (%.0f 秒)" % [day, slept * 0.1])
+		check(plan[1][-2][0] < Calendar.DAY_SECONDS * 0.87 and slept > Calendar.DAY_SECONDS * 1.3, "王城居民「%s」會回家睡覺 (%.0f 秒)" % [day, slept * 0.1])
 		var hour := 4.0 if day != "守城門" else 12.0  # 守城門的值夜班, 白天睡
 		check(L.at(day, hour * Calendar.DAY_SECONDS / 24.0).hidden or day in ["推石車", "敲石頭"], "王城居民「%s」%d 點在睡覺" % [day, hour])
 		check(bad == "", "王城居民「%s」的路線: %s" % [day, bad.left(200)])
@@ -3615,7 +3868,7 @@ func check_town_life() -> void:
 	check(once.call(bare) and once.call(full), "王城居民: 九個人各做各的 %s %s" % [bare, full])
 	check(bare.all(func(day: String) -> bool: return not day in ["鋸木頭", "劈柴", "搬木頭", "敲石頭", "推石車"]), "王城居民: 還沒蓋的地方沒有人去工作 %s" % [bare])
 	check(full.slice(0, 3) == ["鋸木頭", "敲石頭", "推石車"], "王城居民: 工人做自己的工作 %s" % [full])
-	check(L.at("去城堡", 120.0, true) == L.at("去城堡", 140.0, true) and L.birds(3.0, true) == L.birds(40.0, true), "王城: 減少閃光時人和鳥都不動")
+	check(L.at("去城堡", 200.0, true) == L.at("去城堡", 230.0, true) and L.birds(3.4, true) == L.birds(3.8, true), "王城: 減少閃光時人和鳥都不動")
 
 
 # 特效的像素圓和環: 每一格只畫一次 (半透明疊兩次會變深), 最外圈離真正的範圍不超過一格; 爆炸、毒池的圖大小和檔名一致
@@ -3994,11 +4247,11 @@ func deck_tests() -> void:
 			for k in 200:
 				if s.slot_near_hero() == i:
 					break
-				s.hero = Deck.walk(s, s.hero.direction_to(Bot.way(s, s.slot_pos(i))) * 210.0 * 0.05)
+				s.hero = Deck.walk(s, s.hero.direction_to(Deck.way(s, s.slot_pos(i))) * 210.0 * 0.05)
 			check(s.slot_near_hero() == i, "戰車 Lv%d: 從地面走得到第 %d 格塔位" % [lv + 1, i])
 			var out := s.beast + Vector2(-420, -200 if i % 2 else 200)
 			for k in 200:
-				s.hero = Deck.walk(s, s.hero.direction_to(Bot.way(s, out)) * 210.0 * 0.05)
+				s.hero = Deck.walk(s, s.hero.direction_to(Deck.way(s, out)) * 210.0 * 0.05)
 			check(s.hero.distance_to(out) < 20.0, "戰車 Lv%d: 從第 %d 格塔位下得了車" % [lv + 1, i])
 	var r := fresh()
 	r.hero = r.slot_pos(1)
@@ -5392,8 +5645,8 @@ func rush_tests() -> void:
 	check(king.rush == 0 and s.beast_hp < wagon, "角獸王: 貼著戰車時照舊咬車, 不衝")
 	# 撞到馬車: 停在外面、會暈, 戰車不扣血
 	s = rush_sim()
-	s.hero = s.beast + Vector2(400, -70)
-	king = add(s, D.BOSS, s.beast + Vector2(400, -230))
+	s.hero = s.beast + Vector2(510, -70)  # 巨獸身上會擋人 (D-089 提議中): 站在牠前面
+	king = add(s, D.BOSS, s.beast + Vector2(510, -230))
 	king.cd = 0.0
 	wagon = s.beast_hp
 	until_rush(s, king, Enemies.DIZZY)
@@ -5969,8 +6222,103 @@ func at_kind(kind: String, seed_value := 1) -> Sim:
 	s.dusk()
 	s.dawn()
 	s.go(0)
+	ride_on(s)
 	s.rest = 0.0
 	return s
+
+
+# 騎巨獸到下一站 (logic/trip.gd)
+func ride_on(s: Sim) -> void:
+	s.hurry = true
+	for i in 600:
+		if s.trip <= 0.0:
+			return
+		s.step(0.05, Vector2.ZERO)
+	check(false, "去下一站的路上走不完")
+
+
+# 從巨獸背上的每一邊都是推一下才跳下去, 不會一步掉到地上, 也不會下不去
+func check_saddle() -> void:
+	var held := 0
+	for i in 20:  # 戰車在走的時候, 往後推也跳得下去 (人停在離邊不到一步的地方)
+		var s := fresh()
+		s.crystals = []
+		s.woods = {}
+		s.hero = s.beast + Vector2(Deck.SADDLE.position.x + 0.05 + i * 0.13, -58) - Deck.FEET
+		for k in 60:
+			s.ride = D.BEAST_PACE / 60.0
+			s.beast.x += s.ride
+			HeroRules.move(s, 1.0 / 60.0, Vector2.LEFT)
+			if s.air > 0.0:
+				break
+		held += int(s.air <= 0.0)
+	check(held == 0, "巨獸背上: 戰車在走時往後推也跳得下去 (%d 次下不去)" % held)
+	for speed in [150.0, 210.0, 300.0]:
+		var fell := 0
+		var stuck := 0
+		for dir in [Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+			for x in range(306, 424, 13):
+				var s := fresh()
+				s.crystals = []
+				s.woods = {}
+				s.hero = s.beast + Vector2(x, -58) - Deck.FEET
+				var jumped := false
+				for i in 180:
+					var was := Deck.on_beast(s.hero + Deck.FEET - s.beast)
+					s.hero = Deck.walk(s, dir * speed / 60.0)
+					if was and not Deck.on_beast(s.hero + Deck.FEET - s.beast):
+						fell += 1
+					Deck.lean(s, dir, 1.0 / 60.0)
+					if s.air > 0.0:
+						jumped = true
+						break
+				stuck += int(not jumped)
+		check(fell == 0 and stuck == 0, "巨獸背上: 往外推會跳下去 (速度 %d, 直接掉下去 %d 次, 下不去 %d 次)" % [speed, fell, stuck])
+
+
+# 路上的細節 (D-090 提議中): 從哪裡都自己爬得上巨獸, 不瞬移; 按鍵走比較快; 重開清乾淨
+func check_trip() -> void:
+	var Trip := load("res://logic/trip.gd")
+	for lv in [0, 2, D.WAGON_SLOTS.size() - 1]:
+		var stuck := []
+		for x in range(-520, 640, 90):
+			for y in range(-330, 420, 75):
+				var s := fresh()
+				s.wagon_lv = lv
+				s.hero = s.beast + Vector2(x, y)
+				s.hero = Deck.settle(s, s.hero + Deck.FEET - s.beast) + s.beast - Deck.FEET
+				var from := s.hero
+				var up := false
+				var leap := 0.0
+				s.trip = 0.001
+				while not up and s.trip < Trip.CLIMB_MOST:
+					var was := s.hero
+					s.trip += 1.0 / 30.0
+					up = Trip.climb(s, 0, 1.0 / 30.0)
+					leap = maxf(leap, was.distance_to(s.hero))
+				if leap > 30.0 or not up:
+					stuck.append((from - s.beast).round())
+		check(stuck.is_empty(), "換地圖: 戰車 %d 級, 從哪裡都走得上巨獸 (卡住的: %s)" % [lv + 1, stuck.slice(0, 6)])
+	var steps := []
+	for fast in [false, true]:
+		var s := fresh()
+		s.begin_route([D.MAP])
+		s.dusk()
+		s.dawn()
+		s.go(0)
+		s.gems = []
+		s.picks = []
+		check(Terrain.dry == s.bend and s.resting() == "", "換地圖: 彎路上沒有湖, 路上不算整頓")
+		s.hurry = fast
+		var n := 0
+		while s.trip > 0.0 and n < 2000:
+			s.step(1.0 / 30.0, Vector2.ZERO)
+			n += 1
+		steps.append(n)
+		s.trip = 1.0
+		s.reset(1)
+		check(s.trip == 0.0 and Terrain.dry == Vector2.INF, "換地圖: 重開一局都清掉")
+	check(steps[1] < steps[0] * 0.7, "換地圖: 按鍵走得比較快 (%s)" % [steps])
 
 
 # 只放一處神龕或破石像, 前方不再長別的; 英雄站遠一點
@@ -6203,10 +6551,11 @@ func route_kind_tests() -> void:
 		var houses := 0  # 站到第一間破屋前面救人, 多了幾個寶箱
 		s = at_kind(kind)
 		s.chests.clear()
-		while s.sites.is_empty() or s.sites.back().kind != "破屋":
-			s.site_next = s.beast.x
-			s.step(0.1, Vector2.ZERO)
-		var home: Dictionary = s.sites.back()
+		s.sites = []
+		s.site_count = D.SITE_KINDS.find("破屋")
+		s.site_next = s.beast.x + D.SITE_AHEAD - 1.0
+		s.step(0.1, Vector2.ZERO)
+		var home: Dictionary = s.sites[0]
 		for i in 32:
 			s.enemies.clear()
 			s.hero = home.pos + Vector2(-50, 0) if home.state == "closed" else s.beast
@@ -6334,7 +6683,15 @@ func route_tests() -> void:
 		s.go(want.size() - 1)
 		seen[s.map] = true
 		check(s.node == to and s.map == s.route[to].map and s.fork.is_empty() and not s.paused(), "遠征路線: 選了就到那個節點, 地圖跟著換")
-		check(s.mud.is_empty() and s.vents.is_empty() and s.cut.is_empty() and s.woods.is_empty(), "遠征路線: 上一站的泥沼、火裂縫、砍過的樹不帶過來")
+		var turned: float = s.road_to - s.was.y
+		check(turned == (0.0 if want.size() < 2 else 200.0), "遠征路線: 兩條路時選下面那條, 路往下彎 (%s)" % turned)
+		check(s.crystals.all(func(c: Dictionary) -> bool: return c.pos.x < s.bend.x or absf(c.pos.y - s.lane(c.pos.x)) >= 150.0 or c.has("kind")), "遠征路線: 彎過去的路上沒有晶簇擋著")
+		var clock0 := s.clock
+		var from := s.beast
+		ride_on(s)
+		check(s.beast.x > from.x + 2000.0 and is_equal_approx(s.beast.y, s.road_to) and s.clock == clock0, "遠征路線: 騎巨獸到下一站, 路上不扣時間")
+		check(Deck.on_beast(s.hero + Deck.FEET - s.beast), "遠征路線: 英雄自己爬上巨獸, 到了還在上面")
+		check(s.beast.x > s.bend.y and s.mud.all(func(m: Vector2) -> bool: return m.x > s.seam) and s.vents.all(func(m: Vector2) -> bool: return m.x > s.seam), "遠征路線: 上一站的泥沼、火裂縫不帶過來")
 		check(s.crystals.all(func(c: Dictionary) -> bool: return not c.has("kind") or not Terrain.wet(s, c.pos)), "遠征路線: 換地圖後樹、石頭不泡在水裡")
 		for i in 20:
 			s.step(0.1, Vector2.ZERO)
@@ -6355,6 +6712,7 @@ func route_tests() -> void:
 	check(s.state == "won" and s.fork.is_empty(), "遠征路線: 打倒頭目就過關, 不再選路")
 	shrine_tests()
 	route_kind_tests()
+	check(Meta.has_map({"wins": 0, "codex": {"slain": {D.BOSS: 1}}}, "黑潮沼澤") and not Meta.has_map({"wins": 0, "codex": {"slain": {"爬行者": 9}}}, "黑潮沼澤"), "打倒過頭目就解開別的地圖")
 	check(Meta.has_route({"wins": 1}) and not Meta.has_route({"wins": 0}), "遠征路線: 過關一次 (開了別的地圖) 才能選")
 
 

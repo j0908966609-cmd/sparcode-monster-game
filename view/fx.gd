@@ -590,7 +590,7 @@ func add_ring(pos: Vector2, r: float, color: Color, life: float, tag: String, di
 				emit(SHARD, pos, Vector2.from_angle(a) * randf_range(90, 170), randf_range(0.25, 0.4), 6.0, Units.DANGER if i % 2 == 0 else Units.DANGER_CORE)
 		"猛獁":  # 猛獁最後一吼 (D-054 提議中): 嘴前噴一口氣, 戰車四周的土往外掀
 			for i in 8:
-				emit(SMOKE, pos + Sprites.HORSE_AT + Vector2(30, randf_range(-14, 2)), Vector2(randf_range(90, 260), randf_range(-60, 40)), randf_range(0.4, 0.7), 14.0, DUST)
+				emit(SMOKE, pos + mouth() + Vector2(30, randf_range(-14, 2)), Vector2(randf_range(90, 260), randf_range(-60, 40)), randf_range(0.4, 0.7), 14.0, DUST)
 			for i in 40:
 				var out := Vector2.from_angle(TAU * i / 40.0 + randf_range(-0.08, 0.08))
 				emit(SMOKE, pos + out * r * randf_range(0.35, 0.75), out * randf_range(160, 320), randf_range(0.5, 0.9), randf_range(12, 20), DUST)
@@ -815,7 +815,10 @@ func age(delta: float, g: Game) -> void:
 	nums.resize(keep)
 	dust(sim, Sprites.back)
 	Floor.tick(self, delta)
-	if Sprites.on:
+	if Draw.Camp.seated():  # 扎營時冷卻停住, 集到一半的光球和蓄力姿勢不要卡著
+		charges.clear()
+		Cast.clear()
+	elif Sprites.on:
 		Charge.tick(self, sim, delta)
 		Cast.tick(sim, delta)
 	if bit_alive > 0:
@@ -857,6 +860,8 @@ func dust(sim: Sim, deep := false) -> void:
 			continue
 		dust_at[who] = at
 		var feet := at + FEET
+		if deep and Draw.Deck.SADDLE.has_point(feet - sim.beast):  # 站在巨獸背上: 灰塵跟著高台往上、趴下往下 (和 Draw.lower() 一樣)
+			feet.y += Draw.Stage.Actor.down - Draw.Stage.Actor.lift(feet.x - sim.beast.x)
 		if Terrain.wet(sim, feet, 0.0):
 			continue
 		var back := last.direction_to(at) * -1.0
@@ -1211,6 +1216,11 @@ static func rnd(x: float) -> float:
 	return fposmod(sin(x * 12.9898) * 43758.5453, 1.0)
 
 
+# 拉車巨獸的嘴在哪 (相對巨獸位置): 大吼從這裡出來
+static func mouth() -> Vector2:
+	return Draw.Stage.Actor.MOUTH.get(Draw.Stage.Actor.animal, Sprites.HORSE_AT) if Sprites.back else Sprites.HORSE_AT
+
+
 static func ease_out(t: float) -> float:
 	return 1.0 - (1.0 - t) * (1.0 - t)
 
@@ -1369,7 +1379,7 @@ func draw_glow(who: int) -> void:
 	Units.on_top(glow, host.sim.party(), busy(), Color(0.8, 0.76, 0.84))  # 夜裡發光的東西畫在夜色上面: 英雄也要再上來一次
 	if cut:  # 火星和螢光: 不分割時由 view/weather.gd 的 over_night 畫
 		var dark: float = Draw.Night.dark_now
-		Draw.Weather.draw(glow, host.sim.map, now, Draw.Weather.views_of([host.split.cam if who == 1 else host.camera], glow.size), dark, dark)
+		Draw.Weather.both(glow, host.sim, now, Draw.Weather.views_of([host.split.cam if who == 1 else host.camera], glow.size), dark, dark)
 
 
 const AXE_BIG := Vector2(72, 72)  # 風暴斧畫多大 (判定範圍不變)
@@ -1976,7 +1986,7 @@ func draw_ring(g: CanvasItem, b: Ring, now: float) -> void:
 			for i in 3:
 				var out := ease_out(clampf(t * 1.5 - i * 0.2, 0.0, 1.0))
 				if out > 0.0:
-					ring(g, (at + Sprites.HORSE_AT).lerp(at, out * out), b.r * out, Color(b.color, 0.9 * (1.0 - out)), 6.0 - i * 2.0)
+					ring(g, (at + mouth()).lerp(at, out * out), b.r * out, Color(b.color, 0.9 * (1.0 - out)), 6.0 - i * 2.0)
 		"旋風":  # 三四道轉著往中間收的弧, 中間一團淡綠的風; 龍捲多一道往上的漏斗
 			var spin := now * (14.0 if b.big else 11.0) + b.seed
 			var r := b.r * (1.0 - 0.35 * grow)

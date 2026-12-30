@@ -46,7 +46,7 @@ static func sites(s: Sim, delta: float) -> void:
 		var kind: String = D.SITE_KINDS[s.site_count % D.SITE_KINDS.size()]
 		var odd := kind == "神龕" or kind == "破石像"
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
-		var at := Vector2(s.site_next, s.beast.y + side * s.rng.randf_range(D.ODD_SIDE if odd else D.SITE_SIDE.x, D.SITE_SIDE.y))
+		var at := Vector2(s.site_next, s.lane(s.site_next) + side * s.rng.randf_range(D.ODD_SIDE if odd else D.SITE_SIDE.x, D.SITE_SIDE.y))
 		while Terrain.wet(s, at, D.SHRINE_REACH + 20.0 if odd else 60.0):  # 不蓋在河裡、湖裡 (樹、石頭、路邊的裝飾都會避開水): 往前挪到岸上
 			at.x += 100.0
 		s.sites.append({"pos": at, "kind": kind, "who": "" if odd else resident(s, kind), "t": 0.0, "state": "closed", "guarded": false})

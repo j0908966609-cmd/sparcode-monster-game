@@ -15,17 +15,23 @@ python assets/town_hub/make_town.py
 
 腳本會印出 `data.gd` 的 `TOWN_HUB_LAYOUT` 要填的位置和大小；改了輪廓就照著更新。
 
-640×400 全景座標，遊戲以最近鄰放大 2 倍。城堡在底圖裡，不能點。爐火、窗光、旗子（`hub_flag0`～`3`）由 `view/town.gd` 畫。
+640×400 全景座標，遊戲以最近鄰放大 2 倍。城堡在底圖裡，點它進王座廳（`view/throne.gd`，圖是 `assets/story/make_throne.py` 拼的）；`hub_castle.png` 只拿來判斷點到沒有、畫選取框，不會畫出來。爐火、窗光、旗子（`hub_flag0`～`3`）由 `view/town.gd` 畫。
 
 會動的東西是一格一格的動畫，由 `make_life.py` 產生（要 Pillow、numpy；讀上面那些 PNG，不改它們），擺在哪、什麼時候動寫在 `view/town_life.gd`：
 
 - `hub_water` 溪水（24 格）、`hub_wheel` 水車和引水槽（8 格，伐木場滿級才有）、`hub_smoke_big`／`small` 煙（48 格）。
 - `hub_bird_big`／`small`／`perch` 鳥。
-- `hub_folk0`～`4` 居民：五種身高各一張，遠的人換小張的，不縮放。頭從 `assets/v2` 的人物縮下來，身體和動作是程式畫的。
+- `hub_folk0`～`4` 居民：五種身高各一張，遠的人換小張的，不縮放。人和走路的四格是沙子軒 `art_drafts/grim_people_2026-12-26` 的圖縮下來的，工作的動作在同一張圖上改。
 - `hub_stall`、`hub_rail` 從底圖裁下來，蓋在攤子裡、木橋上的人前面；`hub_ladder` 梯子。
 
-早晨、白天、晚上的天空 `hub_sky_dawn`／`day`／`night` 和去掉天空的底圖 `hub_land` 由 `make_sky.py` 從 `hub_backdrop` 產生。整座城的日夜和四季是 `view/town.gdshader` 用算的，不是另外的圖。
+早晨、白天、晚上的天空 `hub_sky_dawn`／`day`／`night` 和去掉天空的底圖 `hub_land` 由 `make_sky.py` 從 `hub_backdrop` 產生。整座城的日夜和春夏秋是 `view/town.gdshader` 用算的，不是另外的圖。
 
-換了底圖要重跑 `make_sky.py`、`make_life.py`，並重量 `view/town_life.gd` 的路線（`tests/run_tests.gd` 的 `check_town_life` 會查有沒有踩到水、走到草上、在屋頂踩空）。
+冬天的雪和冰是疊在原圖上的 `hub_snow_*`，由 `make_snow.py` 產生（要 Pillow、numpy、scipy）：雪只在屋頂、牆頂、樹冠頂、地面和山頂。屋頂、樹叢、石頭的範圍是手描的多邊形，寫在腳本最上面。
+
+救回的國民不夠時的破屋 `hub_ruin_*` 和雜草、花、掛旗由 `make_ruins.py` 產生，哪一棟什麼時候修好寫在 `data.gd` 的 `TOWN_REPAIRS`。
+
+畫面比 16:10 寬時，左右接 `make_side.py` 產生的 `hub_side_l`／`r`。底圖換成更寬的圖時，把 `view/town.gd` 的 `LAND_X` 改成底圖左緣的位置：底圖比畫面寬，鏡頭就能左右移動。
+
+換了底圖要依序重跑 `make_sky.py`、`make_side.py`、`make_life.py`、`make_ruins.py`、`make_snow.py`（多邊形要重描），並重量 `view/town_life.gd` 的路線（`tests/run_tests.gd` 的 `check_town_life` 會查有沒有踩到水、走到草上、在屋頂踩空）。
 
 權利依 repo 根目錄 LICENSE；Steam 的 AI 素材揭露沿用立案結論。

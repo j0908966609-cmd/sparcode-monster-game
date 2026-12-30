@@ -10,6 +10,8 @@ const Menu := preload("res://view/menu.gd")
 const UI := preload("res://view/ui.gd")
 const Codex := preload("res://view/codex.gd")
 const Hud := preload("res://view/hud.gd")
+const RouteMap := preload("res://view/routemap.gd")
+const Route := preload("res://logic/route.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Units := preload("res://view/units.gd")
 
@@ -257,6 +259,26 @@ static func run(check: Callable) -> void:
 
 	# 結算畫面的傷害: 一萬以下寫整數, 以上寫幾萬
 	check.call(Menu.short_num(0.4) == "0" and Menu.short_num(9999.4) == "9999" and Menu.short_num(12345.0) == "1.2萬", "結算: 傷害的寫法 %s %s" % [Menu.short_num(9999.4), Menu.short_num(12345.0)])
+
+	# 升級小框的標籤: 新武器、升級、快能進化 三種分得開
+	s = fresh()
+	s.weapons = {"飛刀": D.WEAPON_MAX_LV - 1, "旋斧": 1}
+	s.passives = {D.EVOLVE_WITH["飛刀"]: 1}
+	var tags := ["飛刀", "旋斧", "落雷", D.SNACKS.keys()[0]].map(func(id: String) -> String: return Hud.offer_tag(s, id)[1])
+	check.call(tags == ["evolve", "up", "new", ""], "升級小框: 快能進化、升級、新武器、補給各是哪一種標籤 (%s)" % [tags])
+
+	# 遠征路線的地圖: 站不重疊、路不交叉也不壓到別站的圖和名牌; 一站接的兩站, 前面那站比現在高、後面那站比現在低; 同一局每次都一樣
+	var messy := []
+	for i in 60:
+		var r: Array = Route.make(i * 131 + 7, D.MAPS.keys())
+		var who: String = (D.BOSSES + [D.LAST_BOSS])[i % 4]
+		var wide: int = RouteMap.PAPER.keys()[i % 2]
+		var plates: Array = r.map(func(n: Dictionary) -> float: return RouteMap.plate_width("1　" + n.kind))
+		var plan := RouteMap.plan(r, who, wide, plates)
+		var upper: bool = range(r.size()).all(func(k: int) -> bool: return r[k].next.size() < 2 or (plan.at[r[k].next[0]].y < plan.at[k].y and plan.at[k].y < plan.at[r[k].next[1]].y))
+		if not RouteMap.clean(plan) or not upper or plan.at != RouteMap.plan(r, who, wide, plates).at:
+			messy.append(i)
+	check.call(messy.is_empty(), "路線圖: 60 張都排得開 (排不開的種子 %s)" % [messy])
 
 	# 暫停頁: 每把武器還差什麼才能進化
 	s = fresh()

@@ -1,6 +1,7 @@
 # 收容所裡救回來的人說的一句話: 看上一局打得怎樣挑 (像 Hades 的對話, 但每人只說一句)。只看資料, 不碰節點
 # 台詞是 AI 先寫的草稿, 兩位成員想改直接改 LINES
 
+const D := preload("res://data.gd")
 # 每人一串 [條件, 台詞]。條件看上一局 (last): won 過關、boss 打倒頭目、early 第 1 天就輸、late 撐過 3 天以上才輸、lost 輸了; "" 是平常說的。
 # shard 剛拿回一塊王冠碎片、whole 剛集滿三塊、ended 剛打倒空王 (D-070 提議中): 這三種只說一次, 有的話先說
 const LINES := {
@@ -54,7 +55,7 @@ static func matches(cond: String, last: Dictionary) -> bool:
 		"early":
 			return not won and days <= 1
 		"late":
-			return not won and days >= 3
+			return not won and days >= 3 and days <= D.NIGHTS_TO_WIN  # 無盡模式走得更遠: 不能說「只差幾個夜晚」
 		"lost":
 			return not won
 	return false

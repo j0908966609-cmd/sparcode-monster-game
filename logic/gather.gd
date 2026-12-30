@@ -16,7 +16,7 @@ static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
 	while x < to_x:
 		x += s.rng.randf_range(90, 180) / dense
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
-		var y := s.beast.y + side * s.rng.randf_range(160, 520)  # 離路越遠越多
+		var y := s.lane(x) + side * s.rng.randf_range(160, 520)  # 離路越遠越多
 		s.crystals.append({"pos": Vector2(x, y), "hp": D.CRYSTAL_HP})
 		s.grown += 1  # D-025 提議中: 照長過幾個晶簇決定旁邊要不要多一棵樹或一塊石頭 (不多抽亂數)
 		var kind: String = beside[s.grown % beside.size()]

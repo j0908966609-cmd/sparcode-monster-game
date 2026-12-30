@@ -5,7 +5,7 @@ extends CanvasLayer
 
 const FILE := "res://version.txt"
 const UI := preload("res://view/ui.gd")
-const MIN_SIZE := Vector2i(640, 400)  # 和畫面同樣是 16:10; 再小字就看不清楚了
+const MIN_SIZE := Vector2i(640, 400)  # 再小字就看不清楚了。視窗不是 16:10 時畫面跟著變寬或變高 (project.godot 的 aspect=expand), 不留黑邊
 
 var g: Node
 var label := Label.new()

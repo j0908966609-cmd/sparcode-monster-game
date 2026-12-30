@@ -52,6 +52,7 @@ const WALK := {"hop": 1.0, "pace": 1.0, "sway": 0.0}  # 表裡沒有的怪
 
 static var now := 0.0
 static var hero_n := 0  # 這一幀畫到第幾位英雄
+static var hero_up := 0.0  # 正在畫的這位離地多高 (影子用), Draw.depth 先算好
 static var hero_last := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 static var hero_step := [0.0, 0.0, 0.0, 0.0]  # 走了多遠 (換成步伐的相位)
 static var hero_walk := [0.0, 0.0, 0.0, 0.0]  # 0 = 站著, 1 = 在走 (中間慢慢過渡)
@@ -295,17 +296,20 @@ static func dress(l: Look) -> void:
 	l.spot = Sprites.spots.get(l.tex, Vector2.ZERO)
 
 
-# 頭目出招的圖 (Sprites.BOSS_ACTS), 和走路的圖一樣先查好存起來
-static func pose(kind: String, act: String) -> Look:
-	var name := kind + "/" + act
-	var l: Look = looks.get(name)
-	if l == null:
-		l = Look.new()
-		l.img = Sprites.BOSS_ACTS[kind][act]
-		l.left = l.img.get("faces_left", false)
-		dress(l)
-		looks[name] = l
-	return l
+# 頭目出招時的外觀: 和走路時一樣, 只換圖
+static func act_look(l: Look, kind: String, act: String) -> Look:
+	var key := kind + act
+	if not looks.has(key):
+		var other := Look.new()
+		for prop in l.get_property_list():
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				other.set(prop.name, l.get(prop.name))
+		other.img = Sprites.pick(Sprites.BOSS_ACTS[kind], act)
+		other.left = other.img.get("faces_left", false)
+		other.shots = []
+		dress(other)
+		looks[key] = other
+	return looks[key]
 
 
 # later: 這幾隻先不畫 (站在樹後面或前面, 要和樹一起照腳底排前後, view/draw.gd 等一下一隻一隻畫)
@@ -509,7 +513,7 @@ static func acting(e: Sim.Enemy, wind: float, up: bool) -> int:
 
 
 const FALL_STEP := 0.24  # 倒下一格幾秒
-const FALL_LIE := 3.5  # 倒好以後躺幾秒再淡掉
+const FALL_AWAY := 2600.0  # 倒下的頭目一直躺在原地 (D-091 提議中), 戰車走這麼遠才拿掉
 static var boss_flip := false
 static var fallen: Array = []  # 倒下的頭目: [腳底, 種類, 朝左嗎, 什麼時候]
 
@@ -524,15 +528,14 @@ static func corpses(g: Game) -> void:
 		var c: Array = fallen[i]
 		var img: Dictionary = Sprites.BOSS_ACTS[c[1]].fall
 		var t: float = now - c[3]
-		var full: float = img.frames * FALL_STEP
-		if t < 0.0 or t > full + FALL_LIE + 1.0:
+		if t < 0.0 or absf(c[0].x - g.sim.beast.x) > FALL_AWAY:
 			fallen.remove_at(i)
 			continue
 		var f := mini(floori(t / FALL_STEP), img.frames - 1)
 		var size := Sprites.dims(img)
 		var feet: Vector2 = c[0] + Vector2(0, img.get("drop", 0))
 		oval(g, c[0], size.x * 0.4, size.x * 0.12, Color(SHADOW, 0.2))
-		stamp(g, img, feet, size.x, size.y, c[2], Color(1, 1, 1, clampf(full + FALL_LIE + 1.0 - t, 0.0, 1.0)), false, 1.0, f)
+		stamp(g, img, feet, size.x, size.y, c[2], Color.WHITE, false, 1.0, f)
 
 
 # 用素材圖畫一隻怪。圖只有一個朝向: 朝目標左右翻面; 動作照走過的距離算, 所以停住或被沙漏定住時就不動
@@ -549,17 +552,19 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 		m.goal = heading(sim, e, l.chase)
 	var goal := m.goal
 	var wind := windup(sim, e, goal) if l.winds or kind == D.LAST_BOSS and e.stage > 0 else 0.0
+	var tall := l.base.y  # 腳底照走路圖算: 換成出招的圖時人不會往上跳
 	var act := acting(e, wind, e.awake or sim.night) if boss else -1
-	var art := pose(kind, act_name(e)) if act >= 0 else l  # 現在畫哪張圖: 頭目出招時換成那個動作的
-	img = art.img
-	var base := art.big if e.elite else art.base
+	if act >= 0:
+		l = act_look(l, kind, act_name(e))
+		img = l.img
+	var base := l.big if e.elite else l.base
 	var px: float = base.y  # 高
 	var pw: float = base.x  # 寬
 	var scale := px / Sprites.CELL  # 跳多高、晃多大照圖的大小算
 	var flip := face(m, goal.x - p.x)
 	if boss:
 		boss_flip = flip
-	var feet := p + Vector2(0, (l.base.y if boss else px) * 0.5)  # 頭目的腳底照走路圖算: 換成出招的圖時人不會往上跳
+	var feet := p + Vector2(0, (tall if boss else px) * 0.5)
 	var w := pw
 	var h := px
 	var show := 1.0
@@ -671,12 +676,12 @@ static func sprite(g: Game, e: Sim.Enemy, l: Look, size: float, m: Mind) -> void
 		if not fly and under <= 0.0:
 			oval(g, feet + Vector2(0, -px * 0.06), shade * 0.8, shade * 0.28, Color(SHADOW, 0.14))
 		var src := shot  # 和 cast_img 一樣, 只是空幾排、哪張圖先記好了
-		var cut := art.blank if show >= 1.0 else 0
-		var tall := h * show
+		var cut := l.blank if show >= 1.0 else 0
+		var high_now := h * show
 		if cut > 0:
-			tall -= cut * tall / src.size.y
+			high_now -= cut * high_now / src.size.y
 		src.size.y = src.size.y * show - cut
-		g.stage.cast(art.tex, src, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, tall), flip != art.left, lift + high + (FLY_HIGH if fly else 0.0))
+		g.stage.cast(l.tex, src, Rect2(feet.x - w / 2.0, feet.y - lift - h * show, w, high_now), flip != l.left, lift + high + (FLY_HIGH if fly else 0.0))
 	elif under <= 0.0:
 		oval(g, feet + Vector2(0, -px * 0.06) + cast(feet, shade), shade, shade * 0.35, SHADOW)
 	feet.y -= lift
@@ -778,7 +783,6 @@ static func blob(g: Game, e: Sim.Enemy, size: float, born: float) -> void:
 
 
 const JUMP_ARC := 22.0  # 跳下車時往上彈多高
-const HERO_RIM := Color("1a1420")  # 英雄外面一格深色的邊: 衣服是棕色的, 站在草叢、泥土路上會看不到自己在哪
 
 
 static var shown := {}  # 第幾位 -> 這一幀身體怎麼畫的 [圖, 腳的位置, 寬高, 朝左, 露出多少, 第幾格, 顏色]
@@ -861,9 +865,8 @@ static func hero(g: Game) -> void:
 			f = posmod(floori(now * 10.0), 6) + (0 if work[1] == "樹" else 6)
 			left = work[0].x < p.x
 		if Draw.Stage.live != null:
-			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), left, f, hop + Draw.Stage.Actor.deck(sim), true, false, false, 0.0, show)
+			g.stage.cast_img(img, Rect2(p + Vector2(-size.x / 2.0, 16.0 - hop - size.y * show), size * Vector2(1, show)), left, f, hop + hero_up, true, false, false, 0.0, show)
 		g.draw_set_transform(p + Vector2(0, 16.0 - hop), lean)
-		rim(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, HERO_RIM, 2.0, show, f)
 		stamp(g, img, Vector2.ZERO, size.x * (1.0 - breath), size.y * (1.0 + breath), left, body, false, show, f)
 		g.draw_set_transform(Vector2.ZERO)
 		if not Draw.Camp.seated():

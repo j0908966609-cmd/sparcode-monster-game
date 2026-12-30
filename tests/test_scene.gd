@@ -697,12 +697,54 @@ func parts_checks() -> void:
 		await key(KEY_ESCAPE)
 		check(page() == "main", "%d 人: 回城鎮後 Esc 有反應 (在 %s)" % [players, page()])
 		g.main_menu.back()
+	g.sim.begin_route([D.MAP])  # 走過的站: 中間漏記的照圖補上
+	g.sim.node = 4
+	g.main_menu.walked()
+	check(g.main_menu.trail.size() == 3 and g.main_menu.trail[0] == 0 and g.main_menu.trail[2] == 4, "路線圖: 走過的路接得起來 (%s)" % [g.main_menu.trail])
 	no_errors("車廂件三選一")
 
 
+# 換地圖的路上升級 (出發時收走地上的經驗): 選升級的鍵不能被「按任意鍵走快一點」吃掉, 不然單人會卡死; 過關後的幾秒離開直接看結算
+func trip_keys() -> void:
+	await leave_town("獵人", "普通", D.MAP, 1)
+	var s: Sim = g.sim
+	s.begin_route([D.MAP])
+	s.dusk()
+	s.dawn()
+	s.go(0)
+	s.shelf.clear()
+	s.loot.clear()
+	var three: Array[String] = ["力量", "腳程", "磁力"]
+	s.picks = three
+	await frames(2)
+	g.picked_at[0] = -9999
+	g.offer_at[0] = -9999
+	await key(KEY_SPACE)
+	check(s.trip > 0.0 and not s.picks.is_empty() and not s.hurry, "換地圖: 升級等著選時, 別的鍵不算加快")
+	await key(KEY_1)
+	check(s.picks.is_empty() and s.passives.get("力量", 0) == 1, "換地圖: 路上可以選升級")
+	await key(KEY_SPACE)
+	check(s.hurry, "換地圖: 選完再按任意鍵走快一點")
+	s.trip = 0.0
+	s.day = D.NIGHTS_TO_WIN
+	s.night = true
+	s.dawn()
+	g.story_end = false
+	await frames(2)
+	check(s.state == "won" and s.outro > 0.0, "過關: 還在走最後幾秒")
+	g.pause_run()
+	g.quit_run()
+	await back_to_town("過關後的幾秒離開")
+	no_errors("換地圖的路上")
+
+
 func back_to_town(label: String) -> void:
+	while g.sim.outro > 0.0:  # 過關後的幾秒 (D-091 提議中) 走完才有結算
+		g.sim.step(DT, Vector2.ZERO)
 	await frames(3)
 	check(page() == "result" and not g.started and g.last_reward >= 0, "%s: 結束後進結算畫面 (在 %s)" % [label, page()])
+	var tall: float = g.main_menu.middle.get_child(0).size.y
+	check(tall <= g.get_viewport().get_visible_rect().size.y, "%s: 結算頁放得進畫面 (高 %d)" % [label, tall])
 	var until := Time.get_ticks_msec() + 3000  # 結算剛跳出來的 0.8 秒按鈕先鎖著 (怕手還按著就跳走)
 	var home_ok := false
 	while not home_ok and Time.get_ticks_msec() < until:
@@ -900,10 +942,10 @@ func gate_explain_tests() -> void:
 	var menu: Node = g.main_menu
 	var rest := [menu.notes["英雄"].text, menu.notes["難度"].text, menu.notes["地圖"].text]
 	check(rest[0] == D.HEROES["獵人"].note, "城門: 平常英雄那排底下寫現在選的獵人")
-	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次後開放", D.MAPS["黑潮沼澤"].note], 2]]:
+	for c: Array in [[menu.hero_row, "術士", "英雄", ["150 獸骨", "現在有 120", D.HEROES["術士"].note], 0], [menu.hero_row, "鬥士", "英雄", ["100 獸骨", "按確定就解鎖"], 0], [menu.diff_row, "困難", "難度", ["過關一次後開放", D.DIFFICULTIES["困難"].note], 1], [menu.map_row, "黑潮沼澤", "地圖", ["過關一次，或打倒一隻頭目後開放", D.MAPS["黑潮沼澤"].note], 2]]:
 		var hit: Button = null
 		for b: Button in (c[0] as Node).find_children("*", "Button", true, false):
-			if b.text.begins_with(c[1]):
+			if b.get_meta("pick", "") == c[1]:
 				hit = b
 		check(hit != null, "城門: 找得到「%s」的按鈕" % c[1])
 		if hit == null:
@@ -1139,6 +1181,22 @@ func misbuy_tests() -> void:
 	no_errors("連按確定不誤買")
 
 
+# 16:9、21:9、4:3 的螢幕: 畫面跟著變寬、變高 (不留黑邊), 王城的建築都還在畫面裡、點得到
+func screen_shape_tests() -> void:
+	var keep := root.size
+	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(1366, 768), Vector2i(1024, 768), Vector2i(1280, 800)]:
+		root.size = size
+		await frames(3)
+		var seen: Vector2 = g.get_viewport_rect().size
+		check(absf(seen.aspect() - Vector2(size).aspect()) < 0.01 and seen.x >= 1280.0 and seen.y >= 800.0, "%s: 畫面填滿整個視窗 (畫面 %s)" % [size, seen])
+		check(g.town.view_native().grow(0.1).encloses(Rect2(0, 0, 640, 400)), "%s: 整個王城都看得到 (%s)" % [size, g.town.view_native()])
+		for entry: Dictionary in D.TOWN_HUB_LAYOUT:
+			hub_hit_point(entry.id)
+	root.size = keep
+	await frames(3)
+	no_errors("各種螢幕比例")
+
+
 # 王城一覽：點擊、巡覽、原有選單、升級價格／上限，以及關素材圖時的備援。
 func town_tests() -> void:
 	var town: Node = g.town
@@ -1146,10 +1204,11 @@ func town_tests() -> void:
 	g.settings.sprites = true
 	town.refresh()
 	await frames(3)
+	await screen_shape_tests()
 	for entry: Dictionary in D.TOWN_HUB_LAYOUT:
 		var bottom: Vector2 = town.native_to_screen(entry.pos)
 		check(bottom.y < town.bar.position.y, "王城一覽: 底列不遮住建築 " + entry.id)
-	var menus := {"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith", "收容所": "shelter"}
+	var menus := {"城門": "gate", "酒館": "shop", "鐵匠鋪": "smith", "收容所": "shelter", "城堡": "throne"}
 	for id: String in menus:
 		await hub_click(hub_hit_point(id))
 		var shut: bool = id == "收容所"
@@ -1168,6 +1227,50 @@ func town_tests() -> void:
 	await key(KEY_ESCAPE)
 	g.progress.rescued = []
 	town.refresh()
+
+	# 鏡頭: 現在的底圖不夠寬, 推右搖桿不動; 換成比較寬的底圖就慢慢移, 選畫面外的建築會跟過去
+	var look := InputEventJoypadMotion.new()
+	look.axis = JOY_AXIS_RIGHT_X
+	look.axis_value = 1.0
+	town.handle_input(look)
+	town._move_view(1.0)
+	check(town._pan == 0.0, "王城鏡頭: 底圖不夠寬時推右搖桿不動")
+	var land: Texture2D = town._textures["hub_land"]
+	town._textures["hub_land"] = ImageTexture.create_from_image(Image.create(960, 400, false, Image.FORMAT_RGBA8))
+	town._move_view(1.0)
+	var one: float = town._pan
+	for i in 10:
+		town._move_view(1.0)
+	check(one > 20.0 and one < 200.0 and absf(town.view_native().end.x - 960.0) < 1.5, "王城鏡頭: 底圖比較寬時慢慢移, 停在底圖的邊 (一秒 %d 格, 看到 %s)" % [one, town.view_native()])
+	look.axis_value = 0.0
+	town.handle_input(look)
+	await hub_select_with_keys("城門")
+	for i in 10:
+		town._move_view(1.0)
+	check(town.view_native().grow(1.0).encloses(town.building_rect("城門")), "王城鏡頭: 用方向鍵選到畫面外的建築, 鏡頭跟過去")
+	town._textures["hub_land"] = land
+	town._move_view(1.0)
+	check(town._pan == 0.0, "王城鏡頭: 換回原本的底圖回到正中間")
+
+	# 王座廳: 鍵盤、手把都進得去, 沒解鎖的故事不能按, 打倒頭目之後可以重看
+	await hub_select_with_keys("城堡")
+	await key(KEY_ENTER)
+	var hall: Control = g.main_menu.throne
+	var stories := func(open: bool) -> int: return g.main_menu.pages.throne.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.disabled != open).size()
+	check(page() == "throne" and hall.visible and hall.said.text != "", "王座廳: 鍵盤選城堡、Enter 進去, 國王有說話")
+	check(stories.call(true) == 2 and stories.call(false) == 5, "王座廳: 一開始只能重看開場 (其他五個還沒解鎖)")
+	await key(KEY_ESCAPE)
+	check(page() == "town" and not hall.is_visible_in_tree(), "王座廳: Esc 回王城")
+	var slain: Dictionary = g.progress.codex.slain
+	g.progress.codex.slain = {"角獸王": 1}
+	await hub_pad(JOY_BUTTON_A)
+	check(page() == "throne" and stories.call(true) == 3, "王座廳: 手把 A 進得去, 打倒角獸王後多一段可以重看")
+	for b: Button in g.main_menu.pages.throne.find_children("*", "Button", true, false):
+		if b.text == "角獸王":
+			b.pressed.emit()
+	check(hall.who.text == "角獸王" and hall.said.text == g.main_menu.Codex.LORE["角獸王"], "王座廳: 重看頭目的記載")
+	g.progress.codex.slain = slain
+	await key(KEY_ESCAPE)
 
 	# 城門的拱門中間、還沒蓋東西的空地也點得到
 	for spot: Array in [["城門", Vector2(88, 268)], ["伐木場", Vector2(520, 222)], ["採石場", Vector2(520, 345)]]:
@@ -1566,6 +1669,7 @@ func run() -> void:
 	# ---- 3. 存檔: 重開遊戲進度還在; 壞掉的存檔不會讓遊戲打不開 ----
 	g.progress.bones += 5000
 	g.progress.rescued = D.NPCS.keys()
+	g.progress.codex.slain[D.CAPTOR] = 1  # 救回藥師一定打倒過牠; 上面那局太早輸就沒有, 讀檔時會被補上 (logic/meta.gd)
 	g.progress.citizens = 4
 	for door in ["shop", "smith", "shelter"]:  # 酒館、鐵匠鋪、收容所: 把買得起的都買一輪
 		await open_page(door)
@@ -1800,6 +1904,7 @@ func run() -> void:
 
 	# ---- 7. 流程的小洞: 升級選項等著選時不能蓋塔、夜裡結束後下一局沒有天亮字卡、結算頁按 F2 不換人數 ----
 	await flow_tests()
+	await trip_keys()
 	no_errors("流程")
 
 	DirAccess.remove_absolute(SAVE)

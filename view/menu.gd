@@ -11,11 +11,14 @@ const UI := preload("res://view/ui.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Sim := preload("res://sim.gd")
 const Weapons := preload("res://logic/weapons.gd")
+const RouteMap := preload("res://view/routemap.gd")
 const Cards := preload("res://view/cards.gd")
 const Codex := preload("res://view/codex.gd")
 const Achieve := preload("res://logic/achieve.gd")
 const Kit := preload("res://view/kit.gd")
 const Talk := preload("res://logic/talk.gd")
+const Story := preload("res://logic/story.gd")
+const Throne := preload("res://view/throne.gd")
 
 const SUB_PAGES := ["help", "settings", "controls", "codex", "records", "keys", "achieve"]  # 從主選單、暫停頁 (或說明頁) 點進去、按返回會回上一層的頁
 
@@ -24,6 +27,7 @@ var pages := {}
 var current := "main"
 var stack := VBoxContainer.new()
 var middle := CenterContainer.new()
+var throne := Throne.new()  # 王座廳的背景和國王的話, 只有 throne 那一頁看得到
 var veil := ColorRect.new()  # 選單後面壓暗的一層; 結算時贏偏金、輸偏紅
 var box_style: StyleBox = UI.flat(Color(UI.BG, 0.95), UI.BRONZE, 24.0)  # 選單外框; 結算時跟著換顏色
 var gate_head: Label  # 城門最上面: 獸骨、這次有沒有頭目、威脅等級
@@ -39,6 +43,7 @@ var pad_help: Label  # 操作和按鍵頁: 手把那列的蓋塔鈕 (設定裡�
 var came_from := {}  # 子頁 (說明、設定、圖鑑…) → [從哪一頁進來, 當時選取框在哪顆按鈕]: 返回時回到那一頁的那一顆
 var returning := false  # 正在返回 (不是往下一層走): 不要把「從哪來」改掉
 var pause_stats := HBoxContainer.new()  # 暫停頁: 戰鬥中不顯示的數字 (擊殺、木頭、石頭、難度)
+var quit: Button
 var pause_build := VBoxContainer.new()  # 暫停頁: 身上的武器、被動, 每把武器還差什麼才能進化
 # 說明: 一段只講一件事。細節 (復活、精英掉寶箱、選單怎麼按) 遇到時畫面上會講, 這裡不重複
 const HELP := [
@@ -76,6 +81,7 @@ func _init(game: Node) -> void:
 
 
 func _ready() -> void:
+	add_child(throne)
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.color = Color(0.03, 0.02, 0.06, 0.55)
@@ -90,7 +96,15 @@ func _ready() -> void:
 	middle.add_child(box)
 	box.add_child(stack)
 
-	var main := page("main", "暗潮紀元")  # 城鎮裡按 Esc
+	var main := page("main", "")  # 城鎮裡按 Esc
+	main.get_child(0).queue_free()  # 標題換成刻出來的字 (assets/icon/make_icon.py)
+	var logo := TextureRect.new()
+	logo.texture = preload("res://assets/icon/title.png")
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.custom_minimum_size = logo.texture.get_size() * 2.0
+	main.add_child(logo)
+	main.move_child(logo, 0)
 	UI.primary(button(main, "回到城鎮", back))
 	button(main, "圖鑑", show_page.bind("codex"))
 	button(main, "成就", show_page.bind("achieve"))
@@ -143,6 +157,7 @@ func _ready() -> void:
 	page("codex", "圖鑑")  # 內容在 fill_codex() 每次重建
 	page("smith", "鐵匠鋪")  # 內容在 fill_smith() 每次重建
 	page("shelter", "收容所")  # D-018 提議中, 內容在 fill_shelter() 每次重建
+	page("throne", "王座廳")  # D-077 提議中, 內容在 fill_throne() 每次重建
 
 	var gate := page("gate", "城門")
 	gate.add_theme_constant_override("separation", 8)
@@ -196,7 +211,8 @@ func _ready() -> void:
 	button(pause_buttons, "設定", show_page.bind("settings"))
 	button(pause_buttons, "說明", show_page.bind("help"))
 	button(pause_buttons, "圖鑑", show_page.bind("codex"))
-	Kit.danger(button(pause_buttons, "放棄這局，回城鎮", g.quit_run))
+	quit = button(pause_buttons, "放棄這局，回城鎮", g.quit_run)
+	Kit.danger(quit)
 
 	var settings := page("settings", "設定")
 	var halves := Kit.hbox(24)
@@ -283,7 +299,7 @@ func _ready() -> void:
 func back() -> void:
 	if current == "pause":
 		g.resume_run()
-	elif current in ["main", "gate", "shop", "smith", "shelter"]:  # 回到城鎮畫面
+	elif current in ["main", "gate", "shop", "smith", "shelter", "throne"]:  # 回到城鎮畫面
 		visible = false
 		g.town.refresh()
 	elif current in SUB_PAGES:
@@ -477,11 +493,18 @@ func show_page(id: String) -> void:
 	veil.color = Color(0.03, 0.02, 0.06, 0.62 if g.started else 0.72)
 	stack.get_parent().modulate.a = 1.0
 	middle.visible = id != "route"
+	middle.offset_left = 0.0
+	throne.visible = id == "throne"
 	if id == "route":  # 整個畫面都是營地和地圖
 		veil.color.a = 0.0
+	if id == "throne":
+		middle.offset_left = g.get_viewport_rect().size.x * 0.44
+		veil.color.a = 0.0
+		fill_throne()
 	if id == "shop":
 		refresh()
 	if id == "pause":
+		quit.text = "看結算" if g.sim.state == "won" else "放棄這局，回城鎮"
 		fill_pause_stats()
 		fill_build()
 	if id == "gate":
@@ -827,6 +850,7 @@ func show_parts() -> void:
 # 遠征路線 (D-050 提議中): 守完一晚跳出路線圖, 在紙地圖上點下一站
 const ROUTE_NOTE := "每晚守完選下一站：森林木頭多，山谷石頭多，獵場經驗多，遺跡有人等著救。最後一晚打頭目"
 var route_focus := -1  # 選取框在哪個節點的按鈕上 (view/camp_scene.gd 把那一條路畫亮)
+const ROUTE_COLORS := {"王國平原": Color("a9b05c"), "黑潮沼澤": Color("6f9c88"), "灰燼荒原": Color("a87a80")}  # 羊皮紙上那種地貌的顏色 (view/routemap.gd)
 
 
 # 地圖上的一站: 只有圓章和它的名字紙條點得到, 不會蓋到旁邊的站
@@ -860,6 +884,29 @@ func show_route() -> void:
 		p.add_child(b)
 	route_focus = -1
 	show_page("route")
+
+
+var trail := []  # 這局走過的站, 照順序 (路線圖上畫實線)
+var trail_of := 0  # trail 是哪一張路線圖的
+
+
+# 記下走到哪裡。中間漏記 (沒開過路線圖就到了) 的話, 照圖往回找一條走得到的路補上
+func walked() -> void:
+	var sim: Sim = g.sim
+	if trail_of != hash(sim.route) or trail.is_empty():
+		trail_of = hash(sim.route)
+		trail = [0]
+	if trail.back() == sim.node:
+		return
+	if not sim.route[trail.back()].next.has(sim.node):
+		trail = [sim.node]
+		while trail[0] != 0:
+			for i in sim.route.size():
+				if sim.route[i].next.has(trail[0]):
+					trail.push_front(i)
+					break
+		return
+	trail.append(sim.node)
 
 
 # 這局的獸骨是怎麼算出來的 (照 logic/meta.gd 的 reward 和 farmed)。回傳 [[說明, 數字的字], ...], 最後一列是合計
@@ -948,6 +995,8 @@ func show_result() -> void:
 		more.append("新成就：" + "、".join(PackedStringArray(g.last_achieved)))
 	if g.last_rank > 0:
 		more.append("戰績第 %d 名" % g.last_rank)
+	if g.last_shard > 0:
+		more.append("拿回一塊王冠碎片（%d／%d）" % [g.last_shard, D.BOSSES.size()])
 	var fresh := more.size()  # 前面這幾行是好消息, 標金色
 	if g.last_threat:
 		more.append("威脅等級升到 %d：怪變強，夜裡多了%s" % [g.progress.threat, D.BOSS_MINION])
@@ -1304,6 +1353,8 @@ func rest_notes() -> void:
 func explain(b: Button, row: String, about: String) -> void:
 	b.focus_entered.connect(func() -> void: notes[row].text = about)
 	b.focus_exited.connect(rest_notes)
+	b.mouse_entered.connect(func() -> void: notes[row].text = about)  # 滑鼠點下去就買了, 移上去就要看得到是誰
+	b.mouse_exited.connect(rest_notes)
 
 
 # 城門最下面: 幾個人玩; 多人才列每個人的鍵 (只列這次有的人)
@@ -1406,10 +1457,53 @@ func fill_shelter() -> void:
 	button(p, "返回", back)
 
 
+# 城堡 (D-077 提議中): 主線走到哪、下一步, 重看打開過的故事。只有字和圖, 沒有獎勵
+func fill_throne() -> void:
+	var p := clear("throne")
+	var lines := Story.king(g.progress, g.last_run)
+	throne.say("國王", lines)
+	var got := Meta.shards(g.progress)
+	var head := text("國民 %d 位　王冠碎片 %d／%d" % [g.progress.citizens, got.size(), D.BOSSES.size()], UI.TEXT)
+	head.add_theme_color_override("font_color", UI.BRIGHT)
+	p.add_child(head)
+	for step: Array in Story.steps(g.progress):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var mark := TextureRect.new()
+		mark.texture = UI.CHECK_ON if step[1] else UI.CHECK_OFF
+		mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		row.add_child(mark)
+		var line := text(step[0], UI.TEXT)
+		line.add_theme_color_override("font_color", UI.DIM if step[1] or step[0] == "？？？" else UI.INK)
+		row.add_child(line)
+		p.add_child(row)
+	var goal := text("下一步：" + Story.next(g.progress), UI.TEXT)
+	goal.add_theme_color_override("font_color", UI.GOLD)
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal.custom_minimum_size.x = 440
+	p.add_child(goal)
+	var past := text("再聽一次", UI.SMALL)
+	past.add_theme_color_override("font_color", UI.DIM)
+	p.add_child(past)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	p.add_child(grid)
+	small(grid, "開場", func() -> void: g.add_child(g.Opening.new()), 215)
+	var ended := Meta.ended(g.progress)
+	small(grid, "結局" if ended else "？？？", func() -> void: g.add_child(g.Ending.new(g.progress.rescued, g.progress.citizens)), 215).disabled = not ended
+	for b: String in D.BOSSES + [D.LAST_BOSS]:
+		var known: bool = got.has(b) or b == D.LAST_BOSS and ended
+		small(grid, b if known else "？？？", func() -> void: throne.say(b, [Codex.LORE[b]]), 215).disabled = not known
+	button(p, "返回", back).set_meta("first", true)
+
+
 # 城門的一排選項按鈕: 選中的那顆維持按下去的樣子 (金框)
-func option(row: HBoxContainer, label: String, chosen: bool, width: int, action: Callable) -> Button:
-	var b := button(row, label, action)
+func option(row: HBoxContainer, id: String, chosen: bool, width: int, action: Callable) -> Button:
+	var b := button(row, id, action)
 	b.custom_minimum_size = Vector2(width, 44)
+	b.set_meta("pick", id)
 	b.toggle_mode = true
 	b.button_pressed = chosen
 	return b
@@ -1497,11 +1591,11 @@ func fill_map() -> void:
 				Kit.locked(c, r))
 		b.disabled = not open
 		b.tooltip_text = D.MAPS[m].note
-		explain(b, "地圖", D.MAPS[m].note if open else D.MAPS[m].note + "\n任何難度過關一次後開放")
+		explain(b, "地圖", D.MAPS[m].note if open else "%s：%s\n過關一次，或打倒一隻頭目後開放" % [m, D.MAPS[m].note])
 		if refocus and g.progress.map == m and not g.route_on:
 			b.grab_focus()
 	var can := Meta.has_route(g.progress)  # D-050 提議中: 第四個選項, 不是一張地圖而是一路選
-	var r := option(map_row, "遠征路線（試玩）" if can else "遠征路線", g.route_on, 228, func() -> void:
+	var r := option(map_row, "遠征路線", g.route_on, 228, func() -> void:
 		g.choose_route()
 		fill_gate_note()
 		fill_map())
@@ -1519,7 +1613,7 @@ func fill_map() -> void:
 			Kit.locked(c, box))
 	r.disabled = not can
 	r.tooltip_text = ROUTE_NOTE
-	explain(r, "地圖", ROUTE_NOTE if can else ROUTE_NOTE + "\n任何難度過關一次後開放")
+	explain(r, "地圖", ROUTE_NOTE if can else "遠征路線：" + ROUTE_NOTE + "\n過關一次，或打倒一隻頭目後開放")
 	if refocus and g.route_on:
 		r.grab_focus()
 
@@ -1529,6 +1623,7 @@ func fill_difficulty() -> void:
 	var refocus := empty(diff_row)
 	for d in D.DIFFICULTIES:
 		var open := Meta.has_difficulty(g.progress, d)
+		var after: String = D.DIFFICULTIES[d].after
 		var b := option(diff_row, d, g.progress.difficulty == d, 148, func() -> void:
 			g.choose_difficulty(d)
 			fill_gate_note()
@@ -1540,9 +1635,8 @@ func fill_difficulty() -> void:
 			if not open:
 				Kit.glyph(c, "鎖", Vector2(c.size.x - 24, c.size.y - 24), Color("a99fb3")))
 		b.disabled = not open
-		var after: String = D.DIFFICULTIES[d].after
 		b.tooltip_text = D.DIFFICULTIES[d].note if open else ("任何難度過關一次後開放" if after == "任一" else "在%s過關後開放" % after)
-		explain(b, "難度", D.DIFFICULTIES[d].note if open else D.DIFFICULTIES[d].note + "\n" + b.tooltip_text)
+		explain(b, "難度", D.DIFFICULTIES[d].note if open else "%s：%s\n%s" % [d, D.DIFFICULTIES[d].note, b.tooltip_text])
 		if refocus and g.progress.difficulty == d:
 			b.grab_focus()
 	var open_endless: bool = Meta.has_endless(g.progress)
@@ -1558,4 +1652,4 @@ func fill_difficulty() -> void:
 			Kit.glyph(c, "鎖", Vector2(c.size.x - 24, c.size.y - 24), Color("a99fb3")))
 	e.disabled = not open_endless
 	e.tooltip_text = "撐過第 %d 晚也不結束，一直打到戰車被攻破" % D.NIGHTS_TO_WIN if open_endless else "任何難度過關一次後開放"
-	explain(e, "難度", e.tooltip_text)
+	explain(e, "難度", e.tooltip_text if open_endless else "無盡：" + e.tooltip_text)

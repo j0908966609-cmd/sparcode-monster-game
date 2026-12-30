@@ -242,7 +242,7 @@ static func min_height(card: Dictionary, w: float) -> float:
 
 # 分隔線的位置 (說明字的最後一行下面)
 static func notes_top(card: Dictionary, w: float) -> float:
-	var body: String = card.get("body", "")
+	var body: String = TranslationServer.translate(card.get("body", ""))  # 畫的是翻譯過的字, 大小也要照它算
 	var h := 0.0
 	if body != "":
 		h = UI.font().get_multiline_string_size(TranslationServer.translate(body), HORIZONTAL_ALIGNMENT_CENTER, w - 32, UI.TEXT, 3).y
@@ -390,7 +390,7 @@ func _draw() -> void:
 	for i in range(cost.size() - 1, -1, -1):
 		if cost[i] > 0:
 			right -= Kit.draw_amount(self, ["木頭", "石頭"][i], cost[i], Vector2(right, 24), UI.BRIGHT, 1.0) + 14.0
-	var tag: String = info.get("tag", "")
+	var tag: String = TranslationServer.translate(info.get("tag", ""))
 	if tag != "":
 		var fresh: bool = info.get("new", false) or info.get("gold", false)
 		var tw := UI.font().get_string_size(TranslationServer.translate(tag), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 16.0

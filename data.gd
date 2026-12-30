@@ -124,6 +124,7 @@ const DAY_BEAST_HIT := 0.06  # 白天的怪咬巨獸的傷害倍率 (巨獸醒�
 const DAY_AGGRO := 400.0  # 白天的怪在路上等, 英雄或巨獸進到這距離內才醒來攻擊
 const DAY_SPAWN_AHEAD := Vector2(700, 900)  # 白天的怪生在巨獸前方多遠 (最近, 最遠)
 const SPAWN_CLEAR := Vector2(660, 420)  # 怪不生在玩家身邊這麼近 (左右, 上下): 比半個畫面 (640, 400) 大一點; 再大的話英雄站在巨獸旁時夜晚的怪 (離巨獸 650 起) 也會被往外推, 來得變慢
+const CAM_LEAN := 0.25  # 鏡頭從英雄往巨獸偏幾成 (view/cam.gd)
 const SPAWN_PUSH := 80.0  # 落在畫面裡的話, 每次往外推多遠
 const SPAWN_PUSH_TRIES := 16
 const DAY_SPAWN_WIDTH := 350.0  # 白天的怪離巨獸行進路線上下多遠
@@ -145,6 +146,7 @@ const RUSH_MIN := 60.0  # 離車身比這近就不衝 (貼著戰車時照舊咬)
 const RUSH_SPEED := 460.0
 const RUSH_WAGON := 40.0  # 撞到戰車扣多少 (和自爆蟲一樣)
 const RUSH_DIZZY := 1.5  # 撞到車之後暈幾秒
+const OUTRO := 8.0  # D-091 提議中: 過關後還能在天亮的地圖上走幾秒, 才進結算
 const BOSS_MINION := "角獸"
 const BOSS_EVERY := 3
 const BOSS_MINION_CHANCE := 0.15  # 打倒過頭目後, 夜晚每隻怪變成角獸的機率
@@ -421,6 +423,7 @@ const TOWN_BUILDS := {
 # 王城一覽（D-045）：640×400 原生像素座標，pos 為建築底部中心。
 # nav 是巡覽順序；levels 包含 Lv0，收容所的兩張是開放／未開放狀態。
 const TOWN_HUB_LAYOUT := [
+	{"id": "城堡", "pos": Vector2(519, 132), "size": Vector2(156, 90), "prefix": "hub_castle", "levels": 1, "page": "throne", "nav": 8},
 	{"id": "城牆", "pos": Vector2(105, 286), "size": Vector2(210, 111), "prefix": "hub_wall_lv", "levels": 4, "page": "", "nav": 3},
 	{"id": "收容所", "pos": Vector2(251, 231), "size": Vector2(120, 75), "prefix": "hub_shelter", "levels": 2, "page": "shelter", "nav": 2},
 	{"id": "伐木場", "pos": Vector2(518, 249), "size": Vector2(208, 73), "prefix": "hub_lumberyard_lv", "levels": 4, "page": "", "nav": 5},
@@ -430,6 +433,9 @@ const TOWN_HUB_LAYOUT := [
 	{"id": "鐵匠鋪", "pos": Vector2(246, 374), "size": Vector2(162, 102), "prefix": "hub_smith", "levels": 1, "page": "smith", "nav": 0},
 	{"id": "採石場", "pos": Vector2(543, 374), "size": Vector2(180, 104), "prefix": "hub_quarry_lv", "levels": 4, "page": "", "nav": 6},
 ]
+
+# D-076 提議中: 王城一開始是破的, 救回幾位國民之後修好哪一棟 (只換畫面, 不影響功能)。cottage0～3 是村屋, market 是攤子和水井
+const TOWN_REPAIRS := {"鐵匠鋪": 1, "cottage0": 2, "酒館": 3, "cottage1": 4, "market": 5, "cottage2": 6, "收容所": 7, "cottage3": 8, "flowers": 9, "bunting": 10}
 
 # 戰車等級 (提議中, Issue #133): 戰車工坊每一級 = 戰車升一級, Lv1 是沒蓋工坊時的樣子
 const WAGON_HP := 0.1  # 每級巨獸血量 +10%
