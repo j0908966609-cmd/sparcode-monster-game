@@ -1290,6 +1290,13 @@ func _initialize() -> void:
 	Gather.gather(s, 0.1)
 	check(s.gems.size() == D.CRYSTAL_XP and s.orbs.size() == D.CRYSTAL_VALUE, "打碎晶簇掉經驗和養分")
 
+	# 被戰車甩在後面太遠的經驗和養分會清掉 (留著每一步都要掃一遍, 玩越久越卡); 附近的留著
+	s = fresh()
+	s.gems = [s.beast + Vector2(-5000, 0), s.beast + Vector2(-500, 300)]
+	s.orbs = [s.beast + Vector2(-5000, 0), s.beast + Vector2(-500, -300)]
+	Gather.collect(s, 0.05)
+	check(s.gems.size() == 1 and s.orbs.size() == 1, "甩在後面太遠的經驗和養分清掉, 附近的留著 (經驗 %d, 養分 %d)" % [s.gems.size(), s.orbs.size()])
+
 	# 簡單的機器人, 看一局能撐多久 (平衡參考, 不算測試失敗)
 	for seed_value in [7, 8, 9, 10, 11, 12]:
 		s = Sim.new()

@@ -29,13 +29,25 @@ static var waves: Array = []  # [位置, 開始的時間, 多大, 哪一種缺�
 static var rings := {}  # [半徑幾格, 哪一種缺口] -> 一格粗、壓扁、斷斷續續的像素圈
 
 
+static var seen_front := -INF  # 問過最前面的 x: 修剪時只丟遠在後面的格子
+
+
 # 這裡的水多深: 0 岸上, 0.5 岸邊, 1 深的地方
 static func deep(at: Vector2) -> float:
 	if Ground.river_img.is_empty():
 		return 0.0
-	if seen_road != Ground.last_road or seen.size() > KEEP:
+	seen_front = maxf(seen_front, at.x)
+	if seen_road != Ground.last_road:
 		seen.clear()
 		seen_road = Ground.last_road
+		seen_front = at.x
+	elif seen.size() > KEEP:
+		# 只丟後面的舊格子。全部清掉的話下一幀每隻怪都要重查水深, 那一幀會明顯卡住
+		for k: Vector2i in seen.keys():
+			if k.x * CELL < seen_front - 4000.0:
+				seen.erase(k)
+		if seen.size() > KEEP:
+			seen.clear()
 	var c := Vector2i((at / CELL).floor())
 	var got: Variant = seen.get(c)
 	if got == null:

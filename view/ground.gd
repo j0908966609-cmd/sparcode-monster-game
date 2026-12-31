@@ -134,6 +134,7 @@ static func use(sim: Draw.Sim) -> bool:
 			old = [{}, wet_new]
 		wet_seen = old[0]
 		wet_gen = old[1]
+		wet_front = -INF
 	return ok
 
 
@@ -646,13 +647,22 @@ static var wet_gen := 0  # 每清一次 wet_seen 加 1: 別的地方記了和水
 const WET_KEEP := 60000  # 記超過這麼多個就全部清掉重記 (一直往前走, 舊的用不到)
 
 
+static var wet_front := -INF  # 問過最前面的 x: 修剪時只丟遠在後面的, 現在這一帶的答案留著不用重算
+
+
 static func in_water(at: Vector2, margin: float) -> bool:
 	if river_img.is_empty():
 		return false
+	wet_front = maxf(wet_front, at.x)
 	if wet_seen.size() > WET_KEEP:
-		wet_seen.clear()
-		wet_new += 1
-		wet_gen = wet_new
+		# 只丟後面的舊答案。全部清掉的話, 下一幀畫野外要把這一帶幾千個點重算一次, 那一幀會明顯卡住
+		for k: Vector3 in wet_seen.keys():
+			if k.x < wet_front - 4000.0:
+				wet_seen.erase(k)
+		if wet_seen.size() > WET_KEEP:  # 修剪完還是太多 (例如一直站在原地問新點): 照舊全清
+			wet_seen.clear()
+			wet_new += 1
+			wet_gen = wet_new
 	var key := Vector3(at.x, at.y, margin)
 	var hit: Variant = wet_seen.get(key)
 	if hit == null:
