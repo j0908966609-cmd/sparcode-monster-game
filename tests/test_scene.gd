@@ -152,7 +152,7 @@ func fit_tests() -> void:
 func open_page(id: String) -> void:
 	g.main_menu.visible = true
 	g.main_menu.show_page(id)
-	await frames(1)
+	await indoors()
 
 
 # 從城鎮走城門出城
@@ -838,6 +838,7 @@ func hub_hit_point(id: String) -> Vector2:
 
 
 func hub_select_with_keys(id: String) -> void:
+	g.town.close_panel()  # 開著升級面板時左右鍵不換建築: 先走出來
 	for i in D.TOWN_HUB_LAYOUT.size() + 1:  # 沒有預設選取: 第一下只是亮起上次那棟
 		if g.town.near() == id:
 			return
@@ -921,7 +922,67 @@ func gate_explain_tests() -> void:
 	no_errors("城門的選項說明")
 
 
-# 走進建築: 換成那一間的室內和音樂, 很快換完, 不擋操作; 出來就收掉
+# 城門: 2 人玩時 1P、2P 各選各的英雄
+func gate_pick_tests() -> void:
+	var keep: Dictionary = g.progress.duplicate(true)
+	var players: int = g.players
+	g.progress = Meta.clean({"bones": 150})
+	g.players = 1
+	await open_page("gate")
+	var menu: Node = g.main_menu
+	var tile := func(who: int, h: String) -> Button:
+		for b: Button in menu.hero_row.find_children("*", "Button", true, false):
+			if b.text == h and b.get_meta("who") == who:
+				return b
+		return null
+	check(tile.call(0, "獵人") != null and tile.call(1, "獵人") == null, "城門: 1 人玩只有一排英雄")
+	await key(KEY_F2)
+	await frames(2)
+	check(tile.call(1, "鬥士").button_pressed and tile.call(0, "獵人").button_pressed, "城門: 換成 2 人, 兩邊各一排, 2P 預設鬥士")
+	check(menu.notes["英雄"].text.contains("1P 獵人") and menu.notes["英雄"].text.contains("2P 鬥士"), "城門: 底下寫清楚誰是誰 (%s)" % menu.notes["英雄"].text)
+	check(tile.call(1, "工兵").disabled, "城門: 獸骨不夠的 2P 也不能選")
+	var row_at := (tile.call(0, "獵人") as Button).global_position.y
+	for h: String in D.HEROES:
+		for who in 2:
+			var b: Button = tile.call(who, h)
+			if b.disabled:
+				continue
+			b.grab_focus()
+			await frames(2)
+			check(b.global_position.y == row_at, "城門: 選取框移到 %dP %s, 畫面不會上下跳 (%s → %s)" % [who + 1, h, row_at, b.global_position.y])
+	tile.call(1, "鬥士").grab_focus()
+	check(menu.notes["英雄"].text.contains("不用解鎖"), "城門: 2P 免費用的那位有寫清楚")
+	tile.call(1, "術士").grab_focus()
+	await key(KEY_ENTER)
+	await frames(2)
+	check(g.progress.hero == "獵人" and g.progress.mate == "術士" and g.progress.bones == 0, "城門: 2P 解鎖並選術士, 1P 還是獵人")
+	var held: Control = g.get_viewport().gui_get_focus_owner()
+	check(held == tile.call(1, "術士"), "城門: 選完選取框還在 2P 那排")
+	check(press(menu, "出城") and g.sim.hero_kind == "獵人" and g.sim.mates[0].hero_kind == "術士", "城門: 出城後 1P 獵人、2P 術士")
+	g.load_progress()
+	check(g.progress.mate == "術士", "2P 選的英雄存得起來")
+	g.enter_town()
+	g.progress = keep
+	g.players = players
+	g.save_progress()
+	g.town.refresh()
+	await frames(2)
+	no_errors("城門 2P 選英雄")
+
+
+# 屋子直接燒完 (view/room.gd): 還在燒的時候按鍵只會加快過場, 測試不用真的等
+func indoors() -> void:
+	await frames(2)
+	if g.town.room.coming():
+		g.town.room.t = 1.0
+		await frames(2)
+
+
+func outdoors() -> void:
+	await wait_for(func() -> bool: return not g.town.room.visible)
+
+
+# 走進建築: 換成那一間的室內和音樂; 出來就收掉
 func room_tests() -> void:
 	var town: Node = g.town
 	var room: Node = town.room
@@ -932,7 +993,7 @@ func room_tests() -> void:
 	town.refresh()
 	for id: String in room.PICS:
 		town.activate_id(id)
-		check(town.panel_id == id or g.main_menu.visible, "走進%s: 當下就能操作, 不用等動畫" % id)
+		check(town.panel_id == id or g.main_menu.visible, "走進%s: 當下就打開了" % id)
 		var began := Time.get_ticks_msec()
 		while room.t < 1.0 and Time.get_ticks_msec() - began < 3000:
 			await frames(1)
@@ -947,7 +1008,47 @@ func room_tests() -> void:
 		while room.visible and Time.get_ticks_msec() - began < 6000:
 			await frames(1)
 		check(not room.visible, "走出%s: 室內收掉" % id)
-	check(room.ENTER <= 0.5 and room.LEAVE <= 0.5, "進出屋子的動畫都在半秒內")
+	check(room.ENTER >= 1.0 and room.LEAVE >= 1.0 and room.ENTER <= 2.0 and room.LEAVE <= 2.0, "進出屋子的過場穩穩地燒, 但不超過兩秒")
+	# 室內還沒燒出來就連按確定: 只會燒快一點, 不會買到還看不到的東西
+	g.progress = Meta.clean({"wood": 999, "stone": 999, "bones": 999})
+	town.refresh()
+	for id: String in ["伐木場", "酒館"]:
+		town.activate_id(id)
+		await frames(2)
+		await key(KEY_ENTER)
+		check(room.rush and g.progress.build.is_empty() and g.progress.bones == 999, "走進%s: 還在燒的時候按確定不會買東西 (%s, 獸骨 %d)" % [id, g.progress.build, g.progress.bones])
+		await wait_for(func() -> bool: return not room.coming())
+		check(room.t >= room.READY, "走進%s: 按了鍵很快就燒完" % id)
+		await key(KEY_ESCAPE)
+		check(room.want() == "", "走進%s: Esc 照常走出來" % id)
+		await outdoors()
+	town.activate_id("伐木場")
+	await frames(2)
+	await key(KEY_ESCAPE)
+	check(town.panel_id == "", "還在燒的時候按 Esc: 直接退回王城")
+	await outdoors()
+	# 走出來燒到一半又走進同一間: 接著補回去, 不會跳回完整的王城
+	town.activate_id("伐木場")
+	await indoors()
+	await wait_for(func() -> bool: return room.t == 1.0)
+	town.close_panel()
+	await wait_for(func() -> bool: return room.t < 0.8)
+	var half: float = room.t
+	town.activate_id("伐木場")
+	await frames(1)
+	check(half > 0.0 and room.t >= half, "走出來一半又進去: 從那裡接著燒回去 (%.2f → %.2f)" % [half, room.t])
+	await key(KEY_RIGHT)
+	check(town.panel_id == "伐木場", "升級面板開著時按左右鍵不會走出屋子")
+	town.close_panel()
+	await outdoors()
+	# 關掉素材圖 (沒有室內): 面板照樣看得到
+	g.settings.sprites = false
+	town.activate_id("伐木場")
+	await frames(2)
+	check(town.upgrade_panel.visible and town.upgrade_panel.modulate.a == 1.0, "關掉素材圖: 升級面板看得到 (透明度 %.2f)" % town.upgrade_panel.modulate.a)
+	town.close_panel()
+	g.settings.sprites = true
+	await frames(2)
 	g.settings.calm = true
 	town.activate_id("酒館")
 	await frames(2)
@@ -962,16 +1063,16 @@ func room_tests() -> void:
 # 連按確定不會買到沒想買的東西: 買完焦點留在原本那一排; 王城面板開著時按上不會直接建造; Esc 先關面板
 func misbuy_tests() -> void:
 	var keep: Dictionary = g.progress.duplicate(true)
-	# 鐵匠鋪: 往下兩排買一把, 再連按兩下確定
+	# 鐵匠鋪: 往下一排、往右一格買一把, 再連按兩下確定
 	g.progress = Meta.clean({"bones": 300})
 	await open_page("smith")
 	await key(KEY_DOWN)
-	await key(KEY_DOWN)
+	await key(KEY_RIGHT)
 	var held := g.get_viewport().gui_get_focus_owner()
 	var row: String = held.get_meta("row", "") if held != null else ""
 	await key(KEY_ENTER)
 	var bones_after: int = g.progress.bones
-	check(row != "" and g.progress.unlocked == [row] and bones_after < 300, "鐵匠鋪: 選到第三排按確定, 買到的是那一把 (%s, 買到 %s)" % [row, g.progress.unlocked])
+	check(row != "" and g.progress.unlocked == [row] and bones_after < 300, "鐵匠鋪: 選到第二排第二格按確定, 買到的是那一把 (%s, 買到 %s)" % [row, g.progress.unlocked])
 	await key(KEY_ENTER)
 	await key(KEY_ENTER)
 	held = g.get_viewport().gui_get_focus_owner()
@@ -996,7 +1097,8 @@ func misbuy_tests() -> void:
 	# 酒館: 買到滿級之後再按
 	g.progress = Meta.clean({"bones": 500, "lv": {"重抽": D.META["重抽"].max - 1}})
 	await open_page("shop")
-	await key(KEY_RIGHT)  # 兩欄: 重抽在右邊那欄最下面
+	for i in 2:  # 三欄: 重抽在右邊那欄最下面
+		await key(KEY_RIGHT)
 	for i in D.META.size():
 		held = g.get_viewport().gui_get_focus_owner()
 		if held != null and held.get_meta("row", "") == "重抽":
@@ -1013,6 +1115,7 @@ func misbuy_tests() -> void:
 	await frames(2)
 	await hub_select_with_keys("伐木場")
 	await key(KEY_ENTER)
+	await indoors()
 	check(g.town.panel_id == "伐木場" and g.town.level("伐木場") == 0, "王城: 第一下確定只開面板")
 	await key(KEY_UP)
 	await key(KEY_W)
@@ -1022,6 +1125,7 @@ func misbuy_tests() -> void:
 	check(g.town.shown() == "", "王城: 關掉面板後沒有選取")
 	await hub_select_with_keys("伐木場")
 	await key(KEY_ENTER)
+	await indoors()
 	await key(KEY_ENTER)
 	check(g.town.level("伐木場") == 1, "王城: 開面板後再按 Enter 照常建造")
 	await key(KEY_ESCAPE)
@@ -1153,6 +1257,7 @@ func town_tests() -> void:
 	for id: String in D.TOWN_BUILDS:
 		await hub_select_with_keys(id)
 		await key(KEY_ENTER)
+		await indoors()
 		check(town.panel_id == id and page() == "town", "王城一覽: 選%s只開升級面板" % id)
 		g.progress.wood = 0
 		g.progress.stone = 0
@@ -1200,6 +1305,163 @@ func town_tests() -> void:
 	town.refresh()
 	no_errors("王城一覽：真輸入事件、透明命中、升級與備援")
 
+# 測試版的面板 (view/lab.gd): 每一頁都開得起來、放得下, 開局、改到一半、快捷鍵都有用, 而且存在自己的檔
+func lab_tests() -> void:
+	const FILE := "user://_test_lab.cfg"
+	DirAccess.remove_absolute(FILE)
+	var keep: Dictionary = g.progress.duplicate(true)
+	var players: int = g.players
+	check(g.lab == null, "平常開遊戲沒有測試面板")
+	await key(KEY_T)
+	check(page() == "town", "平常按 T 沒有反應")
+	g.lab = g.Lab.new(g)
+	g.lab.file = FILE
+	g.add_child(g.lab)
+	await frames(2)
+	var lab = g.lab
+	var screen := Rect2(Vector2.ZERO, g.get_viewport_rect().size)
+	await key(KEY_T)
+	check(lab.opened(), "測試版: 按 T 打開面板")
+	for i in lab.TABS.size():
+		lab.show_tab(i)
+		await frames(3)
+		check(screen.encloses((lab.body.get_parent().get_parent() as Control).get_global_rect()), "測試面板「%s」整個在畫面內" % lab.TABS[i])
+	lab.show_tab(4)
+	press(lab, "全部升滿")
+	check(g.progress.build.size() == D.TOWN_BUILDS.size() and Meta.shards(g.progress).is_empty(), "測試面板: 王城全部升滿")
+	press(lab, "全新的存檔")
+	check(g.progress.build.is_empty() and g.progress.bones == 0, "測試面板: 王城回到全新")
+	lab.show_tab(1)
+	press(lab, "全部進化")
+	lab.show_tab(0)
+	lab.plan.day = 4
+	lab.plan.players = 2
+	lab.plan.mate = "工兵"
+	press(lab, "存這裡")
+	check(press(lab, "用這些設定開局"), "測試面板: 可以開局")
+	await frames(3)
+	var s: Sim = g.sim
+	check(page() == "play" and not lab.opened() and s.day == 4 and s.evolved.size() == D.WEAPONS.size(), "測試面板: 從第 4 天帶著全部進化的招式開始 (第 %d 天, %d 把)" % [s.day, s.evolved.size()])
+	check(s.party() == 2 and s.hero_kind == "獵人" and s.mates[0].hero_kind == "工兵", "測試面板: 1P、2P 各選各的英雄")
+	await key(KEY_G)
+	check(lab.on.hero and lab.on.wagon, "測試版: G 不會死")
+	await key(KEY_N)
+	check(s.resting() == "dusk", "測試版: N 跳到入夜前")
+	await key(KEY_N)
+	check(s.night, "測試版: 再按 N 入夜")
+	await key(KEY_F)
+	check(Engine.time_scale == 2.0, "測試版: F 換遊戲速度")
+	lab.set_speed(1.0)
+	# 開著面板: 時間停住, 按鍵不會傳到遊戲
+	await key(KEY_T)
+	var clock: float = s.clock
+	await key(KEY_1)
+	await key(KEY_N)
+	check(s.clock == clock and s.night and s.towers.is_empty(), "測試面板開著時遊戲停住, 按鍵不會傳到遊戲")
+	lab.plan.weapons = {"寒霜": 3}
+	lab.plan.level = 20
+	check(press(lab, "套用到這一局"), "測試面板: 可以套用到這一局")
+	check(s == g.sim and s.weapons == {"寒霜": 3} and s.level == 20 and s.night, "測試面板: 打到一半換招式, 其他照舊")
+	# 升級的三選一開著時也能用
+	await key(KEY_T)
+	lab.show_tab(3)
+	press(lab, "升一級")
+	await frames(3)
+	check(page() == "levelup", "測試面板: 升一級跳出三選一 (在 %s)" % page())
+	await key(KEY_T)
+	lab.show_tab(3)
+	press(lab, "叫出來")
+	check(s.enemies.size() >= 10, "測試面板: 叫怪出來")
+	await key(KEY_T)
+	lab.show_tab(2)
+	press(lab, "套用到這一局")
+	await frames(3)
+	check(page() == "play" and s.picks.is_empty(), "測試面板: 套用後三選一收掉")
+	# 遠征: 天亮選路; 再照上次的設定重來
+	await key(KEY_T)
+	lab.show_tab(0)
+	press(lab, "正要選路")
+	await frames(3)
+	check(not g.sim.fork.is_empty() and g.sim.day == 3, "測試面板: 直接到第 3 天選路")
+	var old: Sim = g.sim
+	old.kills = 77
+	await key(KEY_B)
+	check(g.sim.kills == 77, "測試版: 打到一半只按一下 B 不會重開")
+	await key(KEY_B)
+	await frames(2)
+	check(g.sim.kills == 0 and not g.sim.fork.is_empty() and g.sim.day == 3 and g.Camp.stage in ["", "in"], "測試版: 按 B 照上次的設定重來")
+	# 直接過關: 照常結算; 結算畫面也能按 B 再來
+	await key(KEY_T)
+	lab.show_tab(3)
+	press(lab, "直接過關")
+	await frames(3)
+	check(page() == "result", "測試面板: 直接過關進結算 (在 %s)" % page())
+	await key(KEY_B)
+	await frames(2)
+	check(page() == "play", "測試版: 結算畫面按 B 再來一局 (在 %s)" % page())
+	# 招式展示場
+	await key(KEY_T)
+	lab.show_tab(5)
+	lab.demo_set.levels = [1, 6]
+	g.players = 2
+	check(press(lab, "寒霜"), "展示場: 可以按一把開始")
+	await frames(3)
+	check(page() == "play" and lab.demo != null and lab.demo.weapon() == "寒霜" and g.sim.party() == 1 and g.players == 2, "展示場: 從寒霜開始, 只有一個人, 不改原本的人數")
+	check(lab.plate.visible and screen.encloses(lab.plate.get_global_rect()), "展示場: 牌子在畫面內 %s" % lab.plate.get_global_rect())
+	await key(KEY_RIGHT)
+	check(lab.demo.weapon() == "迴旋鏢" and lab.demo.lv == 1, "展示場: → 換下一把")
+	await key(KEY_UP)
+	check(lab.demo.lv == 2, "展示場: ↑ 換等級")
+	await key(KEY_SPACE)
+	check(lab.demo.paused, "展示場: 空白鍵停在這把")
+	await key(KEY_N)
+	await frames(2)
+	check(g.sim.night, "展示場: N 換夜晚")
+	await key(KEY_T)
+	check(lab.opened() and not lab.running(), "展示場: T 打開設定, 不會有「套用到這一局」")
+	await key(KEY_T)
+	var runs: int = g.progress.runs
+	g.sim.stored = 99
+	g.sim.hero = g.sim.slot_pos(0)
+	g.try_build("砲塔")
+	check(g.sim.towers.is_empty(), "展示場: 數字鍵不會蓋塔")
+	lab.Alive.marks.append([g.sim.hero, 40.0, false, INF, 0])
+	await key(KEY_RIGHT)
+	await frames(3)
+	check(lab.Alive.marks.is_empty(), "展示場: 換武器時焦痕一起清掉")
+	lab.Alive.marks.append([g.sim.hero, 40.0, false, INF, 0])
+	var book: String = str(g.progress.get("codex", {}))
+	g.quit_run()
+	await frames(2)
+	check(page() == "town" and lab.demo == null and lab.Alive.marks.is_empty() and str(g.progress.get("codex", {})) == book, "展示場: 放棄這局不會記進圖鑑, 焦痕不留")
+	lab.begin_show("隕石")
+	await frames(2)
+	await key(KEY_ESCAPE)
+	await frames(2)
+	check(page() == "town" and lab.demo == null and lab.Units.posts.is_empty() and g.progress.runs == runs, "展示場: Esc 回王城, 不算一局 (在 %s)" % page())
+	await key(KEY_B)
+	await frames(2)
+	check(page() == "play" and lab.demo == null and not g.sim.enemies.any(func(e: Sim.Enemy) -> bool: return e.max_hp >= 1000000.0), "展示場離開後: B 照常開局")
+	# 存在自己的檔
+	var other = g.Lab.new(g)
+	other.file = FILE
+	other.load_file()
+	check(other.slots[0].day == 4 and other.slots[0].weapons.size() == D.WEAPONS.size() and other.start.routed and other.demo_set.levels == [1, 6], "測試面板: 常用設定和上次的開局下次還在")
+	other.free()
+	g.remove_child(lab)
+	lab.free()
+	g.lab = null
+	check(Engine.time_scale == 1.0, "測試版關掉: 速度回到正常")
+	g.route_on = false
+	g.players = players
+	g.progress = keep
+	g.save_progress()
+	g.enter_town()
+	DirAccess.remove_absolute(FILE)
+	await frames(2)
+	no_errors("測試面板")
+
+
 func _initialize() -> void:
 	OS.add_logger(catcher)
 	run()
@@ -1222,8 +1484,10 @@ func run() -> void:
 	await room_tests()
 	await back_focus_tests()
 	await gate_explain_tests()
+	await gate_pick_tests()
 	await edge_state_tests()
 	await parts_checks()
+	await lab_tests()
 
 	# ---- 2. 單人完整一局: 城門 → 戰鬥 → 輸 → 結算 → 城鎮 ----
 	await leave_town("獵人", "普通", D.MAP, 1)

@@ -402,15 +402,7 @@ func page(id: String, title: String) -> VBoxContainer:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_color_override("font_color", UI.GOLD)
 	p.add_child(t)
-	var rule := ColorRect.new()
-	rule.color = UI.BRONZE
-	rule.custom_minimum_size = Vector2(0, 2)
-	rule.draw.connect(func() -> void:
-		var mid := (rule.size / 2.0).round()
-		for i in 5:  # 菱形
-			var w := 2.0 * (3 - absi(i - 2)) * 2.0 - 2.0
-			rule.draw_rect(Rect2(mid + Vector2(-w / 2.0, (i - 2) * 2.0 - 1.0), Vector2(w, 2)), UI.GOLD))
-	p.add_child(rule)
+	p.add_child(Kit.rule())
 	stack.add_child(p)
 	pages[id] = p
 	return p
@@ -452,12 +444,9 @@ func small(row: Control, label: String, action: Callable, width := 130) -> Butto
 	return b
 
 
-# 商店卡片的右邊: 價格按鈕, 獸骨不夠時下面寫還差多少 (夠了、買過了就不寫)
-func priced(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
-	var side := Kit.vbox(2)
-	side.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(side)
-	buy_button(side, label, id, done, cost, action)
+# 商店卡片的最下面: 價格按鈕, 獸骨不夠時按鈕上面寫還差多少 (夠了、買過了就不寫)
+func priced(col: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
+	col.add_child(Kit.push())
 	var lack: int = 0 if done else maxi(cost - int(g.progress.bones), 0)
 	if lack > 0:
 		var short := Kit.hbox(6)
@@ -466,7 +455,9 @@ func priced(row: Control, label: String, id: String, done: bool, cost: int, acti
 		short.mouse_filter = Control.MOUSE_FILTER_STOP
 		short.add_child(Kit.text("還差", UI.SMALL, Kit.RED))
 		short.add_child(Kit.amount("獸骨", lack, UI.SMALL, Kit.RED, 1))
-		side.add_child(short)
+		col.add_child(short)
+	var b := buy_button(col, label, id, done, cost, action)
+	b.custom_minimum_size.x = 168
 
 
 # 走進屋子時 (view/room.gd): 室內打開了, 選單才浮出來; 後面只壓暗一點, 看得到屋子
@@ -545,38 +536,37 @@ func focus_first() -> void:
 func refresh() -> void:
 	var p := clear("shop")
 	p.add_child(Kit.top("花獸骨買永久強化，每一局都有效", g.progress.bones))
-	var list := Kit.grid(2)
+	var list := Kit.grid(3, 14)
 	p.add_child(list)
 	for id in D.META:
 		var lv: int = g.progress.lv.get(id, 0)
 		var maxed: bool = lv >= D.META[id].max
 		var cost := Meta.cost(g.progress, id)
-		var body := goods(list, 470, id, id, D.META[id].note, maxed)
-		body[0].add_child(Kit.pips(lv, D.META[id].max))
-		priced(body[1], "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
+		var col := goods(list, 300, id, id, D.META[id].note, maxed)
+		col.add_child(Kit.centered(Kit.pips(lv, D.META[id].max)))
+		priced(col, "已滿級" if maxed else "%d 獸骨" % cost, id, maxed, cost, func() -> void:
 			g.buy(id)
 			refresh()
 			focus_row(p, id))
-	link_rows(list, 2)
+	link_rows(list, 3)
 	button(p, "返回", back)
 
 
-# 商店的一張卡: 左邊大圖示、中間名字和說明。回傳 [中間那欄, 整排 (右邊接按鈕)]; done: 買過或滿級, 金色邊
-func goods(parent: Control, width: float, pic: String, title: String, note: String, done: bool) -> Array:
-	var made := Kit.card(width, UI.BRONZE if done else Kit.EDGE)
+# 貨架上的一格: 上面大圖、名字、說明, 價格按鈕另外接在最下面。done: 買過或滿級, 金色邊。回傳裡面的直排
+func goods(parent: Control, width: float, pic: String, title: String, note: String, done: bool, big := 72) -> VBoxContainer:
+	var made := Kit.stand(width, UI.BRONZE if done else Kit.EDGE)
 	parent.add_child(made[0])
-	made[1].add_child(icon(pic, 56, false))
-	var col := Kit.vbox(4)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	made[1].add_child(col)
-	col.add_child(Kit.text(title, UI.TEXT, UI.GOLD))
-	col.add_child(Kit.para(note, 150))
-	return [col, made[1]]
+	var col: VBoxContainer = made[1]
+	col.add_child(Kit.centered(icon(pic, big, false)))
+	col.add_child(Kit.text(title, UI.TEXT, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	var about := Kit.para(note, width - 24.0)
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(about)
+	return col
 
 
-# 卡片右邊的購買按鈕: 買得起的亮, 買不起的暗、價格標紅
-func buy_button(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> void:
+# 卡片的購買按鈕: 買得起的亮, 買不起的暗、價格標紅
+func buy_button(row: Control, label: String, id: String, done: bool, cost: int, action: Callable) -> Button:
 	var b := small(row, label, action, 128)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.set_meta("row", id)
@@ -591,6 +581,7 @@ func buy_button(row: Control, label: String, id: String, done: bool, cost: int, 
 		b.add_theme_color_override("font_disabled_color", Kit.RED)
 	else:
 		b.add_theme_color_override("font_color", UI.BRIGHT)
+	return b
 
 
 # 分欄的頁: 左右鍵走到同一排隔壁的按鈕。不指定的話引擎挑「最近的」, 會跳到下面置中的「返回」
@@ -1298,6 +1289,11 @@ func fill_gate_note() -> void:
 # 城門每一排底下的說明: 平常寫「現在選的那個」
 func rest_notes() -> void:
 	notes["英雄"].text = D.HEROES[g.progress.hero].note
+	var line: float = notes["英雄"].get_line_height()
+	notes["英雄"].custom_minimum_size.y = 0.0 if g.players == 1 else line * 2.0 + 4.0  # 2 人時固定留兩行: 選取框移動時底下的東西不會上下跳
+	if g.players > 1:
+		var mate := Meta.mate_hero(g.progress)
+		notes["英雄"].text = "1P %s：%s\n2P %s：%s" % [g.progress.hero, D.HEROES[g.progress.hero].note, mate, D.HEROES[mate].note]
 	notes["難度"].text = D.DIFFICULTIES[g.progress.difficulty].note
 	var record := Meta.map_line(g.progress, g.progress.map)
 	notes["地圖"].text = ROUTE_NOTE if g.route_on else D.MAPS[g.progress.map].note + ("\n" + record if record != "" else "")
@@ -1327,17 +1323,17 @@ func gate_text() -> String:
 func fill_smith() -> void:
 	var p := clear("smith")
 	p.add_child(Kit.top("解鎖的武器，之後升級時就會出現", g.progress.bones))
-	var list := Kit.grid(2)
+	var list := Kit.grid(5)
 	p.add_child(list)
 	for w in D.UNLOCKS:
 		var owned: bool = g.progress.unlocked.has(w)
 		var cost := Meta.unlock_cost(g.progress, w)
-		var body := goods(list, 540, w, w, D.WEAPONS[w], owned)
-		priced(body[1], "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
+		var col := goods(list, 224, w, w, D.WEAPONS[w], owned, 56)
+		priced(col, "已解鎖" if owned else "%d 獸骨" % cost, w, owned, cost, func() -> void:
 			g.unlock(w)
 			fill_smith()
 			focus_row(p, w))
-	link_rows(list, 2)
+	link_rows(list, 5)
 	button(p, "返回", back)
 
 
@@ -1365,8 +1361,8 @@ func fill_shelter() -> void:
 			continue
 		col.add_child(Kit.para("%s：%s" % [info.perk, info.perk_note], 250))
 		var said := Kit.para("「%s」" % Talk.line(n, g.last_run, g.progress.runs), 250, UI.DIM)  # 救回來的人說一句話 (看上一局打得怎樣)
-		said.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		col.add_child(said)
+		col.add_child(Kit.push())
 		buy_button(col, "已學會" if owned else "%d 獸骨" % info.cost, n, owned, info.cost, func() -> void:
 			g.buy_perk(n)
 			fill_shelter()
@@ -1374,31 +1370,39 @@ func fill_shelter() -> void:
 	link_rows(homes, D.NPCS.size())
 	# D-020 提議中: 救回的國民派去工作
 	p.add_child(Kit.section("國民 %d 位，%d 位閒著" % [g.progress.citizens, Meta.idle(g.progress)]))
-	var jobs := Kit.grid(2)
+	var jobs := Kit.hbox()
 	p.add_child(jobs)
 	for job in D.JOBS:
 		var count: int = g.progress.jobs.get(job, 0)
-		var made := Kit.card(575)
+		var made := Kit.stand(224, UI.BRONZE if count >= D.JOB_MAX else Kit.EDGE)
 		jobs.add_child(made[0])
-		made[1].add_child(Kit.portrait(Sprites.pick(Sprites.PEOPLE, job), Vector2(56, 72)))
-		var col := Kit.vbox(4)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		made[1].add_child(col)
-		var line := Kit.hbox(14)
-		col.add_child(line)
-		line.add_child(Kit.text(job, UI.TEXT, UI.GOLD))
-		line.add_child(Kit.pips(count, D.JOB_MAX))
-		col.add_child(Kit.para(D.JOBS[job], 230))
+		var col: VBoxContainer = made[1]
+		var head := Kit.hbox(12)
+		col.add_child(head)
+		head.add_child(Kit.portrait(Sprites.pick(Sprites.PEOPLE, job), Vector2(56, 72)))
+		var who := Kit.vbox(8)
+		who.alignment = BoxContainer.ALIGNMENT_CENTER
+		head.add_child(who)
+		who.add_child(Kit.text(job, UI.TEXT, UI.GOLD))
+		who.add_child(Kit.pips(count, D.JOB_MAX))
+		col.add_child(Kit.para(D.JOBS[job], 200))
+		col.add_child(Kit.push())
+		var hands := Kit.hbox()
+		hands.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(hands)
 		for change in [-1, 1]:
-			var b := small(made[1], "－" if change < 0 else "＋", func() -> void:
+			if change > 0:
+				var many := Kit.text(str(count), UI.TEXT, UI.BRIGHT if count > 0 else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+				many.custom_minimum_size.x = 44
+				many.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				hands.add_child(many)
+			var b := small(hands, "－" if change < 0 else "＋", func() -> void:
 				g.assign_job(job, change)
 				fill_shelter()
-				focus_row(p, "%s%d" % [job, change]), 48)
-			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				focus_row(p, "%s%d" % [job, change]), 56)
 			b.set_meta("row", "%s%d" % [job, change])
 			b.disabled = (Meta.idle(g.progress) <= 0 or count >= D.JOB_MAX) if change > 0 else count <= 0
-	link_rows(jobs, 4)
+	link_rows(jobs, D.JOBS.size() * 2)
 	button(p, "返回", back)
 
 
@@ -1421,31 +1425,60 @@ func empty(row: HBoxContainer) -> bool:
 	return mine
 
 
-# 城門的選英雄：選中的亮起來，沒解鎖的顯示價格
+# 城門的選英雄：選中的亮起來，沒解鎖的顯示價格。2 人玩時左半排是 1P 的、右半排是 2P 的, 各選各的
 func fill_heroes() -> void:
+	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var mine: int = held.get_meta("who", 0) if held != null else 0
 	var refocus := empty(hero_row)
-	for h in D.HEROES:
-		var has := Meta.has_hero(g.progress, h)
-		var b := option(hero_row, h, g.progress.hero == h, 200, func() -> void:
-			g.choose_hero(h)
+	(hero_row.get_parent().get_child(0) as Control).visible = g.players == 1  # 2 人時兩半各有自己的標題
+	hero_row.add_theme_constant_override("separation", Kit.GAP if g.players == 1 else 32)
+	if g.players == 1:
+		hero_tiles(hero_row, 0, 270.0, refocus)
+		return
+	for who in 2:
+		var half := Kit.vbox(4)
+		hero_row.add_child(half)
+		half.add_child(Kit.text("%dP 選英雄" % (who + 1), UI.SMALL, g.Draw.PLAYER_COLORS[who]))
+		var row := Kit.hbox(8)
+		half.add_child(row)
+		hero_tiles(row, who, 128.0, refocus and who == mine)
+
+
+func hero_tiles(row: HBoxContainer, who: int, wide: float, refocus: bool) -> void:
+	var narrow := wide < 200.0
+	var chosen: String = g.progress.hero if who == 0 else Meta.mate_hero(g.progress)
+	for h: String in D.HEROES:
+		var has := Meta.has_hero(g.progress, h) if who == 0 else Meta.has_mate(g.progress, h)
+		var b := option(row, h, chosen == h, 200, func() -> void:
+			if who == 0:
+				g.choose_hero(h)
+			else:
+				g.choose_mate(h)
 			fill_gate_note()
 			fill_heroes())
-		Kit.tile(b, Vector2(270, 120), func(c: Button, r: Rect2) -> void:
+		b.set_meta("who", who)
+		Kit.tile(b, Vector2(wide, 120), func(c: Button, r: Rect2) -> void:
 			var img := Sprites.pick(Sprites.HEROES, h)
 			c.draw_rect(r, UI.WELL)
 			c.draw_rect(Rect2(r.position.x, r.end.y - 18, r.size.x, 18), Color(0.17, 0.13, 0.2))
-			var at := r.get_center() + (Vector2.ZERO if has else Vector2(-56, 0))
+			var at := r.get_center() + (Vector2.ZERO if has or narrow else Vector2(-56, 0))
 			if img.is_empty():
 				UI.icon(c, h, at - Vector2(24, 24), 48)
 			else:
 				Sprites.put(c, img, at - Vector2(0, 2), false, Color.WHITE if has else Color(0.45, 0.42, 0.5), false, 4)
-			if not has:  # 價格寫在圖旁邊
-				Kit.glyph(c, "鎖", r.get_center() + Vector2(48, -18), Color("a99fb3"), 3.0)
-				Kit.draw_amount(c, "獸骨", D.HEROES[h].cost, r.get_center() + Vector2(48, 18), Kit.RED if c.disabled else UI.BRIGHT))
+			if not has:  # 價格寫在圖旁邊; 窄的寫在圖下面
+				var side := r.get_center() + Vector2(48, 0)
+				Kit.glyph(c, "鎖", r.position + Vector2(r.size.x - 16, 16) if narrow else side + Vector2(0, -18), Color("a99fb3"), 3.0)
+				if narrow:
+					c.draw_rect(Rect2(r.position.x, r.end.y - 30, r.size.x, 30), Color(UI.WELL, 0.8))
+				Kit.draw_amount(c, "獸骨", D.HEROES[h].cost, Vector2(side.x - 48, r.end.y - 15) if narrow else side + Vector2(0, 18), Kit.RED if c.disabled else UI.BRIGHT))
 		b.tooltip_text = D.HEROES[h].note
 		b.disabled = not has and g.progress.bones < D.HEROES[h].cost
-		explain(b, "英雄", D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"])
-		if refocus and g.progress.hero == h:
+		var note: String = D.HEROES[h].note if has else "%s\n要 %d 獸骨解鎖（現在有 %d）%s" % [D.HEROES[h].note, D.HEROES[h].cost, g.progress.bones, "" if b.disabled else "，按確定就解鎖"]
+		if who == 1 and has and not Meta.has_hero(g.progress, h):
+			note += "\n2P 現在不用解鎖就能用；1P 換人，這位也會跟著換"
+		explain(b, "英雄", note if g.players == 1 else "%dP %s：%s" % [who + 1, h, note])
+		if refocus and chosen == h:
 			b.grab_focus()
 
 

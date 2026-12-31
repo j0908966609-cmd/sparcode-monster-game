@@ -707,7 +707,7 @@ static func decor(g: Game, view: Rect2) -> void:
 	var s := g.sim
 	var from := (view.position / PLACE_SNAP).floor() * PLACE_SNAP
 	var area := Rect2(from, (view.end / PLACE_SNAP).ceil() * PLACE_SNAP - from)
-	var key := [area, s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen, s.node, s.sites.map(func(t: Dictionary) -> Vector2: return t.pos if Sprites.ODD_SITES.has(t.kind) else Vector2.ZERO),
+	var key := [area, Units.posts.is_empty(), s.map, s.beast.y, s.grown, s.mud.size(), s.mud_x, s.cut.size(), Ground.wet_gen, s.node, s.sites.map(func(t: Dictionary) -> Vector2: return t.pos if Sprites.ODD_SITES.has(t.kind) else Vector2.ZERO),
 		s.crystals[0].pos if not s.crystals.is_empty() else Vector2.INF]  # 最舊的晶簇: 新的一局位置不一樣, 不會拿到上一局排的
 	var found := false
 	for old: Array in placed:
@@ -742,6 +742,8 @@ static func place(g: Game, view: Rect2) -> void:
 	for site in g.sim.sites:  # 樹、裝飾讓開神龕和破石像的圈 (D-058 提議中)
 		if Sprites.ODD_SITES.has(site.kind):
 			take(Rect2(site.pos - Vector2(1, 1) * D.SHRINE_REACH, Vector2(2, 2) * D.SHRINE_REACH))
+	if not Units.posts.is_empty():  # 招式展示場: 木樁那一圈不長樹
+		take(Rect2(g.sim.beast + Vector2(-330, -150), Vector2(520, 580)))
 	var mix := g.sim.map == Sprites.MIX_MAP
 	var wild := Sprites.DECOR_BY_MAP.has(g.sim.map)  # 凱昀 12/13: 灰燼荒原、黑潮沼澤也和王國平原一樣分區、成片、有森林和草
 	if mix:

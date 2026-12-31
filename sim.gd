@@ -668,14 +668,14 @@ func slot_near(p: int) -> int:
 	return i
 
 
-# 加入 n 位隊友, 用和 1P 不同的英雄 (畫面上分得出來); 局外強化大家都套
-func add_mates(n: int) -> void:
+# 加入 n 位隊友; 局外強化大家都套。chosen: 2P、3P… 各自選的英雄 (可以和別人一樣), 沒選的用排在 1P 後面的
+func add_mates(n: int, chosen := []) -> void:
 	mates.clear()
 	owed.assign(range(mini(n, MAX_PARTY - 1) + 1).map(func(_p: int) -> int: return 0))
 	seen_level = level
 	var kinds := D.HEROES.keys()
 	for p in range(1, mini(n, MAX_PARTY - 1) + 1):
-		var kind: String = kinds[(kinds.find(hero_kind) + p) % kinds.size()]
+		var kind: String = kinds[(kinds.find(hero_kind) + p) % kinds.size()] if p > chosen.size() else chosen[p - 1]
 		var m := {}
 		for k in MATE_KEYS:
 			m[k] = get(k)

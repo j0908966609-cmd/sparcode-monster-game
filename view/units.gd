@@ -325,7 +325,30 @@ static func feet_y(e: Sim.Enemy) -> float:
 
 const FLY_HIGH := 28.0  # 2.5D: 飛蝠的影子照再高這麼多算
 static var ghost := false  # 2.5D: 怪被猛獁擋住時只畫淡淡的影子 (加上閃光、血條、偷走的養分), 蓋在猛獁上面
+static var posts := {}  # 招式展示場的木樁 (logic/showcase.gd): 畫成稻草人, 不畫成怪; 平常是空的
+
+
+static func post(g: Game, e: Sim.Enemy) -> void:
+	var feet := e.pos + Vector2(0, 20)
+	oval(g, feet, 13.0, 4.0, Color(0, 0, 0, 0.3))
+	var color := Color.WHITE
+	if e.slow > 0.0 or e.freeze > 0.1:  # 被寒霜減速、被震地錘定住
+		color = Color("9fd8ff")
+	if e.flash > FLASH_SHOW and not g.settings.calm:
+		color = Color(1.7, 1.7, 1.7)
+	var shake := roundf(sin(now * 60.0) * 2.0) if e.flash > 0.0 else 0.0
+	if Sprites.on:
+		stamp(g, {"sheet": "v2_scarecrow", "frame": Vector2i(32, 48)}, feet + Vector2(shake, 0), 32, 48, false, color)
+	else:
+		g.draw_rect(Rect2(feet + Vector2(shake - 5, -40), Vector2(10, 40)), Color("8a6240") * color)
+		g.draw_rect(Rect2(feet + Vector2(shake - 15, -30), Vector2(30, 6)), Color("8a6240") * color)
+
+
 static func enemy(g: Game, e: Sim.Enemy, seen: Rect2) -> void:
+	if posts.has(e):
+		if not ghost:
+			post(g, e)
+		return
 	var m := mind(e)
 	if m.born < 0.0:
 		m.born = now

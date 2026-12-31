@@ -72,6 +72,22 @@ static func has_hero(progress: Dictionary, h: String) -> bool:
 	return D.HEROES[h].cost == 0 or progress.heroes.has(h)
 
 
+# 2P 用哪位英雄: 自己選的; 還沒選、或選的現在不能用, 就用排在 1P 後面那位
+static func mate_hero(progress: Dictionary) -> String:
+	var pick = progress.get("mate")
+	return pick if pick is String and D.HEROES.has(pick) and has_mate(progress, pick) else next_hero(progress.hero)
+
+
+static func next_hero(h: String) -> String:
+	var all := D.HEROES.keys()
+	return all[(all.find(h) + 1) % all.size()]
+
+
+# 2P 能不能用這位: 解鎖過的都可以; 排在 1P 後面那位不用解鎖 (不然新存檔兩個人只有獵人)
+static func has_mate(progress: Dictionary, h: String) -> bool:
+	return has_hero(progress, h) or h == next_hero(progress.hero)
+
+
 static func unlock_hero(progress: Dictionary, h: String) -> bool:
 	if has_hero(progress, h) or progress.bones < D.HEROES[h].cost:
 		return false
@@ -179,6 +195,25 @@ static func build_cost(progress: Dictionary, id: String) -> Array:
 	return costs[lv] if lv < costs.size() else []
 
 
+# 這棟蓋到 lv 級時有什麼用: [[名稱, 寫在畫面上的數值], …]。升級面板拿現在和下一級的來比
+static func build_gives(progress: Dictionary, id: String, lv: int) -> Array:
+	match id:
+		"伐木場", "採石場":
+			var job := "伐木工" if id == "伐木場" else "採石工"
+			var each := D.WORKER_YIELD * lv
+			return [["每位%s每局帶回" % job, str(each)], ["%d 位%s合計" % [int(progress.get("jobs", {}).get(job, 0)), job], str(each * int(progress.get("jobs", {}).get(job, 0)))]]
+		"城牆":
+			return [["出征時戰車血量", percent("+", D.WALL_HP * lv)]]
+		"戰車工坊":
+			return [["戰車等級", "Lv%d" % (lv + 1)], ["戰車血量", percent("+", D.WAGON_HP * lv)], ["受到的傷害", percent("-", D.WAGON_ARMOR * lv)],
+				["馬車裝木頭、石頭", str(D.CARGO_CAP + D.CARGO_CAP_STEP * lv)], ["塔位", str(mini(D.WAGON_SLOTS[clampi(lv, 0, D.WAGON_SLOTS.size() - 1)].size(), D.BASE_SLOTS + lv))]]
+	return []
+
+
+static func percent(sign: String, part: float) -> String:
+	return "%s%d%%" % ["" if part == 0.0 else sign, roundi(part * 100)]
+
+
 # 蓋或升級一棟王城建築; 木頭、石頭不夠或滿級回傳 false
 static func build(progress: Dictionary, id: String) -> bool:
 	var cost := build_cost(progress, id)
@@ -261,6 +296,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 	var map_name = raw.get("map")
 	if map_name is String and D.MAPS.has(map_name) and has_map(p, map_name):
 		p.map = map_name
+	if p.has("mate") and not (p.mate is String and D.HEROES.has(p.mate)):  # 2P 選的英雄; 沒有這一欄 = 還沒選
+		p.erase("mate")
 	return p
 
 

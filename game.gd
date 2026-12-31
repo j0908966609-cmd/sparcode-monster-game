@@ -15,6 +15,8 @@ const Cam := preload("res://view/cam.gd")
 const Cinema := preload("res://view/cinema.gd")
 const Camp := preload("res://view/camp.gd")
 const CampScene := preload("res://view/camp_scene.gd")
+const Burn := preload("res://view/burn.gd")
+const Lab := preload("res://view/lab.gd")
 const Ending := preload("res://view/ending.gd")
 const Opening := preload("res://view/opening.gd")
 const Meta := preload("res://logic/meta.gd")
@@ -41,6 +43,8 @@ const SPEAKER_DB := -8.0  # 每個音效喇叭的音量; 個別聲音再加 sfx.
 
 var save_path := SAVE  # 測試會換成別的檔案, 不動到玩家的存檔
 const CHEAT_SAVE := "user://meta_cheat.cfg"  # 破解版自己的存檔 (12/15 測畫面用): 和正常遊玩的分開
+const LAB_SAVE := "user://meta_lab.cfg"  # 測試版自己的存檔
+var lab: Lab  # 測試版 (雙擊「測試版」, godot --path . -- lab) 的測試面板 (view/lab.gd); 平常是 null
 var cheat := false  # 雙擊「破解版」(godot --path . -- cheat) 開的: 養成的資源用不完 (Meta.cheat)
 const MAX_STEP := 0.1  # 一幀最多算這麼久的戰鬥: 視窗被拖著或電腦卡住幾秒後回來, 不會一口氣把那幾秒的移動和傷害全算進去
 
@@ -129,6 +133,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("route"):  # 雙擊「測遠征」: 存檔也和正常遊玩的分開
 		route_test = true
 		save_path = CHEAT_SAVE
+	if OS.get_cmdline_user_args().has("lab"):
+		save_path = LAB_SAVE
 	add_child(camera)
 	Input.joy_connection_changed.connect(pads_changed)  # D-019 提議中: 插拔手把時更新城鎮和城門的手把分配
 	var back := CanvasLayer.new()
@@ -192,10 +198,15 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("perf"):  # 雙擊「量效能」: 自動跑一段量測
 		perf = Perf.new(self)
 		add_child(perf)
+	if OS.get_cmdline_user_args().has("lab"):
+		lab = Lab.new(self)
+		add_child(lab)
 	enter_town.call_deferred()  # 一打開就在城鎮
 
 
 func enter_town() -> void:
+	if started:
+		Burn.over(self, get_viewport_rect().size * Vector2(0.5, 0.6), Burn.TRAVEL)
 	Camp.stage = ""  # 扎營到一半暫停、放棄這局: 不清掉的話城鎮的按鍵會被當成「跳過扎營」
 	Camp.sat = false
 	started = false
@@ -204,6 +215,7 @@ func enter_town() -> void:
 
 
 func start_run() -> void:
+	Burn.over(self, town.door("城門") if town.visible else get_viewport_rect().size * Vector2(0.5, 0.6), Burn.TRAVEL)
 	Camp.stage = ""
 	var routed := route_on and Meta.has_route(progress)
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
@@ -221,7 +233,7 @@ func start_run() -> void:
 	Meta.wagon(sim, progress.build.get("戰車工坊", 0))
 	sim.beast_hp = sim.beast_max
 	if players > 1:
-		sim.add_mates(players - 1)
+		sim.add_mates(players - 1, [Meta.mate_hero(progress)])
 	last_reward = -1
 	loot_at = 0  # 上一局開箱畫面還沒跳出來就結束或放棄的話, 不要留到這一局
 	tips.new_run()  # 上一局講到一半的新手提示也是
@@ -237,6 +249,8 @@ func start_run() -> void:
 	started = true
 	main_menu.visible = false
 	town.visible = false
+	if lab != null:
+		lab.fresh_run()
 
 
 func assign_job(job: String, change: int) -> void:  # D-020 提議中: 收容所派工
@@ -311,6 +325,13 @@ func choose_hero(h: String) -> void:  # 城門選英雄, 沒解鎖就先花獸�
 	save_progress()
 
 
+func choose_mate(h: String) -> void:  # 2P 選英雄 (2 人時), 解鎖的錢一起付
+	if not Meta.has_mate(progress, h) and not Meta.unlock_hero(progress, h):
+		return
+	progress.mate = h
+	save_progress()
+
+
 func unlock(w: String) -> void:
 	if Meta.unlock(progress, w):
 		save_progress()
@@ -369,6 +390,7 @@ func load_progress() -> void:
 		progress.endless = cfg.get_value("meta", "endless", false) == true
 		progress.clock = Calendar.clean(cfg.get_value("meta", "clock", Calendar.START))
 		progress.hero = pick if D.HEROES.has(pick) and Meta.has_hero(progress, pick) else "獵人"
+		progress.mate = cfg.get_value("meta", "mate", "")  # 2P 選的英雄; 空的 = 還沒選
 		progress.achieved = cfg.get_value("meta", "achieved", [])
 		progress = Meta.clean(progress)  # 型別不對、名字已經不存在、超出範圍的內容丟掉 (舊存檔、手動改過的存檔)
 		progress.records = Records.clean(cfg.get_value("meta", "records", []))  # 戰績 (舊存檔沒有: 空的)
@@ -458,6 +480,7 @@ func save_progress() -> void:
 	cfg.set_value("meta", "unlocked", progress.unlocked)
 	cfg.set_value("meta", "heroes", progress.heroes)
 	cfg.set_value("meta", "hero", progress.hero)
+	cfg.set_value("meta", "mate", progress.get("mate", ""))
 	cfg.set_value("meta", "wins", progress.wins)
 	cfg.set_value("meta", "difficulty", progress.difficulty)
 	cfg.set_value("meta", "map", progress.map)
@@ -523,7 +546,7 @@ func _notification(what: int) -> void:  # 切到別的視窗時自動暫停, 回
 	# 桌機版收到的是 APPLICATION_FOCUS_OUT, 網頁版只會收到 WM_WINDOW_FOCUS_OUT, 兩個都接
 	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		return
-	if main_menu != null and started and not main_menu.visible:
+	if main_menu != null and started and not main_menu.visible and not (lab != null and lab.opened()):  # 測試面板開著本來就停著
 		pause_run()
 
 
@@ -618,7 +641,7 @@ func hold() -> void:  # 開箱頁、路線圖底下等著的升級選項現在�
 
 
 func quit_run() -> void:  # 放棄這局, 不給獸骨 (看過的武器和怪還是記進圖鑑)
-	if started and sim.state == "play":
+	if started and sim.state == "play" and (lab == null or lab.demo == null):  # 招式展示場不算一局
 		Meta.note_codex(progress, sim)
 		save_progress()
 	enter_town()
@@ -636,6 +659,8 @@ func frame(layer: CanvasLayer, panel: PanelContainer, label: Label, size: int, w
 
 
 func _process(delta: float) -> void:
+	if lab != null and lab.opened():  # 測試面板開著: 遊戲整個停住, 也不要在後面跳出升級、開箱
+		return
 	var pads := Input.get_connected_joypads()
 	var seated := pad_seats() if sim.party() > 1 else {}
 	for p in range(1, sim.party()):  # D-019 提議中: 2P 用方向鍵, 手把先給沒有鍵盤的 3P、4P (見 pad_owners)
@@ -654,7 +679,7 @@ func _process(delta: float) -> void:
 		sim.mate_moves[p - 1] = v.limit_length(1.0)
 		if v.x != 0.0:
 			mate_face[p - 1] = v.x < 0.0
-	var solo := sim.party() == 1
+	var solo := sim.party() == 1 and (lab == null or lab.demo == null)  # 招式展示場: 方向鍵用來換武器, 走路用 WASD
 	var move := Vector2(
 		float(Input.is_physical_key_pressed(keys.右) or solo and Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(keys.左) or solo and Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(keys.下) or solo and Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(keys.上) or solo and Input.is_key_pressed(KEY_UP)))
@@ -671,8 +696,10 @@ func _process(delta: float) -> void:
 		if hitstop > 0.0:
 			hitstop -= delta
 			step *= HITSTOP_SPEED
+		if lab != null:
+			lab.hold(step)
 		sim.step(step, move)
-		tips.on = settings.hints
+		tips.on = settings.hints and (lab == null or lab.demo == null)
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
 		sim.quake = maxf(0.0, sim.quake - 30.0 * delta)  # 暫停時 (升級、開箱、Esc 選單) 模擬不跑, 震動也要停下來
@@ -1038,6 +1065,8 @@ var note_until := 0  # 顯示到這個時間 (毫秒)
 
 # 按了蓋塔鍵: 蓋不成而且知道原因, 就播失敗音效並在提示列寫原因
 func try_build(kind: String) -> void:
+	if lab != null and lab.demo != null:  # 招式展示場不蓋塔
+		return
 	var why := build_block(sim, kind)
 	if sim.build(kind) or why == "":
 		return
