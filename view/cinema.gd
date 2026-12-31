@@ -9,7 +9,6 @@ const UI := preload("res://view/ui.gd")
 const DUSK_LEN := 3.0  # 字卡顯示幾秒
 const DAWN_LEN := 2.4
 const BOSS_LEN := 3.6
-const ARRIVE_BLACK := 0.8  # 到了新的一站, 從全黑慢慢亮起來幾秒
 const FADE_IN := 0.35
 const FADE_OUT := 0.7
 const BARS := 54.0  # 上下黑邊多高
@@ -35,14 +34,14 @@ static func reset() -> void:
 static func watch(g: Node, now: float) -> void:
 	var sim = g.sim
 	endless = sim.endless
-	if not g.started or sim.state != "play":
+	if not g.started or sim.paused() and sim.state != "play":
 		reset()
 		return
 	var boss = sim.boss()
 	if sim.night and not was_night:
 		show("dusk", now, sim.day)
 	elif not sim.night and was_night:
-		show("dawn", now, sim.day - 1)
+		show("dawn", now, sim.day if sim.state == "won" else sim.day - 1)
 	if boss != null and not had_boss:
 		boss_name = boss.kind
 		show("boss", now, sim.day)
@@ -87,8 +86,6 @@ static func look_at(g: Node, now: float):
 
 
 static func draw(c: Control, now: float) -> void:
-	if kind == "arrive":
-		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0, 0, 0, clampf(1.0 - (now - since) / ARRIVE_BLACK, 0.0, 1.0)))
 	var k := strength(now)
 	if k <= 0.0:
 		return
@@ -114,7 +111,7 @@ static func draw(c: Control, now: float) -> void:
 			title = "天亮了"
 			color = Color("ffd479")
 			var left := D.NIGHTS_TO_WIN - day
-			sub = "撐過第 %d 晚" % day if endless and left <= 0 else "撐過第 %d 晚，還剩 %d 晚" % [day, left]
+			sub = "黑潮退了，這一局守住了" if left <= 0 and not endless else "撐過第 %d 晚" % day if left <= 0 else "撐過第 %d 晚，還剩 %d 晚" % [day, left]
 		"camp":
 			title = "紮營休息"
 			color = Color("ffd479")

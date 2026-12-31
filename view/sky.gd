@@ -50,7 +50,7 @@ static func moon(s: Sim) -> Array:
 	var power := MOONLIGHT[i]
 	if i == 2:
 		power = lerpf(power, 1.45, smoothstep(0.35, 0.45, part) * (1.0 - smoothstep(0.75, 0.88, part)))
-	return [part, power * (1.0 - 0.6 * Weather.rain)]
+	return [part, power * (1.0 - 0.6 * Weather.grey)]
 
 
 # 上方時間格裡的一小塊天空: 太陽 (月亮) 從左邊升起、走過中間、落到右邊

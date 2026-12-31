@@ -92,7 +92,7 @@ static func spawn(s: Sim, delta: float) -> void:
 			return
 		s.spawn_cd = maxf(1.5, 4.0 - s.day * 0.4) * s.here().get("packs", 1.0)
 		# 白天的怪一小群一小群, 散在巨獸前方的路上等著; 被巨獸甩在後面還沒醒的就消失
-		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - 900)
+		s.enemies = s.enemies.filter(func(e: Sim.Enemy) -> bool: return e.awake or e.pos.x > s.beast.x - maxf(900.0, s.sight.x + 300.0))
 		var at := unseen(s, Vector2(s.beast.x + s.rng.randf_range(D.DAY_SPAWN_AHEAD.x, D.DAY_SPAWN_AHEAD.y), s.beast.y + s.rng.randf_range(-D.DAY_SPAWN_WIDTH, D.DAY_SPAWN_WIDTH)))
 		var spitter := s.rng.randf() < 0.2 and s.day >= 2  # 每群最多 1 隻吐酸者
 		for i in D.DAY_PACK_BASE + s.day:
@@ -114,12 +114,19 @@ static func unseen(s: Sim, at: Vector2) -> Vector2:
 
 
 static func seen_by_someone(s: Sim, at: Vector2) -> bool:
-	if s.down <= 0.0 and absf(at.x - s.hero.x) < D.SPAWN_CLEAR.x and absf(at.y - s.hero.y) < D.SPAWN_CLEAR.y:
+	if s.down <= 0.0 and close(s, at, s.hero):
 		return true
 	for m in s.mates:
-		if m.down <= 0.0 and absf(at.x - m.hero.x) < D.SPAWN_CLEAR.x and absf(at.y - m.hero.y) < D.SPAWN_CLEAR.y:
+		if m.down <= 0.0 and close(s, at, m.hero):
 			return true
 	return false
+
+
+static func close(s: Sim, at: Vector2, hero: Vector2) -> bool:
+	if absf(at.x - hero.x) < D.SPAWN_CLEAR.x and absf(at.y - hero.y) < D.SPAWN_CLEAR.y:
+		return true
+	var gap := (at - hero.lerp(s.beast, D.CAM_LEAN)).abs()
+	return gap.x < s.sight.x and gap.y < s.sight.y
 
 
 # 夜晚的怪是哪一種 (每波的怪和補進來的怪共用)
@@ -581,6 +588,8 @@ static func hurt(s: Sim, e: Sim.Enemy, amount: float, from = null, steady := fal
 				s.bolts.append(b)
 		if is_boss(e.kind):
 			s.boss_killed = true
+			var wide: float = D.ENEMIES[e.kind].size * 1.3
+			s.bodies.append(Rect2(e.pos.x - wide, e.pos.y + D.ENEMIES[e.kind].size * 1.3 - 40.0, wide * 2.0, 40.0))
 			s.bursts.append([e.pos, 160.0, Color(1.0, 0.6, 0.2), 0.25, "頭目"])
 			s.quake = 12.0
 		if (e.elite and not e.bound) or is_boss(e.kind):  # 精英和頭目死掉留下寶箱

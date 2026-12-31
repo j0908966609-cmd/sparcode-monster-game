@@ -16,7 +16,7 @@ static func spawn_crystals(s: Sim, from_x: float, to_x: float) -> void:
 	while x < to_x:
 		x += s.rng.randf_range(90, 180) / dense
 		var side := 1.0 if s.rng.randf() < 0.5 else -1.0
-		var y := s.beast.y + side * s.rng.randf_range(160, 520)  # 離路越遠越多
+		var y := s.lane(x) + side * s.rng.randf_range(160, 520)  # 離路越遠越多
 		s.crystals.append({"pos": Vector2(x, y), "hp": D.CRYSTAL_HP})
 		s.grown += 1  # D-025 提議中: 照長過幾個晶簇決定旁邊要不要多一棵樹或一塊石頭 (不多抽亂數)
 		var kind: String = beside[s.grown % beside.size()]
@@ -63,6 +63,7 @@ static func gather(s: Sim, delta: float) -> void:
 		var at: Vector2 = s.woods[k]
 		if at.x < s.beast.x - 1500:
 			s.woods.erase(k)
+			s.cut.erase(k)  # 砍過的紀錄跟著樹一起丟, 不然整局一直長
 		elif s.hero.distance_to(at) < 46 and s.cut.get(k, 1.0) > 0.0:
 			s.cut[k] = s.cut.get(k, D.CRYSTAL_HP) - 30.0 * delta
 			if s.cut[k] <= 0.0:
@@ -101,13 +102,21 @@ static func pulls(s: Sim, at: Vector2, magnet: float, p: Vector2, gem: bool) -> 
 	return gem and (s.vacuum > 0.0 or (at.distance_to(s.beast) < D.BEAST_REACH and p.distance_to(s.beast) < D.BEAST_PULL))
 
 
+# 被戰車甩在後面這麼遠的經驗和養分清掉: 天亮的吸力 (1100 × DAWN_VACUUM 秒) 也吸不回來,
+# 留著只會讓 collect 每一步、畫面每一幀都掃一遍越來越長的清單, 玩越久越卡
+const LEFT_BEHIND := 3600.0
+
+
 static func collect(s: Sim, delta: float) -> void:
 	var got_xp := 0
 	var keep: Array[Vector2] = []
 	var at_beast := s.hero.distance_to(s.beast) < D.BEAST_REACH  # 英雄守在巨獸身邊時, 塔在巨獸周圍打下的經驗會自己飛過來
 	var solo := s.mates.is_empty()
+	var left := s.beast.x - LEFT_BEHIND
 	for g in s.gems:
 		var p := g
+		if p.x < left:
+			continue
 		var pull := 0  # 這顆這一步往英雄飛多快 (0 = 吸不到)
 		if s.vacuum > 0.0:
 			pull = 1100
@@ -125,6 +134,8 @@ static func collect(s: Sim, delta: float) -> void:
 	var keep_orbs: Array[Vector2] = []
 	for o in s.orbs:
 		var p := o
+		if p.x < left:
+			continue
 		if s.hero.distance_to(p) < s.magnet and (solo or mine(s, p)):
 			p = p.move_toward(s.hero, 420 * delta)
 		if s.hero.distance_to(p) < 16:

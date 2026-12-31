@@ -169,8 +169,8 @@ static func has_endless(progress: Dictionary) -> bool:  # 無盡模式 (提議�
 	return progress.get("wins", 0) > 0
 
 
-static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要先過關一次
-	return D.MAPS[m].after == "" or progress.wins > 0
+static func has_map(progress: Dictionary, m: String) -> bool:  # 黑潮沼澤要先過關一次, 或打倒過一隻頭目 (D-074 提議中: 頭目倒下就解開下一站, 之後那晚沒撐過也算)
+	return D.MAPS[m].after == "" or progress.wins > 0 or not shards(progress).is_empty()
 
 
 static func has_route(progress: Dictionary) -> bool:  # 遠征路線 (D-050 提議中): 至少開了兩張地圖才有岔路可以選
@@ -456,3 +456,7 @@ static func names(v: Variant, allowed: Array) -> Array:
 			if n is String and allowed.has(n) and not out.has(n):
 				out.append(n)
 	return out
+
+
+static func repaired(progress: Dictionary, id: String) -> bool:  # 王城這一棟修好了沒 (D-076 提議中)
+	return int(progress.get("citizens", 0)) >= int(D.TOWN_REPAIRS.get(id, 0))

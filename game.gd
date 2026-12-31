@@ -5,6 +5,7 @@ const D := preload("res://data.gd")
 const Sim := preload("res://sim.gd")
 const Sfx := preload("res://sfx.gd")
 const Music := preload("res://music.gd")
+const Ambience := preload("res://view/ambience.gd")
 const Draw := preload("res://view/draw.gd")
 const Lang := preload("res://view/lang.gd")
 const Hud := preload("res://view/hud.gd")
@@ -104,6 +105,7 @@ var hitstop := 0.0  # 還要放慢幾秒 (真實時間); 設定關掉「畫面�
 var last_chests := 0  # 上一幀地上的寶箱數: 變多 = 有精英剛死
 var last_boss := false  # 上一幀頭目死了沒
 var last_reward := -1  # 這局結算拿到的獸骨, -1 = 還沒結算
+var story_end := false  # 第一次打倒空王: 天亮那幾秒走完再播結局
 var last_shard := 0  # 這局拿到新的王冠碎片: 現在一共幾塊 (0 = 沒有新的)
 var last_threat := false  # 這局結算時威脅等級有沒有升 (結算畫面寫出來)
 var last_haul := [0, 0]  # 這局帶回的 [木頭, 石頭] (D-025 提議中)
@@ -126,7 +128,15 @@ var perf: Perf  # 效能量測模式 (view/perf.gd); 一般啟動是 null
 var tips := Tips.new()  # 新手提示 (view/tips.gd): 講過哪些、現在顯示哪一句
 
 
+# 螢幕比 1280×800 寬或高時, 怪也不能生在多出來的地方: 半個畫面再多留一群怪散開的半徑, 多人的鏡頭會拉遠, 留更多 (D-078 提議中)
+func fit_sight() -> void:
+	var half := get_viewport_rect().size / 2.0
+	sim.sight = half + Vector2.ONE * (D.DAY_PACK_SPREAD + (90.0 if players > 1 else 10.0)) if half.x > 641.0 or half.y > 401.0 else Vector2.ZERO
+
+
 func _ready() -> void:
+	get_viewport().size_changed.connect(fit_sight)
+	fit_sight()
 	if OS.get_cmdline_user_args().has("cheat"):
 		cheat = true
 		save_path = CHEAT_SAVE
@@ -169,6 +179,7 @@ func _ready() -> void:
 	fx.setup(self)
 	frame(layer, PanelContainer.new(), hint, UI.SMALL, Control.PRESET_BOTTOM_LEFT)
 	sounds = Sfx.all()
+	sounds.merge(Ambience.shots())
 	Music.bus("Sfx", "Master")
 	if not OS.has_feature("web") and AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # 保險: 很多大聲的同時響也不會破音 (網頁版不支援效果器, 靠上面的規則)
@@ -182,6 +193,7 @@ func _ready() -> void:
 		speaker_at.append(0.0)
 	music = Music.new()
 	add_child(music)
+	add_child(Ambience.new())
 	get_tree().node_added.connect(wire_button)  # 選單和城鎮的按鈕都接上按下的聲音
 	get_viewport().gui_focus_changed.connect(focus_moved)
 	load_progress()
@@ -217,6 +229,8 @@ func enter_town() -> void:
 func start_run() -> void:
 	Burn.over(self, town.door("城門") if town.visible else get_viewport_rect().size * Vector2(0.5, 0.6), Burn.TRAVEL)
 	Camp.stage = ""
+	story_end = false
+	fit_sight()
 	var routed := route_on and Meta.has_route(progress)
 	sim.reset(0, progress.lv, Meta.boss_next(progress), progress.threat, Meta.locked(progress), progress.hero, progress.difficulty, D.MAP if routed else progress.map)
 	if routed:  # D-050 提議中: 遠征路線, 從王國平原出發, 每天亮選下一站
@@ -244,7 +258,8 @@ func start_run() -> void:
 	note_until = 0
 	Cam.at = Vector2(INF, INF)  # 鏡頭位置和遠近都直接切到新的一局 (上一局 3、4 人拉遠的話, 不要再慢慢拉回來)
 	clear_fx()
-	Weather.roll()
+	Weather.leave(Calendar.clean(progress.get("clock")))
+	load("res://view/ground.gd").dress(Calendar.worn(Weather.left))
 	seats = {}  # 手把座位照這一局的人數重排 (pad_seats)
 	started = true
 	main_menu.visible = false
@@ -289,8 +304,7 @@ func take_route(i: int) -> void:  # 選路畫面選了第 i 條路
 
 func set_out(i: int) -> void:  # 收好營地 (或沒有扎營), 真的走到下一站
 	sim.go(i)
-	Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
-	hold()
+	Cinema.was_night = false  # 不用再跳「天亮了」: 到了才跳站名
 
 
 func take_part(i: int) -> void:  # D-060 提議中: 車廂件選了第 i 個; 最後面那一個是「先不裝」
@@ -641,6 +655,10 @@ func hold() -> void:  # 開箱頁、路線圖底下等著的升級選項現在�
 
 
 func quit_run() -> void:  # 放棄這局, 不給獸骨 (看過的武器和怪還是記進圖鑑)
+	if started and sim.state == "won" and sim.outro > 0.0:  # 已經過關了, 還在走最後幾秒: 直接看結算 (第一次打倒空王的結局也在那裡播)
+		sim.outro = 0.0
+		main_menu.visible = false
+		return
 	if started and sim.state == "play" and (lab == null or lab.demo == null):  # 招式展示場不算一局
 		Meta.note_codex(progress, sim)
 		save_progress()
@@ -698,7 +716,11 @@ func _process(delta: float) -> void:
 			step *= HITSTOP_SPEED
 		if lab != null:
 			lab.hold(step)
+		var going := sim.trip > 0.0
 		sim.step(step, move)
+		if going and sim.trip <= 0.0:  # 到了下一站
+			Cinema.arrive(sim.route[sim.node], Time.get_ticks_msec() / 1000.0, sim.day)
+			hold()
 		tips.on = settings.hints and (lab == null or lab.demo == null)
 		tips.step(sim, 0.0 if sim.paused() else step)  # 提示顯示的秒數跟著遊戲時間走: 單人選升級、開箱時遊戲停著, 提示不倒數
 	if sim.paused() or (started and main_menu.visible):
@@ -729,7 +751,7 @@ func _process(delta: float) -> void:
 		last_found = Meta.note_codex(progress, sim)
 		last_shard = Meta.shards(progress).size() if Meta.shards(progress).size() > shards else 0
 		if Meta.ended(progress) and not ended:  # 第一次打倒空王: 先看結局, 看完底下就是結算
-			add_child(Ending.new(progress.rescued, progress.citizens))
+			story_end = true
 		last_best = Meta.note_best(progress, sim.kills, sim.level, sim.day if good else sim.day - 1)
 		var map_days: int = D.NIGHTS_TO_WIN if good else sim.day - 1
 		last_map = Meta.map_news(sim.map, sim.difficulty, map_days) if Meta.note_map(progress, sim.map, sim.difficulty, map_days) else ""
@@ -737,8 +759,11 @@ func _process(delta: float) -> void:
 		last_run = {"won": good, "days": map_days, "boss": sim.boss_killed, "story": "ended" if Meta.ended(progress) and not ended else "" if last_shard == 0 else "whole" if last_shard == D.BOSSES.size() else "shard"}
 		last_rank = Records.add(progress, Records.entry(sim.hero_kind, sim.map, sim.difficulty, sim.party(), map_days, sim.kills, sim.level, good, Time.get_date_string_from_system()))
 		save_progress()
-	if started and sim.state != "play":  # 一局結束, 進結算畫面
+	if started and sim.state != "play" and sim.outro <= 0.0:  # 一局結束, 進結算畫面
 		started = false
+		if story_end:
+			story_end = false
+			add_child(Ending.new(progress.rescued, progress.citizens))
 		main_menu.visible = true
 		main_menu.show_result()
 	elif started and not main_menu.visible and not sim.loot.is_empty():
@@ -904,6 +929,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if Camp.stage != "":  # 扎營、收營的幾秒: 按任何鍵跳過
 		Camp.skip()
 		return
+	var choosing: bool = not sim.picks.is_empty() if sim.party() == 1 else MATE_PICK_KEYS.has(code) and not sim.offer(MATE_PICK_KEYS[code][0]).is_empty()
+	if started and sim.trip > 0.0 and code != KEY_ESCAPE and not choosing:  # 去下一站的路上: 按任何鍵走更快 (出發時收走地上的經驗常常會升級, 那些鍵要留給選升級)
+		sim.hurry = true
+		return
 	if town.visible:
 		if code == KEY_ESCAPE:
 			if town.panel_id != "":  # 建築的升級面板開著: Esc 先關面板 (鍵盤原本沒有別的鍵能關)
@@ -986,6 +1015,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			choose_for(who, i)
 			return
 	var act := Pad.action(pad.button_index, where, Pad.towers(pad_keys))
+	if where == "play" and sim.trip > 0.0 and act != "pause":
+		sim.hurry = true
+		return
 	if act == "focus":
 		pad_focus()
 	elif act == "pause":

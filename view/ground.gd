@@ -8,6 +8,8 @@ const D := preload("res://data.gd")
 const Game := preload("res://game.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Stage := preload("res://view/stage.gd")
+const Season := preload("res://view/season.gd")
+const Draw := preload("res://view/draw.gd")
 
 const CELL := 16
 const SCALE := 2.0  # 一個圖上的像素 = 畫面上 2 像素 (和其他素材圖一樣)
@@ -97,19 +99,74 @@ static func wave(x: float, y: float) -> float:
 	return sin((x + 2.0 * y) * k + 1.3) + 0.8 * sin((3.0 * x - y) * k + 4.1) + 0.6 * sin((2.0 * x + 5.0 * y) * k + 0.7) + 0.4 * sin((-6.0 * x + 3.0 * y) * k + 2.2)
 
 
-# 開局 (或換地圖) 時拼一次圖。回傳 false: 沒有素材圖可用 (開關關著、無頭模式), 呼叫的人照舊畫色塊
+# 換地圖的路上 (logic/trip.gd) 兩張地圖的圖都要用: 拼好的留著, 切換時直接拿
+const KEEP: Array[StringName] = [&"grass", &"path", &"grass_px", &"mud_tex", &"vent_tex", &"vent_lava", &"vent_fire", &"river_tex", &"river_img", &"lake_tex", &"lake_img", &"river_glint", &"lake_glint", &"bridge_tex"]
+static var sets := {}  # 地圖 -> KEEP 那些
+static var wets := {}  # [地圖, 路] -> [wet_seen, wet_gen]
+static var wet_new := 0
+
+
+# 出城: 換成第 n 季 (view/season.gd), 拼好的圖重拼
+static func dress(n: int) -> void:
+	if n != Season.now:
+		Season.wear(n)
+		made = ""
+		grass = null
+		sets.clear()
+		edge_for = ""
+
+
+# 換成 sim 現在這張地圖、這條路、這一站的
+static func use(sim: Draw.Sim) -> bool:
+	var map := sim.map
+	var ok := ready(map)
+	soil = Color.WHITE if sim.route.is_empty() else SOIL.get(sim.route[sim.node].kind, Color.WHITE)
+	last_road = roundf(sim.beast.y + PATH_Y + PATH_H * SCALE / 2.0)
+	if wet_road != last_road or wet_map != map:
+		wets[[wet_map, wet_road]] = [wet_seen, wet_gen]
+		wet_map = map
+		wet_road = last_road
+		var old: Array = wets.get([map, last_road], [])
+		if old.is_empty():
+			if wets.size() > 6:
+				wets.clear()
+			wet_new += 1
+			old = [{}, wet_new]
+		wet_seen = old[0]
+		wet_gen = old[1]
+		wet_front = -INF
+	return ok
+
+
 static func ready(map: String) -> bool:
 	if not Sprites.on:
 		return false
 	if made == map:
 		return grass != null
+	var me: GDScript = load("res://view/ground.gd")
+	if made != "":
+		var now := {}
+		for k in KEEP:
+			var v: Variant = me.get(k)
+			now[k] = v.duplicate() if v is Array else v
+		sets[made] = now
 	made = map
+	if sets.has(map):
+		for k in KEEP:
+			me.set(k, sets[map][k])
+		return grass != null
+	return build(map)
+
+
+# 開局 (或換地圖) 時拼一次圖。回傳 false: 沒有素材圖可用 (開關關著、無頭模式), 呼叫的人照舊畫色塊
+static func build(map: String) -> bool:
 	grass = null
 	river_tex.clear()
 	river_img.clear()  # 換到沒有河的地圖, 不要再拿上一張地圖的河和湖擋裝飾 (原本只清了畫的圖, 查水的圖還留著)
 	lake_img.clear()
-	wet_seen.clear()
-	wet_gen += 1
+	lake_tex.clear()
+	river_glint.clear()
+	lake_glint.clear()
 	var look: Dictionary = LOOKS.get(map, LOOKS["王國平原"])
 	var tiles := image_of(V2_GROUND.get(map, "v2_ground_plains"))
 	var town := image_of("town")
@@ -117,8 +174,12 @@ static func ready(map: String) -> bool:
 		var plains := map == Sprites.MIX_MAP and ResourceLoader.exists(PLAINS_GRASS) and ResourceLoader.exists(PLAINS_PATH)
 		var wild: String = WILDS.get(map, "")
 		if wild != "":
-			grass = Sprites.crisp(load("res://assets/field/%s_ground.png" % wild))
-			path = Sprites.crisp(load("res://assets/field/%s_path.png" % wild))
+			grass = Season.ground(wild + "_ground")
+			if grass == null:
+				grass = Sprites.crisp(load("res://assets/field/%s_ground.png" % wild))
+			path = Season.ground(wild + "_path")
+			if path == null:
+				path = Sprites.crisp(load("res://assets/field/%s_path.png" % wild))
 		elif not plains:  # 王國平原的草地和路下面直接換成畫好的圖, 不用先拼一張再丟掉 (拼草地一次約 0.1 秒, 開局會頓一下)
 			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(make_grass_v2(tiles, V2_TURN.get(map, false)))))
 			path = Sprites.crisp(ImageTexture.create_from_image(make_path(town, look)))
@@ -134,8 +195,12 @@ static func ready(map: String) -> bool:
 		grass_px = SIZE if wild == "" else SIZE * SCALE
 		if plains:
 			var g_img := image_at(PLAINS_GRASS)
-			grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
-			path = Sprites.crisp(load(PLAINS_PATH))
+			grass = Season.ground("grass")
+			if grass == null:
+				grass = Sprites.crisp(ImageTexture.create_from_image(Sprites.chunky(g_img)) if g_img != null else load(PLAINS_GRASS))
+			path = Season.ground("path")
+			if path == null:
+				path = Sprites.crisp(load(PLAINS_PATH))
 			var rivers := []
 			var lakes := []
 			for i in RIVERS:
@@ -147,6 +212,12 @@ static func ready(map: String) -> bool:
 				lake_img.assign(lakes.map(Sprites.chunky))
 				river_tex.assign(river_img.map(slim))
 				lake_tex.assign(lake_img.map(slim))
+				for i in river_tex.size():  # 查水照原圖, 只換看到的
+					var worn := Season.ground("river_%d" % i)
+					river_tex[i] = worn if worn != null else river_tex[i]
+				for i in lake_tex.size():
+					var worn := Season.ground("lake_%d" % i)
+					lake_tex[i] = worn if worn != null else lake_tex[i]
 				bridge_tex = Sprites.crisp(load("res://assets/field/plains_bridge.png"))
 				river_glint.assign(range(RIVERS).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_river_%d_glint.png" % i)))
 				lake_glint.assign(range(D.LAKE_SIZES.size()).map(func(i: int) -> Texture2D: return glint_at("res://assets/field/plains_lake_%d_glint.png" % i)))
@@ -433,36 +504,110 @@ static func seen(g: Game, margin: float) -> Rect2:
 	return Rect2(g.camera.position + g.camera.offset - half, half * 2.0).grow(margin)
 
 
+# 換地圖的路上: 左邊是上一站的地, 右邊是新的一站, 中間 BLEND 那麼寬一格一格交雜 (assets/field/make_seam.py 的遮罩)
+const MASK := preload("res://assets/field/seam_mask.png")
+const BLEND := 1024.0
+static var edge_for := ""
+static var edge_grass: Texture2D  # 新的一站的草地、路, 左邊開始一格一格變多
+static var edge_path: Texture2D
+
+
+static func make_edges(map: String) -> void:
+	if edge_for == map:
+		return
+	edge_for = map
+	var mask := MASK.get_image()
+	mask.convert(Image.FORMAT_RGBA8)
+	var ground := grass.get_image()
+	ground.convert(Image.FORMAT_RGBA8)
+	var out := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var n := roundi(grass_px / SCALE)  # 一塊草地是幾格
+	ground.resize(n, n, Image.INTERPOLATE_NEAREST)
+	for y in range(0, SIZE, n):
+		for x in range(0, SIZE, n):
+			out.blit_rect_mask(ground, mask.get_region(Rect2i(x, y, n, n)), Rect2i(0, 0, n, n), Vector2i(x, y))
+	edge_grass = Sprites.crisp(ImageTexture.create_from_image(out))
+	var road := path.get_image()
+	road.convert(Image.FORMAT_RGBA8)
+	out = Image.create(SIZE, road.get_height(), false, Image.FORMAT_RGBA8)
+	out.blit_rect_mask(road, mask.get_region(Rect2i(0, 0, SIZE, road.get_height())), Rect2i(0, 0, SIZE, road.get_height()), Vector2i.ZERO)
+	edge_path = Sprites.crisp(ImageTexture.create_from_image(out))
+
+
+# 一張貼滿 view: tile 是一塊畫多大
+static func pave(g: Game, tex: Texture2D, tile: float, view: Rect2, tint: Color) -> void:
+	var y := floorf(view.position.y / tile) * tile
+	while y < view.end.y:
+		var x := floorf(view.position.x / tile) * tile
+		while x < view.end.x:
+			g.draw_texture_rect(tex, Rect2(x, y, tile, tile), false, tint)
+			x += tile
+		y += tile
+
+
+# 路: 平的一段一段貼, 正在彎的地方切成一條一條
+static func lay(g: Game, tex: Texture2D, view: Rect2) -> void:
+	var tall := tex.get_height() * SCALE
+	var up := PATH_Y + (PATH_H * SCALE - tall) / 2.0
+	var x := maxf(view.position.x, floorf(view.position.x / BLEND) * BLEND)
+	while x < view.end.x:
+		var bent := not g.sim.was.is_empty() and x + BLEND > g.sim.bend.x and x < g.sim.bend.y
+		var wide := 8.0 if bent else BLEND - fposmod(x, BLEND)
+		if bent:
+			x = floorf(x / 8.0) * 8.0
+		var top := roundf((g.sim.lane(x + wide / 2.0) + up) / SCALE) * SCALE if bent else roundf(g.sim.lane(x) + up)
+		if top < view.end.y and top + tall > view.position.y:
+			g.draw_texture_rect_region(tex, Rect2(x, top, wide, tall), Rect2(fposmod(x, BLEND) / SCALE, 0, wide / SCALE, tex.get_height()))
+		x += wide
+
+
 # 回傳 true: 用素材圖鋪的; false: 畫的是色塊
 static func draw(g: Game) -> bool:
 	var sim := g.sim
 	if not ready(sim.map):
 		blocks(g)
 		return false
-	soil = Color.WHITE if sim.route.is_empty() else SOIL.get(sim.route[sim.node].kind, Color.WHITE)
 	var view := seen(g, 8.0)
-	var start := (view.position / grass_px).floor() * grass_px
-	var y := start.y
-	while y < view.end.y:
-		var x := start.x
-		while x < view.end.x:
-			g.draw_texture_rect(grass, Rect2(x, y, grass_px, grass_px), false, soil)
-			x += grass_px
-		y += grass_px
-	var block := SIZE * SCALE  # 路一段的長度 (V2 的路也放大 2 倍: 戰車的輪子才踩得在路上)
-	var tall := path.get_height() * SCALE
-	var top := roundf(sim.beast.y + PATH_Y + (PATH_H * SCALE - tall) / 2.0)  # 不管哪種路, 中線都在同一個地方
-	if top < view.end.y and top + tall > view.position.y:
-		var x := floorf(view.position.x / block) * block
-		while x < view.end.x:
-			g.draw_texture_rect(path, Rect2(x, top, block, tall), false)
-			x += block
-	if not river_tex.is_empty():
-		water(g, view, top + tall / 2.0)
-	if D.MAPS[sim.map].mud:
+	bridges.clear()
+	poured = false
+	var sides := Draw.sides(sim, view)
+	for side: Array in sides:  # [是不是上一站, 從 x, 到 x]
+		var keep := Draw.enter(sim, side[0])
+		use(sim)
+		var part := view
+		if not sim.was.is_empty():
+			var from: float = -INF if side[0] else sim.seam + BLEND
+			var to: float = sim.seam + BLEND if side[0] else INF
+			part.position.x = maxf(view.position.x, from)
+			part.end.x = minf(view.end.x, to)
+		if part.size.x > 0.0:
+			pave(g, grass, grass_px, part, soil)
+		Draw.leave(sim, keep)
+		if part.size.x > 0.0:
+			lay(g, path, part)
+		keep = Draw.enter(sim, side[0])
+		if not side[0] and not sim.was.is_empty() and view.position.x < sim.seam + BLEND and view.end.x > sim.seam:
+			make_edges(sim.map)
+			var band := Rect2(sim.seam, view.position.y, BLEND, view.size.y)
+			pave(g, edge_grass, BLEND, Rect2(band.position + Vector2(1, 0), band.size - Vector2(2, 0)), soil)
+			Draw.leave(sim, keep)
+			lay(g, edge_path, band)
+			keep = Draw.enter(sim, side[0])
+		if not river_tex.is_empty():
+			water(g, view, last_road, side)
+		Draw.leave(sim, keep)
+	if poured:
+		Stage.live.fill(g, view)
+	for b: Array in bridges:
+		g.draw_texture_rect(b[0], b[1], false)
+	if not sim.mud.is_empty():
 		mud(g, view)
 	vents(g, view)
 	return true
+
+
+static var bridges: Array = []  # 這一幀的橋: 水都畫好才畫
+static var poured := false
 
 
 # 離 x 最近的那條河: [第幾條, 中心 x]
@@ -497,17 +642,27 @@ static func wet(img: Image, local: Vector2, margin: float, blue := false) -> boo
 # 答案只看位置和路在哪, 所以記下來 (路換了或記太多就清掉; 換地圖在 ready() 清)
 static var wet_seen := {}  # Vector3(x, y, margin) -> 是不是水
 static var wet_road := INF  # wet_seen 是在路的中線在哪時記的
+static var wet_map := ""
 static var wet_gen := 0  # 每清一次 wet_seen 加 1: 別的地方記了和水有關的答案, 看到這個變了就跟著重記
 const WET_KEEP := 60000  # 記超過這麼多個就全部清掉重記 (一直往前走, 舊的用不到)
+
+
+static var wet_front := -INF  # 問過最前面的 x: 修剪時只丟遠在後面的, 現在這一帶的答案留著不用重算
 
 
 static func in_water(at: Vector2, margin: float) -> bool:
 	if river_img.is_empty():
 		return false
-	if last_road != wet_road or wet_seen.size() > WET_KEEP:
-		wet_seen.clear()
-		wet_road = last_road
-		wet_gen += 1
+	wet_front = maxf(wet_front, at.x)
+	if wet_seen.size() > WET_KEEP:
+		# 只丟後面的舊答案。全部清掉的話, 下一幀畫野外要把這一帶幾千個點重算一次, 那一幀會明顯卡住
+		for k: Vector3 in wet_seen.keys():
+			if k.x < wet_front - 4000.0:
+				wet_seen.erase(k)
+		if wet_seen.size() > WET_KEEP:  # 修剪完還是太多 (例如一直站在原地問新點): 照舊全清
+			wet_seen.clear()
+			wet_new += 1
+			wet_gen = wet_new
 	var key := Vector3(at.x, at.y, margin)
 	var hit: Variant = wet_seen.get(key)
 	if hit == null:
@@ -534,14 +689,13 @@ static func water_here(at: Vector2, margin: float, blue := false) -> bool:
 
 
 # 王國平原的河、橋、湖 (畫在路後面: 河蓋過路, 橋再蓋在河上); road: 路中間的 y
-static func water(g: Game, view: Rect2, road: float) -> void:
-	last_road = road
+static func water(g: Game, view: Rect2, road: float, side: Array) -> void:
 	var stage: Stage = Stage.live  # 2.5D: 凹下去、有倒影的水
 	# 凱昀 12/15: 水面的光不要一直動 -> 反光每格都一樣, 只有河裡的瀑布會流 (減少閃光時停著)
 	var f := 0 if g.settings.calm else Time.get_ticks_msec() / 160 % GLINT_FRAMES
 	for cx in range(floori((view.position.x - 300.0) / LAKE_GAP), ceili((view.end.x + 300.0) / LAKE_GAP)):
 		var l := lake(cx, road)
-		if not l.is_empty():
+		if not l.is_empty() and l[1].x > side[1] and l[1].x < side[2]:
 			var size := Vector2(lake_img[l[0]].get_size())
 			var corner: Vector2 = ((l[1] - size / 2.0) / SCALE).round() * SCALE
 			if stage != null:
@@ -556,8 +710,12 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 	if x + half < view.position.x:
 		x += RIVER_EVERY
 		n += 1
-	var bridges: Array[Rect2] = []
+	poured = poured or stage != null
 	while x - half < view.end.x:
+		if x < side[1] or x > side[2]:
+			x += RIVER_EVERY
+			n += 1
+			continue
 		var kind := river_kind(n)
 		var tex := river_tex[kind.x]
 		var size := Vector2(river_img[kind.x].get_size())  # 圖可能存一半大小 (slim)
@@ -571,13 +729,9 @@ static func water(g: Game, view: Rect2, road: float) -> void:
 				glint(g, river_glint[kind.x], rect, f)
 			y += size.y
 		var bs := Vector2(bridge_tex.get_width(), bridge_tex.get_height()) * SCALE
-		bridges.append(Rect2(((Vector2(x, road) - bs / 2.0) / SCALE).round() * SCALE, bs))
+		bridges.append([bridge_tex, Rect2(((Vector2(x, road) - bs / 2.0) / SCALE).round() * SCALE, bs)])
 		x += RIVER_EVERY
 		n += 1
-	if stage != null:
-		stage.fill(g, view)
-	for b in bridges:
-		g.draw_texture_rect(bridge_tex, b, false)
 
 
 # 一個火裂縫 (有素材圖時): 都是一格 2×2 的像素。glow: 平常岩漿多亮; t: 發紅開始後幾秒

@@ -4,9 +4,12 @@ extends RefCounted
 # 世界鋪滿一樣的格子, 鏡頭看到哪幾格就畫哪幾格: 粒子釘在世界上, 鏡頭拉遠拉近、2 人分割畫面都不會亂跑
 # (12/15 試玩: 原本繞回「鏡頭看得到的範圍」, 範圍一變大小 (2 人拉遠、分割) 全部的粒子就一起滑動, 2P 那半邊最明顯)。
 
+const Sim := preload("res://sim.gd")
 const D := preload("res://data.gd")
 const Ground := preload("res://view/ground.gd")
 const Fx := preload("res://view/fx.gd")
+const Calendar := preload("res://logic/calendar.gd")
+const Season := preload("res://view/season.gd")
 
 const ASH := 90  # 灰燼片
 const EMBERS := 30  # 火星
@@ -25,30 +28,69 @@ const EDGE := 60.0  # 粒子會繞小圈、霧團很寬: 看得到的範圍外�
 static var seen: Array[Rect2] = []  # 這一幀看得到的範圍 (世界座標, 已經加上 EDGE), 外面的點不畫
 
 
-# ---- 雨: 一局最多一個白天, 只有平原和沼澤。哪一天下由畫面自己抽, 不碰模擬的亂數 ----
-const RAINY := ["王國平原", "黑潮沼澤"]
+# ---- 天氣和王城一樣 (D-081 提議中): 照存檔的日期算, 晴、多雲、雨、雪、霧慢慢換; 不碰模擬的亂數。灰燼荒原下的是灰, 沒有這些 ----
+const WET := ["王國平原", "黑潮沼澤"]
+const TURN := 40.0  # 從晴天換到下大雨要幾秒
+const FLAKES := 120  # 一塊世界格子幾片雪
 const DROPS := 110  # 一塊世界格子幾個落點在輪流下
 const FALL := Vector2(-90, 360)  # 從哪裡斜著掉到落點
 const FALLING := 0.36  # 一輪 (一秒) 裡掉多久, 接著是地上的水花
 const SPLASH := 0.24
 const DROP_COLOR := Color(0.80, 0.89, 1.0)
-static var rain_day := 0  # 這一局第幾天下雨 (0 = 不下)
+static var left := Calendar.START  # 出城時王城的日期和時間
 static var rain := 0.0  # 現在下多大 0～1 (view/night.gd 每幀算)
+static var snow := 0.0
+static var fog := 0.0
+static var grey := 0.0  # 天多陰
+static var last := -1.0
 static var spots := PackedVector2Array()  # 固定的落點 (每個輪流四個地方): 水不水只查一次
 static var turns := PackedFloat32Array()
 
 
-static func roll() -> void:  # 新的一局
-	var dice := RandomNumberGenerator.new()
-	dice.randomize()
-	rain_day = dice.randi_range(2, D.NIGHTS_TO_WIN) if dice.randf() < 0.5 else 0
+static func leave(clock: float) -> void:  # 出城: 天氣接著王城的
+	left = clock
+	last = -1.0
 
 
-# 晨霧散了才下, 太陽下山前停
-static func rain_at(map: String, day: int, night: bool, clock: float) -> float:
-	if night or day != rain_day or not map in RAINY:
-		return 0.0
-	return smoothstep(10.0, 16.0, D.DAY_LEN - clock) * smoothstep(24.0, 32.0, clock)
+# 這一局的現在是王城的哪一天幾點: 第 1 天接著出城那時候的天氣; 之後一天一天過 (回城的日期也是這樣算, logic/calendar.gd 的 returned)
+static func clock_of(day: int, night: bool, clock: float) -> float:
+	if day <= 1 and not night:
+		return left
+	return floorf(left) + day + (0.80 + 0.40 * (1.0 - clock / D.NIGHT_LEN) if night else 0.25 + 0.55 * (1.0 - clock / D.DAY_LEN))
+
+
+# 這時候該有的天氣: [雲, 雨, 雪, 霧]
+static func sky_at(map: String, day: int, night: bool, clock: float) -> Array:
+	if map not in WET:
+		return [0.0, 0.0, 0.0, 0.0]
+	var at := clock_of(day, night, clock)
+	while (day > 1 or night) and Calendar.season(at) != Calendar.worn(left):  # 野外的草木整局不換季: 打到下一季時天氣也留在這一季, 不會紅葉地上下雪
+		at -= Calendar.SEASON_DAYS
+	return Calendar.sky(at)
+
+
+# 每幀一次: 往該有的天氣慢慢靠過去 (剛出城直接是那個天氣)
+static func turn(s: Sim, now: float) -> void:
+	var want := sky_at(s.was.map if s.trip > 0.0 and s.beast.x < s.seam else s.map, s.day, s.night, s.clock)
+	var by := 9.0 if last < 0.0 else maxf(0.0, now - last) / TURN
+	last = now
+	rain = move_toward(rain, want[1], by)
+	snow = move_toward(snow, want[2], by)
+	fog = move_toward(fog, want[3], by)
+	grey = move_toward(grey, maxf(want[0] * 0.5, maxf(want[1], want[2] * 0.6)), by)
+
+
+# 雪花: 慢慢飄下來, 左右晃。calm: 少一半
+static func flakes(g: CanvasItem, now: float, views: Array[Rect2], calm: bool) -> void:
+	if snow <= 0.0:
+		return
+	seen.assign(views)
+	for t in tiles(views):
+		var area := Rect2(Vector2(t) * TILE, TILE)
+		for i in int(FLAKES * snow * (0.5 if calm else 1.0)):
+			var at := loop_in(Vector2(rnd(i, 81), rnd(i, 82)), Vector2(-10.0 - 12.0 * rnd(i, 83), 34.0 + 26.0 * rnd(i, 84)), now, area)
+			at.x += sin(now * (0.5 + 0.5 * rnd(i, 85)) + i * 1.7) * 12.0
+			dot(g, at, 4.0 if i % 5 == 0 else 2.0, Color(0.93, 0.95, 0.98, 0.9))
 
 
 # 雨絲 (splash = false) 或地上一格一格的小水花。落在水裡的都不畫: 水面不能動。calm: 設定「減少閃光」, 少一半、淡一半
@@ -114,6 +156,22 @@ static func shows(at: Vector2) -> bool:
 	return false
 
 
+# 換地圖的路上: 左邊是上一站的天氣, 右邊是新的一站的
+static func both(g: CanvasItem, sim: Sim, now: float, views: Array[Rect2], night: float, lit := -1.0) -> void:
+	if sim.was.is_empty():
+		draw(g, sim.map, now, views, night, lit)
+		return
+	var mid := sim.seam + 512.0
+	for old in [true, false]:
+		var part: Array[Rect2] = []
+		for v in views:
+			var r := v.intersection(Rect2(mid - 1e6 if old else mid, v.position.y, 1e6, v.size.y))
+			if r.has_area():
+				part.append(r)
+		if not part.is_empty():
+			draw(g, sim.was.map if old else sim.map, now, part, night, lit)
+
+
 # views: 每個畫面看得到的範圍 (世界座標; 2 人分割時兩個); night: 0 白天 ～ 1 深夜
 # lit < 0: 畫在世界裡 (全部); lit >= 0: 畫在夜色上面, 只畫會發光的火星和螢光, 亮度 × lit
 static func draw(g: CanvasItem, map: String, now: float, views: Array[Rect2], night: float, lit := -1.0) -> void:
@@ -129,8 +187,9 @@ static func draw(g: CanvasItem, map: String, now: float, views: Array[Rect2], ni
 				swamp(g, now, area, 1.0, night, lit)
 			"王國平原":
 				if lit < 0.0:
-					motes(g, now, area, 1.0, maxf(night, rain))  # 沒太陽就沒有
-				fireflies(g, now, area, 1.0, night, lit)
+					motes(g, now, area, 1.0, maxf(night, grey))  # 沒太陽就沒有
+				if Season.now != 3:  # 冬天沒有螢火蟲
+					fireflies(g, now, area, 1.0, night, lit)
 
 
 # 陽光裡慢慢往右上飄的小光點 (一格一格的小方塊, 外面一圈很淡的光), 忽明忽暗; 天黑就沒有
@@ -191,7 +250,7 @@ static func over_night(g: Node2D, dark: float) -> void:
 		return
 	var c: Control = g.sparks
 	c.draw_set_transform_matrix(g.get_viewport().get_canvas_transform())
-	draw(c, g.sim.map, Time.get_ticks_msec() / 1000.0, views_of([g.camera], g.get_viewport_rect().size), dark, dark)
+	both(c, g.sim, Time.get_ticks_msec() / 1000.0, views_of([g.camera], g.get_viewport_rect().size), dark, dark)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

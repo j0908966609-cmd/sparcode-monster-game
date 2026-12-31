@@ -10,6 +10,8 @@ const Menu := preload("res://view/menu.gd")
 const UI := preload("res://view/ui.gd")
 const Codex := preload("res://view/codex.gd")
 const Hud := preload("res://view/hud.gd")
+const RouteMap := preload("res://view/routemap.gd")
+const Route := preload("res://logic/route.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Units := preload("res://view/units.gd")
 
@@ -257,6 +259,13 @@ static func run(check: Callable) -> void:
 
 	# 結算畫面的傷害: 一萬以下寫整數, 以上寫幾萬
 	check.call(Menu.short_num(0.4) == "0" and Menu.short_num(9999.4) == "9999" and Menu.short_num(12345.0) == "1.2萬", "結算: 傷害的寫法 %s %s" % [Menu.short_num(9999.4), Menu.short_num(12345.0)])
+
+	# 升級小框的標籤: 新武器、升級、快能進化 三種分得開
+	s = fresh()
+	s.weapons = {"飛刀": D.WEAPON_MAX_LV - 1, "旋斧": 1}
+	s.passives = {D.EVOLVE_WITH["飛刀"]: 1}
+	var tags := ["飛刀", "旋斧", "落雷", D.SNACKS.keys()[0]].map(func(id: String) -> String: return Hud.offer_tag(s, id)[1])
+	check.call(tags == ["evolve", "up", "new", ""], "升級小框: 快能進化、升級、新武器、補給各是哪一種標籤 (%s)" % [tags])
 
 	# 暫停頁: 每把武器還差什麼才能進化
 	s = fresh()

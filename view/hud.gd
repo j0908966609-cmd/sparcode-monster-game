@@ -316,9 +316,11 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 		c.draw_rect(top.grow(-3.0), Color(UI.DUSK, 0.10 + 0.12 * blink))
 	Skies.strip(c, Rect2(top.position + Vector2(6, 6), Vector2(212, 36)), sim)
 	var rest := sim.resting()  # D-038 休整: 時鐘停著, 改顯示休整倒數
-	var title := "第 %d 晚" % sim.day if sim.night else "備戰" if rest == "dusk" else "整頓" if rest == "dawn" else "第 %d 天" % sim.day
+	var over := sim.state == "won"  # 過關後的幾秒 (D-091 提議中): 不倒數
+	var title := "天亮了" if over else "第 %d 晚" % sim.day if sim.night else "備戰" if rest == "dusk" else "整頓" if rest == "dawn" else "第 %d 天" % sim.day
 	UI.outlined(c, top.position + Vector2(14, 31), title, UI.TEXT, color)
-	UI.outlined(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
+	if not over:
+		UI.outlined(c, top.position + Vector2(0, 35), str(ceili(sim.rest if rest != "" else sim.clock)), UI.HEAD, color, HORIZONTAL_ALIGNMENT_RIGHT, top.size.x - 14)
 	# 一格一天: 過完的整格亮, 現在這格白天的部分填到現在、天黑後接著填夜晚的顏色
 	var days := maxi(D.NIGHTS_TO_WIN, sim.day)  # 無盡模式 (提議中) 過了第 5 天, 一天多一格
 	var whole := D.DAY_LEN + D.NIGHT_LEN
@@ -337,6 +339,9 @@ static func phase(c: Control, sim: Sim, now: float) -> float:
 		if i + 1 >= sim.day and sim.state != "won":
 			c.draw_rect(Rect2(r.position + Vector2(split, 0), Vector2(1, r.size.y)), Color(UI.NIGHT, 0.7))
 		UI.frame(c, r, Color(0, 0, 0, 0.6))
+	if sim.boss_run and not sim.boss_killed and sim.day <= D.NIGHTS_TO_WIN:  # 頭目在第幾晚來: 那一格的尾巴放長角的骷髏, 當天變紅眼
+		var skull := UI.skull(sim.day == D.NIGHTS_TO_WIN)
+		c.draw_texture(skull, Vector2(roundf((top.position.x + 10 + D.NIGHTS_TO_WIN * (w + 4.0) - 4.0) / 2.0) * 2.0 - 16.0, top.position.y + 38.0))
 	return top.end.y + 6
 
 
@@ -366,6 +371,10 @@ static func messages(c: Control, sim: Sim, boss: Sim.Enemy, blink: float, y: flo
 	if sim.state != "play":
 		return
 	var room := c.size.x - (580.0 if sim.party() == 1 else 644.0)  # 左邊是自己的面板, 右邊是隊友的
+	if sim.trip > 0.0:  # D-090 提議中: 騎巨獸去下一站
+		if not sim.hurry:
+			shout(c, y, room, "前往下一站（按任意鍵走快一點）", UI.HEAD, UI.DAY)
+		return
 	var rest := sim.resting()
 	if rest == "dusk":  # D-038 入夜前的備戰
 		y += 30
@@ -622,5 +631,48 @@ static func tip(g: Game, bottom: float) -> void:
 const PICK_KEYS := [["Z", "X", "C", "V"], [",", ".", "/", "右Shift"]]  # 1P、2P 用鍵盤時 (game.gd 的 MATE_PICK_KEYS)
 const PAD_PICKS := ["A", "B", "X", "Y"]  # 用手把時 (logic/pad.gd)
 const SOLO_KEYS := ["1", "2", "3", "R"]  # 單人用鍵盤 (game.gd 的 SOLO_PICK_KEYS, Z X C V 也可以)
+
+
+# 畫面上離 box 原位最近、不碰到 taken 任何一塊的位置 (每 20 像素試一格); 找不到就留在原位
+static func free_spot(box: Rect2, taken: Array[Rect2], screen: Vector2) -> Vector2:
+	var best := box.position
+	var best_d := INF
+	for x in range(4, int(screen.x - box.size.x - 3.0), 20):
+		for y in range(12, int(screen.y - box.size.y - 3.0), 20):
+			var spot := Rect2(Vector2(x, y), box.size)
+			var d := spot.position.distance_squared_to(box.position)
+			if d < best_d and not taken.any(func(o: Rect2) -> bool: return spot.intersects(o)):
+				best = spot.position
+				best_d = d
+	return best
+
+
+# 升級小框右邊的標籤 [字, 哪一種]: 新拿到的、已經有的升一級、選了就 (快) 能進化
+const TAG_COLORS := {"new": Color("ffd45e"), "up": Color("6ab8ff"), "evolve": Color("d08cff")}
+
+
+static func offer_tag(sim: Sim, id: String) -> Array:
+	if D.SNACKS.has(id):
+		return ["", ""]
+	if Cards.pair_note(sim, id)[1]:
+		return ["★快能進化", "evolve"]
+	var weapon: bool = D.WEAPONS.has(id)
+	var lv: int = sim.weapons.get(id, 0) if weapon else sim.passives.get(id, 0)
+	return ["新武器" if weapon else "新被動", "new"] if lv == 0 else ["▲Lv%d" % (lv + 1), "up"]
+
+
+static func chip_width(s: String) -> float:
+	return UI.font().get_string_size(TranslationServer.translate(s), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.SMALL).x + 12.0 if s != "" else 0.0
+
+
+# 標籤: 新的和快能進化是實心底、深色字; 升級是空心框
+static func chip(c: Control, corner: Vector2, s: String, kind: String) -> void:  # corner: 右上角
+	if s == "":
+		return
+	var color: Color = TAG_COLORS[kind]
+	var r := Rect2(corner - Vector2(chip_width(s), 0), Vector2(chip_width(s), 22))
+	c.draw_rect(r, UI.WELL if kind == "up" else color)
+	UI.frame(c, r, color, 2.0)
+	UI.label(c, r.position + Vector2(6, 17), s, UI.SMALL, color if kind == "up" else UI.WELL)
 
 

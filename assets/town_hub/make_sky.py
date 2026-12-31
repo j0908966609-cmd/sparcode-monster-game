@@ -1,4 +1,5 @@
 # 王城的天空: 把 hub_backdrop 的夕陽天空切掉 (hub_land.png), 照同一片雲的形狀另外上色成早晨、白天、晚上 (hub_sky_*.png)。
+# 太陽、月亮不畫在天空上: 另外各一張小圖, 照時間沿著弧線走。
 # 用法 (在專案資料夾, 要 Pillow、numpy、scipy): python assets/town_hub/make_sky.py
 import os
 import numpy as np
@@ -38,17 +39,44 @@ for name, top, low, cloud, shade in (('dawn', '5d6690', 'e3b394', 'f3cfae', '787
     k = puff[..., None]
     out = np.where(k > 0, base * (1 - k) + hx(cloud) * k, base * (1 + k * .8) + hx(shade) * -k * .8)
     pic = Image.fromarray((out.clip(0, 1) * 255).astype(np.uint8)).quantize(28, dither=0).convert('RGB')
-    if name == 'night':  # 星星和月亮 (不閃)
+    if name == 'night':  # 星星 (不閃)
         a = np.asarray(pic).copy()
         for _ in range(95):
             x, y = int(rnd.integers(0, 640)), int(125 * rnd.random() ** 1.4)
             if puff[y, x] < .22:
                 a[y, x] = (hx(('5c678f', '8b97b8', 'd5dcea')[rnd.choice(3, p=[.5, .35, .15])]) * 255).astype(int)
-        mx, my = 372, 46
-        far = np.hypot(xx - mx, yy - my)[:TALL]
-        a[far < 11.4] = (hx('d9dcd2') * 255).astype(int)
-        a[(far < 11.4) & (np.hypot(xx - mx + 4, yy - my + 3)[:TALL] > 11.5)] = (hx('a9b0b8') * 255).astype(int)
-        for cx, cy, cr in ((-4, -3, 2.4), (3, 2, 3.1), (-2, 5, 1.6), (5, -5, 1.5)):
-            a[np.hypot(xx - mx - cx, yy - my - cy)[:TALL] < cr] = (hx('b9bfc2') * 255).astype(int)
         pic = Image.fromarray(a)
     pic.save(HERE + 'hub_sky_%s.png' % name)
+
+# 傍晚: 原圖把太陽塗掉 (拿右邊同樣高的天空補, 一排一排調成一樣的顏色), 太陽自己會走 (view/town.gd 的 paint_sky)
+dusk = src[:TALL].copy()
+side = np.roll(dusk, -72, 1)
+for y in range(TALL):
+    near = (halo[y] > SUN_R + 2) & (halo[y] < SUN_R + 14)
+    far = np.roll(near, 72)
+    if near.any():
+        side[y] += dusk[y][near & sky[y]].mean(0) - dusk[y][far & sky[y]].mean(0) if (near & sky[y]).any() and (far & sky[y]).any() else 0
+hide = np.clip((SUN_R + 5 - halo) / 4, 0, 1)[..., None]
+dusk = (dusk * (1 - hide) + side * hide).clip(0, 1)
+Image.fromarray((dusk * 255).astype(np.uint8)).save(HERE + 'hub_sky_dusk.png')
+
+# 雲有多厚 (太陽、月亮走到雲後面會被遮住), 分四階
+thick = (np.clip((puff - .2) / .6, 0, 1) * 3).round() / 3 * .9
+Image.fromarray((thick * 255).astype(np.uint8)).save(HERE + 'hub_clouds.png')
+
+# 太陽、月亮各一張小圖, 中心在圖的正中間
+def ball(n, rad, bands):  # bands: [離左上受光處多遠以內, 顏色]
+    y, x = np.mgrid[:n, :n] - (n - 1) / 2
+    out = np.zeros((n, n, 4))
+    for reach, color in reversed(bands):
+        out[np.hypot(x, y - .15 * rad) < reach * rad] = [*hx(color), 1]
+    out[np.hypot(x, y) > rad] = 0
+    return out, x, y
+sun, _, _ = ball(52, 25, [(.5, 'fff4c4'), (.8, 'ffe59a'), (1.0, 'ffd272'), (1.2, 'f7bc58')])
+Image.fromarray((sun * 255).astype(np.uint8)).save(HERE + 'hub_sun.png')
+# 月亮: 沙子軒 #433 的五個月相 (八倍大, 縮回 1/8 就是原本的格子), 壓暗一點配夜空
+discs = np.asarray(Image.open(HERE + '../../art_drafts/split_2026-12-27/source/hub_moon_disc.png').convert('RGB').resize((320, 64), 0)).astype(float)
+solid = np.minimum(discs[..., 0], discs[..., 2]) - discs[..., 1] < 90
+discs = np.dstack([discs * (.86, .88, .94), solid * 255]).astype(np.uint8)
+for i in range(5):
+    Image.fromarray(discs[8:56, 64 * i + 8:64 * i + 56]).save(HERE + f'hub_moon_{i}.png')

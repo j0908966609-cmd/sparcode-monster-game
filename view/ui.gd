@@ -197,6 +197,38 @@ static func bar(c: CanvasItem, r: Rect2, ratio: float, color: Color) -> void:
 			c.draw_rect(Rect2(well.position + Vector2(0, well.size.y - p), Vector2(w, p)), color.darkened(0.3))
 
 
+# 用字排出來的小圖 (放大 2 倍, 和別的像素一樣大)。rows: 一行一排, 每個字查 inks 是什麼顏色, 查不到就是空的
+static func stamp(rows: Array, inks: Dictionary) -> ImageTexture:
+	var img := Image.create(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		for x in rows[y].length():
+			img.set_pixel(x, y, inks.get(rows[y][x], Color.TRANSPARENT))
+	img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
+
+
+const SKULL := [  # 頭目: 長角的骷髏
+	"h.........h",
+	"hh.......hh",
+	"ohh.ooo.hho",
+	".ohobbbohho",
+	"..obbbbbo..",
+	"..obrbrbo..",
+	"..obrbrbo..",
+	"...obbbo...",
+	"...obobo...",
+	"....ooo....",
+]
+static var marks := {}
+
+
+static func skull(hot := false) -> Texture2D:  # hot: 今晚就來
+	var key := "hot" if hot else "skull"
+	if not marks.has(key):
+		marks[key] = stamp(SKULL, {"o": PixelBox.OUT, "h": Color("c98a4a"), "b": Color("ffd9c4") if hot else Color("d8cfc0"), "r": Color("ff3b30") if hot else Color("5a2028")})
+	return marks[key]
+
+
 # 介面小圖 (assets/ui, 16×16 放大 2 倍 = 32), 中心放在 at
 static func glyph(c: CanvasItem, art: Texture2D, at: Vector2, color := Color.WHITE) -> void:
 	c.draw_texture(art, (at - art.get_size() / 2.0).round(), color)

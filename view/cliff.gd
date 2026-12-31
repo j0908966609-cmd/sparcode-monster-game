@@ -1,13 +1,14 @@
 extends RefCounted
 # 2.5D: 石頭地兩側的岩壁, 走在路上像在山谷裡。形狀是小方塊堆的 (assets/voxel/make_cliff.py), 4 座輪流用。
 # 顏色是一張圖, 記進 Draw.tall 和人、怪、樹照腳底排前後 (人走到後面會挖半透明的圈); 立體的形狀另外放進 view/stage.gd 的 3D 世界, 負責影子、明暗、夜裡的燈光和水裡的倒影。
-# 位置只看路、河、zone() 和當時的晶簇, 決定一次就記著, 不會走一走冒出來或不見。只管畫面, 沒有碰撞
+# 位置只看路、河、zone() 和當時的晶簇, 決定一次就記著, 不會走一走冒出來或不見。腳底佔的方框記進 Draw.walls, 英雄撞到會被擋住 (logic/collide.gd)
 
 const Game := preload("res://game.gd")
 const Draw := preload("res://view/draw.gd")
 const Stage := preload("res://view/stage.gd")
 const Sprites := preload("res://view/sprites.gd")
 const Ground := preload("res://view/ground.gd")
+const Season := preload("res://view/season.gd")
 const Units := preload("res://view/units.gd")
 const Items := preload("res://view/items.gd")
 const Enemies := preload("res://logic/enemies.gd")
@@ -80,6 +81,7 @@ static var home := 0  # 上面那些放在哪一個 stage 裡
 static var alpha: Image  # 哪幾格有岩壁
 static var grass := Color.WHITE  # 上面的草現在染成什麼顏色
 static var known := {}  # Vector2i(第幾段, 上下) -> [決定時的 zone, 位置 (INF = 沒有), 哪一座]
+static var books := {}  # known_for -> known
 static var known_for := []  # 記的時候是哪一局、哪張地圖、路在哪
 static var shown: Array = []  # 現在 3D 世界裡放著哪幾座
 
@@ -113,15 +115,19 @@ static func shape(n: int) -> ArrayMesh:
 
 
 # 草跟著地圖的顏色 (荒原是枯的), 石頭不染
+static var worn := Season.SUMMER  # 岩壁上的草是哪一季
+
+
 static func dye(tint: Color) -> void:
 	grass = tint
+	worn = Season.now
 	var img := ART.get_image()
-	if tint != Color.WHITE:
+	if tint != Color.WHITE or worn != Season.SUMMER:
 		for x in img.get_width():
 			for y in img.get_height():
 				var c := img.get_pixel(x, y)
 				if c.g > c.r and c.g > c.b * 1.5:
-					img.set_pixel(x, y, c * tint)
+					img.set_pixel(x, y, (c if worn == Season.SUMMER else Season.grass(c)) * tint)
 	Sprites.textures["cliff"] = Sprites.crisp(ImageTexture.create_from_image(img))
 
 
@@ -152,7 +158,8 @@ static func at(g: Game, cx: int, side: int, road: float) -> Array:
 		return old
 	var out := [z, Vector2.INF, 0]
 	# 越深的石頭地越多: 剛進石頭地偶爾一座, 山谷裡幾乎連在一起
-	if z < Draw.ROCKY and h % 100 < 10.0 + clampf((-0.27 - z) * 400.0, 0.0, 85.0):
+	# 每三段空一段: 岩壁擋人 (D-089 提議中), 要留路走到後面去
+	if posmod(cx + maxi(side, 0), 3) != 0 and z < Draw.ROCKY and h % 100 < 10.0 + clampf((-0.27 - z) * 400.0, 0.0, 85.0):
 		for i in 24:  # 有晶簇、水擋著就換地方試: 往左右挪、往外退, 再換別種形狀
 			var n := posmod(cx + side + i / 8, HALF.size())  # 輪流: 旁邊那座不會長得一樣
 			if side > 0 and n == 2:  # 下面那排擋在人的前面: 不用最高最窄的
@@ -169,6 +176,14 @@ static func at(g: Game, cx: int, side: int, road: float) -> Array:
 # 岩壁在畫面上佔的方框
 static func box(p: Vector2, n: int) -> Rect2:
 	return Rect2(p.x - HALF[n], p.y - DEEP[n] - HIGH[n], HALF[n] * 2.0, DEEP[n] + HIGH[n])
+
+
+# 換地圖的路上: 岩壁不放在正在彎的那一段
+static func stays(s: Draw.Sim, old: bool, c: Array) -> bool:
+	if s.was.is_empty():
+		return true
+	var r := box(c[1], c[2])
+	return r.end.x < s.bend.x if old else r.position.x > s.bend.y
 
 
 static func fits(g: Game, p: Vector2, n: int, road: float) -> bool:
@@ -192,20 +207,33 @@ static func fits(g: Game, p: Vector2, n: int, road: float) -> bool:
 	return true
 
 
+# 換成這一局、這張地圖、這條路記的那一本 (換地圖的路上兩本輪流用)
+static func open(g: Game, road: float) -> void:
+	var now := [g.sim.get_instance_id(), g.sim.map, g.sim.node, road]
+	if known_for == now:
+		return
+	books[known_for] = known
+	if books.size() > 4 and not books.has(now):
+		books.clear()
+	known_for = now
+	known = books.get(now, {})
+
+
 # 在其他裝飾之前先佔位置 (Draw.decor 開頭叫)。範圍比畫面大很多: 森林一片很寬, 遠的岩壁晚一步才佔, 看得到的樹會跟著換位置
 static func place(g: Game, view: Rect2) -> void:
 	if Stage.live == null:
 		return
 	var road := g.sim.beast.y + 75.0
-	var now := [g.sim.get_instance_id(), g.sim.map, road]
-	if known_for != now:
-		known_for = now
-		known.clear()
+	open(g, road)
 	for cx in range(floori((view.position.x - 1700.0) / GAP), ceili(minf(view.end.x + 1700.0, g.sim.hero.x + AHEAD) / GAP)):
 		for side in [-1, 1]:
 			var c := at(g, cx, side, road)
 			if c[1] != Vector2.INF:
+				if not stays(g.sim, g.sim.map == g.sim.was.get("map") and g.sim.node == g.sim.was.get("node"), c):
+					continue
 				Draw.take(box(c[1], c[2]).grow(-10.0))
+				var wide := HALF[c[2]] * 0.94
+				Draw.walls["岩壁%d,%d" % [cx, side]] = Rect2(c[1].x - wide, c[1].y - DEEP[c[2]] * 0.92, wide * 2.0, DEEP[c[2]] * 0.92)
 
 
 # 看得到的岩壁: 圖記進 Draw.tall, 形狀放進 3D 世界 (Draw.world 在板子都放好之後叫)
@@ -213,19 +241,25 @@ static func show(g: Game) -> void:
 	var stage: Stage = Stage.live
 	if home != stage.get_instance_id():
 		setup(stage)
-	var road := g.sim.beast.y + 75.0
 	var list := []
 	for eye: Stage.Eye in stage.eyes:
 		var near := eye.box.grow(260.0)  # 畫面外的影子也會伸進來
 		if not eye.box.has_area():
 			continue
-		for cx in range(floori(near.position.x / GAP), ceili(near.end.x / GAP)):
-			for side in [-1, 1]:
-				var c: Array = known.get(Vector2i(cx, side), [])
-				if not c.is_empty() and c[1] != Vector2.INF and not list.has(c) and box(c[1], c[2]).intersects(near):
-					list.append(c)
-	if grass != Ground.plants(g.sim.map):
+		for part: Array in Draw.sides(g.sim, near):
+			var keep := Draw.enter(g.sim, part[0])
+			open(g, g.sim.beast.y + 75.0)
+			Draw.leave(g.sim, keep)
+			for cx in range(floori(near.position.x / GAP), ceili(near.end.x / GAP)):
+				for side in [-1, 1]:
+					var c: Array = known.get(Vector2i(cx, side), [])
+					if not c.is_empty() and c[1] != Vector2.INF and not list.has(c) and box(c[1], c[2]).intersects(near) and stays(g.sim, part[0], c):
+						list.append(c)
+	var keep := Draw.enter(g.sim, not g.sim.was.is_empty() and g.camera.position.x < g.sim.seam + Ground.BLEND / 2.0)
+	Ground.use(g.sim)
+	if grass != Ground.plants(g.sim.map) or worn != Season.now:
 		dye(Ground.plants(g.sim.map))
+	Draw.leave(g.sim, keep)
 	for c: Array in list:
 		var p: Vector2 = c[1]
 		var img := {"sheet": "cliff", "frame": CELL, "frames": HALF.size(), "f": c[2], "scale": 2}

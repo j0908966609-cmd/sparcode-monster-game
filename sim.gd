@@ -10,6 +10,7 @@ const Trig := preload("res://logic/trig.gd")
 const Enemies := preload("res://logic/enemies.gd")
 const Weapons := preload("res://logic/weapons.gd")
 const Gather := preload("res://logic/gather.gd")
+const Collide := preload("res://logic/collide.gd")
 const Terrain := preload("res://logic/terrain.gd")
 const Levelup := preload("res://logic/levelup.gd")
 const Towers := preload("res://logic/towers.gd")
@@ -22,6 +23,7 @@ const Bet := preload("res://logic/bet.gd")
 const Early := preload("res://logic/early.gd")
 const Parts := preload("res://logic/parts.gd")
 const Route := preload("res://logic/route.gd")
+const Trip := preload("res://logic/trip.gd")
 
 class Enemy:
 	var kind: String
@@ -69,6 +71,8 @@ class Bolt:  # 吐酸者的酸液
 var rng := RandomNumberGenerator.new()
 
 var state := "play"  # play / won / lost
+var outro := 0.0  # 過關後還剩幾秒進結算 (D-091 提議中): 黑潮退去, 可以走動, 不打怪、不採集
+var bodies: Array[Rect2] = []  # 倒下的頭目腳底佔的方框: 會擋路 (D-091 提議中)
 var night := false
 var day := 1
 var clock := 0.0
@@ -87,6 +91,7 @@ var alert := ""  # 事件提示 (給畫面顯示)
 var alert_t := 0.0  # 提示還要顯示幾秒
 var squad: Array[Enemy] = []  # 最近一次衝鋒隊的那幾隻 (只給畫面指方向; 平常每波也有衝鋒者, 不能只看種類)
 
+var sight := Vector2.ZERO  # 螢幕比 16:10 寬或高時, 鏡頭往左右、上下看得到多遠: 怪也不生在這裡面 (D-078 提議中; game.gd 設定)
 var beast := Vector2.ZERO
 var beast_hp := 0.0
 var beast_max := 0.0
@@ -169,6 +174,7 @@ var towers: Array[Tower] = []
 var bolts: Array[Bolt] = []
 var crystals: Array[Dictionary] = []  # {pos, hp, kind}; kind: 沒有 = 養分晶簇, "樹"、"石" (D-025 提議中)
 # 凱昀 12/15 (提議中): 森林的樹也都能砍, 砍完留樹樁。樹的位置照畫面怎麼排 (view/draw.gd 畫的時候填進 woods), 模擬只看這份
+var walls := {}  # 名字 -> 腳底佔的方框: 畫面上擋路的岩壁、廢墟、大石頭 (view/draw.gd 填, 沒有畫面時是空的; D-072 提議中)
 var woods := {}  # Vector2i(位置) -> 位置: 畫面上有的森林樹 (沒有畫面時是空的)
 var cut := {}  # Vector2i(位置) -> 剩的血; <= 0 是樹樁
 var grown := 0  # 這局長過幾個晶簇 (決定哪幾個旁邊有樹、石頭)
@@ -176,6 +182,13 @@ var wood := 0  # 這局採到的木頭、石頭, 結束時帶回王城 (D-025 �
 var stone := 0
 var map: String = D.MAP  # 這局的地圖 (遊戲出城時照城門選的; reset 回預設)
 var mud: Array[Vector2] = []  # 黑潮沼澤的泥沼中心, 照 x 排好
+var trip := 0.0  # 正在去下一站 (D-090 提議中, logic/trip.gd): 走了幾秒; 0 = 沒有
+var pace := 0.0  # 路上走多快
+var hurry := false  # 按了鍵: 走更快
+var was := {}  # 上一站 {map, node, y}: seam 以左還是上一站的地
+var seam := 0.0
+var bend := Vector2.ZERO  # 路從哪裡彎到哪裡
+var road_to := 0.0  # 新的一站巨獸走的高度
 var mud_x := 0.0  # 泥沼長到哪裡了
 var vents: Array[Vector2] = []  # 灰燼荒原的火裂縫中心, 照 x 排好
 var vent_x := 0.0
@@ -297,6 +310,10 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	route = []
 	node = 0
 	fork = []
+	was = {}
+	trip = 0.0
+	pace = 0.0
+	Terrain.dry = Vector2.INF
 	map = map_name  # 開局那一段的晶簇、樹、石頭要照這張地圖長 (平原的湖不能擋到別張地圖的)
 	mud.clear()
 	mud_x = beast.x - 1600.0
@@ -306,6 +323,9 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 	zones = []
 	pickups = []
 	woods = {}
+	walls = {}
+	bodies = []
+	outro = 0.0
 	cut = {}
 	fill_cd = 0.0
 	events_done = []
@@ -327,7 +347,7 @@ func reset(seed_value := 0, upgrades := {}, boss := false, threat_level := 0, lo
 
 
 func paused() -> bool:
-	return state != "play" or choosing() or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()
+	return (state != "play" and outro <= 0.0) or choosing() or not loot.is_empty() or not shelf.is_empty() or not fork.is_empty()
 
 
 # 有人還沒選升級: 大家一起停下來等 (D-073 提議中, 原本多人不暫停)
@@ -339,6 +359,14 @@ func step(delta: float, move: Vector2) -> void:
 	own_picks()
 	if paused():
 		return
+	if trip > 0.0:
+		Trip.run(self, delta)
+		return
+	if state != "play":
+		walk_out(delta, move)
+		return
+	if not was.is_empty() and beast.x > bend.y + 3500.0:  # 上一站的地已經在後面很遠
+		was = {}
 	tick_clock(delta)
 	ride = D.BEAST_PACE * delta if not night and rest <= 0.0 else 0.0  # 休整時戰車停著
 	if ride > 0.0:
@@ -389,6 +417,7 @@ func step(delta: float, move: Vector2) -> void:
 		swap(p)
 	Towers.run(self, delta)
 	Weapons.tick_zones(self, delta)
+	Collide.free_loot(self)
 	Pickups.run(self, delta)
 	Npc.run(self, delta)
 	Bet.run(self, delta)
@@ -439,7 +468,7 @@ func tick_clock(delta: float) -> void:
 
 # 現在是哪一種休整: "dusk" 入夜前的備戰、"dawn" 天亮後的整頓、"" 沒有
 func resting() -> String:
-	if rest <= 0.0 or night:
+	if rest <= 0.0 or night or trip > 0.0:
 		return ""
 	return "dusk" if clock <= 0.0 else "dawn"
 
@@ -472,6 +501,17 @@ func dawn() -> void:
 		if not endless:
 			Towers.calm(self)
 			state = "won"
+			night = false
+			late = false
+			clock = D.DAY_LEN
+			outro = D.OUTRO
+			for e in enemies:  # 黑潮退去, 剩下的怪化成灰 (不算擊殺)
+				deaths.append([e.pos, e.kind, false, Vector2.ZERO])
+			enemies = []
+			bolts = []
+			zones = []
+			picks = []  # 沒選的升級不擋住這幾秒
+			squad = []
 			return
 		late = false
 	Towers.calm(self)
@@ -489,6 +529,26 @@ func dawn() -> void:
 	Parts.offer(self)
 	Bet.pay(self)
 	fork = Route.choices(route, node)  # 只有一條路 (例如接下來是頭目) 也停下來給玩家看走到哪了
+
+
+# 過關後的幾秒: 戰車在晨光裡繼續走, 大家可以走動
+func walk_out(delta: float, move: Vector2) -> void:
+	outro = maxf(0.0, outro - delta)
+	ride = D.BEAST_PACE * delta
+	beast.x += ride
+	Gather.grow_ahead(self)
+	Terrain.grow(self)
+	for p in party():
+		swap(p)
+		Hero.move(self, delta, move if p == 0 else mate_moves[p - 1])
+		swap(p)
+	hero_hit = maxf(0.0, hero_hit - delta)
+	quake = maxf(0.0, quake - 30.0 * delta)
+
+
+# 擋住英雄的方框: 岩壁、廢墟和倒下的頭目
+func solids() -> Array:
+	return walls.values() + bodies
 
 
 # 跑在最前面的那位玩家的 x (倒下的不算; 都倒下就用巨獸的)
@@ -549,27 +609,20 @@ func here() -> Dictionary:
 	return {} if route.is_empty() else D.ROUTE_KINDS.get(route[node].kind, {})
 
 
-# 選路: 去 fork 裡的第 i 個節點。到了新的地方: 泥沼、火裂縫、樹、石頭、晶簇、還沒救的人都留在上一站, 前面照這一站重新長
+# 選路: 去 fork 裡的第 i 個節點 (logic/trip.gd: 騎巨獸過去, 前面照新的一站長)
 func go(i: int) -> void:
 	if i < 0 or i >= fork.size():
 		return
-	node = fork[i]
-	trail.append(node)
-	fork = []
-	map = route[node].map
-	mud.clear()  # 從戰車後面一路長到前面, 和開局一樣
-	mud_x = beast.x - 1600.0
-	vents.clear()
-	vent_x = beast.x - 1600.0
-	vent_clock = 0.0  # 從頭算一輪: 新的火裂縫不會一出現就在噴
-	woods.clear()
-	cut.clear()
-	crystals.clear()
-	Gather.spawn_crystals(self, beast.x - 700.0, maxf(beast.x + 1400.0, lead_x() + Gather.GROW_PAST))  # 一次長滿看得到的範圍, 不留空白
-	for x in sites.duplicate():
-		if x.state != "follow":
-			Npc.leave(self, x)
-	site_next = beast.x + D.SITE_FIRST
+	trail.append(fork[i])  # 營地紙地圖上走過的路 (view/camp_scene.gd)
+	Trip.start(self, i)
+
+
+# 路在 x 這裡的高低 (相對巨獸平常走的那條線): 換地圖時往上或往下彎過去 (logic/trip.gd)
+func lane(x: float) -> float:
+	if was.is_empty():
+		return beast.y
+	var k := clampf((x - bend.x) / (bend.y - bend.x), 0.0, 1.0)
+	return lerpf(was.y, road_to, k * k * (3.0 - 2.0 * k))
 
 
 func gather_at(spots: Array[Vector2]) -> void:  # 選路前扎營 (view/camp.gd): 大家走到營火旁邊坐下; 倒下的人不動

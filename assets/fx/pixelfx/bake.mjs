@@ -1,5 +1,6 @@
 // 用 pixelfx (https://github.com/patch-gg/pixelfx, 提交 5294518, MIT) 的畫法元件烤出特效的小零件。
 // 重做: git clone 那個提交, 然後 node assets/fx/pixelfx/bake.mjs <pixelfx 資料夾>
+// 烤完一定要再跑一次 coarsen.py: 遊戲裡的零件一律一點 = 2 (和角色、地面一樣粗)
 // 產出 atlas.png (小零件)、ultimate.png (最終形態的大招)、ground.png (地上的裂縫、焦痕、冰霜、水漬)、coarse.png (一點 = 2 的: 翅膀、手、水柱、魔法陣、集氣的光球) 和 view/fx_atlas.gd (每種零件在圖的哪裡)。同樣的程式每次烤出來都一樣。
 // 下面的長度都是「美術單位」(遊戲裡 2), 但一個單位用 2×2 個點畫 (K), 所以遊戲裡一點 = 1, 顆粒是角色的一半。
 // 每種零件: 直的是不同長相 (高矮胖瘦), 橫的是動畫。遊戲裡每次隨機挑、隨機擺 (view/fx_art.gd), 所以不會每個方位都一樣。
