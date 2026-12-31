@@ -626,7 +626,7 @@ func sure(tag: String) -> bool:
 
 # 放一個零件在地圖上 (打中的火花、煙、冰屑)
 func spill(id: String, at: Vector2, size := -1, tint := Color.WHITE, vel := Vector2.ZERO, delay := 0.0) -> void:
-	if not Sprites.on:
+	if not Sprites.on or id == "puff" and loose.size() > Art.MAX_LOOSE / 3:  # 東西多的時候不再加煙
 		return
 	if loose.size() >= Art.MAX_LOOSE:
 		loose.pop_front()
@@ -884,12 +884,12 @@ func frost_run(s: Shot) -> void:
 	var dir := s.from.direction_to(s.to)
 	if dir == Vector2.ZERO:
 		dir = Vector2.RIGHT
-	var n := 9 if s.big else 5
+	var n := 6 if s.big else 4
 	var all: Array = []
 	for i in n:
-		var far := 6.0 + i * (13.0 if s.big else 12.0)
+		var far := 6.0 + i * (15.0 if s.big else 13.0)
 		var wide := (3.0 + i * 2.6) * (1.3 if s.big else 1.0)
-		for k in (1 if i == 0 else 2 if s.big or i % 2 else 1):
+		for k in (2 if s.big and i % 2 else 1):
 			var side := randf_range(-1.0, 1.0) if k == 0 else -signf(all[-1][0].dot(dir.orthogonal())) * randf_range(0.4, 1.0)
 			all.append([dir * far + dir.orthogonal() * side * wide, i])
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)  # 前面的蓋住後面的
@@ -956,7 +956,7 @@ func land(s: Shot) -> void:
 
 # 全部的特效都用下面這幾個畫: 對齊 PX 的格子, 沒有平滑的圓和斜線。
 # 半透明的顏色疊兩次會變深, 所以每一格只畫一次。圓、環、弧先算好每一列從哪格到哪格, 做成網格存起來重複用
-const PX := 1.0  # 一格多大: 比角色和地面 (2) 細一倍, 特效才看得到細節 (沙子軒 12/27)
+const PX := 2.0  # 一格多大: 和角色、地面一樣粗, 特效才像同一個遊戲 (兩位成員試玩 12/28)
 const ART := 2.0  # 毒池那幾張圖一格多大
 static var shapes := {}  # 圓 Vector2i(寬, 高)、環 Vector3i(寬, 高, 粗)、弧 Vector4i(寬, 高和粗, 從第幾步, 幾步) -> 網格
 const SHAPES_MAX := 2500
@@ -976,8 +976,8 @@ static func edge_at(n: int, m: int, j: int) -> int:
 static func rows_mesh(rows: PackedInt32Array) -> ArrayMesh:  # 三個一組: 第幾列、從哪格、到哪格 (不含)
 	var at := PackedVector2Array()
 	for i in range(0, rows.size(), 3):
-		var a := Vector2(rows[i + 1], rows[i]) * PX
-		var b := Vector2(rows[i + 2], rows[i] + 1) * PX
+		var a := Vector2(rows[i + 1], rows[i])  # 一格 = 1, 放大交給 place()
+		var b := Vector2(rows[i + 2], rows[i] + 1)
 		at.append_array([a, Vector2(b.x, a.y), b, a, b, Vector2(a.x, b.y)])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -998,7 +998,7 @@ static func keep(key: Variant, rows: PackedInt32Array) -> ArrayMesh:
 
 static func cells(r: float, px := PX) -> int:  # 半徑 r 的圓直徑幾格 (大的兩格兩格變, 不用存那麼多)
 	var n := maxi(1, roundi(2.0 * r / px))
-	return n if n < 24 else n / 2 * 2 if n < 60 else n / 4 * 4
+	return n if n < 24 else n / 2 * 2
 
 
 static func place(at: Vector2, n: int, m: int, px := PX) -> Transform2D:
@@ -1217,6 +1217,10 @@ static func ease_out(t: float) -> float:
 
 # 毒池: 一窪真的池塘, 畫在怪的腳下 (view/draw.gd 在畫怪之前呼叫)。從中間漫開, 快沒了就縮回去; 裡面的怪和人下半身沉下去 (view/wade.gd)
 func zones(g: Game, now: float) -> void:
+	Art.thin = Art.thin_of(rings.size())
+	Art.bodies.clear()
+	for at in heroes_at:
+		Art.bodies.append(Rect2(at + Art.BODY.position, Art.BODY.size))
 	Floor.draw(self, g)
 	Depth.start(g)
 	if Sprites.on:
@@ -1250,7 +1254,7 @@ func zones(g: Game, now: float) -> void:
 		var col := grow if grow < POND_GROW else POND_GROW + (int(now * 5.0) + kind) % POND_LOOP
 		var tex: Texture2D = crisp(POOLS[nearest(POOLS, r)])
 		var part := tex.get_size() / Vector2(POND_GROW + POND_LOOP, POND_KINDS)
-		g.draw_texture_rect_region(tex, Rect2((at / ART - part / 2.0).floor() * ART, part * ART), Rect2(Vector2(col, kind) * part, part), Color(1, 1, 1, fade))
+		g.draw_texture_rect_region(tex, Rect2((at / ART - part / 2.0).floor() * ART, part * ART), Rect2(Vector2(col, kind) * part, part), Color(1, 1, 1, 0.8 * fade))
 		Art.pool(g, at, r * 0.86, now, fade * 0.9)
 		var mix := mix_of(z.get("look", ""))
 		if mix.a > 0.0:  # 合體: 水裡混著另一把顏色的泡泡
@@ -1312,9 +1316,15 @@ func draw(g: Game, now: float) -> void:
 		if s.tag != "落雷":
 			draw_bolt(g, s)
 	draw_bits(g, false, -1)
+	Units.on_top(g, g.sim.party(), busy())
 	beast_bar(g)
 	if g.settings.numbers and not over_night():  # 設定裡可以關掉傷害數字
 		draw_nums(g)
+
+
+# 招多到會看不到自己了沒 (0 ～ 1)
+func busy() -> float:
+	return clampf((rings.size() - 3) / 5.0, 0.0, 1.0)
 
 
 # 夜裡再畫一次會發光的特效。who: 2 人分割畫面時照第幾位玩家的鏡頭畫, 只露出他那一側
@@ -1356,6 +1366,7 @@ func draw_glow(who: int) -> void:
 	for w: Array in Units.warned:  # 沒開 2.5D 的夜裡: 預告圈在腳前面的那半圈
 		Units.ring(glow, w[0], w[1], true)
 	draw_bits(glow, true, -1)
+	Units.on_top(glow, host.sim.party(), busy(), Color(0.8, 0.76, 0.84))  # 夜裡發光的東西畫在夜色上面: 英雄也要再上來一次
 	if cut:  # 火星和螢光: 不分割時由 view/weather.gd 的 over_night 畫
 		var dark: float = Draw.Night.dark_now
 		Draw.Weather.draw(glow, host.sim.map, now, Draw.Weather.views_of([host.split.cam if who == 1 else host.camera], glow.size), dark, dark)
@@ -1638,10 +1649,10 @@ func draw_fly(g: CanvasItem, s: Shot) -> void:
 				stroke(g, at - dir * 60.0, at, Color(EMBER if not s.big else Color.WHITE, 0.7), size * 0.6)
 			if s.big and Sprites.on:  # 進化後是藍色的火: 石頭外面包著一團
 				var now := Time.get_ticks_msec() / 1000.0
-				Art.tail(g, "puff", at, dir, 260.0, 14, s.seed, now, Color(0.3, 0.5, 0.95, 0.5), 46.0)
-				Art.tail(g, "flame_blue", at + Vector2(0, 14), dir, 210.0, 18, s.seed, now, Color.WHITE, 34.0)
-				Art.tail(g, "lick_blue", at, dir, 250.0, 16, s.seed + 3.0, now, Color.WHITE, 52.0)
-				Art.tail(g, "star", at, dir, 280.0, 8, s.seed + 5.0, now, Color("c8e8ff"), 60.0)
+				Art.tail(g, "puff", at, dir, 200.0, 6, s.seed, now, Color(0.3, 0.5, 0.95, 0.5), 46.0)
+				Art.tail(g, "flame_blue", at + Vector2(0, 14), dir, 150.0, 8, s.seed, now, Color.WHITE, 34.0)
+				Art.tail(g, "lick_blue", at, dir, 180.0, 7, s.seed + 3.0, now, Color.WHITE, 52.0)
+				Art.tail(g, "star", at, dir, 200.0, 4, s.seed + 5.0, now, Color("c8e8ff"), 60.0)
 				for i in 3:
 					Art.put(g, "blast_blue", int(s.seed) * 4, 2 + int(s.age * 30.0 + i) % 3, at - dir * 22.0 * i)
 				Art.put(g, "stone", int(s.seed) * 4, int(s.age * 24.0) % 8, at)
@@ -1777,29 +1788,6 @@ func jag(from: Vector2, to: Vector2, seed: float, amp: float) -> void:
 		path[i] = p
 
 
-# 同一道刀光, 用烤好的紋路 (刀刃、一絲絲的血、破碎的尾巴) 沿著弧貼上去
-static func blade(g: CanvasItem, at: Vector2, r: float, from: float, to: float, long: float, thick: float, alpha: float) -> void:
-	const PARTS := 26
-	var sweep := minf(long, to - from)
-	if sweep <= 0.02 or alpha <= 0.01:
-		return
-	var tex := Art.pic(0)
-	var all: Array = Art.Atlas.FRAMES["slash"]
-	var size := tex.get_size()
-	var spots := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	var index := PackedInt32Array()
-	for i in PARTS + 1:
-		var way := Vector2.from_angle(to - sweep * i / PARTS)
-		spots.append_array([at + way * r, at + way * r * (1.0 - thick)])
-		var u: float = (all[0] + 0.5 + (all[2] - 1.0) * i / PARTS) / size.x
-		uvs.append_array([Vector2(u, (all[1] + 0.5) / size.y), Vector2(u, (all[1] + all[3] - 0.5) / size.y)])
-		if i > 0:
-			var k := i * 2
-			index.append_array([k - 2, k - 1, k, k - 1, k + 1, k])
-	RenderingServer.canvas_item_add_triangle_array(g.get_canvas_item(), index, spots, PackedColorArray([Color(1, 1, 1, alpha)]), uvs, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
-
-
 # 一道彎月形的刀光: 刀頭在 to, 往回拖 long 那麼長 (不超過 from); 中段最厚 (半徑的 thick 倍), 頭尾收尖, 越後面越暗
 static func slash(g: CanvasItem, at: Vector2, r: float, from: float, to: float, long: float, thick: float, alpha: float) -> void:
 	const SHAPE := [0.35, 0.75, 1.0, 0.95, 0.8, 0.6, 0.4, 0.2]  # 刀頭到刀尾
@@ -1820,13 +1808,14 @@ static func slash(g: CanvasItem, at: Vector2, r: float, from: float, to: float, 
 # 零件底下、貼著地面的那一層: 打得到多遠的圈、地上的裂縫、刀光。零件本身是隨機的, 這一層讓範圍看得準
 # 地上一片淡淡的顏色: 濃淡不均、邊緣是碎的 (不是一塊平的圓)
 func haze(g: CanvasItem, at: Vector2, r: float, color: Color, kind := 0) -> void:
+	color.a *= 0.7 * Art.thin
 	if color.a <= 0.01 or r < 4.0:
 		return
 	var all: Array = Art.Atlas.FRAMES["haze"]
 	var k := posmod(kind, 2) * 6
 	var part := Vector2(all[k + 2], all[k + 3])
-	var big := (part * r / 128.0).round()
-	g.draw_texture_rect_region(Art.pic(2), Rect2((at - big / 2.0).floor(), big), Rect2(Vector2(all[k], all[k + 1]), part), color)
+	var big := (part * r / 64.0 / PX).round() * PX
+	g.draw_texture_rect_region(Art.pic(2), Rect2(((at - big / 2.0) / PX).floor() * PX, big), Rect2(Vector2(all[k], all[k + 1]), part), color)
 
 
 func ground(g: CanvasItem, b: Ring, t: float, grow: float, fade: float) -> void:
@@ -1846,7 +1835,7 @@ func ground(g: CanvasItem, b: Ring, t: float, grow: float, fade: float) -> void:
 				var start := b.dir - (0.0 if b.big else sweep / 2.0)
 				var tip := start + sweep * ease_out(minf(1.0, s * 1.7))
 				var dim := minf(1.0, (1.0 - s) * 1.6)
-				blade(g, at, b.r, start, tip, 2.6 if b.big else 1.7, 0.32, dim)
+				slash(g, at, b.r, start, tip, 1.7, 0.24, dim)
 				for i in 5:  # 刀光旁邊幾道長短不一的細線
 					var a := start + (tip - start) * rnd(b.seed + i)
 					arc(g, at, b.r * (0.62 + 0.33 * rnd(b.seed + i * 2.3)), maxf(start, a - 0.2 - 0.5 * rnd(b.seed + i * 3.7)), a, Color(Color("ff6a72"), 0.7 * dim), PX)
